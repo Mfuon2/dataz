@@ -34,6 +34,7 @@ async function setup() {
 
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+    listDatabaseStorage: vi.fn().mockResolvedValue([]),
     checkConnectionHealth,
     connectDb,
     listTables,

@@ -27,6 +27,7 @@ export async function executeWithProductionSqlGuard<T>(options: ProductionSqlExe
     // bypass the same explicit review step used by the SQL editor.
     const confirmed = await useProductionSafetyStore().requestConfirmation({
       sql: options.sql,
+      dialect: options.connection?.db_type,
       connectionName: options.connection?.name,
       database: options.database ?? undefined,
       productionDatabases: assessment.databases,

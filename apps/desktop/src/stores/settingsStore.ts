@@ -1345,6 +1345,7 @@ export interface EditorSettings {
   sidebarCopyTableNameSeparator: ColumnNameCopySeparator;
   sidebarCopyTableNameIncludeSchema: boolean;
   sidebarObjectInfoMode: SidebarObjectInfoMode;
+  sidebarSizeDefaultVersion?: number;
   sidebarShowConnectionNotes: boolean;
   sidebarShowConnectionEndpoints: boolean;
   sidebarShowGroupConnectionCounts: boolean;
@@ -1788,7 +1789,8 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   sidebarHiddenTablePrefixes: [],
   sidebarCopyTableNameSeparator: "comma",
   sidebarCopyTableNameIncludeSchema: false,
-  sidebarObjectInfoMode: "comment-inline",
+  sidebarObjectInfoMode: "comment-and-size",
+  sidebarSizeDefaultVersion: 1,
   sidebarShowConnectionNotes: false,
   sidebarShowConnectionEndpoints: false,
   sidebarShowGroupConnectionCounts: false,
@@ -2681,6 +2683,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     sidebarHiddenTablePrefixes: normalizeSidebarHiddenTablePrefixes(settings.sidebarHiddenTablePrefixes),
     sidebarCopyTableNameSeparator: normalizeSidebarCopyTableNameSeparator(settings.sidebarCopyTableNameSeparator),
     sidebarCopyTableNameIncludeSchema: settings.sidebarCopyTableNameIncludeSchema === true,
+    sidebarSizeDefaultVersion: 1,
     sidebarObjectInfoMode: normalizeSidebarObjectInfoMode(
       settings.sidebarObjectInfoMode,
       (
@@ -2998,6 +3001,9 @@ export const useSettingsStore = defineStore("settings", () => {
         if (saved && typeof saved === "object" && !Array.isArray(saved)) {
           const savedSettings = saved as Partial<EditorSettings>;
           const normalized = normalizeEditorSettings(savedSettings);
+          // Upgrade the previous default once. Subsequent user choices take precedence.
+          const needsSidebarSizeMigration = !savedSettings.sidebarSizeDefaultVersion && savedSettings.sidebarObjectInfoMode === "comment-inline";
+          if (needsSidebarSizeMigration) normalized.sidebarObjectInfoMode = "comment-and-size";
           const needsSidebarBrowseObjectsMigration = typeof savedSettings.sidebarBrowseObjectsOnDatabaseActivationMigrationVersion !== "number" || savedSettings.sidebarBrowseObjectsOnDatabaseActivationMigrationVersion < SIDEBAR_BROWSE_OBJECTS_MIGRATION_VERSION;
           if (needsSidebarBrowseObjectsMigration) {
             // Before this migration, a false value still preserved double-click browsing.
@@ -3036,6 +3042,7 @@ export const useSettingsStore = defineStore("settings", () => {
             needsCompactTabTitleDefaultMigration ||
             needsCompletionDelayDefaultMigration ||
             needsTabNavigationShortcutMigration ||
+            needsSidebarSizeMigration ||
             needsSidebarBrowseObjectsMigration ||
             needsDataGridExtractorOptionsMigration ||
             needsDataGridVisibleCopyExtractorsMigration

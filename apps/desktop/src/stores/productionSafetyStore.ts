@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 
 export interface ProductionConfirmationRequest {
   sql: string;
+  dialect?: string;
   connectionName?: string;
   database?: string;
   productionDatabases?: string[];
@@ -22,6 +23,7 @@ interface QueuedConfirmationRequest {
  * persisted, so every production write requires a fresh user decision.
  */
 export const useProductionSafetyStore = defineStore("productionSafety", () => {
+  const requestId = ref(0);
   const pending = ref<ProductionConfirmationRequest>();
   const queue: QueuedConfirmationRequest[] = [];
   let resolvePending: ((confirmed: boolean) => void) | undefined;
@@ -39,6 +41,7 @@ export const useProductionSafetyStore = defineStore("productionSafety", () => {
   }
 
   function beginRequest(request: ProductionConfirmationRequest, resolve: (confirmed: boolean) => void) {
+    requestId.value++;
     pending.value = request;
     resolvePending = resolve;
   }
@@ -75,5 +78,5 @@ export const useProductionSafetyStore = defineStore("productionSafety", () => {
     if (pending.value?.scopeId === scopeId) settle(false);
   }
 
-  return { pending, requestConfirmation, confirm, cancel, cancelScope };
+  return { pending, requestId, requestConfirmation, confirm, cancel, cancelScope };
 });

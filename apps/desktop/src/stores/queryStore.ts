@@ -145,6 +145,8 @@ import { agentProtocolQueryResultMaxRows, effectiveQueryResultMaxRows, limitQuer
 import { elasticsearchRestRequestRanges, executableStatementRanges, splitSqlStatementRanges, sqlStatementParameterOptionsForCompatibility, stripMysqlClientDisplayCommand, type MysqlDelimiterCommand } from "@/lib/sql/sqlStatementRanges";
 import type { SqlParameterOptions } from "@/lib/sql/sqlParameters";
 import { replaceSqlServerLeadingUseQuery, sqlServerLeadingUseScript, switchesDatabaseWithUseStatement, useDatabaseFromStatement } from "@/lib/sql/sqlCompletionLookupTarget";
+import { assessProductionSql, type ProductionApproval } from "@/lib/database/productionSafety";
+import { useProductionSafetyStore } from "@/stores/productionSafetyStore";
 import { classifySqlRisk } from "@/lib/sql/sqlRisk";
 import { externalSqlFileDisplayTitles, normalizeExternalSqlPath, relocateExternalSqlPathWithinFolder } from "@/lib/sql/sqlFileOpen";
 import { clearDataGridPendingSnapshot, clearDataGridPendingSnapshotsForTab } from "@/composables/useDataGridEditor";
@@ -7678,7 +7680,10 @@ export const useQueryStore = defineStore("query", () => {
     await executeCurrentSql(tab.sql);
   }
 
-  async function executeCurrentSql(sql: string, options?: { tabId?: string; skipRedisSafetyCheck?: boolean; sourceOffset?: number; openInNewResultTab?: boolean; syntaxDialect?: SqlParameterOptions["syntaxDialect"]; onExecutionStarted?: () => void; timeoutSecsOverride?: number }) {
+  async function executeCurrentSql(
+    sql: string,
+    options?: { tabId?: string; productionApproval?: ProductionApproval; skipRedisSafetyCheck?: boolean; sourceOffset?: number; openInNewResultTab?: boolean; syntaxDialect?: SqlParameterOptions["syntaxDialect"]; onExecutionStarted?: () => void; timeoutSecsOverride?: number },
+  ) {
     // Execution targets the requesting tab; only fall back to the global
     // active tab when the caller did not (or could not) capture one.
     const executionTabId = options?.tabId ?? activeTabId.value;
@@ -8984,6 +8989,7 @@ export const useQueryStore = defineStore("query", () => {
       preserveActiveResultIndex?: boolean;
       replaceActiveResultInGroup?: boolean;
       retainDisplayedResult?: boolean;
+      productionApproval?: ProductionApproval;
       skipRedisSafetyCheck?: boolean;
       sourceOffset?: number;
       syntaxDialect?: SqlParameterOptions["syntaxDialect"];
@@ -9007,6 +9013,36 @@ export const useQueryStore = defineStore("query", () => {
     assertUpdateAllowsInteraction();
     const tab = findExecutionTab(id);
     if (!tab || !sql.trim()) return;
+    // Replays, file actions and direct store callers may not pass through the editor.
+    const externalTarget = options?.batchResume?.batch.executionTarget ?? options?.executionTarget;
+    const connectionId = externalTarget?.connectionId ?? tab.connectionId;
+    const connection = useConnectionStore().getConfig(connectionId);
+    if (connection?.is_production || connection?.production_databases?.length) {
+      const context = options?.batchResume?.batch.executionTarget ? undefined : options?.targetContext;
+      const scoped = context?.scope === "catalog" || context?.scope === "database" ? context : undefined;
+      const target = {
+        connectionId,
+        database: context?.scope === "connection" ? "" : (scoped?.database ?? externalTarget?.database ?? tab.database),
+        schema: context?.scope === "connection" ? undefined : (scoped?.schema ?? externalTarget?.schema ?? tab.schema),
+        catalog: context ? (context.scope === "catalog" ? context.catalog : undefined) : (externalTarget?.catalog ?? tab.catalog),
+      };
+      if (options?.productionApproval) {
+        if (!options.productionApproval(sql, target)) return false;
+      } else {
+        const assessment = assessProductionSql(sql, connection, target.database);
+        if (assessment.active && assessment.isMutation) {
+          const confirmed = await useProductionSafetyStore().requestConfirmation({
+            sql,
+            dialect: connection.db_type,
+            connectionName: connection.name,
+            database: target.database,
+            productionDatabases: assessment.databases,
+            source: t("production.sourceSqlEditor"),
+          });
+          if (!confirmed || findExecutionTab(id) !== tab || (!externalTarget && !context && (tab.connectionId !== connectionId || tab.database !== target.database || tab.schema !== target.schema || tab.catalog !== target.catalog))) return false;
+        }
+      }
+    }
     if (tab.objectSource?.objectType === "TRIGGER" && oracleTriggerReadOptions(effectiveDatabaseTypeForConnection(useConnectionStore().getConfig(tab.connectionId)))) {
       if (options?.executionTarget || options?.targetContext) throw new Error(t("oracleTrigger.runFullDefinition"));
       await runOracleTriggerSourceAction(id, "replace", sql);

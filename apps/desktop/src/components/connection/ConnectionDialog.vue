@@ -8163,6 +8163,18 @@ function openExternalUrl(url: string) {
                   </button>
                 </div>
 
+                <div v-if="!isPluginConnection" class="grid grid-cols-4 items-center gap-4">
+                  <span />
+                  <div class="col-span-3 flex min-w-0 items-center gap-2">
+                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium" :class="{ 'text-red-700 dark:text-red-300': productionProtectionEnabled }">
+                      <input type="checkbox" data-testid="connection-production" class="size-3.5 accent-red-600" :checked="productionProtectionEnabled" @change="setProductionProtectionEnabled(($event.target as HTMLInputElement).checked)" />
+                      {{ t("production.title") }}
+                    </label>
+                    <HelpTooltip :label="t('production.explanation')" />
+                    <span v-if="productionProtectionEnabled" class="truncate text-xs text-muted-foreground">{{ t(productionScope === "connection" ? productionScopeAllLabelKey : productionScopeSelectedLabelKey) }}</span>
+                  </div>
+                </div>
+
                 <div v-if="form.db_type === 'nebula'" class="grid grid-cols-4 items-center gap-4">
                   <Label :class="connectionLabelClass">{{ t("connection.version") }}</Label>
                   <div class="col-span-3">

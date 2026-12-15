@@ -1884,6 +1884,7 @@ function onKeydown(event: KeyboardEvent) {
                 ><template v-if="node.valid === false"> · INVALID</template></template
               ><template v-else>{{ visibleLabel(node) }}</template></span
             >
+            <span v-if="node.type === 'table' && formattedObjectStorage()" data-table-size class="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
             <span v-if="showGroupConnectionCount && !isRenamingGroup" data-sidebar-group-connection-count class="shrink-0 border-s border-border ps-2 text-[0.9em] leading-none text-muted-foreground tabular-nums">
               {{ groupConnectionIds.length }}
             </span>
@@ -1991,8 +1992,8 @@ function onKeydown(event: KeyboardEvent) {
         <ProductionContextBadge v-if="showProductionBadge && !showProductionRowMarker && node.type === 'connection'" class="ml-auto shrink-0" compact />
         <ReadOnlySessionControl v-if="isConnectionReadonly && activeNode.connectionId" :connection-id="activeNode.connectionId" show-label />
         <ConnectionErrorIndicator v-if="node.type === 'connection'" :connection-id="node.connectionId" trigger-class="h-4 w-4" />
-        <span v-if="formattedObjectStorage()" class="ml-auto shrink-0 text-right text-xs tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
-        <span v-if="showProductionRowMarker" class="flex w-4 shrink-0 items-center justify-center" :class="{ 'ml-auto': !formattedObjectStorage() }">
+        <span v-if="node.type !== 'table' && formattedObjectStorage()" class="ml-auto shrink-0 text-right text-xs tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
+        <span v-if="showProductionRowMarker" class="flex w-4 shrink-0 items-center justify-center" :class="{ 'ml-auto': node.type === 'table' || !formattedObjectStorage() }">
           <ProductionContextBadge marker />
         </span>
         <button

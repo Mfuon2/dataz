@@ -34,6 +34,7 @@ const PlDebugRecoveryDialog = defineAsyncComponent(() => import("@/components/de
 import { plDebugLaunchTarget, plDebugRecoveryConnectionId } from "@/components/debug/plDebugLaunch";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useSqlExecutionDangerStore } from "@/stores/sqlExecutionDangerStore";
+import { productionChangeSummary } from "@/lib/database/productionSafety";
 import { useProductionSafetyStore } from "@/stores/productionSafetyStore";
 import { useReadOnlyUnlockStore, WRITE_UNLOCK_FIVE_MINUTES_SECS, WRITE_UNLOCK_ONE_MINUTE_SECS, type WriteUnlockDurationSecs } from "@/stores/readOnlyUnlockStore";
 import { useDialogSources } from "@/composables/useDialogSources";
@@ -117,6 +118,39 @@ const dialogs = useDialogSources();
 const transferDialogMounted = useMountedOnce(() => dialogs.showTransferDialog.value);
 const sqlFileDialogMounted = useMountedOnce(() => dialogs.showSqlFileDialog.value);
 const mongoImportDialogMounted = useMountedOnce(() => dialogs.showMongoImportDialog.value);
+function productionEffectKey(operation: string, target?: string) {
+  if (!target && !["GRANT", "REVOKE", "DENY"].includes(operation)) return "production.effectOther";
+  switch (operation) {
+    case "ALTER":
+      return "production.effectAlter";
+    case "CREATE":
+      return "production.effectCreate";
+    case "DROP":
+      return "production.effectDrop";
+    case "TRUNCATE":
+      return "production.effectTruncate";
+    case "INSERT":
+      return "production.effectInsert";
+    case "UPDATE":
+      return "production.effectUpdate";
+    case "DELETE":
+      return "production.effectDelete";
+    case "MERGE":
+    case "UPSERT":
+    case "REPLACE":
+      return "production.effectMerge";
+    case "GRANT":
+    case "DENY":
+    case "REVOKE":
+      return "production.effectAccess";
+    default:
+      return "production.effectOther";
+  }
+}
+const productionChanges = computed(() => {
+  const request = productionSafetyStore.pending;
+  return request ? productionChangeSummary(request.sql, request.dialect) : [];
+});
 const productionConfirmationDetails = computed(() => {
   const request = productionSafetyStore.pending;
   if (!request) return "";
@@ -200,6 +234,8 @@ watch(
   />
   <DangerConfirmDialog
     v-if="productionSafetyStore.pending"
+    :key="productionSafetyStore.requestId"
+    initial-focus="cancel"
     :open="true"
     :title="t('production.confirmTitle')"
     :message="t('production.confirmMessage')"
@@ -209,7 +245,20 @@ watch(
     :close-on-confirm="false"
     @update:open="(open) => !open && productionSafetyStore.cancel()"
     @confirm="productionSafetyStore.confirm()"
-  />
+  >
+    <template #options>
+      <div v-if="productionChanges.length" class="max-h-32 overflow-auto rounded-lg border border-destructive/20 bg-destructive/[0.04] text-sm">
+        <div v-for="(change, index) in productionChanges" :key="index" class="flex items-start gap-3 border-b border-destructive/10 px-3 py-2 last:border-b-0">
+          <span class="shrink-0 font-mono text-xs font-semibold text-destructive">{{ change.operation || "SQL" }}</span>
+          <div class="min-w-0 break-words">
+            <span>{{ t(productionEffectKey(change.operation, change.target)) }}</span>
+            <code v-if="change.target" class="ml-1 break-all font-semibold">{{ change.target }}</code>
+            <p v-if="change.unfiltered" class="mt-1 text-xs font-medium text-destructive">{{ t("production.noWhere") }}</p>
+          </div>
+        </div>
+      </div>
+    </template>
+  </DangerConfirmDialog>
   <DangerConfirmDialog
     v-if="readOnlyUnlockStore.pending"
     :open="true"

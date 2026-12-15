@@ -2655,6 +2655,56 @@ SELECT @value AS Message;`;
     expect(isDangerousSql('PATCH /products/_settings\n{"index":{"refresh_interval":"5s"}}', "easysearch")).toBe(true);
   });
 
+  it.each([
+    "ALTER TABLE users ADD COLUMN active INT",
+    "CREATE TABLE users (id INT)",
+    "UPDATE users SET active = 0",
+    "DELETE FROM users",
+    "TRUNCATE TABLE users",
+    "DROP TABLE users",
+    "INSERT INTO users VALUES (1)",
+    "GRANT SELECT ON users TO analyst",
+    "SELECT 1; ALTER TABLE users DROP COLUMN active",
+    "CALL update_accounts()",
+    "SELECT nextval('accounts')",
+    "WITH a AS (SELECT 1) SELECT * INTO archive FROM a",
+  ])("cancels production execution before dispatch: %s", async (sql) => {
+    const activeTab = ref(queryTab("prod_app"));
+    const execute = vi.spyOn(useQueryStore(), "executeCurrentSql").mockResolvedValue(undefined);
+    const safety = useProductionSafetyStore();
+    useSettingsStore().editorSettings.confirmDangerousSqlExecution = false;
+    const execution = useSqlExecution({
+      activeTab: computed(() => activeTab.value),
+      activeConnection: computed(() => ({ ...connection("mysql"), is_production: true })),
+      executableSql: computed(() => sql),
+      activeOutputView: ref<"result" | "summary" | "explain" | "chart">("result"),
+    });
+    const pending = execution.tryExecute();
+    await vi.waitFor(() => expect(safety.pending?.sql).toBe(sql));
+    expect(execute).not.toHaveBeenCalled();
+    safety.cancel();
+    await pending;
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("does not apply a production approval to a different database", async () => {
+    const activeTab = ref(queryTab("prod_app"));
+    const execute = vi.spyOn(useQueryStore(), "executeCurrentSql").mockResolvedValue(undefined);
+    const safety = useProductionSafetyStore();
+    const execution = useSqlExecution({
+      activeTab: computed(() => activeTab.value),
+      activeConnection: computed(() => ({ ...connection("mysql"), is_production: true })),
+      executableSql: computed(() => "UPDATE accounts SET active = 0"),
+      activeOutputView: ref<"result" | "summary" | "explain" | "chart">("result"),
+    });
+    const pending = execution.tryExecute();
+    await vi.waitFor(() => expect(safety.pending?.database).toBe("prod_app"));
+    activeTab.value.database = "another_database";
+    safety.confirm();
+    await pending;
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it("requires production confirmation even when ordinary danger prompts are disabled", async () => {
     const activeTab = ref<QueryTab | undefined>(queryTab("prod_app"));
     const activeConnection = ref<ConnectionConfig | undefined>({ ...connection("mysql"), production_databases: ["prod_app"] });

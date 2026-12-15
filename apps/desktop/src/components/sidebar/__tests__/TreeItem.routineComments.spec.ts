@@ -141,7 +141,7 @@ describe("TreeItem routine and object comments (#9962)", () => {
     expect(container.querySelector(".tabular-nums")?.textContent).toBe("0 B");
   });
 
-  it.each([false, true])("reserves the right-hand size slot when horizontal scrolling is %s", async (horizontalScroll) => {
+  it.each([false, true])("keeps the size immediately beside the name when horizontal scrolling is %s", async (horizontalScroll) => {
     commentMode.value = "comment-and-size";
     allowHorizontalScroll.value = horizontalScroll;
     const { container } = await mountTreeItem({ ...tableNode, label: "long_table_name_".repeat(20), comment: "Long comment ".repeat(40) });
@@ -150,15 +150,15 @@ describe("TreeItem routine and object comments (#9962)", () => {
     const size = container.querySelector(".tabular-nums")!;
     const metadata = comment.parentElement!;
     expect(metadata.contains(label)).toBe(true);
-    expect(metadata.contains(size)).toBe(false);
-    expect(metadata.parentElement).toBe(size.parentElement);
+    expect(label.nextElementSibling).toBe(size);
+    expect(size.textContent).toBe("1.5 KB");
     expect(metadata.classList.contains(horizontalScroll ? "min-w-max" : "min-w-0")).toBe(true);
     expect(metadata.classList.contains("overflow-hidden")).toBe(!horizontalScroll);
     expect((label.parentElement as HTMLElement).style.maxWidth).toBe(horizontalScroll ? "" : "max(0px, calc(100% - 1rem))");
     expect(comment.classList.contains("truncate")).toBe(true);
     expect(label.classList.contains("truncate")).toBe(horizontalScroll ? false : true);
     expect(size.classList.contains("shrink-0")).toBe(true);
-    expect(size.classList.contains("ml-auto")).toBe(true);
+    expect(size.classList.contains("ml-auto")).toBe(false);
   });
 
   it.each(["comment-inline", "comment-aligned", "size", "hidden"])("preserves the existing %s mode", async (mode) => {

@@ -394,3 +394,57 @@ function unquoteIdentifier(value: string, open: string, close: string): string {
   if (!value.startsWith(open) || !value.endsWith(close)) return value;
   return value.slice(open.length, value.length - close.length).replaceAll(close + close, close);
 }
+
+const CHANGE_TARGET = new RegExp(
+  String.raw`^(?:UPDATE\s+(?:ONLY\s+)?|DELETE\s+FROM\s+(?:ONLY\s+)?|(?:INSERT|UPSERT|REPLACE|MERGE)\s+(?:INTO\s+)?|TRUNCATE\s+(?:TABLE\s+)?|(?:CREATE|ALTER|DROP)\s+(?:OR\s+REPLACE\s+)?(?:UNIQUE\s+)?(?:TABLE|INDEX|VIEW|MATERIALIZED\s+VIEW|SCHEMA|DATABASE|FUNCTION|PROCEDURE|TRIGGER|SEQUENCE|ROLE|USER)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?)(${TARGET_NAME_PATTERN})`,
+  "i",
+);
+
+function hasOuterWhere(statement: string): boolean {
+  let depth = 0;
+  for (const [token] of statement.matchAll(/\(|\)|\bwhere\b/gi)) {
+    if (token === "(") depth++;
+    else if (token === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0) return true;
+  }
+  return false;
+}
+
+// Display only. Never use a best-effort description to authorize a statement.
+export function productionChangeSummary(sql: string, dialect?: string) {
+  const changes: { operation: string; target?: string; unfiltered: boolean }[] = [];
+  // Keep the existing bounded SQL preview responsive for very large imports.
+  if (sql.length > 250_000) return changes;
+  const { text, quotedIdentifiers } = sqlTargetSafetyText(sql, dialect);
+  for (const statement of splitTargetStatements(text)) {
+    const { risk, firstKeyword } = classifySqlRisk(statement, { dialect });
+    if (risk === "read") continue;
+    const operation = firstKeyword && /^[a-z_]{1,20}$/i.test(firstKeyword) ? firstKeyword.toUpperCase() : "";
+    const target = CHANGE_TARGET.exec(statement)?.[1]
+      ?.split(/\s*\.\s*/)
+      .map((part) => quotedIdentifiers.get(part.toLowerCase()) ?? part)
+      .join(".");
+    const unfiltered = (operation === "UPDATE" || operation === "DELETE") && !hasOuterWhere(statement);
+    changes.push({ operation, target, unfiltered });
+  }
+  return changes;
+}
+
+interface ProductionTarget {
+  connectionId: string;
+  database: string;
+  schema?: string;
+  catalog?: string;
+}
+
+// An editor decision applies only to its original SQL and destination. Never
+// store this on the tab, where a refresh or retry could reuse it.
+export function productionApproval(sql: string, { connectionId, database, schema, catalog }: ProductionTarget) {
+  let used = false;
+  return (statement: string, target: ProductionTarget) => {
+    if (used) return false;
+    used = true;
+    return statement === sql && target.connectionId === connectionId && target.database === database && target.schema === schema && target.catalog === catalog;
+  };
+}
+export type ProductionApproval = ReturnType<typeof productionApproval>;

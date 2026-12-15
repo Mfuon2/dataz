@@ -342,8 +342,18 @@ function classifyTokens(tokens: SqlRiskToken[]): SqlRiskStatementAssessment {
   const firstKeyword = useful.find((token) => /^[a-z_]/i.test(token.text))?.normalized;
   if (!firstKeyword) return { risk: "unknown" };
 
+  // Some apparent reads advance or reset persistent sequences. String literals
+  // and comments have already been removed by the statement splitter.
+  if (firstKeyword === "select" || firstKeyword === "with" || firstKeyword === "values") {
+    const changesSequence = useful.some(
+      ({ normalized }, index) =>
+        ((normalized === "nextval" || normalized === "setval") && useful[index + 1]?.text === "(") || (normalized === "nextval" && useful[index - 1]?.text === ".") || (normalized === "next" && useful[index + 1]?.normalized === "value" && useful[index + 2]?.normalized === "for"),
+    );
+    if (changesSequence || hasTopLevelSelectInto(useful)) return { risk: "write", firstKeyword };
+  }
+
   if (READ_KEYWORDS.has(firstKeyword)) {
-    return { risk: firstKeyword === "select" && hasTopLevelSelectInto(useful) ? "write" : "read", firstKeyword };
+    return { risk: "read", firstKeyword };
   }
 
   if (firstKeyword === "with") {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { assessProductionSql, isProductionMutation, productionContextForDatabase } from "../productionSafety";
+import { productionApproval, productionChangeSummary, assessProductionSql, isProductionMutation, productionContextForDatabase } from "../productionSafety";
 import type { ConnectionConfig, DatabaseType } from "@/types/database";
 
 interface ProductionSafetyCorpusCase {
@@ -164,4 +164,29 @@ describe("production SQL safety", () => {
     expect(assessProductionSql('db.getCollection("demo").updateOne({"_id": 1}, {$set: {"active": true}})', mongo, "app")).toMatchObject({ active: true, isMutation: true });
     expect(assessProductionSql('db.getCollection("demo").aggregate([{$out: "archive"}])', mongo, "app")).toMatchObject({ active: true, isMutation: true });
   });
+});
+
+describe("production impact summary", () => {
+  it("lists changes in execution order, preserves quoted names and ignores text in strings and comments", () => {
+    const sql = `SELECT 'UPDATE accounts'; CREATE TABLE "New table" (id int);
+      ALTER TABLE "public"."New table" ADD COLUMN amount int;
+      UPDATE accounts SET amount = (SELECT sum(amount) FROM tx WHERE active) /* WHERE id = 2 */;
+      DELETE FROM tx WHERE id = 1;`;
+    expect(productionChangeSummary(sql, "postgres")).toEqual([
+      { operation: "CREATE", target: "New table", unfiltered: false },
+      { operation: "ALTER", target: "public.New table", unfiltered: false },
+      { operation: "UPDATE", target: "accounts", unfiltered: true },
+      { operation: "DELETE", target: "tx", unfiltered: false },
+    ]);
+  });
+});
+
+it("binds each production approval to one statement and one target", () => {
+  const target = { connectionId: "prod", database: "billing", schema: "public" };
+  const sql = "DELETE FROM accounts";
+  const approved = productionApproval(sql, target);
+  expect(approved(sql, target)).toBe(true);
+  expect(approved(sql, target)).toBe(false);
+  expect(productionApproval(sql, target)(sql, { ...target, database: "other" })).toBe(false);
+  expect(productionApproval(sql, target)("DROP TABLE accounts", target)).toBe(false);
 });

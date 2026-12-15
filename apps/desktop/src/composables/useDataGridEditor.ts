@@ -2490,6 +2490,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
         sql: statement,
         connectionName: connection?.name,
         database: database.value,
+        dialect: connection?.db_type,
         productionDatabases: productionAssessment.databases,
         source: i18n.global.t("readOnlyUnlock.sourceDataEditor"),
       });
@@ -2766,9 +2767,10 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
         return;
       }
       const confirmed = await productionSafetyStore.requestConfirmation({
-        sql: stmts.join("\n"),
+        sql: stmts.join(";\n"),
         connectionName: connection?.name,
         database: database.value,
+        dialect: connection?.db_type,
         productionDatabases: productionAssessment.databases,
         source: i18n.global.t("readOnlyUnlock.sourceDataEditor"),
       });

@@ -857,7 +857,7 @@ export function isCompleteConnectionUrl(value: string): boolean {
 export function parseConnectionUrl(value: string, preferredProfile?: string): ParsedConnectionUrl {
   const trimmed = value.trim();
   const preferredScheme = preferredProfile?.trim().toLowerCase();
-  const input = preferredScheme && Object.hasOwn(SCHEME_PROFILES, preferredScheme) && bareConnectionAddress.test(trimmed) ? `${preferredScheme}://${trimmed}` : trimmed;
+  const input = preferredScheme && Object.prototype.hasOwnProperty.call(SCHEME_PROFILES, preferredScheme) && bareConnectionAddress.test(trimmed) ? `${preferredScheme}://${trimmed}` : trimmed;
   if (!input) {
     throw new Error("Connection URL is empty");
   }
