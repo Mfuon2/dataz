@@ -33,7 +33,7 @@ const conversationLoadedSkillIds = createReactiveMap(new Map<string, string[]>()
  * up to 1 MiB per skill, and the stored message array is an unbounded column that
  * is re-serialized in full on every save — so only the ids above are persisted
  * (the same shape as the #10058 selection footprint in
- * `crates/dbx-ai-provider/src/ai.rs`). The body is re-read from disk when a
+ * `crates/dataz-ai-provider/src/ai.rs`). The body is re-read from disk when a
  * request actually needs it.
  */
 const conversationLoadedSkillBodies = createReactiveMap(new Map<string, LoadedSkillBody[]>());
@@ -634,7 +634,7 @@ watch(
 const eligiblePluginConnectionIds = computed(() => new Set(eligiblePluginConnections.value.map((connection) => connection.id)));
 
 /**
- * Mirrors `MAX_OPEN_CONNECTIONS` in `crates/dbx-core/src/ai/plugin_tools.rs`: the
+ * Mirrors `MAX_OPEN_CONNECTIONS` in `crates/dataz-core/src/ai/plugin_tools.rs`: the
  * backend filters to the attached connections, sorts them and keeps at most this
  * many. The UI must compute the same set, or a ninth attachment would look
  * active and silently do nothing.
@@ -1175,7 +1175,7 @@ const skillFailures = ref<ReadUserSkillFailure[]>([]);
  *  same body twice. */
 const skillPreloadPending = ref<string[]>([]);
 
-/** Tool name backing the on-demand skill load (`crates/dbx-core/src/ai/skill_tools.rs`). */
+/** Tool name backing the on-demand skill load (`crates/dataz-core/src/ai/skill_tools.rs`). */
 const USE_SKILL_TOOL_NAME = "use_skill";
 
 // Chips derive from the selection truth, not from the catalog: a skill that
@@ -1200,7 +1200,7 @@ const duplicateNamesBySource = computed(() => {
 
 /**
  * The skill a completed `use_skill` call actually loaded, as reported by the
- * backend (`explain_data.skillId` — `crates/dbx-core/src/ai/skill_tools.rs`).
+ * backend (`explain_data.skillId` — `crates/dataz-core/src/ai/skill_tools.rs`).
  *
  * Read from the tool *result*, never re-derived from the call arguments: the
  * arguments say what the model asked for, and an ambiguous or missing name loads
@@ -1467,7 +1467,7 @@ function selectedSkillsListedStep(skills: readonly UserSkillMeta[]): AiAgentStep
 /**
  * Provider-shaped call id for the synthetic round. Gemini derives a tool result's
  * function name from the id (`gemini-tc-<name>-<index>`, see `build_gemini_contents`
- * in dbx-ai-provider), so a generic id would replay the result as "unknown" and
+ * in dataz-ai-provider), so a generic id would replay the result as "unknown" and
  * the provider would reject the whole request.
  */
 function skillLoadCallId(skillName: string): string {
@@ -1929,9 +1929,9 @@ function isModelCandidate(config: AiConfigItem): boolean {
   return isAiConfigModelCandidate(config, getAiProviderPreset(config.provider, config.endpoint).requiresApiKey, supportsCliProviders);
 }
 
-// Skill capability belongs to DBX's built-in AI alone (prd 09-30 Req 15a): a CLI
+// Skill capability belongs to Dataz's built-in AI alone (prd 09-30 Req 15a): a CLI
 // run returns before the agent loop builds its tool list and its surface is the
-// DBX MCP server, so nothing in a CLI prompt can reference a skill.
+// Dataz MCP server, so nothing in a CLI prompt can reference a skill.
 //
 // These sit here, after `activeFullConfig`, and not beside `showSkillSelector`:
 // `watch()` reads its source once at creation, so a predicate placed above the
@@ -3299,7 +3299,7 @@ function agentEventToStep(event: AgentEvent, index: number, now: number): AiAgen
   }
 
   // tool_call_end: produce a final step; toolArgs will be merged from the start step by upsert if missing.
-  const isExecuteQuery = event.tool_name === "execute_query" || event.tool_name === "dbx_execute_query";
+  const isExecuteQuery = event.tool_name === "execute_query" || event.tool_name === "dataz_execute_query";
   const labelKey = isExecuteQuery ? (event.is_error ? "ai.agentSteps.executeBlocked" : "ai.agentSteps.executeSafe") : event.is_error ? "ai.agentSteps.toolError" : "ai.agentSteps.toolDone";
   const tone: AiAgentStepTone = event.is_error ? "danger" : "success";
 
@@ -4251,7 +4251,7 @@ function enqueueAttachmentTask(task: (expectedEpoch: number) => Promise<void>, e
     })
     .catch((error) => {
       if (expectedEpoch !== attachmentDraftEpoch) return;
-      console.error("[DBX][ai-attachment] Attachment task failed", error);
+      console.error("[Dataz][ai-attachment] Attachment task failed", error);
       toast(t("ai.attachmentReadFailed"), 4000);
     })
     .finally(() => {
@@ -4369,7 +4369,7 @@ function addDroppedAttachmentPaths(paths: string[]) {
         await addTextAttachmentBytes(name, data, metadata.size, expectedEpoch);
       } catch (error) {
         if (expectedEpoch !== attachmentDraftEpoch) return;
-        console.error("[DBX][ai-attachment] Failed to add dropped attachment", { name, error });
+        console.error("[Dataz][ai-attachment] Failed to add dropped attachment", { name, error });
         toast(t("ai.attachmentReadFailed"), 4000);
       }
     }
@@ -8416,7 +8416,7 @@ async function openExternalUrl(url: string) {
               @remove="removeImageAttachment(index)"
             />
           </div>
-          <div v-if="skillFailures.length" class="mb-1.5 flex items-start gap-1.5 rounded-[7px] border border-destructive/40 bg-destructive/10 px-[9px] py-[5px] text-[11px] text-destructive" role="alert">
+          <div v-if="skillFailures.length" class="mb-1.5 flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-[9px] py-[5px] text-[11px] text-destructive" role="alert">
             <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <div class="min-w-0 flex-1">
               <div class="font-medium">{{ t("ai.skillsSendBlocked") }}</div>
@@ -8435,14 +8435,14 @@ async function openExternalUrl(url: string) {
               <X class="h-3 w-3" />
             </button>
           </div>
-          <div v-if="recoveredDraftActive" class="mb-1.5 flex items-center gap-1.5 rounded-[7px] border border-primary/30 bg-primary/10 px-[9px] py-[5px] text-[11px] text-primary" role="status">
+          <div v-if="recoveredDraftActive" class="mb-1.5 flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-[9px] py-[5px] text-[11px] text-primary" role="status">
             <Clock class="h-3.5 w-3.5 shrink-0" />
             <span class="min-w-0 flex-1 truncate"> {{ t("ai.recoveredDraftBanner") }} — {{ t("ai.recoveredDraftHint") }} </span>
             <button type="button" class="shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive" :title="t('ai.discardDraft')" :aria-label="t('ai.discardDraft')" @click="discardRecoveredDraft">
               <X class="h-3 w-3" />
             </button>
           </div>
-          <div v-if="currentQueuedInput" class="mb-1.5 flex items-center gap-1.5 rounded-[7px] border border-primary/30 bg-primary/10 px-[9px] py-[5px] text-[11px] text-primary" role="status">
+          <div v-if="currentQueuedInput" class="mb-1.5 flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-[9px] py-[5px] text-[11px] text-primary" role="status">
             <Hourglass class="h-3.5 w-3.5 shrink-0" />
             <span class="min-w-0 flex-1 truncate" :title="currentQueuedInput.text">
               {{ hasActiveRunForCurrentConversation ? t("ai.queuedInputWaiting", { text: currentQueuedInput.text }) : t("ai.queuedInputPending", { text: currentQueuedInput.text }) }}
@@ -8481,7 +8481,7 @@ async function openExternalUrl(url: string) {
           <input ref="csvFileInputRef" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,.csv,.md,.markdown,.txt,.text,.json,.yaml,.yml,.xml,.log,.tsv,.sql" class="hidden" @change="onCsvFileSelected" />
           <!-- Gentle >60s hint (Issue #6743 feature 1): never asserts the request is
                stuck/hung, only that it is running long and may be waited on or stopped. -->
-          <div v-if="statusLongRunningHintVisible" class="mb-1.5 flex items-center gap-1.5 rounded-[7px] border border-warning/30 bg-warning/10 px-[9px] py-[5px] text-[11px] text-warning">
+          <div v-if="statusLongRunningHintVisible" class="mb-1.5 flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-[9px] py-[5px] text-[11px] text-warning">
             <Clock class="h-3.5 w-3.5 shrink-0" />
             <span>{{ t("ai.status.longRunningHint") }}</span>
           </div>
@@ -8938,7 +8938,7 @@ async function openExternalUrl(url: string) {
   color: var(--muted-foreground);
 }
 .ai-markdown :deep(code) {
-  border-radius: 0.25rem;
+  border-radius: var(--dbx-radius-sm);
   background: var(--muted);
   padding: 0.125rem 0.375rem;
   font-size: var(--dbx-ai-inline-code-font-size, 11px);
@@ -8946,7 +8946,7 @@ async function openExternalUrl(url: string) {
 }
 .ai-markdown :deep(pre) {
   background: var(--muted);
-  border-radius: 0.375rem;
+  border-radius: var(--dbx-radius-md);
   padding: 0.5em 0.75em;
   margin: 0.3em 0;
   overflow-x: auto;
@@ -8971,8 +8971,8 @@ async function openExternalUrl(url: string) {
   overflow-y: auto;
   max-width: 100%;
   margin: 0.3em 0;
-  border-radius: 0.375rem;
-  border: 1px solid var(--border);
+  border-radius: var(--dbx-radius-md);
+  border: var(--hairline, 1px) solid var(--border);
 }
 /* WebKit/Chromium-only styling. Do NOT set scrollbar-width/scrollbar-color here:
    per CSS Scrollbars spec, a non-auto scrollbar-width makes engines ignore the
@@ -8985,7 +8985,7 @@ async function openExternalUrl(url: string) {
   background: transparent;
 }
 .ai-markdown :deep(.ai-markdown-table-wrap::-webkit-scrollbar-thumb) {
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: 999px;
   background: rgba(82, 82, 82, 0.28);
   background: color-mix(in oklch, var(--foreground) 28%, transparent);
@@ -9011,7 +9011,7 @@ html.dbx-legacy-webview.dark .ai-markdown :deep(.ai-markdown-table-wrap:hover::-
 }
 .ai-markdown :deep(th),
 .ai-markdown :deep(td) {
-  border: 1px solid var(--border);
+  border: var(--hairline, 1px) solid var(--border);
   padding: 0.25em 0.5em;
   text-align: left;
   white-space: nowrap;

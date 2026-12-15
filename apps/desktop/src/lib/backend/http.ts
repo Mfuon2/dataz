@@ -467,7 +467,7 @@ async function postQueryWithDiagnostics<T>(url: string, body: unknown, traceId?:
   const responseText = await response.text();
   const bodyAt = performance.now();
   if (!response.ok) {
-    appendDebugLog("warn", "[DBX][query-transport:http:error]", {
+    appendDebugLog("warn", "[Dataz][query-transport:http:error]", {
       traceId: traceId?.slice(0, 8),
       status: response.status,
       requestBytes: new TextEncoder().encode(serializedBody).byteLength,
@@ -488,7 +488,7 @@ async function postQueryWithDiagnostics<T>(url: string, body: unknown, traceId?:
   }
   const result = JSON.parse(responseText) as T;
   const parsedAt = performance.now();
-  appendDebugLog("info", "[DBX][query-transport:http]", {
+  appendDebugLog("info", "[Dataz][query-transport:http]", {
     traceId: traceId?.slice(0, 8),
     requestBytes: new TextEncoder().encode(serializedBody).byteLength,
     responseBytes: new TextEncoder().encode(responseText).byteLength,
@@ -823,7 +823,7 @@ export async function installPluginPackage(pathOrFile: string | File, allowUnsig
     blob = pathOrFile;
     fileName = pathOrFile.name;
   } else {
-    fileName = pathOrFile.split("/").pop() || "plugin.dbxp";
+    fileName = pathOrFile.split("/").pop() || "plugin.datazp";
     blob = await (await fetch(pathOrFile)).blob();
   }
   const formData = new FormData();
@@ -837,9 +837,9 @@ export async function installPluginPackageFromUrl(url: string, allowUnsigned = f
   let blob: Blob;
   let fileName: string;
   try {
-    fileName = new URL(url).pathname.split("/").pop() || "plugin.dbxp";
+    fileName = new URL(url).pathname.split("/").pop() || "plugin.datazp";
   } catch {
-    fileName = "plugin.dbxp";
+    fileName = "plugin.datazp";
   }
   blob = await (await fetch(url)).blob();
   const formData = new FormData();
@@ -2768,7 +2768,7 @@ export async function loadMcpHttpServerSettings(): Promise<import("@/lib/backend
 }
 
 export async function saveMcpHttpServerSettings(_settings: import("@/lib/backend/tauri").McpHttpServerSettings): Promise<import("@/lib/backend/tauri").McpHttpServerStatus> {
-  throw new Error("The MCP HTTP server is available only in DBX Desktop");
+  throw new Error("The MCP HTTP server is available only in Dataz Desktop");
 }
 
 export async function mcpHttpServerStatus(): Promise<import("@/lib/backend/tauri").McpHttpServerStatus> {
@@ -2776,7 +2776,7 @@ export async function mcpHttpServerStatus(): Promise<import("@/lib/backend/tauri
 }
 
 export async function rotateMcpHttpServerToken(): Promise<import("@/lib/backend/tauri").McpHttpServerStatus> {
-  throw new Error("The MCP HTTP server is available only in DBX Desktop");
+  throw new Error("The MCP HTTP server is available only in Dataz Desktop");
 }
 
 export async function loadWebMcpHttpStatus(): Promise<import("@/lib/backend/tauri").WebMcpHttpStatus> {
@@ -3155,15 +3155,15 @@ export async function cloudSyncLocalCatalog(editorSettings?: unknown): Promise<S
 }
 
 export async function localBackupExport(): Promise<never> {
-  throw new Error("Local backup is available only in DBX Desktop.");
+  throw new Error("Local backup is available only in Dataz Desktop.");
 }
 
 export async function localBackupInspect(): Promise<never> {
-  throw new Error("Local backup is available only in DBX Desktop.");
+  throw new Error("Local backup is available only in Dataz Desktop.");
 }
 
 export async function localBackupImport(): Promise<never> {
-  throw new Error("Local backup is available only in DBX Desktop.");
+  throw new Error("Local backup is available only in Dataz Desktop.");
 }
 
 export async function webdavSyncInspect(config: WebDavConfig, secretsPassphrase?: string): Promise<SyncSnapshotCatalog> {
@@ -3316,11 +3316,11 @@ export async function deleteAiConversation(id: string): Promise<void> {
 // symbols for backend-module parity without changing Web's request-bound SSE
 // lifecycle or adding a partially functional persistence API.
 export async function saveAiRun(_run: AiRun): Promise<void> {
-  throw new Error("Background AI runs are only available in DBX Desktop");
+  throw new Error("Background AI runs are only available in Dataz Desktop");
 }
 
 export async function saveAiRunState(_conversation: AiConversation, _run: AiRun): Promise<void> {
-  throw new Error("Background AI runs are only available in DBX Desktop");
+  throw new Error("Background AI runs are only available in Dataz Desktop");
 }
 
 export async function loadAiRuns(): Promise<AiRun[]> {
@@ -3734,7 +3734,7 @@ export function inspectMongodbDatabaseDump(connectionId: string, database: strin
 async function checkMongoUploadSize(files: File[]) {
   const limit = await get<number>("/api/mongo/dump/upload-limit");
   const size = files.reduce((total, file) => total + file.size, 0);
-  if (size > limit) throw new Error(`MongoDB upload: ${(size / 1024 ** 3).toFixed(2)} GiB exceeds ${(limit / 1024 ** 3).toFixed(2)} GiB (DBX_MAX_UPLOAD_MB)`);
+  if (size > limit) throw new Error(`MongoDB upload: ${(size / 1024 ** 3).toFixed(2)} GiB exceeds ${(limit / 1024 ** 3).toFixed(2)} GiB (DATAZ_MAX_UPLOAD_MB)`);
 }
 
 function uploadMongoForm(url: string, form: FormData, options?: MongoSourceReadOptions): Promise<MongoRestoreSourcePreview> {
@@ -6154,9 +6154,9 @@ export async function checkMcpServerStatus(): Promise<import("@/lib/backend/taur
     native_bin_path: null,
     script_path: null,
     data_dir: null,
-    install_command: "npm install -g @dbx-app/mcp-server@latest",
-    update_command: "npm install -g @dbx-app/mcp-server@latest",
-    uninstall_command: "npm uninstall -g @dbx-app/mcp-server",
+    install_command: "npm install -g @dataz-app/mcp-server@latest",
+    update_command: "npm install -g @dataz-app/mcp-server@latest",
+    uninstall_command: "npm uninstall -g @dataz-app/mcp-server",
     error: "MCP Server status is only available in the desktop app.",
   };
 }
@@ -6210,7 +6210,7 @@ export async function installDownloadedUpdate(_cacheId: string, _expectedVersion
 }
 
 export async function relaunchApp(): Promise<void> {
-  throw new Error("Restarting DBX is only available in the desktop app.");
+  throw new Error("Restarting Dataz is only available in the desktop app.");
 }
 
 export async function getAppVersion(): Promise<string> {

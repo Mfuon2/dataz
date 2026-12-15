@@ -336,7 +336,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     await flushAsyncUpdates();
 
     // 被系统抢占的组合（Win+*、Alt+Tab、系统热键）把窗口焦点带走：键到不了页面，
-    // 但录入态必须留着，否则用户回到 DBX 后按的键会被当普通快捷键执行。
+    // 但录入态必须留着，否则用户回到 Dataz 后按的键会被当普通快捷键执行。
     const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
     try {
       window.dispatchEvent(new Event("blur"));
@@ -349,7 +349,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
       expect(shortcutsPane(host).textContent).toContain("settings.shortcutRecordKeysWindowInactive");
       expect(shortcutsPane(host).textContent).not.toContain("settings.shortcutRecordKeysRecordingHint");
 
-      // 回到 DBX：焦点自动还给录入按钮，提示回到正常文案，接着录。
+      // 回到 Dataz：焦点自动还给录入按钮，提示回到正常文案，接着录。
       window.dispatchEvent(new Event("focus"));
       await flushAsyncUpdates();
     } finally {
@@ -359,7 +359,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(button);
     expect(shortcutsPane(host).textContent).toContain("settings.shortcutRecordKeysRecordingHint");
-    // 窗口失焦不算退出录入：宿主侧不能被恢复（否则回到 DBX 后浏览器加速键又会被 WebView2 吃掉）。
+    // 窗口失焦不算退出录入：宿主侧不能被恢复（否则回到 Dataz 后浏览器加速键又会被 WebView2 吃掉）。
     expect(hoisted.hostRecording).toEqual([true]);
 
     pressKeys(button, { key: "k", ctrlKey: true, shiftKey: true });

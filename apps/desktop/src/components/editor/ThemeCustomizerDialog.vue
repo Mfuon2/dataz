@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import type { CustomTheme, CustomThemeColors } from "@/stores/settingsStore";
-import { DEFAULT_CUSTOM_THEMES, DEFAULT_CUSTOM_THEME_COLORS, DEFAULT_CUSTOM_THEME_DDL_COLORS, DEFAULT_CUSTOM_THEME_OPTIONAL_COLORS } from "@/stores/settingsStore";
+import { XCODE_THEME_COLORS, DEFAULT_CUSTOM_THEMES, DEFAULT_CUSTOM_THEME_COLORS, DEFAULT_CUSTOM_THEME_DDL_COLORS, DEFAULT_CUSTOM_THEME_OPTIONAL_COLORS } from "@/stores/settingsStore";
 import { Plus, Trash2, Copy, Pencil, ChevronDown, Palette } from "@lucide/vue";
 import { useToast } from "@/composables/useToast";
 import { useI18n } from "vue-i18n";
@@ -281,20 +281,7 @@ const presetThemes = [
   },
   {
     name: "Xcode",
-    colors: {
-      keyword: "#ad3da4",
-      field: "#5c2699",
-      function: "#3d1c77",
-      string: "#d12f1b",
-      number: "#272ad8",
-      comment: "#9ba2aa",
-      table: "#d12f1b",
-      operator: "#000000",
-      type: "#234d97",
-      builtin: "#3d1c77",
-      background: "#ffffff",
-      foreground: "#000000",
-    },
+    colors: { ...XCODE_THEME_COLORS },
   },
 ];
 
@@ -439,7 +426,7 @@ function handleExport() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `dbx-theme-${theme.name}.json`;
+  a.download = `dataz-theme-${theme.name}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

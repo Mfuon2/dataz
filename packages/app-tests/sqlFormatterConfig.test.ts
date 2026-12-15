@@ -249,7 +249,7 @@ test("does not sync invalid JSON drafts", () => {
   assert.deepEqual(synced, DEFAULT_SQL_FORMATTER_SETTINGS);
 });
 
-test("maps DBX formatter settings to sql-formatter options", () => {
+test("maps Dataz formatter settings to sql-formatter options", () => {
   assert.deepEqual(
     sqlFormatterOptions({
       ...DEFAULT_SQL_FORMATTER_SETTINGS,

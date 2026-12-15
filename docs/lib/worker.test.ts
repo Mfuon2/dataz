@@ -53,15 +53,15 @@ test("OAuth return paths stay on the DBX origin", () => {
 });
 
 test("anonymous Issue aliases redirect to one localized route", () => {
-  assert.equal(issueRedirectPath("/issue", "cn"), "/cn/issue");
-  assert.equal(issueRedirectPath("/issues/", "en"), "/en/issue");
-  assert.equal(issueRedirectPath("/cn/issues", "en"), "/cn/issue");
-  assert.equal(issueRedirectPath("/cn/issue", "cn"), null);
+  assert.equal(issueRedirectPath("/issue"), "/en/issue");
+  assert.equal(issueRedirectPath("/issues/"), "/en/issue");
+  assert.equal(issueRedirectPath("/cn/issues"), "/cn/issue");
+  assert.equal(issueRedirectPath("/cn/issue"), null);
 });
 
 test("static assets receive browser cache headers without caching HTML", () => {
   assert.equal(staticAssetCacheControl("/_next/static/chunks/app-123.js"), "public, max-age=31536000, immutable");
-  assert.equal(staticAssetCacheControl("/screenshots/dbx-light-1280.webp"), "public, max-age=86400, stale-while-revalidate=604800");
+  assert.equal(staticAssetCacheControl("/screenshots/redis-monitor.png"), "public, max-age=86400, stale-while-revalidate=604800");
   assert.equal(staticAssetCacheControl("/cn"), null);
   assert.equal(staticAssetCacheControl("/cn/changelog.txt"), null);
 });
@@ -104,7 +104,7 @@ test("agent asset proxy only streams allowlisted agents-release assets", async (
   for (const invalid of [
     "https://evil.example/dbx-agent-dameng-0.1.85.tar.zst",
     "https://github.com/t8y2/other/releases/download/agents-v0.2.130/dbx-agent-dameng-0.1.85.tar.zst",
-    "https://github.com/t8y2/dbx/releases/download/v0.6.33/DBX_0.6.33_x64-setup.exe",
+    "https://github.com/t8y2/dbx/releases/download/v0.6.33/dataz_0.6.33_x64-setup.exe",
     "https://github.com/t8y2/dbx/releases/download/agents-v0.2.130/../../secret",
     "",
   ]) {

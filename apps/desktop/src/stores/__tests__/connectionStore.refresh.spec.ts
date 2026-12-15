@@ -87,6 +87,8 @@ function installApiMocks(options?: {
 }) {
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+    listDatabaseStorage: vi.fn().mockResolvedValue([]),
+    listObjectStatistics: vi.fn().mockResolvedValue([]),
     checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
     deleteSchemaCachePrefix: options?.deleteSchemaCachePrefix ?? vi.fn().mockResolvedValue(undefined),
     getColumns: options?.getColumns ?? vi.fn().mockResolvedValue([]),
@@ -884,6 +886,8 @@ describe("connection node refresh awaits object cache invalidation", () => {
   function installConnectionApiMocks(options?: { deleteSchemaCachePrefix?: ReturnType<typeof vi.fn>; getColumns?: ReturnType<typeof vi.fn>; getTableDisplayDdl?: ReturnType<typeof vi.fn>; listDatabases?: ReturnType<typeof vi.fn>; listSchemaInfos?: ReturnType<typeof vi.fn> }) {
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: options?.deleteSchemaCachePrefix ?? vi.fn().mockResolvedValue(undefined),
       getColumns: options?.getColumns ?? vi.fn().mockResolvedValue([]),

@@ -129,7 +129,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
       await queryStore.flushPendingPersist();
       if (canClose()) await requestAppClose();
     } catch (error) {
-      console.warn("[DBX][workspace:close-empty:error]", error);
+      console.warn("[Dataz][workspace:close-empty:error]", error);
     } finally {
       closingEmptyWindow = false;
     }
@@ -209,7 +209,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
       const persistGeometry = () => {
         if (geometryPersistTimer !== undefined) window.clearTimeout(geometryPersistTimer);
         geometryPersistTimer = window.setTimeout(() => {
-          if (queryStore.isOpenTabsLoaded) void queryStore.flushPendingPersist().catch((error) => console.warn("[DBX][workspace:geometry-save]", error));
+          if (queryStore.isOpenTabsLoaded) void queryStore.flushPendingPersist().catch((error) => console.warn("[Dataz][workspace:geometry-save]", error));
         }, 300);
       };
       void (async () => {
@@ -248,43 +248,43 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
         if (tabWindowTransferListenerUnmounted) unlisten();
         else removeTabWindowTransferListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-window-transfer:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-window-transfer:listen:error]", error));
     void listenForTabWindowInfoRequest(handleIncomingTabWindowInfoRequest)
       .then((unlisten) => {
         if (tabWindowInfoListenerUnmounted) unlisten();
         else removeTabWindowInfoRequestListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-window-info-request:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-window-info-request:listen:error]", error));
     void listenForTabWindowInfoResponse(handleIncomingTabWindowInfoResponse)
       .then((unlisten) => {
         if (tabWindowInfoListenerUnmounted) unlisten();
         else removeTabWindowInfoResponseListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-window-info-response:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-window-info-response:listen:error]", error));
     void listenForTabWindowConsolidation(handleIncomingTabWindowConsolidation)
       .then((unlisten) => {
         if (tabWindowTransferListenerUnmounted) unlisten();
         else removeTabWindowConsolidationListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-window-consolidate:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-window-consolidate:listen:error]", error));
     void listenForTabWindowTransferAccepted(handleIncomingTabWindowTransferAccepted)
       .then((unlisten) => {
         if (tabWindowTransferListenerUnmounted) unlisten();
         else removeTabWindowTransferAcceptedListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-window-transfer-accepted:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-window-transfer-accepted:listen:error]", error));
     void listenForTabWindowDragPreview(handleIncomingTabWindowDragPreview)
       .then((unlisten) => {
         if (tabWindowDragPreviewListenerUnmounted) unlisten();
         else removeTabWindowDragPreviewListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-window-preview:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-window-preview:listen:error]", error));
     void listenForNativeTabDragPreviewRelease(handleNativeTabDragPreviewRelease)
       .then((unlisten) => {
         if (tabWindowDragPreviewListenerUnmounted) unlisten();
         else removeNativeTabDragPreviewReleaseListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][tab-drag-preview-release:listen:error]", error));
+      .catch((error) => console.warn("[Dataz][tab-drag-preview-release:listen:error]", error));
     window.addEventListener("pointerup", handleRemoteTabWindowPointerUp, true);
   });
   function isPointerOutsideTabBar(event: MouseEvent): boolean {
@@ -350,7 +350,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
       tabPreviewDisplayMode = "external";
       await showTabDragPreviewWebview(`${t("contextMenu.openTabInNewWindow")} · ${title}`, cursorPhysical);
     } catch (error) {
-      console.warn("[DBX][tab-window-preview:update:error]", error);
+      console.warn("[Dataz][tab-window-preview:update:error]", error);
     }
   }
 
@@ -463,7 +463,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
         },
       });
     } catch (error) {
-      console.warn("[DBX][tab-drag-preview:native-host:error]", error);
+      console.warn("[Dataz][tab-drag-preview:native-host:error]", error);
       if (nativeTabDragPreviewTransferId === payload.transferId) {
         nativeTabDragPreviewTransferId = null;
       }
@@ -614,7 +614,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
   }
 
   function handleIncomingTabWindowTransfer(payload: TabWindowTransferPayload) {
-    void acceptTabWindowTransfer(payload).catch((error) => console.warn("[DBX][workspace:receive-error]", error));
+    void acceptTabWindowTransfer(payload).catch((error) => console.warn("[Dataz][workspace:receive-error]", error));
   }
 
   function activeTabWindowTitle(): string {
@@ -641,7 +641,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
 
   function handleIncomingTabWindowConsolidation(payload: TabWindowConsolidateRequest) {
     if (currentWindowLabel.value === "main" || payload.targetWindowLabel === currentWindowLabel.value) return;
-    void moveTabsToWindow(queryStore.tabs, payload.targetWindowLabel).catch((error) => console.warn("[DBX][tab-window-consolidate:error]", error));
+    void moveTabsToWindow(queryStore.tabs, payload.targetWindowLabel).catch((error) => console.warn("[Dataz][tab-window-consolidate:error]", error));
   }
 
   function handleIncomingTabWindowTransferAccepted(payload: TabWindowTransferAcceptedPayload) {
@@ -652,7 +652,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
     stopTabDragPreviewBroadcast(drag.payload);
     cleanupSourceDrag?.();
     cleanupSourceDrag = undefined;
-    void finishSourceTransfer(drag.payload).catch((error) => console.warn("[DBX][tab-window-transfer:source-finish-error]", error));
+    void finishSourceTransfer(drag.payload).catch((error) => console.warn("[Dataz][tab-window-transfer:source-finish-error]", error));
   }
 
   async function handleRemoteTabWindowPointerUp() {
@@ -683,7 +683,7 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
         await finishSourceTransfer(payload);
         return;
       }
-      // The pointer was inside a DBX window. Preserve the source tab rather than
+      // The pointer was inside a Dataz window. Preserve the source tab rather than
       // creating an unexpected third window if its receiver is not ready.
       clearTabWindowTransfer(payload.transferId);
       return;
@@ -729,14 +729,14 @@ export function useTabWindowTransfer(options: { canCloseEmptyWindow?: () => bool
     const detachedLabels = [currentWindowLabel.value, ...otherTabWindows.value.map((target) => target.label)].filter((label) => label !== "main").sort();
     const defaultName = window.label === "main" ? t("contextMenu.mainWindow") : t("contextMenu.detachedWindow", { number: detachedLabels.indexOf(window.label) + 1 });
     const windowName = workspaceWindowNames.value[window.label] || defaultName;
-    return window.title && window.title !== "DBX" ? `${windowName} · ${window.title}` : windowName;
+    return window.title && window.title !== "Dataz" ? `${windowName} · ${window.title}` : windowName;
   }
 
   async function renameWorkspaceWindow(label: string, name: string) {
     try {
       await invoke("rename_workspace_window", { label, name });
     } catch (error) {
-      console.warn("[DBX][workspace:rename:error]", error);
+      console.warn("[Dataz][workspace:rename:error]", error);
       toast(t("common.failed"));
     }
   }

@@ -4,7 +4,7 @@ dbType: xugu
 compareModes: [schema, data]
 transferSupportLevel: best-effort
 rustVariant: Xugu
-label: 虚谷 XuguDB
+label: XuguDB
 dialect: Xugu
 runtimeMode: agent
 mcpMode: bridge

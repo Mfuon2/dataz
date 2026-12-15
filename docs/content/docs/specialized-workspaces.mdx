@@ -1,9 +1,9 @@
 ---
 title: Specialized Workspaces
-description: Manage Redis, MongoDB, Apache CouchDB, search and vector databases, HBase, message queues, etcd, ZooKeeper, Nacos, and Consul KV in DBX.
+description: Manage Redis, MongoDB, Apache CouchDB, search and vector databases, HBase, message queues, etcd, ZooKeeper, Nacos, and Consul KV in dataz.
 ---
 
-In addition to the SQL editor and data grid, DBX opens specialized workspaces for specific connection types. These interfaces use each system's native object model and management APIs, including Redis keys, MongoDB documents, vector collections, message queue topics, etcd keys, ZooKeeper ZNodes, Nacos configurations, and Consul KV entries.
+In addition to the SQL editor and data grid, dataz opens specialized workspaces for specific connection types. These interfaces use each system's native object model and management APIs, including Redis keys, MongoDB documents, vector collections, message queue topics, etcd keys, ZooKeeper ZNodes, Nacos configurations, and Consul KV entries.
 
 <Callout type="info">Specialized capabilities are enabled dynamically based on database type, server version, driver, and account privileges. If an entry point is missing, check [Database Support](/en/docs/databases), the connection test result, and server permissions.</Callout>
 
@@ -32,7 +32,7 @@ Redis and MongoDB have dedicated guides:
   </Card>
 </Cards>
 
-When a connection is read-only, DBX disables or rejects mutations in Redis, MongoDB, and GridFS. Dangerous Redis commands also pass through a separate command-safety classifier.
+When a connection is read-only, dataz disables or rejects mutations in Redis, MongoDB, and GridFS. Dangerous Redis commands also pass through a separate command-safety classifier.
 
 ## DynamoDB PartiQL
 
@@ -45,7 +45,7 @@ UPDATE "orders" SET "status" = 'PAID' WHERE "pk" = 'order-1002';
 DELETE FROM "orders" WHERE "pk" = 'order-1002';
 ```
 
-DBX calls the AWS SDK's [ExecuteStatement](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ExecuteStatement.html) rather than translating PartiQL into another SQL dialect. DynamoDB determines supported syntax, IAM permissions, and errors. This is not full relational SQL: JOIN, SQL-file execution, DDL, and cross-statement transactions are not enabled. Existing `DBX DYNAMODB SCAN` / Item commands remain supported.
+dataz calls the AWS SDK's [ExecuteStatement](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ExecuteStatement.html) rather than translating PartiQL into another SQL dialect. DynamoDB determines supported syntax, IAM permissions, and errors. This is not full relational SQL: JOIN, SQL-file execution, DDL, and cross-statement transactions are not enabled. Existing `dataz DYNAMODB SCAN` / Item commands remain supported.
 
 SELECT follows service `NextToken` values, including intermediate pages with no filter matches. Results respect the editor's row cap and a 1,000-page safety bound. A reached limit or a service response without a usable continuation token marks the result truncated and emits a warning instead of presenting partial data as complete. Use the editor row cap or narrower conditions, not SQL `LIMIT`. SELECT without a partition-key condition may scan substantial data and incur charges.
 
@@ -55,27 +55,27 @@ Projections preserve DynamoDB representations for large numbers, binary, and nes
 
 ## Search and Document Indexes
 
-Elasticsearch, Easysearch, Meilisearch, and Manticore Search use index- and document-oriented browsing. DBX displays indexes or collections from driver metadata and provides entry points for browsing, querying, and inspecting documents.
+Elasticsearch, Easysearch, Meilisearch, and Manticore Search use index- and document-oriented browsing. dataz displays indexes or collections from driver metadata and provides entry points for browsing, querying, and inspecting documents.
 
 Keep these boundaries in mind:
 
 - Elasticsearch, Easysearch, and Meilisearch connect to HTTP/HTTPS endpoints rather than traditional database TCP ports
-- Meilisearch uses DBX's built-in Rust HTTP driver; its API key is stored in the connection password field and the default port is `7700`
+- Meilisearch uses dataz's built-in Rust HTTP driver; its API key is stored in the connection password field and the default port is `7700`
 - TLS, proxying, and authentication depend on the connection type and server configuration
 - Document queries and mutations vary by driver, server version, and account privileges
 - SQL workflows such as schema diff or SQL file execution only appear when the engine reliably supports them
 
 ## Apache CouchDB
 
-Apache CouchDB uses DBX's built-in Rust HTTP driver. Each CouchDB database appears as a document collection that opens in the document browser.
+Apache CouchDB uses dataz's built-in Rust HTTP driver. Each CouchDB database appears as a document collection that opens in the document browser.
 
 - Connect to the CouchDB HTTP/HTTPS endpoint, default port `5984`. Enable TLS for `https://`; `couchdb://host:5984` URLs can be pasted directly
 - Credentials use HTTP Basic authentication from the connection username and password fields
 - Without a filter, documents are paged through `_all_docs`. A filter is sent as a Mango `selector` to `_find`, and pagination follows CouchDB's `bookmark`
-- Documents can be inserted, edited, and deleted; if an update omits `_rev`, DBX fetches the current revision first, and deletes always use the current revision
+- Documents can be inserted, edited, and deleted; if an update omits `_rev`, dataz fetches the current revision first, and deletes always use the current revision
 - The query editor accepts REST requests in the form `METHOD /path` followed by an optional JSON body, for example `GET /_all_dbs` or `POST /mydb/_find`
 
-DBX classifies every request before it runs. `GET`, `HEAD`, `OPTIONS`, and read-only `POST` endpoints (`_find`, `_explain`, `_all_docs`, `_bulk_get`, and view queries under `_design/*/_view/*`) are reads. Other `POST`, `PUT`, and document-level `DELETE` requests are writes, while `PUT /{db}` and `DELETE /{db}` are treated as dangerous. These levels drive the same confirmation and read-only safeguards used for other engines.
+dataz classifies every request before it runs. `GET`, `HEAD`, `OPTIONS`, and read-only `POST` endpoints (`_find`, `_explain`, `_all_docs`, `_bulk_get`, and view queries under `_design/*/_view/*`) are reads. Other `POST`, `PUT`, and document-level `DELETE` requests are writes, while `PUT /{db}` and `DELETE /{db}` are treated as dangerous. These levels drive the same confirmation and read-only safeguards used for other engines.
 
 ## Vector Databases
 
@@ -88,9 +88,9 @@ Qdrant, Milvus, Weaviate, and ChromaDB open a vector collection workspace. Depen
 - Upsert vectors, payloads/metadata, or documents
 - Delete records by ID or request condition
 
-The products use different APIs, collection models, and search parameters. DBX generates an engine-specific request template, but dimensions, field names, distance metrics, and index settings must match the target database.
+The products use different APIs, collection models, and search parameters. dataz generates an engine-specific request template, but dimensions, field names, distance metrics, and index settings must match the target database.
 
-<Callout type="warn">Vector upserts and deletes are write operations. Production connections should combine database privileges, DBX read-only/production protection, and human request review.</Callout>
+<Callout type="warn">Vector upserts and deletes are write operations. Production connections should combine database privileges, dataz read-only/production protection, and human request review.</Callout>
 
 ## HBase
 
@@ -141,7 +141,7 @@ Configuration history can require an additional console URL and credentials. If 
 
 The Consul workspace is split into independently loaded Overview, KV, Services, Health, Sessions, ACL, Scope, Service Mesh, Tools, and Operator domains. Capability probes distinguish supported, unsupported, forbidden, and unknown endpoints, so a permission failure in one domain does not clear data loaded by another.
 
-Connections accept an HTTP or HTTPS API address, ACL Token, Datacenter, Namespace, Admin Partition, read consistency, CA certificate, mTLS identity, certificate-verification override, timeout, and DBX Transport Layer. Agent Service and Check writes additionally require a verified, explicit Agent target; DBX refuses those writes when a load balancer makes the target ambiguous.
+Connections accept an HTTP or HTTPS API address, ACL Token, Datacenter, Namespace, Admin Partition, read consistency, CA certificate, mTLS identity, certificate-verification override, timeout, and dataz Transport Layer. Agent Service and Check writes additionally require a verified, explicit Agent target; dataz refuses those writes when a load balancer makes the target ambiguous.
 
 KV supports recursive search, versioned prefix export, immutable import preview, CAS conflict handling, transactions, atomic rename/copy, bounded transactional prefix deletion, and cancellable blocking-query Watch. Consul transactions are limited to 64 operations; larger imports and deletes are deterministically split and explicitly reported as non-atomic across batches. Cross-connection or cross-Datacenter migration is a DBX client read/write workflow, not native Consul replication.
 
@@ -149,7 +149,7 @@ Catalog and Health remain read-only discovery views. Agent Service/Check, Sessio
 
 Prepared Query, Event, and Coordinate are available under Tools. Operator reads and snapshot download are experimental. Snapshot restore, Autopilot updates, Raft changes, Keyring changes, and License updates are disabled by default with separate feature switches; enabling one does not enable another.
 
-<Callout type="warn">Consul has no per-Key history API and no native cross-Datacenter KV replication API. `ModifyIndex`, blocking indexes, and snapshots are not presented as Key history. Enterprise and Operator availability depends on Consul edition, version, Agent role, ACL policy, and explicitly enabled DBX safety settings.</Callout>
+<Callout type="warn">Consul has no per-Key history API and no native cross-Datacenter KV replication API. `ModifyIndex`, blocking indexes, and snapshots are not presented as Key history. Enterprise and Operator availability depends on Consul edition, version, Agent role, ACL policy, and explicitly enabled dataz safety settings.</Callout>
 
 ## Dashboards and Administration Views
 
@@ -166,7 +166,7 @@ These pages are for inspection and troubleshooting, not long-term monitoring. Us
 ## Safety and Compatibility Boundaries
 
 - Specialized workspaces respect connection read-only state; MCP-exposed specialized commands also follow the global MCP policy.
-- Production protection still applies to writes recognized by DBX, while database privileges remain the final boundary.
+- Production protection still applies to writes recognized by dataz, while database privileges remain the final boundary.
 - Drivers expose only capabilities they can implement reliably, so tabs can differ even within one category.
 - Management APIs and data protocols can use different ports, such as RabbitMQ Management API or the Nacos console API.
 - File paths and network reachability in Docker/Web belong to the server environment, not the browser computer.

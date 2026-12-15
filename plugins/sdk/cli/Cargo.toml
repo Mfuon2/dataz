@@ -8,7 +8,7 @@ description = "Scaffold and package DBX plugins"
 [workspace]
 
 [[bin]]
-name = "dbx-plugin"
+name = "dataz-plugin"
 path = "src/main.rs"
 
 [dependencies]

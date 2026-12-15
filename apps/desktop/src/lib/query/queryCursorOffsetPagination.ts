@@ -68,13 +68,13 @@ export async function executeCursorOffsetPage(options: {
     try {
       await discardPending();
     } catch (releaseError) {
-      console.warn("[DBX][offset-replay-large-value-release:error]", releaseError);
+      console.warn("[Dataz][offset-replay-large-value-release:error]", releaseError);
     }
     if (sessionId) {
       try {
         await options.closeSession(sessionId);
       } catch (closeError) {
-        console.warn("[DBX][offset-replay-session-close:error]", { sessionId, error: closeError });
+        console.warn("[Dataz][offset-replay-session-close:error]", { sessionId, error: closeError });
       }
     }
     throw error;

@@ -1,13 +1,13 @@
 import type { InstalledPlugin, PluginMarketplaceArtifact, PluginMarketplacePlugin, PluginMarketplaceVersion, PluginRepository, PluginRepositoryCatalogResult, PluginVersionCompatibility } from "@/types/database";
 import { uuid } from "@/lib/common/utils";
 
-// "requires-newer-dbx": the catalog (or a rejected install) says this version needs a newer DBX or
+// "requires-newer-dbx": the catalog (or a rejected install) says this version needs a newer Dataz or
 // host API than the running build. It is deliberately NOT "update": the update badge, the batch
 // selector, and the automatic update pass all key off status === "update", and offering an install
 // that the package manifest is guaranteed to reject is what this status exists to prevent.
-// "incompatible": same, except upgrading DBX cannot satisfy the requirement (upper bound such as
+// "incompatible": same, except upgrading Dataz cannot satisfy the requirement (upper bound such as
 // `<0.7.0`, an exact older version, or a host API range this build does not advertise), so the UI
-// must not offer an "Upgrade DBX" action.
+// must not offer an "Upgrade Dataz" action.
 export type MarketplacePluginStatus = "install" | "installed" | "update" | "unsupported" | "requires-newer-dbx" | "incompatible";
 
 /** Statuses that mean "engine-blocked": never an update, never auto-installed. */
@@ -17,7 +17,6 @@ export function isEngineBlockedStatus(status: MarketplacePluginStatus): status i
 
 export type MarketplacePluginSortMode = "name" | "installs" | "recently-updated" | "recently-listed" | "updates-first";
 
-const PLUGIN_STATS_URL = "https://dbxio.com/api/plugins/stats";
 const PLUGIN_STATS_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
 export type PluginInstallCounts = Record<string, number>;
@@ -25,6 +24,8 @@ export type PluginInstallCounts = Record<string, number>;
 // Public install counters from the marketplace stats worker (install beacons,
 // not raw artifact downloads). Failure is decorative: the store still renders.
 export async function fetchPluginInstallCounts(init?: RequestInit): Promise<PluginInstallCounts | null> {
+  const PLUGIN_STATS_URL = import.meta.env.VITE_DATAZ_PLUGIN_STATS_URL;
+  if (!PLUGIN_STATS_URL) return null;
   try {
     const response = await fetch(PLUGIN_STATS_URL, {
       headers: { Accept: "application/json" },
@@ -188,7 +189,7 @@ export function buildMarketplacePluginListings(results: readonly PluginRepositor
         // "installed" reading even if the catalog later marks that version incompatible.
         const blocked = latestCompatibility?.compatible === false || !!failedInstall;
         // A rejected install or a catalog verdict may be unfixable by upgrading (upper bound, exact
-        // older version): those must not advertise "Upgrade DBX". Missing hints default to true so
+        // older version): those must not advertise "Upgrade Dataz". Missing hints default to true so
         // a backend that predates the field keeps today's behaviour.
         const upgradeRequired = latestCompatibility?.compatible === false ? latestCompatibility.upgradeRequired !== false : failedInstall ? failedInstall.upgradeRequired !== false : true;
         const status: MarketplacePluginStatus = blocked && (candidateStatus === "install" || candidateStatus === "update") ? (upgradeRequired ? "requires-newer-dbx" : "incompatible") : candidateStatus;
@@ -229,7 +230,7 @@ export interface PluginIncompatibilityMark {
   /** True when `engines.host_api` (not `engines.dbx`) was the failing declaration. */
   hostApi: boolean;
   /**
-   * False when a newer DBX provably cannot satisfy the requirement (upper bound such as `<0.7.0`,
+   * False when a newer Dataz provably cannot satisfy the requirement (upper bound such as `<0.7.0`,
    * an exact older version, or an ambiguous range), in which case the UI must not offer an upgrade.
    */
   upgradeRequired: boolean;
@@ -291,7 +292,7 @@ function numericVersion(match: RegExpExecArray, offset: number): [number, number
  * lower-bound comparator can prove direction. Compound ranges, wildcards and unparsable text
  * report `false`, so the UI shows the generic "incompatible" state instead of advising an upgrade
  * that may not help. Mirrors the intent of `requirement_upgradable` in
- * crates/dbx-plugin-runtime/src/plugins/marketplace.rs, without re-implementing full semver.
+ * crates/dataz-plugin-runtime/src/plugins/marketplace.rs, without re-implementing full semver.
  */
 export function requirementSatisfiedByNewerVersion(requirement: string, current: string): boolean {
   const parts = requirement
@@ -319,19 +320,19 @@ export function requirementSatisfiedByNewerVersion(requirement: string, current:
   return operator === ">" ? comparison >= 0 : comparison > 0;
 }
 
-// Mirrors `validate_engine_requirement` in crates/dbx-plugin-runtime/src/plugins/manifest.rs
-// ("Plugin requires {DBX|DBX Host API} {requirement}, but {version} is installed"). Wrapped in
+// Mirrors `validate_engine_requirement` in crates/dataz-plugin-runtime/src/plugins/manifest.rs
+// ("Plugin requires {Dataz|Dataz Host API} {requirement}, but {version} is installed"). Wrapped in
 // "Plugin '{id}' is incompatible: …" by the installer.
-const PLUGIN_INCOMPATIBILITY_PATTERN = /Plugin requires (DBX Host API|DBX) (.+?), but (.+?) is installed/;
+const PLUGIN_INCOMPATIBILITY_PATTERN = /Plugin requires (Dataz Host API|Dataz) (.+?), but (.+?) is installed/;
 
 export function parsePluginIncompatibility(message: string): ParsedPluginIncompatibility | null {
   const match = PLUGIN_INCOMPATIBILITY_PATTERN.exec(message);
   if (!match) return null;
-  const hostApi = match[1] === "DBX Host API";
+  const hostApi = match[1] === "Dataz Host API";
   const requirement = match[2].trim();
   const current = match[3].trim();
   // Both `engines.dbx` and `engines.host_api` failures go through the same conservative check: a
-  // host API upper bound (`<1.0.0`) or an exact older version is just as unfixable as a DBX one,
+  // host API upper bound (`<1.0.0`) or an exact older version is just as unfixable as a Dataz one,
   // so the direction must be parsed rather than assumed from which field failed.
   return { hostApi, requirement, current, upgradeRequired: requirementSatisfiedByNewerVersion(requirement, current) };
 }
@@ -393,8 +394,7 @@ export function listingRepositoryCanVerify(repository: PluginRepository): boolea
   return repository.kind === "official" || repository.kind === "enterprise";
 }
 
-const INSTALL_BEACON_URL = "https://dbxio.com/api/plugins/install";
-const INSTALLATION_ID_STORAGE_KEY = "dbx-installation-id";
+const INSTALLATION_ID_STORAGE_KEY = "dataz-installation-id";
 const INSTALLATION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Anonymous, purely random per-installation id so server-side stats can count
@@ -421,6 +421,8 @@ export type PluginInstallBeaconKind = "install" | "update";
 // fails the install. `kind` separates fresh installs from version updates so
 // update traffic cannot inflate the install numbers.
 export function beaconPluginInstall(pluginId: string, version: string, kind: PluginInstallBeaconKind = "install"): void {
+  const INSTALL_BEACON_URL = import.meta.env.VITE_DATAZ_PLUGIN_INSTALL_URL;
+  if (!INSTALL_BEACON_URL) return;
   try {
     void fetch(INSTALL_BEACON_URL, {
       method: "POST",

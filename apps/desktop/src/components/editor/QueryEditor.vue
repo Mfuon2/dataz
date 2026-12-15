@@ -1846,7 +1846,7 @@ function vimModeExtension(enabled = settingsStore.editorSettings.vimModeEnabled)
   const vimExtension = codeMirrorRuntime.codeMirrorVim({ status: true });
   if (!codeMirrorRuntime.codeMirrorPrec || !codeMirrorRuntime.editorViewModule || !codeMirrorRuntime.codeMirrorGetVimCm || !codeMirrorRuntime.codeMirrorVimApi) return vimExtension;
 
-  // Beekeeper treats Vim as a first-class editor keymap. Keep it above DBX's
+  // Beekeeper treats Vim as a first-class editor keymap. Keep it above Dataz's
   // normal shortcuts so regular normal-mode keys are not stolen by other maps.
   return codeMirrorRuntime.codeMirrorPrec.highest([
     codeMirrorRuntime.editorViewModule.keymap.of([
@@ -1881,11 +1881,11 @@ function configureDbxVimCommands(vimApi: typeof import("@replit/codemirror-vim")
     cm.cm6?.contentDOM.dispatchEvent(new CustomEvent(DBX_VIM_SAVE_EVENT, { bubbles: true }));
   });
   configureVimDbxActions(vimApi, {
-    onUnknownAction: (name) => toast(name ? `Unknown DBX action: ${name}` : "Usage: :dbx <action>", 3000),
+    onUnknownAction: (name) => toast(name ? `Unknown dataz action: ${name}` : "Usage: :dataz <action>", 3000),
   });
 }
 
-// Editor-scoped actions reachable from `:dbx <action>`. Each entry reuses the
+// Editor-scoped actions reachable from `:dataz <action>`. Each entry reuses the
 // same function the keyboard shortcut runs, so Vim and shortcuts cannot drift.
 // Return false when the action does not apply; the event then keeps bubbling
 // so an outer listener (App.vue) can handle app-scoped actions.
@@ -2532,7 +2532,7 @@ const codeMirrorLifecycle = useQueryEditorCodeMirror({
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         crosshairCursor(),
         activeLineHighlighter,
-        // Vim must be mounted before DBX/default keymaps so normal-mode keys are handled first.
+        // Vim must be mounted before Dataz/default keymaps so normal-mode keys are handled first.
         initializedRuntime.vimModeComp.of(vimModeExtension(initialSettings.vimModeEnabled)),
         initializedRuntime.defaultKeymapComp.of(defaultKeymapExtension()),
         keymap.of([...searchKeymapWithoutModD(searchKeymap), ...historyKeymap, ...foldKeymapWithoutAllBindings(foldKeymap, initializedRuntime.codeMirrorFoldAll, initializedRuntime.codeMirrorUnfoldAll), ...completionKeymap]),
@@ -3704,7 +3704,7 @@ defineExpose({
   height: min(24px, calc(var(--dbx-editor-font-size, 13px) * 1.6));
   margin: 0;
   padding: 0;
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: var(--dbx-radius-fixed-6);
   vertical-align: middle;
   white-space: nowrap;
@@ -3756,7 +3756,7 @@ defineExpose({
   height: min(24px, calc(var(--dbx-editor-font-size, 13px) * 1.6));
   margin: 0;
   padding: 0;
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: var(--dbx-radius-fixed-6);
   background: transparent;
   color: transparent;
@@ -3886,7 +3886,7 @@ defineExpose({
 [data-sql-structure-hover-content="true"]::-webkit-scrollbar-thumb {
   min-width: 32px;
   min-height: 32px;
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: 999px;
   background: color-mix(in oklab, var(--foreground) 42%, transparent);
   background-clip: padding-box;
@@ -3914,7 +3914,7 @@ defineExpose({
   top: 1px;
   left: 0;
   height: 8px;
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: 999px;
   background: color-mix(in oklab, var(--foreground) 52%, transparent);
   background-clip: padding-box;

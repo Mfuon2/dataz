@@ -2,7 +2,7 @@
 
 import { createI18n } from "vue-i18n";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import i18n, { detectLocaleFromLanguages, localeFromLanguageTag, normalizeLocale, setLocale } from "@/i18n";
+import i18n, { normalizeLocale, setLocale } from "@/i18n";
 import { LOCALE_OPTIONS } from "@/lib/app/localeOptions";
 import en from "../locales/en";
 import th from "../locales/th";
@@ -27,12 +27,8 @@ describe("Thai locale", () => {
     storage.clear();
   });
 
-  it("registers Thai detection and the language menu option", () => {
+  it("registers Thai in the language menu", () => {
     expect(normalizeLocale("th")).toBe("th");
-    expect(localeFromLanguageTag("th_TH")).toBe("th");
-    expect(detectLocaleFromLanguages(["de-DE", "th-TH"])).toBe("th");
-    expect(detectLocaleFromLanguages(["de-DE"])).toBe("en");
-    expect(detectLocaleFromLanguages(["fr-FR"])).toBe("fr");
     expect(LOCALE_OPTIONS).toContainEqual(expect.objectContaining({ value: "th", flag: "🇹🇭", label: "ภาษาไทย" }));
   });
 

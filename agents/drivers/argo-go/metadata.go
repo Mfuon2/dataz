@@ -205,7 +205,7 @@ func (server *server) connectionInfo() (map[string]any, error) {
 			username = current
 		}
 	}
-	// The argo agent exclusively serves 星环Argo (Transwarp ArgoDB) connections; vanilla
+	// The argo agent exclusively serves Argo (Transwarp ArgoDB) connections; vanilla
 	// Hive/Kyuubi/Impala stay on hive-go. Brand accordingly so the connection info
 	// panel reflects the actual server family.
 	productName := "ArgoDB (Transwarp)"
@@ -509,7 +509,7 @@ func (server *server) listObjects(database, schema string, constraints metadataL
 
 // supportsRoutines reports whether the connected server is known to expose the
 // Hive procedure / function catalog views (system.procedures_v /
-// system.functions_v). This agent exclusively serves 星环Argo (Transwarp ArgoDB),
+// system.functions_v). This agent exclusively serves Argo (Transwarp ArgoDB),
 // which ships those views, so routine support is unconditional — unlike hive-go,
 // which still gates it on the connection's database_type for vanilla Hive.
 func (server *server) supportsRoutines() bool {

@@ -13,7 +13,7 @@ describe("Solr document store provider", () => {
       skip: 0,
       limit: 100,
     });
-    expect(preview).toContain("DBX SOLR QUERY DOCUMENTS");
+    expect(preview).toContain("DATAZ SOLR QUERY DOCUMENTS");
     expect(preview).toContain('core: "mycore"');
     expect(preview).toContain("offset: 0");
     expect(preview).toContain("limit: 100");

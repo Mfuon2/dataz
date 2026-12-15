@@ -63,12 +63,12 @@ describe("engine compatibility notice", () => {
     // Desktop users cannot update a browser, and browser users cannot update WebKit.
     expect(script).toContain("12.7.6");
     expect(script).toContain("Safari 17.6");
-    expect(script).toContain("Chrome、Edge、Firefox、Safari");
+    expect(script).toContain("Chrome, Edge, Firefox or Safari");
     expect(script).toContain("Update your browser to the latest version");
   });
 
   it("names the thing to upgrade in the degraded banner", () => {
-    // "建议升级后使用" was ambiguous: upgrade DBX, macOS, or Safari?
+    // "建议升级后使用" was ambiguous: upgrade Dataz, macOS, or Safari?
     expect(script).not.toContain("建议升级后使用");
     // Every language block declares `listSeparator`, so its count is the number
     // of shipped copies; each banner key must carry exactly one per language.

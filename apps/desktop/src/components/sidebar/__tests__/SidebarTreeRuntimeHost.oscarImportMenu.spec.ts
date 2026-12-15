@@ -16,7 +16,7 @@ import { useConnectionStore } from "@/stores/connectionStore";
 
 const connection: ConnectionConfig = {
   id: "oscar-1",
-  name: "神通 OSCAR",
+  name: "OSCAR",
   db_type: "oscar",
   host: "localhost",
   port: 2003,

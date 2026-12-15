@@ -209,12 +209,59 @@
   }
 }
 
+/* Keep a visible rule on standard displays and a single physical pixel on Retina.
+   Only change ordinary rules. Explicit widths, focus rings and drag targets keep their size. */
+:root {
+  --hairline: 1px;
+  /* Desktop hierarchy: compact items, controls, cards, then dialogs. */
+  --dbx-radius-default: 5px;
+  --dbx-radius-sm: 5px;
+  --dbx-radius-md: 7px;
+  --dbx-radius-lg: 10px;
+  --dbx-radius-xl: 12px;
+  --dbx-radius-fixed-4: var(--dbx-radius-sm);
+  --dbx-radius-fixed-5: 6px;
+  --dbx-radius-fixed-6: var(--dbx-radius-md);
+  --panel-radius: var(--dbx-radius-lg);
+}
+
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  :root {
+    --hairline: 0.5px;
+  }
+}
+
+/* Register alongside Tailwind so responsive resets still win. */
+@utility border { border-width: var(--hairline); }
+@utility border-x { border-inline-width: var(--hairline); }
+@utility border-y { border-block-width: var(--hairline); }
+@utility border-t { border-top-width: var(--hairline); }
+@utility border-b { border-bottom-width: var(--hairline); }
+@utility border-l { border-left-width: var(--hairline); }
+@utility border-r { border-right-width: var(--hairline); }
+
+@layer utilities {
+  /* Match Tailwind's divide direction, including reversed flex lists. */
+  :where(.divide-x > :not(:last-child)) {
+    border-inline-start-width: calc(var(--hairline) * var(--tw-divide-x-reverse, 0));
+    border-inline-end-width: calc(var(--hairline) * (1 - var(--tw-divide-x-reverse, 0)));
+  }
+  :where(.divide-y > :not(:last-child)) {
+    border-top-width: calc(var(--hairline) * var(--tw-divide-y-reverse, 0));
+    border-bottom-width: calc(var(--hairline) * (1 - var(--tw-divide-y-reverse, 0)));
+  }
+
+  .h-px:where(.bg-border, [class*="bg-border/"]) { height: var(--hairline); }
+  .w-px:where(.bg-border, [class*="bg-border/"]) { width: var(--hairline); }
+  .rounded-2xl { border-radius: calc(var(--dbx-radius-xl) * 1.25); }
+}
+
 :root[data-corner-style="large"] {
   --dbx-radius-default: 6px;
   --dbx-radius-sm: 6px;
-  --dbx-radius-md: 6px;
-  --dbx-radius-lg: 10px;
-  --dbx-radius-xl: 14px;
+  --dbx-radius-md: 9px;
+  --dbx-radius-lg: 14px;
+  --dbx-radius-xl: 16px;
   --dbx-radius-fixed-4: 6px;
   --dbx-radius-fixed-5: 7px;
   --dbx-radius-fixed-6: 10px;
@@ -289,7 +336,7 @@
   border-color: color-mix(in srgb, var(--primary) 40%, transparent) !important;
   background-color: color-mix(in srgb, var(--primary) 10%, transparent) !important;
   color: var(--primary) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent) !important;
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--primary) 30%, transparent) !important;
 }
 
 .dbx-choice-selected svg {
@@ -300,7 +347,7 @@
   border-color: var(--primary) !important;
   background-color: color-mix(in srgb, var(--primary) 10%, transparent) !important;
   color: var(--foreground) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .dbx-tile-selected:hover {
@@ -1412,7 +1459,7 @@ html.theme-claude.dark {
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
+    --border: #e8ebf0;
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
     --chart-1: oklch(0.87 0 0);
@@ -1420,13 +1467,13 @@ html.theme-claude.dark {
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.985 0 0);
+    --sidebar: var(--background);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-border: var(--border);
     --sidebar-ring: oklch(0.708 0 0);
     --success: oklch(0.62 0.17 150);
     --success-foreground: oklch(0.97 0.02 150);
@@ -1441,41 +1488,41 @@ html.theme-claude.dark {
     --dbx-chrome-muted: oklch(0.95 0 0);
     --dbx-content: oklch(1 0 0);
     --dbx-editor-toolbar: oklch(0.985 0 0);
-    --dbx-gutter: oklch(0.965 0 0);
-    --dbx-sidebar-header: oklch(0.985 0 0);
+    --dbx-gutter: #e9ecf1;
+    --dbx-sidebar-header: var(--sidebar);
   }
 
   .dark {
-    --background: oklch(0.19 0.004 285);
+    --background: #252629;
     --foreground: oklch(0.88 0.006 285);
-    --card: oklch(0.225 0.005 285);
+    --card: #292b2e;
     --card-foreground: oklch(0.88 0.006 285);
-    --popover: oklch(0.235 0.005 285);
+    --popover: #303236;
     --popover-foreground: oklch(0.89 0.006 285);
     --primary: oklch(0.86 0.008 285);
     --primary-foreground: oklch(0.19 0.004 285);
-    --secondary: oklch(0.285 0.006 285);
+    --secondary: #36383d;
     --secondary-foreground: oklch(0.88 0.006 285);
-    --muted: oklch(0.285 0.006 285);
-    --muted-foreground: oklch(0.68 0.008 285);
-    --accent: oklch(0.305 0.008 285);
+    --muted: #33353a;
+    --muted-foreground: #acaeb6;
+    --accent: #3c3f45;
     --accent-foreground: oklch(0.9 0.006 285);
     --destructive: oklch(0.68 0.18 24);
-    --border: oklch(0.54 0.006 285 / 28%);
-    --input: oklch(0.54 0.006 285 / 34%);
+    --border: rgb(196 208 228 / 16%);
+    --input: rgb(196 208 228 / 24%);
     --ring: oklch(0.62 0.008 285);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.215 0.005 285);
+    --sidebar: var(--background);
     --sidebar-foreground: oklch(0.86 0.006 285);
     --sidebar-primary: oklch(0.86 0.008 285);
     --sidebar-primary-foreground: oklch(0.19 0.004 285);
-    --sidebar-accent: oklch(0.295 0.006 285);
+    --sidebar-accent: var(--accent);
     --sidebar-accent-foreground: oklch(0.9 0.006 285);
-    --sidebar-border: oklch(0.54 0.006 285 / 28%);
+    --sidebar-border: var(--border);
     --sidebar-ring: oklch(0.62 0.008 285);
     --success: oklch(0.78 0.16 150);
     --success-foreground: oklch(0.22 0.03 150);
@@ -1486,12 +1533,12 @@ html.theme-claude.dark {
     --info: oklch(0.75 0.12 250);
     --info-foreground: oklch(0.25 0.04 250);
     --info-bg: color-mix(in oklch, var(--info) 16%, transparent);
-    --dbx-chrome: oklch(0.225 0.005 285);
-    --dbx-chrome-muted: oklch(0.25 0.006 285);
-    --dbx-content: oklch(0.19 0.004 285);
-    --dbx-editor-toolbar: oklch(0.215 0.005 285);
-    --dbx-gutter: oklch(0.205 0.004 285);
-    --dbx-sidebar-header: oklch(0.215 0.005 285);
+    --dbx-chrome: var(--card);
+    --dbx-chrome-muted: var(--muted);
+    --dbx-content: var(--background);
+    --dbx-editor-toolbar: var(--card);
+    --dbx-gutter: #383b40;
+    --dbx-sidebar-header: var(--sidebar);
   }
 
   html.theme-soft {
@@ -1656,11 +1703,11 @@ html:root.dbx-tab-dragging iframe {
   }
   body {
     @apply font-sans bg-background text-foreground;
-    text-rendering: geometricPrecision;
+    text-rendering: auto;
+    font-optical-sizing: auto;
     font-synthesis: none;
   }
-  /* Opt-in (#13359): macOS-style smoothing renders some fonts thin and blurry
-   * depending on the display and personal taste, so it stays off by default. */
+  /* Turning smoothing off restores the platform rendering defaults. */
   html.dbx-font-smoothing body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -1973,7 +2020,7 @@ html.dbx-legacy-webview [data-slot="dialog-content"] {
   width: calc(100vw - 2rem);
   max-width: 24rem;
   max-height: calc(var(--dbx-viewport-height) - 2rem);
-  border: 1px solid rgb(229, 229, 229);
+  border: var(--hairline) solid rgb(229, 229, 229);
   border-color: rgb(229, 229, 229) !important;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.16);
 }
@@ -2468,7 +2515,7 @@ html.dbx-legacy-webview [data-slot="tabs-trigger"] {
   height: calc(100% - 1px);
   padding: 0.125rem 0.375rem;
   gap: 0.375rem;
-  border: 1px solid transparent;
+  border: var(--hairline) solid transparent;
   border-radius: var(--dbx-radius-fixed-6);
   color: rgba(10, 10, 10, 0.6);
   font-size: 0.875rem;
@@ -2827,13 +2874,13 @@ body.dbx-is-resizing .cm-scroller,
 }
 .splitpanes--vertical > .splitpanes__splitter {
   width: 3px !important;
-  border-left: 1px solid var(--border);
+  border-left: var(--hairline) solid var(--border);
   background: transparent;
   cursor: col-resize;
 }
 .splitpanes--horizontal > .splitpanes__splitter {
   height: 3px !important;
-  border-top: 1px solid var(--border);
+  border-top: var(--hairline) solid var(--border);
   background: transparent;
   cursor: row-resize;
 }
@@ -2841,18 +2888,45 @@ body.dbx-is-resizing .cm-scroller,
   background: var(--ring) !important;
 }
 
-/* Panel resize handles */
+/* The frame provides separation without a second outline around each pane. */
 .app-panel-gutter {
+  --panel-gap: 5px;
+  gap: var(--panel-gap);
+  padding: 0 var(--panel-gap) var(--panel-gap);
   background: var(--dbx-gutter);
 }
-.dark .app-panel-gutter {
-  background: var(--dbx-gutter);
+.app-layout-classic {
+  --panel-gap: 3px;
+  --panel-radius: min(8px, var(--dbx-radius-lg));
 }
-.app-toolbar,
+.app-sidebar-stack {
+  gap: var(--panel-gap);
+}
+.app-toolbar {
+  border-bottom-width: 0;
+  background: var(--dbx-gutter);
+  background-image: radial-gradient(ellipse 50% 170% at 12% 0%, rgb(85 156 245 / 10%), transparent);
+}
 .app-tab-bar {
   border-color: var(--border);
-  background: var(--dbx-chrome);
+  background: var(--dbx-content);
 }
+/* Each virtual row draws its own ancestor rails, aligned with the disclosure buttons. */
+.sidebar-tree-guides::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 14px;
+  /* Reserve the disclosure gutter even when WebKit rounds a scaled indent. */
+  width: max(0px, calc(var(--tree-guides-width) - 8px));
+  background: repeating-linear-gradient(
+    to right,
+    var(--sidebar-foreground) 0 var(--hairline),
+    transparent var(--hairline) var(--tree-guide-step)
+  );
+  opacity: 0.12;
+  pointer-events: none;
+}
+
 .app-sidebar-panel {
   color: var(--sidebar-foreground);
   background: var(--sidebar);
@@ -2873,21 +2947,6 @@ body.dbx-is-resizing .cm-scroller,
 }
 html.theme-vscode .app-tab-scroll.wrap-mode .app-tab-pill[data-active-tab="false"] {
   border-color: var(--dbx-tab-outline);
-}
-.app-layout-classic .panel-resize-handle {
-  width: 3px;
-}
-.app-layout-classic .panel-resize-handle--right {
-  right: 0;
-  border-right: 1px solid var(--border);
-}
-.app-layout-classic .panel-resize-handle--left {
-  left: 0;
-  border-left: 1px solid var(--border);
-}
-.app-layout-classic .panel-resize-handle:hover,
-.app-layout-classic .panel-resize-handle:active {
-  background: var(--ring);
 }
 
 .panel-resize-handle {
@@ -2957,47 +3016,23 @@ body.dbx-is-resizing .panel-resize-handle::before {
   }
 }
 
-/* Shared menu surfaces */
-.cn-menu-translucent {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-color: rgb(255 255 255) !important;
-  background-color: oklch(1 0 0) !important;
-  box-shadow: none !important;
-  border: 0.5px solid rgb(0 0 0 / 0.12) !important;
-  border: 0.5px solid oklch(0 0 0 / 0.12) !important;
-  --tw-ring-shadow: none !important;
-}
-.dark .cn-menu-translucent {
-  background-color: rgb(23 23 23) !important;
-  background-color: oklch(0.205 0 0) !important;
-  border-color: rgb(255 255 255 / 0.1) !important;
-  border-color: oklch(1 0 0 / 0.1) !important;
-}
-
+/* Floating surfaces use the palette's own opaque fill and one outline. */
 [data-slot="context-menu-content"],
 [data-slot="context-menu-sub-content"],
 [data-slot="dropdown-menu-content"],
 [data-slot="dropdown-menu-sub-content"],
 [data-slot="select-content"],
 .cn-menu-translucent {
-  background-color: rgb(255, 255, 255) !important;
-  border: 1px solid rgba(0, 0, 0, 0.1) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
-  --tw-ring-color: transparent !important;
-  --tw-ring-shadow: 0 0 transparent !important;
-  --tw-shadow: 0 0 transparent !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: var(--popover);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--dbx-radius-lg);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 5%), 0 10px 26px rgb(0 0 0 / 10%);
 }
 
-.dark [data-slot="context-menu-content"],
-.dark [data-slot="context-menu-sub-content"],
-.dark [data-slot="dropdown-menu-content"],
-.dark [data-slot="dropdown-menu-sub-content"],
-.dark [data-slot="select-content"],
-.dark .cn-menu-translucent {
-  background-color: rgb(23, 23, 23) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+.dark :is([data-slot="context-menu-content"], [data-slot="context-menu-sub-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], .cn-menu-translucent) {
+  box-shadow: 0 3px 8px rgb(0 0 0 / 16%), 0 10px 26px rgb(0 0 0 / 24%);
 }
 
 /* A few compound pickers render their own separate surface cards. */
@@ -3219,15 +3254,7 @@ html.dbx-bg-active .cm-gutters.cm-gutters-scrolled-x {
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.18);
 }
 
-/* Inner workbench panels. One radius step above the old rounded-md (still driven by the
- * Corner style setting) and an opaque border in dark themes: a translucent 1px border on a
- * small arc nearly vanishes against the same-coloured shell, and the anti-aliased corner
- * then reads as stray pixels (most visible on Linux). */
 .dbx-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--dbx-radius-lg);
-}
-
-html.dark .dbx-panel {
-  border-color: color-mix(in srgb, rgb(104 112 126) 40%, var(--background));
+  border-radius: var(--panel-radius);
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--border) 35%, transparent);
 }

@@ -511,7 +511,7 @@ async function refreshInstalledPlugins() {
 
 // Plugin install/update/uninstall from the Plugin Center broadcasts this event;
 // without it the sidebar registry keeps the mount-time snapshot and the Table /
-// Connection context menus stay empty until DBX restarts.
+// Connection context menus stay empty until Dataz restarts.
 const onPluginsChanged = () => void refreshInstalledPlugins();
 window.addEventListener("dbx:plugins-changed", onPluginsChanged);
 onScopeDispose(() => window.removeEventListener("dbx:plugins-changed", onPluginsChanged));
@@ -2591,7 +2591,7 @@ async function loadTemplateContext(allowView = false, node: TreeNode = activeNod
     const querySchema = connectionObjectTreeQuerySchema(config, node.database, tableSchema);
     columns = await api.getColumns(node.connectionId, node.database, querySchema, node.label, node.catalog);
   } catch (e) {
-    console.warn("[DBX][tableSqlTemplate:getColumns:error]", e);
+    console.warn("[Dataz][tableSqlTemplate:getColumns:error]", e);
   }
 
   let tableType = node.tableType;
@@ -2602,7 +2602,7 @@ async function loadTemplateContext(allowView = false, node: TreeNode = activeNod
       const matched = tables.find((table) => table.name.toLowerCase() === node.label.toLowerCase());
       if (matched?.table_type) tableType = matched.table_type;
     } catch (e) {
-      console.warn("[DBX][tableSqlTemplate:listTables:error]", e);
+      console.warn("[Dataz][tableSqlTemplate:listTables:error]", e);
     }
   }
 
@@ -2744,7 +2744,7 @@ function openInsertTemplateRowsDialog() {
   // Run the health check + getColumns roundtrips while the user picks a row
   // count, so confirming the dialog does not wait on them again.
   insertTemplateRowsPrefetch = loadInsertTemplateContexts().catch((e) => {
-    console.warn("[DBX][tableSqlTemplate:prefetch:error]", e);
+    console.warn("[Dataz][tableSqlTemplate:prefetch:error]", e);
     return null;
   });
 }
@@ -4018,7 +4018,7 @@ async function refreshMutatedTableDataTabsForNode(node: TreeNode) {
   try {
     await queryStore.refreshDataTabsForTable(target);
   } catch (error) {
-    console.warn("[DBX][table-data-refresh-after-mutation:error]", { target, error });
+    console.warn("[Dataz][table-data-refresh-after-mutation:error]", { target, error });
   }
 }
 
@@ -5408,7 +5408,7 @@ async function confirmBatchDrop() {
         success: !result.failed,
         error: result.failed ? String(result.failed.message || result.failed) : undefined,
         target: targets.map((t) => t.label).join(", "),
-      }).catch((err) => console.warn("[DBX] failed to record batch drop history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record batch drop history", err));
 
       for (const target of result.succeeded) {
         closeDroppedTableObjectTabsForNode(target);
@@ -5441,7 +5441,7 @@ async function confirmBatchDrop() {
         elapsedMs: Date.now() - startTime,
         success: true,
         target: target.label,
-      }).catch((err) => console.warn("[DBX] failed to record drop history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record drop history", err));
       closeDroppedTableObjectTabsForNode(target);
       // Remove immediately so a later failure cannot leave dropped objects in the tree.
       connectionStore.removeTreeNode(target.id);
@@ -5580,7 +5580,7 @@ async function executeSidebarForeignKeyChecksTableBatch(targets: TreeNode[], bui
     success: outcome.failed.length === 0,
     error: outcome.failed.length ? outcome.failed.map(({ target, error }) => `${target.label}: ${error.message}`).join("; ") : undefined,
     target: targets.map((target) => target.label).join(", "),
-  }).catch((err) => console.warn("[DBX] failed to record foreign key checks batch history", err));
+  }).catch((err) => console.warn("[Dataz] failed to record foreign key checks batch history", err));
   if (outcome.succeeded.length) await refreshMutatedTableDataTabsForNodes(outcome.succeeded);
   return outcome;
 }
@@ -5617,7 +5617,7 @@ async function confirmBatchTruncate() {
           elapsedMs: Date.now() - startTime,
           success: true,
           target: target.label,
-        }).catch((err) => console.warn("[DBX] failed to record batch truncate history", err));
+        }).catch((err) => console.warn("[Dataz] failed to record batch truncate history", err));
         return undefined;
       },
       refreshMutatedTableDataTabsForNodes,
@@ -5667,7 +5667,7 @@ async function confirmBatchEmpty() {
       elapsedMs: Date.now() - startTime,
       success: true,
       target: target.label,
-    }).catch((err) => console.warn("[DBX] failed to record batch empty history", err));
+    }).catch((err) => console.warn("[Dataz] failed to record batch empty history", err));
   });
   for (const failure of result.failed) {
     console.error(`Failed to empty table "${failure.target.label}":`, failure.error);

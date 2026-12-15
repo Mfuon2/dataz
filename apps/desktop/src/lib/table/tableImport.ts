@@ -174,7 +174,7 @@ export interface TableImportParseSettings {
  * 导入时分隔文本的「空字段即 NULL」默认值。
  *
  * 导出端默认把 NULL 写成 `\N` 字面量、空字符串才写成空字段，所以导入端默认必须
- * 保留空字段（不当作 NULL），否则 DBX 自己导出的 CSV 在导入时会把空字符串还原成
+ * 保留空字段（不当作 NULL），否则 Dataz 自己导出的 CSV 在导入时会把空字符串还原成
  * NULL，写回 `NOT NULL DEFAULT ''` 的列就会报「不允许为 null」。
  */
 export function defaultTableImportEmptyStringAsNull(_format: TableImportSourceFormat): boolean {

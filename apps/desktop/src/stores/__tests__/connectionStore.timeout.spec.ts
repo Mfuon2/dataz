@@ -146,6 +146,8 @@ describe("connectionStore timeout recovery", () => {
     const connectDb = vi.fn().mockResolvedValue("pg-1");
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       connectDb,
       disconnectDb: vi.fn().mockResolvedValue(undefined),
@@ -516,7 +518,7 @@ describe("connectionStore timeout recovery", () => {
     expect(settingsStore.editorSettings.queryTimeoutInheritConnectionIds).toEqual([]);
   });
 
-  it("exports effective timeout snapshots for older DBX versions", async () => {
+  it("exports effective timeout snapshots for older Dataz versions", async () => {
     const encryptConfig = vi.fn().mockResolvedValue({ encrypted: true });
     const click = vi.fn();
     const NativeUrl = globalThis.URL;
@@ -946,6 +948,8 @@ describe("connectionStore timeout recovery", () => {
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       connectDb,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       disconnectDb,

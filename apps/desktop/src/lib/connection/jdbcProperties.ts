@@ -29,7 +29,7 @@ export function isSecretConnectionProperty(key: string): boolean {
 }
 
 export function quoteJdbcProperty(value: string, style: JdbcPropertyStyle): string {
-  // DBX imports legacy unquoted SQL Server %xx values as URI escapes.
+  // Dataz imports legacy unquoted SQL Server %xx values as URI escapes.
   // Brace literal percentages in generated URLs so they survive that import path.
   if (/^[\w.~%-]+$/.test(value) && (style !== "sqlserver" || !value.includes("%"))) return value;
   return style === "sqlserver" ? `{${value.replace(/}/g, "}}")}}` : `'${value.replace(/'/g, "''")}'`;
@@ -119,7 +119,7 @@ export function redactSqlServerQuery(source: string): string {
   return source;
 }
 
-/** DBX also accepts &/; separated form parameters; never split inside quoted values. */
+/** Dataz also accepts &/; separated form parameters; never split inside quoted values. */
 export function normalizeJdbcProperties(source: string, style: JdbcPropertyStyle): JdbcProperty[] | null {
   return parseJdbcProperties(source.trim().replace(/^[?&;,]+/, ""), style, { separators: style === "sqlserver" ? ";&" : ",;&" });
 }

@@ -1,1 +1,1 @@
-pub use dbx_core::models::connection::*;
+pub use dataz_core::models::connection::*;

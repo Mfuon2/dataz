@@ -3,7 +3,7 @@ import type { DriverProfileExtensionDefinition, DriverProfileKeywordContext } fr
 export const COCKROACHDB_DRIVER_PROFILE = "cockroachdb";
 
 /**
- * CockroachDB 在 DBX 里是 `postgres` + `driver_profile="cockroachdb"`，不是独立的
+ * CockroachDB 在 Dataz 里是 `postgres` + `driver_profile="cockroachdb"`，不是独立的
  * `DatabaseType`，所以 PostgreSQL 方言的关键字和函数表本来就已经生效。这里只补
  * CRDB 专有部分，由 `driverProfileExtensions` 叠加到 PG 方言之上。
  *

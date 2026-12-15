@@ -240,7 +240,7 @@ describe("when the engine reports its position only in the error message", () =>
     expect(sqlErrorDisplayPosition({ editorSql: sql, result })).toEqual({ line: 3, column: 17 });
   });
 
-  it("projects a message offset back onto the source when DBX rewrote the statement", () => {
+  it("projects a message offset back onto the source when Dataz rewrote the statement", () => {
     const source = "SELECT * FROM users";
     const executed = 'SELECT *, "id" AS "__dbx_hidden_pk" FROM users LIMIT 100 OFFSET 0;';
     const result = errorResult({

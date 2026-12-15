@@ -71,7 +71,7 @@ export function looksLikeMongoSrvHost(host: string | undefined): boolean {
 /** The form-mode fields as a `mongodb+srv://` URL; SRV carries no port and turns TLS on by default. */
 export function mongoSrvConnectionString(form: { host: string; username?: string; password?: string; database?: string; url_params?: string; ca_cert_path?: string }): string {
   const params = parseMongoUrlParams(form.url_params);
-  // SRV discovers the members itself, and DBX's TLS defaults already come from the SRV scheme.
+  // SRV discovers the members itself, and Dataz's TLS defaults already come from the SRV scheme.
   const droppedKeys = Array.from(params.keys()).filter((key) => ["directconnection", "tls", "ssl"].includes(key.toLowerCase()));
   for (const key of droppedKeys) params.delete(key);
   const caCertPath = form.ca_cert_path?.trim();

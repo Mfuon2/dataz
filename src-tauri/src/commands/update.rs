@@ -10,24 +10,15 @@ use super::{
     update_cache::{self, CacheRecord},
     update_portable,
 };
-pub use dbx_core::update::UpdateChannel;
-pub use dbx_core::update::UpdateInfo;
+pub use dataz_core::update::UpdateChannel;
+pub use dataz_core::update::UpdateInfo;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterBuilder, UpdaterExt};
 
-const OFFICIAL_UPDATE_ENDPOINTS: [&str; 2] = [
-    "https://dl.dbxio.com/releases/stable/latest.json",
-    "https://github.com/t8y2/dbx/releases/latest/download/latest.json",
-];
-const BETA_UPDATE_ENDPOINTS: [&str; 1] = ["https://dl.dbxio.com/releases/beta/latest.json"];
-#[cfg(test)]
-const R2_LATEST_RELEASE_DOWNLOAD_PREFIX: &str = "https://dl.dbxio.com/releases/latest/";
-const R2_STABLE_RELEASE_DOWNLOAD_PREFIX: &str = "https://dl.dbxio.com/releases/stable/latest/";
-const R2_BETA_RELEASE_DOWNLOAD_PREFIX: &str = "https://dl.dbxio.com/releases/beta/latest/";
-const CNB_RELEASE_DOWNLOAD_PREFIX: &str = "https://cnb.cool/dbxio.com/dbx/-/releases/download/";
-const GITHUB_RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/t8y2/dbx/releases/download/";
+use dataz_core::update::{RELEASE_DOWNLOAD_PREFIX, STABLE_UPDATE_ENDPOINT};
+
 const UPDATE_DOWNLOAD_PROGRESS_EVENT: &str = "update-download-progress";
 const DOWNLOAD_CANCELED_ERROR: &str = "Download canceled by user.";
 const UPDATE_BUSY_ERROR: &str = "UPDATE_BUSY";
@@ -47,7 +38,7 @@ fn with_update_channel(builder: UpdaterBuilder, channel: UpdateChannel) -> Updat
         // build a promoted stable release ships. Hiding the already-installed
         // artifact needs the manifest's `promoted_from`, so that lives in
         // `build_update_info` (#15341); ranking stays purely by version here.
-        dbx_core::update::is_channel_update_available(channel, &update.version.to_string(), &current.to_string())
+        dataz_core::update::is_channel_update_available(channel, &update.version.to_string(), &current.to_string())
     })
 }
 
@@ -314,7 +305,7 @@ impl PendingUpdateState {
 
     fn discard_canceled_cache(&self, root: &std::path::Path) {
         if let Err(error) = update_cache::discard(root) {
-            eprintln!("[DBX updater] failed to discard a canceled update cache: {error}");
+            eprintln!("[dataz updater] failed to discard a canceled update cache: {error}");
         }
     }
 
@@ -419,53 +410,11 @@ impl UpdateDownloadSource {
         }
     }
 
-    fn endpoints(&self, latest_version: Option<&str>, channel: UpdateChannel) -> Result<Vec<String>, String> {
-        let official: Vec<String> = match channel {
-            UpdateChannel::Stable => OFFICIAL_UPDATE_ENDPOINTS.iter().map(|endpoint| (*endpoint).to_string()).collect(),
-            UpdateChannel::Beta => BETA_UPDATE_ENDPOINTS.iter().map(|endpoint| (*endpoint).to_string()).collect(),
-        };
-        // CNB only mirrors stable releases; beta checks stay on the official R2 beta manifest.
-        if matches!(channel, UpdateChannel::Beta) {
-            return Ok(official);
-        }
-        let cnb =
-            latest_version.map(|version| format!("{CNB_RELEASE_DOWNLOAD_PREFIX}{}/latest.json", tag_version(version)));
-        match self {
-            Self::Official => {
-                let mut endpoints = official;
-                if let Some(cnb) = cnb {
-                    endpoints.push(cnb);
-                }
-                Ok(endpoints)
-            }
-            Self::Cnb => {
-                let cnb = cnb.ok_or_else(|| "Latest version is required for CNB updates.".to_string())?;
-                let mut endpoints = vec![cnb];
-                endpoints.extend(official);
-                Ok(endpoints)
-            }
-        }
-    }
-
-    fn rewrite_download_url(&self, url: &str) -> Result<Option<String>, String> {
-        let Some(target_prefix) = self.mirror_download_prefix() else { return Ok(None) };
-
-        if url.starts_with(target_prefix) {
-            return Ok(None);
-        }
-
-        // Mirror latest.json files still contain GitHub asset URLs, so rewrite only that known release prefix.
-        let rewritten = url
-            .strip_prefix(GITHUB_RELEASE_DOWNLOAD_PREFIX)
-            .map(|path| format!("{target_prefix}{path}"))
-            .ok_or_else(|| format!("Unsupported update download URL for {} source: {url}", self.label()))?;
-        Ok(Some(rewritten))
-    }
-
-    fn mirror_download_prefix(&self) -> Option<&'static str> {
-        match self {
-            Self::Cnb => Some(CNB_RELEASE_DOWNLOAD_PREFIX),
-            Self::Official => None,
+    fn endpoints(&self, release_tag: Option<&str>, channel: UpdateChannel) -> Result<Vec<String>, String> {
+        match (release_tag, channel) {
+            (Some(tag), _) => Ok(vec![format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json")]),
+            (None, UpdateChannel::Stable) => Ok(vec![STABLE_UPDATE_ENDPOINT.to_string()]),
+            (None, UpdateChannel::Beta) => Err("A beta release tag is required for dataz updates.".to_string()),
         }
     }
 
@@ -473,100 +422,14 @@ impl UpdateDownloadSource {
         &self,
         latest_version: &str,
         arch: &str,
-        channel: UpdateChannel,
         release_tag: Option<&str>,
     ) -> Result<Vec<PortableAssetCandidate>, String> {
         let normalized_version = latest_version.trim().trim_start_matches('v');
         let filename = update_portable::portable_asset_name(normalized_version, arch)?;
-        let tag = release_tag
-            .map(str::trim)
-            .filter(|tag| !tag.is_empty())
-            .map(ToOwned::to_owned)
-            .unwrap_or_else(|| tag_version(normalized_version));
-        let r2_prefix = match channel {
-            UpdateChannel::Stable => R2_STABLE_RELEASE_DOWNLOAD_PREFIX,
-            UpdateChannel::Beta => R2_BETA_RELEASE_DOWNLOAD_PREFIX,
-        };
-        let archive_urls = match self {
-            Self::Official => {
-                vec![format!("{r2_prefix}{filename}"), format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}{tag}/{filename}")]
-            }
-            Self::Cnb => vec![
-                format!("{CNB_RELEASE_DOWNLOAD_PREFIX}{tag}/{filename}"),
-                format!("{r2_prefix}{filename}"),
-                format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}{tag}/{filename}"),
-            ],
-        };
-        Ok(archive_urls
-            .into_iter()
-            .map(|archive_url| PortableAssetCandidate { signature_url: format!("{archive_url}.sig"), archive_url })
-            .collect())
-    }
-
-    fn installer_asset_candidates(
-        &self,
-        download_url: &str,
-        latest_version: Option<&str>,
-        channel: UpdateChannel,
-        release_tag: Option<&str>,
-    ) -> Vec<String> {
-        let download_path = download_url.split_once('?').map(|(url, _)| url).unwrap_or(download_url);
-        let download_path = download_path.split_once('#').map(|(url, _)| url).unwrap_or(download_path);
-        let filename = download_path.rsplit('/').next().filter(|name| !name.is_empty()).unwrap_or("");
-        let r2_prefix = match channel {
-            UpdateChannel::Stable => R2_STABLE_RELEASE_DOWNLOAD_PREFIX,
-            UpdateChannel::Beta => R2_BETA_RELEASE_DOWNLOAD_PREFIX,
-        };
-
-        let tag = release_tag
-            .map(str::trim)
-            .filter(|tag| !tag.is_empty())
-            .map(ToOwned::to_owned)
-            .or_else(|| latest_version.map(tag_version))
-            .unwrap_or_else(|| {
-                if let Some(pos) = download_url.find("/releases/download/") {
-                    let rest = &download_url[pos + "/releases/download/".len()..];
-                    if let Some(tag_end) = rest.find('/') {
-                        return rest[..tag_end].to_string();
-                    }
-                }
-                "".to_string()
-            });
-
-        let raw_candidates = match self {
-            Self::Official => {
-                let mut urls = Vec::new();
-                if !filename.is_empty() {
-                    urls.push(format!("{r2_prefix}{filename}"));
-                }
-                urls.push(download_url.to_string());
-                if !tag.is_empty() && !filename.is_empty() {
-                    urls.push(format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}{tag}/{filename}"));
-                }
-                urls
-            }
-            Self::Cnb => {
-                let mut urls = Vec::new();
-                if let Ok(Some(rewritten)) = self.rewrite_download_url(download_url) {
-                    urls.push(rewritten);
-                } else if !tag.is_empty() && !filename.is_empty() {
-                    urls.push(format!("{CNB_RELEASE_DOWNLOAD_PREFIX}{tag}/{filename}"));
-                }
-                if !filename.is_empty() {
-                    urls.push(format!("{r2_prefix}{filename}"));
-                }
-                urls.push(download_url.to_string());
-                urls
-            }
-        };
-
-        let mut unique = Vec::new();
-        for url in raw_candidates {
-            if !unique.contains(&url) {
-                unique.push(url);
-            }
-        }
-        unique
+        let tag = release_tag.unwrap_or(latest_version);
+        let tag = tag_version(tag);
+        let archive_url = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/{filename}");
+        Ok(vec![PortableAssetCandidate { signature_url: format!("{archive_url}.sig"), archive_url }])
     }
 }
 
@@ -592,15 +455,15 @@ fn release_tag_for_version(version: &Version, candidate: Option<String>) -> Resu
 #[tauri::command]
 pub async fn check_for_updates(
     locale: Option<String>,
-    source: Option<dbx_core::DownloadSource>,
+    source: Option<dataz_core::DownloadSource>,
     channel: Option<UpdateChannel>,
 ) -> Result<UpdateInfo, String> {
-    let locale = locale.unwrap_or_else(|| "zh-CN".to_string());
+    let locale = locale.unwrap_or_else(|| "en".to_string());
     let channel = channel.unwrap_or_default();
     let release =
-        dbx_core::update::fetch_latest_release_for_channel(&locale, source.unwrap_or_default(), channel).await?;
+        dataz_core::update::fetch_latest_release_for_channel(&locale, source.unwrap_or_default(), channel).await?;
     let current_version = env!("CARGO_PKG_VERSION");
-    let mut info = dbx_core::update::build_update_info(release, current_version);
+    let mut info = dataz_core::update::build_update_info(release, current_version);
     info.portable_mode = crate::data_dir::is_portable_mode();
     info.manual_update_only = requires_manual_update(IS_WINDOWS_7_TARGET);
     Ok(info)
@@ -611,29 +474,29 @@ fn requires_manual_update(is_windows_7_target: bool) -> bool {
 }
 
 #[tauri::command]
-pub async fn fetch_changelog(lang: Option<String>) -> Result<dbx_core::changelog::ChangelogData, String> {
+pub async fn fetch_changelog(lang: Option<String>) -> Result<dataz_core::changelog::ChangelogData, String> {
     let lang = lang.unwrap_or_else(|| "en".to_string());
-    dbx_core::changelog::fetch_changelog(&lang).await
+    dataz_core::changelog::fetch_changelog(&lang).await
 }
 
 #[tauri::command]
-pub async fn fetch_changelog_index(lang: Option<String>) -> Result<dbx_core::changelog::ChangelogIndex, String> {
+pub async fn fetch_changelog_index(lang: Option<String>) -> Result<dataz_core::changelog::ChangelogIndex, String> {
     let lang = lang.unwrap_or_else(|| "en".to_string());
-    dbx_core::changelog::fetch_changelog_index(&lang).await
+    dataz_core::changelog::fetch_changelog_index(&lang).await
 }
 
 #[tauri::command]
 pub async fn fetch_changelog_release(
     lang: Option<String>,
     tag: String,
-) -> Result<dbx_core::changelog::ChangelogRelease, String> {
+) -> Result<dataz_core::changelog::ChangelogRelease, String> {
     let lang = lang.unwrap_or_else(|| "en".to_string());
-    dbx_core::changelog::fetch_changelog_release(&lang, &tag).await
+    dataz_core::changelog::fetch_changelog_release(&lang, &tag).await
 }
 
 #[tauri::command]
 pub async fn get_system_proxy_url() -> Option<String> {
-    tauri::async_runtime::spawn_blocking(dbx_core::update::system_proxy_url).await.ok().flatten()
+    tauri::async_runtime::spawn_blocking(dataz_core::update::system_proxy_url).await.ok().flatten()
 }
 
 #[tauri::command]
@@ -724,7 +587,7 @@ pub fn get_downloaded_update(
         }
         Ok(None) => Ok(None),
         Err(error) => {
-            eprintln!("[DBX updater] discarded invalid cache: {error}");
+            eprintln!("[dataz updater] discarded invalid cache: {error}");
             Ok(None)
         }
     }
@@ -766,7 +629,7 @@ pub async fn download_update(
         update_cache::ensure_writable(&cache_root)?;
         let (ready, manifest, signature, notes) = if portable_mode {
             let (archive, signature) =
-                download_portable_update_inner(&app, &source, channel, &version, &release_tag, &cancellation).await?;
+                download_portable_update_inner(&app, &source, &version, &release_tag, &cancellation).await?;
             (ReadyUpdate::Portable { archive, version: version.clone() }, None, Some(signature), String::new())
         } else {
             let (update, bytes) =
@@ -776,7 +639,7 @@ pub async fn download_update(
             let notes = update.body.clone().unwrap_or_default();
             (ReadyUpdate::Installer { update: Box::new(update), bytes }, manifest, None, notes)
         };
-        let release_url = format!("https://github.com/t8y2/dbx/releases/tag/{release_tag}");
+        let release_url = format!("https://github.com/Mfuon2/dataz/releases/tag/{release_tag}");
         let info = DownloadedUpdate {
             cache_id: uuid::Uuid::new_v4().to_string(),
             version: version.to_string(),
@@ -820,7 +683,7 @@ pub async fn download_update(
             pending.finish_download(&commit_cancellation, cached, &commit_root)
         })
         .await
-        .map_err(|error| format!("Failed to finish the DBX update download: {error}"))??;
+        .map_err(|error| format!("Failed to finish the Dataz update download: {error}"))??;
         Ok(info)
     }
     .await;
@@ -838,8 +701,8 @@ async fn download_update_inner(
     release_tag: Option<&str>,
     cancellation: &Arc<DownloadCancellation>,
 ) -> Result<(Update, Vec<u8>), String> {
-    let endpoint_urls = source.endpoints(latest_version, channel)?;
-    println!("[DBX updater] checking from {} endpoints: {}", source.label(), endpoint_urls.join(", "));
+    let endpoint_urls = source.endpoints(release_tag, channel)?;
+    println!("[dataz updater] checking from {} endpoints: {}", source.label(), endpoint_urls.join(", "));
     let mut endpoints = Vec::with_capacity(endpoint_urls.len());
     for endpoint_url in endpoint_urls {
         endpoints.push(endpoint_url.parse().map_err(|e| format!("Invalid update endpoint: {e}"))?);
@@ -848,7 +711,7 @@ async fn download_update_inner(
         .endpoints(endpoints)
         .map_err(|e| format!("Failed to configure updater endpoint: {e}"))?;
 
-    if let Some(proxy_url) = dbx_core::update::system_proxy_url() {
+    if let Some(proxy_url) = dataz_core::update::system_proxy_url() {
         let proxy = proxy_url.parse().map_err(|e| format!("Invalid system proxy URL: {e}"))?;
         builder = builder.proxy(proxy);
     }
@@ -869,9 +732,11 @@ async fn download_update_inner(
     if Some(update.version.as_str()) != latest_version.map(|v| v.trim().trim_start_matches('v')) {
         return Err("Update version changed; check for updates again.".into());
     }
-    let candidates =
-        source.installer_asset_candidates(update.download_url.as_str(), latest_version, channel, release_tag);
-    println!("[DBX updater] candidates for installer download: {:?}", candidates);
+    if !update.download_url.as_str().starts_with(RELEASE_DOWNLOAD_PREFIX) {
+        return Err("The dataz release manifest points to an unsupported installer URL.".to_string());
+    }
+    let candidates = [update.download_url.to_string()];
+    println!("[dataz updater] candidates for installer download: {:?}", candidates);
 
     let mut failures = Vec::new();
 
@@ -879,7 +744,7 @@ async fn download_update_inner(
         if cancellation.is_canceled() {
             return Err(DOWNLOAD_CANCELED_ERROR.to_string());
         }
-        println!("[DBX updater] downloading installer update from {candidate_url}");
+        println!("[dataz updater] downloading installer update from {candidate_url}");
         let parsed_url = match reqwest::Url::parse(&candidate_url) {
             Ok(url) => url,
             Err(e) => {
@@ -936,26 +801,25 @@ async fn download_update_inner(
                 if cancellation.is_canceled() || error.contains("canceled") {
                     return Err(DOWNLOAD_CANCELED_ERROR.to_string());
                 }
-                println!("[DBX updater] installer candidate failed ({candidate_url}): {error}");
+                println!("[dataz updater] installer candidate failed ({candidate_url}): {error}");
                 failures.push(format!("{candidate_url}: {error}"));
             }
         }
     }
 
-    Err(format!("Failed to download update after trying all available mirrors. {}", failures.join("; ")))
+    Err(format!("Failed to download update from the dataz release. {}", failures.join("; ")))
 }
 
 async fn download_portable_update_inner(
     app: &AppHandle,
     source: &UpdateDownloadSource,
-    channel: UpdateChannel,
     latest_version: &Version,
     release_tag: &str,
     cancellation: &Arc<DownloadCancellation>,
 ) -> Result<(Vec<u8>, String), String> {
     let latest_version_text = latest_version.to_string();
     let candidates =
-        source.portable_asset_candidates(&latest_version_text, std::env::consts::ARCH, channel, Some(release_tag))?;
+        source.portable_asset_candidates(&latest_version_text, std::env::consts::ARCH, Some(release_tag))?;
     let client = portable_update_http_client()?;
     let mut failures = Vec::new();
 
@@ -963,7 +827,7 @@ async fn download_portable_update_inner(
         if cancellation.is_canceled() {
             return Err(DOWNLOAD_CANCELED_ERROR.to_string());
         }
-        println!("[DBX updater] downloading portable update from {}", candidate.archive_url);
+        println!("[dataz updater] downloading portable update from {}", candidate.archive_url);
         let result = async {
             let signature = download_bounded_bytes(
                 &client,
@@ -994,7 +858,7 @@ async fn download_portable_update_inner(
                 if cancellation.is_canceled() || error.contains("canceled") {
                     return Err(DOWNLOAD_CANCELED_ERROR.to_string());
                 }
-                println!("[DBX updater] portable update candidate failed: {error}");
+                println!("[dataz updater] portable update candidate failed: {error}");
                 failures.push(format!("{}: {error}", candidate.archive_url));
             }
         }
@@ -1008,7 +872,7 @@ fn portable_update_http_client() -> Result<reqwest::Client, String> {
         .connect_timeout(Duration::from_secs(15))
         .read_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(15 * 60));
-    if let Some(proxy_url) = dbx_core::update::system_proxy_url() {
+    if let Some(proxy_url) = dataz_core::update::system_proxy_url() {
         let proxy = reqwest::Proxy::all(&proxy_url).map_err(|error| format!("Invalid system proxy URL: {error}"))?;
         builder = builder.proxy(proxy);
     }
@@ -1188,9 +1052,7 @@ mod tests {
     use super::{
         requires_manual_update, tag_version, wait_for_download_step, wait_for_progressing_download,
         DownloadCancellation, PendingUpdateState, UpdateChannel, UpdateDownloadProgressGate, UpdateDownloadSource,
-        CNB_RELEASE_DOWNLOAD_PREFIX, DOWNLOAD_CANCELED_ERROR, GITHUB_RELEASE_DOWNLOAD_PREFIX,
-        OFFICIAL_UPDATE_ENDPOINTS, R2_BETA_RELEASE_DOWNLOAD_PREFIX, R2_LATEST_RELEASE_DOWNLOAD_PREFIX,
-        R2_STABLE_RELEASE_DOWNLOAD_PREFIX,
+        DOWNLOAD_CANCELED_ERROR, RELEASE_DOWNLOAD_PREFIX, STABLE_UPDATE_ENDPOINT,
     };
     use semver::Version;
     use std::{future::pending, sync::Arc, time::Duration};
@@ -1387,171 +1249,20 @@ mod tests {
     }
 
     #[test]
-    fn builds_official_update_endpoints() {
-        let endpoints = UpdateDownloadSource::Official.endpoints(None, UpdateChannel::Stable).unwrap();
-        assert_eq!(endpoints, OFFICIAL_UPDATE_ENDPOINTS);
-    }
-
-    #[test]
-    fn builds_official_update_endpoints_with_cnb_fallback() {
-        let endpoints = UpdateDownloadSource::Official.endpoints(Some("0.5.39"), UpdateChannel::Stable).unwrap();
-        assert_eq!(
-            endpoints,
-            vec![
-                OFFICIAL_UPDATE_ENDPOINTS[0].to_string(),
-                OFFICIAL_UPDATE_ENDPOINTS[1].to_string(),
-                format!("{CNB_RELEASE_DOWNLOAD_PREFIX}v0.5.39/latest.json"),
-            ]
-        );
-    }
-
-    #[test]
-    fn builds_cnb_update_endpoints_with_official_fallbacks() {
-        let endpoints = UpdateDownloadSource::Cnb.endpoints(Some("0.5.39"), UpdateChannel::Stable).unwrap();
-        assert_eq!(
-            endpoints,
-            vec![
-                format!("{CNB_RELEASE_DOWNLOAD_PREFIX}v0.5.39/latest.json"),
-                OFFICIAL_UPDATE_ENDPOINTS[0].to_string(),
-                OFFICIAL_UPDATE_ENDPOINTS[1].to_string(),
-            ]
-        );
-    }
-
-    #[test]
-    fn beta_update_endpoints_ignore_cnb_source() {
+    fn dataz_updates_use_the_application_release_repository() {
         for source in [UpdateDownloadSource::Official, UpdateDownloadSource::Cnb] {
-            let endpoints = source.endpoints(Some("0.5.39"), UpdateChannel::Beta).unwrap();
-            assert_eq!(endpoints, super::BETA_UPDATE_ENDPOINTS);
+            assert_eq!(source.endpoints(None, UpdateChannel::Stable).unwrap(), [STABLE_UPDATE_ENDPOINT]);
+            let tag = "v0.6.60-beta.20261028.1";
+            assert_eq!(
+                source.endpoints(Some(tag), UpdateChannel::Beta).unwrap(),
+                [format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json")]
+            );
+            let candidates = source.portable_asset_candidates("0.6.60", "x86_64", Some(tag)).unwrap();
+            assert_eq!(candidates.len(), 1);
+            let archive = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/dataz_0.6.60_x64-portable.zip");
+            assert_eq!(candidates[0].archive_url, archive);
+            assert_eq!(candidates[0].signature_url, format!("{archive}.sig"));
         }
-    }
-
-    #[test]
-    fn rewrites_github_asset_url_to_cnb() {
-        let download_url = UpdateDownloadSource::Cnb
-            .rewrite_download_url("https://github.com/t8y2/dbx/releases/download/v0.5.39/DBX_0.5.39_aarch64.dmg")
-            .unwrap()
-            .unwrap();
-        assert_eq!(download_url, "https://cnb.cool/dbxio.com/dbx/-/releases/download/v0.5.39/DBX_0.5.39_aarch64.dmg");
-    }
-
-    #[test]
-    fn accepts_existing_cnb_asset_url() {
-        let download_url = UpdateDownloadSource::Cnb
-            .rewrite_download_url("https://cnb.cool/dbxio.com/dbx/-/releases/download/v0.5.39/DBX_0.5.39_aarch64.dmg")
-            .unwrap();
-        assert_eq!(download_url, None);
-    }
-
-    #[test]
-    fn builds_signed_official_portable_asset_candidates() {
-        let candidates = UpdateDownloadSource::Official
-            .portable_asset_candidates("0.5.64", "x86_64", UpdateChannel::Stable, None)
-            .unwrap();
-        assert_eq!(candidates.len(), 2);
-        assert_eq!(
-            candidates[0].archive_url,
-            format!("{R2_STABLE_RELEASE_DOWNLOAD_PREFIX}DBX_0.5.64_x64-portable.zip")
-        );
-        assert_eq!(
-            candidates[1].archive_url,
-            format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}v0.5.64/DBX_0.5.64_x64-portable.zip")
-        );
-        assert!(candidates.iter().all(|candidate| candidate.signature_url == format!("{}.sig", candidate.archive_url)));
-    }
-
-    #[test]
-    fn builds_cnb_portable_asset_candidate_with_r2_fallback() {
-        let candidates = UpdateDownloadSource::Cnb
-            .portable_asset_candidates("v0.5.64", "aarch64", UpdateChannel::Stable, None)
-            .unwrap();
-        assert_eq!(candidates.len(), 3);
-        assert_eq!(
-            candidates[0].archive_url,
-            format!("{CNB_RELEASE_DOWNLOAD_PREFIX}v0.5.64/DBX_0.5.64_arm64-portable.zip")
-        );
-        assert_eq!(
-            candidates[1].archive_url,
-            format!("{R2_STABLE_RELEASE_DOWNLOAD_PREFIX}DBX_0.5.64_arm64-portable.zip")
-        );
-        assert_eq!(
-            candidates[2].archive_url,
-            format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}v0.5.64/DBX_0.5.64_arm64-portable.zip")
-        );
-    }
-
-    #[test]
-    fn builds_installer_asset_candidates_for_cnb_source() {
-        let candidates = UpdateDownloadSource::Cnb.installer_asset_candidates(
-            "https://github.com/t8y2/dbx/releases/download/v0.5.64/DBX_0.5.64_aarch64.dmg",
-            Some("0.5.64"),
-            UpdateChannel::Stable,
-            None,
-        );
-        assert_eq!(candidates.len(), 3);
-        assert_eq!(candidates[0], "https://cnb.cool/dbxio.com/dbx/-/releases/download/v0.5.64/DBX_0.5.64_aarch64.dmg");
-        assert_eq!(candidates[1], format!("{R2_STABLE_RELEASE_DOWNLOAD_PREFIX}DBX_0.5.64_aarch64.dmg"));
-        assert_eq!(candidates[2], "https://github.com/t8y2/dbx/releases/download/v0.5.64/DBX_0.5.64_aarch64.dmg");
-    }
-
-    #[test]
-    fn builds_installer_asset_candidates_for_official_source() {
-        let candidates = UpdateDownloadSource::Official.installer_asset_candidates(
-            "https://github.com/t8y2/dbx/releases/download/v0.5.64/DBX_0.5.64_aarch64.dmg",
-            Some("0.5.64"),
-            UpdateChannel::Stable,
-            None,
-        );
-        assert_eq!(candidates.len(), 2);
-        assert_eq!(candidates[0], format!("{R2_STABLE_RELEASE_DOWNLOAD_PREFIX}DBX_0.5.64_aarch64.dmg"));
-        assert_eq!(candidates[1], "https://github.com/t8y2/dbx/releases/download/v0.5.64/DBX_0.5.64_aarch64.dmg");
-        assert!(!candidates.iter().any(|url| url.contains("cnb.cool")));
-    }
-
-    #[test]
-    fn beta_installer_fallbacks_use_the_prerelease_release_tag() {
-        let candidates = UpdateDownloadSource::Cnb.installer_asset_candidates(
-            "https://dl.dbxio.com/releases/beta/v0.6.60-beta.20261028.1/DBX_0.6.60_x64-setup.exe?v=v0.6.60-beta.20261028.1",
-            Some("0.6.60"),
-            UpdateChannel::Beta,
-            Some("v0.6.60-beta.20261028.1"),
-        );
-        assert_eq!(
-            candidates[0],
-            "https://cnb.cool/dbxio.com/dbx/-/releases/download/v0.6.60-beta.20261028.1/DBX_0.6.60_x64-setup.exe"
-        );
-        assert_eq!(candidates[1], format!("{R2_BETA_RELEASE_DOWNLOAD_PREFIX}DBX_0.6.60_x64-setup.exe"));
-        assert_eq!(
-            candidates[2],
-            "https://dl.dbxio.com/releases/beta/v0.6.60-beta.20261028.1/DBX_0.6.60_x64-setup.exe?v=v0.6.60-beta.20261028.1"
-        );
-        assert!(!candidates.iter().any(|url| url.contains("releases/download/v0.6.60/")));
-    }
-
-    #[test]
-    fn beta_portable_candidates_never_use_stable_alias() {
-        let candidates = UpdateDownloadSource::Official
-            .portable_asset_candidates("0.6.60", "x86_64", UpdateChannel::Beta, None)
-            .unwrap();
-        assert_eq!(candidates[0].archive_url, format!("{R2_BETA_RELEASE_DOWNLOAD_PREFIX}DBX_0.6.60_x64-portable.zip"));
-        assert!(!candidates
-            .iter()
-            .any(|candidate| candidate.archive_url.starts_with(R2_LATEST_RELEASE_DOWNLOAD_PREFIX)));
-    }
-
-    #[test]
-    fn beta_portable_fallbacks_use_the_prerelease_release_tag() {
-        let candidates = UpdateDownloadSource::Cnb
-            .portable_asset_candidates("0.6.60", "x86_64", UpdateChannel::Beta, Some("v0.6.60-beta.20261028.1"))
-            .unwrap();
-        assert_eq!(
-            candidates[0].archive_url,
-            format!("{CNB_RELEASE_DOWNLOAD_PREFIX}v0.6.60-beta.20261028.1/DBX_0.6.60_x64-portable.zip")
-        );
-        assert_eq!(
-            candidates[2].archive_url,
-            format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}v0.6.60-beta.20261028.1/DBX_0.6.60_x64-portable.zip")
-        );
     }
 
     #[test]

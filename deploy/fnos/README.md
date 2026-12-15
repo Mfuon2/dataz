@@ -13,7 +13,7 @@ Run from the repository root:
 ./deploy/fnos/build.sh
 ```
 
-The script reads the version from `crates/dbx-web/Cargo.toml`, downloads and
+The script reads the version from `crates/dataz-web/Cargo.toml`, downloads and
 verifies the official `fnpack` binary when one is not already available, and
 writes these artifacts to `dist/fnos/`:
 
@@ -23,9 +23,9 @@ writes these artifacts to `dist/fnos/`:
 Optional overrides:
 
 ```bash
-DBX_FNOS_VERSION=0.6.25 \
-DBX_FNOS_IMAGE=docker.cnb.cool/dbxio.com/dbx:0.6.25 \
-DBX_FNOS_CHANGELOG='升级至 DBX 0.6.25。' \
+DATAZ_FNOS_VERSION=0.6.25 \
+DATAZ_FNOS_IMAGE=docker.cnb.cool/dbxio.com/dbx:0.6.25 \
+DATAZ_FNOS_CHANGELOG='升级至 DBX 0.6.25。' \
 FNPACK_BIN=/path/to/fnpack \
 ./deploy/fnos/build.sh
 ```
@@ -43,7 +43,7 @@ and verifies that the package version matches the image tag by default.
 - Desktop entry: opens DBX in a browser tab
 
 DBX password protection remains enabled. Users set the initial password from
-the DBX Web interface; the package never enables `DBX_DISABLE_PASSWORD`.
+the DBX Web interface; the package never enables `DATAZ_DISABLE_PASSWORD`.
 
 The draft application-center copy, support details, and privacy disclosure are
 maintained in `store-listing.zh-CN.md`.

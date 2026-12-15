@@ -253,7 +253,7 @@ watch(selectedTopic, (topic) => emit("topicSelected", topic));
 .partition-overview {
   flex: none;
   padding: 14px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background-secondary);
 }
@@ -285,7 +285,7 @@ watch(selectedTopic, (topic) => emit("topicSelected", topic));
 .partition-table th,
 .partition-table td {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   text-align: left;
 }
 

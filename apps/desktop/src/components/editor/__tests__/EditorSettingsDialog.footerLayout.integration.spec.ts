@@ -4,6 +4,7 @@ import { createApp, defineComponent, h, nextTick, type App } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useSettingsStore } from "@/stores/settingsStore";
 import EditorSettingsDialog from "../EditorSettingsDialog.vue";
 
@@ -74,11 +75,14 @@ async function mountSettings(variant: "page" | "dialog") {
   app = createApp(
     defineComponent({
       setup: () => () =>
-        h(EditorSettingsDialog, {
-          variant,
-          open: true,
-          initialTab: "editor",
-          "onUpdate:open": () => undefined,
+        h(TooltipProvider, null, {
+          default: () =>
+            h(EditorSettingsDialog, {
+              variant,
+              open: true,
+              initialTab: "editor",
+              "onUpdate:open": () => undefined,
+            }),
         }),
     }),
   );
@@ -116,6 +120,14 @@ describe("EditorSettingsDialog footer layout", () => {
   it.each([
     ["appearance", "settings.appearanceTab"],
     ["editor", "settings.editorTab"],
+    ["navigation", "settings.navigationTab"],
+    ["formatter", "settings.sqlFormatterTab"],
+    ["shortcuts", "settings.shortcutsTab"],
+    ["snippets", "settings.snippetsTab"],
+    ["data", "settings.dataTab"],
+    ["updates", "settings.updatesTab"],
+    ["tunnels", "settings.tunnelsTab"],
+    ["backups", "databaseBackup.title"],
     ["ai", "settings.aiTab"],
     ["sync", "settings.syncTab"],
     ["mcp", "settings.mcpTab"],
@@ -124,6 +136,22 @@ describe("EditorSettingsDialog footer layout", () => {
     await mountSettings("page");
     if (tab !== "editor") await switchTab(labelKey);
     expectFooterOutsideScrollingBody(host);
+    const current = host.querySelectorAll('.settings-category-nav [aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0].textContent?.trim()).toBe(i18n.global.t(labelKey));
+    expect(host.querySelector(".settings-page :is(.settings-card, .settings-surface)")).toBeTruthy();
+  });
+
+  it("moves focus across settings categories without changing the page until activation", async () => {
+    await mountSettings("page");
+    const buttons = host.querySelectorAll<HTMLButtonElement>(".settings-category-nav button");
+    const current = host.querySelector<HTMLButtonElement>('.settings-category-nav [aria-current="page"]')!;
+    current.focus();
+    current.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+    expect(document.activeElement).toBe(buttons[0]);
+    expect(current.getAttribute("aria-current")).toBe("page");
+    buttons[0].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
   });
 
   it("keeps the footer outside the scrolling body (dialog variant)", async () => {

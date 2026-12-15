@@ -231,7 +231,7 @@ const props = withDefaults(
     enableBase64Utf8Preview: false,
     readOnly: false,
     exportFormat: "dbx-kv-bundle",
-    exportFileExtension: ".dbx-kv.json",
+    exportFileExtension: ".dataz-kv.json",
     exportFallbackName: "kv-key",
     searchHighlight: null,
     enableMultiSelect: false,
@@ -1555,7 +1555,7 @@ async function exportSelectedKey(): Promise<boolean> {
     null,
     2,
   );
-  return Boolean(await saveTextFile(content, filename, "DBX KV Bundle", "json", { operation: "kv-key-export" }));
+  return Boolean(await saveTextFile(content, filename, "Dataz KV Bundle", "json", { operation: "kv-key-export" }));
 }
 
 async function exportNode(node: BrowserTreeNode) {
@@ -1913,7 +1913,7 @@ onMounted(() => {
     try {
       await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
     } catch (e) {
-      console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+      console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
     }
     try {
       await loadKeys(true, { preserveSelection: Boolean(restoredUiState.selectedKey) });
@@ -2446,7 +2446,7 @@ defineExpose({
 <style scoped>
 .kv-browser-splitpanes :deep(.splitpanes--vertical > .splitpanes__splitter) {
   width: 5px !important;
-  border-left: 1px solid var(--border);
+  border-left: var(--hairline, 1px) solid var(--border);
   background: transparent;
   cursor: col-resize;
 }

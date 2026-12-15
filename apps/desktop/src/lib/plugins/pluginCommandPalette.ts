@@ -51,7 +51,7 @@ export function usePluginCommandPalette() {
       registry.value = nextRegistry;
       items.value = pluginCommandPaletteItems(nextRegistry.listPaletteMenuCommands());
     } catch (cause) {
-      console.warn("[DBX][plugin:palette-commands]", cause);
+      console.warn("[Dataz][plugin:palette-commands]", cause);
       registry.value = null;
       items.value = [];
     }

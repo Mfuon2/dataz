@@ -233,7 +233,7 @@ const CURSOR_METHODS = [
 const CURSOR_COUNT_METHOD = { label: "count", detail: "Count the documents matched by find()", apply: "count()" } as const;
 
 /**
- * Cursor methods that change nothing: results are always materialised, so DBX
+ * Cursor methods that change nothing: results are always materialised, so Dataz
  * drops these calls at execution time. Accepted after both find() and aggregate().
  */
 const NOOP_CURSOR_METHODS = [

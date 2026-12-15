@@ -137,7 +137,7 @@ function focusOption(event: KeyboardEvent, direction: 1 | -1) {
 }
 
 .index-column-options::-webkit-scrollbar-thumb {
-  border-radius: 4px;
+  border-radius: var(--dbx-radius-sm);
   background: var(--border);
 }
 </style>

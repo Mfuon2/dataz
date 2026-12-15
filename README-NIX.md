@@ -1,6 +1,8 @@
-##  Add to NixOS system configuration
+# dataz on Nix
 
-Add DBX as a flake input and include the package in `environment.systemPackages`.
+## Add to NixOS system configuration
+
+Add dataz as a flake input and include the package in `environment.systemPackages`.
 
 ### `flake.nix`
 
@@ -9,20 +11,20 @@ Add DBX as a flake input and include the package in `environment.systemPackages`
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    dbx = {
-      url = "github:t8y2/dbx";
+    dataz = {
+      url = "github:Mfuon2/dataz";
       inputs.nixpkgs.follows = "nixpkgs"; # optional
     };
   };
 
-  outputs = { self, nixpkgs, dbx, ... }: {
+  outputs = { self, nixpkgs, dataz, ... }: {
     nixosConfigurations.my-machine = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
         ./configuration.nix
         {
           environment.systemPackages = [
-            dbx.packages.x86_64-linux.dbx-desktop
+            dataz.packages.x86_64-linux.dataz-desktop
           ];
         }
       ];
@@ -41,12 +43,12 @@ sudo nixos-rebuild switch --flake .#my-machine
 
 ## Add via Home Manager
 
-This method installs DBX for a specific user through [Home Manager](https://github.com/nix-community/home-manager).
+This method installs dataz for a specific user through [Home Manager](https://github.com/nix-community/home-manager).
 
 > [!NOTE]
 > The `inputs.nixpkgs.follows = "nixpkgs"` line is **optional**.
 > It prevents Nix from downloading a second copy of nixpkgs, but it also makes
-> DBX ineligible for the upstream binary cache (it will be built locally).
+> dataz ineligible for the upstream binary cache (it will be built locally).
 > Remove that line if you prefer to download a pre-built binary.
 
 ### `flake.nix` (standalone Home Manager)
@@ -61,20 +63,20 @@ This method installs DBX for a specific user through [Home Manager](https://gith
       inputs.nixpkgs.follows = "nixpkgs"; 
     };
 
-    dbx = {
-      url = "github:t8y2/dbx";
+    dataz = {
+      url = "github:Mfuon2/dataz";
       inputs.nixpkgs.follows = "nixpkgs"; # optional
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, dbx, ... }: {
+  outputs = { self, nixpkgs, home-manager, dataz, ... }: {
     homeConfigurations."youruser" = home-manager.lib.homeManagerConfiguration {
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       system = "x86_64-linux";
       modules = [
         {
           home.packages = [
-            dbx.packages.x86_64-linux.dbx-desktop
+            dataz.packages.x86_64-linux.dataz-desktop
           ];
         }
       ];
@@ -95,13 +97,13 @@ This method installs DBX for a specific user through [Home Manager](https://gith
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    dbx = {
-      url = "github:t8y2/dbx";
+    dataz = {
+      url = "github:Mfuon2/dataz";
       inputs.nixpkgs.follows = "nixpkgs"; # optional
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, dbx, ... }: {
+  outputs = { self, nixpkgs, home-manager, dataz, ... }: {
     nixosConfigurations.my-machine = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -110,7 +112,7 @@ This method installs DBX for a specific user through [Home Manager](https://gith
         {
           home-manager.users.youruser = {
             home.packages = [
-              dbx.packages.x86_64-linux.dbx-desktop
+              dataz.packages.x86_64-linux.dataz-desktop
             ];
           };
         }
@@ -138,11 +140,11 @@ sudo nixos-rebuild switch --flake .#my-machine
 
 ## Development Shell
 
-If you are contributing to DBX or building it from a local clone, the flake provides a fully configured development shell with Rust, Node.js, pnpm, and all GTK/WebKit system libraries:
+If you are contributing to dataz or building it from a local clone, the flake provides a fully configured development shell with Rust, Node.js, pnpm, and all GTK/WebKit system libraries:
 
 ```bash
-git clone https://github.com/t8y2/dbx
-cd dbx
+git clone https://github.com/Mfuon2/dataz
+cd dataz
 nix develop
 ```
 
@@ -159,14 +161,14 @@ Inside the shell:
 
 ## Building from Source
 
-Build the `dbx-desktop` package directly from the flake:
+Build the `dataz-desktop` package directly from the flake:
 
 ```bash
-nix build github:t8y2/dbx#dbx-desktop
+nix build github:Mfuon2/dataz#dataz-desktop
 # or, from a local clone:
-nix build .#dbx-desktop
+nix build .#dataz-desktop
 ```
 
-The resulting binary is available at `./result/bin/dbx`.
+The resulting binary is available at `./result/bin/dataz`.
 
 ---

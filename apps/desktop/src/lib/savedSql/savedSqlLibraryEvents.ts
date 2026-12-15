@@ -13,7 +13,7 @@ export async function notifySavedSqlLibraryChanged(): Promise<void> {
     const [{ emit }, { getCurrentWindow }] = await Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/window")]);
     await emit<SavedSqlLibraryChange>(SAVED_SQL_LIBRARY_CHANGED_EVENT, { sourceWindow: getCurrentWindow().label });
   } catch (error) {
-    console.warn("[DBX][saved-sql:notify:error]", error);
+    console.warn("[Dataz][saved-sql:notify:error]", error);
   }
 }
 
@@ -25,6 +25,6 @@ export async function subscribeSavedSqlLibraryChanges(refresh: () => Promise<voi
     // The originating store already has the saved content. Reloading it would
     // discard its lazy-content cache and make directory sync load every file.
     if (event.payload?.sourceWindow === sourceWindow) return;
-    void refresh().catch((error) => console.warn("[DBX][saved-sql:refresh:error]", error));
+    void refresh().catch((error) => console.warn("[Dataz][saved-sql:refresh:error]", error));
   });
 }

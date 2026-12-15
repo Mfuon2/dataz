@@ -81,7 +81,7 @@ export function clearPluginUiHtmlCache(): void {
 /** Base URL for packaged plugin UI resources on desktop hosts. */
 export function pluginUiAssetBaseUrl(pluginId: string, entryDirectory = ""): string | undefined {
   if (!isTauriRuntime()) return undefined;
-  const origin = location.protocol === "http:" || location.protocol === "https:" ? `${location.protocol}//dbx-plugin.localhost/${pluginId}/` : `dbx-plugin://localhost/${pluginId}/`;
+  const origin = location.protocol === "http:" || location.protocol === "https:" ? `${location.protocol}//dataz-plugin.localhost/${pluginId}/` : `dataz-plugin://localhost/${pluginId}/`;
   return entryDirectory ? `${origin}${entryDirectory}/` : origin;
 }
 

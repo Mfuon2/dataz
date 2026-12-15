@@ -2,7 +2,7 @@
  * Editor completion reads table and column metadata through the same backend
  * gate as the sidebar. While a large schema is loading, `getColumns` can lose
  * the race for a pooled connection and fail after the gate's checkout timeout
- * with `DBX metadata pool is busy; please retry`. The completion path used to
+ * with `Dataz metadata pool is busy; please retry`. The completion path used to
  * give up on that first failure, so one busy window left the editor without
  * table or column suggestions until the user typed something else (dbx#14075).
  *
@@ -26,13 +26,13 @@ function metadataErrorMessage(error: unknown): string {
 
 /**
  * The backend gate reports a busy pool either as the translated
- * `DBX metadata pool is busy; please retry` or, before translation, as the
+ * `Dataz metadata pool is busy; please retry` or, before translation, as the
  * driver's `connection pool checkout timed out` text. Both mean "try again
  * once the current metadata work drains", never "this table does not exist".
  */
 export function isCompletionMetadataBusyError(error: unknown): boolean {
   const message = metadataErrorMessage(error).toLowerCase();
-  return message.includes("dbx metadata pool is busy") || message.includes("connection pool checkout timed out");
+  return message.includes("dataz metadata pool is busy") || message.includes("connection pool checkout timed out");
 }
 
 export interface CompletionMetadataRetryEvent {

@@ -1,0 +1,7 @@
+2b12827c4e03ce043f10c9651f12206e97bc6fb73d7556451ae97b9d3eb7a29c  drivers/cache/libs/CacheDB.jar
+ac3d899f717c9fc6ae53277dd1d619884d619358ddfa9026db5add80e1d62ba8  drivers/gbase8a/libs/gbase-connector-java-9.5.0.10-build1-bin.jar
+fe115f05124f6b9f37e49c829a0def28f7d09a6d871dd62a0c9f856b0aaa7e91  drivers/gbase8c/libs/gbase8c-jdbc-3.0.0B02.jar
+91a05d96da16d57b906cd488cc8c90066fa3878ef17bbf48b88a9d083bafb7be  drivers/oscar/libs/oscarJDBC8.jar
+d654aa28331888e5b2079f7736a67d3c963ec80140b4775df4af4799da04c733  drivers/sundb/libs/sundb8-1.0.2.jar
+462b9c2d298ccea12e0fc903b764b63a915204fa0c7e34de6dc71884130ff184  drivers/transwarp/libs/inceptor-sdk-transwarp-6.1.0-SNAPSHOT.jar
+5e80fd4ceb270033e394ed5a1d94ed99dcfd44e777896a421f9f0b102c277c4e  drivers/uxdb/libs/uxdbjdbc-2.1.2.3p.jre8.jar

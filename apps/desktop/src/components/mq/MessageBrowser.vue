@@ -429,7 +429,7 @@ watch(kafkaStartPosition, () => {
 .message-browser {
   margin-top: 4px;
   padding: 14px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background-secondary);
 }
@@ -502,7 +502,7 @@ watch(kafkaStartPosition, () => {
 
 .kafka-load-empty kbd {
   padding: 2px 6px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   color: var(--color-text-secondary);
   font: inherit;
@@ -594,7 +594,7 @@ watch(kafkaStartPosition, () => {
   width: 100%;
   padding: 7px 10px;
   box-sizing: border-box;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   color: var(--color-text);
@@ -699,7 +699,7 @@ watch(kafkaStartPosition, () => {
 
 .message-row {
   padding: 10px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
 }
@@ -769,7 +769,7 @@ watch(kafkaStartPosition, () => {
 
 .message-headers-values span {
   padding: 2px 6px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   color: var(--color-text-secondary);
   background: var(--color-background-secondary);

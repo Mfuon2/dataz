@@ -6,7 +6,7 @@ interface UseMcpUpdateBadgeOptions {
   isDesktop: boolean;
   updateNotificationsEnabled: () => boolean;
   /**
-   * 组件更新（尤其是 DBX 重启后自动执行的待更新计划）是 MCP 状态的权威来源。
+   * 组件更新（尤其是 Dataz 重启后自动执行的待更新计划）是 MCP 状态的权威来源。
    * 更新窗口内暂停后台轮询，避免旧快照在安装完成后把工具栏更新按钮重新点亮。
    */
   shouldDeferRefresh?: () => boolean;

@@ -2,7 +2,7 @@ import { decode, encode } from "@msgpack/msgpack";
 import type { QueryTab } from "@/types/database";
 import { decodeTabResultSnapshot, encodeTabResultSnapshot, type TabResultSnapshot } from "@/lib/tabs/tabResultCache";
 
-const ARCHIVE_MAGIC = "DBX_QUERY_RESULT_ARCHIVE";
+const ARCHIVE_MAGIC = "DATAZ_QUERY_RESULT_ARCHIVE";
 const ARCHIVE_VERSION = 1;
 const ARCHIVE_CODEC = "msgpack-tab-result-snapshot";
 
@@ -103,7 +103,7 @@ export function defaultQueryResultArchiveFileName(title: string | undefined): st
     .replace(/[^A-Za-z0-9._-]+/g, "_")
     .replace(/^_+|_+$/g, "")
     .slice(0, 80);
-  return `${base || "query-results"}.dbxresults`;
+  return `${base || "query-results"}.datazresults`;
 }
 
 export async function encodeQueryResultArchive(tab: QueryTab, snapshot: TabResultSnapshot): Promise<Uint8Array> {
@@ -123,7 +123,7 @@ export async function decodeQueryResultArchive(bytes: Uint8Array | ArrayBuffer):
     const rawBytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     const decoded = decode(await gunzipBytes(rawBytes));
     if (!isRecord(decoded)) return undefined;
-    if (decoded.magic !== ARCHIVE_MAGIC || decoded.version !== ARCHIVE_VERSION || decoded.codec !== ARCHIVE_CODEC) return undefined;
+    if ((decoded.magic !== ARCHIVE_MAGIC && decoded.magic !== "DBX_QUERY_RESULT_ARCHIVE") || decoded.version !== ARCHIVE_VERSION || decoded.codec !== ARCHIVE_CODEC) return undefined;
     if (!isArchiveTab(decoded.tab)) return undefined;
     const snapshotBytes = binaryPayload(decoded.snapshot);
     if (!snapshotBytes) return undefined;

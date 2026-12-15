@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isCompletionMetadataBusyError, retryCompletionMetadata } from "@/lib/metadata/completionMetadataRetry";
 
-const BUSY = "DBX metadata pool is busy; please retry";
+const BUSY = "Dataz metadata pool is busy; please retry";
 
 function noSleep() {
   const delays: number[] = [];
@@ -14,7 +14,7 @@ function noSleep() {
 }
 
 describe("isCompletionMetadataBusyError", () => {
-  it.each([BUSY, "DBX METADATA POOL IS BUSY; PLEASE RETRY", "MySQL connection pool checkout timed out [stage=wait, timeout_ms=10000]"])("recognizes the transient gate failures: %s", (message) => {
+  it.each([BUSY, "Dataz METADATA POOL IS BUSY; PLEASE RETRY", "MySQL connection pool checkout timed out [stage=wait, timeout_ms=10000]"])("recognizes the transient gate failures: %s", (message) => {
     expect(isCompletionMetadataBusyError(new Error(message))).toBe(true);
     expect(isCompletionMetadataBusyError(message)).toBe(true);
     expect(isCompletionMetadataBusyError({ message })).toBe(true);

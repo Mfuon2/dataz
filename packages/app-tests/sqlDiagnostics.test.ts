@@ -81,7 +81,7 @@ test("returns null when the message carries no usable position", () => {
   assert.equal(sqlErrorMessagePosition('ORA-00904: "X": invalid identifier'), null);
 });
 
-test("matches DBX pagination rewrites without accepting unrelated stale SQL", () => {
+test("matches Dataz pagination rewrites without accepting unrelated stale SQL", () => {
   const editorSql = "SELECT *\nFROM projects\nWHERE ;";
   const executedSql = "SELECT *\nFROM projects\nWHERE LIMIT 100;";
 

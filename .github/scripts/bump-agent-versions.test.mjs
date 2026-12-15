@@ -37,8 +37,8 @@ test("bumps DuckDB after its initial release", () => {
 test("bumps the SQLite SSH worker from its crate path", () => {
   const result = evaluateAgentVersionBump({
     versions: { "sqlite-worker": "0.1.0" },
-    changedFiles: ["crates/dbx-sqlite-worker/src/runtime.rs"],
-    moduleExists: (path) => path === "crates/dbx-sqlite-worker",
+    changedFiles: ["crates/dataz-sqlite-worker/src/runtime.rs"],
+    moduleExists: (path) => path === "crates/dataz-sqlite-worker",
     readModuleFile: () => "",
   });
 

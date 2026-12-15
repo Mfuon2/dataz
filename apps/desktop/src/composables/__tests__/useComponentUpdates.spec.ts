@@ -46,7 +46,7 @@ const mcpStatus = {
 
 const pluginUpdate = {
   status: "update",
-  artifact: { target: "universal", url: "https://example.com/plugin.dbxp", sha256: "hash" },
+  artifact: { target: "universal", url: "https://example.com/plugin.datazp", sha256: "hash" },
   repository: { id: "official" },
   plugin: { id: "example", latestVersion: "1.1.0" },
   name: "Example plugin",
@@ -228,7 +228,7 @@ describe("useComponentUpdates", () => {
     expect(result).toEqual({ drivers: 0, jdbc: false, mcp: false, plugins: 0, skippedDrivers: 0, blockedDrivers: [], failed: [], blockedPlugins: [] });
   });
 
-  it("installs every manually selected category when no DBX update exists and automatic updates are disabled", async () => {
+  it("installs every manually selected category when no Dataz update exists and automatic updates are disabled", async () => {
     Object.assign(settings.editorSettings, {
       autoUpdateDrivers: false,
       autoUpdateJdbc: false,
@@ -441,7 +441,7 @@ describe("useComponentUpdates", () => {
 
   it("remembers an engine rejection so the automatic pass stops re-offering that version", async () => {
     resetPluginRequiresNewerDbxMarks();
-    mocks.installMarketplacePlugin.mockRejectedValue(new Error("Plugin 'example' is incompatible: Plugin requires DBX >=0.7.0, but 0.6.60 is installed"));
+    mocks.installMarketplacePlugin.mockRejectedValue(new Error("Plugin 'example' is incompatible: Plugin requires Dataz >=0.7.0, but 0.6.60 is installed"));
     const updates = useComponentUpdates({ isDesktop: true });
 
     const result = await updates.installCategory("plugins");

@@ -29,7 +29,7 @@ export interface NacosConfigEditorShortcutOptions {
 
 /**
  * Mirrors CodeMirror's `basicSetup` extension list while omitting `toggleComment`
- * from `defaultKeymap` so DBX's configurable `toggleLineComment` shortcut owns
+ * from `defaultKeymap` so Dataz's configurable `toggleLineComment` shortcut owns
  * commenting and allows clean unbinding/reassignment of `Mod+/`.
  */
 export function createNacosConfigEditorBasicExtensions(modules: NacosConfigEditorBasicModules): Extension[] {

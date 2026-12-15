@@ -16,7 +16,7 @@ function syncDocumentLanguage(locale: Locale) {
   }
 }
 
-const supportedLocales: Locale[] = ["az", "en", "es", "fr", "id", "it", "ja", "ko", "pt-BR", "pl", "ru", "th", "tr", "zh-CN", "zh-TW"];
+const supportedLocales: Locale[] = ["az", "en", "es", "fr", "id", "it", "ja", "ko", "pt-BR", "pl", "ru", "th", "tr"];
 const defaultLocale: Locale = "en";
 const loadedLocales = new Set<Locale>([defaultLocale]);
 const localeLoaders: Record<Exclude<Locale, "en">, () => Promise<{ default: LocaleMessages }>> = {
@@ -43,53 +43,8 @@ export function normalizeLocale(value: string | null): Locale | null {
   return null;
 }
 
-export function localeFromLanguageTag(value: string | null | undefined): Locale | null {
-  if (!value) return null;
-  const normalized = value.replace("_", "-").toLowerCase();
-  if (normalized === "zh" || normalized.startsWith("zh-")) {
-    if (normalized.includes("hant") || normalized.startsWith("zh-tw") || normalized.startsWith("zh-hk") || normalized.startsWith("zh-mo")) {
-      return "zh-TW";
-    }
-    return "zh-CN";
-  }
-  if (normalized === "az" || normalized.startsWith("az-")) return "az";
-  if (normalized === "en" || normalized.startsWith("en-")) return "en";
-  if (normalized === "es" || normalized.startsWith("es-")) return "es";
-  if (normalized === "id" || normalized.startsWith("id-")) return "id";
-  if (normalized === "it" || normalized.startsWith("it-")) return "it";
-  if (normalized === "fr" || normalized.startsWith("fr-")) return "fr";
-  if (normalized === "ja" || normalized.startsWith("ja-")) return "ja";
-  if (normalized === "ko" || normalized.startsWith("ko-")) return "ko";
-  if (normalized === "pt" || normalized.startsWith("pt-")) return "pt-BR";
-  if (normalized === "pl" || normalized.startsWith("pl-")) return "pl";
-  if (normalized === "ru" || normalized.startsWith("ru-")) return "ru";
-  if (normalized === "tr" || normalized.startsWith("tr-")) return "tr";
-  if (normalized === "th" || normalized.startsWith("th-")) return "th";
-  return null;
-}
-
-export function detectLocaleFromLanguages(languages: readonly string[]): Locale {
-  for (const language of languages) {
-    const locale = normalizeLocale(language) ?? localeFromLanguageTag(language);
-    if (locale) return locale;
-  }
-  return defaultLocale;
-}
-
-function detectUserLocale(): Locale {
-  try {
-    const languages = globalThis.navigator?.languages;
-    const language = globalThis.navigator?.language;
-    const candidates = Array.isArray(languages) ? [...languages] : [];
-    if (language) candidates.push(language);
-    return detectLocaleFromLanguages(candidates);
-  } catch {
-    return defaultLocale;
-  }
-}
-
 const savedLocale = normalizeLocale(safeLocalStorageGet("dbx-locale"));
-const initialLocale = savedLocale ?? detectUserLocale();
+const initialLocale = savedLocale ?? defaultLocale;
 let persistedLocale = initialLocale;
 let localeRequestId = 0;
 

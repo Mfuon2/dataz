@@ -52,7 +52,7 @@ class ValidateAgentsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             root = repo / "agents"
-            crate = repo / "crates" / "dbx-sqlite-worker"
+            crate = repo / "crates" / "dataz-sqlite-worker"
             root.mkdir()
             crate.mkdir(parents=True)
             (root / "settings.gradle").write_text(

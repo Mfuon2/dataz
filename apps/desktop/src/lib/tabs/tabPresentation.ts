@@ -944,7 +944,7 @@ export function tabIconClass(tab: QueryTab): string {
   if (tab.mode === "data" && tab.tableMeta?.tableType?.toUpperCase() === "MATERIALIZED_VIEW") return "text-indigo-500";
   if (tab.mode === "databases" || tab.mode === "objects") return "text-amber-500 dark:text-amber-400";
   if (tab.mode === "data" && connection?.db_type === "dynamodb") return "text-amber-500";
-  if (tab.mode === "data" || tab.mode === "hbase") return "text-green-500";
+  if (tab.mode === "data" || tab.mode === "hbase") return "text-muted-foreground";
   if (tab.mode === "mongo") return "text-green-400";
   if (tab.mode === "vector") return "text-cyan-400";
   if (tab.mode === "structure") return "text-blue-500";

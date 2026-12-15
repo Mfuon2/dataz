@@ -66,6 +66,8 @@ async function setupTdengineCache() {
   });
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+    listDatabaseStorage: vi.fn().mockResolvedValue([]),
+    listObjectStatistics: vi.fn().mockResolvedValue([]),
     checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
     listInstalledAgents: vi.fn().mockResolvedValue([]),
     deleteSchemaCachePrefix: vi.fn(async (prefix: string) => {
@@ -101,6 +103,8 @@ async function setupStoreWithColumnGroup() {
 
   async function loadStore(getColumns: ReturnType<typeof vi.fn>) {
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       getColumns,

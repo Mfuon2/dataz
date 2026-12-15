@@ -62,17 +62,17 @@ function context(overrides: Partial<AiContext> = {}): AiContext {
 test("agent mode prompt makes the first SQL block the executable recommendation", () => {
   const prompt = buildSystemPrompt("generate", context(), "agent");
 
-  assert.match(prompt, /Agent 模式/);
-  assert.match(prompt, /第一个 ```sql 代码块只放最终推荐 SQL/);
+  assert.match(prompt, /Agent mode/);
+  assert.match(prompt, /put only the final recommended SQL in the first ```sql code block/);
   assert.match(prompt, /execute_query/);
 });
 
 test("ask mode prompt forbids auto-execution assumptions", () => {
   const prompt = buildSystemPrompt("generate", context(), "ask");
 
-  assert.match(prompt, /Ask 模式/);
-  assert.match(prompt, /只生成 SQL 和说明/);
-  assert.match(prompt, /不要暗示已经执行或即将自动执行/);
+  assert.match(prompt, /Ask mode/);
+  assert.match(prompt, /Generate SQL and explanations only/);
+  assert.match(prompt, /do not imply that anything has run or will auto-run/);
   assert.match(prompt, /get_current_time/);
   assert.match(prompt, /utc_offset_minutes/);
   assert.match(prompt, /timezone/);
@@ -82,7 +82,7 @@ test("prompt gives explicit guidance for truncated schema context", () => {
   const prompt = buildSystemPrompt("generate", context({ truncated: true }), "ask");
 
   assert.match(prompt, /Schema context is truncated/);
-  assert.match(prompt, /如果请求可能涉及未出现的表或字段，不要猜测/);
+  assert.match(prompt, /if the request may involve tables or columns not shown, do not guess/);
   assert.match(prompt, /@table/);
 });
 
@@ -90,8 +90,8 @@ test("focused table context is not presented as a complete table list", () => {
   const prompt = buildSystemPrompt("generate", context({ schemaScope: "focused_table" }), "agent");
 
   assert.match(prompt, /focused table only; not a complete database table list/);
-  assert.match(prompt, /当前打开的表/);
-  assert.match(prompt, /只读元数据查询/);
+  assert.match(prompt, /currently opened table/);
+  assert.match(prompt, /read-only metadata query/);
   assert.doesNotMatch(prompt, /Schema context is complete\./);
 });
 
@@ -101,17 +101,17 @@ test("focused table context is not presented as a complete table list", () => {
 test("prompt documents database-qualified table mentions within the run scope", () => {
   const prompt = buildSystemPrompt("generate", context(), "ask");
 
-  assert.match(prompt, /@table、@schema\.table 或 @database\.schema\.table/);
-  assert.match(prompt, /在本次可选数据库范围内的这些表已优先放入 Schema 上下文/);
+  assert.match(prompt, /@table, @schema\.table or @database\.schema\.table/);
+  assert.match(prompt, /those within the databases available to this request are prioritized in the schema context/);
 });
 
 test("prompt enforces database dialect and single executable statement safety", () => {
   const prompt = buildSystemPrompt("generate", context({ databaseType: "sqlserver" }), "agent");
 
-  assert.match(prompt, /严格使用当前数据库方言/);
-  assert.match(prompt, /分页、日期函数、字符串拼接/);
-  assert.match(prompt, /不要生成多语句 SQL/);
-  assert.match(prompt, /不要在同一个回答里混合 SELECT 和写操作/);
+  assert.match(prompt, /Strictly use the active database dialect/);
+  assert.match(prompt, /pagination, date functions, string concatenation/);
+  assert.match(prompt, /Do not generate multi-statement SQL/);
+  assert.match(prompt, /Do not mix SELECT statements and write operations in the same answer/);
 });
 
 test("prompt includes referenced SQL library files as additional context", () => {
@@ -129,7 +129,7 @@ test("prompt includes referenced SQL library files as additional context", () =>
     "ask",
   );
 
-  assert.match(prompt, /SQL 库文件是额外上下文/);
+  assert.match(prompt, /SQL library files are additional context/);
   assert.match(prompt, /Referenced SQL library files:/);
   assert.match(prompt, /File: monthly-orders\.sql/);
   assert.match(prompt, /date_trunc\('month', created_at\)/);
@@ -192,8 +192,8 @@ test("vector agent mode lists vector tools", () => {
 test("vector focused table prompt warns about unknown collections", () => {
   const prompt = buildSystemPrompt("generate", vectorContext({ schemaScope: "focused_table" }), "agent");
 
-  assert.match(prompt, /不是完整的集合列表/);
-  assert.match(prompt, /当前打开的集合/);
+  assert.match(prompt, /not a complete collection list/);
+  assert.match(prompt, /currently opened collection/);
   assert.match(prompt, /list_collections/);
 });
 
@@ -226,12 +226,12 @@ test("buildUserPrompt skips action instruction for vector databases", () => {
   const vectorCtx = vectorContext();
   const sqlCtx = context();
 
-  const vectorPrompt = buildUserPrompt("generate", vectorCtx, "show me articles", true);
+  const vectorPrompt = buildUserPrompt("generate", vectorCtx, "show me articles");
   assert.equal(vectorPrompt, "show me articles");
 
-  const sqlPrompt = buildUserPrompt("generate", sqlCtx, "show me users", true);
+  const sqlPrompt = buildUserPrompt("generate", sqlCtx, "show me users");
   assert.match(sqlPrompt, /Action: generate/);
-  assert.match(sqlPrompt, /生成 SQL/);
+  assert.match(sqlPrompt, /Generate a SQL query/);
 });
 
 test("ask mode exposes current-time guidance for relative time filters", () => {

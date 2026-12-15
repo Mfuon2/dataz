@@ -515,7 +515,7 @@ LIMIT 100;`);
     expect(formatted).toContain("FROM source_table m");
   });
 
-  it("preserves DBX brace placeholders in generic and MySQL SQL", async () => {
+  it("preserves Dataz brace placeholders in generic and MySQL SQL", async () => {
     const sql = "SELECT ${x} AS shell_value, #{x} AS mybatis_value, '${date}' AS quoted_value";
 
     for (const dialect of ["generic", "mysql"] as const) {
@@ -550,7 +550,7 @@ LIMIT 100;`);
     expect(formatted).toContain("filters.like");
   });
 
-  it.each(["mysql", "sqlite"] as const)("does not rewrite LIKE inside DBX placeholders in the %s dialect", async (dialect) => {
+  it.each(["mysql", "sqlite"] as const)("does not rewrite LIKE inside Dataz placeholders in the %s dialect", async (dialect) => {
     for (const [lowerPlaceholder, upperPlaceholder] of [
       ["${like}", "${LIKE}"],
       ["#{like}", "#{LIKE}"],
@@ -978,7 +978,7 @@ AND owner_id = 42`,
 
 /**
  * `layoutStyle: "classic"` selects sql-formatter's own layout — the default
- * before v0.6.16 replaced it with DBX's printer — so these expectations are the
+ * before v0.6.16 replaced it with Dataz's printer — so these expectations are the
  * byte-for-byte output of the verbatim v0.6.15 `formatSqlText` (issue #11228).
  * The layout engine alone is not a v0.6.15 reproduction: v0.6.16 also changed
  * the `expressionWidth` and `fromClauseLayout` defaults, so both are set back
@@ -1030,7 +1030,7 @@ describe("classic layout style (v0.6.15 reproduction)", () => {
       "CREATE TABLE IF NOT EXISTS `delivery_emp_info` (`id` varchar(20) NOT NULL comment 'pk', `emp_id` varchar(20) NOT NULL comment 'emp id', `delivery_type_ids` varchar(512) default NULL comment 'types', `update_time` datetime NOT NULL comment 'updated', CONSTRAINT idx_emp_phone UNIQUE (emp_id)) engine = innodb default charset = utf8mb4 comment 'emp info';";
 
     // `default` / `comment` staying lowercase is genuine upstream behaviour
-    // (they are not keyword-cased in these positions), not a DBX bug to fix.
+    // (they are not keyword-cased in these positions), not a Dataz bug to fix.
     expect(await formatSqlText(sql, "mysql", classic)).toBe(
       lines(
         "CREATE TABLE IF NOT EXISTS `delivery_emp_info` (",
@@ -1065,7 +1065,7 @@ describe("classic layout style (v0.6.15 reproduction)", () => {
 
     // The bracketed value lists are restored verbatim; the `VALUES` line
     // breaks and the trailing-comma placement are sql-formatter's own
-    // classic layout for this shape, not DBX post-processing.
+    // classic layout for this shape, not Dataz post-processing.
     expect(await formatSqlText(sql, sqlFormatDialectForDbType("doris"), classic)).toBe(
       lines(
         "CREATE TABLE IF NOT EXISTS example_db.my_table (",
@@ -1136,7 +1136,7 @@ describe("classic layout style (v0.6.15 reproduction)", () => {
     await expect(formatSqlText(sql, "oracle", { ...classic, functionCase: "upper" })).resolves.toBe(lines("SELECT", "  SUBSTRB(NAME, 1, 3),", "  INSTR2(NAME, 'x'),", "  LENGTHB(NAME)", "FROM", "  t;"));
   });
 
-  it("uses the DBX layout by default and keeps classic selectable", async () => {
+  it("uses the Dataz layout by default and keeps classic selectable", async () => {
     const sql = "select * from task order by created_at desc;";
     const collapsed = "SELECT * FROM task ORDER BY created_at DESC;";
 
@@ -1162,7 +1162,7 @@ describe("classic layout style (v0.6.15 reproduction)", () => {
 });
 
 describe("PostgreSQL MERGE formatting (#12592)", () => {
-  // sql-formatter 15's postgresql grammar predates PG15 MERGE, so the DBX
+  // sql-formatter 15's postgresql grammar predates PG15 MERGE, so the Dataz
   // layout printer used to emit one token per line for these statements.
   const merge = "MERGE INTO target t USING source s ON t.id = s.id WHEN MATCHED THEN UPDATE SET name = s.name WHEN NOT MATCHED THEN INSERT (id, name) VALUES (s.id, s.name);";
 

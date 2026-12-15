@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use dbx_core::query::pl_debug::{
+use dataz_core::query::pl_debug::{
     self, PlDebugAccess, PlDebugCompile, PlDebugCompileRef, PlDebugInspect, PlDebugOperation, PlDebugRead,
     PlDebugReceipt, PlDebugSessionRef, PlDebugStart,
 };

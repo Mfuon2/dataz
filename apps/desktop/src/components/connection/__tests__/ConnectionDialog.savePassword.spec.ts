@@ -337,3 +337,15 @@ describe("Elasticsearch API key authentication", () => {
     expect(document.querySelector('input[placeholder="Base64(id:api_key)"]')).toBeNull();
   });
 });
+
+it.each([true, false])("toggles production on the main form from %s and saves the new scope", async (initial) => {
+  await mountDialog(redisConnection({ is_production: initial }));
+  const checkbox = document.querySelector<HTMLInputElement>('[data-testid="connection-production"]')!;
+  expect(checkbox.checked).toBe(initial);
+  checkbox.click();
+  await settle();
+  expect(checkbox.checked).toBe(!initial);
+  buttonNamed("Save").click();
+  await settle();
+  expect(store.updateConnection).toHaveBeenCalledWith(expect.objectContaining({ is_production: initial ? undefined : true }));
+});

@@ -32,7 +32,6 @@ const TARGET_LABELS = {
   ru: "Russian",
   th: "Thai",
   tr: "Turkish",
-  "zh-TW": "Traditional Chinese used in Taiwan",
 };
 const TARGET_LOCALES = Object.keys(TARGET_LABELS);
 

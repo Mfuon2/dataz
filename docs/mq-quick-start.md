@@ -42,7 +42,7 @@
 │  └────────────────┘        └──────────────────┘            │
 │           ▼                         ▼                        │
 │  ┌────────────────────────────────────────────────────┐    │
-│  │         dbx-core/mq/service.rs (*_core)             │    │
+│  │         dataz-core/mq/service.rs (*_core)             │    │
 │  └────────────────────────────────────────────────────┘    │
 │           ▼                                                  │
 │  ┌────────────────────────────────────────────────────┐    │
@@ -343,7 +343,7 @@ console.log(permissions) // { 'my-app-role': ['produce', 'consume'] }
 所有后端功能已通过 Axum routes 暴露为 REST API：
 
 ```rust
-// crates/dbx-web/src/main.rs
+// crates/dataz-web/src/main.rs
 .route("/mq/test-connection", post(routes::mq::test_connection))
 .route("/mq/tenants/list", post(routes::mq::list_tenants))
 .route("/mq/tenants/create", post(routes::mq::create_tenant))
@@ -397,14 +397,14 @@ cargo build --release --features mq-admin
 
 ### 禁用 MQ 功能
 ```bash
-cargo build -p dbx --release --no-default-features --features duckdb-sidecar,sqlite-sqlcipher,system-fonts
+cargo build -p dataz --release --no-default-features --features duckdb-sidecar,sqlite-sqlcipher,system-fonts
 ```
 
 ### 检查编译
 ```bash
-cargo check --package dbx-core --features mq-admin
-cargo check --package dbx --features mq-admin
-cargo check --package dbx-web --features mq-admin
+cargo check --package dataz-core --features mq-admin
+cargo check --package dataz --features mq-admin
+cargo check --package dataz-web --features mq-admin
 ```
 
 ## 后续扩展
@@ -414,7 +414,7 @@ cargo check --package dbx-web --features mq-admin
 Kafka 使用 Java Agent，RocketMQ 使用 Go 原生 Agent；两者均通过 Rust 适配器接入。新增 MQ 系统时：
 
 1. 在 `agents/drivers/<name>/` 实现 JSON-RPC Agent（参考 `kafka` / `rocketmq`）
-2. 在 `crates/dbx-core/src/mq/adapters/` 实现 `MessageQueueAdmin`
+2. 在 `crates/dataz-core/src/mq/adapters/` 实现 `MessageQueueAdmin`
 3. 在 `build_adapter()`、`agent_catalog`、`database-drivers.manifest.json` 注册
 4. 在前端连接对话框增加独立顶层入口（不要在内层 `mqSystem` 下拉合并类型）
 
@@ -496,7 +496,7 @@ RabbitMQ 的 AMQP 监听端口与 Management HTTP 监听端口是独立配置。
 
 1. 实现 `MessageQueueAdmin` trait：
 ```rust
-// crates/dbx-core/src/mq/adapters/kafka.rs
+// crates/dataz-core/src/mq/adapters/kafka.rs
 pub struct KafkaAdmin { /* ... */ }
 
 #[async_trait]

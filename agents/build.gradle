@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id 'com.gradleup.shadow' version '9.6.1' apply false
 }
@@ -20,6 +22,34 @@ allprojects {
     }
 }
 
+def verifyVendoredDrivers = tasks.register('verifyVendoredDrivers') {
+    def manifest = file('vendor-jars.sha256')
+    def jars = fileTree('drivers') { include '**/libs/*.jar' }
+    inputs.file(manifest)
+    inputs.files(jars)
+    doLast {
+        def expected = manifest.readLines().collectEntries { line ->
+            def (digest, path) = line.split('  ', 2)
+            [(path): digest]
+        }
+        def actual = jars.files.collectEntries { jar ->
+            def digest = MessageDigest.getInstance('SHA-256')
+            jar.withInputStream { stream ->
+                byte[] buffer = new byte[65536]
+                int count
+                while ((count = stream.read(buffer)) != -1) {
+                    digest.update(buffer, 0, count)
+                }
+            }
+            [(relativePath(jar).replace(File.separator, '/')): digest.digest().encodeHex().toString()]
+        }
+        if (actual != expected) {
+            def changed = (expected.keySet() + actual.keySet()).findAll { expected[it] != actual[it] }
+            throw new GradleException("Unexpected vendored driver JARs: ${changed.join(', ')}")
+        }
+    }
+}
+
 subprojects {
     if (name == 'test-support') {
         apply plugin: 'java-library'
@@ -38,6 +68,10 @@ subprojects {
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.4'
     }
 
+    tasks.withType(JavaCompile).configureEach {
+        dependsOn(verifyVendoredDrivers)
+    }
+
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
     }
@@ -47,6 +81,7 @@ configure(agentProjects) {
     apply plugin: 'com.gradleup.shadow'
 
     tasks.named('shadowJar') {
+        dependsOn(verifyVendoredDrivers)
         archiveBaseName = "dbx-agent-${project.name}"
         archiveClassifier = ''
     }

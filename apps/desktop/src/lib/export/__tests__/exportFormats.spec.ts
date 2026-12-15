@@ -39,7 +39,7 @@ describe("formatCsv NULL handling", () => {
 
   it("restores the legacy empty field when the marker is disabled", () => {
     // 关闭字面量时 NULL 是完全空字段、空字符串是 `""`：CSV 引号语义上仍有区别，
-    // 但 DBX 的导入端比较的是去引号后的值，因此旧格式在往返时依赖不了这个区别。
+    // 但 Dataz 的导入端比较的是去引号后的值，因此旧格式在往返时依赖不了这个区别。
     expect(
       formatCsv(
         ["id", "name"],

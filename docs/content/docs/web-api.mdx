@@ -1,19 +1,19 @@
 ---
 title: Web API Reference
-description: Internal HTTP APIs used by the DBX Web and Docker UI, including authentication, queries, background jobs, uploads, and downloads.
+description: Internal HTTP APIs used by the dataz Web and Docker UI, including authentication, queries, background jobs, uploads, and downloads.
 ---
 
-<Callout type="warn">This API powers the DBX Web UI and internal tooling such as the MCP Web backend. It is not a separate public integration contract. Endpoints and payloads may change between releases. For scripting and agent workflows, prefer [@dbx-app/cli](/en/docs/cli) or [@dbx-app/mcp-server](/en/docs/mcp) when possible.</Callout>
+<Callout type="warn">This API powers the dataz Web UI and internal tooling such as the MCP Web backend. It is not a separate public integration contract. Endpoints and payloads may change between releases. For scripting and agent workflows, prefer [@dbx-app/cli](/en/docs/cli) or [@dataz-app/mcp-server](/en/docs/mcp) when possible.</Callout>
 
 ## Base URL
 
-By default, DBX Web listens on port `4224`:
+By default, dataz Web listens on port `4224`:
 
 ```text
 http://localhost:4224
 ```
 
-When deployed behind a reverse-proxy subpath, set `DBX_PUBLIC_BASE_PATH` and prefix every route. For example, with `/dbx`:
+When deployed behind a reverse-proxy subpath, set `DATAZ_PUBLIC_BASE_PATH` and prefix every route. For example, with `/dbx`:
 
 ```text
 https://example.com/dbx/api/auth/check
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 On success, the response sets `Set-Cookie: dbx_session=...`. Reuse that cookie on later requests.
 
-Five consecutive login failures trigger an approximately 60-second lockout. Sessions live in the current Web process and require login again after restart. The cookie is `HttpOnly`, uses `SameSite=Lax`, and follows `DBX_PUBLIC_BASE_PATH` for its path.
+Five consecutive login failures trigger an approximately 60-second lockout. Sessions live in the current Web process and require login again after restart. The cookie is `HttpOnly`, uses `SameSite=Lax`, and follows `DATAZ_PUBLIC_BASE_PATH` for its path.
 
 ### Logout
 
@@ -84,26 +84,26 @@ Cookie: dbx_session=...
 
 | Variable | Purpose |
 | --- | --- |
-| `DBX_PASSWORD` | Set an initial password at container startup |
-| `DBX_DISABLE_PASSWORD=1` | Disable password protection entirely |
-| `DBX_PORT` | Change the listen port (default `4224`) |
-| `DBX_DATA_DIR` | Data directory containing `dbx.db` |
-| `DBX_PUBLIC_BASE_PATH` | Serve DBX under a subpath such as `/dbx` |
-| `DBX_MAX_UPLOAD_MB` | Override the general request and uploaded-file limit; default 1024 MB. Multipart routes reserve fixed protocol overhead (set at least `4096` for a 4 GiB file) |
-| `DBX_AGENT_DIR` | Override the Web Agent/driver directory; defaults to `agents` under the data directory |
-| `DBX_STATIC_DIR` | Override the Web static asset directory |
-| `RUST_LOG` | Configure Rust backend log filtering; the default is `dbx_web=info,tower_http=info` |
+| `DATAZ_PASSWORD` | Set an initial password at container startup |
+| `DATAZ_DISABLE_PASSWORD=1` | Disable password protection entirely |
+| `DATAZ_PORT` | Change the listen port (default `4224`) |
+| `DATAZ_DATA_DIR` | Data directory containing `dataz.db` |
+| `DATAZ_PUBLIC_BASE_PATH` | Serve dataz under a subpath such as `/dbx` |
+| `DATAZ_MAX_UPLOAD_MB` | Override the general request and uploaded-file limit; default 1024 MB. Multipart routes reserve fixed protocol overhead (set at least `4096` for a 4 GiB file) |
+| `DATAZ_AGENT_DIR` | Override the Web Agent/driver directory; defaults to `agents` under the data directory |
+| `DATAZ_STATIC_DIR` | Override the Web static asset directory |
+| `RUST_LOG` | Configure Rust backend log filtering; the default is `dataz_web=info,tower_http=info` |
 | `RUST_BACKTRACE=1` | Include Rust backtraces when an error reports one |
 
 ## Logging and Troubleshooting
 
-DBX Web reads the standard `RUST_LOG` filter when it starts. For a focused diagnostic run, increase the Web and HTTP middleware targets without enabling every dependency:
+dataz Web reads the standard `RUST_LOG` filter when it starts. For a focused diagnostic run, increase the Web and HTTP middleware targets without enabling every dependency:
 
 ```bash
-RUST_LOG=dbx_web=debug,tower_http=info ./dbx
+RUST_LOG=dataz_web=debug,tower_http=info ./dataz
 ```
 
-Set `RUST_BACKTRACE=1` as well when the error includes a Rust backtrace. If the problem is inside another DBX crate, add its target to the same filter, such as `dbx_core`, `dbx_drivers`, `dbx_sql`, `dbx_plugin_runtime`, `dbx_ai_provider`, or `dbx_platform`. `RUST_LOG=debug` enables a much broader and noisier filter. Logs are written to the process output; redirect that output when you need to save a diagnostic file.
+Set `RUST_BACKTRACE=1` as well when the error includes a Rust backtrace. If the problem is inside another dataz crate, add its target to the same filter, such as `dataz_core`, `dataz_drivers`, `dataz_sql`, `dataz_plugin_runtime`, `dataz_ai_provider`, or `dataz_platform`. `RUST_LOG=debug` enables a much broader and noisier filter. Logs are written to the process output; redirect that output when you need to save a diagnostic file.
 
 ## Request Format
 
@@ -112,7 +112,7 @@ Set `RUST_BACKTRACE=1` as well when the error includes a Rust backtrace. If the 
 - Errors usually return JSON with an `error` field and an HTTP status code.
 - Long-running export, import, transfer, SQL-file, and AI operations commonly use a start request plus SSE progress and cancel/download routes rather than one synchronous response.
 
-Only the data-grid extractor currently exposes a tested, scoped OpenAPI document at `/api/query/data-grid-extractor-openapi.json`. It does not cover the complete DBX Web API or version the other routes.
+Only the data-grid extractor currently exposes a tested, scoped OpenAPI document at `/api/query/data-grid-extractor-openapi.json`. It does not cover the complete dataz Web API or version the other routes.
 
 ## Connection APIs
 
@@ -397,7 +397,7 @@ Other MongoDB routes include `aggregate-documents`, `insert-documents`, `update-
 
 For automation, these packages are usually easier to maintain than calling the Web API directly:
 
-- MCP: [@dbx-app/mcp-server](/en/docs/mcp)
+- MCP: [@dataz-app/mcp-server](/en/docs/mcp)
 - CLI: [@dbx-app/cli](/en/docs/cli)
 
 When MCP runs against a deployed Web instance, set:
@@ -405,15 +405,15 @@ When MCP runs against a deployed Web instance, set:
 ```json
 {
   "env": {
-    "DBX_WEB_URL": "http://localhost:4224",
-    "DBX_WEB_PASSWORD": "your-password"
+    "DATAZ_WEB_URL": "http://localhost:4224",
+    "DATAZ_WEB_PASSWORD": "your-password"
   }
 }
 ```
 
 The MCP server handles login and session cookies for you.
 
-CLI supports the same `DBX_WEB_URL` and `DBX_WEB_PASSWORD` variables. Both integrations reuse server-side connections, drivers, read-only protection, production protection, and database privileges, making them easier to maintain across DBX upgrades than copied internal route payloads.
+CLI supports the same `DATAZ_WEB_URL` and `DATAZ_WEB_PASSWORD` variables. Both integrations reuse server-side connections, drivers, read-only protection, production protection, and database privileges, making them easier to maintain across dataz upgrades than copied internal route payloads.
 
 ## Writes, Safety, and File Boundaries
 
@@ -427,9 +427,9 @@ CLI supports the same `DBX_WEB_URL` and `DBX_WEB_PASSWORD` variables. Both integ
 
 See the repository examples:
 
-- [examples/web-api/automation.sh](https://github.com/t8y2/dbx/tree/main/examples/web-api/automation.sh)
-- [examples/docker/docker-compose.yml](https://github.com/t8y2/dbx/tree/main/examples/docker/docker-compose.yml)
-- [examples/cli/basic-workflow.sh](https://github.com/t8y2/dbx/tree/main/examples/cli/basic-workflow.sh)
+- [examples/web-api/automation.sh](https://github.com/Mfuon2/dataz/blob/main/examples/web-api/automation.sh)
+- [examples/docker/docker-compose.yml](https://github.com/Mfuon2/dataz/blob/main/examples/docker/docker-compose.yml)
+- [examples/cli/basic-workflow.sh](https://github.com/Mfuon2/dataz/blob/main/examples/cli/basic-workflow.sh)
 
 ## Route Groups
 
@@ -442,4 +442,4 @@ The Web backend exposes many more routes for the UI, including:
 - `/api/agents/*` and `/api/jdbc/*` for driver management
 - `/api/history/*` and `/api/saved-sql/*` for editor state
 
-Browse `crates/dbx-web/src/main.rs` in the repository for the full route list.
+Browse `crates/dataz-web/src/main.rs` in the repository for the full route list.

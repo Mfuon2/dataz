@@ -64,7 +64,7 @@ export function queryTimeoutSecsForConcurrentIndex(configuredTimeoutSecs: number
 
 /**
  * What a script is allowed to change. Mirrors `StatementScope` in
- * `dbx-core/src/query/mod.rs`; the two must agree or the client and the server
+ * `dataz-core/src/query/mod.rs`; the two must agree or the client and the server
  * will disagree about whether a statement may be cancelled.
  */
 export type StatementScope = "read" | "write" | "schema-change";

@@ -19,6 +19,8 @@ async function setupStore(connection: ConnectionConfig, api: Record<string, unkn
   const saveSchemaCache = vi.fn().mockResolvedValue(undefined);
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+    listDatabaseStorage: vi.fn().mockResolvedValue([]),
+    listObjectStatistics: vi.fn().mockResolvedValue([]),
     checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
     deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
     loadSchemaCache: vi.fn().mockResolvedValue(null),

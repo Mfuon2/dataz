@@ -347,8 +347,8 @@ test("defaults query-result export row limit settings", () => {
 });
 
 test("normalizes editor theme settings", () => {
-  assert.equal(DEFAULT_EDITOR_SETTINGS.theme, "app");
-  assert.equal(normalizeEditorSettings({}).theme, "app");
+  assert.equal(DEFAULT_EDITOR_SETTINGS.theme, "xcode");
+  assert.equal(normalizeEditorSettings({}).theme, "xcode");
   assert.equal(normalizeEditorSettings({ theme: "app" }).theme, "app");
   assert.equal(normalizeEditorSettings({ theme: "vscode-light" }).theme, "vscode-light");
   assert.equal(normalizeEditorSettings({ theme: "invalid" as any }).theme, DEFAULT_EDITOR_SETTINGS.theme);
@@ -506,7 +506,7 @@ test("defaults sidebar table search to disabled and preserves saved booleans", (
   assert.equal(DEFAULT_EDITOR_SETTINGS.sidebarTableSearchLocal, true);
   assert.equal(normalizeEditorSettings({}).sidebarTableSearchLocal, true);
   assert.equal(normalizeEditorSettings({ sidebarTableSearchLocal: false }).sidebarTableSearchLocal, false);
-  assert.equal(DEFAULT_EDITOR_SETTINGS.sidebarGlobalSearchLocal, false);
+  assert.equal(DEFAULT_EDITOR_SETTINGS.sidebarGlobalSearchLocal, true);
   assert.equal(normalizeEditorSettings({ sidebarGlobalSearchLocal: true }).sidebarGlobalSearchLocal, true);
 });
 
@@ -779,14 +779,14 @@ test("normalizes table column template fields", () => {
 });
 
 test("normalizes grid drawer widths", () => {
-  assert.equal(DEFAULT_EDITOR_SETTINGS.tableInfoActiveTab, "ddl");
-  assert.equal(DEFAULT_EDITOR_SETTINGS.tableInfoDrawerWidth, 320);
-  assert.equal(DEFAULT_EDITOR_SETTINGS.cellDetailDrawerWidth, 380);
+  assert.equal(DEFAULT_EDITOR_SETTINGS.tableInfoActiveTab, "triggers");
+  assert.equal(DEFAULT_EDITOR_SETTINGS.tableInfoDrawerWidth, 900);
+  assert.equal(DEFAULT_EDITOR_SETTINGS.cellDetailDrawerWidth, 269);
   assert.equal(DEFAULT_EDITOR_SETTINGS.cellDetailPanelLayout, "bottom");
   assert.equal(DEFAULT_EDITOR_SETTINGS.cellDetailJsonFormatted, false);
-  assert.equal(normalizeEditorSettings({}).tableInfoActiveTab, "ddl");
-  assert.equal(normalizeEditorSettings({}).tableInfoDrawerWidth, 320);
-  assert.equal(normalizeEditorSettings({}).cellDetailDrawerWidth, 380);
+  assert.equal(normalizeEditorSettings({}).tableInfoActiveTab, "triggers");
+  assert.equal(normalizeEditorSettings({}).tableInfoDrawerWidth, 900);
+  assert.equal(normalizeEditorSettings({}).cellDetailDrawerWidth, 269);
   assert.equal(normalizeEditorSettings({}).cellDetailPanelLayout, "bottom");
   assert.equal(normalizeEditorSettings({}).cellDetailJsonFormatted, false);
   assert.equal(normalizeEditorSettings({ tableInfoDrawerWidth: 200 } as any).tableInfoDrawerWidth, 240);
@@ -796,7 +796,7 @@ test("normalizes grid drawer widths", () => {
   // The Partitions tab is a first-class table-info tab, so a saved preference
   // for it must survive normalization instead of falling back to DDL.
   assert.equal(normalizeEditorSettings({ tableInfoActiveTab: "partitions" } as any).tableInfoActiveTab, "partitions");
-  assert.equal(normalizeEditorSettings({ tableInfoActiveTab: "invalid" } as any).tableInfoActiveTab, "ddl");
+  assert.equal(normalizeEditorSettings({ tableInfoActiveTab: "invalid" } as any).tableInfoActiveTab, "triggers");
   assert.equal(normalizeEditorSettings({ cellDetailDrawerWidth: 456.7 } as any).cellDetailDrawerWidth, 457);
   assert.equal(normalizeEditorSettings({ cellDetailPanelLayout: "right" } as any).cellDetailPanelLayout, "right");
   assert.equal(normalizeEditorSettings({ cellDetailPanelLayout: "invalid" } as any).cellDetailPanelLayout, "bottom");

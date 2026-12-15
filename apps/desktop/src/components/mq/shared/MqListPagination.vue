@@ -70,7 +70,7 @@ function changePageSize(event: Event) {
 .mq-list-page-size select,
 .mq-list-page-button {
   height: 28px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   color: var(--color-text);

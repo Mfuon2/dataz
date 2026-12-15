@@ -131,7 +131,7 @@ test("stable Rust, Agent and overall gates always inspect selected upstream resu
     assert.match(content, /if: always\(\) && !cancelled\(\)/);
     assert.ok(content.includes(`node .github/scripts/ci-gate.mjs ${mode}`));
     assert.ok(content.includes("${{ toJSON(needs) }}"));
-    assert.ok(content.includes("uses: actions/checkout@v7"));
+    assert.ok((/^\s*-?\s*uses: actions\/checkout@[a-f0-9]{40} # v7$/m).test(content));
     assert.doesNotMatch(content, /actions\/setup-node|name: Setup Node\.js/);
     for (const dependency of dependencies) assert.match(content, new RegExp(`^      - ${dependency}$`, "m"));
   }
@@ -228,12 +228,12 @@ test("shared Rust caches publish only complete builds outside the old cache name
     assert.ok(content.includes("prefix-key: v1-rust-complete"), name);
     assert.ok(content.includes("cache-on-failure: false"), name);
     assert.doesNotMatch(content, /cache-on-failure: true/);
-    assert.ok(content.includes("save-if: ${{ github.ref == 'refs/heads/main'"), name);
+    assert.ok(content.includes("save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))"), name);
   }
 });
 
 test("main and fork Rust jobs use the same rust-cache fingerprint", () => {
-  const stableCacheEnvironment = /- name: Rust cache\s+env:\s+RUST_FEATURE_MODE: ""\s+RUST_TEST_GROUP: ""\s+uses: swatinem\/rust-cache@v2/;
+  const stableCacheEnvironment = /- name: Rust cache\s+env:\s+RUST_FEATURE_MODE: ""\s+RUST_TEST_GROUP: ""\s+uses: swatinem\/rust-cache@[a-f0-9]{40} # v2/;
   for (const name of ["packages", "rust-fmt-clippy", "rust-test", "agent-rust"]) {
     const content = job(name);
     assert.match(content, stableCacheEnvironment);
@@ -308,12 +308,12 @@ test("S3 and secretless Rust jobs export identical compiler wrappers", (context)
 
 test("Rust build timings remain available after failures without waiting for cancelled runs", () => {
   for (const [name, artifact, location] of [
-    ["rust-fmt-clippy", "DBX-clippy-cargo-timings", "target/cargo-timings/"],
-    ["rust-test", "DBX-rust-${{ matrix.group }}-cargo-timings", "target/cargo-timings/"],
-    ["agent-rust", "DBX-agent-${{ matrix.driver }}-cargo-timings", "agents/drivers/${{ matrix.driver }}/target/cargo-timings/"],
+    ["rust-fmt-clippy", "Dataz-clippy-cargo-timings", "target/cargo-timings/"],
+    ["rust-test", "Dataz-rust-${{ matrix.group }}-cargo-timings", "target/cargo-timings/"],
+    ["agent-rust", "Dataz-agent-${{ matrix.driver }}-cargo-timings", "agents/drivers/${{ matrix.driver }}/target/cargo-timings/"],
   ]) {
     const content = job(name);
-    assert.match(content, /name: Upload Rust Cargo timings\s+if: always\(\) && !cancelled\(\)\s+uses: actions\/upload-artifact@v6/);
+    assert.match(content, /name: Upload Rust Cargo timings\s+if: always\(\) && !cancelled\(\)\s+uses: actions\/upload-artifact@[a-f0-9]{40} # v6/);
     assert.ok(content.includes(`name: ${artifact}`));
     assert.ok(content.includes(`path: ${location}`));
     assert.ok(content.includes("retention-days: 3"));
@@ -432,7 +432,7 @@ test("local Rust entrypoints and live TDengine tests use nextest", () => {
   assert.ok(makefile.includes("RUST_MIN_STACK=8388608 cargo nextest run --no-default-features --features sqlite-bundled --no-fail-fast"));
   assert.ok(makefile.includes("RUST_MIN_STACK=8388608 cargo test --doc --no-default-features --features sqlite-bundled"));
   const cli = JSON.parse(readFileSync(new URL("../../packages/cli/package.json", import.meta.url), "utf8"));
-  assert.equal(cli.scripts.test, "cargo nextest run -p dbx-cli --no-default-features --no-fail-fast");
+  assert.equal(cli.scripts.test, "cargo nextest run -p dataz-cli --no-default-features --no-fail-fast");
   const integration = readFileSync(new URL("./ci-agent-integration.sh", import.meta.url), "utf8");
   assert.ok(integration.includes("cargo nextest run --manifest-path drivers/tdengine/Cargo.toml --locked --test live --no-capture --no-fail-fast"));
   assert.doesNotMatch(integration, /cargo test/);
@@ -457,7 +457,7 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(standard.includes("SCCACHE_GHA_VERSION: windows-standard-v1"));
   assert.ok(standard.includes("fc920bf0ec8de6ee65d409111f7ec508035751ba"));
   assert.ok(standard.includes('version: "v0.16.0"'));
-  assert.ok(standard.includes("cargo check --locked --package dbx --no-default-features --target x86_64-pc-windows-msvc"));
+  assert.ok(standard.includes("cargo check --locked --package dataz --no-default-features --target x86_64-pc-windows-msvc"));
   assert.ok(standard.includes("sccache --show-stats"));
 
   const win7 = job("windows-win7-bundle");
@@ -476,11 +476,11 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(hostConfig.includes('rustflags = ["-Clink-arg=/Brepro"]'));
   assert.ok(win7.includes('CARGO_BUILD_JOBS: "1"'));
   assert.ok(win7.includes("--timings"));
-  assert.ok(win7.includes("name: DBX-win7-cargo-timings"));
+  assert.ok(win7.includes("name: Dataz-win7-cargo-timings"));
   assert.ok(win7.includes("path: target/cargo-timings/"));
-  assert.ok(win7.includes("name: Measure dbx library command registry expansion"));
+  assert.ok(win7.includes("name: Measure Dataz library command registry expansion"));
   assert.ok(win7.includes("if: vars.WIN7_REGISTRY_AB == 'true'"));
-  assert.ok(win7.includes("--package dbx"));
+  assert.ok(win7.includes("--package dataz"));
   assert.ok(win7.includes("--lib"));
   assert.ok(win7.includes('$env:RUSTC_WRAPPER = ""'));
   assert.ok(win7.includes('Measure-Registry "full" $fullCommandCount'));
@@ -488,12 +488,12 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(win7.includes('"-Zdump-mono-stats=$outputDir"'));
   assert.ok(win7.includes('"-Zdump-mono-stats-format=json"'));
   assert.ok(win7.includes("git restore --source=HEAD -- $sourcePath"));
-  assert.ok(win7.includes("name: DBX-win7-dbx-lib-command-registry-ab"));
+  assert.ok(win7.includes("name: Dataz-win7-command-registry-ab"));
   assert.ok(win7.includes("if: always() && vars.WIN7_REGISTRY_AB == 'true'"));
-  assert.ok(win7.includes("path: ${{ runner.temp }}/dbx-lib-command-registry-ab/"));
+  assert.ok(win7.includes("path: ${{ runner.temp }}/dataz-lib-command-registry-ab/"));
   assert.ok(win7.includes("retention-days: 3"));
-  assert.ok(win7.indexOf("name: Build DBX for Windows 7") < win7.indexOf("name: Measure dbx library command registry expansion"));
-  assert.ok(win7.indexOf("name: Measure dbx library command registry expansion") < win7.indexOf("name: Upload dbx library command registry A/B"));
+  assert.ok(win7.indexOf("name: Build DBX for Windows 7") < win7.indexOf("name: Measure Dataz library command registry expansion"));
+  assert.ok(win7.indexOf("name: Measure Dataz library command registry expansion") < win7.indexOf("name: Upload Dataz library command registry A/B"));
   assert.doesNotMatch(win7, /^\s+(?:CC|CXX):/m);
 });
 
@@ -504,7 +504,7 @@ test("Win7 TLS artifact names ignore the workspace lockfile", () => {
   assert.doesNotMatch(win7, /WIN7_PREBUILT_ARTIFACT_NAME: win7-(?:aws-lc|openssl).*hashFiles\('Cargo\.lock'/);
 });
 
-test("Win7 TLS artifacts come from main and retain a build fallback", () => {
+test("Win7 TLS artifacts come from dev and retain a build fallback", () => {
   const win7 = job("windows-win7-bundle");
   assert.ok(win7.includes("actions: read"));
   assert.doesNotMatch(win7, /uses: actions\/cache(?:\/restore|\/save)?@v4/);
@@ -514,12 +514,12 @@ test("Win7 TLS artifacts come from main and retain a build fallback", () => {
   ]) {
     assert.ok(win7.includes(`if: steps.${id}.outputs.run_id != ''`));
     assert.ok(win7.includes(`if: steps.${id}.outputs.run_id == ''`));
-    assert.ok(win7.includes(`if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.${id}.outputs.run_id == ''`));
+    assert.ok(win7.includes(`if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.${id}.outputs.run_id == ''`));
     assert.ok(win7.includes(`name: \${{ steps.${id}.outputs.name }}`));
     assert.ok(win7.indexOf(`name: Find prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`));
     assert.ok(win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Build prebuilt Win7 ${name}`));
-    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on main`));
-    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on main`));
+    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on dev`));
+    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on dev`));
   }
 });
 
@@ -548,12 +548,21 @@ test("legacy Windows builds keep the 8 MiB main-thread stack", () => {
   // An env RUSTFLAGS replaces .cargo/config.toml target rustflags, so every job
   // that links a Windows PE has to repeat the /STACK link argument; otherwise
   // the 1 MiB linker default returns and deep DB call stacks abort with
-  // 0xC00000FD ("DBX 已停止工作").
+  // 0xC00000FD ("Dataz has stopped working").
   for (const name of ["windows-standard-check", "windows-win7-bundle", "duckdb-windows-driver"]) {
     assert.match(job(name), stackFlag, `${name} must keep the 8 MiB main-thread stack in RUSTFLAGS`);
   }
-  for (const name of ["build-windows-7-offline", "build-windows-7-static-browser"]) {
-    assert.match(job(name, release), stackFlag, `release job ${name} must keep the 8 MiB main-thread stack in RUSTFLAGS`);
-  }
+  assert.match(job("build-windows", release), stackFlag, "Windows releases must keep the 8 MiB main-thread stack");
   assert.match(job("build-windows-7-x64", sqlServerUserTest), stackFlag, "the SQL Server 2000 Win7 test build must keep the 8 MiB main-thread stack");
+});
+
+test("Dataz publishes tagged desktop releases only after signing", () => {
+  const release = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  assert.match(job("release-ready", release), /github.repository == 'Mfuon2\/dataz' && github.ref_type == 'tag'/);
+  assert.match(job("build", release), /xcrun stapler validate "\$app"/);
+  assert.match(job("sign-updater", release), /environment: dataz-updater/);
+  const publish = job("publish", release);
+  assert.match(publish, /needs.sign-updater.result == 'success'/);
+  assert.match(publish, /gh release edit .*--draft=false/);
+  assert.doesNotMatch(publish, /secrets\.(APPLE_|TAURI_)/);
 });

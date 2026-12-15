@@ -38,7 +38,7 @@ interface ToolApproval {
 type Approval = (({ type: "sql" } & SqlApproval) | ({ type: "tool" } & ToolApproval)) & { deadline?: number };
 
 const APPROVAL_WINDOW_MS = 90_000;
-const AUTO_APPROVE_KEY = "dbx.mcp-tool-approval.auto-approve";
+const AUTO_APPROVE_KEY = "dataz.mcp-tool-approval.auto-approve";
 const AUTO_APPROVE_TTL_MS = 24 * 60 * 60 * 1000;
 
 interface ToolConsent {
@@ -83,7 +83,7 @@ function enqueue(approval: Approval) {
   // this call and the visible queue is not touched.
   if (approval.type === "tool" && toolConsented(approval.tool)) {
     void invoke("respond_mcp_sql_approval", { id: approval.id, decision: "once" }).catch((error) => {
-      console.error("[DBX] MCP approval auto-approve failed:", error);
+      console.error("[Dataz] MCP approval auto-approve failed:", error);
     });
     return;
   }
@@ -145,7 +145,7 @@ async function decide(decision: "once" | "hour" | "day" | "deny") {
     // One response channel for both kinds; tool approvals only accept once/deny.
     await invoke("respond_mcp_sql_approval", { id: approval.id, decision: (approval.type === "tool" || approval.allow_timed === false) && decision !== "deny" ? "once" : decision });
   } catch (error) {
-    console.error("[DBX] MCP approval expired:", error);
+    console.error("[Dataz] MCP approval expired:", error);
   }
 }
 

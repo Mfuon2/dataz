@@ -1,6 +1,6 @@
 /**
  * Orders plugin connections exactly like the backend's plugin-tool discovery
- * (`crates/dbx-core/src/ai/plugin_tools.rs`): by `plugin_id`, then connection
+ * (`crates/dataz-core/src/ai/plugin_tools.rs`): by `plugin_id`, then connection
  * name, then connection id.
  *
  * Rust compares `str` values as UTF-8 bytes, which preserves code-point order.

@@ -3,7 +3,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::connection::AppState;
 
-pub use dbx_core::table_export::{ExportStatus, TableExportProgress, TableExportRequest};
+pub use dataz_core::table_export::{ExportStatus, TableExportProgress, TableExportRequest};
 
 fn emit_progress(app: &AppHandle, state: &AppState, progress: TableExportProgress) {
     crate::commands::observability::publish_transfer_progress(state, "table-export", &progress.export_id, &progress);
@@ -47,7 +47,7 @@ async fn finalize_export(
     let remove_result = remove_incomplete_export(file_path, result.is_err(), was_cancelled).await;
     close_result?;
     remove_result?;
-    dbx_core::database_export::clear_export_cancelled(export_id).await;
+    dataz_core::database_export::clear_export_cancelled(export_id).await;
     if let Err(error) = result {
         emit(TableExportProgress {
             export_id: export_id.to_string(),
@@ -69,19 +69,20 @@ pub async fn start_table_export(
     state: State<'_, Arc<AppState>>,
     request: TableExportRequest,
 ) -> Result<(), String> {
-    dbx_core::query::mysql_data_charset_policy::check_export(&state, &request.connection_id, &request.format).await?;
+    dataz_core::query::mysql_data_charset_policy::check_export(&state, &request.connection_id, &request.format).await?;
     let state = state.inner().clone();
     let export_id = request.export_id.clone();
     let file_path = request.file_path.clone();
 
     // Exports interleave async fetches with synchronous row formatting and
     // buffered disk writes; run them off the async workers (see spawn_export_task).
-    dbx_core::export_runtime::spawn_export_task(async move {
+    dataz_core::export_runtime::spawn_export_task(async move {
         let terminal = Mutex::new(None);
-        let completion = dbx_core::table_export::export_table_data_core_with_completion(&state, &request, |progress| {
-            route_core_progress(progress, &terminal, |progress| emit_progress(&app, &state, progress));
-        })
-        .await;
+        let completion =
+            dataz_core::table_export::export_table_data_core_with_completion(&state, &request, |progress| {
+                route_core_progress(progress, &terminal, |progress| emit_progress(&app, &state, progress));
+            })
+            .await;
 
         let terminal = terminal.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner());
         let completion = finalize_export(
@@ -108,7 +109,7 @@ pub async fn start_table_export(
 
 #[tauri::command]
 pub async fn cancel_table_export(export_id: String) -> Result<(), String> {
-    dbx_core::database_export::set_export_cancelled(&export_id).await;
+    dataz_core::database_export::set_export_cancelled(&export_id).await;
     Ok(())
 }
 

@@ -12,14 +12,15 @@
 // rest of the description as the author wrote it.
 //
 // lane: "rust" when the diff reaches the backend (crates/, plugins/,
-// src-tauri/) — then CI builds dbx-web from the PR; anything else builds
-// only the frontend and runs it against the released dbx-web.
+// src-tauri/) — then CI builds dataz-web from the PR; anything else builds
+// only the frontend and runs it against the released dataz-web.
 //
 // env: GITHUB_TOKEN, GITHUB_REPOSITORY, PR, OUT_DIR, RECORD_RESULT, RUN_URL
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { pathToFileURL } from "node:url";
 
 const BEGIN = "<!-- dbx-ui-preview:begin -->";
 const END = "<!-- dbx-ui-preview:end -->";
@@ -68,7 +69,7 @@ async function setBlock(inner) {
 }
 
 const short = (sha) => sha.slice(0, 7);
-const head = (sha) => `---\n### 🎬 界面预览\n<sub>CI 用这个 PR 的前端构建并真实运行 dbx（沙盒环境，dbx-web 后端 + 本地 SQLite 种子数据），按改动自动操作、截图和录屏 · <code>${short(sha)}</code>${runURL ? ` · [运行记录](${runURL})` : ""}</sub>\n`;
+const head = (sha) => `---\n### 🎬 界面预览\n<sub>CI 用这个 PR 的前端构建并真实运行 dbx（沙盒环境，dataz-web 后端 + 本地 SQLite 种子数据），按改动自动操作、截图和录屏 · <code>${short(sha)}</code>${runURL ? ` · [运行记录](${runURL})` : ""}</sub>\n`;
 
 async function detect() {
   const p = await gh(`/repos/${repo}/pulls/${pr}`);
@@ -90,7 +91,7 @@ function git(args, cwd) {
 // the recording onto the ui-previews branch: one commit, replaced each time
 // so the branch never piles up old videos; another PR's run pushing in
 // between makes this one start over from theirs
-async function pushMedia(sha, dir) {
+async function pushMedia(sha, dir, manifest) {
   const work = await fs.mkdtemp(path.join(os.tmpdir(), "ui-previews-"));
   const remote = `https://x-access-token:${token}@github.com/${repo}.git`;
   git(["init", "-q"], work);
@@ -113,8 +114,11 @@ async function pushMedia(sha, dir) {
     }
     const to = path.join(work, `pr-${pr}`, short(sha));
     await fs.mkdir(to, { recursive: true });
-    for (const f of await fs.readdir(dir)) await fs.copyFile(path.join(dir, f), path.join(to, f));
-    await fs.writeFile(path.join(to, "index.html"), player(sha, JSON.parse(await fs.readFile(path.join(dir, "manifest.json"), "utf8"))));
+    const media = new Set(manifest.scenes.flatMap((scene) => scene.shots.map((shot) => shot.file)));
+    if (manifest.video) media.add(manifest.video).add(manifest.poster);
+    for (const file of media) await fs.copyFile(path.join(dir, file), path.join(to, file));
+    await fs.writeFile(path.join(to, "manifest.json"), JSON.stringify(manifest));
+    await fs.writeFile(path.join(to, "index.html"), player(sha, manifest));
     await fs.writeFile(path.join(work, ".nojekyll"), "");
     await fs.writeFile(path.join(work, "index.html"), `<!doctype html><meta charset="utf-8"><title>dbx UI previews</title><p>Screenshots and recordings of <a href="https://github.com/${repo}/pulls">${repo}</a> pull requests, made by .github/workflows/ui-preview.yml.</p>`);
     git(["checkout", "-q", "--orphan", `tmp-${attempt}`], work);
@@ -134,11 +138,58 @@ async function pushMedia(sha, dir) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+const plain = (value) => esc(typeof value === "string" ? value.slice(0, 2_000) : "")
+  .replace(/[\n\r]/g, " ").replace(/[\\`*_[\]{}()#!|~@]/g, (character) => `&#${character.charCodeAt(0)};`);
+
+async function isPreviewMedia(dir, name, format) {
+  const file = path.join(dir, name);
+  const info = await fs.lstat(file).catch(() => null);
+  if (!info?.isFile() || info.size < 8) return false;
+  const handle = await fs.open(file);
+  try {
+    const header = Buffer.alloc(8);
+    await handle.read(header, 0, header.length, 0);
+    return format === "png"
+      ? header.equals(Buffer.from("89504e470d0a1a0a", "hex"))
+      : header.subarray(4).toString() === "ftyp";
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function readPreview(dir) {
+  const file = path.join(dir, "manifest.json");
+  const info = await fs.lstat(file);
+  if (!info.isFile() || info.size > 1024 * 1024) throw new Error("Invalid preview manifest file");
+  const raw = JSON.parse(await fs.readFile(file, "utf8"));
+  const scenes = [];
+  for (const scene of Array.isArray(raw.scenes) ? raw.scenes.slice(0, 5) : []) {
+    const shots = [];
+    for (const shot of Array.isArray(scene?.shots) ? scene.shots.slice(0, 25) : []) {
+      if (typeof shot?.file !== "string" || !/^\d{2,3}-[a-z0-9-]{1,40}\.png$/i.test(shot.file)) continue;
+      if (!await isPreviewMedia(dir, shot.file, "png")) continue;
+      shots.push({ file: shot.file, caption: shot.caption, warn: shot.warn === true, width: Number(shot.width) || 1520 });
+    }
+    scenes.push({ title: scene?.title, shots });
+  }
+  const hasVideo = raw.video === "preview.mp4" && raw.poster === "poster.png"
+    && await isPreviewMedia(dir, "preview.mp4", "mp4") && await isPreviewMedia(dir, "poster.png", "png");
+  return {
+    summary: raw.summary, mismatch: raw.mismatch, unseen: raw.unseen,
+    errors: Array.isArray(raw.errors) ? raw.errors.slice(0, 125) : [],
+    leak: raw.leak === true, skipped: raw.skipped,
+    video: hasVideo ? "preview.mp4" : null,
+    poster: hasVideo ? "poster.png" : null,
+    scenes,
+  };
+}
+
 // the page the video plays on: GitHub shows no video it didn't host itself
 function player(sha, m) {
   const shots = m.scenes.flatMap((s) => s.shots.map((x) => ({ ...x, scene: s.title })));
   const warned = m.errors?.length || shots.some((x) => x.warn);
   return `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>#${pr} 界面预览 · ${short(sha)}</title>
 <style>:root{color-scheme:light dark;--bg:#f6f6f7;--fg:#1d1d1f;--muted:#6e6e73;--card:#fff;--line:#e5e5ea}
 @media (prefers-color-scheme:dark){:root{--bg:#111113;--fg:#f2f2f4;--muted:#9a9aa0;--card:#1c1c1f;--line:#2c2c30}}
@@ -167,42 +218,45 @@ async function pagesURL() {
 async function publish() {
   const p = await gh(`/repos/${repo}/pulls/${pr}`);
   const sha = process.env.SHA || p.head.sha;
+  if (sha !== p.head.sha || p.state !== "open") return;
   const dir = process.env.OUT_DIR;
   const result = process.env.RECORD_RESULT || "success";
   let m = null;
   try {
-    m = JSON.parse(await fs.readFile(path.join(dir, "manifest.json"), "utf8"));
+    m = await readPreview(dir);
   } catch {}
   if (result === "cancelled" && !m) return; // a newer commit took over
   if (!m || m.leak || (!m.scenes.some((s) => s.shots.length) && !m.video)) {
     const why = m?.leak ? "录制时屏幕上出现了密钥，已全部丢弃，没有发布任何截图" : m?.skipped === "no visible UI change found in the diff" ? "看了改动，没有找到用户能看到的界面变化，所以没有录制" : `这次没录成（${result}）`;
-    const errs = m?.errors?.length ? `\n\n<details><summary>细节</summary>\n\n${m.errors.map((e) => "- " + e).join("\n")}\n</details>` : "";
-    await setBlock(`${head(sha)}\n${m?.summary ? `**改动**（按代码）：${m.summary}\n\n` : ""}${m?.mismatch ? `> [!WARNING]\n> **描述与代码不符**：${m.mismatch}\n\n` : ""}${why}。${runURL ? `详见[运行记录](${runURL})。` : ""}${errs}`);
+    const errs = m?.errors?.length ? `\n\n<details><summary>细节</summary>\n\n${m.errors.map((e) => "- " + plain(e)).join("\n")}\n</details>` : "";
+    await setBlock(`${head(sha)}\n${m?.summary ? `**改动**（按代码）：${plain(m.summary)}\n\n` : ""}${m?.mismatch ? `> [!WARNING]\n> **描述与代码不符**：${plain(m.mismatch)}\n\n` : ""}${why}。${runURL ? `详见[运行记录](${runURL})。` : ""}${errs}`);
     return;
   }
-  await pushMedia(sha, dir);
+  await pushMedia(sha, dir, m);
   const raw = `https://raw.githubusercontent.com/${repo}/${BRANCH}/pr-${pr}/${short(sha)}/`;
   const site = `${await pagesURL()}pr-${pr}/${short(sha)}/`;
   let md = `${head(sha)}\n`;
-  if (m.summary) md += `**改动**（按代码）：${m.summary}\n\n`;
-  if (m.mismatch) md += `> [!WARNING]\n> **描述与代码不符**：${m.mismatch}\n\n`;
-  if (m.unseen) md += `> [!NOTE]\n> **沙盒里看不到**：${m.unseen}\n\n`;
-  if (m.errors?.length) md += `<details><summary>⚠️ 有 ${m.errors.length} 步没能照计划执行</summary>\n\n${m.errors.map((e) => "- " + e).join("\n")}\n</details>\n\n`;
+  if (m.summary) md += `**改动**（按代码）：${plain(m.summary)}\n\n`;
+  if (m.mismatch) md += `> [!WARNING]\n> **描述与代码不符**：${plain(m.mismatch)}\n\n`;
+  if (m.unseen) md += `> [!NOTE]\n> **沙盒里看不到**：${plain(m.unseen)}\n\n`;
+  if (m.errors?.length) md += `<details><summary>⚠️ 有 ${m.errors.length} 步没能照计划执行</summary>\n\n${m.errors.map((e) => "- " + plain(e)).join("\n")}\n</details>\n\n`;
   if (m.video) {
     md += `[![播放录屏](${raw}${m.poster})](${site})\n\n`;
     md += `<sub>▶️ 点图打开录屏（可暂停、拖动）· [直接下载 mp4](${raw}${m.video}) · 红线是鼠标轨迹，红色圆环是点击</sub>\n\n`;
   }
   for (const s of m.scenes) {
     if (!s.shots.length) continue;
-    md += `#### ${s.title}\n\n`;
+    md += `#### ${plain(s.title)}\n\n`;
     // shown at its own size (they're taken at 2x), a full page no wider than 760
-    for (const x of s.shots) md += `<img src="${raw}${x.file}" width="${Math.min(760, Math.round((x.width || 1520) / 2))}" alt="${esc(x.caption)}">\n\n${x.warn ? "⚠️ " : ""}${x.caption}\n\n`;
+    for (const x of s.shots) md += `<img src="${raw}${x.file}" width="${Math.min(760, Math.round((x.width || 1520) / 2))}" alt="${esc(x.caption)}">\n\n${x.warn ? "⚠️ " : ""}${plain(x.caption)}\n\n`;
   }
   await setBlock(md);
 }
 
-const cmd = process.argv[2];
-(cmd === "detect" ? detect() : cmd === "publish" ? publish() : Promise.reject(new Error("detect | publish"))).catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const cmd = process.argv[2];
+  (cmd === "detect" ? detect() : cmd === "publish" ? publish() : Promise.reject(new Error("detect | publish"))).catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

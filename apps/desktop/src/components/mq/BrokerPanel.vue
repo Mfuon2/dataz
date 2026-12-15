@@ -249,7 +249,7 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .panel-toolbar h3 {
@@ -274,7 +274,7 @@ onUnmounted(() => {
 
 .refresh-interval {
   padding: 4px 8px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 13px;
   background: var(--color-background);
@@ -327,7 +327,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 16px;
   background: var(--color-background-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   transition: all 0.2s;
 }
@@ -367,7 +367,7 @@ onUnmounted(() => {
 
 .broker-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background-secondary);
 }
@@ -380,7 +380,7 @@ onUnmounted(() => {
 .broker-table th,
 .broker-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
   text-align: left;
   font-size: 13px;
 }
@@ -406,7 +406,7 @@ onUnmounted(() => {
 .role-badge {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 12px;
+  border-radius: var(--dbx-radius-xl);
   font-size: 12px;
   font-weight: 500;
 }

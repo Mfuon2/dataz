@@ -549,12 +549,8 @@ async function handleIssueSubmit(request: Request, env: Env): Promise<Response> 
   }
 }
 
-function preferredIssueLanguage(request: Request): IssueLanguage {
-  return request.headers.get("Accept-Language")?.trim().toLowerCase().startsWith("zh") ? "cn" : "en";
-}
-
-export function issueRedirectPath(pathname: string, language: IssueLanguage): string | null {
-  if (pathname === "/issue" || pathname === "/issue/" || pathname === "/issues" || pathname === "/issues/") return `/${language}/issue`;
+export function issueRedirectPath(pathname: string): string | null {
+  if (pathname === "/issue" || pathname === "/issue/" || pathname === "/issues" || pathname === "/issues/") return "/en/issue";
   const localized = pathname.match(/^\/(cn|en)\/issues\/?$/);
   return localized ? `/${localized[1]}/issue` : null;
 }
@@ -672,7 +668,7 @@ export default {
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" },
       });
     }
-    const issueRedirect = issueRedirectPath(url.pathname, preferredIssueLanguage(request));
+    const issueRedirect = issueRedirectPath(url.pathname);
     if (issueRedirect && request.method === "GET") return Response.redirect(`${url.origin}${issueRedirect}`, 308);
     // Turkish docs routes no longer exist; keep old /tr/* links working by sending them to English.
     const turkishRoute = url.pathname.match(/^\/tr(\/.*)?$/);

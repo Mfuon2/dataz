@@ -5,18 +5,15 @@ name: UI preview
 # the real app built from it, in a fixed block at the foot of its
 # description. See .github/ui-preview/.
 #
-# Pull requests come from forks, so this runs on pull_request_target with
-# the scripts from main. The PR's code is only built and run in the record
-# job, which holds the planner's API key (environment ui-preview, no approval
-# asked: any PR's code can read it, so the key there is one with a low
-# limit) and nothing that can write to the repo. The publish job, which can
-# write, never runs the PR's code.
+# The plan job reads PR metadata and the diff as data. The record job runs
+# the PR's code with read-only permissions and no secrets. The publish job has
+# write access and uses the scripts from the default branch.
 #
 # The backend the recording runs against comes in two lanes: a diff that
 # only touches the frontend (the usual case) runs against the released
-# dbx-web static binary — no Rust is built; a diff that reaches crates/,
-# plugins/ or src-tauri/ builds dbx-web from the PR itself. Either way the
-# PR's own frontend build is what's on screen (DBX_STATIC_DIR).
+# dataz-web static binary — no Rust is built; a diff that reaches crates/,
+# plugins/ or src-tauri/ builds dataz-web from the PR itself. Either way the
+# PR's own frontend build is what's on screen (DATAZ_STATIC_DIR).
 
 on:
   # Temporarily disabled (2026-10-10) while jobs queue without a runner;
@@ -48,12 +45,12 @@ jobs:
       sha: ${{ steps.detect.outputs.sha }}
       number: ${{ steps.detect.outputs.number }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/ui-preview
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - id: detect
@@ -73,24 +70,58 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .title > pr-info/title.txt
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > pr-info/body.txt
       - if: steps.detect.outputs.ui == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pr-info
           path: pr-info
           retention-days: 3
 
-  record:
+  plan:
     needs: detect
     if: needs.detect.outputs.ui == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ needs.detect.outputs.lane == 'rust' && 60 || 30 }}
+    timeout-minutes: 15
     environment: ui-preview
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/ui-preview
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pr-info
+          path: pr-info
+      - name: Plan preview from the PR diff
+        env:
+          PLAN_API_KEY: ${{ secrets.PLAN_API_KEY }}
+          DIFF_FILE: pr-info/pr.diff
+          PR_TITLE_FILE: pr-info/title.txt
+          PR_BODY_FILE: pr-info/body.txt
+        run: node .github/ui-preview/record.mjs --plan plan.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: preview-plan
+          path: plan.json
+          if-no-files-found: error
+          retention-days: 3
+
+  record:
+    needs: [detect, plan]
+    if: needs.detect.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ needs.detect.outputs.lane == 'rust' && 60 || 30 }}
     permissions:
       contents: read
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: ci
@@ -100,22 +131,22 @@ jobs:
           persist-credentials: false
       # the fork's code, on purpose: this job is the one meant to run it,
       # with a read-only token and no credentials left in the checkout
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.detect.outputs.sha }}
           path: pr
           persist-credentials: false
           allow-unsafe-pr-checkout: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: pr-info
-          path: pr-info
+          name: preview-plan
+          path: preview-plan
 
       # the frontend, from the PR, for both lanes
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           package_json_file: pr/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm
@@ -123,11 +154,11 @@ jobs:
       - name: Build the PR's frontend
         working-directory: pr
         run: |
-          pnpm install --frozen-lockfile || pnpm install
+          pnpm install --frozen-lockfile
           pnpm build
 
       # the backend: released static binary, or built from the PR
-      - name: The released dbx-web (frontend-only diff)
+      - name: The released dataz-web (frontend-only diff)
         if: needs.detect.outputs.lane != 'rust'
         working-directory: ${{ github.workspace }}
         env:
@@ -136,30 +167,27 @@ jobs:
           mkdir -p backend
           gh release download --repo "$GITHUB_REPOSITORY" --pattern '*x64-browser-static.tar.gz' --dir backend --clobber
           tar xzf backend/*x64-browser-static.tar.gz -C backend
-          echo "DBX_WEB_BIN=$(echo backend/*/dbx-web)" >> "$GITHUB_ENV"
-      - name: dbx-web built from the PR (backend diff)
+          echo "DATAZ_WEB_BIN=$(echo backend/*/dataz-web)" >> "$GITHUB_ENV"
+      - name: dataz-web built from the PR (backend diff)
         if: needs.detect.outputs.lane == 'rust'
         working-directory: pr
         run: |
-          cargo build --release -p dbx-web --no-default-features --features dbx-core/sqlite-bundled
-          echo "DBX_WEB_BIN=pr/target/release/dbx-web" >> "$GITHUB_ENV"
+          cargo build --release -p dataz-web --no-default-features --features dataz-core/sqlite-bundled
+          echo "DATAZ_WEB_BIN=pr/target/release/dataz-web" >> "$GITHUB_ENV"
 
       - name: Chromium, ffmpeg and fonts
         working-directory: ci/.github/ui-preview
         run: |
           sudo python3 ../scripts/ci-install-system-deps.py --group preview
-          npm install --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Record
         env:
-          PLAN_API_KEY: ${{ secrets.PLAN_API_KEY }}
-          DIFF_FILE: ${{ github.workspace }}/pr-info/pr.diff
-          PR_BODY_FILE: ${{ github.workspace }}/pr-info/body.txt
+          PLAN_FILE: ${{ github.workspace }}/preview-plan/plan.json
           DIST_DIR: ${{ github.workspace }}/pr/dist
-          SRC_DIR: ${{ github.workspace }}/pr
-        run: PR_TITLE="$(cat pr-info/title.txt)" ci/.github/ui-preview/run.sh out
+        run: ci/.github/ui-preview/run.sh out
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ui-preview
           path: out
@@ -174,15 +202,15 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/ui-preview
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
         with:
           name: ui-preview

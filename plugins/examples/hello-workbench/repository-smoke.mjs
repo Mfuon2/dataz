@@ -10,9 +10,9 @@ const repositoryRoot = path.resolve(root, "..", "..", "..");
 const target = platformTarget();
 const temporary = await mkdtemp(path.join(os.tmpdir(), "dbx-plugin-repository-smoke-"));
 const candidateDirectory = path.join(temporary, "candidates");
-const candidate = path.join(candidateDirectory, `dbx.example.hello-1.0.0-${target}.dbxp`);
+const candidate = path.join(candidateDirectory, `dbx.example.hello-1.0.0-${target}.datazp`);
 const keyFile = path.join(temporary, "repository-key.env");
-const signed = path.join(temporary, `dbx.example.hello-1.0.0-${target}.signed.dbxp`);
+const signed = path.join(temporary, `dbx.example.hello-1.0.0-${target}.signed.datazp`);
 
 try {
   run(process.execPath, [path.join(root, "package.mjs")], { DBX_PLUGIN_OUTPUT_DIR: candidateDirectory });

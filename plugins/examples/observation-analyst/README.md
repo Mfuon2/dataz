@@ -1,4 +1,4 @@
-# DBX Observation Analyst (test companion plugin)
+# Dataz Observation Analyst (test companion plugin)
 
 A frontend-only plugin that **verifies** the host observation bus against the
 three target workloads — debugging, performance analysis, and audit — by

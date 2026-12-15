@@ -601,7 +601,7 @@ describe("DocumentBrowser MongoDB filter value types", () => {
     });
 
     expect(preview).toHaveLength(1);
-    expect(preview[0]).toContain('DBX DYNAMODB INSERT ITEM\ntable: "orders"');
+    expect(preview[0]).toContain('DATAZ DYNAMODB INSERT ITEM\ntable: "orders"');
     expect(preview[0]).toContain('"order_id": "ORD-new"');
   });
 

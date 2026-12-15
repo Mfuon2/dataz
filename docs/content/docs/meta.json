@@ -1,8 +1,8 @@
 {
-  "title": "DBX Docs",
+  "title": "dataz Docs",
   "pages": [
     "---Introduction---",
-    "what-is-dbx",
+    "what-is-dataz",
     "getting-started",
     "databases",
     "changelog",

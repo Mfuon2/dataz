@@ -1,6 +1,6 @@
 // Measures expanding a MySQL connection whose server reports tens of thousands of
 // databases (the ProxySQL case) in the real sidebar, over CDP in headless Chrome.
-// Prerequisites: a running dbx-web backend (DBX_DISABLE_PASSWORD=1) and the web
+// Prerequisites: a running dataz-web backend (DATAZ_DISABLE_PASSWORD=1) and the web
 // frontend (`pnpm dev:web`), plus a saved connection to such a server. Usage:
 //   node scripts/bench/sidebar-huge-databases.mjs --connection=<id> [--url=http://localhost:5173/] [--runs=2] [--top=25] [--search=<database>]
 // Run 1 starts from an empty schema cache (cold); later runs reuse the persisted

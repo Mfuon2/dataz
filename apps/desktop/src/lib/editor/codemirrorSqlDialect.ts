@@ -9,7 +9,7 @@ import type { SqlParameterOptions } from "@/lib/sql/sqlParameters";
 // In SQL, quoted identifiers (e.g. `col`, "col", [col]) represent column, table,
 // and schema names — not string literals (#12122). CodeMirror's SQL grammar tags
 // QuotedIdentifier as special(string) by default, which themes highlight as a
-// string literal. We retag QuotedIdentifier as tags.name so all themes (both DBX
+// string literal. We retag QuotedIdentifier as tags.name so all themes (both Dataz
 // custom/IDE themes and standard third-party themes) highlight quoted identifiers
 // identically to unquoted identifiers.
 const SQL_DIALECT_LANGUAGE_PROPS = [styleTags({ QuotedIdentifier: tags.name })];

@@ -437,7 +437,7 @@ function createDragGhost(sourceEl: HTMLElement, x: number, y: number) {
     box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     border-radius: var(--dbx-radius-fixed-4);
     background: var(--background, #fff);
-    border: 1px solid var(--border, #e5e7eb);
+    border: var(--hairline, 1px) solid var(--border, #e5e7eb);
     max-width: 220px;
     height: 24px;
     padding: 0 8px;

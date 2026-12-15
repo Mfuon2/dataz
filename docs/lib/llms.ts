@@ -23,14 +23,14 @@ export function llmsIndex(pages: LlmPage[]): string {
   const sortedPages = [...pages].sort((left, right) => left.url.localeCompare(right.url, "en"));
   return (
     [
-      "# DBX",
+      "# dataz",
       `> ${DEFAULT_DESCRIPTION}`,
-      "DBX is an Apache-2.0 database client, not a database server. The desktop app is approximately 25 MB; optional drivers, JRE packages, and plugins add downloads. Database capabilities vary by driver and engine.",
-      "The built-in AI assistant uses the provider you configure. MCP exposes selected DBX connections under access policies. Do not assume all features work with every database or that AI requests stay on the device.",
+      "dataz is a database IDE licensed under Apache-2.0. Database capabilities vary by driver and engine.",
+      "The built-in AI assistant uses the provider you configure. MCP exposes selected dataz connections under access policies. Do not assume all features work with every database or that AI requests stay on the device.",
       "## Official sources",
       `- [English website](${SITE_URL}/en)`,
       `- [中文官网](${SITE_URL}/cn)`,
-      "- [Source code and license](https://github.com/t8y2/dbx)",
+      "- [Source code and license](https://github.com/Mfuon2/dataz)",
       `- [Release notes](${SITE_URL}/en/changelog): verify versions and downloads here rather than treating this file as live release metadata.`,
       `- [Supported databases](${SITE_URL}/en/databases)`,
       `- [Complete documentation text](${SITE_URL}/llms-full.txt): both languages, with source URLs for each document.`,

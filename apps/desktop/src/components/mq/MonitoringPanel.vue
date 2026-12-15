@@ -924,7 +924,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   padding: 14px 20px;
-  border-bottom: 1px solid var(--monitor-border);
+  border-bottom: var(--hairline, 1px) solid var(--monitor-border);
   background: var(--monitor-surface);
   position: sticky;
   top: 0;
@@ -955,7 +955,7 @@ onUnmounted(() => {
   gap: 8px;
   min-height: 32px;
   padding: 5px 9px;
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 13px;
   font-weight: 500;
@@ -983,7 +983,7 @@ onUnmounted(() => {
 .refresh-interval {
   min-height: 34px;
   padding: 5px 30px 5px 10px;
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 13px;
   font-weight: 500;
@@ -1018,7 +1018,7 @@ onUnmounted(() => {
   gap: 7px;
   min-height: 34px;
   padding: 7px 12px;
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--monitor-surface);
   color: var(--monitor-text);
@@ -1111,7 +1111,7 @@ onUnmounted(() => {
   border-radius: var(--dbx-radius-fixed-6);
   background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent), var(--monitor-surface);
   background-size: 220% 100%;
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   animation: monitor-skeleton 1.3s ease-in-out infinite;
 }
 
@@ -1174,7 +1174,7 @@ onUnmounted(() => {
 .chart-panel {
   min-height: 260px;
   padding: 14px;
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--monitor-surface);
   box-shadow: var(--monitor-shadow);
@@ -1209,7 +1209,7 @@ onUnmounted(() => {
   gap: 14px;
   padding: 17px 18px;
   background: var(--monitor-surface);
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-6);
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.52) inset;
   transition:
@@ -1314,7 +1314,7 @@ onUnmounted(() => {
 
 .partition-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--monitor-surface);
   box-shadow: var(--monitor-shadow);
@@ -1340,7 +1340,7 @@ onUnmounted(() => {
 .detail-table th,
 .detail-table td {
   padding: 11px 14px;
-  border-bottom: 1px solid var(--monitor-border);
+  border-bottom: var(--hairline, 1px) solid var(--monitor-border);
   text-align: left;
   white-space: nowrap;
   font-size: 12.5px;
@@ -1393,7 +1393,7 @@ onUnmounted(() => {
   align-items: center;
   min-height: 24px;
   padding: 3px 9px;
-  border-radius: 7px;
+  border-radius: var(--dbx-radius-md);
   font-size: 12px;
   font-weight: 650;
   line-height: 1;
@@ -1411,7 +1411,7 @@ onUnmounted(() => {
 
 .partition-detail {
   padding: 14px;
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--monitor-surface);
   box-shadow: var(--monitor-shadow);
@@ -1452,7 +1452,7 @@ onUnmounted(() => {
   gap: 12px;
   padding: 13px 15px;
   background: var(--monitor-surface);
-  border: 1px solid var(--monitor-border);
+  border: var(--hairline, 1px) solid var(--monitor-border);
   border-radius: var(--dbx-radius-fixed-6);
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.48) inset;
 }
@@ -1469,7 +1469,7 @@ onUnmounted(() => {
   align-items: center;
   min-height: 24px;
   padding: 4px 10px;
-  border-radius: 7px;
+  border-radius: var(--dbx-radius-md);
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;

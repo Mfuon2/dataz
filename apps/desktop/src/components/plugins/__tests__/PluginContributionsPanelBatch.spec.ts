@@ -155,7 +155,7 @@ type PanelState = {
 
 function installed(id: string, version = "1.0.0"): InstalledPlugin {
   return {
-    manifest: { manifest_version: 1, id, name: id, version, publisher: "DBX", description: "", engines: { dbx: "", host_api: "" }, permissions: [], entrypoints: {}, contributions: [], drivers: [], protocol_version: 1 },
+    manifest: { manifest_version: 1, id, name: id, version, publisher: "Dataz", description: "", engines: { dbx: "", host_api: "" }, permissions: [], entrypoints: {}, contributions: [], drivers: [], protocol_version: 1 },
     compatibility: { compatible: true, errors: [], warnings: [], target: "darwin-arm64" },
   };
 }
@@ -171,12 +171,12 @@ function catalog(repositoryId: string, ids: string[], version = "3.0.0"): Plugin
         id,
         name: id,
         description: "",
-        publisher: "DBX",
+        publisher: "Dataz",
         verified: false,
         tags: [],
         permissions: [],
         latestVersion: version,
-        versions: [{ version, artifacts: [{ target: "darwin-arm64", url: "https://example.invalid/plugin.dbxp", sha256: "a".repeat(64), signingKeyId: "test.key" }] }],
+        versions: [{ version, artifacts: [{ target: "darwin-arm64", url: "https://example.invalid/plugin.datazp", sha256: "a".repeat(64), signingKeyId: "test.key" }] }],
       })),
     },
   };
@@ -262,7 +262,7 @@ beforeEach(async () => {
   state.selectedPluginId = "a";
   state.selectedListingKeys = new Set(["first:a"]);
   state.selectedInstalledIds = new Set(["a"]);
-  state.installUrl = "https://example.invalid/plugin.dbxp";
+  state.installUrl = "https://example.invalid/plugin.datazp";
   state.repositoryId = "custom";
   state.repositoryName = "Custom";
   state.repositoryCatalogUrl = "https://example.invalid/catalog.json";
@@ -457,7 +457,7 @@ describe("PluginContributionsPanel installed-tab updates", () => {
 
   it("keeps source-changed plugins out of batch update and reports them", async () => {
     const moved = installed("a");
-    moved.provenance = { repositoryId: "other-repo", publisher: "DBX", signingKeyId: "test.key", source: "marketplace" };
+    moved.provenance = { repositoryId: "other-repo", publisher: "Dataz", signingKeyId: "test.key", source: "marketplace" };
     state.installedPlugins = [moved, installed("b"), installed("c")];
     await nextTick();
     state.batchMode = false;
@@ -469,7 +469,7 @@ describe("PluginContributionsPanel installed-tab updates", () => {
 
   it("confirms a source change before updating with allowSourceChange", async () => {
     const moved = installed("a");
-    moved.provenance = { repositoryId: "other-repo", publisher: "DBX", signingKeyId: "test.key", source: "marketplace" };
+    moved.provenance = { repositoryId: "other-repo", publisher: "Dataz", signingKeyId: "test.key", source: "marketplace" };
     state.installedPlugins = [moved, installed("b"), installed("c")];
     await nextTick();
     state.batchMode = false;
@@ -575,7 +575,7 @@ function startSingle(single: Single) {
     case "rollback":
       return state.rollbackSelectedPlugin();
     case "package":
-      return state.installPlugin("plugin.dbxp");
+      return state.installPlugin("plugin.datazp");
     case "url":
       return state.installPluginFromUrl();
   }
@@ -595,7 +595,7 @@ describe("PluginContributionsPanel workbench refresh", () => {
   });
 
   it("refreshes after uploading a Web package File", async () => {
-    const file = new File(["package"], "plugin.dbxp");
+    const file = new File(["package"], "plugin.datazp");
     await state.installPlugin(file);
     expect(mocks.installPluginPackage).toHaveBeenCalledExactlyOnceWith(file, false);
     expect(mocks.refreshPluginWorkbenches).toHaveBeenCalledExactlyOnceWith("a");
@@ -651,7 +651,7 @@ describe("PluginContributionsPanel workbench refresh", () => {
   it("does not refresh for rejected confirmation, invalid URLs, or uninstall", async () => {
     vi.mocked(window.confirm).mockReturnValueOnce(false);
     await state.rollbackSelectedPlugin();
-    state.installUrl = "file:///plugin.dbxp";
+    state.installUrl = "file:///plugin.datazp";
     await state.installPluginFromUrl();
     expect(mutationCount()).toBe(0);
     await state.uninstallSelectedPlugin();
@@ -768,7 +768,7 @@ describe("PluginContributionsPanel completed batch outcomes", () => {
     };
     mutations[entry].mockRejectedValueOnce(blocked);
     if (entry === "marketplace") await state.installMarketplaceListing(state.marketplaceListings[0]);
-    else if (entry === "package") await state.installPlugin("plugin.dbxp");
+    else if (entry === "package") await state.installPlugin("plugin.datazp");
     else if (entry === "url") await state.installPluginFromUrl();
     else await state.rollbackSelectedPlugin();
     expect(mocks.toast).toHaveBeenLastCalledWith('pluginPlatform.updateBlockedByConnections:{"labels":"Production S3"}', 8000);
@@ -1227,7 +1227,7 @@ describe("PluginContributionsPanel marketplace card layout", () => {
       expect(versionText, `${view}: full catalog version renders`).toBeDefined();
       expect(versionText?.classList.contains("shrink-0"), `${view}: version never shrinks to an ellipsis`).toBe(true);
 
-      const details = [...card.querySelectorAll<HTMLElement>("span")].find((element) => element.textContent?.trim() === "DBX · first");
+      const details = [...card.querySelectorAll<HTMLElement>("span")].find((element) => element.textContent?.trim() === "Dataz · first");
       expect(details, `${view}: publisher and repository details render`).toBeDefined();
 
       // Update state: versions ride inside the footer i18n sentence instead of a separate badge.
@@ -1666,7 +1666,7 @@ describe("marketplace detail update history", () => {
     const plugin = result.catalog!.plugins[0];
     plugin.latestVersion = "3.0.0";
     plugin.source = "https://github.com/jinpy/dbx-ssh-plugin";
-    const artifact = { target: "darwin-arm64", url: "https://example.invalid/plugin.dbxp", sha256: "a".repeat(64), signingKeyId: "test.key" };
+    const artifact = { target: "darwin-arm64", url: "https://example.invalid/plugin.datazp", sha256: "a".repeat(64), signingKeyId: "test.key" };
     plugin.versions = [
       { version: "3.0.0", releasedAt: "2026-10-14T00:00:00.000Z", releaseNotes: "Third release notes", artifacts: [artifact] },
       { version: "2.0.0", releasedAt: "2026-10-13T00:00:00.000Z", releaseNotes: "Second release notes", artifacts: [] },
@@ -1772,11 +1772,11 @@ describe("marketplace author filtering", () => {
   it.each(["grid", "list"] as const)("filters from a %s card without opening details", async (mode) => {
     state.marketplaceViewMode = mode;
     await flushUi();
-    const author = Array.from(host.querySelectorAll<HTMLButtonElement>("article button")).find((button) => button.textContent === "DBX");
+    const author = Array.from(host.querySelectorAll<HTMLButtonElement>("article button")).find((button) => button.textContent === "Dataz");
     expect(author).toBeDefined();
     author!.click();
     await flushUi();
-    expect(state.marketplacePublisher).toBe("DBX");
+    expect(state.marketplacePublisher).toBe("Dataz");
     expect(state.marketplaceDetailOpen).toBe(false);
   });
 });
@@ -1805,7 +1805,7 @@ describe("marketplace detail focus", () => {
     const card = host.querySelector<HTMLElement>('article[role="button"]')!;
     card.click();
     await settleDialog();
-    const author = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find((item) => item.textContent === "DBX")!;
+    const author = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find((item) => item.textContent === "Dataz")!;
     author.click();
     await settleDialog();
     expect(document.activeElement).toBe(host.querySelector("[data-plugin-marketplace-search]"));

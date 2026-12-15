@@ -218,7 +218,7 @@ export function useQueryEditorObjectNavigation(options: QueryEditorObjectNavigat
               }
             }
           } catch (error) {
-            console.warn("[DBX] CTE ctrl+click resolution failed:", error);
+            console.warn("[Dataz] CTE ctrl+click resolution failed:", error);
           }
         }
 
@@ -470,7 +470,7 @@ export function useQueryEditorObjectNavigation(options: QueryEditorObjectNavigat
           emit("clickColumn", matchedCols);
         }
       } catch (e) {
-        console.error("[DBX] Ctrl+click error:", e);
+        console.error("[Dataz] Ctrl+click error:", e);
       }
     }, 0);
     return true;

@@ -128,7 +128,7 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
     // localStorage fallback while loads keep preferring the stale IndexedDB
     // snapshot — exactly the workspace-freeze regression this module guards
     // against elsewhere.
-    console.warn("[DBX][browserAppStateStorage] IndexedDB operation failed; falling back to localStorage", error);
+    console.warn("[Dataz][browserAppStateStorage] IndexedDB operation failed; falling back to localStorage", error);
     return null;
   }
 }
@@ -238,7 +238,7 @@ export async function updateBrowserAppState(key: string, updateKey: string, upda
       }
     } catch (error) {
       if (updateFailure) throw updateFailure.error;
-      console.warn("[DBX][browserAppStateStorage] IndexedDB operation failed; falling back to localStorage", error);
+      console.warn("[Dataz][browserAppStateStorage] IndexedDB operation failed; falling back to localStorage", error);
     }
 
     // Without IndexedDB we may only see this file. Keep its operation, not a

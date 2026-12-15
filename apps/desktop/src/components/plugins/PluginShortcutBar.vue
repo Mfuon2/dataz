@@ -210,7 +210,7 @@ function sidebarContextMenuItems(): ContextMenuItem[] {
 <style scoped>
 /* The first actual flex item uses auto margin, keeping overflowing rails reachable. */
 .shortcut-button {
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   color: var(--muted-foreground);
   transition:
     background-color 120ms,

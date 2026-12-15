@@ -26,7 +26,7 @@ import { normalizeBackendError } from "@/lib/backend/errorUtils";
 import { uuid } from "@/lib/common/utils";
 import i18n from "@/i18n";
 
-const KEYLESS_GUARD_UNVERIFIED_ERROR = "Cannot safely update or delete this row: the table has no primary key, and DBX could not check on the server whether the row can be targeted uniquely. Add a primary key or unique index before editing.";
+const KEYLESS_GUARD_UNVERIFIED_ERROR = "Cannot safely update or delete this row: the table has no primary key, and Dataz could not check on the server whether the row can be targeted uniquely. Add a primary key or unique index before editing.";
 
 interface RowItem {
   id: number;
@@ -2389,7 +2389,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
         error: message,
       });
     } catch (historyError) {
-      console.warn("[DBX] failed to record data grid history", historyError);
+      console.warn("[Dataz] failed to record data grid history", historyError);
     }
     return message;
   }
@@ -2440,7 +2440,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     try {
       await options.refreshSavedRows?.({ dirtyRows: new Map(), columns: result.value.columns, rows: result.value.rows });
     } catch (error) {
-      console.warn("[DBX] failed to refresh saved data grid rows", error);
+      console.warn("[Dataz] failed to refresh saved data grid rows", error);
     }
     reloadCurrentData();
   }
@@ -2490,6 +2490,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
         sql: statement,
         connectionName: connection?.name,
         database: database.value,
+        dialect: connection?.db_type,
         productionDatabases: productionAssessment.databases,
         source: i18n.global.t("readOnlyUnlock.sourceDataEditor"),
       });
@@ -2517,7 +2518,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
       try {
         await recordConditionalUpdateHistory(statement, Date.now() - startedAt, { affectedRows: result.affected_rows });
       } catch (historyError) {
-        console.warn("[DBX] failed to record conditional data grid update history", historyError);
+        console.warn("[Dataz] failed to record conditional data grid update history", historyError);
       }
       reloadCurrentData();
       return { affectedRows: result?.affected_rows };
@@ -2530,7 +2531,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
         try {
           await recordConditionalUpdateHistory(statement, Date.now() - startedAt, { success: false, error: message });
         } catch (historyError) {
-          console.warn("[DBX] failed to record conditional data grid update history", historyError);
+          console.warn("[Dataz] failed to record conditional data grid update history", historyError);
         }
         reloadCurrentData();
       } else {
@@ -2766,9 +2767,10 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
         return;
       }
       const confirmed = await productionSafetyStore.requestConfirmation({
-        sql: stmts.join("\n"),
+        sql: stmts.join(";\n"),
         connectionName: connection?.name,
         database: database.value,
+        dialect: connection?.db_type,
         productionDatabases: productionAssessment.databases,
         source: i18n.global.t("readOnlyUnlock.sourceDataEditor"),
       });
@@ -2806,7 +2808,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     const start = Date.now();
     let apiResult: { affected_rows?: number } | undefined;
     let singleStatementAffectedRows: number | undefined;
-    console.info("[DBX][dataGrid:save-statements]", {
+    console.info("[Dataz][dataGrid:save-statements]", {
       databaseType: databaseType.value,
       table: tableMeta.value ? [tableMeta.value.schema, tableMeta.value.tableName].filter(Boolean).join(".") : undefined,
       statements: stmts,
@@ -2894,7 +2896,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     try {
       await recordDataGridHistory(stmts, rollbackStmts, Date.now() - start, snapshot, deleteConflict ? { ...apiResult, success: false, error: deleteConflict } : apiResult);
     } catch (e) {
-      console.warn("[DBX] failed to record data grid history", e);
+      console.warn("[Dataz] failed to record data grid history", e);
     }
     applyDirtyRowsToResult(snapshot);
     options.onResultPayloadMutated?.();
@@ -2907,7 +2909,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
           rows: result.value.rows,
         });
       } catch (error) {
-        console.warn("[DBX] failed to refresh saved data grid rows", error);
+        console.warn("[Dataz] failed to refresh saved data grid rows", error);
       }
     }
     snapshot.newRowRefs.forEach((row) => savingNewRows.delete(row));

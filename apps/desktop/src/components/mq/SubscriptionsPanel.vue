@@ -870,7 +870,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .toolbar-left {
@@ -891,7 +891,7 @@ onBeforeUnmount(() => {
   width: min(320px, 32vw);
   min-width: 180px;
   padding: 6px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   color: var(--color-text);
@@ -916,7 +916,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px 14px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border-light, var(--color-border));
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light, var(--color-border));
   background: var(--color-background-secondary);
 }
 
@@ -934,7 +934,7 @@ onBeforeUnmount(() => {
 
 .badge-outline {
   background: transparent;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   color: var(--color-text-secondary);
 }
 
@@ -968,7 +968,7 @@ onBeforeUnmount(() => {
 .search-input {
   min-width: 220px;
   padding: 6px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 13px;
   background: var(--color-background);
@@ -1021,7 +1021,7 @@ th {
   font-weight: 600;
   font-size: 13px;
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 tbody tr {
@@ -1039,7 +1039,7 @@ tbody tr.selected {
 
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
 }
 
 .sub-name {
@@ -1107,7 +1107,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -1137,7 +1137,7 @@ button:disabled {
 .form-group select.topic-select {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 14px;
   box-sizing: border-box;
@@ -1215,7 +1215,7 @@ button:disabled {
 .peek-toolbar input:not([type="checkbox"]) {
   width: 96px;
   padding: 6px 8px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   color: var(--color-text);
@@ -1235,7 +1235,7 @@ button:disabled {
 }
 
 .peek-message {
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background-secondary);
   overflow: hidden;
@@ -1252,12 +1252,12 @@ button:disabled {
 }
 
 .peek-message-header {
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
   font-weight: 600;
 }
 
 .peek-properties {
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
 }
 
 .peek-payload {
@@ -1277,6 +1277,6 @@ button:disabled {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 </style>

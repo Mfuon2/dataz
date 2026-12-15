@@ -16,7 +16,7 @@ backup continues in the same independent process after the window closes.
 | Platform | Automatic startup | Default lifetime |
 | --- | --- | --- |
 | Windows | Per-user Task Scheduler task `dbx-backup-<data-directory hash>` | While the user is signed in |
-| macOS | `~/Library/LaunchAgents/app.dbx.dbx-backup-<hash>.plist` | While the user is signed in |
+| macOS | `~/Library/LaunchAgents/app.dataz.dbx-backup-<hash>.plist` | While the user is signed in |
 | Linux | `systemd --user` unit `dbx-backup-<hash>.service` | While the user manager is running |
 
 No administrator service is installed automatically. A powered-off or sleeping
@@ -34,16 +34,16 @@ For a custom process supervisor (including non-systemd Linux), the installed
 desktop executable has a headless entrypoint:
 
 ```text
-dbx --backup-worker --data-dir /absolute/path/to/existing/dbx-data
+dataz --backup-worker --data-dir /absolute/path/to/existing/dbx-data
 ```
 
 Windows PowerShell example:
 
 ```powershell
-& 'G:\Applications\DBX\dbx.exe' --backup-worker --data-dir 'G:\DBX-data'
+& 'G:\Applications\DBX\dataz.exe' --backup-worker --data-dir 'G:\DBX-data'
 ```
 
-Use the existing data directory containing `dbx.db`, and the same account that
+Use the existing data directory containing `dataz.db`, and the same account that
 saved the connections. The headless entrypoint does not initialize a WebView or
 open an HTTP port. Run one supervised worker per data directory; a filesystem
 lock also prevents an overlapping desktop/helper instance from executing the
@@ -52,11 +52,11 @@ share it between independent hosts as a high-availability scheduler.
 
 ## Web And Containers
 
-The `dbx-web` process executes schedules whether browsers are connected or not.
+The `dataz-web` process executes schedules whether browsers are connected or not.
 In **Settings > Database Backup**, destinations are server paths, not paths on
-the browser's computer. `DBX_BACKUP_ROOT` restricts all destinations to a
+the browser's computer. `DATAZ_BACKUP_ROOT` restricts all destinations to a
 server-owned directory. Without this variable, standalone Web uses
-`DBX_DATA_DIR/backups`. The Docker image uses `/app/backups`.
+`DATAZ_DATA_DIR/backups`. The Docker image uses `/app/backups`.
 
 Persist both application data and backup output:
 
@@ -67,7 +67,7 @@ services:
     ports:
       - "4224:4224"
     environment:
-      DBX_BACKUP_ROOT: /app/backups
+      DATAZ_BACKUP_ROOT: /app/backups
     volumes:
       - dbx-data:/app/data
       - dbx-backups:/app/backups
@@ -110,7 +110,7 @@ persists the outcome before shutdown; allow the configured grace period.
 - Retention deletes only recorded files of older successful runs of that plan.
   Failed runs remain available for diagnosis and manual cleanup. Custom filename
   collisions fail instead of overwriting an earlier backup.
-- State lives in `database-backups/state.db` alongside `dbx.db`. Back up both
+- State lives in `database-backups/state.db` alongside `dataz.db`. Back up both
   databases together with the connection store when migrating a DBX instance.
 - Headless worker warnings are recorded in `database-backups/worker.log`.
   Files whose creation could not be confirmed after a crash require manual
@@ -119,7 +119,7 @@ persists the outcome before shutdown; allow the configured grace period.
 ## Verification
 
 ```text
-cargo test -p dbx-core --no-default-features --features sqlite-bundled --lib scheduled_backup
+cargo test -p dataz-core --no-default-features --features sqlite-bundled --lib scheduled_backup
 pnpm exec vitest run apps/desktop/src/composables/__tests__/useScheduledDatabaseBackups.spec.ts apps/desktop/src/components/backup/__tests__/ScheduledDatabaseBackupSettings.spec.ts apps/desktop/src/lib/__tests__/backup/scheduledDatabaseBackup.spec.ts
 ```
 

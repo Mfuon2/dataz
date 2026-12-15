@@ -332,7 +332,7 @@ describe("EtcdKeyBrowser global search", () => {
     await flushUi();
 
     expect(root!.textContent).not.toContain("/test/config");
-    expect(root!.textContent).toContain("已扫描 0 个 Key");
+    expect(root!.textContent).toContain("Keys scanned: 0");
     expect(input.value).toBe("matched");
     expect([...root!.querySelectorAll("button")].some((button) => button.textContent?.includes("etcd.clearSearchResults"))).toBe(false);
   });

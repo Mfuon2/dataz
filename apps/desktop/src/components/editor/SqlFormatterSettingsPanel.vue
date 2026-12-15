@@ -402,7 +402,7 @@ async function onImportFile(event: Event) {
 }
 
 async function exportConfig() {
-  await saveTextFile(serializeSqlFormatterConfig(settings.value), "dbx-sql-formatter.json", "JSON", "json");
+  await saveTextFile(serializeSqlFormatterConfig(settings.value), "dataz-sql-formatter.json", "JSON", "json");
 }
 
 async function copyJsonDraft() {
@@ -500,7 +500,7 @@ async function initJsonEditor() {
             minHeight: "260px",
             maxHeight: "360px",
             fontSize: "12px",
-            border: "1px solid var(--border)",
+            border: "var(--hairline, 1px) solid var(--border)",
             borderRadius: "var(--radius-md)",
             backgroundColor: "var(--background)",
             color: "var(--foreground)",
@@ -511,7 +511,7 @@ async function initJsonEditor() {
           ".cm-gutters": {
             backgroundColor: "color-mix(in srgb, var(--muted) 35%, transparent)",
             color: "var(--muted-foreground)",
-            borderRight: "1px solid var(--border)",
+            borderRight: "var(--hairline, 1px) solid var(--border)",
           },
           ".cm-activeLine, .cm-activeLineGutter": {
             backgroundColor: "color-mix(in srgb, var(--muted) 45%, transparent)",

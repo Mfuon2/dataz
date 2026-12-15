@@ -36,7 +36,7 @@ interface EtcdBundleEntry {
 }
 
 interface EtcdBundle {
-  format: "dbx-etcd-bundle";
+  format: "dataz-etcd-bundle";
   version: 1;
   exportedAt: string;
   clusterId?: string | null;
@@ -230,8 +230,8 @@ const transferUnchangedCount = computed(() => transferRows.value.filter((row) =>
 const transferSkippedCount = computed(() => transferRows.value.filter((row) => row.operation === "skipped").length);
 const transferHasBlockingConflicts = computed(() => transferMode.value === "sync" && transferConflictPolicy.value === "ABORT" && transferConflictCount.value > 0);
 const canLoadSyncPreview = computed(() => Boolean(targetConnectionId.value) && (syncScope.value === "all" || syncPrefix.value.length > 0));
-const selectedTargetConnectionName = computed(() => etcdConnections.value.find((connection) => connection.id === targetConnectionId.value)?.name || "未选择");
-const syncScopeSummary = computed(() => (syncScope.value === "all" ? "全部 Key" : `Prefix: ${syncPrefix.value}`));
+const selectedTargetConnectionName = computed(() => etcdConnections.value.find((connection) => connection.id === targetConnectionId.value)?.name || "Not selected");
+const syncScopeSummary = computed(() => (syncScope.value === "all" ? "All keys" : `Prefix: ${syncPrefix.value}`));
 
 watch(transferKeyFilter, () => {
   transferCurrentPage.value = 1;
@@ -479,17 +479,17 @@ function isTransferRowSelectable(row: TransferRow): boolean {
 }
 
 function transferOperationLabel(row: TransferRow): string {
-  if (row.operation === "create") return "新增";
-  if (row.operation === "update") return transferConflictPolicy.value === "OVERWRITE" ? "覆盖" : "冲突";
-  if (row.operation === "unchanged") return "无变化";
-  if (row.operation === "skipped") return "已跳过";
-  return "已应用";
+  if (row.operation === "create") return "Create";
+  if (row.operation === "update") return transferConflictPolicy.value === "OVERWRITE" ? "Overwrite" : "Conflict";
+  if (row.operation === "unchanged") return "Unchanged";
+  if (row.operation === "skipped") return "Skipped";
+  return "Applied";
 }
 
 function conflictPolicyLabel(policy: EtcdConflictPolicy): string {
-  if (policy === "ABORT") return "遇冲突终止";
-  if (policy === "SKIP") return "跳过冲突";
-  return "覆盖目标";
+  if (policy === "ABORT") return "Abort on conflict";
+  if (policy === "SKIP") return "Skip conflicts";
+  return "Overwrite target";
 }
 
 function transferOperationVariant(row: TransferRow): "default" | "secondary" | "destructive" | "outline" {
@@ -520,8 +520,8 @@ async function scanConnection(connectionId: string, prefix: string, options: Sca
 }
 
 function syncScanLimitMessage(prefix: string): string {
-  const scope = prefix || "整个 Keyspace";
-  return `同步预览最多支持 ${SYNC_PREVIEW_MAX_ENTRIES.toLocaleString()} 个 Key；“${scope}”范围过大，请使用更具体的 Prefix 后重试。`;
+  const scope = prefix || "Entire keyspace";
+  return `Sync previews are limited to ${SYNC_PREVIEW_MAX_ENTRIES.toLocaleString()} keys. Use a narrower prefix for “${scope}” and try again.`;
 }
 
 async function scanSyncScope(connectionId: string, prefix: string, onPage?: (scanned: number) => void) {
@@ -551,7 +551,7 @@ function bundleFromSummaries(entries: api.KvKeySummary[], prefix: string, revisi
     throw new Error(`Value data is unavailable for Key "${missingValue.key}". Update the etcd Agent, reconnect, and retry.`);
   }
   return {
-    format: "dbx-etcd-bundle",
+    format: "dataz-etcd-bundle",
     version: 1,
     exportedAt: new Date().toISOString(),
     readRevision: revision,
@@ -593,7 +593,7 @@ async function exportTreeSelection(format: EtcdExportFormat) {
         ...result.metadata,
       };
     });
-    const file = buildEtcdExportFile(entries, "", null, "selection", `dbx-etcd-selection-${Date.now()}`, format);
+    const file = buildEtcdExportFile(entries, "", null, "selection", `dataz-etcd-selection-${Date.now()}`, format);
     const exported = await downloadExport(file);
     if (exported) toast(t("etcd.exported", { count: entries.length }), 2500);
   } catch (error) {
@@ -677,7 +677,7 @@ function buildEtcdExportFile(entries: api.KvKeySummary[], prefix: string, revisi
 }
 
 function exportFileFilter(format: EtcdExportFormat) {
-  return format === "json" ? { name: "DBX etcd Bundle", extensions: ["json"] } : format === "csv" ? { name: "CSV Table", extensions: ["csv"] } : { name: "Markdown", extensions: ["md"] };
+  return format === "json" ? { name: "dataz etcd Bundle", extensions: ["json"] } : format === "csv" ? { name: "CSV Table", extensions: ["csv"] } : { name: "Markdown", extensions: ["md"] };
 }
 
 function exportMimeType(format: EtcdExportFormat): string {
@@ -708,7 +708,7 @@ async function exportAll(format: EtcdExportFormat) {
   try {
     searchCancelled = false;
     const scan = await scanConnection(props.connectionId, "");
-    const file = buildEtcdExportFile(scan.entries, "", scan.revision, "prefix", `dbx-etcd-${Date.now()}`, format);
+    const file = buildEtcdExportFile(scan.entries, "", scan.revision, "prefix", `dataz-etcd-${Date.now()}`, format);
     const exported = await downloadExport(file);
     if (exported) toast(t("etcd.exported", { count: scan.entries.length }), 2500);
   } catch (error) {
@@ -741,7 +741,7 @@ async function exportEtcdNodeScope(connectionId: string, request: KvExportScopeR
       revision = scan.revision;
     }
 
-    const file = buildEtcdExportFile(entries, request.path, revision, request.kind, `dbx-etcd-${kvExportFilenameStem(request.path)}-${Date.now()}`, "json");
+    const file = buildEtcdExportFile(entries, request.path, revision, request.kind, `dataz-etcd-${kvExportFilenameStem(request.path)}-${Date.now()}`, "json");
     const exported = await downloadExport(file);
     if (exported) toast(t("etcd.exported", { count: entries.length }), 2500);
   } catch (error) {
@@ -751,8 +751,8 @@ async function exportEtcdNodeScope(connectionId: string, request: KvExportScopeR
 
 function validateBundle(input: unknown): EtcdBundle {
   const candidate = input as Partial<EtcdBundle>;
-  if (candidate.format !== "dbx-etcd-bundle" || candidate.version !== 1 || !Array.isArray(candidate.entries)) {
-    throw new Error("Unsupported etcd bundle. Expected DBX etcd bundle v1.");
+  if (candidate.format !== "dataz-etcd-bundle" || candidate.version !== 1 || !Array.isArray(candidate.entries)) {
+    throw new Error("Unsupported etcd bundle. Expected Dataz etcd bundle v1.");
   }
   for (const entry of candidate.entries) {
     if (!entry || !["utf8", "base64"].includes(entry.key?.encoding) || !["utf8", "base64"].includes(entry.value?.encoding) || typeof entry.key.data !== "string" || typeof entry.value.data !== "string") {
@@ -802,11 +802,11 @@ async function openSync() {
 async function loadSyncPreview() {
   const targetId = targetConnectionId.value;
   if (!targetId) {
-    transferError.value = "请选择目标 etcd 连接后再加载预览。";
+    transferError.value = "Select a target etcd connection to load the preview.";
     return;
   }
   if (syncScope.value === "prefix" && syncPrefix.value.length === 0) {
-    transferError.value = "请输入要同步的 Prefix，或选择“全部 Key”。";
+    transferError.value = "Enter a prefix to sync or select “All keys”.";
     return;
   }
   const prefix = syncScope.value === "all" ? "" : syncPrefix.value;
@@ -816,12 +816,12 @@ async function loadSyncPreview() {
   transferCurrentPage.value = 1;
   transferPreviewLoaded.value = false;
   transferLoading.value = true;
-  transferLoadingDetail.value = "正在读取源端 Key...";
+  transferLoadingDetail.value = "Reading source keys...";
   transferError.value = "";
   try {
     searchCancelled = false;
     const scan = await scanSyncScope(props.connectionId, prefix, (scanned) => {
-      transferLoadingDetail.value = `正在读取源端 Key：${scanned.toLocaleString()} 项`;
+      transferLoadingDetail.value = `Reading source keys: ${scanned.toLocaleString()}`;
     });
     transferBundle.value = bundleFromSummaries(scan.entries, prefix, scan.revision);
     await previewTransfer();
@@ -839,7 +839,7 @@ async function previewTransfer() {
   if (!bundle || !targetId) return;
   const generation = ++transferPreviewGeneration;
   transferLoading.value = true;
-  transferLoadingDetail.value = "正在比较目标端 Key...";
+  transferLoadingDetail.value = "Comparing target keys...";
   transferError.value = "";
   transferPreviewLoaded.value = false;
   try {
@@ -855,10 +855,10 @@ async function previewTransfer() {
         return { id: `source:${kvValueByteIdentity(source.key)}`, displayKey: shown, source, operation: "skipped" as const, reason: t("etcd.targetKeyWriteDenied"), selected: false };
       }
       const target = await api.etcdGet(targetId, shown, { keyBytes: source.key });
-      if (generation !== transferPreviewGeneration) throw new Error("同步预览已被新的请求替换。");
+      if (generation !== transferPreviewGeneration) throw new Error("A newer request replaced this preview.");
       compared++;
       if (compared % 100 === 0 || compared === bundle.entries.length) {
-        transferLoadingDetail.value = `正在比较目标端 Key：${compared.toLocaleString()} / ${bundle.entries.length.toLocaleString()} 项`;
+        transferLoadingDetail.value = `Comparing target keys: ${compared.toLocaleString()} / ${bundle.entries.length.toLocaleString()}`;
       }
       const operation: TransferOperation = !target.found ? "create" : valuesEqual(source.value, target.value) ? "unchanged" : "update";
       const selected = operation === "create" || (operation === "update" && (transferMode.value !== "sync" || transferConflictPolicy.value === "OVERWRITE"));
@@ -883,7 +883,7 @@ async function previewTransfer() {
 
 async function applyTransfer() {
   if (transferHasBlockingConflicts.value) {
-    transferError.value = `检测到 ${transferConflictCount.value} 个冲突。当前策略为“遇冲突终止”，未执行任何写入。`;
+    transferError.value = `Conflicts found: ${transferConflictCount.value}. Sync stopped without writing any changes.`;
     return;
   }
   const targetId = targetConnectionId.value;
@@ -1096,7 +1096,7 @@ async function exportSearchResults(format: EtcdExportFormat) {
   const selected = selectedSearchResults.value.map((result) => result.summary);
   if (!selected.length) return;
   try {
-    const file = buildEtcdExportFile(selected, searchPrefix.value, null, "selection", `dbx-etcd-search-${Date.now()}`, format);
+    const file = buildEtcdExportFile(selected, searchPrefix.value, null, "selection", `dataz-etcd-search-${Date.now()}`, format);
     const exported = await downloadExport(file);
     if (exported) toast(t("etcd.exported", { count: selected.length }), 2500);
   } catch (error) {
@@ -1180,8 +1180,8 @@ defineExpose({ focusSearch, refresh });
       :can-write-key="canWriteCurrentKey"
       :enable-multi-select="true"
       :on-watch-key="openWatchForKey"
-      export-format="dbx-etcd-bundle"
-      export-file-extension=".dbx-etcd.json"
+      export-format="dataz-etcd-bundle"
+      export-file-extension=".dataz-etcd.json"
       export-fallback-name="etcd-key"
       :lease-options="leaseOptions"
       :on-lease-options-requested="refreshLeaseOptions"
@@ -1207,32 +1207,32 @@ defineExpose({ focusSearch, refresh });
         </div>
       </form>
       <div class="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
-        <Badge variant="outline">已扫描 {{ searchScanned }} 个 Key</Badge>
-        <Badge variant="outline">命中 {{ searchMatched }} 个</Badge>
-        <Badge v-if="searchResults.length" variant="outline">已选 {{ selectedSearchResults.length }} 个</Badge>
-        <Badge v-if="searchRunning" variant="outline" class="gap-1.5"><Loader2 class="h-3 w-3 animate-spin" />扫描中</Badge>
-        <Badge v-else-if="searchCancelled && searchHasRun" variant="outline" class="border-amber-500/50 text-amber-700 dark:text-amber-300">已取消，结果可能不完整</Badge>
-        <Badge v-if="searchResultLimitReached" variant="outline" class="border-amber-500/50 text-amber-700 dark:text-amber-300">仅显示前 1,000 个结果</Badge>
+        <Badge variant="outline">Keys scanned: {{ searchScanned }}</Badge>
+        <Badge variant="outline">Matches: {{ searchMatched }}</Badge>
+        <Badge v-if="searchResults.length" variant="outline">Selected: {{ selectedSearchResults.length }}</Badge>
+        <Badge v-if="searchRunning" variant="outline" class="gap-1.5"><Loader2 class="h-3 w-3 animate-spin" />Scanning</Badge>
+        <Badge v-else-if="searchCancelled && searchHasRun" variant="outline" class="border-amber-500/50 text-amber-700 dark:text-amber-300">Cancelled. Results may be incomplete.</Badge>
+        <Badge v-if="searchResultLimitReached" variant="outline" class="border-amber-500/50 text-amber-700 dark:text-amber-300">Showing the first 1,000 results</Badge>
         <div class="flex-1" />
-        <Button v-if="searchResults.length" size="sm" variant="ghost" class="h-7 px-2" @click="toggleSearchSelection">{{ selectedSearchResults.length === searchResults.length ? "取消全选" : "全选结果" }}</Button>
+        <Button v-if="searchResults.length" size="sm" variant="ghost" class="h-7 px-2" @click="toggleSearchSelection">{{ selectedSearchResults.length === searchResults.length ? "Deselect all" : "Select all results" }}</Button>
         <Button v-if="searchHasRun || searchError" size="sm" variant="ghost" class="h-7 gap-1.5 px-2" :disabled="searchRunning" :title="t('etcd.clearSearchResults')" @click="clearSearchResults"><Eraser class="h-3.5 w-3.5" />{{ t("etcd.clearSearchResults") }}</Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button size="sm" variant="outline" class="h-7 gap-1.5" :disabled="selectedSearchResults.length === 0"><Download class="h-3.5 w-3.5" /> {{ t("etcd.exportResults") }} <ChevronDown class="h-3.5 w-3.5" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-40">
-            <DropdownMenuItem @select="void exportSearchResults('json')">JSON（可导入）</DropdownMenuItem>
-            <DropdownMenuItem @select="void exportSearchResults('csv')">表格（CSV）</DropdownMenuItem>
+            <DropdownMenuItem @select="void exportSearchResults('json')">JSON (importable)</DropdownMenuItem>
+            <DropdownMenuItem @select="void exportSearchResults('csv')">CSV</DropdownMenuItem>
             <DropdownMenuItem @select="void exportSearchResults('markdown')">Markdown</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
       <div v-if="searchError" class="border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{{ searchError }}</div>
-      <div v-if="searchResultLimitReached" class="border-b border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">结果过多，已保留前 1,000 项用于查看和导出。请使用 Prefix 缩小范围。</div>
+      <div v-if="searchResultLimitReached" class="border-b border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">Only the first 1,000 results are available to view and export. Use a prefix to narrow the search.</div>
       <div class="min-h-0 flex-1 overflow-auto">
         <div v-if="searchResults.length" class="divide-y">
           <div v-for="result in searchResults" :key="result.id" class="flex min-w-0 gap-3 px-3 py-3 transition-colors hover:bg-accent/50">
-            <div class="flex w-5 shrink-0 items-start pt-1"><input v-model="result.selected" type="checkbox" class="h-4 w-4 accent-primary" :aria-label="`选择 ${result.displayKey}`" /></div>
+            <div class="flex w-5 shrink-0 items-start pt-1"><input v-model="result.selected" type="checkbox" class="h-4 w-4 accent-primary" :aria-label="`Select ${result.displayKey}`" /></div>
             <button type="button" class="min-w-0 flex-1 text-left" @click="openSearchResult(result)">
               <div class="flex min-w-0 items-center gap-2">
                 <code class="min-w-0 flex-1 truncate text-sm font-medium text-primary"
@@ -1248,18 +1248,18 @@ defineExpose({ focusSearch, refresh });
               </div>
               <pre
                 class="mt-1.5 max-h-14 overflow-hidden text-ellipsis whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground"
-              ><template v-for="(segment, index) in searchSegments(searchValueDisplay(result.summary.value) || '(空值)')" :key="index"><mark v-if="segment.matched && result.matchesValue" class="rounded-sm bg-amber-300/80 px-0.5 text-foreground dark:bg-amber-500/40">{{ segment.text }}</mark><span v-else>{{ segment.text }}</span></template></pre>
+              ><template v-for="(segment, index) in searchSegments(searchValueDisplay(result.summary.value) || '(empty)')" :key="index"><mark v-if="segment.matched && result.matchesValue" class="rounded-sm bg-amber-300/80 px-0.5 text-foreground dark:bg-amber-500/40">{{ segment.text }}</mark><span v-else>{{ segment.text }}</span></template></pre>
               <span class="mt-1 block font-mono text-[11px] text-muted-foreground sm:hidden">rev {{ result.summary.modRevision || "-" }}</span>
             </button>
           </div>
         </div>
-        <div v-else-if="searchRunning" class="flex h-52 items-center justify-center text-sm text-muted-foreground"><Loader2 class="mr-2 h-4 w-4 animate-spin" />正在扫描 Key...</div>
-        <div v-else-if="searchHasRun" class="flex h-52 items-center justify-center px-6 text-center text-sm text-muted-foreground">{{ searchCancelled ? "搜索已取消，未找到可显示的结果。" : "未找到匹配的 Key 或 Value。" }}</div>
-        <div v-else class="flex h-52 items-center justify-center px-6 text-center text-sm text-muted-foreground">输入关键词后开始搜索。可使用 Prefix 限定扫描范围。</div>
+        <div v-else-if="searchRunning" class="flex h-52 items-center justify-center text-sm text-muted-foreground"><Loader2 class="mr-2 h-4 w-4 animate-spin" />Scanning keys...</div>
+        <div v-else-if="searchHasRun" class="flex h-52 items-center justify-center px-6 text-center text-sm text-muted-foreground">{{ searchCancelled ? "Search cancelled. No results to display." : "No matching keys or values." }}</div>
+        <div v-else class="flex h-52 items-center justify-center px-6 text-center text-sm text-muted-foreground">Enter a search term. Use a prefix to limit the scan.</div>
       </div>
     </div>
     <div v-if="isOperationsMode" class="min-h-0 flex-1 overflow-auto p-4">
-      <div v-if="operationsLoading && !operationsStatus" class="flex h-32 items-center justify-center text-sm text-muted-foreground"><Loader2 class="mr-2 h-4 w-4 animate-spin" />加载集群状态...</div>
+      <div v-if="operationsLoading && !operationsStatus" class="flex h-32 items-center justify-center text-sm text-muted-foreground"><Loader2 class="mr-2 h-4 w-4 animate-spin" />Loading cluster status...</div>
       <EtcdAdminConsole
         v-else-if="operationsStatus || activeOperation === 'watch'"
         :connection-id="connectionId"
@@ -1277,27 +1277,27 @@ defineExpose({ focusSearch, refresh });
     <Dialog v-model:open="transferOpen">
       <DialogContent class="flex h-[min(86vh,820px)] max-w-[min(96vw,1180px)] flex-col gap-0 overflow-hidden p-0">
         <DialogHeader class="shrink-0 gap-0 border-b px-5 py-3">
-          <DialogTitle>{{ transferMode === "sync" ? "同步 Key 到其他连接" : t("etcd.importPreview") }}</DialogTitle>
-          <p v-if="transferMode === 'sync'" class="mt-1 text-xs leading-4 text-muted-foreground">单向复制源端 Key，不会删除源端或目标端数据。</p>
+          <DialogTitle>{{ transferMode === "sync" ? "Sync keys to another connection" : t("etcd.importPreview") }}</DialogTitle>
+          <p v-if="transferMode === 'sync'" class="mt-1 text-xs leading-4 text-muted-foreground">Copy keys in one direction. No data will be deleted from either connection.</p>
 
           <template v-if="transferMode === 'sync'">
             <div v-if="transferPreviewLoaded && !syncConfigurationExpanded" class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border bg-muted/20 px-3 py-2 text-xs">
               <span class="text-muted-foreground"
-                >目标 <strong class="ml-1 font-medium text-foreground">{{ selectedTargetConnectionName }}</strong></span
+                >Target: <strong class="ml-1 font-medium text-foreground">{{ selectedTargetConnectionName }}</strong></span
               >
               <span class="min-w-0 text-muted-foreground"
-                >范围 <strong class="ml-1 font-mono font-medium text-foreground">{{ syncScopeSummary }}</strong></span
+                >Scope: <strong class="ml-1 font-mono font-medium text-foreground">{{ syncScopeSummary }}</strong></span
               >
               <span class="text-muted-foreground"
-                >策略 <strong class="ml-1 font-medium text-foreground">{{ conflictPolicyLabel(transferConflictPolicy) }}</strong></span
+                >Policy: <strong class="ml-1 font-medium text-foreground">{{ conflictPolicyLabel(transferConflictPolicy) }}</strong></span
               >
-              <Button size="sm" variant="ghost" class="ml-auto h-7 px-2 text-xs" @click="syncConfigurationExpanded = true">调整设置</Button>
+              <Button size="sm" variant="ghost" class="ml-auto h-7 px-2 text-xs" @click="syncConfigurationExpanded = true">Edit settings</Button>
             </div>
 
             <div v-else class="mt-3 rounded-md border bg-muted/10 p-3">
               <div class="grid gap-3 lg:grid-cols-[minmax(180px,0.75fr)_auto_minmax(260px,1.35fr)]">
                 <div class="flex min-w-0 flex-col gap-1.5">
-                  <span class="text-xs font-medium text-foreground">目标连接</span>
+                  <span class="text-xs font-medium text-foreground">Target connection</span>
                   <Select :model-value="targetConnectionId" :disabled="transferLoading || transferApplying" @update:model-value="onTransferTargetChange">
                     <SelectTrigger class="h-9"><SelectValue :placeholder="t('etcd.targetConnection')" /></SelectTrigger>
                     <SelectContent>
@@ -1307,7 +1307,7 @@ defineExpose({ focusSearch, refresh });
                 </div>
 
                 <div class="flex min-w-0 flex-col gap-1.5">
-                  <span class="text-xs font-medium text-foreground">同步范围</span>
+                  <span class="text-xs font-medium text-foreground">Sync scope</span>
                   <div class="flex h-9 w-fit max-w-full rounded-md border bg-background p-0.5">
                     <label class="cursor-pointer">
                       <input v-model="syncScope" type="radio" name="etcd-sync-scope" value="prefix" class="sr-only" :disabled="transferLoading || transferApplying" />
@@ -1315,7 +1315,7 @@ defineExpose({ focusSearch, refresh });
                     </label>
                     <label class="cursor-pointer">
                       <input v-model="syncScope" type="radio" name="etcd-sync-scope" value="all" class="sr-only" :disabled="transferLoading || transferApplying" />
-                      <span class="flex h-8 items-center rounded px-3 text-xs" :class="syncScope === 'all' ? 'bg-secondary font-medium text-secondary-foreground' : 'text-muted-foreground hover:text-foreground'">全部 Key</span>
+                      <span class="flex h-8 items-center rounded px-3 text-xs" :class="syncScope === 'all' ? 'bg-secondary font-medium text-secondary-foreground' : 'text-muted-foreground hover:text-foreground'">All keys</span>
                     </label>
                   </div>
                 </div>
@@ -1324,18 +1324,18 @@ defineExpose({ focusSearch, refresh });
                   <span class="text-xs font-medium text-foreground">Prefix</span>
                   <span class="relative">
                     <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input v-model="syncPrefix" class="h-9 w-full pl-9 font-mono text-sm" :disabled="transferLoading || transferApplying" autocomplete="off" placeholder="例如 /apps/ 或 test/" @keyup.enter="void loadSyncPreview()" />
+                    <Input v-model="syncPrefix" class="h-9 w-full pl-9 font-mono text-sm" :disabled="transferLoading || transferApplying" autocomplete="off" placeholder="For example, /apps/ or test/" @keyup.enter="void loadSyncPreview()" />
                   </span>
                 </label>
                 <div v-else class="flex min-w-0 flex-col gap-1.5">
-                  <span class="text-xs font-medium text-foreground">扫描范围</span>
-                  <div class="flex h-9 items-center rounded-md bg-muted/50 px-3 text-xs text-muted-foreground">整个 Keyspace，最多预览 10,000 个 Key</div>
+                  <span class="text-xs font-medium text-foreground">Scan scope</span>
+                  <div class="flex h-9 items-center rounded-md bg-muted/50 px-3 text-xs text-muted-foreground">Entire keyspace, up to 10,000 keys per preview</div>
                 </div>
               </div>
 
               <div class="mt-3 grid gap-2 border-t pt-3 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="mr-1 text-xs font-medium text-foreground">冲突策略</span>
+                  <span class="mr-1 text-xs font-medium text-foreground">Conflict policy</span>
                   <div class="flex h-9 rounded-md border bg-background p-0.5">
                     <label v-for="policy in ['ABORT', 'SKIP', 'OVERWRITE'] as EtcdConflictPolicy[]" :key="policy" class="cursor-pointer">
                       <input v-model="transferConflictPolicy" type="radio" name="etcd-conflict-policy" :value="policy" class="sr-only" :disabled="transferLoading || transferApplying" />
@@ -1345,10 +1345,10 @@ defineExpose({ focusSearch, refresh });
                 </div>
                 <p class="min-w-0 text-xs leading-5" :class="transferConflictPolicy === 'OVERWRITE' ? 'text-destructive' : 'text-muted-foreground'">
                   <AlertTriangle v-if="transferConflictPolicy === 'OVERWRITE'" class="mr-1 inline h-3.5 w-3.5 -translate-y-px" />{{
-                    transferConflictPolicy === "ABORT" ? "发现同名异值 Key 时停止，不执行任何写入。" : transferConflictPolicy === "SKIP" ? "跳过同名异值 Key，只创建目标端不存在的 Key。" : "以源端值覆盖目标端同名 Key，请在执行前核对冲突项。"
+                    transferConflictPolicy === "ABORT" ? "Stop without writing if any matching keys have different values." : transferConflictPolicy === "SKIP" ? "Skip conflicts and create only missing keys." : "Replace target values with source values. Review conflicts before syncing."
                   }}
                 </p>
-                <Button v-if="transferPreviewLoaded" size="sm" variant="ghost" class="h-7 px-2 text-xs" @click="syncConfigurationExpanded = false">收起设置</Button>
+                <Button v-if="transferPreviewLoaded" size="sm" variant="ghost" class="h-7 px-2 text-xs" @click="syncConfigurationExpanded = false">Hide settings</Button>
               </div>
             </div>
           </template>
@@ -1369,28 +1369,28 @@ defineExpose({ focusSearch, refresh });
             <span class="flex items-center"><Loader2 class="mr-2 h-4 w-4 animate-spin" />{{ t("etcd.preparingPreview") }}</span
             ><span v-if="transferLoadingDetail" class="text-xs">{{ transferLoadingDetail }}</span>
           </div>
-          <div v-else-if="transferMode === 'sync' && !transferPreviewLoaded" class="flex h-full items-center justify-center px-8 text-center text-sm text-muted-foreground">选择同步范围、目标连接和冲突策略后生成预览。Prefix 会在服务端限制扫描范围，结果不会在输入过程中自动加载。</div>
+          <div v-else-if="transferMode === 'sync' && !transferPreviewLoaded" class="flex h-full items-center justify-center px-8 text-center text-sm text-muted-foreground">Choose a scope, target and conflict policy, then click Preview. A prefix limits the scan on the server.</div>
           <div v-else class="flex h-full min-h-0 flex-col">
             <div v-if="transferMode === 'sync'" class="flex shrink-0 flex-wrap items-center gap-2 border-b px-5 py-2.5 text-xs text-muted-foreground">
-              <Badge variant="outline">共 {{ transferRows.length }} 项</Badge>
-              <Badge variant="outline" class="text-emerald-700 dark:text-emerald-300">新增 {{ transferCreateCount }}</Badge>
-              <Badge v-if="transferConflictCount" variant="outline" class="text-amber-700 dark:text-amber-300">冲突 {{ transferConflictCount }}</Badge>
-              <Badge v-if="transferUnchangedCount" variant="outline">无变化 {{ transferUnchangedCount }}</Badge>
-              <Badge v-if="transferSkippedCount" variant="outline">跳过 {{ transferSkippedCount }}</Badge>
-              <span v-if="transferHasBlockingConflicts" class="ml-auto text-destructive">当前策略要求解决冲突后才能执行</span>
+              <Badge variant="outline">Total: {{ transferRows.length }}</Badge>
+              <Badge variant="outline" class="text-emerald-700 dark:text-emerald-300">Create {{ transferCreateCount }}</Badge>
+              <Badge v-if="transferConflictCount" variant="outline" class="text-amber-700 dark:text-amber-300">Conflict {{ transferConflictCount }}</Badge>
+              <Badge v-if="transferUnchangedCount" variant="outline">Unchanged {{ transferUnchangedCount }}</Badge>
+              <Badge v-if="transferSkippedCount" variant="outline">Skip {{ transferSkippedCount }}</Badge>
+              <span v-if="transferHasBlockingConflicts" class="ml-auto text-destructive">Resolve conflicts before continuing.</span>
             </div>
             <div class="flex shrink-0 items-center gap-2 border-b px-5 py-2.5">
               <div class="relative min-w-0 flex-1">
                 <Search class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input v-model="transferKeyFilter" class="h-8 pl-8 text-sm" autocomplete="off" placeholder="筛选 Key" />
+                <Input v-model="transferKeyFilter" class="h-8 pl-8 text-sm" autocomplete="off" placeholder="Filter keys" />
               </div>
               <span class="shrink-0 text-xs text-muted-foreground">{{ filteredTransferRows.length }} / {{ transferRows.length }}</span>
               <div v-if="filteredTransferRows.length > TRANSFER_PREVIEW_PAGE_SIZE" class="flex items-center gap-1 text-xs text-muted-foreground">
-                <Button size="sm" variant="ghost" class="h-8 w-8 p-0" title="上一页" :disabled="transferCurrentPage <= 1" @click="transferCurrentPage--"><ChevronLeft class="h-4 w-4" /></Button>
+                <Button size="sm" variant="ghost" class="h-8 w-8 p-0" title="Previous page" :disabled="transferCurrentPage <= 1" @click="transferCurrentPage--"><ChevronLeft class="h-4 w-4" /></Button>
                 <span class="min-w-16 text-center">{{ transferCurrentPage }} / {{ transferPageCount }}</span>
-                <Button size="sm" variant="ghost" class="h-8 w-8 p-0" title="下一页" :disabled="transferCurrentPage >= transferPageCount" @click="transferCurrentPage++"><ChevronRight class="h-4 w-4" /></Button>
+                <Button size="sm" variant="ghost" class="h-8 w-8 p-0" title="Next page" :disabled="transferCurrentPage >= transferPageCount" @click="transferCurrentPage++"><ChevronRight class="h-4 w-4" /></Button>
               </div>
-              <Button size="sm" variant="ghost" class="h-8 shrink-0 px-2.5 text-xs" :disabled="transferApplying || selectedTransferRows.length === 0" @click="clearTransferSelection">清空选择</Button>
+              <Button size="sm" variant="ghost" class="h-8 shrink-0 px-2.5 text-xs" :disabled="transferApplying || selectedTransferRows.length === 0" @click="clearTransferSelection">Clear selection</Button>
             </div>
             <div class="min-h-0 flex-1 overflow-auto">
               <table class="w-full text-left text-sm">
@@ -1400,7 +1400,7 @@ defineExpose({ focusSearch, refresh });
                       <input
                         type="checkbox"
                         class="h-4 w-4 accent-primary"
-                        aria-label="全选当前页中可执行的操作"
+                        aria-label="Select all available actions on this page"
                         :checked="allPagedTransferRowsSelected"
                         :indeterminate="somePagedTransferRowsSelected"
                         :disabled="transferApplying || selectablePagedTransferRows.length === 0"
@@ -1421,14 +1421,14 @@ defineExpose({ focusSearch, refresh });
                   </tr>
                 </tbody>
               </table>
-              <div v-if="filteredTransferRows.length === 0" class="flex h-32 items-center justify-center text-sm text-muted-foreground">未找到匹配的 Key</div>
+              <div v-if="filteredTransferRows.length === 0" class="flex h-32 items-center justify-center text-sm text-muted-foreground">No matching keys</div>
             </div>
           </div>
         </div>
         <DialogFooter class="shrink-0 !mx-0 !mb-0 rounded-b-xl border-t !px-5 !py-3">
           <span class="mr-auto text-xs text-muted-foreground">{{ t("etcd.selectedOperations", { count: selectedTransferRows.length }) }}</span>
           <Button variant="outline" :disabled="transferApplying" @click="transferOpen = false">{{ t("common.cancel") }}</Button>
-          <Button v-if="transferMode === 'sync' && !transferPreviewLoaded" :disabled="transferLoading || transferApplying || !canLoadSyncPreview" @click="void loadSyncPreview()"><Loader2 v-if="transferLoading" class="mr-2 h-4 w-4 animate-spin" />预览</Button>
+          <Button v-if="transferMode === 'sync' && !transferPreviewLoaded" :disabled="transferLoading || transferApplying || !canLoadSyncPreview" @click="void loadSyncPreview()"><Loader2 v-if="transferLoading" class="mr-2 h-4 w-4 animate-spin" />Preview</Button>
           <Button
             v-else
             :variant="transferMode === 'sync' && transferConflictPolicy === 'OVERWRITE' && transferConflictCount > 0 ? 'destructive' : 'default'"

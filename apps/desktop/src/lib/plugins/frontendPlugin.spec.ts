@@ -212,7 +212,7 @@ describe("FrontendPluginRegistry", () => {
 
   it("filters incompatible connection providers while retaining diagnostics", () => {
     const plugin = installedPlugin("io.dbx.k8s", [connectionProvider({ id: "io.dbx.k8s.connection" })]);
-    plugin.compatibility = { compatible: false, errors: ["Plugin requires DBX >=0.6.63, but 0.6.63-beta.20261101.3 is installed"] };
+    plugin.compatibility = { compatible: false, errors: ["Plugin requires Dataz >=0.6.63, but 0.6.63-beta.20261101.3 is installed"] };
 
     const registry = createFrontendPluginRegistry([plugin]);
 

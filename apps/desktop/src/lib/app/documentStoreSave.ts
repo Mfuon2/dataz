@@ -8,21 +8,21 @@ export type DocumentStoreWriteApis = {
 };
 
 export function formatMeilisearchDocumentOperationPreview(options: { action: "insert" | "upsert" | "update" | "delete"; index: string; id?: unknown; document?: Record<string, unknown> }): string {
-  const lines = [`DBX MEILISEARCH ${options.action.toUpperCase()} DOCUMENT`, `index: ${JSON.stringify(options.index)}`];
+  const lines = [`DATAZ MEILISEARCH ${options.action.toUpperCase()} DOCUMENT`, `index: ${JSON.stringify(options.index)}`];
   if (options.id !== undefined) lines.push(`id: ${stringifyDocumentStoreValue(options.id, "meilisearch")}`);
   if (options.document) lines.push("document:", stringifyDocumentStoreValue(options.document, "meilisearch", 2));
   return lines.join("\n");
 }
 
 export function formatSolrDocumentOperationPreview(options: { action: "insert" | "upsert" | "update" | "delete"; core: string; id?: unknown; document?: Record<string, unknown> }): string {
-  const lines = [`DBX SOLR ${options.action.toUpperCase()} DOCUMENT`, `core: ${JSON.stringify(options.core)}`];
+  const lines = [`DATAZ SOLR ${options.action.toUpperCase()} DOCUMENT`, `core: ${JSON.stringify(options.core)}`];
   if (options.id !== undefined) lines.push(`id: ${stringifyDocumentStoreValue(options.id, "solr")}`);
   if (options.document) lines.push("document:", stringifyDocumentStoreValue(options.document, "solr", 2));
   return lines.join("\n");
 }
 
 export function formatCouchDbDocumentOperationPreview(options: { action: "insert" | "upsert" | "update" | "delete"; database: string; id?: unknown; document?: Record<string, unknown> }): string {
-  const lines = [`DBX COUCHDB ${options.action.toUpperCase()} DOCUMENT`, `database: ${JSON.stringify(options.database)}`];
+  const lines = [`DATAZ COUCHDB ${options.action.toUpperCase()} DOCUMENT`, `database: ${JSON.stringify(options.database)}`];
   if (options.id !== undefined) lines.push(`id: ${stringifyDocumentStoreValue(options.id, "couchdb")}`);
   if (options.document) lines.push("document:", stringifyDocumentStoreValue(options.document, "couchdb", 2));
   return lines.join("\n");

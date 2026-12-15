@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Curly-braced Dz monogram — dark</title>
+  <desc id="desc">A rounded capital D with a smaller cyan z starting just below its midpoint, enclosed between soft curly braces. Transparent background with a transparent clearance around the z.</desc>
+  <defs>
+    <mask id="z-clearance" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512" style="mask-type:luminance">
+      <rect width="512" height="512" fill="white" />
+      <path d="M266 246H342L266 306H342" fill="none" stroke="black" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" />
+    </mask>
+  </defs>
+  <g fill="none" stroke="#9795FF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 112C101 112 96 128 96 151V211C96 236 88 250 72 256C88 262 96 276 96 301V361C96 384 101 400 124 400" />
+    <path d="M388 112C411 112 416 128 416 151V211C416 236 424 250 440 256C424 262 416 276 416 301V361C416 384 411 400 388 400" />
+  </g>
+  <path fill="#9795FF" fill-rule="evenodd" d="M172 132H226C289 132 330 171 330 232S289 332 226 332H172Q158 332 158 318V146Q158 132 172 132ZM211 178Q204 178 204 185V279Q204 286 211 286H225C263 286 284 267 284 232S263 178 225 178Z" mask="url(#z-clearance)" />
+  <path d="M266 246H342L266 306H342" fill="none" stroke="#54D9E8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

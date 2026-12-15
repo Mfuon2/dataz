@@ -5,7 +5,7 @@
 ## 环境
 
 - macOS：从安装到 Applications 的旧版应用升级。
-- Windows：当前用户安装的 NSIS 版本，以及带 `portable.dbx` 的便携版本；发布 MSI 时追加 MSI 验收。
+- Windows：当前用户安装的 NSIS 版本，以及带 `portable.dataz` 的便携版本；发布 MSI 时追加 MSI 验收。
 - 两种 CPU 架构分别验证实际发布的安装产物；不支持自动更新的 Windows 7 包继续手动升级。
 - 升级前记录应用版本、用户数据目录、连接列表、SQL 草稿和窗口布局；使用可丢弃的测试数据库。
 

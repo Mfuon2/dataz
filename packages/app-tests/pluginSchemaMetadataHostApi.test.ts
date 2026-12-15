@@ -9,8 +9,8 @@ import {
 import type { PluginTableContext, PluginTableMetadata } from "../../apps/desktop/src/types/pluginSchemaMetadata.ts";
 import type { InstalledPlugin, PluginWorkbenchContribution } from "../../apps/desktop/src/types/database.ts";
 
-const coreSource = readFileSync("crates/dbx-core/src/schema/plugin_metadata.rs", "utf8");
-const manifestSource = readFileSync("crates/dbx-plugin-runtime/src/plugins/manifest.rs", "utf8");
+const coreSource = readFileSync("crates/dataz-core/src/schema/plugin_metadata.rs", "utf8");
+const manifestSource = readFileSync("crates/dataz-plugin-runtime/src/plugins/manifest.rs", "utf8");
 const manifestSchema = JSON.parse(readFileSync("plugins/manifest.schema.json", "utf8"));
 
 function rustStructFields(source: string, name: string): string[] {

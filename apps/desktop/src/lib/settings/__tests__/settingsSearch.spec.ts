@@ -42,7 +42,7 @@ const allCategories = new Set(Object.keys(categoryLabels) as SettingsCategory[])
 describe("settings search", () => {
   it.each([
     ["connection.httpTunnelProtocol", "Tunnel wire protocol", "wire protocol"],
-    ["connection.httpTunnelProtocolDbx", "DBX tunnel protocol", "dbx tunnel"],
+    ["connection.httpTunnelProtocolDbx", "Dataz tunnel protocol", "dataz tunnel"],
     ["connection.httpTunnelProtocolNavicat", "Navicat tunnel protocol", "navicat tunnel"],
     ["connection.httpTunnelProtocolSqlyog", "SQLyog tunnel protocol", "sqlyog tunnel"],
   ])("finds %s under the existing tunnel management entry", (translationKey, label, query) => {
@@ -388,7 +388,7 @@ describe("settings search", () => {
       "settings.uiFontFamily": "Interface font",
       "settings.uiFontFamilyDescription": "Applies to the toolbar and dialogs",
       "settings.showTrayIcon": "Show tray icon",
-      "settings.showTrayIconDescription": "Keep DBX hidden in the background",
+      "settings.showTrayIconDescription": "Keep Dataz hidden in the background",
     };
     const entries = resolveSettingsSearchEntries(SETTINGS_SEARCH_DEFINITIONS, { isWeb: false, visibleCategories: new Set<SettingsCategory>(["appearance"]) }, (key) => descriptionTranslations[key] ?? key, categoryLabels);
 

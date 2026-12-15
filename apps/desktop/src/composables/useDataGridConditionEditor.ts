@@ -89,7 +89,7 @@ export const WHERE_AFTER_NOT_KEYWORDS: readonly DataGridConditionKeyword[] = [{ 
 const ILIKE_SUPPORTED_DATABASES: ReadonlySet<DatabaseType> = new Set<DatabaseType>(["postgres", "redshift", "duckdb", "snowflake", "clickhouse", "databend", "kingbase", "highgo", "uxdb", "vastbase", "gaussdb", "opengauss", "questdb", "vertica", "databricks", "kwdb", "h2"]);
 
 // SQLite parses `x REGEXP y` but needs a driver-registered regexp() function,
-// which DBX does not provide, so the SQLite family is excluded; Hive-family
+// which Dataz does not provide, so the SQLite family is excluded; Hive-family
 // dialects ship the REGEXP/RLIKE binary operator.
 const REGEXP_OPERATOR_SUPPORTED_DATABASES: ReadonlySet<DatabaseType> = new Set<DatabaseType>(["mysql", "doris", "starrocks", "goldendb", "manticoresearch", "gbase", "hive", "spark", "kyuubi", "impala"]);
 
@@ -579,7 +579,7 @@ export function useDataGridConditionEditor(options: UseDataGridConditionEditorOp
       if (!controller.signal.aborted && requestId === suggestionRequestId) {
         suggestions.value = [];
         highlightedIndex.value = -1;
-        console.warn("[DBX][condition-editor] Failed to load suggestions", error);
+        console.warn("[Dataz][condition-editor] Failed to load suggestions", error);
       }
     } finally {
       if (requestId === suggestionRequestId) suggestionsLoading.value = false;

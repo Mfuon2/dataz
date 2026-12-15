@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
-const mcpBin = fileURLToPath(new URL("../bin/dbx-mcp-server.js", import.meta.url));
-const rustBinary = join(process.env.CARGO_TARGET_DIR || resolve(packageDir, "../..", "target"), "debug", process.platform === "win32" ? "dbx-mcp.exe" : "dbx-mcp");
+const mcpBin = fileURLToPath(new URL("../bin/dataz-mcp-server.js", import.meta.url));
+const rustBinary = join(process.env.CARGO_TARGET_DIR || resolve(packageDir, "../..", "target"), "debug", process.platform === "win32" ? "dataz-mcp.exe" : "dataz-mcp");
 
 type InitializeResponse = {
   id: number;
@@ -48,8 +48,8 @@ test("answers server discovery and still serves the legacy initialize flow throu
       cwd: packageDir,
       env: {
         ...process.env,
-        DBX_MCP_BINARY: rustBinary,
-        DBX_DATA_DIR: bin.dir,
+        DATAZ_MCP_BINARY: rustBinary,
+        DATAZ_DATA_DIR: bin.dir,
       },
     });
 
@@ -82,7 +82,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
         params: {
           _meta: {
             "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientInfo": { name: "dbx-test", version: "0.0.0" },
+            "io.modelcontextprotocol/clientInfo": { name: "dataz-test", version: "0.0.0" },
             "io.modelcontextprotocol/clientCapabilities": {},
           },
         },
@@ -92,7 +92,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
     const discovery = await discoveryPromise;
     assert.equal(discovery.id, 2);
     assert.ok(discovery.result, `discovery failed: ${JSON.stringify(discovery)}`);
-    assert.equal(discovery.result._meta?.["io.modelcontextprotocol/serverInfo"]?.name, "dbx");
+    assert.equal(discovery.result._meta?.["io.modelcontextprotocol/serverInfo"]?.name, "dataz");
     assert.ok(
       discovery.result.supportedVersions?.includes("2026-07-28"),
       `discovery must advertise 2026-07-28, got ${JSON.stringify(discovery.result.supportedVersions)}`,
@@ -108,7 +108,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "dbx-test", version: "0.0.0" },
+          clientInfo: { name: "dataz-test", version: "0.0.0" },
         },
       }),
     );
@@ -116,7 +116,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
     const response = await responsePromise;
 
     assert.equal(response.id, 3);
-    assert.equal(response.result.serverInfo.name, "dbx");
+    assert.equal(response.result.serverInfo.name, "dataz");
   } finally {
     child?.kill();
     await rm(bin.dir, { recursive: true, force: true });
@@ -124,8 +124,8 @@ test("answers server discovery and still serves the legacy initialize flow throu
 });
 
 async function symlinkedMcpServer() {
-  const dir = await mkdtemp(join(tmpdir(), "dbx-mcp-bin-"));
-  const path = join(dir, "dbx-mcp-server");
+  const dir = await mkdtemp(join(tmpdir(), "dataz-mcp-bin-"));
+  const path = join(dir, "dataz-mcp-server");
   await symlink(mcpBin, path);
   return { dir, path };
 }

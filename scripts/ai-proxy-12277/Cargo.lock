@@ -91,12 +91,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-ai-provider"
+name = "dataz-ai-provider"
 version = "0.1.0"
 dependencies = [
  "base64",
  "bytes",
- "dbx-platform",
+ "dataz-platform",
  "futures",
  "httpdate",
  "log",
@@ -112,7 +112,7 @@ dependencies = [
 name = "dbx-ai-proxy-12277-proof"
 version = "0.1.0"
 dependencies = [
- "dbx-ai-provider",
+ "dataz-ai-provider",
  "hyper-util",
  "reqwest",
  "serde_json",
@@ -121,7 +121,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-platform"
+name = "dataz-platform"
 version = "0.1.0"
 dependencies = [
  "nix",

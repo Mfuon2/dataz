@@ -289,7 +289,7 @@ onBeforeUnmount(() => {
 }
 
 .groups-table-wrap {
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 table {
@@ -308,7 +308,7 @@ thead {
 th,
 td {
   padding: 9px 12px;
-  border-bottom: 1px solid var(--color-border-light, var(--color-border));
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light, var(--color-border));
   text-align: left;
   font-size: 13px;
 }
@@ -390,7 +390,7 @@ th {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .detail-header h4,

@@ -268,7 +268,7 @@ export function buildAgentDownloadCatalog(assets: GitHubReleaseAsset[]): AgentDo
 
 export function buildJdbcPluginDownloadEntry(): JdbcPluginDownloadEntry {
   return {
-    label: "DBX JDBC Plugin",
+    label: "JDBC Plugin",
     filename: "dbx-jdbc-plugin-latest.zip",
     url: JDBC_PLUGIN_DOWNLOAD_URL,
   };

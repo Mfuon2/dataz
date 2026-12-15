@@ -49,7 +49,7 @@ test("backend build go.work is written with the module go directive", async (t) 
     commands: { backend: { command: process.execPath, args: ["-e", "process.exit(0)"], goWorkspace: [moduleDirectory] } },
   });
   t.after(() => host.close());
-  const work = await readFile(join(options.project, ".dbx-dev", "go.work"), "utf8");
+  const work = await readFile(join(options.project, ".dataz-dev", "go.work"), "utf8");
   assert.match(work, /^go 1\.25\.0$/m);
   assert.ok(work.includes(JSON.stringify(moduleDirectory)), "workspace lists the SDK module");
 });

@@ -29,7 +29,7 @@ Choose **Export to Database** from the query result grid's export or context men
 
 After selecting the destination, use **Execution preview** to review the source, destination, currently loaded row and column counts, source columns, and planned operations. Preview does not write to the database; execution still loads the full exportable result and checks limits. **Start Transfer** opens a separate confirmation step; only **Confirm transfer** begins execution. Overwriting an existing table explicitly warns that all existing target rows will be deleted. Returning to settings preserves your selections.
 
-- **Create target table**: for a single-table `SELECT * FROM table` on the same engine, DBX reads the source DDL and preserves column types, lengths, precision, defaults, comments, primary keys, indexes, and table options while replacing the table name. Schema-wide index and constraint names are adjusted to avoid collisions. Unsafe or unavailable DDL stops the transfer instead of silently creating text columns.
+- **Create target table**: for a single-table `SELECT * FROM table` on the same engine, dataz reads the source DDL and preserves column types, lengths, precision, defaults, comments, primary keys, indexes, and table options while replacing the table name. Schema-wide index and constraint names are adjusted to avoid collisions. Unsafe or unavailable DDL stops the transfer instead of silently creating text columns.
 - Projections, joins, expressions, and cross-engine queries generate a table from result fields. They have no unique whole-table DDL. Insufficient metadata or target timestamp precision uses text types to preserve values without inferring source constraints. Writes to existing tables reject temporal values that cannot retain their precision before writing.
 - A new target name must not already exist. To write to an existing table, disable **Create target table**. Append keeps its rows; overwrite runs `DELETE + INSERT` in a transaction while keeping its structure, foreign keys, and triggers. Existing MySQL targets require InnoDB.
 - The transfer checks the complete result, export row limit, pagination, and large-value previews. Procedures and statements that modify data are not rerun for export; only their fully loaded results can be reused.
@@ -45,7 +45,7 @@ This entry point lists target drivers with implemented transactional writes. It 
   <Step>
     ### Select the Source
 
-    Choose the source connection, catalog when applicable, database, and schema. DBX lists transferable base tables; MongoDB paths list collections.
+    Choose the source connection, catalog when applicable, database, and schema. dataz lists transferable base tables; MongoDB paths list collections.
 
   </Step>
   <Step>
@@ -97,9 +97,9 @@ The operation timeout does not cap the overall transfer duration. Drivers with i
 
 ## Structure SQL Preview
 
-Structure-only transfers do not change the target silently: DBX plans the structure statements first and shows them in a read-only confirmation dialog (syntax highlighted, copyable, wrapped) before anything runs. Cancel there and nothing is executed.
+Structure-only transfers do not change the target silently: dataz plans the structure statements first and shows them in a read-only confirmation dialog (syntax highlighted, copyable, wrapped) before anything runs. Cancel there and nothing is executed.
 
-Above the SQL Preview, DBX shows a **Structure transfer plan** with operation counts and an object-level list, including planned table creation, explicit skips for existing targets, rebuilds, and structured indexes, foreign keys, sequences, or comments where available. Operations come from the same planning decisions as the SQL; DBX does not parse SQL to guess what will happen.
+Above the SQL Preview, dataz shows a **Structure transfer plan** with operation counts and an object-level list, including planned table creation, explicit skips for existing targets, rebuilds, and structured indexes, foreign keys, sequences, or comments where available. Operations come from the same planning decisions as the SQL; dataz does not parse SQL to guess what will happen.
 
 This summary describes the transfer plan, not a full source/target schema diff. It does not compare column types, defaults, or nullability, detect target-only objects, or claim that an existing target is schema-identical. For example, `SKIP table users — target already exists` means no table structure DDL is planned for that table; it does not assert that the source and target tables match.
 
@@ -112,7 +112,7 @@ The preview covers the table-level structure operations the transfer is about to
 - PostgreSQL sequence statements implied by the source structure
 - plus the rebuild rename/backup and cleanup statements when rebuild is enabled.
 
-It is a preview, not a frozen script. Starting the transfer re-reads source and target metadata and re-runs the existing safety checks, so a target changed in the meantime can make execution differ from the preview — DBX re-validates the structure rather than replaying the shown statements blindly.
+It is a preview, not a frozen script. Starting the transfer re-reads source and target metadata and re-runs the existing safety checks, so a target changed in the meantime can make execution differ from the preview — dataz re-validates the structure rather than replaying the shown statements blindly.
 
 Selected non-table objects (views, routines, triggers, standalone sequences, and similar) are still transferred, but their generated DDL is not expanded in the preview; the dialog says so explicitly.
 
@@ -120,7 +120,7 @@ Structure and data transfers keep their current confirmation flow in this phase.
 
 ## PostgreSQL Structure and Ownership
 
-For PostgreSQL-to-PostgreSQL transfers with table creation enabled, DBX handles supported sequences, indexes, foreign keys, and selected schema-level objects and dependencies. If source owners do not exist on the target instance, DBX prompts you to:
+For PostgreSQL-to-PostgreSQL transfers with table creation enabled, dataz handles supported sequences, indexes, foreign keys, and selected schema-level objects and dependencies. If source owners do not exist on the target instance, dataz prompts you to:
 
 - Skip the affected ownership metadata
 - Reassign missing owners to the current target user
@@ -130,7 +130,7 @@ This is not a full replacement for `pg_dump` and `pg_restore`. Use native Postgr
 
 ## Failure Handling
 
-A multi-table task does not discard the entire queue after the first table failure. DBX records the failure, attempts later tables, and finishes either successfully or with a terminal error summary.
+A multi-table task does not discard the entire queue after the first table failure. dataz records the failure, attempts later tables, and finishes either successfully or with a terminal error summary.
 
 - Progress keeps per-table failure details
 - When failures exceed the display limit, the UI reports how many entries were omitted
@@ -143,7 +143,7 @@ Oracle and OceanBase Oracle standalone routine transfers also read back the exac
 
 ## Database Coverage
 
-DBX filters source and target connections through the driver capability manifest. The implementation includes SQL-to-SQL, MongoDB-to-MongoDB, and selected MongoDB/SQL conversion paths. Not every connectable database supports Data Transfer.
+dataz filters source and target connections through the driver capability manifest. The implementation includes SQL-to-SQL, MongoDB-to-MongoDB, and selected MongoDB/SQL conversion paths. Not every connectable database supports Data Transfer.
 
 Capabilities also vary by combination:
 

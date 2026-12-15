@@ -1,11 +1,11 @@
 ---
 title: Database Support
-description: Understand DBX connection profiles, driver runtimes, specialized workspaces, and capability-gated advanced features.
+description: Understand dataz connection profiles, driver runtimes, specialized workspaces, and capability-gated advanced features.
 ---
 
 The new-connection picker provides 100+ database and service profiles. A profile defines defaults, form fields, presentation, and a driver entry point, but being able to connect does not mean every advanced feature is available.
 
-<Callout type="info">The installed connection picker and `crates/dbx-core/assets/database-drivers.manifest.json` are authoritative for current types and capabilities. This page intentionally avoids a brittle exhaustive matrix.</Callout>
+<Callout type="info">The installed connection picker and `crates/dataz-core/assets/database-drivers.manifest.json` are authoritative for current types and capabilities. This page intentionally avoids a brittle exhaustive matrix.</Callout>
 
 ## Connection Families
 
@@ -18,7 +18,7 @@ The new-connection picker provides 100+ database and service profiles. A profile
 - Agent/JDBC analytics engines such as Snowflake, Trino, PrestoSQL, Hive, Spark, DB2, Informix, Databricks, and BigQuery
 - Cloud-managed relational services such as Google Cloud Spanner (Agent/JDBC, GoogleSQL and PostgreSQL dialects)
 
-Protocol compatibility covers only connection and selected dialect behavior. Versions, system catalogs, DDL, privileges, and management APIs differ, so DBX uses separate profiles and capability overrides instead of enabling features by family name alone.
+Protocol compatibility covers only connection and selected dialect behavior. Versions, system catalogs, DDL, privileges, and management APIs differ, so dataz uses separate profiles and capability overrides instead of enabling features by family name alone.
 
 ### File, Edge, and Hosted Databases
 
@@ -46,8 +46,8 @@ These connections use key-value, document, search, vector, messaging, or configu
 
 | Runtime | Description | Typical boundary |
 | --- | --- | --- |
-| Built-in native | Rust driver compiled into DBX | Available immediately after installation |
-| Native Agent / sidecar | DBX-managed Go, Rust, or external process | Requires platform files; DuckDB, Oracle, KingbaseES, XuguDB, RabbitMQ, and similar paths may use separate runtimes |
+| Built-in native | Rust driver compiled into dataz | Available immediately after installation |
+| Native Agent / sidecar | dataz-managed Go, Rust, or external process | Requires platform files; DuckDB, Oracle, KingbaseES, XuguDB, RabbitMQ, and similar paths may use separate runtimes |
 | JDBC Agent | Java Agent plus a vendor JDBC driver | Requires a JRE, Agent, and legally obtained vendor JAR |
 | JDBC plugin | Optional generic JDBC extension | Unknown engines run with generic JDBC capabilities |
 
@@ -82,7 +82,7 @@ Individual capabilities then control features such as:
 - Field lineage and query explain
 - Database creation, user administration, and driver management
 
-Menu availability is therefore more meaningful than a static database name list. When an action is missing, check the DBX version, database profile, runtime mode, and installed components.
+Menu availability is therefore more meaningful than a static database name list. When an action is missing, check the dataz version, database profile, runtime mode, and installed components.
 
 ## Feature Boundaries
 
@@ -120,17 +120,17 @@ Under Oracle's advanced attributes, **Execution target** selects local execution
 
 After partial success, inspect the current state and use **Correct draft** to read and preview again. **Restore original definition draft** puts the initially read definition back in the editor; it does not roll back the database. Review the current state and confirm a new preview before applying it. Editing does not automatically run the job.
 
-For asynchronous Run or Stop, **Accepted** describes the management request, not the job's business result. **Native execution observation** in the same result area shows running/history read states and identifiable instances; use **Refresh run result** to read again. Newly observed success, failure, or stop records are not automatically attributed to this request, and uncertain association is stated explicitly. The absence of a running row does not prove that the job never ran or that this request stopped it. DBX does not automatically rerun the job on that evidence.
+For asynchronous Run or Stop, **Accepted** describes the management request, not the job's business result. **Native execution observation** in the same result area shows running/history read states and identifiable instances; use **Refresh run result** to read again. Newly observed success, failure, or stop records are not automatically attributed to this request, and uncertain association is stated explicitly. The absence of a running row does not prove that the job never ran or that this request stopped it. dataz does not automatically rerun the job on that evidence.
 
-Reference lists require read access to the corresponding system views. OceanBase V4.2.5 uses [`SYS.DBA_SCHEDULER_PROGRAM`](https://www.oceanbase.com/docs/common-oceanbase-database-cn-1000000001500817), not Oracle's plural name. An account without read access can receive ORA-00942. An unreadable list does not establish that the referenced object is absent; DBX does not grant privileges automatically.
+Reference lists require read access to the corresponding system views. OceanBase V4.2.5 uses [`SYS.DBA_SCHEDULER_PROGRAM`](https://www.oceanbase.com/docs/common-oceanbase-database-cn-1000000001500817), not Oracle's plural name. An account without read access can receive ORA-00942. An unreadable list does not establish that the referenced object is absent; dataz does not grant privileges automatically.
 
-OceanBase V4.2.5's Job and [Program argument views](https://www.oceanbase.com/docs/common-oceanbase-database-cn-1000000001500848) are compatibility placeholders that always return no rows, including when arguments exist. DBX reports that argument metadata cannot be read instead of treating it as an empty argument list. Readable definition fields and controls that do not depend on those arguments remain available.
+OceanBase V4.2.5's Job and [Program argument views](https://www.oceanbase.com/docs/common-oceanbase-database-cn-1000000001500848) are compatibility placeholders that always return no rows, including when arguments exist. dataz reports that argument metadata cannot be read instead of treating it as an empty argument list. Readable definition fields and controls that do not depend on those arguments remain available.
 
 Existing OceanBase V4.2.5 Scheduler jobs have read-only base definitions. Use **Advanced attributes** to edit the job class, maximum failures, maximum run duration, and execution Zone. Durations use a nonnegative, whole-second DS interval, such as `0 00:02:00` for two minutes. A Zone is a name or `RANDOM`, not an Oracle numeric instance. Maximum failures is read from the native view after checking the job identity; an unreadable value does not block other editable attributes. Fields that cannot be cleared have no clear action.
 
 Creation accepts a different set of inputs: initial action, dates, repeat expression, and comments remain available, with 0–255 arguments and the `STORED_PROCEDURE` or `PLSQL_BLOCK` job types. This version does not offer named Schedule, Credential, or Destination creation inputs. Program references follow its native naming rules.
 
-OceanBase traditional jobs use a nullable Zone name rather than an Oracle numeric instance. Creation requires a matching OceanBase Agent or Generic JDBC runtime; if DBX requests an update, update the runtime and reconnect. An administrator must also enable the database's `DBMS_JOB` package; DBX does not change the global switch. Creation sets and verifies the selected enabled state and date before the first commit. Enabling or disabling preserves the latest next-run date read during execution.
+OceanBase traditional jobs use a nullable Zone name rather than an Oracle numeric instance. Creation requires a matching OceanBase Agent or Generic JDBC runtime; if dataz requests an update, update the runtime and reconnect. An administrator must also enable the database's `DBMS_JOB` package; dataz does not change the global switch. Creation sets and verifies the selected enabled state and date before the first commit. Enabling or disabling preserves the latest next-run date read during execution.
 
 Oracle and OceanBase traditional jobs use **Run in foreground**, which waits for the native call to return. On the verified OceanBase 4.2.5.7 configuration, running also clears the broken flag and recalculates the next-run date; review this scheduling effect before confirming the preview. Traditional DBMS_JOB has no native stop operation; ending a session is not a substitute. Oracle Scheduler exposes separate normal and **Force stop** previews and confirmation. OceanBase does not reuse Oracle's force-stop signature.
 
@@ -144,7 +144,7 @@ To create a job:
 
 1. Click **New Job**, enter its name, and choose the final enabled state under **Job properties**.
 2. Under **Steps**, enter SQL or native configuration input. Add multiple steps and configure success/failure actions and next steps. Use **Schedules** to add one or more schedules.
-3. Click **Preview SQL**, review the target and configuration, and confirm. DBX creates the job disabled, completes configuration on one physical session, and verifies readback before applying the selected final enabled state.
+3. Click **Preview SQL**, review the target and configuration, and confirm. dataz creates the job disabled, completes configuration on one physical session, and verifies readback before applying the selected final enabled state.
 
 Use **Edit job** for existing jobs. Unchanged properties and children are preserved. A backup, restore, or DTS step's catalog `COMMAND` may be database-generated SQL; changing its definition requires the original native configuration, not the generated command.
 
@@ -162,13 +162,13 @@ Profiles prefill common defaults such as MySQL `3306`, PostgreSQL `5432`, Redis 
 
 Services such as RabbitMQ may expose separate business and management ports. A custom AMQP port must not be used to infer the Management API port. SSH tunnels, HTTP proxies, TLS SNI, and physical dial targets should also be verified independently.
 
-DBX parses many common DSNs and URLs, but parameters vary by version and cloud vendor. After a successful connection test, still verify the actual database, schema, SSL, and privilege scope.
+dataz parses many common DSNs and URLs, but parameters vary by version and cloud vendor. After a successful connection test, still verify the actual database, schema, SSL, and privilege scope.
 
 ### Elasticsearch API Key Authentication
 
 ![Elasticsearch API Key authentication](/screenshots/elasticsearch-api-key.png)
 
-In the connection form, choose **Auth → API Key** and paste the encoded Elasticsearch API key (`Base64(id:api_key)`) into the masked **API Key** field. Paste only the encoded value, without the `ApiKey ` prefix; DBX adds the `Authorization: ApiKey …` header to every request. Username is not used in this mode. Both direct and Kibana proxy connections use the selected authentication method.
+In the connection form, choose **Auth → API Key** and paste the encoded Elasticsearch API key (`Base64(id:api_key)`) into the masked **API Key** field. Paste only the encoded value, without the `ApiKey ` prefix; dataz adds the `Authorization: ApiKey …` header to every request. Username is not used in this mode. Both direct and Kibana proxy connections use the selected authentication method.
 
 API keys use the existing encrypted password storage and follow **Save password** (uncheck it for session-only credentials). Existing connections continue to use Basic username/password authentication. Switching authentication methods clears the credential field so you can enter the new credential.
 
@@ -180,14 +180,14 @@ To sign in to Azure SQL Database, Azure SQL Managed Instance or Synapse with you
 
 | Value | Sign-in |
 | --- | --- |
-| `ActiveDirectoryInteractive` | DBX opens your browser to sign in to Microsoft Entra, like DBeaver and other JDBC clients. No Azure CLI or app registration is needed. |
-| `ActiveDirectoryDefault` | DBX uses the account signed in to the Azure CLI or Azure Developer CLI. |
+| `ActiveDirectoryInteractive` | dataz opens your browser to sign in to Microsoft Entra, like DBeaver and other JDBC clients. No Azure CLI or app registration is needed. |
+| `ActiveDirectoryDefault` | dataz uses the account signed in to the Azure CLI or Azure Developer CLI. |
 
 The password is ignored for both. With `ActiveDirectoryInteractive`, a user name such as `name@example.com` pre-fills the browser, and the connection is refused unless you sign in as that account. Leave the user name empty to choose the account in the browser on every connection. Either way the account needs a database user (`CREATE USER [name@example.com] FROM EXTERNAL PROVIDER`).
 
-With `ActiveDirectoryInteractive`, DBX signs in as the public client app of the Microsoft JDBC driver and receives the browser redirect on a local `http://localhost` port. DBX keeps each account's tokens in memory and renews them without the browser until it exits; sign-ins without a user name are not kept. Guest users of another tenant cannot sign in this way yet.
+With `ActiveDirectoryInteractive`, dataz signs in as the public client app of the Microsoft JDBC driver and receives the browser redirect on a local `http://localhost` port. dataz keeps each account's tokens in memory and renews them without the browser until it exits; sign-ins without a user name are not kept. Guest users of another tenant cannot sign in this way yet.
 
-With `ActiveDirectoryDefault`, DBX asks the Azure CLI for an access token (`az account get-access-token`) and falls back to the Azure Developer CLI (`azd auth token`). Sign in once with `az login` (or `azd auth login`). DBX asks the CLI again for every new connection, so it always uses the account the CLI is signed in to at that moment. If the CLI is not on DBX's `PATH`, DBX also looks in the default install locations.
+With `ActiveDirectoryDefault`, dataz asks the Azure CLI for an access token (`az account get-access-token`) and falls back to the Azure Developer CLI (`azd auth token`). Sign in once with `az login` (or `azd auth login`). dataz asks the CLI again for every new connection, so it always uses the account the CLI is signed in to at that moment. If the CLI is not on dataz's `PATH`, dataz also looks in the default install locations.
 
 Entra sign-in follows the same TLS rules as Windows authentication: the connection is always encrypted, never falls back to the legacy encryption modes and cannot be combined with `encrypt=false`. The server certificate is verified by default (`sslrootcert` and `hostNameInCertificate` apply as described below); add `trustServerCertificate=true` to accept any certificate while keeping TLS. `authentication` cannot be combined with `sqlserverAuth`, and Entra sign-in needs the default driver rather than Legacy mode. Environment service principals and managed identity are not supported yet.
 
@@ -198,7 +198,7 @@ By default the native SQL Server driver encrypts when the server supports it, ac
 | Parameter | Meaning |
 | --- | --- |
 | `trustServerCertificate=false` | Require TLS and verify the certificate chain and host name. The connection fails instead of falling back. |
-| `sslrootcert=<path>` | CA certificate file (`.pem`, `.crt` or `.der`, one certificate) on the machine running DBX. Without it, the system trust store is used. |
+| `sslrootcert=<path>` | CA certificate file (`.pem`, `.crt` or `.der`, one certificate) on the machine running dataz. Without it, the system trust store is used. |
 | `hostNameInCertificate=<name>` | Name to check in the certificate when it differs from the connection host, for example when connecting by IP address or through a tunnel. Not supported for named instances resolved through SQL Server Browser. |
 
 `trustServerCertificate=false` cannot be combined with `encrypt=false` or `sqlserverEncryption=disabled`. Paths containing `;` or `&` can be brace-quoted (`sslrootcert={C:\certs\a;b.pem}`) or percent-encoded.

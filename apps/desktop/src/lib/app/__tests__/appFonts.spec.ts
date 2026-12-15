@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { cssFontFamilyForName, DEFAULT_DATA_GRID_FONT_FAMILY, DEFAULT_MONO_FALLBACK_FONTS, DEFAULT_MONO_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY, FONT_FAMILIES, LEGACY_PRESET_FONT_MAP, normalizeCustomFontFamilyInput, readableFontFamily } from "../appFonts";
+import {
+  cssFontFamilyForName,
+  FIRA_CODE_FONT_FAMILY,
+  GEIST_GRID_FONT_FAMILY,
+  PLATFORM_UI_FONT_FAMILY,
+  DEFAULT_DATA_GRID_FONT_FAMILY,
+  DEFAULT_MONO_FALLBACK_FONTS,
+  DEFAULT_MONO_FONT_FAMILY,
+  DEFAULT_UI_FONT_FAMILY,
+  FONT_FAMILIES,
+  LEGACY_PRESET_FONT_MAP,
+  normalizeCustomFontFamilyInput,
+  readableFontFamily,
+} from "../appFonts";
 import { displayFontFamily, isPresetFontFamily } from "../fontFamilyOptions";
 
 describe("appFonts", () => {
   it("keeps Cyrillic-capable system fonts ahead of CJK fallbacks in proportional font stacks", () => {
-    for (const stack of [DEFAULT_UI_FONT_FAMILY, DEFAULT_DATA_GRID_FONT_FAMILY]) {
+    for (const stack of [PLATFORM_UI_FONT_FAMILY, GEIST_GRID_FONT_FAMILY]) {
       const cjkFallbacks = ['"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"'];
       const cjkIndexes = cjkFallbacks.map((family) => stack.indexOf(family));
       for (const index of cjkIndexes) expect(index).toBeGreaterThan(-1);
@@ -31,7 +44,7 @@ describe("appFonts", () => {
   });
 
   it("appends CJK fallbacks to DEFAULT_MONO_FONT_FAMILY", () => {
-    expect(DEFAULT_MONO_FONT_FAMILY).toContain("'Fira Code'");
+    expect(DEFAULT_MONO_FONT_FAMILY).toContain("'Monaco'");
     expect(DEFAULT_MONO_FONT_FAMILY).toContain(DEFAULT_MONO_FALLBACK_FONTS);
   });
 
@@ -42,8 +55,8 @@ describe("appFonts", () => {
   });
 
   it("maps legacy preset values to updated stacks with CJK fallbacks", () => {
-    expect(LEGACY_PRESET_FONT_MAP["'Fira Code', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', monospace"]).toBe(DEFAULT_MONO_FONT_FAMILY);
-    expect(LEGACY_PRESET_FONT_MAP[`'Fira Code', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace`]).toBe(DEFAULT_MONO_FONT_FAMILY);
+    expect(LEGACY_PRESET_FONT_MAP["'Fira Code', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', monospace"]).toBe(FIRA_CODE_FONT_FAMILY);
+    expect(LEGACY_PRESET_FONT_MAP[`'Fira Code', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace`]).toBe(FIRA_CODE_FONT_FAMILY);
     expect(LEGACY_PRESET_FONT_MAP["'JetBrains Mono', 'Fira Code', monospace"]).toContain(DEFAULT_MONO_FALLBACK_FONTS);
     expect(LEGACY_PRESET_FONT_MAP["'Consolas', 'Courier New', monospace"]).toContain(DEFAULT_MONO_FALLBACK_FONTS);
     expect(LEGACY_PRESET_FONT_MAP[`"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace`]).toBe(DEFAULT_MONO_FALLBACK_FONTS);
@@ -57,7 +70,7 @@ describe("appFonts", () => {
   });
 
   it("extracts readable font family name from font stacks", () => {
-    expect(readableFontFamily(DEFAULT_MONO_FONT_FAMILY)).toBe("Fira Code");
+    expect(readableFontFamily(DEFAULT_MONO_FONT_FAMILY)).toBe("Monaco");
     expect(readableFontFamily(`'JetBrains Mono', ${DEFAULT_MONO_FALLBACK_FONTS}`)).toBe("JetBrains Mono");
     expect(readableFontFamily("Consolas")).toBe("Consolas");
   });
@@ -72,7 +85,7 @@ describe("appFonts", () => {
   });
 
   it("recognizes preset font labels for both current and legacy preset values", () => {
-    expect(displayFontFamily(DEFAULT_MONO_FONT_FAMILY)).toBe("Fira Code");
+    expect(displayFontFamily(DEFAULT_MONO_FONT_FAMILY)).toBe("Monaco");
     expect(displayFontFamily(DEFAULT_MONO_FALLBACK_FONTS)).toBe("System Monospace");
 
     // Legacy preset values
@@ -91,4 +104,9 @@ describe("appFonts", () => {
     expect(isPresetFontFamily("monospace")).toBe(true);
     expect(isPresetFontFamily("'Unknown Font', monospace")).toBe(false);
   });
+});
+
+it("uses the selected interface and grid fonts with system fallbacks", () => {
+  expect(DEFAULT_UI_FONT_FAMILY).toBe(cssFontFamilyForName("Tahoma"));
+  expect(DEFAULT_DATA_GRID_FONT_FAMILY).toBe(cssFontFamilyForName("Monaco"));
 });

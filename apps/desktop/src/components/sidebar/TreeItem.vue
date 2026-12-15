@@ -67,6 +67,7 @@ import {
   trailingCommentAvailableWidth,
   trailingCommentGapPx,
   sidebarRightCommentMaxWidthPx,
+  SIDEBAR_INDENT_DEFAULT_PX,
   treeItemPaddingLeft,
   treeLabelWidthClass,
   usesFullWidthTreeLabel,
@@ -309,7 +310,7 @@ function getIconInfo(node: TreeNode): { icon: any; colorClass: string } | null {
     }
     case "table":
       if (externalTableKind(node)) return { icon: Link2, colorClass: "text-cyan-500" };
-      return { icon: Table, colorClass: "text-green-500" };
+      return { icon: Table, colorClass: "text-muted-foreground" };
     case "view":
       return { icon: Eye, colorClass: "text-purple-500" };
     case "materialized_view":
@@ -429,11 +430,11 @@ function getIconInfo(node: TreeNode): { icon: any; colorClass: string } | null {
     case "type-member":
       return { icon: Columns3, colorClass: "text-muted-foreground" };
     case "group-tables":
-      return { icon: Table, colorClass: "text-green-500" };
+      return { icon: FolderClosed, colorClass: "text-blue-500 fill-blue-500/10" };
     case "group-dolt-system-tables":
       return { icon: Table, colorClass: "text-slate-500" };
     case "group-views":
-      return { icon: Eye, colorClass: "text-purple-500" };
+      return { icon: FolderClosed, colorClass: "text-violet-500 fill-violet-500/10" };
     case "group-materialized-views":
       return { icon: Eye, colorClass: "text-indigo-500" };
     case "group-procedures":
@@ -1059,10 +1060,16 @@ const selectionVisual = computed(() => {
   };
 });
 
+const guideStyle = computed(() => ({
+  "--tree-guides-width": `calc(${paddingLeft.value} - 8px)`,
+  "--tree-guide-step": `${settingsStore.editorSettings.sidebarIndent ?? SIDEBAR_INDENT_DEFAULT_PX}px`,
+}));
+
 const rowStyle = computed(() => {
   const color = connectionColor.value;
   const backgroundColor = hexToRgba(color, isActiveConnectionScope.value ? 0.14 : 0.08);
   return {
+    ...guideStyle.value,
     paddingLeft: paddingLeft.value,
     paddingRight: props.isStickyContext && !showProductionBadge.value ? "72px" : showProductionRowMarker.value || (activeNode.value.type === "connection" && showProductionBadge.value) ? "8px" : trailingComment.value ? "12px" : undefined,
     "--tree-connection-row-bg": backgroundColor,
@@ -1076,6 +1083,7 @@ const tableSearchStyle = computed(() => {
   const color = connectionColor.value;
   const rowBackgroundColor = color ? hexToRgba(color, isActiveConnectionScope.value ? 0.14 : 0.08) : "transparent";
   return {
+    ...guideStyle.value,
     "--tree-table-search-row-bg": rowBackgroundColor,
     "--tree-table-search-input-bg": color ? hexToRgba(color, isActiveConnectionScope.value ? 0.05 : 0.03) : "color-mix(in srgb, var(--background) 56%, transparent)",
     "--tree-table-search-border": color ? hexToRgba(color, isActiveConnectionScope.value ? 0.12 : 0.08) : "color-mix(in srgb, var(--border) 36%, transparent)",
@@ -1715,7 +1723,17 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-if="node.type === 'table-search-control'" data-sidebar-table-search-control class="tree-table-search-control" :class="isCompactSidebar ? 'h-6 py-0' : 'h-7 py-0.5'" :style="tableSearchStyle" @click.stop @dblclick.stop @mousedown.stop @keydown="onTableSearchControlKeydown">
+  <div
+    v-if="node.type === 'table-search-control'"
+    data-sidebar-table-search-control
+    class="sidebar-tree-guides tree-table-search-control"
+    :class="isCompactSidebar ? 'h-6 py-0' : 'h-7 py-0.5'"
+    :style="tableSearchStyle"
+    @click.stop
+    @dblclick.stop
+    @mousedown.stop
+    @keydown="onTableSearchControlKeydown"
+  >
     <!-- Keep indentation inside the viewport-sized content so trailing controls fit. -->
     <div class="tree-table-search-control__content flex w-full min-w-0 items-center gap-1.5 pr-2" :style="{ paddingLeft }">
       <div class="relative min-w-0 flex-1">
@@ -1758,7 +1776,7 @@ function onKeydown(event: KeyboardEvent) {
     <LightTooltip :text="visibleLabel(node)" :disabled="isTooltipDisabled()" side="right" :side-offset="8" :delay="0" :close-delay="30" :surface="detailTooltip ? 'popover' : 'foreground'">
       <div
         ref="rowRef"
-        class="group flex cursor-default items-center gap-2 px-2 relative outline-none"
+        class="sidebar-tree-guides tree-nav-row group flex cursor-default items-center gap-2 px-2 relative outline-none"
         style="contain: layout style"
         :class="[
           isCompactSidebar ? 'min-h-6 py-0.5' : 'min-h-7 py-1',
@@ -1866,6 +1884,7 @@ function onKeydown(event: KeyboardEvent) {
                 ><template v-if="node.valid === false"> · INVALID</template></template
               ><template v-else>{{ visibleLabel(node) }}</template></span
             >
+            <span v-if="node.type === 'table' && formattedObjectStorage()" data-table-size class="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
             <span v-if="showGroupConnectionCount && !isRenamingGroup" data-sidebar-group-connection-count class="shrink-0 border-s border-border ps-2 text-[0.9em] leading-none text-muted-foreground tabular-nums">
               {{ groupConnectionIds.length }}
             </span>
@@ -1973,8 +1992,8 @@ function onKeydown(event: KeyboardEvent) {
         <ProductionContextBadge v-if="showProductionBadge && !showProductionRowMarker && node.type === 'connection'" class="ml-auto shrink-0" compact />
         <ReadOnlySessionControl v-if="isConnectionReadonly && activeNode.connectionId" :connection-id="activeNode.connectionId" show-label />
         <ConnectionErrorIndicator v-if="node.type === 'connection'" :connection-id="node.connectionId" trigger-class="h-4 w-4" />
-        <span v-if="formattedObjectStorage()" class="ml-auto shrink-0 text-right text-xs tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
-        <span v-if="showProductionRowMarker" class="flex w-4 shrink-0 items-center justify-center" :class="{ 'ml-auto': !formattedObjectStorage() }">
+        <span v-if="node.type !== 'table' && formattedObjectStorage()" class="ml-auto shrink-0 text-right text-xs tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
+        <span v-if="showProductionRowMarker" class="flex w-4 shrink-0 items-center justify-center" :class="{ 'ml-auto': node.type === 'table' || !formattedObjectStorage() }">
           <ProductionContextBadge marker />
         </span>
         <button
@@ -2081,6 +2100,19 @@ function onKeydown(event: KeyboardEvent) {
   font-variation-settings: "wght" 600;
 }
 
+.tree-nav-row {
+  border-radius: var(--dbx-radius-fixed-5);
+}
+
+.tree-nav-row:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+.tree-nav-row > button:first-of-type > svg {
+  stroke-width: 1.65;
+}
+
 .tree-item-connection-tint {
   isolation: isolate;
   background-color: transparent !important;
@@ -2155,8 +2187,8 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 .tree-item-active {
-  --tree-selection-bg: var(--tree-connection-active-bg, var(--sidebar-accent));
-  --tree-selection-focus-bg: rgb(211 227 245);
+  --tree-selection-bg: var(--tree-connection-active-bg, rgba(120, 134, 161, 0.17));
+  --tree-selection-focus-bg: rgb(219 232 255);
   background-color: var(--tree-selection-bg) !important;
 }
 
@@ -2176,13 +2208,8 @@ function onKeydown(event: KeyboardEvent) {
 
 .tree-item-active :is(.tree-object-label, .tree-connection-label) {
   color: var(--sidebar-accent-foreground);
-  font-weight: 600;
-  font-variation-settings: "wght" 600;
-}
-
-.tree-item-active:not(.tree-item-connection-tint),
-.tree-item-connection-tint.tree-item-active::before {
-  box-shadow: inset 3px 0 0 var(--sidebar-primary);
+  font-weight: 500;
+  font-variation-settings: "wght" 500;
 }
 
 .tree-item-connection-tint.tree-item-active::before {

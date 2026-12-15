@@ -12,7 +12,7 @@ describe("lossless connection parameter documents", () => {
     "?charset=utf8mb4&&flag&empty=&",
     "localInfilePath=/tmp/a.csv&localInfilePath=C%3A%5Cdata%5Cb.csv",
     "CLIENT+CHARSET=AL32UTF8&DBX_LEGACY_CHARSET=ZHS16GBK",
-    "application_name=DBX+app&options=-c%20search_path%3Dpublic%2Capp",
+    "application_name=Dataz+app&options=-c%20search_path%3Dpublic%2Capp",
     "sessionVariables=sql_mode='STRICT,TRADITIONAL';@trace=concat('a,b','c')",
     "sessionVariables=group_concat_max_len%3D%40%40global.group_concat_max_len",
     "password=space+plus%2Bpercent%25equals%3Dand%26semi%3B&token=中文😀",
@@ -27,10 +27,10 @@ describe("lossless connection parameter documents", () => {
   });
   it.each([
     "encrypt=true;trustServerCertificate=false",
-    ";applicationName=DBX;password={a;b&c=d}}e};extra=",
+    ";applicationName=Dataz;password={a;b&c=d}}e};extra=",
     "?a=one&password={x;two&three}}four};unknown=100%+",
     "password={unterminated;applicationName=must-not-split",
-    "password= {brace;with&separators};applicationName=DBX",
+    "password= {brace;with&separators};applicationName=Dataz",
     "a=1;;flag;&b=two&&",
     "password={};a=1",
     "password={}}};a=1",
@@ -74,11 +74,11 @@ describe("lossless connection parameter documents", () => {
     expect(writeConnectionParameters(document, next).value).toBe("?x=%2f&&flag&CLIENT%20CHARSET=UTF-8");
   });
   it("encodes SQL Server braces without applying URL decoding to literal plus and percent", () => {
-    const document = parseConnectionParameters("password={a;b&c=d}}e};applicationName=100%+DBX", SQLSERVER_PARAMETER_SYNTAX);
-    expect(document.entries.map((e) => e.value)).toEqual(["a;b&c=d}e", "100%+DBX"]);
+    const document = parseConnectionParameters("password={a;b&c=d}}e};applicationName=100%+Dataz", SQLSERVER_PARAMETER_SYNTAX);
+    expect(document.entries.map((e) => e.value)).toEqual(["a;b&c=d}e", "100%+Dataz"]);
     document.entries[0].value = "x}y;z&next=one";
     const written = writeConnectionParameters(document, document.entries);
-    expect(written.value).toBe("password={x}}y;z&next=one};applicationName=100%+DBX");
+    expect(written.value).toBe("password={x}}y;z&next=one};applicationName=100%+Dataz");
     expect(parseConnectionParameters(written.value, SQLSERVER_PARAMETER_SYNTAX).entries[0].value).toBe(document.entries[0].value);
   });
   it("preserves literal semicolon properties, including plus and percent", () => {

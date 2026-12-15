@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { nextTick } from "vue";
+import { MCP_CALL_HISTORY_OPEN_EVENT } from "@/lib/mcp/mcpCallHistory";
 import { describe, expect, it, vi } from "vitest";
 import { dispatch, findAll, findOne, hostText, mountComponent } from "@/components/grid/__tests__/vueHostHarness";
 import type { McpConnectionPolicy } from "@/lib/backend/tauri";
@@ -309,11 +310,11 @@ describe("McpAccessTree", () => {
 
   it("offers a direct MCP history link for connection resources", () => {
     const listener = vi.fn();
-    window.addEventListener("dbx:open-mcp-call-history", listener);
+    window.addEventListener(MCP_CALL_HISTORY_OPEN_EVENT, listener);
     const { mounted } = mountTree();
     dispatch(control(mounted.root, "data-mcp-access-history", "connection:sf"), "click");
     expect(listener).toHaveBeenCalledTimes(1);
     expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ connectionId: "sf", database: undefined });
-    window.removeEventListener("dbx:open-mcp-call-history", listener);
+    window.removeEventListener(MCP_CALL_HISTORY_OPEN_EVENT, listener);
   });
 });

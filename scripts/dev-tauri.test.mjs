@@ -57,7 +57,7 @@ test("incomplete identities are preserved instead of silently regenerated", { sk
 
 test("the designated requirement binds both the stable identifier and certificate", () => {
   const fingerprint = "AB".repeat(20);
-  assert.equal(designatedRequirement(fingerprint), `identifier "com.dbx.app.development" and certificate leaf = H"${fingerprint}"`);
+  assert.equal(designatedRequirement(fingerprint), `identifier "com.dataz.app.development" and certificate leaf = H"${fingerprint}"`);
   for (const invalid of ["", "-", "AB", '" or true']) assert.throws(() => designatedRequirement(invalid));
 });
 

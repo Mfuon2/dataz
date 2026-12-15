@@ -397,7 +397,7 @@ describe("queryStore manual transaction expiry recovery", () => {
       expect(call[9]).toEqual(expect.any(String));
       // A write is not bounded by the read timeout on the client side: cancelling
       // one would leave the caller unable to tell whether the rows landed. The
-      // server keeps its own decision (see StatementTimeout in dbx-core).
+      // server keeps its own decision (see StatementTimeout in dataz-core).
       expect(call[10]).toBe(0);
     }
     expect(tab.txnStatus).toBe("active");

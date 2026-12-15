@@ -3,7 +3,7 @@ import type { DocsLang } from "./i18n";
 
 const localizedDescription = {
   en: DEFAULT_DESCRIPTION,
-  cn: "DBX 是免费开源的数据库管理工具，支持 MySQL、PostgreSQL、SQLite、Redis 等 100+ 种数据系统，提供 SQL 编辑、AI 助手与 Docker 自托管。",
+  cn: "dataz 是免费开源的数据库管理工具，支持 MySQL、PostgreSQL、SQLite、Redis 等 100+ 种数据系统，提供 SQL 编辑、AI 助手与 Docker 自托管。",
 } as const;
 
 const localizedFeatureList = {
@@ -38,7 +38,7 @@ export function buildSiteStructuredData() {
       url: SITE_URL,
       description: DEFAULT_DESCRIPTION,
       logo: `${SITE_URL}/logo.png`,
-      sameAs: ["https://github.com/t8y2/dbx", "https://www.npmjs.com/package/@dbx-app/mcp-server", "https://cnb.cool/dbxio.com/dbx", "https://atomgit.com/t8y2/dbx"],
+      sameAs: ["https://github.com/Mfuon2/dataz", "https://www.npmjs.com/package/@dataz-app/mcp-server"],
     },
   ] as const;
 }
@@ -49,7 +49,7 @@ export function serializeStructuredData(value: unknown): string {
 
 export function buildDocStructuredData(lang: DocsLang, title: string, description: string, path: string) {
   const url = `${SITE_URL}${path}`;
-  const docsUrl = `${SITE_URL}/${lang}/docs/what-is-dbx`;
+  const docsUrl = `${SITE_URL}/${lang}/docs/what-is-dataz`;
   const labels = lang === "cn" ? ["首页", "文档"] : ["Home", "Documentation"];
 
   return [
@@ -92,11 +92,10 @@ export function buildSoftwareApplicationStructuredData(lang: DocsLang, version: 
     softwareVersion: version,
     isAccessibleForFree: true,
     inLanguage: language,
-    codeRepository: "https://github.com/t8y2/dbx",
-    downloadUrl: "https://github.com/t8y2/dbx/releases/latest",
+    codeRepository: "https://github.com/Mfuon2/dataz",
+    downloadUrl: "https://github.com/Mfuon2/dataz/releases/latest",
     releaseNotes: `${SITE_URL}/${lang}/changelog`,
-    license: "https://github.com/t8y2/dbx/blob/main/LICENSE",
-    screenshot: [`${SITE_URL}/screenshot-dark.png`, `${SITE_URL}/screenshot-er.png`, `${SITE_URL}/screenshot-grid.png`],
+    license: "https://github.com/Mfuon2/dataz/blob/main/LICENSE",
     featureList: [...localizedFeatureList[lang]],
     offers: {
       "@type": "Offer",
@@ -106,6 +105,6 @@ export function buildSoftwareApplicationStructuredData(lang: DocsLang, version: 
     },
     author: { "@id": `${SITE_URL}/#organization` },
     publisher: { "@id": `${SITE_URL}/#organization` },
-    sameAs: ["https://github.com/t8y2/dbx", "https://www.npmjs.com/package/@dbx-app/mcp-server"],
+    sameAs: ["https://github.com/Mfuon2/dataz", "https://www.npmjs.com/package/@dataz-app/mcp-server"],
   } as const;
 }

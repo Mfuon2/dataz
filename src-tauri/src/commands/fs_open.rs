@@ -1,7 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 
-use dbx_core::db::sqlite::path_has_sqlite_header;
-use dbx_core::path_utils::expand_tilde;
+use dataz_core::db::sqlite::path_has_sqlite_header;
+use dataz_core::path_utils::expand_tilde;
 
 /// Reveal a file in the platform's file manager.
 ///
@@ -17,7 +17,7 @@ use dbx_core::path_utils::expand_tilde;
 pub fn reveal_in_file_manager(path: &Path) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        dbx_core::process::new_std_command("open")
+        dataz_core::process::new_std_command("open")
             .arg("-R")
             .arg(path)
             .spawn()
@@ -39,7 +39,7 @@ pub fn reveal_in_file_manager(path: &Path) -> Result<(), String> {
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     {
         let target: PathBuf = path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| path.to_path_buf());
-        dbx_core::process::new_std_command("xdg-open")
+        dataz_core::process::new_std_command("xdg-open")
             .arg(&target)
             .spawn()
             .map(|_| ())
@@ -68,7 +68,7 @@ fn validate_path(raw: &str) -> Result<PathBuf, String> {
 }
 
 /// Reveal an absolute file path in the OS file manager. The path may use a
-/// leading `~` which is expanded via `dbx_core::path_utils::expand_tilde`.
+/// leading `~` which is expanded via `dataz_core::path_utils::expand_tilde`.
 #[tauri::command]
 pub async fn reveal_path_in_file_manager(path: String) -> Result<(), String> {
     let resolved = validate_path(&path)?;
@@ -76,7 +76,7 @@ pub async fn reveal_path_in_file_manager(path: String) -> Result<(), String> {
 }
 
 /// Open an absolute file path with the OS default application. The path may use a
-/// leading `~` which is expanded via `dbx_core::path_utils::expand_tilde`.
+/// leading `~` which is expanded via `dataz_core::path_utils::expand_tilde`.
 pub fn open_with_default_app(path: &Path) -> Result<(), String> {
     tauri_plugin_opener::open_path(path, None::<&str>)
         .map_err(|e| format!("failed to open file with default application: {e}"))
@@ -126,7 +126,7 @@ fn validate_database_backup_file(raw: &str, allowed_roots: &[PathBuf]) -> Result
     if file_name.chars().any(char::is_control) {
         return Err(format!("backup file name contains control characters: {expanded}"));
     }
-    if !file_name.starts_with("dbx-backup__") {
+    if !file_name.starts_with("dataz-backup__") && !file_name.starts_with("dbx-backup__") {
         let resolved = match std::fs::canonicalize(&path) {
             Ok(resolved) => resolved,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -225,7 +225,7 @@ mod tests {
         let valid = if cfg!(windows) { "C:/tmp/dbx-backup__nightly.SQL" } else { "/tmp/dbx-backup__nightly.SQL" };
         assert!(validate_database_backup_file(valid, &[]).is_ok());
         let valid_gzip =
-            if cfg!(windows) { "C:/tmp/dbx-backup__nightly.SQL.GZ" } else { "/tmp/dbx-backup__nightly.SQL.GZ" };
+            if cfg!(windows) { "C:/tmp/dataz-backup__nightly.SQL.GZ" } else { "/tmp/dataz-backup__nightly.SQL.GZ" };
         assert!(validate_database_backup_file(valid_gzip, &[]).is_ok());
     }
 

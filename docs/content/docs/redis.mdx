@@ -7,7 +7,7 @@ The Redis workspace combines key browsing, type-specific editing, command execut
 
 ## Databases and Aliases
 
-Redis connections list available numeric databases. You can assign local aliases to `db0`, `db1`, and others, such as “Order cache” or “Development.” Aliases affect DBX display and search only; Redis commands still use numeric database IDs.
+Redis connections list available numeric databases. You can assign local aliases to `db0`, `db1`, and others, such as “Order cache” or “Development.” Aliases affect dataz display and search only; Redis commands still use numeric database IDs.
 
 The scan page size is stored per connection. Reduce it for very large keyspaces or high-latency networks, and increase it carefully for small instances.
 
@@ -56,14 +56,14 @@ previews cannot be decoded. Errors stay visible; choose a built-in decoder to
 return to the raw view.
 
 Decoded previews are read-only and are not serialized back into Redis. See the
-[Redis codec protocol](https://github.com/t8y2/dbx/blob/main/plugins/README.md#redis-value-codec-capability)
+[Redis codec protocol](https://github.com/Mfuon2/dataz/blob/main/plugins/README.md#redis-value-codec-capability)
 for plugin development.
 
 ## Create and Edit Keys
 
 Choose a data type and initial content when creating a key. Set a positive TTL or choose a persistent key.
 
-When editing an existing value, DBX can:
+When editing an existing value, dataz can:
 
 - Preserve the existing TTL
 - Make the key persistent
@@ -72,7 +72,7 @@ When editing an existing value, DBX can:
 - Format or compact JSON source before saving
 - Copy a reconstruction command for supported value types
 
-TTL values count down automatically, and the detail view can periodically refresh the complete value. If a key expires before refresh, DBX reports and clears the stale state.
+TTL values count down automatically, and the detail view can periodically refresh the complete value. If a key expires before refresh, dataz reports and clears the stale state.
 
 <Callout type="info">Preserving TTL while changing a value prevents a temporary cache entry from becoming permanent accidentally. Review expiration behavior before saving.</Callout>
 
@@ -148,7 +148,7 @@ Direct Redis node connections, including their TLS and tunnel settings, are supp
 
 ## Safety and Performance Guidance
 
-- Use a read-only account or ACL for production and enable DBX read-only/production protection
+- Use a read-only account or ACL for production and enable dataz read-only/production protection
 - Do not replace incremental browsing with `KEYS *`; prefer patterns and `SCAN`
 - Value search, memory statistics, and Slowlog can increase server load
 - Stream consumer-group details read pending and consumer state; avoid unbounded high-frequency refresh

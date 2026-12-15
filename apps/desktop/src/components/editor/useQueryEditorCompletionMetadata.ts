@@ -546,7 +546,7 @@ export function useQueryEditorCompletionMetadata(options: QueryEditorCompletionM
       const foreignKeys = await connectionStore.listCompletionForeignKeys(props.connectionId, target.database, table.name, target.schema);
       cachedForeignKeysByTable.set(cacheKey, foreignKeys);
     } catch (e) {
-      console.warn(`[DBX] Failed to load foreign keys for ${cacheKey}:`, e);
+      console.warn(`[Dataz] Failed to load foreign keys for ${cacheKey}:`, e);
       cachedForeignKeysByTable.set(cacheKey, []);
     }
   }

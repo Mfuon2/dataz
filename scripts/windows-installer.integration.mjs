@@ -108,7 +108,7 @@ SectionEnd
     main_binary_name: mainName,
     main_binary_path: path.join(root, `${mainName}.exe`),
     bundle_id: "com.dbx.integration10895",
-    copyright: "DBX installer test",
+    copyright: "Dataz installer test",
     out_file: path.join(root, "installer.exe"),
     arch: "x64",
     additional_plugins_path: path.join(process.env.LOCALAPPDATA, "tauri/NSIS/Plugins/x86-unicode/additional"),

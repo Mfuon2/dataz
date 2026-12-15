@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Curly-braced Dz monogram — light</title>
+  <desc id="desc">A rounded capital D and a smaller cyan z set below its lower-right edge, enclosed between soft curly braces. All artwork is vector paths.</desc>
+  <rect width="512" height="512" fill="#F8FAFF"/>
+  <g fill="none" stroke="#5354CE" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 112C101 112 96 128 96 151V211C96 236 88 250 72 256C88 262 96 276 96 301V361C96 384 101 400 124 400"/>
+    <path d="M388 112C411 112 416 128 416 151V211C416 236 424 250 440 256C424 262 416 276 416 301V361C416 384 411 400 388 400"/>
+  </g>
+  <path fill="#5354CE" fill-rule="evenodd" d="M172 132H226C289 132 330 171 330 232S289 332 226 332H172Q158 332 158 318V146Q158 132 172 132ZM211 178Q204 178 204 185V279Q204 286 211 286H225C263 286 284 267 284 232S263 178 225 178Z"/>
+  <path d="M266 326H342L266 386H342" fill="none" stroke="#F8FAFF" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M266 326H342L266 386H342" fill="none" stroke="#089DB5" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

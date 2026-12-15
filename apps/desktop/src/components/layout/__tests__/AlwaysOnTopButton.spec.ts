@@ -263,6 +263,7 @@ describe("always-on-top button visibility", () => {
 
   it("renders shortcut hints in toolbar button tooltips", async () => {
     const settingsStore = useSettingsStore();
+    useSettingsStore().editorSettings.toolbarItems.ai = true;
     settingsStore.updateEditorSettings({
       shortcuts: {
         ...settingsStore.editorSettings.shortcuts,

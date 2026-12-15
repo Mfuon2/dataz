@@ -15,7 +15,7 @@ export interface QueryEditorNativeSelectionDragGuardOptions {
   /**
    * Applied to the text the parked copy path puts on the clipboard. Pass the
    * same normalizer the editor registers as `EditorView.clipboardOutputFilter`
-   * (DBX rewrites line endings there) so a copy taken while the selection is
+   * (Dataz rewrites line endings there) so a copy taken while the selection is
    * parked matches a copy taken while it is not.
    */
   finalizeClipboardText?: (text: string) => string;

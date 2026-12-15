@@ -114,19 +114,19 @@ describe("JDBC secret redaction", () => {
   });
 
   it("preserves SQL Server query delimiters around a redacted braced value", () => {
-    const config = { ...base, username: "", password: "", url_params: "applicationName={DBX; Client}&TRUSTSTOREPASSWORD={head;tail}&encrypt=false" };
-    expect(buildConnectionUrlCopy(config, "url")).toContain("?applicationName={DBX; Client}&TRUSTSTOREPASSWORD=***&encrypt=false");
-    expect(buildConnectionUrlCopy(config, "jdbcUrl")).toContain(";applicationName={DBX; Client};TRUSTSTOREPASSWORD=***;encrypt=false");
+    const config = { ...base, username: "", password: "", url_params: "applicationName={Dataz; Client}&TRUSTSTOREPASSWORD={head;tail}&encrypt=false" };
+    expect(buildConnectionUrlCopy(config, "url")).toContain("?applicationName={Dataz; Client}&TRUSTSTOREPASSWORD=***&encrypt=false");
+    expect(buildConnectionUrlCopy(config, "jdbcUrl")).toContain(";applicationName={Dataz; Client};TRUSTSTOREPASSWORD=***;encrypt=false");
   });
 
   it("leaves a non-secret SQL Server standard URL query unchanged", () => {
-    const config = { ...base, username: "", password: "", url_params: "encrypt&applicationName=DBX" };
-    expect(buildConnectionUrlCopy(config, "url")).toBe("mssql://db.example.com:1433/app?encrypt&applicationName=DBX");
+    const config = { ...base, username: "", password: "", url_params: "encrypt&applicationName=Dataz" };
+    expect(buildConnectionUrlCopy(config, "url")).toBe("mssql://db.example.com:1433/app?encrypt&applicationName=Dataz");
   });
 
   it("preserves valueless SQL Server query flags while redacting a later secret", () => {
-    const config = { ...base, username: "", password: "", url_params: "encrypt&trustStorePassword={head;tail}&applicationName=DBX" };
-    expect(buildConnectionUrlCopy(config, "url")).toBe("mssql://db.example.com:1433/app?encrypt&trustStorePassword=***&applicationName=DBX");
+    const config = { ...base, username: "", password: "", url_params: "encrypt&trustStorePassword={head;tail}&applicationName=Dataz" };
+    expect(buildConnectionUrlCopy(config, "url")).toBe("mssql://db.example.com:1433/app?encrypt&trustStorePassword=***&applicationName=Dataz");
   });
 
   it("keeps a malformed non-secret standard query but fails closed on an ambiguous secret", () => {

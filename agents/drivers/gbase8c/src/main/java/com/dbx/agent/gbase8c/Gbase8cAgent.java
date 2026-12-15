@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 南大通用 GBase 8c Agent。
+ * GBase 8c Agent。
  *
  * <p>GBase 8c 的内核是 openGauss（PostgreSQL 9.2 世代），元数据本可以手写
  * {@code pg_catalog} 查询，但真机实测 {@code JOIN LATERAL} 不支持、

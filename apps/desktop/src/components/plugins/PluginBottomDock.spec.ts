@@ -169,7 +169,7 @@ describe("PluginBottomDock workbench contribution guard", () => {
 
       expect(renderError).toBeUndefined();
       expect(mocks.invokePlugin).not.toHaveBeenCalled();
-      expect(warnSpy.mock.calls.filter((call) => String(call[0]).includes("[DBX][plugin:dock]"))).toEqual([]);
+      expect(warnSpy.mock.calls.filter((call) => String(call[0]).includes("[Dataz][plugin:dock]"))).toEqual([]);
       // Without options_action the command doesn't own the picker, so the
       // generic replay item stays visible.
       expect(root.querySelector("[data-plugin-dock-plus-menu]")?.textContent).toContain("pluginDock.newTerminal");

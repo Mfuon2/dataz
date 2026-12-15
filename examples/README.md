@@ -16,13 +16,13 @@ Runnable samples for common DBX workflows.
 3. For CLI examples, install the CLI:
 
 ```bash
-npm install -g @dbx-app/cli
+npm install -g @dataz-app/cli
 ```
 
 4. For MCP examples, install the MCP server:
 
 ```bash
-npm install -g @dbx-app/mcp-server
+npm install -g @dataz-app/mcp-server
 ```
 
 MCP connection access and execution permissions are configured centrally in **DBX Settings → MCP**. The client examples intentionally contain no permission or connection-scope environment variables.

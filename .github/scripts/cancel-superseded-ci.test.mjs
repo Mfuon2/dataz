@@ -223,5 +223,7 @@ test("the privileged workflow only handles PR requests and never executes PR cod
   assert.match(workflow, /if: github\.event\.workflow_run\.event == 'pull_request'/);
   assert.match(workflow, /permissions:\n  actions: write\n  pull-requests: read\n/);
   assert.doesNotMatch(workflow, /\brun:|secrets\.|pull_request_target:|force-cancel|forceCancelWorkflowRun|\$\{\{/);
-  assert.deepEqual(workflow.match(/uses: .+/g), ["uses: actions/github-script@v9"]);
+  const actions = workflow.match(/uses: .+/g);
+  assert.equal(actions.length, 1);
+  assert.match(actions[0], /^uses: actions\/github-script@[a-f0-9]{40} # v9$/);
 });

@@ -85,7 +85,7 @@ it("stops queued metadata after cancellation and waits for every issued request"
   expect(schemaDiffMetadataLaneCountForTests()).toBe(0);
 });
 
-const METADATA_POOL_BUSY = "DBX metadata pool is busy; please retry";
+const METADATA_POOL_BUSY = "Dataz metadata pool is busy; please retry";
 
 it("retains complete Oracle trigger definitions and firing state in each comparison snapshot", async () => {
   const source = { name: "TR", event: "INSERT", timing: "BEFORE EACH ROW", statement: "CREATE TRIGGER APP.TR BEFORE INSERT ON APP.T FOR EACH ROW BEGIN NULL; END;", enabled: false };
@@ -114,10 +114,10 @@ it("rejects a comparison detail when trigger metadata reports a known contradict
 });
 
 /**
- * Mirrors the backend metadata gate (`crates/dbx-core/src/connection/mod.rs`):
+ * Mirrors the backend metadata gate (`crates/dataz-core/src/connection/mod.rs`):
  * at most `capacity` in-flight metadata requests per gate key, and any request
  * that cannot start is what `METADATA_POOL_ACQUIRE_TIMEOUT` (5s) reports as
- * `DBX metadata pool is busy; please retry`.
+ * `Dataz metadata pool is busy; please retry`.
  *
  * The fake rejects waiting requests instead of modelling the 5s wait, which is
  * the conservative side of the real timeout: a test that passes here proves the
@@ -235,7 +235,7 @@ describe("schemaDiffMetadataLoad", () => {
   it("keeps a large SQL Server schema inside the metadata gate", async () => {
     // Regression for #9596 at the reporter's scale: compares over a handful of
     // tables succeed there, while "more than 100 tables" reproduces
-    // `DBX metadata pool is busy` every time. 100 is a field observation, not
+    // `Dataz metadata pool is busy` every time. 100 is a field observation, not
     // a code threshold -- the failure comes from the 6-wide fan-out queueing on
     // a capacity-1 resource, and a bigger schema adds metadata volume, tail
     // latency and time windows where other metadata work shares the same
@@ -323,7 +323,7 @@ describe("schemaDiffMetadataLoad", () => {
     // which at SQL Server's concurrency of 1 fires at every table boundary --
     // mid-compare. A compare starting there built a second 1-wide lane, and the
     // two fan-outs together overran the backend's capacity-1 gate with
-    // `DBX metadata pool is busy`. The lane must instead live as long as the
+    // `Dataz metadata pool is busy`. The lane must instead live as long as the
     // compares actively using it hold it.
     const gate = createMetadataGate(1);
     const { api } = gateMetadataApi(gate, { ddl: 4, metadata: 1 });

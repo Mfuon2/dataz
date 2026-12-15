@@ -83,7 +83,7 @@ describe("SQL formatter layout style panel", () => {
     host = null;
   });
 
-  it("selects the DBX layout by default and preserves other formatter settings", async () => {
+  it("selects the Dataz layout by default and preserves other formatter settings", async () => {
     const update = vi.fn();
     const root = mountPanel(DEFAULT_SQL_FORMATTER_SETTINGS, update);
 

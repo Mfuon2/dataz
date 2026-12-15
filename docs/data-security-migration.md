@@ -14,26 +14,26 @@ DBX uses two independent key systems:
 
 | Purpose | Source | Scope | Cross-device |
 | --- | --- | --- | --- |
-| Local storage key | Desktop platform store, Web managed data-dir key, or `DBX_SECRET_KEY(_FILE)` | Protects Secret Store values in the local `dbx.db` | Never copied by sync |
+| Local storage key | Desktop platform store, Web managed data-dir key, or `DATAZ_SECRET_KEY(_FILE)` | Protects Secret Store values in the local `dataz.db` | Never copied by sync |
 | Sync passphrase | Entered by the user during export/import | Protects sensitive fields in an encrypted sync package | Used with that package |
 
-Local keys are never written to a sync file. For installed builds, copying `dbx.db` to another computer is not a supported cross-device migration method; use encrypted export/import instead. Windows portable builds move their managed key with the complete portable data directory. Local values use the `dbxenc1` envelope, AES-256-GCM, and authenticated data bound to the namespace and field name. Sync packages use a separate crypto format and passphrase.
+Local keys are never written to a sync file. For installed builds, copying `dataz.db` to another computer is not a supported cross-device migration method; use encrypted export/import instead. Windows portable builds move their managed key with the complete portable data directory. Local values use the `dbxenc1` envelope, AES-256-GCM, and authenticated data bound to the namespace and field name. Sync packages use a separate crypto format and passphrase.
 
 ## Supported environments
 
 Desktop builds use the platform credential store on macOS, Windows, and Linux.
 
-Windows portable builds instead use `data/.dbx/secret.key` so the complete data directory can move between computers. Existing portable ciphertext protected by Windows Credential Manager must be opened once by the new build on the original computer; DBX copies the old key only after verifying that it decrypts the data. If the original computer or key is unavailable, restore that key or a pre-migration backup. A replacement key cannot decrypt the ciphertext. Keeping the key beside the database trades protection against whole-drive copying or loss for portability.
+Windows portable builds instead use `data/.dataz/secret.key` so the complete data directory can move between computers. Existing portable ciphertext protected by Windows Credential Manager must be opened once by the new build on the original computer; DBX copies the old key only after verifying that it decrypts the data. If the original computer or key is unavailable, restore that key or a pre-migration backup. A replacement key cannot decrypt the ciphertext. Keeping the key beside the database trades protection against whole-drive copying or loss for portability.
 
-`dbx-web` uses `${DBX_DATA_DIR}/.dbx/secret.key` by default, whether it runs in Docker, under systemd, or directly from the binary. The key is created with restricted permissions only when migration starts or the first sensitive value is written. It is part of the same recovery unit as `dbx.db`; back up and restore both files together. A key stored in the data directory does not protect against disclosure of the entire data volume.
+`dataz-web` uses `${DATAZ_DATA_DIR}/.dataz/secret.key` by default, whether it runs in Docker, under systemd, or directly from the binary. The key is created with restricted permissions only when migration starts or the first sensitive value is written. It is part of the same recovery unit as `dataz.db`; back up and restore both files together. A key stored in the data directory does not protect against disclosure of the entire data volume.
 
 Production deployments can require an externally managed key instead:
 
 ```text
-DBX_SECRET_KEY_FILE=/run/secrets/dbx_secret_key
+DATAZ_SECRET_KEY_FILE=/run/secrets/dbx_secret_key
 ```
 
-`DBX_SECRET_KEY` may also be supplied by a secret manager. Explicit configuration takes precedence over the managed data-dir key and never falls back when it is unreadable or invalid. Do not replace the key across restarts or upgrades while encrypted data exists.
+`DATAZ_SECRET_KEY` may also be supplied by a secret manager. Explicit configuration takes precedence over the managed data-dir key and never falls back when it is unreadable or invalid. Do not replace the key across restarts or upgrades while encrypted data exists.
 
 Web, Docker, CLI, and MCP business operations remain blocked until migration is complete. CLI and standalone MCP only inspect existing key material; they do not create keys or migrate legacy data. `DATA_MIGRATION_REQUIRED` means the same data directory must first be opened in Desktop or Web and completed through the wizard.
 
@@ -102,7 +102,7 @@ Import can restore metadata only or restore secrets as well. Wrong passphrases, 
 - Older sync package versions remain readable according to their compatibility rules.
 - Failed migrations keep the original data and backup and can be retried.
 - Successful migration backups remain until the user explicitly cleans them up.
-- Installed builds cannot migrate by copying only `dbx.db`; Windows portable builds must copy the complete `data` directory.
+- Installed builds cannot migrate by copying only `dataz.db`; Windows portable builds must copy the complete `data` directory.
 
 ## Troubleshooting
 
@@ -112,24 +112,24 @@ Confirm that the installed build includes the migration-cache fix. Export the re
 
 ### Key unavailable
 
-Allow DBX Desktop to access the platform credential store. For Web/Docker, confirm that `${DBX_DATA_DIR}/.dbx/secret.key` is present with the data volume, or that an explicitly configured `DBX_SECRET_KEY_FILE` is readable. Do not delete or replace the key used to encrypt an existing database.
+Allow DBX Desktop to access the platform credential store. For Web/Docker, confirm that `${DATAZ_DATA_DIR}/.dataz/secret.key` is present with the data volume, or that an explicitly configured `DATAZ_SECRET_KEY_FILE` is readable. Do not delete or replace the key used to encrypt an existing database.
 
-For Windows portable builds, keep `data/.dbx/secret.key` beside `dbx.db`. When upgrading existing portable data, launch the new build once on the original computer before moving the USB drive. DBX cannot generate a replacement key for ciphertext whose original key has been lost.
+For Windows portable builds, keep `data/.dataz/secret.key` beside `dataz.db`. When upgrading existing portable data, launch the new build once on the original computer before moving the USB drive. DBX cannot generate a replacement key for ciphertext whose original key has been lost.
 
 ### Migration failed
 
-The source data is retained. Fix the issue shown by the wizard and choose **Retry migration**. Export only the redacted diagnostic; do not upload `dbx.db`, WAL files, or migration backup directories. When the export reports `state: failed`, `failedStage` names the step that failed (`preflight`, `backup`, `secret-codec`, `database-legacy-migrations`, `legacy-json-import`, `verify`, `finalize-legacy-json`, or `mark-succeeded`); it carries a stage name only, never data or configuration values.
+The source data is retained. Fix the issue shown by the wizard and choose **Retry migration**. Export only the redacted diagnostic; do not upload `dataz.db`, WAL files, or migration backup directories. When the export reports `state: failed`, `failedStage` names the step that failed (`preflight`, `backup`, `secret-codec`, `database-legacy-migrations`, `legacy-json-import`, `verify`, `finalize-legacy-json`, or `mark-succeeded`); it carries a stage name only, never data or configuration values.
 
 ## Implementation map
 
 | Module | Responsibility |
 | --- | --- |
-| `crates/dbx-core/src/persistence/secret_codec.rs` | Local encryption, key providers, and key parsing |
-| `crates/dbx-core/src/persistence/storage.rs` | Migration state, preflight, backup, migration, and verification |
-| `crates/dbx-core/src/persistence/cloud_sync.rs` | Encrypted cross-device export/import |
+| `crates/dataz-core/src/persistence/secret_codec.rs` | Local encryption, key providers, and key parsing |
+| `crates/dataz-core/src/persistence/storage.rs` | Migration state, preflight, backup, migration, and verification |
+| `crates/dataz-core/src/persistence/cloud_sync.rs` | Encrypted cross-device export/import |
 | `src-tauri/src/migration_gate.rs` | Desktop business-command gate |
-| `crates/dbx-web/src/routes/migration.rs` | Web/Docker migration API |
-| `crates/dbx-web/src/main.rs` | Web migration gate |
+| `crates/dataz-web/src/routes/migration.rs` | Web/Docker migration API |
+| `crates/dataz-web/src/main.rs` | Web migration gate |
 | `apps/desktop/src/StartupGate.vue` | Desktop startup routing and blocking |
 | `apps/desktop/src/components/migration/SecurityMigrationWizard.vue` | Wizard UI, locale switch, and diagnostics |
 | `apps/desktop/src/stores/migrationStore.ts` | Wizard state and action orchestration |

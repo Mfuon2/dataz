@@ -20,7 +20,7 @@ directory; OAuth login required).
 
 ### Why artifact downloads are not routed here
 
-An earlier version also matched `dl.dbxio.com/plugins/*` to count `.dbxp`
+An earlier version also matched `dl.dbxio.com/plugins/*` to count `.datazp`
 downloads. That put a Worker invocation in front of every plugin artifact (and
 every icon under the prefix). When the Workers free-tier daily request quota
 was exhausted, the edge returned HTTP 429 for the whole route and every plugin
@@ -29,7 +29,7 @@ removed so R2 serves artifacts directly. Do not add it back.
 
 Downloads are still counted, out of band: the aggregation queries the zone's
 edge request analytics (GraphQL `httpRequestsAdaptiveGroups`, filtered to
-`dl.dbxio.com`, `/plugins/%.dbxp`, `edgeResponseStatus = 200`) and writes the
+`dl.dbxio.com`, `/plugins/%.datazp`, `edgeResponseStatus = 200`) and writes the
 result into the archive as `dl`. Only HTTP 200 counts — 429/5xx are failures,
 206 are Range resume fragments of a download already counted, 304 are
 revalidations. Numbers are adaptive-sampling estimates, and per-day distinct

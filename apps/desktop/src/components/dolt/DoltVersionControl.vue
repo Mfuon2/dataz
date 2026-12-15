@@ -1785,7 +1785,7 @@ onUnmounted(() => {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border-right: 1px solid var(--border);
+  border-right: var(--hairline, 1px) solid var(--border);
 }
 
 .dolt-diff-side:last-child {
@@ -1797,7 +1797,7 @@ onUnmounted(() => {
   height: 28px;
   flex-shrink: 0;
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--hairline, 1px) solid var(--border);
   background: color-mix(in srgb, var(--muted) 40%, transparent);
   padding: 0 8px;
   overflow: hidden;
@@ -1905,7 +1905,7 @@ onUnmounted(() => {
 .dolt-commit-row {
   height: 30px;
   display: grid;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  border-bottom: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 45%, transparent);
 }
 
 .dolt-working-tree-row {
@@ -1920,7 +1920,7 @@ onUnmounted(() => {
 .dolt-working-badge {
   flex-shrink: 0;
   border: 1px solid;
-  border-radius: 3px;
+  border-radius: var(--dbx-radius-sm);
   padding: 0 4px;
   font-size: 10px;
   font-weight: 500;
@@ -1946,8 +1946,8 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border: 1px solid var(--border);
-  border-radius: 3px;
+  border: var(--hairline, 1px) solid var(--border);
+  border-radius: var(--dbx-radius-sm);
   padding: 1px 5px;
   font-size: 10px;
   line-height: 15px;
@@ -1979,7 +1979,7 @@ onUnmounted(() => {
 .dolt-change-flag {
   min-width: 14px;
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 3px;
+  border-radius: var(--dbx-radius-sm);
   padding: 0 3px;
   text-align: center;
 }

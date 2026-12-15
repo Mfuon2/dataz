@@ -23,7 +23,7 @@ export function configureVimSystemClipboard(vimApi: VimApi, clipboard: VimClipbo
   registers.pushText = (registerName, operator, text, linewise, blockwise) => {
     if (unnamedPlus && registerName === "+") {
       // The library writes explicit + yanks through navigator.clipboard. Use
-      // DBX's native clipboard path in the desktop webview instead.
+      // Dataz's native clipboard path in the desktop webview instead.
       const value = linewise && !text.endsWith("\n") ? `${text}\n` : text;
       registers.getRegister("+").setText(value, linewise, blockwise);
       registers.unnamedRegister.setText(value, linewise, blockwise);

@@ -906,97 +906,99 @@ async function restoreBackup(run: DatabaseBackupRun, file: DatabaseBackupFile) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0">
-        <h3 class="text-base font-semibold">{{ t("databaseBackup.schedules") }}</h3>
-        <p class="mt-1 text-sm text-muted-foreground">{{ t(desktop ? "databaseBackup.backgroundLoginScope" : "databaseBackup.serverRuntime") }}</p>
-        <p v-if="!canCreateSchedule" class="mt-1 text-xs text-muted-foreground">{{ t("databaseBackup.noSupportedConnections") }}</p>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <Button data-backup-restore-from-file variant="outline" size="sm" :title="t('databaseBackup.restoreFromFileHint')" @click="restoreFromFile">
-          <RotateCcw class="mr-2 h-4 w-4" />
-          {{ t("databaseBackup.restoreFromFile") }}
-        </Button>
-        <Button v-if="desktop" data-backup-import variant="outline" size="sm" :title="t('databaseBackup.importBackupHint')" @click="importBackups">
-          <FileInput class="mr-2 h-4 w-4" />
-          {{ t("databaseBackup.importBackup") }}
-        </Button>
-        <Button variant="outline" size="sm" :disabled="!canCreateSchedule" :title="canCreateSchedule ? t('databaseBackup.oneShotBackup') : t('databaseBackup.noSupportedConnections')" @click="openOneShotBackup">
-          <Play class="mr-2 h-4 w-4" />
-          {{ t("databaseBackup.oneShotBackup") }}
-        </Button>
-        <Button size="sm" :disabled="!canCreateSchedule" :title="canCreateSchedule ? t('databaseBackup.addSchedule') : t('databaseBackup.noSupportedConnections')" @click="openCreateSchedule">
-          <Plus class="mr-2 h-4 w-4" />
-          {{ t("databaseBackup.addSchedule") }}
-        </Button>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-      <div class="min-w-0 space-y-1">
-        <Label>{{ t("databaseBackup.backgroundWorker") }}</Label>
-        <p class="text-xs text-muted-foreground">{{ heartbeat ? t("databaseBackup.workerLastSeen", { time: formatDate(heartbeat) }) : t("databaseBackup.workerStarting") }}</p>
-        <p v-if="destinationRoot" class="break-all text-xs text-muted-foreground">{{ t("databaseBackup.serverDestination", { path: destinationRoot }) }}</p>
-      </div>
-      <Switch v-if="desktop" :model-value="backgroundEnabled" :disabled="backgroundBusy" :aria-label="t('databaseBackup.backgroundWorker')" @update:model-value="changeBackground" />
-    </div>
-    <p v-if="backupError" class="break-words text-sm text-destructive">{{ backupError }}</p>
-    <div class="overflow-hidden rounded-md border border-border/70">
-      <div v-if="schedules.length === 0" class="flex min-h-44 flex-col items-center justify-center gap-3 px-4 py-8 text-center text-muted-foreground">
-        <DatabaseBackup class="h-8 w-8 opacity-60" />
-        <div>
-          <div class="text-sm font-medium text-foreground">{{ t("databaseBackup.noSchedules") }}</div>
-          <p class="mt-1 text-sm">{{ t("databaseBackup.noSchedulesHint") }}</p>
-        </div>
-        <div class="flex flex-wrap justify-center gap-2">
-          <Button variant="outline" size="sm" :disabled="!canCreateSchedule" @click="openOneShotBackup"><Play class="mr-2 h-4 w-4" />{{ t("databaseBackup.oneShotBackup") }}</Button>
-          <Button size="sm" :disabled="!canCreateSchedule" @click="openCreateSchedule"><Plus class="mr-2 h-4 w-4" />{{ t("databaseBackup.addSchedule") }}</Button>
-        </div>
-      </div>
-      <div v-for="schedule in schedules" :key="schedule.id" class="grid gap-3 border-b border-border/70 px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+  <div class="flex min-w-0 flex-col gap-3">
+    <section class="settings-card">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="flex min-w-0 flex-wrap items-center gap-2">
-            <span class="truncate text-sm font-medium">{{ schedule.name }}</span>
-            <Badge variant="outline" class="font-normal">{{ connectionName(schedule.connectionId) }}</Badge>
-            <Badge v-if="activeScheduleIds.has(schedule.id)" variant="secondary" class="font-normal">{{ scheduleCancellationRequested(schedule.id) ? t("databaseBackup.cancelling") : t("databaseBackup.status.running") }}</Badge>
-          </div>
-          <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>{{ frequencyLabel(schedule) }}</span>
-            <span>{{ databaseScopeLabel(schedule) }}</span>
-            <span v-if="schedule.tableFilterMode !== 'all'">{{ tableScopeLabel(schedule) }}</span>
-            <span>{{ t("databaseBackup.nextRun", { time: formatDate(schedule.nextRunAt) }) }}</span>
-            <span>{{ schedule.retentionCount === 0 ? t("databaseBackup.keepForever") : t("databaseBackup.keepRuns", { count: schedule.retentionCount }) }}</span>
-          </div>
+          <h3 class="text-base font-semibold">{{ t("databaseBackup.schedules") }}</h3>
+          <p class="mt-1 text-sm text-muted-foreground">{{ t(desktop ? "databaseBackup.backgroundLoginScope" : "databaseBackup.serverRuntime") }}</p>
+          <p v-if="!canCreateSchedule" class="mt-1 text-xs text-muted-foreground">{{ t("databaseBackup.noSupportedConnections") }}</p>
         </div>
-        <div class="flex items-center justify-end gap-1">
-          <Switch :model-value="schedule.enabled" :disabled="activeScheduleIds.has(schedule.id)" :title="schedule.enabled ? t('databaseBackup.disable') : t('databaseBackup.enable')" @update:model-value="(value: boolean) => changeScheduleEnabled(schedule.id, value)" />
-          <Button
-            v-if="activeRunForSchedule(schedule.id)"
-            variant="ghost"
-            size="icon"
-            class="h-8 w-8"
-            :disabled="scheduleCancellationRequested(schedule.id)"
-            :title="scheduleCancellationRequested(schedule.id) ? t('databaseBackup.cancelling') : t('databaseBackup.cancel')"
-            @click="requestCancelRun(activeRunForSchedule(schedule.id)!.id)"
-          >
-            <Loader2 v-if="scheduleCancellationRequested(schedule.id)" class="h-4 w-4 animate-spin" />
-            <Square v-else class="h-4 w-4" />
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <Button data-backup-restore-from-file variant="outline" size="sm" :title="t('databaseBackup.restoreFromFileHint')" @click="restoreFromFile">
+            <RotateCcw class="mr-2 h-4 w-4" />
+            {{ t("databaseBackup.restoreFromFile") }}
           </Button>
-          <Button v-else variant="ghost" size="icon" class="h-8 w-8" :title="t('databaseBackup.runNow')" @click="runNow(schedule)">
-            <Play class="h-4 w-4" />
+          <Button v-if="desktop" data-backup-import variant="outline" size="sm" :title="t('databaseBackup.importBackupHint')" @click="importBackups">
+            <FileInput class="mr-2 h-4 w-4" />
+            {{ t("databaseBackup.importBackup") }}
           </Button>
-          <Button variant="ghost" size="icon" class="h-8 w-8" :disabled="activeScheduleIds.has(schedule.id)" :title="t('databaseBackup.edit')" @click="openEditSchedule(schedule)">
-            <Pencil class="h-4 w-4" />
+          <Button variant="outline" size="sm" :disabled="!canCreateSchedule" :title="canCreateSchedule ? t('databaseBackup.oneShotBackup') : t('databaseBackup.noSupportedConnections')" @click="openOneShotBackup">
+            <Play class="mr-2 h-4 w-4" />
+            {{ t("databaseBackup.oneShotBackup") }}
           </Button>
-          <Button variant="ghost" size="icon" class="h-8 w-8 text-muted-foreground hover:text-destructive" :disabled="activeScheduleIds.has(schedule.id)" :title="t('databaseBackup.delete')" @click="requestDeleteSchedule(schedule)">
-            <Trash2 class="h-4 w-4" />
+          <Button size="sm" :disabled="!canCreateSchedule" :title="canCreateSchedule ? t('databaseBackup.addSchedule') : t('databaseBackup.noSupportedConnections')" @click="openCreateSchedule">
+            <Plus class="mr-2 h-4 w-4" />
+            {{ t("databaseBackup.addSchedule") }}
           </Button>
         </div>
       </div>
-    </div>
 
-    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div class="min-w-0 space-y-1">
+          <Label>{{ t("databaseBackup.backgroundWorker") }}</Label>
+          <p class="text-xs text-muted-foreground">{{ heartbeat ? t("databaseBackup.workerLastSeen", { time: formatDate(heartbeat) }) : t("databaseBackup.workerStarting") }}</p>
+          <p v-if="destinationRoot" class="break-all text-xs text-muted-foreground">{{ t("databaseBackup.serverDestination", { path: destinationRoot }) }}</p>
+        </div>
+        <Switch v-if="desktop" :model-value="backgroundEnabled" :disabled="backgroundBusy" :aria-label="t('databaseBackup.backgroundWorker')" @update:model-value="changeBackground" />
+      </div>
+      <p v-if="backupError" class="break-words text-sm text-destructive">{{ backupError }}</p>
+      <div class="overflow-hidden rounded-md border border-border/70">
+        <div v-if="schedules.length === 0" class="flex min-h-44 flex-col items-center justify-center gap-3 px-4 py-8 text-center text-muted-foreground">
+          <DatabaseBackup class="h-8 w-8 opacity-60" />
+          <div>
+            <div class="text-sm font-medium text-foreground">{{ t("databaseBackup.noSchedules") }}</div>
+            <p class="mt-1 text-sm">{{ t("databaseBackup.noSchedulesHint") }}</p>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2">
+            <Button variant="outline" size="sm" :disabled="!canCreateSchedule" @click="openOneShotBackup"><Play class="mr-2 h-4 w-4" />{{ t("databaseBackup.oneShotBackup") }}</Button>
+            <Button size="sm" :disabled="!canCreateSchedule" @click="openCreateSchedule"><Plus class="mr-2 h-4 w-4" />{{ t("databaseBackup.addSchedule") }}</Button>
+          </div>
+        </div>
+        <div v-for="schedule in schedules" :key="schedule.id" class="grid gap-3 border-b border-border/70 px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div class="min-w-0">
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <span class="truncate text-sm font-medium">{{ schedule.name }}</span>
+              <Badge variant="outline" class="font-normal">{{ connectionName(schedule.connectionId) }}</Badge>
+              <Badge v-if="activeScheduleIds.has(schedule.id)" variant="secondary" class="font-normal">{{ scheduleCancellationRequested(schedule.id) ? t("databaseBackup.cancelling") : t("databaseBackup.status.running") }}</Badge>
+            </div>
+            <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>{{ frequencyLabel(schedule) }}</span>
+              <span>{{ databaseScopeLabel(schedule) }}</span>
+              <span v-if="schedule.tableFilterMode !== 'all'">{{ tableScopeLabel(schedule) }}</span>
+              <span>{{ t("databaseBackup.nextRun", { time: formatDate(schedule.nextRunAt) }) }}</span>
+              <span>{{ schedule.retentionCount === 0 ? t("databaseBackup.keepForever") : t("databaseBackup.keepRuns", { count: schedule.retentionCount }) }}</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-1">
+            <Switch :model-value="schedule.enabled" :disabled="activeScheduleIds.has(schedule.id)" :title="schedule.enabled ? t('databaseBackup.disable') : t('databaseBackup.enable')" @update:model-value="(value: boolean) => changeScheduleEnabled(schedule.id, value)" />
+            <Button
+              v-if="activeRunForSchedule(schedule.id)"
+              variant="ghost"
+              size="icon"
+              class="h-8 w-8"
+              :disabled="scheduleCancellationRequested(schedule.id)"
+              :title="scheduleCancellationRequested(schedule.id) ? t('databaseBackup.cancelling') : t('databaseBackup.cancel')"
+              @click="requestCancelRun(activeRunForSchedule(schedule.id)!.id)"
+            >
+              <Loader2 v-if="scheduleCancellationRequested(schedule.id)" class="h-4 w-4 animate-spin" />
+              <Square v-else class="h-4 w-4" />
+            </Button>
+            <Button v-else variant="ghost" size="icon" class="h-8 w-8" :title="t('databaseBackup.runNow')" @click="runNow(schedule)">
+              <Play class="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" class="h-8 w-8" :disabled="activeScheduleIds.has(schedule.id)" :title="t('databaseBackup.edit')" @click="openEditSchedule(schedule)">
+              <Pencil class="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" class="h-8 w-8 text-muted-foreground hover:text-destructive" :disabled="activeScheduleIds.has(schedule.id)" :title="t('databaseBackup.delete')" @click="requestDeleteSchedule(schedule)">
+              <Trash2 class="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="settings-card">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h3 class="text-base font-semibold">{{ t("databaseBackup.history") }}</h3>
         <div class="flex flex-wrap items-center justify-end gap-2">

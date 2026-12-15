@@ -83,7 +83,7 @@ function installWindow() {
 beforeEach(() => {
   vi.useFakeTimers();
   webdavSyncSecretsStatusMock.mockResolvedValue({ enabled: false, hasSavedPassphrase: false });
-  webdavSyncUploadMock.mockResolvedValue({ bytes: 42, remotePath: "DBX/sync/snapshot.json" });
+  webdavSyncUploadMock.mockResolvedValue({ bytes: 42, remotePath: "dataz/sync/snapshot.json" });
   restoreLocalStorage = installLocalStorage();
   restoreWindow = installWindow();
   setActivePinia(createPinia());
@@ -111,7 +111,7 @@ test("reads normalized WebDAV auto-upload config from localStorage", () => {
   assert.deepEqual(config.webDavConfig, {
     endpoint: "https://dav.example.com/",
     username: "alice",
-    remotePath: "DBX/sync/snapshot.json",
+    remotePath: "dataz/sync/snapshot.json",
     userAgent: undefined,
   });
 });
@@ -147,7 +147,7 @@ test("keeps WebDAV auto-upload running outside the settings dialog", async () =>
   assert.deepEqual(webdavSyncUploadMock.mock.calls[0][0], {
     endpoint: "https://dav.example.com/",
     username: undefined,
-    remotePath: "DBX/sync/snapshot.json",
+    remotePath: "dataz/sync/snapshot.json",
     userAgent: undefined,
   });
   assert.equal(webdavSyncUploadMock.mock.calls[0][3], false);
@@ -231,7 +231,7 @@ test("retries after backoff when auto-upload fails instead of infinite loop", as
   await vi.advanceTimersByTimeAsync(4 * 60_000);
   assert.equal(webdavSyncUploadMock.mock.calls.length, 1);
 
-  webdavSyncUploadMock.mockResolvedValueOnce({ bytes: 42, remotePath: "DBX/sync/snapshot.json" });
+  webdavSyncUploadMock.mockResolvedValueOnce({ bytes: 42, remotePath: "dataz/sync/snapshot.json" });
   await vi.advanceTimersByTimeAsync(1 * 60_000);
   assert.equal(webdavSyncUploadMock.mock.calls.length, 2);
 });
@@ -270,7 +270,7 @@ test("auto-upload in-flight switching target records old target success without 
   // Now Target A's upload completes
   const uploadCompletedAt = Date.now() + 10_000;
   vi.setSystemTime(uploadCompletedAt);
-  resolveUploadA({ bytes: 100, remotePath: "DBX/sync/snapshot.json" });
+  resolveUploadA({ bytes: 100, remotePath: "dataz/sync/snapshot.json" });
   await vi.advanceTimersByTimeAsync(0);
 
   // Target A's last upload time was recorded for Target A
@@ -305,7 +305,7 @@ test("auto-upload in-flight disabling auto-upload prevents rescheduling", async 
   localStorage.setItem("dbx-webdav-auto-upload-enabled", "false");
   window.dispatchEvent(new Event("dbx:webdav-auto-upload-config-changed"));
 
-  resolveUpload({ bytes: 42, remotePath: "DBX/sync/snapshot.json" });
+  resolveUpload({ bytes: 42, remotePath: "dataz/sync/snapshot.json" });
   await vi.advanceTimersByTimeAsync(0);
 
   // Advancing time should not trigger any more uploads

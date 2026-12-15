@@ -194,7 +194,7 @@ async function loadLaunchOptions() {
     // now-active entry's list.
     if (activeEntry.value?.pluginId === pluginId && activeCommand.value?.id === commandId) launchOptionEntries.value = next;
   } catch (cause) {
-    console.warn("[DBX][plugin:dock] launch options unavailable", cause);
+    console.warn("[Dataz][plugin:dock] launch options unavailable", cause);
     if (!cached && activeEntry.value?.pluginId === pluginId && activeCommand.value?.id === commandId) launchOptionEntries.value = [];
   } finally {
     launchOptionsLoading.value = false;
@@ -281,7 +281,7 @@ function rerunActiveCommand() {
   const command = activeCommand.value;
   if (!entry || !command) return;
   const result = executePluginCommand(createFrontendPluginRegistry(plugins.value), queryStore, entry.pluginId, command.id);
-  if (result.error) console.warn("[DBX][plugin:dock]", result.error);
+  if (result.error) console.warn("[Dataz][plugin:dock]", result.error);
 }
 
 // A dock-hosted webview asking for another panel via the bridge openWorkbench: the host rebuilds the authoritative

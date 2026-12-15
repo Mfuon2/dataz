@@ -79,7 +79,7 @@ fn build_config(options: &Options, sdk_root: Option<&Path>) -> Result<Value, Str
     let data_dir = match &options.data_dir {
         Some(path) if path.is_absolute() => path.clone(),
         Some(path) => project.join(path),
-        None => project.join(".dbx-dev"),
+        None => project.join(".dataz-dev"),
     };
     let mut launch = json!({"project": project, "dataDir": data_dir, "port": options.port,
         "commands": {"ui": config.dev.ui_build, "watch": config.dev.ui_watch}});
@@ -164,23 +164,23 @@ fn build_config(options: &Options, sdk_root: Option<&Path>) -> Result<Value, Str
 
 pub(super) fn run(arguments: Vec<String>) -> Result<(), String> {
     if arguments.iter().any(|a| a == "--help" || a == "-h") {
-        println!("Run a plugin without starting DBX (Node.js 22+)\n\nUsage: dbx-plugin dev [--path DIR] [--port PORT] [--data-dir DIR]\n\n  --path DIR      Plugin project (default: current directory)\n  --port PORT     Loopback port (default: 5190; occupied ports fall back to a free port)\n  --data-dir DIR  Development data (default: <project>/.dbx-dev)\n\nOptional [dev] ui_build and ui_watch arrays configure UI commands.\nDevelopment credentials are stored locally as plaintext.\nDBX_PLUGIN_DEV_RUNTIME overrides the runtime entrypoint; DBX_PLUGIN_NODE selects Node.");
+        println!("Run a plugin without starting DBX (Node.js 22+)\n\nUsage: dataz-plugin dev [--path DIR] [--port PORT] [--data-dir DIR]\n\n  --path DIR      Plugin project (default: current directory)\n  --port PORT     Loopback port (default: 5190; occupied ports fall back to a free port)\n  --data-dir DIR  Development data (default: <project>/.dataz-dev)\n\nOptional [dev] ui_build and ui_watch arrays configure UI commands.\nDevelopment credentials are stored locally as plaintext.\nDBX_PLUGIN_DEV_RUNTIME overrides the runtime entrypoint; DATAZ_PLUGIN_NODE selects Node.");
         return Ok(());
     }
     let options = parse(&arguments)?;
     let sdk_root = sdk_root_from_environment()?;
     let launch = build_config(&options, sdk_root.as_deref())?;
-    let runtime = std::env::var_os("DBX_PLUGIN_DEV_RUNTIME")
+    let runtime = std::env::var_os("DATAZ_PLUGIN_DEV_RUNTIME")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../dev-host/dist/runtime.mjs"));
     if !runtime.is_file() {
-        return Err("Development runtime is missing. Install @dbx-app/plugin-cli, or run 'npm ci --prefix plugins/sdk/dev-host && npm run build --prefix plugins/sdk/dev-host' in a DBX checkout and set DBX_PLUGIN_DEV_RUNTIME to dist/runtime.mjs.".into());
+        return Err("Development runtime is missing. Install @dbx-app/plugin-cli, or run 'npm ci --prefix plugins/sdk/dev-host && npm run build --prefix plugins/sdk/dev-host' in a DBX checkout and set DATAZ_PLUGIN_DEV_RUNTIME to dist/runtime.mjs.".into());
     }
-    let node = std::env::var_os("DBX_PLUGIN_NODE").unwrap_or_else(|| "node".into());
+    let node = std::env::var_os("DATAZ_PLUGIN_NODE").unwrap_or_else(|| "node".into());
     let version = Command::new(&node)
         .arg("--version")
         .output()
-        .map_err(|_| "dev requires Node.js 22+; install Node or set DBX_PLUGIN_NODE")?;
+        .map_err(|_| "dev requires Node.js 22+; install Node or set DATAZ_PLUGIN_NODE")?;
     let major = String::from_utf8_lossy(&version.stdout)
         .trim()
         .trim_start_matches('v')

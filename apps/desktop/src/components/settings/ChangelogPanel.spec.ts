@@ -26,7 +26,7 @@ async function flushPanel() {
 }
 
 function entry(tag: string) {
-  return { tag, name: `DBX ${tag}`, date: "2026-10-30" };
+  return { tag, name: `Dataz ${tag}`, date: "2026-10-30" };
 }
 
 function entries(count: number) {
@@ -36,7 +36,7 @@ function entries(count: number) {
 function release(tag: string) {
   return {
     tag,
-    name: `DBX ${tag}`,
+    name: `Dataz ${tag}`,
     date: "2026-10-30",
     sections: [{ type: "fixed", title: "Fixed", items: [{ title: `${tag} fix note`, desc: "" }] }],
   };

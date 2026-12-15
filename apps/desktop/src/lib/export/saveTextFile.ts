@@ -5,7 +5,7 @@ import { autoRevealExportedPathIfConfigured, promptExportSavePath } from "./expo
 export async function saveTextFile(content: string, defaultFileName: string, filterName: string, filterExt: string, diagnostics: { exportId?: string; operation?: string; autoOpenFolder?: boolean } = {}): Promise<string | boolean> {
   const logSaveStage = (stage: string, details: Record<string, unknown> = {}) => {
     if (!isDebugLoggingEnabled()) return;
-    appendDebugLog("info", `[DBX][export:save:${stage}]`, {
+    appendDebugLog("info", `[Dataz][export:save:${stage}]`, {
       ...diagnostics,
       filterName,
       filterExt,

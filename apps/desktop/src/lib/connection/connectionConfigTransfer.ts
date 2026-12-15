@@ -77,7 +77,7 @@ export function scrubConnectionForPlaintextExport(connection: ConnectionConfig):
   // An Oracle TNS connection keeps its alias and the TNS_ADMIN directory that
   // resolves it in `connection_string`. Blanking it drops the directory, so a
   // re-imported link cannot resolve the alias and has to be reconfigured from
-  // scratch (issue #12672). The value DBX builds carries no credentials, and
+  // scratch (issue #12672). The value Dataz builds carries no credentials, and
   // the guard below refuses to keep anything else.
   scrubbed.connection_string = preservedOracleTnsConnectionString(connection);
   scrubbed.redis_sentinel_password = "";
@@ -187,15 +187,10 @@ export function parseConnectionConfigObject(value: unknown): ConnectionConfigBun
   }
 
   const parsed = value as {
-    format?: unknown;
     connections?: unknown;
     layout?: SidebarLayout;
     tunnelProfiles?: unknown;
   };
-
-  if (parsed.format === "dbx-config" && Array.isArray(parsed.connections)) {
-    return { connections: parsed.connections as ConnectionConfig[] };
-  }
 
   if (Array.isArray(parsed.connections)) {
     return {

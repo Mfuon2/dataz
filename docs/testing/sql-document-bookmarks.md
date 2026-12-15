@@ -59,7 +59,7 @@ file outside DBX changes its identity and does not migrate its bookmarks.
   reopen and same-basename files; oversized external files with bookmarks beyond
   the workspace preview surviving startup autosave, close and full-file reopen,
   including relocation after an external edit.
-- Core storage integration test (`crates/dbx-core/tests/sql_document_bookmarks.rs`)
+- Core storage integration test (`crates/dataz-core/tests/sql_document_bookmarks.rs`)
   `sql_document_bookmarks_survive_workspace_clear_and_storage_reopen`: write two
   documents, clear one, remove all workspace tabs and reopen the local SQLite
   storage; verify both independent records.

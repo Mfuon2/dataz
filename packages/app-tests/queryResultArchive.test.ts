@@ -112,8 +112,8 @@ test("query result archives reject invalid files", async () => {
 });
 
 test("query result archive file names are safe and use dbxresults extension", () => {
-  assert.equal(defaultQueryResultArchiveFileName("Revenue / daily check"), "Revenue_daily_check.dbxresults");
-  assert.equal(defaultQueryResultArchiveFileName(""), "query-results.dbxresults");
+  assert.equal(defaultQueryResultArchiveFileName("Revenue / daily check"), "Revenue_daily_check.datazresults");
+  assert.equal(defaultQueryResultArchiveFileName(""), "query-results.datazresults");
 });
 
 test("query result archives are compact for repeated tabular values", async () => {

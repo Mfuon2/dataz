@@ -32,7 +32,7 @@ describe("WebDAV sync HTTP API", () => {
     endpoint: "https://dav.example.com/remote.php/dav/files/alice/",
     username: "alice",
     password: "app-password",
-    remotePath: "DBX/sync/snapshot.json",
+    remotePath: "Dataz/sync/snapshot.json",
   };
 
   it("routes WebDAV connectivity and saved-password operations through the Web backend", async () => {
@@ -177,7 +177,7 @@ describe("S3 sync HTTP API", () => {
     bucket: "dbx-backup",
     accessKeyId: "AKID",
     secretAccessKey: "secret",
-    objectKey: "DBX/sync/snapshot.zip",
+    objectKey: "Dataz/sync/snapshot.zip",
     forcePathStyle: true,
   };
 

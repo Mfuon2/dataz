@@ -1,4 +1,4 @@
-use dbx_core::sql::decode_sql_file_bytes;
+use dataz_core::sql::decode_sql_file_bytes;
 use regex::Regex;
 use serde::Serialize;
 use std::collections::HashSet;

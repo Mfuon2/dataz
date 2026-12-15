@@ -189,7 +189,7 @@ describe("SidebarTreeRuntimeHost plugin context-menu refresh", () => {
       },
     ]);
     invokePlugin.mockResolvedValueOnce({ items: [{ label: "Tunnels", children: [{ label: "Start saved", action: { type: "invoke", id: "start-all", reopenConnectionOnMissing: true } }] }] });
-    invokePlugin.mockRejectedValueOnce(new Error("Connection is not active; reopen it from DBX"));
+    invokePlugin.mockRejectedValueOnce(new Error("Connection is not active; reopen it from Dataz"));
     invokePlugin.mockResolvedValueOnce({ message: "Started 1 tunnel" });
     const { host } = await mountHost();
     const reconnect = vi.spyOn(useConnectionStore(), "reopenPluginConnection").mockResolvedValue(undefined);

@@ -24,7 +24,7 @@ describe("DataGrid cell detail code folding and line numbers (#10431)", () => {
       fontFamily: () => "monospace",
     });
 
-    const jsonDoc = `{\n  "name": "DBX",\n  "items": [\n    1,\n    2\n  ]\n}`;
+    const jsonDoc = `{\n  "name": "Dataz",\n  "items": [\n    1,\n    2\n  ]\n}`;
     await editor.create(host, jsonDoc, "json");
 
     const cmGutters = host.querySelector(".cm-gutters");

@@ -6,7 +6,7 @@ type EditorViewWithClipboardFilter = {
 };
 
 /**
- * Give text copied out of a CodeMirror editor the same line endings as every other DBX
+ * Give text copied out of a CodeMirror editor the same line endings as every other Dataz
  * copy path.
  *
  * `copyToClipboard` rewrites line endings to CRLF on Windows, but CodeMirror serves

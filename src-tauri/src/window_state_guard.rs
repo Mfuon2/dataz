@@ -5,18 +5,18 @@
 //! restores them with `set_position(Physical…)`/`set_size(Physical…)`, which
 //! tao converts back using the *restoring* window's factor, i.e. the display it
 //! was created on. That only round-trips on a display whose factor equals the
-//! saving one: after closing DBX on a 1x external display of a mixed-DPI macOS
+//! saving one: after closing Dataz on a 1x external display of a mixed-DPI macOS
 //! setup, those pixels are read at 2x, so the window lands on the 2x main
 //! display at half its size (issue #13168). The plugin's "saved rect
 //! intersects a monitor" guard does not notice, because each monitor rect is
 //! scaled by that monitor's own factor.
 //!
-//! DBX keeps the plugin for the file format, flags and event cache, but also
+//! Dataz keeps the plugin for the file format, flags and event cache, but also
 //! records the window's geometry in AppKit points in its own file,
 //! `.window-geometry.json`, next to the plugin's. It cannot share the plugin's
 //! file: the plugin serializes its in-memory cache over the whole file on every
 //! save (including the one at exit) without reading it first, so any extra
-//! field there is dropped. On macOS, whose displays share one point frame, DBX
+//! field there is dropped. On macOS, whose displays share one point frame, Dataz
 //! restores that geometry with `LogicalPosition`/`LogicalSize`, which tao
 //! applies without converting. Other platforms keep the plugin's physical round
 //! trip.
@@ -38,7 +38,7 @@ use crate::window_geometry::{
     PhysicalWindowRect,
 };
 
-/// DBX's own geometry file in the app config directory, keyed by window label.
+/// Dataz's own geometry file in the app config directory, keyed by window label.
 const GEOMETRY_FILENAME: &str = ".window-geometry.json";
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Quiet period after the last move/resize before the frame is written.
@@ -170,7 +170,7 @@ pub(crate) fn restore_main_window_state<R: Runtime>(app: &AppHandle<R>) {
 
 /// Geometry to restore on macOS, in the shared point frame.
 ///
-/// DBX's own entry already holds points and is used as is. Without one (first
+/// Dataz's own entry already holds points and is used as is. Without one (first
 /// start after upgrading, or the file was removed) the plugin's pixels are the
 /// only record: on macOS those are AppKit points × the factor the window
 /// reported at save time, so they are matched to a display by their pixels and
@@ -253,7 +253,7 @@ pub(crate) fn save_current_main_window_geometry<R: Runtime>(app: &AppHandle<R>) 
     }
 }
 
-/// Keeps DBX's geometry file current while the main window moves or resizes.
+/// Keeps Dataz's geometry file current while the main window moves or resizes.
 /// The quit paths above skip a maximized or fullscreen window, and a crash or
 /// a killed process skips them entirely; without this the file could then be
 /// older than the plugin's and restore a previous session's frame. Saves are
@@ -304,7 +304,7 @@ fn current_main_window_geometry<R: Runtime>(app: &AppHandle<R>) -> Option<Window
     Some(WindowGeometry::from_reported(rect, scale_factor)).filter(WindowGeometry::is_usable)
 }
 
-/// Writes the main window's entry into DBX's geometry file, keeping any other
+/// Writes the main window's entry into Dataz's geometry file, keeping any other
 /// entries. The plugin never touches this file.
 fn persist_logical_geometry<R: Runtime>(app: &AppHandle<R>, geometry: &WindowGeometry) {
     let Some(dir) = geometry_dir(app) else {

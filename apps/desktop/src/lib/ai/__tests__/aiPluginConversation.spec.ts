@@ -6,7 +6,7 @@ import type { AgentEvent } from "@/lib/backend/tauri";
 const identity = { id: "market", name: "Market Watch" };
 const input = () => ({ title: "AAPL", prompt: "Analyse risks", context: { quotes: [{ symbol: "AAPL", price: 100, currency: "USD" }], snapshotId: "snap-1" } });
 
-describe("plugin conversations in DBX AI", () => {
+describe("plugin conversations in Dataz AI", () => {
   it("keeps the composer label on the connection instead of the recommendation title", () => {
     const context = createPluginAiConversation(identity, input()).context;
     expect(pluginComposerConnectionLabel(context, "orb", "Saved connection")).toBe("orb");

@@ -2,9 +2,9 @@
  * Plugin Host API contract for read-only estimated execution plans (#9675).
  *
  * Kept in `@/types` because three layers share it: the bridge that enforces the
- * plugin permission, the backend transport that reaches DBX Core, and the
+ * plugin permission, the backend transport that reaches Dataz Core, and the
  * plugin SDK surface. The Rust side lives in
- * `crates/dbx-core/src/query/plugin_plan.rs`; field names are the serialized
+ * `crates/dataz-core/src/query/plugin_plan.rs`; field names are the serialized
  * `camelCase` names of those structs.
  *
  * The plugin submits its own SQL and a connection reference. The host owns the
@@ -43,12 +43,12 @@ export type PluginPlanFormat = "json" | "xml" | "text";
 export type PluginPlanMode = "estimated";
 
 export interface PluginPlanCapabilities {
-  /** Dialect the plan will be generated for, in DBX's `db_type` vocabulary. */
+  /** Dialect the plan will be generated for, in Dataz's `db_type` vocabulary. */
   dbType: string;
-  /** Server product version when DBX already learned it for this connection. */
+  /** Server product version when Dataz already learned it for this connection. */
   dbVersion?: string;
   supports: {
-    /** False when this connection's dialect has no estimated plan path in DBX. */
+    /** False when this connection's dialect has no estimated plan path in Dataz. */
     estimatedPlan: boolean;
   };
   limits: {

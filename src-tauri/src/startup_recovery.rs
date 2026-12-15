@@ -48,7 +48,7 @@ const NO_SANDBOX_ENV: &str = "DBX_WEBVIEW2_NO_SANDBOX";
 /// Set on every compatibility child: legacy token for "this is a recovery attempt".
 // Kept unconditional: the shared browser-argument preparation code (also built
 // for host-side unit tests) reads it; it is only meaningful for Win7 targets.
-const DISABLE_WIN7_CSS_COLOR4_ENV: &str = "DBX_DISABLE_WIN7_CSS_COLOR4";
+const DISABLE_WIN7_CSS_COLOR4_ENV: &str = "DATAZ_DISABLE_WIN7_CSS_COLOR4";
 const RECOVERY_ATTEMPT_ENV: &str = "DBX_STARTUP_COMPAT_RECOVERY";
 /// Parent process id, used to wait for the single-instance mutex handoff.
 const RECOVERY_PARENT_PID_ENV: &str = "DBX_STARTUP_COMPAT_PARENT_PID";
@@ -62,15 +62,15 @@ const COMPAT_ELEVATED_ENV: &str = "DBX_STARTUP_COMPAT_ELEVATED";
 /// Each profile rebuilds the effective argument list from this base instead of
 /// accumulating flags from the previous attempt.
 const COMPAT_BASE_ARGS_ENV: &str = "DBX_STARTUP_COMPAT_BASE_ARGS";
-const DISABLE_ENTERPRISE_COMPAT_ENV: &str = "DBX_DISABLE_ENTERPRISE_COMPAT";
-const DISABLE_STARTUP_COMPAT_ENV: &str = "DBX_DISABLE_STARTUP_COMPAT";
+const DISABLE_ENTERPRISE_COMPAT_ENV: &str = "DATAZ_DISABLE_ENTERPRISE_COMPAT";
+const DISABLE_STARTUP_COMPAT_ENV: &str = "DATAZ_DISABLE_STARTUP_COMPAT";
 /// Optional test hook: overrides the standard-mode watchdog delay in seconds.
 const WATCHDOG_SECS_ENV: &str = "DBX_STARTUP_WATCHDOG_SECS";
 /// Optional test hook: how long to keep waiting after a failed window probe
 /// before escalating (gives a slow WebView2 creation a last chance).
 const FAST_FAIL_GRACE_MS_ENV: &str = "DBX_STARTUP_COMPAT_FAST_FAIL_GRACE_MS";
 
-const WINDOWS_APP_DATA_DIR_NAME: &str = "com.dbx.app";
+const WINDOWS_APP_DATA_DIR_NAME: &str = "com.dataz.app";
 const COMPATIBILITY_MARKER_FILE: &str = "webview2-enterprise-compat.enabled";
 const COMPATIBILITY_PROFILE_DIR: &str = "webview2-enterprise-compat";
 const COMPATIBILITY_TEMP_PROFILE_DIR: &str = "dbx-webview2-compat";
@@ -91,7 +91,7 @@ const PREFLIGHT_CHILD_TIMEOUT: Duration = Duration::from_secs(45);
 enum CompatUserData {
     /// Keep whatever WebView2/wry would use (standard behaviour).
     Default,
-    /// Isolated folder: %LOCALAPPDATA%\com.dbx.app\webview2-enterprise-compat
+    /// Isolated folder: %LOCALAPPDATA%\com.dataz.app\webview2-enterprise-compat
     Isolated,
     /// Per-user temp folder: %TEMP%\dbx-webview2-compat
     Temp,
@@ -108,7 +108,7 @@ struct CompatProfile {
     /// Extra Chromium switches merged into WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
     browser_args: &'static str,
     /// Sleep before Tauri builds the webview (lets a security product finish its
-    /// first-run scan of msedgewebview2.exe / dbx.exe).
+    /// first-run scan of msedgewebview2.exe / dataz.exe).
     start_delay: Duration,
     /// Create and release a WebView2 environment in a throwaway child process
     /// before the real window is created. The scan/trust side effect is the point.
@@ -1145,7 +1145,7 @@ fn copy_executable_to_temp() -> Result<PathBuf, String> {
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
     let temp_dir = std::env::temp_dir().join("dbx-startup-compat");
     std::fs::create_dir_all(&temp_dir).map_err(|error| format!("create temp dir failed: {error}"))?;
-    let target = temp_dir.join(executable.file_name().unwrap_or_else(|| std::ffi::OsStr::new("DBX.exe")));
+    let target = temp_dir.join(executable.file_name().unwrap_or_else(|| std::ffi::OsStr::new("dataz.exe")));
     std::fs::copy(&executable, &target).map_err(|error| format!("copy executable failed: {error}"))?;
     Ok(target)
 }
@@ -1313,7 +1313,7 @@ fn open_log_folder() {
             let folder = log_path
                 .as_ref()
                 .and_then(|log| log.parent().map(|parent| parent.display().to_string()))
-                .unwrap_or_else(|| "%APPDATA%\\com.dbx.app".to_string());
+                .unwrap_or_else(|| "%APPDATA%\\com.dataz.app".to_string());
             format!("\"{folder}\"")
         }
     };
@@ -1339,7 +1339,7 @@ fn open_log_folder() {
 fn open_log_folder() {}
 
 /// Failure dialog for the WebView2-runtime cases (missing / damaged). The only
-/// user action is downloading DBX's Windows 10 offline package, which embeds the
+/// user action is downloading Dataz's Windows 10 offline package, which embeds the
 /// WebView2 installer; no Microsoft page, no extra report file, and no security
 /// product names.
 #[cfg(target_os = "windows")]
@@ -1380,7 +1380,7 @@ fn show_compatibility_failure_message(_attempted_history: &str) {
 #[cfg(not(target_os = "windows"))]
 fn show_compatibility_failure_message(_attempted_history: &str) {}
 
-/// Failure dialog for the legacy disabled-compatibility path (`DBX_DISABLE_*`).
+/// Failure dialog for the legacy disabled-compatibility path (`DATAZ_DISABLE_*`).
 #[cfg(target_os = "windows")]
 fn show_recovery_failure_message() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDYES, MB_DEFBUTTON1, MB_ICONWARNING, MB_YESNO};
@@ -1416,7 +1416,7 @@ pub(crate) fn handle_damaged_webview2_runtime(runtime_version: Option<&str>) {
     show_webview2_runtime_dialog(true);
 }
 
-/// The selected runtime is older than the minimum supported by the DBX UI.
+/// The selected runtime is older than the minimum supported by the Dataz UI.
 #[cfg(target_os = "windows")]
 pub(crate) fn handle_outdated_webview2_runtime(version: &str, minimum_major: u32) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDYES, MB_DEFBUTTON1, MB_ICONWARNING, MB_YESNO};
@@ -1460,7 +1460,7 @@ mod tests {
     fn startup_log_uses_windows_appdata() {
         assert_eq!(
             startup_log_dir_from_inputs("windows", None, Some(OsString::from(r"C:\Users\test\AppData\Roaming")),),
-            Some(PathBuf::from(r"C:\Users\test\AppData\Roaming").join("com.dbx.app"))
+            Some(PathBuf::from(r"C:\Users\test\AppData\Roaming").join("com.dataz.app"))
         );
     }
 
@@ -1482,7 +1482,7 @@ mod tests {
             compatibility_marker_path_from_appdata(Some(OsString::from(r"C:\Users\test\AppData\Roaming"))),
             Some(
                 PathBuf::from(r"C:\Users\test\AppData\Roaming")
-                    .join("com.dbx.app")
+                    .join("com.dataz.app")
                     .join("webview2-enterprise-compat.enabled")
             )
         );
@@ -1494,7 +1494,7 @@ mod tests {
             (
                 Some(
                     PathBuf::from(r"C:\Users\test\AppData\Local")
-                        .join("com.dbx.app")
+                        .join("com.dataz.app")
                         .join("webview2-enterprise-compat")
                 ),
                 "local_appdata",
@@ -1510,7 +1510,7 @@ mod tests {
             profile_path,
             Some(
                 PathBuf::from(r"C:\Users\test\AppData\Local")
-                    .join("com.dbx.app")
+                    .join("com.dataz.app")
                     .join("webview2-enterprise-compat")
                     .join("profile-1")
             )

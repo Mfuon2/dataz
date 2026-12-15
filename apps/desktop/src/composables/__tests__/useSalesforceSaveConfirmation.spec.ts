@@ -8,7 +8,7 @@ const saveRequest: DataGridSaveConfirmationRequest = {
   inserts: 1,
   deletes: 0,
   targetLabel: "Account",
-  statements: ['DBX SALESFORCE DML\n{"op":"update","object":"Account","id":"001xx000003DGbY","fields":{"Name":"Acme"}}'],
+  statements: ['DATAZ SALESFORCE DML\n{"op":"update","object":"Account","id":"001xx000003DGbY","fields":{"Name":"Acme"}}'],
 };
 
 function createConfirmation(): { scope: EffectScope; confirmation: ReturnType<typeof useSalesforceSaveConfirmation> } {

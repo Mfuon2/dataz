@@ -4,7 +4,7 @@ import type { AppSupportInfo } from "@/lib/backend/tauri";
 
 const BUILD = "0.6.66-beta.20261104.1";
 const labels = {
-  appVersion: "DBX Version",
+  appVersion: "Dataz Version",
   runtime: "Runtime",
   runtimeDesktop: "Desktop",
   runtimeWeb: "Web",
@@ -31,13 +31,13 @@ describe("support info for a promoted build", () => {
   it("shows the raw build version before promotion is recognised", async () => {
     const { support } = await loadModules();
     expect(support.buildAppSupportInfoRows(info, labels)[0].value).toBe(`v${BUILD}`);
-    expect(support.formatAppSupportInfoForClipboard(info, labels).split("\n")[0]).toBe(`DBX Version: v${BUILD}`);
+    expect(support.formatAppSupportInfoForClipboard(info, labels).split("\n")[0]).toBe(`Dataz Version: v${BUILD}`);
   });
 
   it("shows the stable version in the row and keeps the exact build in the copied report", async () => {
     const { promoted, support } = await loadModules();
     promoted.recordPromotedBuild({ current_version: BUILD, promoted_from: BUILD });
     expect(support.buildAppSupportInfoRows(info, labels)[0].value).toBe("v0.6.66");
-    expect(support.formatAppSupportInfoForClipboard(info, labels).split("\n")[0]).toBe(`DBX Version: v0.6.66 (${BUILD})`);
+    expect(support.formatAppSupportInfoForClipboard(info, labels).split("\n")[0]).toBe(`Dataz Version: v0.6.66 (${BUILD})`);
   });
 });

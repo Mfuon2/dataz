@@ -90,3 +90,20 @@ describe("DB2 query source identifiers", () => {
     });
   }
 });
+
+it("requires production review when a direct tab execution bypasses the editor", async () => {
+  setActivePinia(createPinia());
+  mocks.getConfig.mockReturnValue({ id: "db2-1", db_type: "db2", name: "DB2", is_production: true });
+  const { useQueryStore } = await import("@/stores/queryStore");
+  const { useProductionSafetyStore } = await import("@/stores/productionSafetyStore");
+  const store = useQueryStore();
+  const safety = useProductionSafetyStore();
+  const id = store.createTab("db2-1", "accounts", "Query", "query");
+  const sql = "ALTER TABLE accounts ADD COLUMN notes VARCHAR(200)";
+  mocks.executeMulti.mockClear();
+  const result = store.executeTabSql(id, sql);
+  await vi.waitFor(() => expect(safety.pending?.sql).toBe(sql));
+  safety.cancel();
+  expect(await result).toBe(false);
+  expect(mocks.executeMulti).not.toHaveBeenCalled();
+});

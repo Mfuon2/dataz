@@ -1,7 +1,7 @@
 /**
  * Wire shape of one host observation event.
  *
- * Mirrors `dbx_types::models::observability::HostObservationEvent` (camelCase).
+ * Mirrors `dataz_types::models::observability::HostObservationEvent` (camelCase).
  * Events are produced by the Rust taps (query execution, connection lifecycle,
  * AI agent loop, transfers, plugin lifecycle) and delivered to plugin UIs via
  * the `dbx-host-observation` Tauri event before each bridge filters them by
