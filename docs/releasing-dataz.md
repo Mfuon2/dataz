@@ -36,8 +36,28 @@ Linux compatibility depends on the processor, libc, WebKitGTK and distribution. 
 
 ## Configure Docker Hub and Homebrew
 
-1. Create the public Docker Hub repository `mfuon2/dataz`. Save a read/write Docker Hub access token in [Actions secrets](https://github.com/Mfuon2/dataz/settings/secrets/actions) as `DOCKERHUB_TOKEN`. The Docker Hub job mirrors the verified GHCR digest, including both architectures, to the version and channel tags. Missing credentials skip mirroring with a warning.
-2. Each stable release includes `dataz.rb` with SHA-256 hashes for both Mac DMGs. For automated tap updates, initialize the public repository `Mfuon2/homebrew-dataz`. Create a fine-grained token restricted to that repository with Contents read/write, save it as `HOMEBREW_TAP_TOKEN` and set repository variable `HOMEBREW_TAP_ENABLED` to `true`. After the first tap update run `brew install --cask mfuon2/dataz/dataz`.
+1. Create the public [Docker Hub repository](https://hub.docker.com/repository/create) named `dataz` under `mfuon2`. GitHub and Docker Hub have separate visibility settings.
+2. Create a [Docker Hub personal access token](https://app.docker.com/settings/personal-access-tokens) with Read & Write access. From the Dataz checkout, run `python3 scripts/setup-dockerhub.py` in Terminal. Paste the token at the hidden prompt. Run the same command to rotate it.
+3. The helper checks the GitHub account and tag restrictions, sets the repository variable `DOCKERHUB_USERNAME` to `mfuon2` and writes `DOCKERHUB_TOKEN` to the `dataz-dockerhub` environment. Only release tags matching `v*` can use this environment. The Docker Hub job mirrors the verified GHCR digest for both architectures. Without a token, the job warns and skips mirroring.
+4. Each stable release includes `dataz.rb` with SHA-256 hashes for both Mac DMGs. For automated tap updates, initialize the public repository `Mfuon2/homebrew-dataz`. Create a fine-grained token restricted to that repository with Contents read/write, save it as `HOMEBREW_TAP_TOKEN` and set repository variable `HOMEBREW_TAP_ENABLED` to `true`.
+
+### Install Dataz with Homebrew
+
+After the first tap update, add the tap and trust just the Dataz cask once on each Mac.
+
+```sh
+brew tap mfuon2/dataz
+brew trust --cask mfuon2/dataz/dataz
+```
+
+Then use the short name for installation and upgrades.
+
+```sh
+brew install --cask dataz
+brew upgrade --cask dataz
+```
+
+See [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) for how Homebrew resolves third-party names.
 
 ## Run Dataz Web from GitHub Packages
 

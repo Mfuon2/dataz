@@ -616,6 +616,7 @@ jobs:
 
   docker-hub:
     needs: web-package
+    environment: dataz-dockerhub
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -628,17 +629,19 @@ jobs:
       - name: Authenticate to Docker Hub and GHCR
         id: login
         env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
           TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ -z "$TOKEN" ]]; then
-            echo "::warning::Set DOCKERHUB_TOKEN to enable Docker Hub publication."
+            echo "::warning::Run scripts/setup-dockerhub.py to enable Docker Hub publication."
             exit 0
           fi
+          [[ "$DOCKERHUB_USERNAME" == mfuon2 ]] || { echo "Unexpected Docker Hub account" >&2; exit 1; }
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends skopeo
-          printf '%s' "$TOKEN" | skopeo login docker.io -u mfuon2 --password-stdin
+          printf '%s' "$TOKEN" | skopeo login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin
           printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Mirror the verified multi-platform image

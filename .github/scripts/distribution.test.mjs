@@ -49,3 +49,12 @@ test("release channels isolate production destinations", () => {
   assert.ok(workflow.includes('channels=(stable latest)'));
   assert.ok(workflow.includes("skopeo copy --all --preserve-digests"));
 });
+
+test("Docker Hub credentials stay in the dedicated release environment", () => {
+  const workflow = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8");
+  const hub = workflow.split("\n  docker-hub:\n")[1].split("\n  homebrew:")[0];
+  assert.match(hub, /environment: dataz-dockerhub/);
+  assert.match(hub, /vars\.DOCKERHUB_USERNAME/);
+  assert.match(hub, /secrets\.DOCKERHUB_TOKEN/);
+  assert.ok(hub.includes('skopeo login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin'));
+});
