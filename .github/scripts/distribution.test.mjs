@@ -41,10 +41,10 @@ test("stable cask pins both disk images and rejects missing assets and beta tags
 
 test("release channels isolate production destinations", () => {
   const workflow = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8");
-  for (const job of ["store-submit", "homebrew"]) {
-    const block = workflow.split(`\n  ${job}:\n`)[1].split("runs-on:")[0];
-    assert.ok(block.includes("!contains(github.ref_name, '-beta.')"));
-  }
+  const store = workflow.split("\n  store-submit:\n")[1].split("runs-on:")[0];
+  assert.ok(store.includes("!contains(github.ref_name, '-beta.')"));
+  assert.match(workflow, /Generate Homebrew cask from signed disk images\n +if: "!contains\(github.ref_name, '-beta.'\)"/);
+  assert.ok(!workflow.includes("HOMEBREW_TAP_TOKEN"));
   assert.ok(workflow.includes('channels=(beta)'));
   assert.ok(workflow.includes('channels=(stable latest)'));
   assert.ok(workflow.includes("skopeo copy --all --preserve-digests"));
@@ -52,7 +52,7 @@ test("release channels isolate production destinations", () => {
 
 test("Docker Hub credentials stay in the dedicated release environment", () => {
   const workflow = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8");
-  const hub = workflow.split("\n  docker-hub:\n")[1].split("\n  homebrew:")[0];
+  const hub = workflow.split("\n  docker-hub:\n")[1];
   assert.match(hub, /environment: dataz-dockerhub/);
   assert.match(hub, /vars\.DOCKERHUB_USERNAME/);
   assert.match(hub, /secrets\.DOCKERHUB_TOKEN/);

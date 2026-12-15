@@ -663,28 +663,3 @@ jobs:
           for channel in "${channels[@]}"; do
             skopeo copy --all --preserve-digests "$source" "docker://$HUB:$channel"
           done
-
-  homebrew:
-    needs: publish
-    if: github.repository == 'Mfuon2/dataz' && !contains(github.ref_name, '-beta.') && vars.HOMEBREW_TAP_ENABLED == 'true'
-    runs-on: ubuntu-latest
-    concurrency: dataz-homebrew
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: Mfuon2/homebrew-dataz
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-      - name: Update the stable Dataz cask
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/stable" --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
-          mkdir -p Casks
-          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p dataz.rb -D Casks --clobber
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/dataz.rb
-          git diff --cached --quiet && exit 0
-          git commit -m "Update Dataz to $RELEASE_TAG"
-          git push origin HEAD

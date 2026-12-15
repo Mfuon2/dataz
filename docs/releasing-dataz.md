@@ -39,20 +39,20 @@ Linux compatibility depends on the processor, libc, WebKitGTK and distribution. 
 1. Create the public [Docker Hub repository](https://hub.docker.com/repository/create) named `dataz` under `mfuon2`. GitHub and Docker Hub have separate visibility settings.
 2. Create a [Docker Hub personal access token](https://app.docker.com/settings/personal-access-tokens) with Read & Write access. From the Dataz checkout, run `python3 scripts/setup-dockerhub.py` in Terminal. Paste the token at the hidden prompt. Run the same command to rotate it.
 3. The helper checks the GitHub account and tag restrictions, sets the repository variable `DOCKERHUB_USERNAME` to `mfuon2` and writes `DOCKERHUB_TOKEN` to the `dataz-dockerhub` environment. Only release tags matching `v*` can use this environment. The Docker Hub job mirrors the verified GHCR digest for both architectures. Without a token, the job warns and skips mirroring.
-4. Each stable release includes `dataz.rb` with SHA-256 hashes for both Mac DMGs. For automated tap updates, initialize the public repository `Mfuon2/homebrew-dataz`. Create a fine-grained token restricted to that repository with Contents read/write, save it as `HOMEBREW_TAP_TOKEN` and set repository variable `HOMEBREW_TAP_ENABLED` to `true`.
+4. The [Homebrew tap](https://github.com/Mfuon2/homebrew-tap) checks public Dataz releases twice an hour. Its own workflow verifies both Mac disk images and updates the stable and beta casks separately. No cross-repository token is needed.
 
 ### Install Dataz with Homebrew
 
-After the first tap update, add the tap and trust just the Dataz cask once on each Mac.
+Register the tap once per Mac. Use the explicit URL to associate the local name `mf/tap` with the Dataz owner's repository.
 
 ```sh
-brew tap mfuon2/dataz
-brew trust --cask mfuon2/dataz/dataz
+brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
 ```
 
-Then use the short name for installation and upgrades.
+For beta releases use `brew install --cask mf/tap/dataz@beta`. After the first stable release, install with `brew install --cask mf/tap/dataz`. To use the short name, trust the stable cask once.
 
 ```sh
+brew trust --cask mf/tap/dataz
 brew install --cask dataz
 brew upgrade --cask dataz
 ```
