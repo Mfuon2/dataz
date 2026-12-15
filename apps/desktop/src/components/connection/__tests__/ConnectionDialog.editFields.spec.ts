@@ -128,7 +128,7 @@ async function settle() {
   for (let i = 0; i < 8; i++) await nextTick();
 }
 
-async function mountDialog(config: ConnectionConfig) {
+async function mountDialog(config?: ConnectionConfig) {
   const props = reactive({ open: true, editConfig: config });
   store.getConfig.mockReturnValue(config);
   const container = document.createElement("div");
@@ -237,6 +237,51 @@ describe("ConnectionDialog whitespace trimming", () => {
     await saveDialog();
 
     expect(store.updateConnection).toHaveBeenCalledWith(expect.objectContaining({ host: "/tmp/ spaced name.db " }));
+  });
+});
+
+describe("ConnectionDialog URL paste", () => {
+  it("fills the selected connection fields from JDBC and scheme-free URLs", async () => {
+    await mountDialog();
+    const mysqlOption = [...document.querySelectorAll<HTMLButtonElement>(".connection-db-picker-option")].find((button) => button.textContent?.trim() === "MySQL");
+    expect(mysqlOption).toBeDefined();
+    mysqlOption!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await settle();
+
+    const urlInput = document.querySelector<HTMLInputElement>('input[aria-label="URL (optional)"]');
+    expect(urlInput).toBeTruthy();
+    const pasteUrl = async (url: string) => {
+      const event = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "clipboardData", { value: { getData: () => url } });
+      urlInput!.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      await settle();
+    };
+
+    await pasteUrl("jdbc:mariadb://db.example.test:3307/wallet?enabledTLSProtocols=TLSv1.2");
+    expect(urlInput!.value).toMatch(/^jdbc:mariadb:/);
+    expect(inputByValue("db.example.test")).toBeTruthy();
+    expect(inputByValue("3307")).toBeTruthy();
+    expect([...document.querySelectorAll<HTMLInputElement>("input")].filter((input) => input.value === "wallet")).toHaveLength(2);
+    expect(document.body.textContent).toContain("MariaDB");
+    expect(backend.testConnectionWithInfo).not.toHaveBeenCalled();
+
+    await pasteUrl("replica.example.test:3308/ledger?enabledTLSProtocols=TLSv1.2");
+    expect(inputByValue("replica.example.test")).toBeTruthy();
+    expect([...document.querySelectorAll<HTMLInputElement>("input")].filter((input) => input.value === "ledger")).toHaveLength(2);
+    const testButton = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Test");
+    testButton?.click();
+    await settle();
+    expect(backend.testConnectionWithInfo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "ledger",
+        driver_profile: "mariadb",
+        host: "replica.example.test",
+        port: 3308,
+        database: "ledger",
+        url_params: "enabledTLSProtocols=TLSv1.2",
+      }),
+    );
   });
 });
 

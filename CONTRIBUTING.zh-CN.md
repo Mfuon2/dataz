@@ -1,15 +1,15 @@
-# 参与 DBX 贡献
+# 参与 dataz 贡献
 
-感谢你愿意花时间了解 DBX。不管是改一个错别字、补文档，还是修某个数据库相关的问题，都很有价值。
+感谢你愿意花时间了解 dataz。不管是改一个错别字、补文档，还是修某个数据库相关的问题，都很有价值。
 
 ## 从哪里开始
 
-1. 浏览 [Issues](https://github.com/t8y2/dbx/issues)，选择尚未分配、评论中也没有人正在处理的问题。不要只依赖标签，先阅读完整正文、评论和截图。
+1. 浏览 [Issues](https://github.com/Mfuon2/dataz/issues)，选择尚未分配、评论中也没有人正在处理的问题。不要只依赖标签，先阅读完整正文、评论和截图。
 2. 在 Issue 下留言说明你想做什么，避免重复劳动；使用 `/claim` 认领，后续无法继续时使用 `/unclaim` 取消认领，也兼容 `/unclaimed`。
 3. Fork 仓库，新建分支开发，然后向 `main` 提 PR。
 4. 关联 PR 合并后，如果 Issue 仍然处于打开状态，可以评论 `/close`。该命令只允许当前 assignee、且必须由关联 PR 作者本人使用。
 
-如果暂时不确定做什么，优先选择复现清晰、改动范围小，或者你能使用真实数据库验证的问题。完整流程见[官网贡献教程](https://dbxio.com/cn/docs/contributing)。
+如果暂时不确定做什么，优先选择复现清晰、改动范围小，或者你能使用真实数据库验证的问题。完整流程见[官网贡献教程](docs/content/docs/contributing.cn.mdx)。
 
 ## 开发环境
 
@@ -25,8 +25,8 @@ Linux 桌面端还需要 WebKit/GTK 相关依赖，具体命令见 [README.zh-CN
 ### 本地运行
 
 ```bash
-git clone https://github.com/t8y2/dbx.git
-cd dbx
+git clone https://github.com/Mfuon2/dataz.git
+cd dataz
 make
 ```
 
@@ -44,17 +44,17 @@ make cargo-check-fast  # 快速 Rust 检查
 
 ### macOS 开发签名
 
-请使用 `make dev`、`make dev-fast` 或 `pnpm dev:tauri`。这些入口会在每次重新编译后、启动前，用固定的本地开发身份签名。首次启动仍可能需要对 DBX 原有钥匙串条目选择一次“始终允许”，之后重编译保持相同代码身份。直接执行 `pnpm tauri dev` 会绕过此流程。
+请使用 `make dev`、`make dev-fast` 或 `pnpm dev:tauri`。这些入口会在每次重新编译后、启动前，用固定的本地开发身份签名。首次启动仍可能需要对 dataz 原有钥匙串条目选择一次“始终允许”，之后重编译保持相同代码身份。直接执行 `pnpm tauri dev` 会绕过此流程。
 
-首次运行会在 `~/Library/Application Support/DBX/development-signing/` 创建独立签名钥匙串和自签开发证书，仅将该钥匙串加入当前用户的搜索列表，不更改默认钥匙串或系统信任设置。目录权限为 `0700`，文件权限为 `0600`；其中保存的随机密码只用于解锁这个开发签名钥匙串。不使用发布私钥，也不导出或更换已有连接的加密密钥。请保留这套本地身份，不要提交或分享；配置不完整、损坏或证书过期时会明确报错，不会自动换证书或降级为临时签名。
+首次运行会在 `~/Library/Application Support/dataz/development-signing/` 创建独立签名钥匙串和自签开发证书，仅将该钥匙串加入当前用户的搜索列表，不更改默认钥匙串或系统信任设置。目录权限为 `0700`，文件权限为 `0600`；其中保存的随机密码只用于解锁这个开发签名钥匙串。不使用发布私钥，也不导出或更换已有连接的加密密钥。请保留这套本地身份，不要提交或分享；配置不完整、损坏或证书过期时会明确报错，不会自动换证书或降级为临时签名。
 
-签名 runner 仅接受 `debug/dbx`，保留 Cargo feature 和应用参数，不影响 Linux、Windows 或正式打包。使用这些 macOS 开发入口时，需要取消自定义的 `CARGO_TARGET_*_RUNNER` 环境变量。
+签名 runner 仅接受 `debug/dataz`，保留 Cargo feature 和应用参数，不影响 Linux、Windows 或正式打包。使用这些 macOS 开发入口时，需要取消自定义的 `CARGO_TARGET_*_RUNNER` 环境变量。
 
-Core、桌面端和 Web 的 Storage 测试夹具使用 `dbx_core::persistence::test_storage`（仅由开发依赖启用 `test-support` feature），在迁移预检查前选择测试目录自己的密钥，不访问用户钥匙串，也不继承 `DBX_SECRET_KEY` / `DBX_SECRET_KEY_FILE`。测试数据库复制时，应将夹具目录及其密钥一起保留。
+Core、桌面端和 Web 的 Storage 测试夹具使用 `dataz_core::persistence::test_storage`（仅由开发依赖启用 `test-support` feature），在迁移预检查前选择测试目录自己的密钥，不访问用户钥匙串，也不继承 `DATAZ_SECRET_KEY` / `DATAZ_SECRET_KEY_FILE`。测试数据库复制时，应将夹具目录及其密钥一起保留。
 
 ```bash
 node --test scripts/dev-tauri.test.mjs
-DBX_TEST_MACOS_KEYCHAIN=1 node --test scripts/dev-tauri.test.mjs
+DATAZ_TEST_MACOS_KEYCHAIN=1 node --test scripts/dev-tauri.test.mjs
 ```
 
 第二条为 macOS 集成验证：创建并清理临时签名钥匙串，禁止系统交互，证明临时签名重编译会被拒绝，而采用同一稳定身份的两个不同构建仍能读取同一测试条目。
@@ -70,7 +70,7 @@ cd agents
 
 修改已有 Agent 时不要手动修改 `agents/versions.json`，发布工作流会自动 bump 发生变化的模块。只有新增驱动时才需要登记初始版本；新增 Java/JDBC 驱动还要同步 `agents/settings.gradle` 和支持列表，原生驱动按 Agent authoring/release checklist 登记构建产物。
 
-本地验证 Java Agent 时，需要构建目标 `shadowJar`，备份并覆盖 `~/.dbx/agents/drivers/<db_type>/agent.jar`，然后重启 DBX 或重新连接数据库。完整命令见[官网贡献教程](https://dbxio.com/cn/docs/contributing)。
+本地验证 Java Agent 时，需要构建目标 `shadowJar`，备份并覆盖 `~/.dbx/agents/drivers/<db_type>/agent.jar`，然后重启 dataz 或重新连接数据库。完整命令见[官网贡献教程](docs/content/docs/contributing.cn.mdx)。
 
 ## 项目结构
 
@@ -78,10 +78,10 @@ cd agents
 | ----------------------- | --------------------------------- |
 | `apps/desktop/src/`     | Vue 前端                          |
 | `src-tauri/`            | Tauri 桌面端壳层与命令层          |
-| `crates/dbx-core/`      | 共享 Rust 数据库逻辑              |
-| `crates/dbx-web/`       | Docker / Web HTTP 后端            |
+| `crates/dataz-core/`      | 共享 Rust 数据库逻辑              |
+| `crates/dataz-web/`       | Docker / Web HTTP 后端            |
 | `packages/cli/`         | `@dbx-app/cli`                    |
-| `packages/mcp-server/`  | `@dbx-app/mcp-server`             |
+| `packages/mcp-server/`  | `@dataz-app/mcp-server`             |
 | `packages/mongo-shell/` | 桌面端内部 MongoDB 编辑器解析工具 |
 | `docs/`                 | 官方文档站                        |
 | `examples/`             | 配置与自动化示例                  |
@@ -151,7 +151,7 @@ make docs
 ## 提 PR
 
 1. 把分支推到你自己的 Fork。
-2. 向 `https://github.com/t8y2/dbx` 的 `main` 提 PR。
+2. 向 `https://github.com/Mfuon2/dataz` 的 `main` 提 PR。
 3. 在 PR 描述里关联相关 Issue。
 4. 写清楚改了什么、怎么验证的；如果涉及 UI，附上截图。
 
@@ -167,10 +167,5 @@ make docs
 
 ## 社区
 
-- [Discord](https://discord.gg/W7NyVDRt6a)
-- [GitHub Issues](https://github.com/t8y2/dbx/issues)
-- [官方文档](https://dbxio.com/cn/docs/what-is-dbx)
-
-合并后的贡献者会出现在 [DBX 贡献墙](https://dbxio.com/cn/community)。
-
-贡献墙按发起并合入 `t8y2/dbx` 的 PR 的 GitHub 账号认定；仅有提交记录不满足展示条件。请用希望署名的账号创建 PR。
+- [GitHub Issues](https://github.com/Mfuon2/dataz/issues)
+- [官方文档](docs/content/docs/what-is-dataz.cn.mdx)

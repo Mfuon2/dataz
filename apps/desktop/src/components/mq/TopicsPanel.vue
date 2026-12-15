@@ -417,7 +417,7 @@ async function loadClusterInfo() {
   try {
     clusterInfo.value = await mqGetClusterInfo(props.connectionId);
   } catch (e: unknown) {
-    console.warn("[DBX] Failed to load RocketMQ cluster info:", e);
+    console.warn("[Dataz] Failed to load RocketMQ cluster info:", e);
   }
 }
 
@@ -1032,7 +1032,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 4px;
   padding: 8px 16px 0;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   background: var(--color-background-secondary);
 }
 
@@ -1065,7 +1065,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .topic-type-filters {
@@ -1074,7 +1074,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px 14px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--topics-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--topics-border-light);
   background: color-mix(in srgb, var(--topics-header-bg) 72%, transparent);
 }
 
@@ -1114,7 +1114,7 @@ onBeforeUnmount(() => {
   width: min(320px, 32vw);
   min-width: 180px;
   padding: 6px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   color: var(--color-text);
@@ -1193,7 +1193,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   scrollbar-gutter: stable;
   background: var(--topics-header-bg);
-  border-bottom: 1px solid var(--topics-border);
+  border-bottom: var(--hairline, 1px) solid var(--topics-border);
   box-shadow:
     0 1px 0 var(--topics-border),
     0 2px 6px rgba(0, 0, 0, 0.04);
@@ -1268,7 +1268,7 @@ onBeforeUnmount(() => {
 .topics-row {
   width: 100%;
   cursor: pointer;
-  border-bottom: 1px solid var(--topics-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--topics-border-light);
   background: var(--topics-surface);
   box-sizing: border-box;
 }
@@ -1298,7 +1298,7 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   flex: none;
-  border-radius: 4px;
+  border-radius: var(--dbx-radius-sm);
   color: var(--color-text-muted);
   cursor: pointer;
 }
@@ -1381,7 +1381,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   line-height: 1.5;
   background: var(--color-background-secondary);
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   color: var(--color-text-secondary);
   white-space: nowrap;
   cursor: help;
@@ -1424,7 +1424,7 @@ onBeforeUnmount(() => {
 .form-group select {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 14px;
   box-sizing: border-box;
@@ -1464,7 +1464,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -1493,7 +1493,7 @@ button:disabled {
 .form-group input[type="number"] {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 14px;
   box-sizing: border-box;
@@ -1529,7 +1529,7 @@ button:disabled {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 
 .send-dialog {

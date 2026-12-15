@@ -4171,7 +4171,7 @@ useUpdateBlocker(() => (hasUnsavedRedisDraft.value || editingTtl.value || saving
         </Tabs>
       </div>
 
-      <!-- Unknown：服务端返回了 DBX 暂不支持的类型（如 kvrocks 的 timeseries / TDIS-TYPE），
+      <!-- Unknown：服务端返回了 Dataz 暂不支持的类型（如 kvrocks 的 timeseries / TDIS-TYPE），
            明确提示类型名，避免只显示空值让人以为键里没有内容（issue #10406）。 -->
       <div v-else class="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center">
         <div class="text-sm">{{ t("redis.unsupportedValueType", { type: unsupportedRedisType || "?" }) }}</div>

@@ -15,8 +15,8 @@ if (target !== detectedTarget) throw new Error(`DBX_PLUGIN_TARGET ${target} does
 const executableName = process.platform === "win32" ? "dbx-example-hello.exe" : "dbx-example-hello";
 const backendTarget = path.join(buildRoot, "backend-target");
 const packagerTarget = path.join(buildRoot, "packager-target");
-const output = path.join(dist, `dbx.example.hello-1.0.0-${target}.dbxp`);
-const artifactMetadata = output.replace(/\.dbxp$/, ".artifact.json");
+const output = path.join(dist, `dbx.example.hello-1.0.0-${target}.datazp`);
+const artifactMetadata = output.replace(/\.datazp$/, ".artifact.json");
 
 if (process.env.DBX_PLUGIN_SIGNING_KEY || process.env.DBX_PLUGIN_SIGNING_KEY_ID) {
   throw new Error("package.mjs only builds unsigned review candidates; use repository-sign.mjs after review");

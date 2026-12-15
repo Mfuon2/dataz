@@ -14,23 +14,23 @@ import {
 } from "@/lib/connection/sqlServerAuthentication";
 
 describe("SQL Server authentication parameters", () => {
-  it.each([undefined, "", "applicationName=DBX", "integratedSecurity=true", "sqlserverAuth=sql"])("keeps existing SQL authentication for %s", (params) => {
+  it.each([undefined, "", "applicationName=Dataz", "integratedSecurity=true", "sqlserverAuth=sql"])("keeps existing SQL authentication for %s", (params) => {
     expect(sqlServerAuthentication(params)).toBe("sql");
   });
 
-  it.each(["sqlserverAuth=windows", "?applicationName=DBX&SQLSERVERAUTH= Windows ", "applicationName={DBX; Client};sqlserverAuth={windows}", "sqlserverAuth=windows&sqlserverAuth=WINDOWS"])("reads Windows authentication from %s", (params) => {
+  it.each(["sqlserverAuth=windows", "?applicationName=Dataz&SQLSERVERAUTH= Windows ", "applicationName={Dataz; Client};sqlserverAuth={windows}", "sqlserverAuth=windows&sqlserverAuth=WINDOWS"])("reads Windows authentication from %s", (params) => {
     expect(sqlServerAuthentication(params)).toBe("windows");
   });
 
-  it.each(["sqlserverAuth=", "sqlserverAuth", "sqlserverAuth=other", "sqlserverAuth=sql;sqlserverAuth=windows", "applicationName={DBX;sqlserverAuth=windows"])("rejects invalid or conflicting settings: %s", (params) => {
+  it.each(["sqlserverAuth=", "sqlserverAuth", "sqlserverAuth=other", "sqlserverAuth=sql;sqlserverAuth=windows", "applicationName={Dataz;sqlserverAuth=windows"])("rejects invalid or conflicting settings: %s", (params) => {
     expect(sqlServerAuthentication(params)).toBe("invalid");
   });
 
   it("does not mistake text inside braced values for authentication settings", () => {
-    expect(sqlServerAuthentication("applicationName={DBX}};sqlserverAuth=windows}")).toBe("sql");
+    expect(sqlServerAuthentication("applicationName={Dataz}};sqlserverAuth=windows}")).toBe("sql");
   });
 
-  it.each(["?applicationName=DBX%20Client&encrypt=true", "applicationName={DBX; Client};password=50%;encrypt=false", "applicationName={DBX}}; Client};custom={a&b};encrypt=false", "integratedSecurity=true;authenticationScheme=JavaKerberos"])(
+  it.each(["?applicationName=Dataz%20Client&encrypt=true", "applicationName={Dataz; Client};password=50%;encrypt=false", "applicationName={Dataz}}; Client};custom={a&b};encrypt=false", "integratedSecurity=true;authenticationScheme=JavaKerberos"])(
     "preserves unrelated parameters when changing authentication and back: %s",
     (params) => {
       const windows = setSqlServerAuthentication(params, "windows");
@@ -40,7 +40,7 @@ describe("SQL Server authentication parameters", () => {
   );
 
   it("replaces duplicate or invalid values with one unambiguous mode", () => {
-    expect(setSqlServerAuthentication("sqlserverAuth=sql;applicationName=DBX;SQLSERVERAUTH=unknown", "windows")).toBe("applicationName=DBX;sqlserverAuth=windows");
+    expect(setSqlServerAuthentication("sqlserverAuth=sql;applicationName=Dataz;SQLSERVERAUTH=unknown", "windows")).toBe("applicationName=Dataz;sqlserverAuth=windows");
     expect(setSqlServerAuthentication("sqlserverAuth=windows", "sql")).toBe("");
   });
 
@@ -83,9 +83,9 @@ describe("SQL Server authentication parameters", () => {
     expect(sqlServerTrustServerCertificate("sqlserverAuth=windows;trustServerCertificate=true")).toBe("trust");
     expect(sqlServerTrustServerCertificate("sqlserverAuth=windows;trustServerCertificate=maybe")).toBe("invalid");
 
-    const trusted = setSqlServerTrustServerCertificate("applicationName={DBX; Client};sqlserverAuth=windows", true);
-    expect(trusted).toBe("applicationName={DBX; Client};sqlserverAuth=windows;trustServerCertificate=true");
-    expect(setSqlServerTrustServerCertificate(trusted, false)).toBe("applicationName={DBX; Client};sqlserverAuth=windows");
+    const trusted = setSqlServerTrustServerCertificate("applicationName={Dataz; Client};sqlserverAuth=windows", true);
+    expect(trusted).toBe("applicationName={Dataz; Client};sqlserverAuth=windows;trustServerCertificate=true");
+    expect(setSqlServerTrustServerCertificate(trusted, false)).toBe("applicationName={Dataz; Client};sqlserverAuth=windows");
 
     const withCa = setSqlServerCaCertPath("sqlserverAuth=windows", "C:\\certs\\ca;1.pem");
     expect(withCa).toBe("sqlserverAuth=windows&sslrootcert={C:\\certs\\ca;1.pem}");

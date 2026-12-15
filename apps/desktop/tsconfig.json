@@ -19,6 +19,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
+      "@dataz-app/mongo-shell": ["../../packages/mongo-shell/src/index.ts"],
       "@/*": ["./src/*"],
       "sql-formatter/dist/*": ["../../node_modules/sql-formatter/dist/*"]
     }

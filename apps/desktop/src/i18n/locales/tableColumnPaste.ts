@@ -1,7 +1,7 @@
 export const tableColumnPasteEn = {
   typeAndAttributes: "Type / Attributes",
   helpTitle: "Where to get field definitions",
-  helpSourceDdl: "In DBX, open the source table’s DDL and copy the required column lines.",
+  helpSourceDdl: "In dataz, open the source table’s DDL and copy the required column lines.",
   helpSourceQuery: "Run SHOW CREATE TABLE table_name and copy the column definitions from the result.",
   helpSourceCopy: "To reuse fields from an existing table, use “Copy columns” directly.",
   helpFormats: "Paste comma-separated column definitions without the CREATE TABLE wrapper, table options, indexes or constraints. Alternatively, copy semicolon-separated ALTER TABLE … ADD COLUMN statements from a SQL script or tool; each statement must add one column.",
@@ -24,7 +24,7 @@ export const tableColumnPasteEn = {
 export const tableColumnPasteZhCN = {
   typeAndAttributes: "类型 / 属性",
   helpTitle: "字段定义从哪里获取？",
-  helpSourceDdl: "在 DBX 中打开来源表的 DDL，复制需要的字段行。",
+  helpSourceDdl: "在 dataz 中打开来源表的 DDL，复制需要的字段行。",
   helpSourceQuery: "执行 SHOW CREATE TABLE 表名，从结果中复制字段定义。",
   helpSourceCopy: "若要复用已有表的字段，也可直接使用“复制其他表字段”。",
   helpFormats: "支持逗号分隔的字段定义：不要包含 CREATE TABLE 外壳、表选项、索引或约束。也支持从 SQL 脚本或工具中复制分号分隔的 ALTER TABLE … ADD COLUMN 语句，每条语句添加一个字段。",
@@ -46,7 +46,7 @@ export const tableColumnPasteZhCN = {
 export const tableColumnPasteZhTW = {
   typeAndAttributes: "類型 / 屬性",
   helpTitle: "欄位定義從哪裡取得？",
-  helpSourceDdl: "在 DBX 開啟來源資料表的 DDL，複製需要的欄位行。",
+  helpSourceDdl: "在 dataz 開啟來源資料表的 DDL，複製需要的欄位行。",
   helpSourceQuery: "執行 SHOW CREATE TABLE 表名，從結果中複製欄位定義。",
   helpSourceCopy: "要重用既有資料表的欄位，也可直接使用「複製其他資料表欄位」。",
   helpFormats: "支援逗號分隔的欄位定義：不要包含 CREATE TABLE 外層、資料表選項、索引或約束。也支援從 SQL 指令碼或工具複製分號分隔的 ALTER TABLE … ADD COLUMN 陳述式，每條新增一個欄位。",
@@ -68,7 +68,7 @@ export const tableColumnPasteZhTW = {
 export const tableColumnPasteJa = {
   typeAndAttributes: "型 / 属性",
   helpTitle: "列定義の取得方法",
-  helpSourceDdl: "DBX で元テーブルの DDL を開き、必要な列の行をコピーします。",
+  helpSourceDdl: "dataz で元テーブルの DDL を開き、必要な列の行をコピーします。",
   helpSourceQuery: "SHOW CREATE TABLE table_name を実行し、結果から列定義をコピーします（table_name は実際のテーブル名に置き換えてください）。",
   helpSourceCopy: "既存テーブルの列は「列のコピー」から直接再利用できます。",
   helpFormats: "カンマ区切りの列定義を貼り付けます。CREATE TABLE の外枠、テーブルオプション、インデックス、制約は含めないでください。SQL スクリプトやツールから、セミコロン区切りの ALTER TABLE … ADD COLUMN 文もコピーできます。1 文につき 1 列です。",
@@ -91,7 +91,7 @@ export const tableColumnPasteJa = {
 export const tableColumnPasteKo = {
   typeAndAttributes: "유형 / 속성",
   helpTitle: "열 정의 가져오는 방법",
-  helpSourceDdl: "DBX에서 원본 테이블의 DDL을 열고 필요한 열의 줄을 복사하세요.",
+  helpSourceDdl: "dataz에서 원본 테이블의 DDL을 열고 필요한 열의 줄을 복사하세요.",
   helpSourceQuery: "SHOW CREATE TABLE 테이블명 결과에서 열 정의를 복사하세요.",
   helpSourceCopy: "기존 테이블의 열은 열 복사 기능으로 직접 재사용할 수 있습니다.",
   helpFormats: "쉼표로 구분된 열 정의를 붙여넣으세요. CREATE TABLE 외부 구문, 테이블 옵션, 인덱스, 제약 조건은 제외하세요. SQL 스크립트나 도구에서 세미콜론으로 구분된 ALTER TABLE … ADD COLUMN 문을 복사할 수도 있습니다. 문 하나당 열 하나를 추가해야 합니다.",
@@ -114,7 +114,7 @@ export const tableColumnPasteKo = {
 export const tableColumnPasteEs = {
   typeAndAttributes: "Tipo / Atributos",
   helpTitle: "Dónde obtener definiciones de columnas",
-  helpSourceDdl: "Abra el DDL de la tabla de origen en DBX y copie las líneas de columnas necesarias.",
+  helpSourceDdl: "Abra el DDL de la tabla de origen en dataz y copie las líneas de columnas necesarias.",
   helpSourceQuery: "Ejecute SHOW CREATE TABLE nombre_tabla y copie las definiciones del resultado.",
   helpSourceCopy: "Para reutilizar columnas existentes, use directamente la función de copiar columnas.",
   helpFormats: "Pegue definiciones separadas por comas, sin CREATE TABLE, opciones de tabla, índices ni restricciones. También puede copiar de un script o herramienta sentencias ALTER TABLE … ADD COLUMN separadas por punto y coma, con una columna por sentencia.",
@@ -137,7 +137,7 @@ export const tableColumnPasteEs = {
 export const tableColumnPastePtBR = {
   typeAndAttributes: "Tipo / Atributos",
   helpTitle: "Onde obter definições de colunas",
-  helpSourceDdl: "Abra o DDL da tabela de origem no DBX e copie as linhas das colunas necessárias.",
+  helpSourceDdl: "Abra o DDL da tabela de origem no dataz e copie as linhas das colunas necessárias.",
   helpSourceQuery: "Execute SHOW CREATE TABLE nome_tabela e copie as definições do resultado.",
   helpSourceCopy: "Para reutilizar colunas existentes, use diretamente a função de copiar colunas.",
   helpFormats: "Cole definições separadas por vírgulas, sem CREATE TABLE, opções de tabela, índices ou restrições. Também é possível copiar de um script ou ferramenta instruções ALTER TABLE … ADD COLUMN separadas por ponto e vírgula, com uma coluna por instrução.",
@@ -160,7 +160,7 @@ export const tableColumnPastePtBR = {
 export const tableColumnPasteIt = {
   typeAndAttributes: "Tipo / Attributi",
   helpTitle: "Dove trovare le definizioni delle colonne",
-  helpSourceDdl: "Apri il DDL della tabella di origine in DBX e copia le righe delle colonne necessarie.",
+  helpSourceDdl: "Apri il DDL della tabella di origine in dataz e copia le righe delle colonne necessarie.",
   helpSourceQuery: "Esegui SHOW CREATE TABLE nome_tabella e copia le definizioni dal risultato.",
   helpSourceCopy: "Per riutilizzare colonne esistenti, usa direttamente la funzione di copia delle colonne.",
   helpFormats: "Incolla definizioni separate da virgole, senza CREATE TABLE, opzioni della tabella, indici o vincoli. Puoi anche copiare da uno script o strumento istruzioni ALTER TABLE … ADD COLUMN separate da punti e virgola, una colonna per istruzione.",
@@ -183,7 +183,7 @@ export const tableColumnPasteIt = {
 export const tableColumnPasteRu = {
   typeAndAttributes: "Тип / Атрибуты",
   helpTitle: "Где взять определения столбцов",
-  helpSourceDdl: "Откройте DDL исходной таблицы в DBX и скопируйте нужные строки столбцов.",
+  helpSourceDdl: "Откройте DDL исходной таблицы в dataz и скопируйте нужные строки столбцов.",
   helpSourceQuery: "Выполните SHOW CREATE TABLE имя_таблицы и скопируйте определения из результата.",
   helpSourceCopy: "Для повторного использования существующих столбцов используйте функцию копирования столбцов.",
   helpFormats: "Вставьте определения через запятую без обёртки CREATE TABLE, параметров таблицы, индексов и ограничений. Также можно скопировать из скрипта или инструмента команды ALTER TABLE … ADD COLUMN через точку с запятой, по одному столбцу в каждой команде.",
@@ -206,7 +206,7 @@ export const tableColumnPasteRu = {
 export const tableColumnPastePl = {
   typeAndAttributes: "Typ / Atrybuty",
   helpTitle: "Skąd pobrać definicje kolumn",
-  helpSourceDdl: "Otwórz DDL tabeli źródłowej w DBX i skopiuj potrzebne wiersze kolumn.",
+  helpSourceDdl: "Otwórz DDL tabeli źródłowej w dataz i skopiuj potrzebne wiersze kolumn.",
   helpSourceQuery: "Wykonaj SHOW CREATE TABLE nazwa_tabeli i skopiuj definicje z wyniku.",
   helpSourceCopy: "Aby wykorzystać istniejące kolumny, użyj bezpośrednio funkcji kopiowania kolumn.",
   helpFormats: "Wklej definicje oddzielone przecinkami, bez otoczki CREATE TABLE, opcji tabeli, indeksów i ograniczeń. Możesz również skopiować ze skryptu lub narzędzia instrukcje ALTER TABLE … ADD COLUMN oddzielone średnikami, po jednej kolumnie na instrukcję.",
@@ -229,7 +229,7 @@ export const tableColumnPastePl = {
 export const tableColumnPasteTr = {
   typeAndAttributes: "Tür / Öznitelikler",
   helpTitle: "Sütun tanımları nereden alınır?",
-  helpSourceDdl: "DBX’te kaynak tablonun DDL görünümünü açın ve gerekli sütun satırlarını kopyalayın.",
+  helpSourceDdl: "dataz’te kaynak tablonun DDL görünümünü açın ve gerekli sütun satırlarını kopyalayın.",
   helpSourceQuery: "SHOW CREATE TABLE tablo_adı komutunu çalıştırın ve sonuçtan sütun tanımlarını kopyalayın.",
   helpSourceCopy: "Mevcut sütunları yeniden kullanmak için doğrudan sütun kopyalama özelliğini kullanın.",
   helpFormats: "CREATE TABLE dış yapısı, tablo seçenekleri, indeksler ve kısıtlamalar olmadan virgülle ayrılmış tanımları yapıştırın. Bir betik veya araçtan noktalı virgülle ayrılmış ALTER TABLE … ADD COLUMN ifadelerini de kopyalayabilirsiniz; her ifade bir sütun eklemelidir.",
@@ -252,7 +252,7 @@ export const tableColumnPasteTr = {
 export const tableColumnPasteAz = {
   typeAndAttributes: "Növ / Atributlar",
   helpTitle: "Sütun təriflərini haradan əldə etmək olar?",
-  helpSourceDdl: "DBX-də mənbə cədvəlin DDL görünüşünü açın və lazımi sütun sətirlərini köçürün.",
+  helpSourceDdl: "dataz-də mənbə cədvəlin DDL görünüşünü açın və lazımi sütun sətirlərini köçürün.",
   helpSourceQuery: "SHOW CREATE TABLE cədvəl_adı əmrini icra edin və nəticədən sütun təriflərini köçürün.",
   helpSourceCopy: "Mövcud sütunları yenidən istifadə etmək üçün birbaşa sütun köçürmə funksiyasından istifadə edin.",
   helpFormats: "CREATE TABLE çərçivəsi, cədvəl seçimləri, indekslər və məhdudiyyətlər olmadan vergüllə ayrılmış tərifləri yapışdırın. Skript və ya alətdən nöqtəli vergüllə ayrılmış ALTER TABLE … ADD COLUMN ifadələrini də köçürə bilərsiniz; hər ifadə bir sütun əlavə etməlidir.",
@@ -275,7 +275,7 @@ export const tableColumnPasteAz = {
 export const tableColumnPasteId = {
   typeAndAttributes: "Tipe / Atribut",
   helpTitle: "Dari mana mendapatkan definisi kolom?",
-  helpSourceDdl: "Buka DDL tabel sumber di DBX dan salin baris kolom yang diperlukan.",
+  helpSourceDdl: "Buka DDL tabel sumber di dataz dan salin baris kolom yang diperlukan.",
   helpSourceQuery: "Jalankan SHOW CREATE TABLE nama_tabel dan salin definisi kolom dari hasilnya.",
   helpSourceCopy: "Untuk menggunakan kembali kolom yang ada, gunakan fitur salin kolom secara langsung.",
   helpFormats: "Tempel definisi yang dipisahkan koma tanpa pembungkus CREATE TABLE, opsi tabel, indeks, atau batasan. Anda juga dapat menyalin pernyataan ALTER TABLE … ADD COLUMN yang dipisahkan titik koma dari skrip atau alat; setiap pernyataan menambahkan satu kolom.",
@@ -298,7 +298,7 @@ export const tableColumnPasteId = {
 export const tableColumnPasteTh = {
   typeAndAttributes: "ชนิด / คุณสมบัติ",
   helpTitle: "รับนิยามคอลัมน์ได้จากที่ใด?",
-  helpSourceDdl: "เปิด DDL ของตารางต้นทางใน DBX แล้วคัดลอกบรรทัดคอลัมน์ที่ต้องการ",
+  helpSourceDdl: "เปิด DDL ของตารางต้นทางใน dataz แล้วคัดลอกบรรทัดคอลัมน์ที่ต้องการ",
   helpSourceQuery: "เรียกใช้ SHOW CREATE TABLE ชื่อตาราง แล้วคัดลอกนิยามคอลัมน์จากผลลัพธ์",
   helpSourceCopy: "หากต้องการใช้คอลัมน์เดิมซ้ำ ให้ใช้ฟังก์ชันคัดลอกคอลัมน์ได้โดยตรง",
   helpFormats: "วางนิยามที่คั่นด้วยจุลภาค โดยไม่รวมส่วนครอบ CREATE TABLE ตัวเลือกตาราง ดัชนี หรือข้อจำกัด หรือคัดลอกคำสั่ง ALTER TABLE … ADD COLUMN ที่คั่นด้วยอัฒภาคจากสคริปต์หรือเครื่องมือ แต่ละคำสั่งต้องเพิ่มหนึ่งคอลัมน์",

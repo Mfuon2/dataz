@@ -9,7 +9,7 @@ Select a procedure, function, or package member in the object tree and choose **
 
 ## Confirm the target and parameters
 
-The connection needs access to the system `DBMS_DEBUG` interface, the target, and the required metadata. Resolve permission errors explicitly. DBX does not grant privileges, change network configuration, or install persistent debugging helper packages, tables, types, or routines. Use an Oracle or OceanBase Oracle Agent that matches your DBX version; the old helper protocol is not a substitute for native debugging.
+The connection needs access to the system `DBMS_DEBUG` interface, the target, and the required metadata. Resolve permission errors explicitly. dataz does not grant privileges, change network configuration, or install persistent debugging helper packages, tables, types, or routines. Use an Oracle or OceanBase Oracle Agent that matches your dataz version; the old helper protocol is not a substitute for native debugging.
 
 1. Check the connection, schema, object, and routine signature. Choose the intended overload when several are available.
 2. Enter `IN` and `IN OUT` parameters. Distinguish a value, `NULL`, and use of a database default. Read `OUT` values after execution. Use the type editor's structure for complex values, not arbitrary SQL expressions.
@@ -20,7 +20,7 @@ Resolve stale signatures, ambiguous objects, incomplete parameters, and write pr
 
 ## Compile debug information explicitly when needed
 
-DBX does not silently recompile objects during connection, inspection, or startup. Compile a named program from its original launch dialog when needed. Anonymous blocks have no stored-object compile step.
+dataz does not silently recompile objects during connection, inspection, or startup. Compile a named program from its original launch dialog when needed. Anonymous blocks have no stored-object compile step.
 
 <Callout type="warn">`COMPILE DEBUG` is DDL. It can implicitly commit, invalidate dependent objects, and affect other callers. For a package member, the scope is the entire package body, including other members and initialization code, not just the selected member.</Callout>
 

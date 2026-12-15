@@ -1,11 +1,11 @@
 {
-  "name": "@dbx-app/plugin-cli-win32-arm64",
+  "name": "@dataz-app/plugin-cli-win32-arm64",
   "version": "0.1.11",
-  "description": "Precompiled DBX Plugin CLI binary for win32 arm64",
+  "description": "Precompiled Dataz Plugin CLI binary for win32 arm64",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/t8y2/dbx",
+    "url": "https://github.com/Mfuon2/dataz",
     "directory": "packages/plugin-cli-win32-arm64"
   },
   "os": [
@@ -15,7 +15,7 @@
     "arm64"
   ],
   "bin": {
-    "dbx-plugin-native": "bin/dbx-plugin.exe"
+    "dataz-plugin-native": "bin/dataz-plugin.exe"
   },
   "files": [
     "bin"

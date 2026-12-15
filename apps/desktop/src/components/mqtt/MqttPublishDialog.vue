@@ -382,7 +382,7 @@ function clearForm() {
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
   background: var(--color-background);
 }
 
@@ -460,8 +460,8 @@ function clearForm() {
 .form-input {
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border: var(--hairline, 1px) solid var(--color-border);
+  border-radius: var(--dbx-radius-sm);
   background: var(--color-background);
   color: var(--color-text);
   outline: none;
@@ -475,8 +475,8 @@ function clearForm() {
 
 .form-textarea {
   padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border: var(--hairline, 1px) solid var(--color-border);
+  border-radius: var(--dbx-radius-sm);
   background: var(--color-background);
   color: var(--color-text);
   outline: none;
@@ -494,8 +494,8 @@ function clearForm() {
 .form-select {
   height: 28px;
   padding: 0 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border: var(--hairline, 1px) solid var(--color-border);
+  border-radius: var(--dbx-radius-sm);
   background: var(--color-background);
   color: var(--color-text);
   font-size: 12px;
@@ -530,8 +530,8 @@ function clearForm() {
 
 .segmented-control {
   display: flex;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border: var(--hairline, 1px) solid var(--color-border);
+  border-radius: var(--dbx-radius-sm);
   overflow: hidden;
 }
 
@@ -544,7 +544,7 @@ function clearForm() {
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.15s;
-  border-right: 1px solid var(--color-border);
+  border-right: var(--hairline, 1px) solid var(--color-border);
   white-space: nowrap;
 }
 
@@ -566,7 +566,7 @@ function clearForm() {
   color: var(--color-error);
   padding: 4px 8px;
   background: var(--color-error-bg);
-  border-radius: 4px;
+  border-radius: var(--dbx-radius-sm);
 }
 
 .publish-success {
@@ -574,7 +574,7 @@ function clearForm() {
   color: var(--color-success);
   padding: 4px 8px;
   background: color-mix(in srgb, var(--color-success) 12%, transparent);
-  border-radius: 4px;
+  border-radius: var(--dbx-radius-sm);
   font-weight: 500;
 }
 

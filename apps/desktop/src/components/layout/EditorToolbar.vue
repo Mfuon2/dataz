@@ -90,13 +90,13 @@ const props = defineProps<{
   txnSessionId?: string;
   txnAutoRolledBack?: boolean;
   /** Oracle-only: whether the current manual Oracle session executed a statement
-   *  DBX cannot prove read-only. Commit/Rollback are hidden while false. */
+   *  Dataz cannot prove read-only. Commit/Rollback are hidden while false. */
   txnPossiblyDirty?: boolean;
   /** Oracle manual mode derived from the resolved database type (not raw
    *  db_type, which can be the agent transport). */
   stickyProvenReadOnlyState?: boolean;
   /** Auto-commit tabs (`Tx:A`): the tab's own connection holds a transaction
-   *  the user opened explicitly (`BEGIN` / `START TRANSACTION`) that DBX kept
+   *  the user opened explicitly (`BEGIN` / `START TRANSACTION`) that Dataz kept
    *  open. Commit/Rollback act on that transaction. */
   autoCommitOpenTransaction?: boolean;
   /** Auto-commit tab: the backend rolled back an explicit transaction this tab
@@ -423,7 +423,7 @@ function toggleInsertValueHints() {
 }
 const isTransactionActive = computed(() => !!props.txnSessionId);
 /** Auto-commit tab whose connection holds a transaction the user opened with
- *  `BEGIN` / `START TRANSACTION` and that DBX kept open (`Tx:A`). */
+ *  `BEGIN` / `START TRANSACTION` and that Dataz kept open (`Tx:A`). */
 const hasOpenAutoCommitTransaction = computed(() => props.autoCommitOpenTransaction === true);
 const isManualTransactionMode = computed(() => props.autoCommit === false || isTransactionActive.value);
 const transactionModeBadge = computed(() => (isManualTransactionMode.value ? "M" : "A"));

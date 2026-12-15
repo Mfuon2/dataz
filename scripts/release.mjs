@@ -5,7 +5,7 @@ import { stdin as input, stdout as output } from "node:process";
 import { isDesktopVersionOnlyCargoLockChange } from "./release-lock.mjs";
 import { evaluateAgentVersionBump, getAgentVersionChanges, isAgentPublishRelevantFile, parseLegacyStandaloneProjects, resolveAgentReleaseBaseline } from "../.github/scripts/bump-agent-versions.mjs";
 
-const REPO = "t8y2/dbx";
+const REPO = "Mfuon2/dataz";
 const PACKAGES_WORKFLOW = "mcp-release.yml";
 const APP_PUBLISH_WORKFLOW = "publish-packages.yml";
 const APP_CNB_SYNC_WORKFLOW = "sync-cnb-release-assets.yml";
@@ -34,16 +34,16 @@ const PACKAGE_RELEASE_PATHS = [
   "packages/mcp-linux-x64-gnu/",
   "packages/mcp-win32-arm64/",
   "packages/mcp-win32-x64/",
-  "crates/dbx-mcp/",
-  "crates/dbx-cli/",
-  // dbx-core (and the crates it forwards) is statically linked into both
+  "crates/dataz-mcp/",
+  "crates/dataz-cli/",
+  // dataz-core (and the crates it forwards) is statically linked into both
   // binaries, so its changes ship in the next npm release too.
-  "crates/dbx-core/",
-  "crates/dbx-drivers/",
-  "crates/dbx-sql/",
-  "crates/dbx-types/",
-  "skills/dbx/",
-  "crates/dbx-driver-mongodb/src/mongo_shell.rs",
+  "crates/dataz-core/",
+  "crates/dataz-drivers/",
+  "crates/dataz-sql/",
+  "crates/dataz-types/",
+  "skills/dataz/",
+  "crates/dataz-driver-mongodb/src/mongo_shell.rs",
   "Cargo.toml",
   "Cargo.lock",
   ".github/workflows/mcp-release.yml",
@@ -357,7 +357,7 @@ function validateRollbackRelease(rollbackRelease, latestRelease) {
   const version = formatVersion(rollbackVersion);
   // Rollback targets may predate the aarch64 -> arm64 dmg rename, so either
   // asset name satisfies the Apple Silicon requirement.
-  const requiredAssets = [["latest.json"], [`DBX_${version}_arm64.dmg`, `DBX_${version}_aarch64.dmg`], [`DBX_${version}_x64.dmg`], [`DBX_${version}_x64-setup.exe`], [`DBX_${version}_arm64-setup.exe`]];
+  const requiredAssets = [["latest.json"], [`dataz_${version}_arm64.dmg`, `dataz_${version}_aarch64.dmg`], [`dataz_${version}_x64.dmg`], [`dataz_${version}_x64-setup.exe`], [`dataz_${version}_arm64-setup.exe`]];
   const assetNames = new Set(rollbackRelease.assets.map((asset) => asset.name));
   const missingAssets = requiredAssets.filter((candidates) => !candidates.some((asset) => assetNames.has(asset))).map((candidates) => candidates.join(" or "));
   if (missingAssets.length > 0) {
@@ -695,7 +695,7 @@ function fail(message) {
 function printHelp() {
   console.log(`Usage: node scripts/release.mjs [packages|agents|app|rollback] [patch|minor|major|version] [options]
 
-Unified release and emergency rollback trigger for DBX packages, agents, and app distribution.
+Unified release and emergency rollback trigger for dataz packages, agents, and app distribution.
 
 Targets:
   packages              Trigger Node Packages Release via gh workflow run

@@ -1,6 +1,6 @@
 # Agent Protocol v2: Multi-session runtimes
 
-Protocol v2 allows one Agent process to serve multiple isolated database sessions. Pooled JDBC Agents that use the common structured error producer advertise `protocolVersion: 2`, `multi_session`, and `structured_error_v1`. Generic/custom v2 handlers may advertise only `multi_session`. DBX falls back to the v1 one-process-per-pool lifecycle when `multi_session` is absent.
+Protocol v2 allows one Agent process to serve multiple isolated database sessions. Pooled JDBC Agents that use the common structured error producer advertise `protocolVersion: 2`, `multi_session`, and `structured_error_v1`. Generic/custom v2 handlers may advertise only `multi_session`. Dataz falls back to the v1 one-process-per-pool lifecycle when `multi_session` is absent.
 
 ## Session lifecycle
 
@@ -13,7 +13,7 @@ Protocol v2 allows one Agent process to serve multiple isolated database session
 
 ## Manual (interactive) transactions
 
-When a runtime advertises the `transaction` capability and supports sticky sessions, DBX may open a dedicated workload session and call:
+When a runtime advertises the `transaction` capability and supports sticky sessions, Dataz may open a dedicated workload session and call:
 
 - `begin_manual_transaction` `{ schema? }` — pin one physical connection / start an open transaction
 - `execute_query` (and related query methods) — run on the open transaction until commit/rollback
@@ -23,7 +23,7 @@ This is separate from one-shot `execute_transaction`, which begins, runs a state
 
 `agentSessionId` identifies a logical database connection. Existing `sessionId` fields remain pagination cursor identifiers and must not be used as logical connection identifiers.
 
-`sessionRole` is `workload` by default. DBX sends `metadata` for object-tree, completion, and isolated background tasks, including an operation-owned native Job session. The role selects resource isolation, not database write authorization; Core checks write protection before native Job mutations. New runtimes use this role to preserve metadata checkout capacity; older runtimes may ignore the field.
+`sessionRole` is `workload` by default. Dataz sends `metadata` for object-tree, completion, and isolated background tasks, including an operation-owned native Job session. The role selects resource isolation, not database write authorization; Core checks write protection before native Job mutations. New runtimes use this role to preserve metadata checkout capacity; older runtimes may ignore the field.
 
 ## Native Job physical sessions
 
@@ -43,7 +43,7 @@ Requests for different sessions may execute concurrently. Requests for the same 
 
 All Java JDBC runtimes share HikariCP pools by immutable connection identity through `AbstractJdbcAgent`. Stateless requests borrow and return connections. Paged cursors and explicit session-state SQL pin a connection to the logical session, and stateful connections are evicted when that session closes so state cannot leak across sessions. Custom URL construction, transport fallback, connection initialization, and native-driver access remain behind shared lifecycle hooks.
 
-DBX uses unique short-lived logical sessions for independent Agent metadata tasks so they do not queue behind editor execution. These sessions close after completion, and cancellation-safe cleanup closes them when the caller is dropped.
+Dataz uses unique short-lived logical sessions for independent Agent metadata tasks so they do not queue behind editor execution. These sessions close after completion, and cancellation-safe cleanup closes them when the caller is dropped.
 
 ## Runtime compatibility
 
@@ -53,9 +53,9 @@ ZooKeeper retains the legacy single-session path because its Agent does not adve
 
 ### ZooKeeper endpoint routes
 
-ZooKeeper Agents may advertise the optional `zookeeper_endpoint_routes` capability without changing their protocol version or single-session lifecycle. When transport layers are configured, DBX preserves the logical `zookeeper_connect_string` (including its ensemble and chroot) and supplies a runtime-only `zookeeper_endpoint_routes` object mapping each logical `host:port` to a loopback `IP:port`. All reachability, session/reconnect, and server-info dials must use this map; missing or invalid routes fail without a direct-dial fallback. TLS verifies the logical host, not the loopback destination.
+ZooKeeper Agents may advertise the optional `zookeeper_endpoint_routes` capability without changing their protocol version or single-session lifecycle. When transport layers are configured, Dataz preserves the logical `zookeeper_connect_string` (including its ensemble and chroot) and supplies a runtime-only `zookeeper_endpoint_routes` object mapping each logical `host:port` to a loopback `IP:port`. All reachability, session/reconnect, and server-info dials must use this map; missing or invalid routes fail without a direct-dial fallback. TLS verifies the logical host, not the loopback destination.
 
-DBX requires this advertised capability before sending a routed connect, test, or open-session request. DBX rejects Agents that do not advertise it with an update-driver error before sending the RPC, instead of bypassing transport. The protocol's `allCapabilities` registry records the optional capability; default SQL/Java handshake capability lists do not advertise ZooKeeper routing.
+Dataz requires this advertised capability before sending a routed connect, test, or open-session request. Dataz rejects Agents that do not advertise it with an update-driver error before sending the RPC, instead of bypassing transport. The protocol's `allCapabilities` registry records the optional capability; default SQL/Java handshake capability lists do not advertise ZooKeeper routing.
 
 ## Resource limits and recovery
 
@@ -80,9 +80,9 @@ JSON-RPC failures may include structured recovery data:
 
 `contractVersion: 1` is guaranteed only when the handshake advertises `structured_error_v1`. Unknown extra fields are allowed, but unknown enum values, missing required fields, invalid types, or an `agentSessionId` that does not match the current request are contract violations. `operationOutcome` describes whether the user operation may have reached the database; `retryable` is an internal hint and never authorizes automatic SQL replay.
 
-`keep` preserves the logical session, `quarantine` removes only that session from routing, and `replace_runtime` requires DBX to atomically remove every pool sharing the runtime before terminating it. Agent code reports the disposition but must not independently terminate a shared runtime because it does not own DBX routing state. Temporary workload checkout backpressure uses `category=resource`, `retryable=true`, and `sessionDisposition=keep`; only unrecoverable runtime or cleanup saturation requests `replace_runtime`.
+`keep` preserves the logical session, `quarantine` removes only that session from routing, and `replace_runtime` requires Dataz to atomically remove every pool sharing the runtime before terminating it. Agent code reports the disposition but must not independently terminate a shared runtime because it does not own Dataz routing state. Temporary workload checkout backpressure uses `category=resource`, `retryable=true`, and `sessionDisposition=keep`; only unrecoverable runtime or cleanup saturation requests `replace_runtime`.
 
-The complete JDBC pool checkout runs under a bounded runtime executor, including HikariCP idle-connection validation, physical connection creation, and driver setup. Workload admission, the runtime-wide physical connection budget, physical creation, and checkout consume one absolute deadline rather than restarting the timeout at each stage. Connection return, eviction, and physical close use separate bounded executors so they cannot deadlock checkout or creation. If a driver call outlives its boundary, or cleanup cannot confirm the physical connection state, the connection identity is poisoned and returns `category=resource` with `sessionDisposition=replace_runtime` on the current or next checkout. A late connection must be evicted and closed instead of published, and DBX must not replay the timed-out user operation automatically.
+The complete JDBC pool checkout runs under a bounded runtime executor, including HikariCP idle-connection validation, physical connection creation, and driver setup. Workload admission, the runtime-wide physical connection budget, physical creation, and checkout consume one absolute deadline rather than restarting the timeout at each stage. Connection return, eviction, and physical close use separate bounded executors so they cannot deadlock checkout or creation. If a driver call outlives its boundary, or cleanup cannot confirm the physical connection state, the connection identity is poisoned and returns `category=resource` with `sessionDisposition=replace_runtime` on the current or next checkout. A late connection must be evicted and closed instead of published, and Dataz must not replay the timed-out user operation automatically.
 
 ## Driver author guidance
 

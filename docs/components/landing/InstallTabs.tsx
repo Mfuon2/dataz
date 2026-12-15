@@ -13,7 +13,7 @@ type InstallTabsProps = {
   releaseTag?: string;
 };
 
-const downloadLabel = { en: "Download DBX", cn: "下载 DBX" };
+const downloadLabel = { en: "Download dataz", cn: "下载 dataz" };
 const selectDownloadLabel = { en: "Choose a version", cn: "选择下载版本" };
 const selectMacLabel = { en: "Choose a macOS version", cn: "选择 macOS 版本" };
 const offlineHint = {
@@ -24,15 +24,15 @@ const offlineHint = {
 const browserStaticText = {
   en: {
     eyebrow: "Linux browser package",
-    intro: "For Kylin, UnionTech UOS, and other Linux distributions. DBX runs locally and opens in your browser.",
+    intro: "For Kylin, UnionTech UOS, and other Linux distributions. dataz runs locally and opens in your browser.",
     extract: "Extract and enter the package directory",
-    start: "Start DBX",
+    start: "Start dataz",
     open: "Open in your local browser",
     port: "Need a different port?",
     portHint: "Replace 8080 with any available local port.",
     browserStyle: "Page layout looks incorrect?",
     browserStyleHint: [
-      "Some browsers in intranet or enterprise Linux environments use older browser engines that may not fully support the modern web standards used by DBX, resulting in missing or incorrect styles.",
+      "Some browsers in intranet or enterprise Linux environments use older browser engines that may not fully support the modern web standards used by dataz, resulting in missing or incorrect styles.",
       "For example, older QiAnXin browser versions based on Chromium 90 can show this behavior.",
       "Update the browser to its latest version, or use a current version of Chrome, Edge, or Firefox.",
     ],
@@ -43,14 +43,14 @@ const browserStaticText = {
   },
   cn: {
     eyebrow: "Linux 浏览器版",
-    intro: "适用于麒麟、统信 UOS 等 Linux 发行版。DBX 在本机运行，通过浏览器访问。",
+    intro: "适用于麒麟、统信 UOS 等 Linux 发行版。dataz 在本机运行，通过浏览器访问。",
     extract: "解压并进入安装目录",
-    start: "启动 DBX",
+    start: "启动 dataz",
     open: "在本机浏览器打开",
     port: "需要修改默认端口？",
     portHint: "将 8080 替换为其他可用端口即可。",
     browserStyle: "网页样式显示异常？",
-    browserStyleHint: ["部分信创或内网环境使用的浏览器内核版本较旧，可能无法完整支持 DBX 使用的现代 Web 标准，从而出现布局错位、样式缺失等问题。", "例如，基于 Chromium 90 内核的旧版奇安信浏览器可能出现此类情况。", "请优先升级当前浏览器；环境允许时，也可以改用新版 Chrome、Edge 或 Firefox。"],
+    browserStyleHint: ["部分信创或内网环境使用的浏览器内核版本较旧，可能无法完整支持 dataz 使用的现代 Web 标准，从而出现布局错位、样式缺失等问题。", "例如，基于 Chromium 90 内核的旧版奇安信浏览器可能出现此类情况。", "请优先升级当前浏览器；环境允许时，也可以改用新版 Chrome、Edge 或 Firefox。"],
     download: "下载",
     close: "关闭安装说明",
     copy: "复制命令",
@@ -104,8 +104,8 @@ function BrowserStaticDialog({ lang, option, version, onClose }: { lang: DocsLan
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
   const text = browserStaticText[lang];
-  const archiveName = `DBX_${version}_*-browser-static.tar.gz`;
-  const packageDirectory = "dbx-linux-*-browser-static";
+  const archiveName = `dataz_${version}_*-browser-static.tar.gz`;
+  const packageDirectory = "dataz-linux-*-browser-static";
   const extractCommand = `tar -xzf ${archiveName}\ncd ${packageDirectory}`;
   const downloads = option.browserStaticDownloads ?? [{ arch: "x64" as const, href: option.href }];
 
@@ -190,7 +190,7 @@ function BrowserStaticDialog({ lang, option, version, onClose }: { lang: DocsLan
           </section>
           <section>
             <h3 className="mb-2 text-sm font-semibold">2. {text.start}</h3>
-            {commandBlock("./dbx")}
+            {commandBlock("./dataz")}
           </section>
           <section>
             <h3 className="mb-2 text-sm font-semibold">3. {text.open}</h3>
@@ -201,7 +201,7 @@ function BrowserStaticDialog({ lang, option, version, onClose }: { lang: DocsLan
           <details className="group border-t border-white/10 pt-3">
             <summary className="w-fit cursor-pointer text-xs font-medium text-white/45 hover:text-white/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60">{text.port}</summary>
             <div className="mt-3">
-              {commandBlock("DBX_PORT=8080 ./dbx")}
+              {commandBlock("DATAZ_PORT=8080 ./dataz")}
               <p className="mt-2 text-xs leading-relaxed text-white/45">{text.portHint}</p>
             </div>
           </details>

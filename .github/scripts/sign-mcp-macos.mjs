@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const mcpIdentifier = "com.dbx.app.mcp";
+export const mcpIdentifier = "com.dataz.app.mcp";
 
 export function mcpRequirement(team) {
   if (!/^[A-Z0-9]{10}$/.test(team ?? "")) throw new Error("A valid APPLE_TEAM_ID is required.");

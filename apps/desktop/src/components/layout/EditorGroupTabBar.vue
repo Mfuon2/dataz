@@ -219,11 +219,17 @@ function specialPageTabClass(active: boolean): string[] {
   return ["h-7 rounded-md border", active ? "border-ring font-medium text-foreground" : "border-border/60 text-foreground/70 hover:border-border hover:text-foreground/90"];
 }
 
+const selectedTabStyle = {
+  "--app-tab-background": "rgba(77, 132, 255, 0.16)",
+  borderColor: "rgba(95, 146, 255, 0.62)",
+};
+
 function specialPageTabStyle(active: boolean) {
   if (!active) return undefined;
   // Vertical active pills take the neutral wash from appTabBar.css; an inline
   // --app-tab-background here would repaint the special pages in solid accent.
   if (isVerticalLayout.value) return undefined;
+  if (settingsStore.editorSettings.tabGroupMode === "none") return selectedTabStyle;
   if (!isClassicLayout.value) return { "--app-tab-background": appTabActiveBackground(), borderColor: "var(--ring)" };
   return { "--app-tab-background": appTabActiveBackground(), boxShadow: appTabActiveIndicator() };
 }
@@ -1909,6 +1915,10 @@ function tabColorStyle(tab: QueryTab): CSSProperties | undefined {
     const grouped = settingsStore.editorSettings.tabGroupMode !== "none";
     if (grouped || !connectionColor(tab.connectionId)) return undefined;
   }
+  if (isTabActive(tab) && settingsStore.editorSettings.tabGroupMode === "none") {
+    if (!settingsStore.editorSettings.colorizeConnectionTabs || !connectionColor(tab.connectionId)) return selectedTabStyle;
+    return sharedTabColorStyle(tab, true, false);
+  }
   return sharedTabColorStyle(tab, isTabActive(tab), isClassicLayout.value);
 }
 
@@ -3062,7 +3072,7 @@ watch([() => props.specialPageTabs?.settingsActive, () => props.specialPageTabs?
                             >
                               <Pin class="h-3 w-3 fill-current" aria-hidden="true" />
                             </button>
-                            <button v-if="!isTabBarCollapsed" class="rounded hover:bg-muted-foreground/20 p-0.5 shrink-0" :aria-label="t('contextMenu.closeTab')" :title="t('contextMenu.closeTab')" @pointerdown.stop @click.stop="closeTab(entry.tab)">
+                            <button v-if="!isTabBarCollapsed" class="tab-close-button rounded hover:bg-muted-foreground/20 p-0.5 shrink-0" :aria-label="t('contextMenu.closeTab')" :title="t('contextMenu.closeTab')" @pointerdown.stop @click.stop="closeTab(entry.tab)">
                               <X class="h-3 w-3" />
                             </button>
                             <!-- The collapsed rail has no row width for the label or the trailing

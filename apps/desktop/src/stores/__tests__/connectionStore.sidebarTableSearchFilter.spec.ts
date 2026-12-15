@@ -45,6 +45,7 @@ async function setup(connection: (id: string) => ConnectionConfig = pgConnection
 
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+    listDatabaseStorage: vi.fn().mockResolvedValue([]),
     checkConnectionHealth,
     connectDb,
     listTables,

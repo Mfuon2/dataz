@@ -20,7 +20,7 @@
  * renderer's segment plumbing and the conversation export are untouched.
  *
  * `version` stays 1 for these additions on purpose: a new `type` only widens
- * what is accepted, so an older DBX that does not know it rejects the block and
+ * what is accepted, so an older Dataz that does not know it rejects the block and
  * shows the original JSON — a graceful degradation, not a protocol break.
  */
 

@@ -977,7 +977,7 @@ async function handleDetachedTabLost(payload: unknown) {
     await queryStore.flushPendingPersist();
     await api.deleteDetachedTabHandoff(tabId);
   } catch (error) {
-    console.warn("[DBX][detached-tab:lost-restore:error]", error);
+    console.warn("[Dataz][detached-tab:lost-restore:error]", error);
   }
 }
 
@@ -1022,7 +1022,7 @@ async function setupDetachedWindowEvents() {
   try {
     detachedEventUnlisteners.push(await subscribeSavedSqlLibraryChanges(() => savedSqlStore.refreshFromStorage()));
   } catch (error) {
-    console.warn("[DBX][saved-sql:subscribe:error]", error);
+    console.warn("[Dataz][saved-sql:subscribe:error]", error);
   }
   const { listen } = await import("@tauri-apps/api/event");
   const events: Array<[string, (payload: unknown) => Promise<void>]> = isDetachedWindowContext
@@ -2041,7 +2041,7 @@ const uiScaleApplyQueue = createUiScaleApplyQueue(
     window.dispatchEvent(new CustomEvent("dbx:ui-scale-applied", { detail: { scale } }));
   },
   (scale, error) => {
-    console.warn("[DBX] Failed to apply UI scale", { scale, error });
+    console.warn("[Dataz] Failed to apply UI scale", { scale, error });
   },
 );
 
@@ -2492,7 +2492,7 @@ async function openAiSettings() {
 }
 
 function refreshDetachedAiConfigs() {
-  if (isDetachedWindowContext) void settingsStore.reloadAiConfigs().catch((error) => console.error("[DBX] reload detached AI configs failed", error));
+  if (isDetachedWindowContext) void settingsStore.reloadAiConfigs().catch((error) => console.error("[Dataz] reload detached AI configs failed", error));
 }
 
 /** A background AI run reached a terminal/confirmation state while the panel
@@ -4075,13 +4075,13 @@ function changeActiveSchema(tabId: string, schema: string | undefined) {
 }
 
 function openGitHub() {
-  openUrl("https://github.com/t8y2/dbx");
+  openUrl("https://github.com/Mfuon2/dataz");
 }
 function openMcpGuide() {
-  openUrl("https://dbxio.com/cn/docs/mcp");
+  openUrl("https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/mcp.mdx");
 }
-function openDbxWebsite() {
-  openUrl("https://dbxio.com");
+function openDatazWebsite() {
+  openUrl("https://github.com/Mfuon2/dataz");
 }
 
 function setSidebarOpen(open: boolean) {
@@ -4188,7 +4188,7 @@ async function deliverRedisAiCommand(command: string, execute: boolean, target: 
     if (performance.now() >= deadline) {
       // A console.warn is invisible in a desktop app, and the command the user
       // asked for is simply not going to run — say so, and say what to do.
-      console.warn("[DBX] Redis AI command could not reach the bound Redis console");
+      console.warn("[Dataz] Redis AI command could not reach the bound Redis console");
       toast(t("ai.redisConsoleUnreachable"), 5000);
       return;
     }
@@ -4198,7 +4198,7 @@ async function deliverRedisAiCommand(command: string, execute: boolean, target: 
   const routed = execute ? contentAreaRef.value?.executeRedisCommand(command, target) : contentAreaRef.value?.insertRedisCommand(command, target);
   const handled = await routed;
   if (!handled) {
-    console.warn("[DBX] Redis AI command was not accepted by the bound Redis console");
+    console.warn("[Dataz] Redis AI command was not accepted by the bound Redis console");
     toast(t("ai.redisConsoleUnreachable"), 5000);
   }
 }
@@ -4788,7 +4788,7 @@ async function completeGlobalNavigation(entry: GlobalNavigationEntry, previousHi
     return isCurrent();
   } catch (error) {
     if (isCurrent()) navigationStore.restoreSnapshot(previousHistory);
-    console.error("[DBX] Navigation restore failed", error);
+    console.error("[Dataz] Navigation restore failed", error);
     return false;
   } finally {
     navigationStore.endRestore(restoreSerial);
@@ -4837,7 +4837,7 @@ async function restoreQueryNavigationEntry(entry: GlobalNavigationEntry, isCurre
       }).then(
         () => resolve(false),
         (error) => {
-          console.error("[DBX] Navigation target loading failed", error);
+          console.error("[Dataz] Navigation target loading failed", error);
           resolve(false);
         },
       );
@@ -5675,7 +5675,7 @@ async function syncConnectionLivenessSubscription(active: boolean): Promise<void
     }
     connectionLivenessUnlisten = unlisten;
   } catch (error) {
-    console.error("[DBX] subscribeConnectionLiveness error:", error);
+    console.error("[Dataz] subscribeConnectionLiveness error:", error);
   } finally {
     connectionLivenessSubscribing = false;
   }
@@ -5706,7 +5706,7 @@ async function syncConnectionIdleClosedSubscription(active: boolean): Promise<vo
     }
     connectionIdleClosedUnlisten = unlisten;
   } catch (error) {
-    console.error("[DBX] subscribeConnectionIdleClosed error:", error);
+    console.error("[Dataz] subscribeConnectionIdleClosed error:", error);
   } finally {
     connectionIdleClosedSubscribing = false;
   }
@@ -5816,7 +5816,7 @@ onMounted(async () => {
   }
   // Subscribe before the initial library read so a detached-window save cannot
   // fall between the startup snapshot and listener registration.
-  await setupDetachedWindowEvents().catch((error) => console.warn("[DBX][detached-tab:subscribe:error]", error));
+  await setupDetachedWindowEvents().catch((error) => console.warn("[Dataz][detached-tab:subscribe:error]", error));
   desktopOpenTabsRestorationBarrier = createOpenTabsRestorationBarrier();
   void initApp();
   setupFileDrop().catch(() => {});
@@ -5970,7 +5970,7 @@ onUnmounted(() => {
           @logout="handleWebLogout"
         />
 
-        <div class="relative" :class="isDetachedWindowContext ? 'flex-1 flex min-h-0' : isClassicLayout ? 'app-layout-classic flex-1 flex min-h-0' : 'app-panel-gutter flex-1 flex min-h-0 gap-1 p-1'">
+        <div class="relative flex flex-1 min-h-0" :class="{ 'app-panel-gutter': !isDetachedWindowContext, 'app-layout-classic': !isDetachedWindowContext && isClassicLayout }">
           <PluginShortcutBar v-if="!isDetachedWindowContext && !isZenMode && settingsStore.editorSettings.pluginShortcuts.enabled && settingsStore.editorSettings.pluginShortcuts.position.startsWith('left-')" :position="settingsStore.editorSettings.pluginShortcuts.position" />
           <button v-if="showWebSidebarOverlay" type="button" class="absolute inset-0 z-20 bg-black/30" :aria-label="t('sidebar.collapse')" @click="setSidebarOpen(false)" />
           <SidebarReveal
@@ -5983,7 +5983,7 @@ onUnmounted(() => {
             :enabled="!isZenMode"
             :classic-layout="isClassicLayout"
           >
-            <div class="flex h-full min-h-0 flex-col">
+            <div class="app-sidebar-stack flex h-full min-h-0 flex-col">
               <AppSidebar
                 ref="appSidebarRef"
                 class="min-h-0 flex-1"
@@ -6002,7 +6002,7 @@ onUnmounted(() => {
                 @mousedown="rememberSidebarSearchSurface"
                 @focusin="rememberSidebarSearchSurface"
               />
-              <div v-show="showLeftSqlFilesDock && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized" ref="leftSqlFilesDockTarget" class="h-2/5 min-h-0 shrink-0 overflow-hidden border-t bg-background" />
+              <div v-show="showLeftSqlFilesDock && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized" ref="leftSqlFilesDockTarget" class="dbx-panel h-2/5 min-h-0 shrink-0 overflow-hidden bg-background" />
             </div>
           </SidebarReveal>
 
@@ -6010,7 +6010,8 @@ onUnmounted(() => {
             data-editor-content
             :inert="showWebSidebarOverlay"
             v-show="isSpecialPageActive || (!isAiPanelMaximized && !isHistoryPanelMaximized) || isZenMode"
-            :class="isDetachedWindowContext ? 'flex-1 min-w-0 overflow-hidden bg-background' : isClassicLayout ? 'flex-1 min-w-0 overflow-hidden' : 'flex-1 min-w-0 overflow-hidden dbx-panel bg-background'"
+            class="flex-1 min-w-0 overflow-hidden bg-background"
+            :class="{ 'dbx-panel': !isDetachedWindowContext }"
             @mousedown="rememberEditorContentSurface"
             @focusin="rememberEditorContentSurface"
           >
@@ -6289,7 +6290,7 @@ onUnmounted(() => {
                         @import-config="dialogs.onImportClick"
                         @open-github="openGitHub"
                         @open-mcp-guide="openMcpGuide"
-                        @open-website="openDbxWebsite"
+                        @open-website="openDatazWebsite"
                         @open-settings="openSettings('appearance', 'welcome-page-settings')"
                       />
                     </template>
@@ -6320,7 +6321,8 @@ onUnmounted(() => {
           <div
             v-if="showAiPanel"
             v-show="!isSpecialPageActive && !isHistoryPanelMaximized && !isZenMode"
-            :class="[isClassicLayout ? 'h-full relative z-30 isolate bg-background' : 'h-full relative z-30 isolate dbx-panel bg-background', isAiPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full']"
+            class="h-full relative z-30 isolate dbx-panel bg-background"
+            :class="isAiPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full'"
             :style="isAiPanelMaximized ? {} : { width: aiPanelWidth + 'px' }"
           >
             <div class="h-full min-h-0 overflow-hidden rounded-[inherit]" @mousedown="rememberAuxiliarySearchSurface('ai')">
@@ -6349,7 +6351,8 @@ onUnmounted(() => {
           <div
             v-if="!isDetachedWindowContext && showHistory"
             v-show="!isSpecialPageActive && !isAiPanelMaximized && !isZenMode"
-            :class="[isClassicLayout ? 'h-full relative z-30 isolate bg-background' : 'h-full relative z-30 isolate dbx-panel bg-background', isHistoryPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full']"
+            class="h-full relative z-30 isolate dbx-panel bg-background"
+            :class="isHistoryPanelMaximized ? 'min-w-0 flex-1' : 'min-w-[240px] max-w-full'"
             :style="isHistoryPanelMaximized ? {} : { width: historyWidth + 'px', maxWidth: 'calc(100% - 240px)' }"
           >
             <div class="h-full min-h-0 overflow-hidden rounded-[inherit]" @mousedown="rememberAuxiliarySearchSurface('history')">
@@ -6370,12 +6373,7 @@ onUnmounted(() => {
             <div v-if="!isHistoryPanelMaximized" class="panel-resize-handle panel-resize-handle--left" @pointerdown="startHistoryResize" />
           </div>
 
-          <div
-            v-if="!isDetachedWindowContext && showSqlLibraryPanel"
-            v-show="!isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized && !isZenMode"
-            :class="isClassicLayout ? 'h-full shrink-0 relative z-30 isolate bg-background' : 'h-full shrink-0 relative z-30 isolate dbx-panel bg-background'"
-            :style="{ width: sqlLibraryWidth + 'px' }"
-          >
+          <div v-if="!isDetachedWindowContext && showSqlLibraryPanel" v-show="!isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized && !isZenMode" class="h-full shrink-0 relative z-30 isolate dbx-panel bg-background" :style="{ width: sqlLibraryWidth + 'px' }">
             <div class="h-full min-h-0 overflow-hidden rounded-[inherit]" @mousedown="rememberAuxiliarySearchSurface('sqlLibrary')">
               <div data-sql-library-panel class="h-full min-h-0">
                 <SqlLibraryPanel :locate-request="sqlLibraryLocateRequest" @locate-handled="finishSqlLibraryLocate" @close="closeRightSidebarPanel('sqlLibrary')" />
@@ -6384,12 +6382,7 @@ onUnmounted(() => {
             <div class="panel-resize-handle panel-resize-handle--left" @pointerdown="startSqlLibraryResize" />
           </div>
 
-          <div
-            v-if="!isDetachedWindowContext"
-            v-show="showSqlFilePanel && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized && !isZenMode"
-            :class="isClassicLayout ? 'h-full shrink-0 relative z-30 isolate bg-background' : 'h-full shrink-0 relative z-30 isolate dbx-panel bg-background'"
-            :style="{ width: sqlFilePanelWidth + 'px' }"
-          >
+          <div v-if="!isDetachedWindowContext" v-show="showSqlFilePanel && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized && !isZenMode" class="h-full shrink-0 relative z-30 isolate dbx-panel bg-background" :style="{ width: sqlFilePanelWidth + 'px' }">
             <div ref="rightSqlFilesDockTarget" class="h-full min-h-0 overflow-hidden rounded-[inherit]" />
             <div class="panel-resize-handle panel-resize-handle--left" @pointerdown="startSqlFilePanelResize" />
           </div>

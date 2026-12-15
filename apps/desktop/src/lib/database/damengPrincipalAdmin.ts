@@ -1,7 +1,7 @@
 import type { QueryResult } from "@/types/database";
 
 /**
- * Dameng (达梦 DM8) user & role administration SQL layer.
+ * Dameng (DM8) user & role administration SQL layer.
  *
  * Follows the same architecture as `damengJobAdmin.ts` / `databaseUserAdmin.ts`:
  * SQL is generated on the frontend and executed through the generic query

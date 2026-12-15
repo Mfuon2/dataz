@@ -106,10 +106,10 @@ fn validate_macos_traffic_light_position(x: f64, y: f64, scale: f64) -> Result<(
     Ok(())
 }
 
-/// Hands the traffic light inset DBX computed to the vendored wry parent view.
+/// Hands the traffic light inset Dataz computed to the vendored wry parent view.
 ///
 /// wry re-applies the stored inset from `drawRect:` and that write is the one that
-/// survives AppKit's title bar layout, so keeping it in sync with DBX's toolbar
+/// survives AppKit's title bar layout, so keeping it in sync with Dataz's toolbar
 /// alignment removes the flicker between the two during a window resize.
 #[cfg(target_os = "macos")]
 fn apply_traffic_light_inset_to_wry(ns_window: &objc2_app_kit::NSWindow, x: f64, y: f64) {

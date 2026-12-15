@@ -91,22 +91,22 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe("older version release pages", () => {
-  it("opens the GitHub beta release before it has been mirrored to CNB", () => {
-    const releaseUrl = "https://github.com/t8y2/dbx/releases/tag/v1.1.0-beta.20261028.1";
+  it("opens the GitHub beta release on the Dataz repository", () => {
+    const releaseUrl = "https://github.com/Mfuon2/dataz/releases/tag/v1.1.0-beta.20261028.1";
     expect(resolveUpdateReleaseUrl({ ...info, channel: "beta", release_tag: "v1.1.0-beta.20261028.1", release_url: releaseUrl }, "cnb", "fallback")).toBe(releaseUrl);
   });
 
-  it("uses the original beta tag on CNB after promotion to stable", () => {
-    expect(resolveUpdateReleaseUrl({ ...info, channel: "stable", release_tag: "v1.1.0-beta.20261028.1" }, "cnb", "fallback")).toBe("https://cnb.cool/dbxio.com/dbx/-/releases/tag/v1.1.0-beta.20261028.1");
+  it("uses the original beta tag after promotion to stable", () => {
+    expect(resolveUpdateReleaseUrl({ ...info, channel: "stable", release_tag: "v1.1.0-beta.20261028.1" }, "cnb", "fallback")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v1.1.0-beta.20261028.1");
   });
 
   it("maps a historical version to the matching GitHub release page", () => {
-    expect(resolveReleaseTagUrl("0.5.59", "official")).toBe("https://github.com/t8y2/dbx/releases/tag/v0.5.59");
-    expect(resolveReleaseTagUrl("v0.5.59", "official")).toBe("https://github.com/t8y2/dbx/releases/tag/v0.5.59");
+    expect(resolveReleaseTagUrl("0.5.59", "official")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v0.5.59");
+    expect(resolveReleaseTagUrl("v0.5.59", "official")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v0.5.59");
   });
 
-  it("uses the CNB release page when the CNB download source is selected", () => {
-    expect(resolveReleaseTagUrl("v0.5.59", "cnb")).toBe("https://cnb.cool/dbxio.com/dbx/-/releases/tag/v0.5.59");
+  it("keeps a legacy mirror preference on the Dataz repository", () => {
+    expect(resolveReleaseTagUrl("v0.5.59", "cnb")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v0.5.59");
   });
 
   it("passes the beta release tag through to the download cache", async () => {
@@ -1291,7 +1291,7 @@ describe("promoted build recognition on the beta channel (#14739)", () => {
 
 describe("app update status reporting (#16630)", () => {
   it("ranks the reported beta build below the releases the changelog lists", () => {
-    // 报者环境：DBX 0.6.77-beta.20261129.1，更新日志已列出 0.6.78。比较本身必须认为有新版本。
+    // 报者环境：Dataz 0.6.77-beta.20261129.1，更新日志已列出 0.6.78。比较本身必须认为有新版本。
     expect(isNewerRemoteVersion("0.6.78", "0.6.77-beta.20261129.1")).toBe(true);
     expect(isNewerRemoteVersion("0.6.77", "0.6.77-beta.20261129.1")).toBe(true);
     expect(isNewerRemoteVersion("0.6.79-beta.20261208.1", "0.6.77-beta.20261129.1")).toBe(true);

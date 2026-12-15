@@ -19,7 +19,7 @@ let hydrationPromise: Promise<void> | null = null;
 let persistenceQueue: Promise<void> = Promise.resolve();
 
 function warn(action: string, error: unknown) {
-  console.warn(`[DBX][appearance:${action}]`, error);
+  console.warn(`[Dataz][appearance:${action}]`, error);
 }
 
 async function invokeTauri<T>(command: string, args?: Record<string, unknown>): Promise<T> {

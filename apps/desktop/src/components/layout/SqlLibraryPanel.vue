@@ -9,6 +9,8 @@ import {
   ArrowUpAZ,
   ArrowUpDown,
   Calendar,
+  ChevronDown,
+  ChevronRight,
   ChevronsDownUp,
   Clipboard,
   Copy,
@@ -1690,7 +1692,7 @@ function createDragGhost(sourceEl: HTMLElement, x: number, y: number) {
     box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     border-radius: var(--dbx-radius-fixed-4);
     background: var(--background, #fff);
-    border: 1px solid var(--border, #e5e7eb);
+    border: var(--hairline, 1px) solid var(--border, #e5e7eb);
     max-width: 220px;
     height: 24px;
     padding: 0 8px;
@@ -1980,7 +1982,7 @@ defineExpose({
               <button
                 v-if="row.type === 'connection'"
                 type="button"
-                class="relative flex w-full items-center gap-1 py-1.5 pr-2 text-left text-[13px] group hover:bg-accent/40 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                class="relative flex w-full items-center gap-1.5 rounded-[5px] py-0.5 pl-1.5 pr-2 text-left text-[13px] group hover:bg-accent/40 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 :data-sql-library-connection="row.connectionId || 'unassociated'"
                 :aria-expanded="isConnectionExpanded(row.connectionId)"
                 @click="toggleConnection(row.connectionId)"
@@ -1993,9 +1995,9 @@ defineExpose({
               </button>
               <div
                 v-else-if="row.type === 'folder'"
-                class="relative flex cursor-default items-center gap-1 py-1.5 pr-2 text-[13px] group"
+                class="sidebar-tree-guides relative flex cursor-default items-center gap-1.5 rounded-[5px] py-0.5 pr-2 text-[13px] group"
                 :data-sql-library-folder="row.folder.id"
-                :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+                :style="{ paddingLeft: `${8 + row.depth * 16}px`, '--tree-guides-width': `${row.depth * 16}px`, '--tree-guide-step': '16px' }"
                 :class="[showDropInside(row.folder.id) ? 'ring-1 ring-primary/50 bg-primary/5' : folderRowClass(row.folder.id), isDraggingItem(row.folder.id) ? 'opacity-50' : '']"
                 @mousedown="handleDragMouseDown($event, row.folder.id, 'folder')"
                 @mousemove="updateDropTarget($event, row.folder.id, 'folder')"
@@ -2010,7 +2012,18 @@ defineExpose({
               >
                 <div v-if="showDropBefore(row.folder.id)" class="absolute left-2 right-2 top-0 border-t-2 border-primary" />
                 <div v-if="showDropAfter(row.folder.id)" class="absolute left-2 right-2 bottom-0 border-b-2 border-primary" />
-                <component :is="isFolderExpanded(row.folder) ? FolderOpen : FolderClosed" class="h-4 w-4 text-amber-500 shrink-0" />
+                <button
+                  type="button"
+                  class="-mx-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+                  :aria-label="row.folder.name"
+                  :aria-expanded="isFolderExpanded(row.folder)"
+                  @mousedown.stop
+                  @click.stop="toggleFolder(row.folder.id)"
+                  @dblclick.stop
+                >
+                  <component :is="isFolderExpanded(row.folder) ? ChevronDown : ChevronRight" class="size-3.5" />
+                </button>
+                <FolderClosed class="size-4 shrink-0 fill-blue-500/10 text-blue-500" />
                 <template v-if="isRenamingFolder(row.folder.id)">
                   <input
                     :ref="setRenameInputRef"
@@ -2047,8 +2060,8 @@ defineExpose({
 
               <template v-else>
                 <div
-                  class="relative flex cursor-default items-center gap-1 py-1.5 pr-2 text-[13px] group"
-                  :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+                  class="sidebar-tree-guides relative flex cursor-default items-center gap-1.5 rounded-[5px] py-0.5 pr-2 text-[13px] group"
+                  :style="{ paddingLeft: `${8 + row.depth * 16}px`, '--tree-guides-width': `${row.depth * 16}px`, '--tree-guide-step': '16px' }"
                   :data-sql-library-file="row.file.id"
                   :class="[fileRowClass(row.file.id), isDraggingItem(row.file.id) ? 'opacity-50' : '']"
                   @mousedown="handleDragMouseDown($event, row.file.id, 'file')"
@@ -2064,7 +2077,7 @@ defineExpose({
                 >
                   <div v-if="showDropBefore(row.file.id)" class="absolute left-2 right-2 top-0 border-t-2 border-primary" />
                   <div v-if="showDropAfter(row.file.id)" class="absolute left-2 right-2 bottom-0 border-b-2 border-primary" />
-                  <FileText class="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                  <FileText class="ml-[18px] size-4 shrink-0 text-muted-foreground" />
                   <span v-if="isFileDirty(row.file)" aria-hidden="true" class="dirty-sql-library-marker">*</span>
                   <template v-if="isRenamingFile(row.file.id)">
                     <input

@@ -7,7 +7,7 @@ import type { ConnectionConfig } from "@/types/database";
 
 const connection = (db_type: string, driver_profile?: string) => ({ db_type, driver_profile }) as ConnectionConfig;
 const publicDir = path.resolve("apps/desktop/public");
-const manifest = JSON.parse(readFileSync(path.resolve("crates/dbx-core/assets/database-drivers.manifest.json"), "utf8")) as {
+const manifest = JSON.parse(readFileSync(path.resolve("crates/dataz-core/assets/database-drivers.manifest.json"), "utf8")) as {
   drivers: Array<{ dbType: string; driverProfiles?: Array<{ profile: string }> }>;
 };
 

@@ -45,8 +45,8 @@ export function main(args = process.argv.slice(2)) {
   if (args[0] === "--run-signed") {
     if (process.platform !== "darwin" || !args[1]) throw new Error("The signing runner requires a macOS development executable.");
     const binary = realpathSync.native(args[1]);
-    if (path.basename(binary) !== "dbx" || path.basename(path.dirname(binary)) !== "debug") {
-      throw new Error("The development signing runner only accepts a debug/dbx executable.");
+    if (path.basename(binary) !== "dataz" || path.basename(path.dirname(binary)) !== "debug") {
+      throw new Error("The development signing runner only accepts a debug/dataz executable.");
     }
     signDevelopmentBinary(binary);
     run(binary, args.slice(2));
@@ -55,7 +55,7 @@ export function main(args = process.argv.slice(2)) {
   const tauriArgs = developmentArgs(args);
   if (process.platform === "darwin" && !args.some((arg) => ["--help", "-h", "--version", "-V"].includes(arg))) {
     for (const target of ["AARCH64_APPLE_DARWIN", "X86_64_APPLE_DARWIN"]) {
-      if (process.env[`CARGO_TARGET_${target}_RUNNER`]) throw new Error(`Unset CARGO_TARGET_${target}_RUNNER before using the DBX development signing runner.`);
+      if (process.env[`CARGO_TARGET_${target}_RUNNER`]) throw new Error(`Unset CARGO_TARGET_${target}_RUNNER before using the dataz development signing runner.`);
     }
     ensureSigningIdentity();
   }

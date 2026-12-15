@@ -91,7 +91,7 @@ review_classified.json
 
 # Logs
 *.log
-/.dbx-dev/
+/.dataz-dev/
 
 
 # Generated changelog data
@@ -103,7 +103,7 @@ portable/
 DBX_*_x64-portable.zip
 .agents/skills
 .pnpm-store/*
-.dbx-web
+.dataz-web
 # Local devtest connections (contains credentials; do not commit)
 dbx-devtest-connections.json
 .npmrc
@@ -112,3 +112,14 @@ dbx-devtest-connections.json
 /docs/TEST_ENVIRONMENTS.md
 .wrangler/
 spark-paimon-merge.bundle
+
+# MCP platform executables are produced by the release build.
+/packages/mcp-*/bin/dataz-mcp
+/packages/mcp-*/bin/dataz-mcp.exe
+
+# Local code-signing material
+*.p12
+*.pfx
+*.p8
+*.key
+updater.password

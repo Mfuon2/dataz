@@ -15,7 +15,7 @@ import {
   updateMcpAllowedConnectionIds,
 } from "@/lib/mcp/mcpPolicySelection";
 
-const mcpServerSource = readFileSync(new URL("../../../../../../crates/dbx-mcp/src/server.rs", import.meta.url), "utf8");
+const mcpServerSource = readFileSync(new URL("../../../../../../crates/dataz-mcp/src/server.rs", import.meta.url), "utf8");
 
 describe("MCP execution permission selection", () => {
   it("maps the persisted policy to the three UI modes", () => {
@@ -84,50 +84,50 @@ describe("MCP policy connection selection", () => {
 
 describe("MCP tool permission selection", () => {
   it("lists every tool registered by the MCP server", () => {
-    const registeredToolNames = [...mcpServerSource.matchAll(/name\s*=\s*"(dbx_[^"]+)"/g)].map((match) => match[1]).sort();
+    const registeredToolNames = [...mcpServerSource.matchAll(/name\s*=\s*"(dataz_[^"]+)"/g)].map((match) => match[1]).sort();
 
     expect(MCP_TOOL_OPTIONS.map((tool) => tool.name).sort()).toEqual(registeredToolNames);
   });
 
   it("keeps the Salesforce tools individually switchable, writes included", () => {
-    expect(MCP_TOOL_OPTIONS.filter((tool) => tool.name.startsWith("dbx_salesforce_")).map((tool) => [tool.name, tool.labelKey])).toEqual([
-      ["dbx_salesforce_current_user", "settings.mcpToolSalesforceCurrentUser"],
-      ["dbx_salesforce_prepare_write", "settings.mcpToolSalesforcePrepareWrite"],
-      ["dbx_salesforce_apply_write", "settings.mcpToolSalesforceApplyWrite"],
+    expect(MCP_TOOL_OPTIONS.filter((tool) => tool.name.startsWith("dataz_salesforce_")).map((tool) => [tool.name, tool.labelKey])).toEqual([
+      ["dataz_salesforce_current_user", "settings.mcpToolSalesforceCurrentUser"],
+      ["dataz_salesforce_prepare_write", "settings.mcpToolSalesforcePrepareWrite"],
+      ["dataz_salesforce_apply_write", "settings.mcpToolSalesforceApplyWrite"],
     ]);
 
     // An admin can expose reading (identity + SOQL) without handing over the write path.
-    const readOnlySfdc = toggleMcpAllowedToolName(null, "dbx_salesforce_apply_write", false);
-    expect(toggleMcpAllowedToolName(readOnlySfdc, "dbx_salesforce_prepare_write", false)).not.toContain("dbx_salesforce_prepare_write");
-    expect(readOnlySfdc).toContain("dbx_salesforce_current_user");
+    const readOnlySfdc = toggleMcpAllowedToolName(null, "dataz_salesforce_apply_write", false);
+    expect(toggleMcpAllowedToolName(readOnlySfdc, "dataz_salesforce_prepare_write", false)).not.toContain("dataz_salesforce_prepare_write");
+    expect(readOnlySfdc).toContain("dataz_salesforce_current_user");
   });
 
   it("keeps batch execution allowed when allow-all becomes an explicit allowlist", () => {
-    const next = toggleMcpAllowedToolName(null, "dbx_send_message", false);
+    const next = toggleMcpAllowedToolName(null, "dataz_send_message", false);
 
-    expect(next).toContain("dbx_execute_batch");
-    expect(next).not.toContain("dbx_send_message");
+    expect(next).toContain("dataz_execute_batch");
+    expect(next).not.toContain("dataz_send_message");
   });
 
   it("keeps Kafka reading independent from message sending", () => {
-    const next = toggleMcpAllowedToolName(null, "dbx_send_message", false);
-    expect(next).toContain("dbx_peek_messages");
-    expect(toggleMcpAllowedToolName(next, "dbx_peek_messages", false)).not.toContain("dbx_peek_messages");
-    expect(toggleMcpAllowedToolName([], "dbx_peek_messages", true)).toEqual(["dbx_peek_messages"]);
+    const next = toggleMcpAllowedToolName(null, "dataz_send_message", false);
+    expect(next).toContain("dataz_peek_messages");
+    expect(toggleMcpAllowedToolName(next, "dataz_peek_messages", false)).not.toContain("dataz_peek_messages");
+    expect(toggleMcpAllowedToolName([], "dataz_peek_messages", true)).toEqual(["dataz_peek_messages"]);
   });
 
   it("lets batch execution be enabled and disabled independently", () => {
-    expect(toggleMcpAllowedToolName(["dbx_execute_query"], "dbx_execute_batch", true)).toEqual(["dbx_execute_query", "dbx_execute_batch"]);
-    expect(toggleMcpAllowedToolName(["dbx_execute_query", "dbx_execute_batch"], "dbx_execute_batch", false)).toEqual(["dbx_execute_query"]);
-    expect(MCP_TOOL_OPTIONS.find((tool) => tool.name === "dbx_execute_batch")?.labelKey).toBe("settings.mcpToolExecuteBatch");
+    expect(toggleMcpAllowedToolName(["dataz_execute_query"], "dataz_execute_batch", true)).toEqual(["dataz_execute_query", "dataz_execute_batch"]);
+    expect(toggleMcpAllowedToolName(["dataz_execute_query", "dataz_execute_batch"], "dataz_execute_batch", false)).toEqual(["dataz_execute_query"]);
+    expect(MCP_TOOL_OPTIONS.find((tool) => tool.name === "dataz_execute_batch")?.labelKey).toBe("settings.mcpToolExecuteBatch");
   });
 
-  it("exposes dbx_explain_query independently with its settings label", () => {
-    expect(MCP_TOOL_OPTIONS.find((tool) => tool.name === "dbx_explain_query")?.labelKey).toBe("settings.mcpToolExplainQuery");
-    const withoutExplain = toggleMcpAllowedToolName(null, "dbx_explain_query", false);
-    expect(withoutExplain).not.toContain("dbx_explain_query");
-    expect(withoutExplain).toContain("dbx_query");
-    expect(toggleMcpAllowedToolName(["dbx_query"], "dbx_explain_query", true)).toEqual(["dbx_query", "dbx_explain_query"]);
+  it("exposes dataz_explain_query independently with its settings label", () => {
+    expect(MCP_TOOL_OPTIONS.find((tool) => tool.name === "dataz_explain_query")?.labelKey).toBe("settings.mcpToolExplainQuery");
+    const withoutExplain = toggleMcpAllowedToolName(null, "dataz_explain_query", false);
+    expect(withoutExplain).not.toContain("dataz_explain_query");
+    expect(withoutExplain).toContain("dataz_query");
+    expect(toggleMcpAllowedToolName(["dataz_query"], "dataz_explain_query", true)).toEqual(["dataz_query", "dataz_explain_query"]);
   });
 });
 

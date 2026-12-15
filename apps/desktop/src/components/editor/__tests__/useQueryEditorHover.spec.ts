@@ -109,7 +109,7 @@ describe("QueryEditor hover resolution", () => {
     store.lookupLocalCompletionTables.mockReturnValue([{ name: "users", schema: "public" }]);
     (await resolve())!.create();
     expect(createHoverDom.mock.calls[0][2]).toBeUndefined();
-    expect(createHoverDom.mock.calls[0][3]).toEqual(["[DBX] Failed to load table structure — check connection"]);
+    expect(createHoverDom.mock.calls[0][3]).toEqual(["[Dataz] Failed to load table structure — check connection"]);
     expect(getColumns).not.toHaveBeenCalled();
     expect(listIndexes).not.toHaveBeenCalled();
   });
@@ -233,7 +233,7 @@ describe("QueryEditor hover resolution", () => {
     const { store, resolve, createHoverDom } = createHarness();
     store.lookupLocalCompletionTables.mockReturnValue([{ name: "users", schema: "public" }]);
     (await resolve())!.create();
-    expect(createHoverDom).toHaveBeenCalledWith("users", expect.any(String), undefined, ["[DBX] Failed to load table structure — check connection"]);
+    expect(createHoverDom).toHaveBeenCalledWith("users", expect.any(String), undefined, ["[Dataz] Failed to load table structure — check connection"]);
   });
 
   it("suppresses a late DDL tooltip when a context menu opens during its request", async () => {

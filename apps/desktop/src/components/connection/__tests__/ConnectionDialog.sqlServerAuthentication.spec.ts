@@ -220,7 +220,7 @@ describe("SQL Server Windows authentication", () => {
   });
 
   it("saves Windows authentication, clears unused SQL credentials, and preserves advanced parameters", async () => {
-    await mountDialog(sqlServerConnection({ url_params: "applicationName={DBX; Client};encrypt=true" }));
+    await mountDialog(sqlServerConnection({ url_params: "applicationName={Dataz; Client};encrypt=true" }));
     buttonByText("Windows (current account, NTLM)")!.click();
     await settle();
     expect(document.body.textContent).toContain("Only NTLM is supported; Kerberos is not supported.");
@@ -235,7 +235,7 @@ describe("SQL Server Windows authentication", () => {
     await settle();
     expect(store.updateConnection).toHaveBeenCalledWith(
       expect.objectContaining({
-        url_params: "applicationName={DBX; Client};encrypt=true;sqlserverAuth=windows",
+        url_params: "applicationName={Dataz; Client};encrypt=true;sqlserverAuth=windows",
         username: "",
         password: "",
         save_password: false,
@@ -284,7 +284,7 @@ describe("SQL Server Windows authentication", () => {
   });
 
   it("blocks Windows authentication when TLS encryption is disabled via encrypt=false", async () => {
-    await mountDialog(sqlServerConnection({ url_params: "applicationName={DBX; Client};encrypt=false" }));
+    await mountDialog(sqlServerConnection({ url_params: "applicationName={Dataz; Client};encrypt=false" }));
     buttonByText("Windows (current account, NTLM)")!.click();
     await settle();
     expect(document.body.textContent).toContain("Windows authentication requires TLS encryption.");
@@ -308,7 +308,7 @@ describe("SQL Server Windows authentication", () => {
   });
 
   it.each(["sql", "windows"] as const)("normalizes a host-entered port on submit without blur for %s authentication", async (authentication) => {
-    await mountDialog(sqlServerConnection({ url_params: "applicationName={DBX; Client}" }));
+    await mountDialog(sqlServerConnection({ url_params: "applicationName={Dataz; Client}" }));
     if (authentication === "windows") {
       buttonByText("Windows (current account, NTLM)")!.click();
       await settle();
@@ -324,7 +324,7 @@ describe("SQL Server Windows authentication", () => {
         host: "sqlserver.example.test",
         port: 15433,
         external_config: expect.objectContaining({ portExplicit: true }),
-        url_params: authentication === "windows" ? "applicationName={DBX; Client}&sqlserverAuth=windows" : "applicationName={DBX; Client}",
+        url_params: authentication === "windows" ? "applicationName={Dataz; Client}&sqlserverAuth=windows" : "applicationName={Dataz; Client}",
         username: authentication === "windows" ? "" : "dbx_test",
         password: authentication === "windows" ? "" : "secret",
         save_password: authentication !== "windows",

@@ -5,12 +5,12 @@ use base64::Engine;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use dbx_core::agent_service::AgentProgressEvent;
-use dbx_core::jdbc::{
+use dataz_core::agent_service::AgentProgressEvent;
+use dataz_core::jdbc::{
     self, JdbcDriverInfo, JdbcLocalBundleInfo, JdbcMavenBundleInfo, JdbcMavenInstallRequest, JdbcPluginStatus,
 };
-use dbx_core::models::connection::ConnectionConfig;
-use dbx_core::plugins::{
+use dataz_core::models::connection::ConnectionConfig;
+use dataz_core::plugins::{
     ActivePluginSession, InstalledPlugin, InstalledPluginInfo, PluginConnectionActionResult,
     PluginFilesystemListResult, PluginFilesystemMutationResult, PluginFilesystemReadResult, PluginInstallPolicy,
     PluginInstallResponse, PluginMarketplace, PluginMarketplaceInstallRequest, PluginPackageInstaller,
@@ -194,7 +194,7 @@ pub fn install_host_observation_bridge(app: &tauri::AppHandle, state: Arc<AppSta
                         continue;
                     }
                     let Some(permission) =
-                        dbx_core::models::observability::HostObservationEvent::permission_for_kind(&event.kind)
+                        dataz_core::models::observability::HostObservationEvent::permission_for_kind(&event.kind)
                     else {
                         continue;
                     };
@@ -399,7 +399,7 @@ pub async fn uninstall_plugin(
         .await?
         .into_iter()
         .filter(|connection| {
-            connection.db_type == dbx_core::models::connection::DatabaseType::Plugin
+            connection.db_type == dataz_core::models::connection::DatabaseType::Plugin
                 && connection.plugin_id.as_deref() == Some(plugin_id.as_str())
         })
         .map(|connection| connection.name)

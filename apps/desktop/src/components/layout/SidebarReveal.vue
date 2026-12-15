@@ -133,10 +133,8 @@ defineExpose({ dismiss });
   box-shadow: 6px 0 20px rgb(0 0 0 / 18%);
 }
 .sidebar-reveal-inset {
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  border-radius: var(--radius);
+  inset: var(--panel-gap) auto var(--panel-gap) var(--panel-gap);
+  border-radius: var(--panel-radius);
 }
 .sidebar-reveal-enter-active,
 .sidebar-reveal-leave-active {

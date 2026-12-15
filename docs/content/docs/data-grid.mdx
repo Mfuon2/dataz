@@ -1,9 +1,9 @@
 ---
 title: Data Grid
-description: Browse, filter, edit, validate, copy, and export query results or table data in DBX.
+description: Browse, filter, edit, validate, copy, and export query results or table data in dataz.
 ---
 
-The data grid displays query results and table data. It covers both read-only analysis and small, controlled changes: browsing large result sets, filtering and sorting, inspecting complex values, bulk copying, and generating previewable `INSERT`, `UPDATE`, or `DELETE` statements when DBX can reliably identify the target rows.
+The data grid displays query results and table data. It covers both read-only analysis and small, controlled changes: browsing large result sets, filtering and sorting, inspecting complex values, bulk copying, and generating previewable `INSERT`, `UPDATE`, or `DELETE` statements when dataz can reliably identify the target rows.
 
 <Callout type="info">Redis, MongoDB, vector databases, HBase, and other systems use their own specialized data interfaces. This page focuses on relational and SQL-compatible result grids.</Callout>
 
@@ -11,7 +11,7 @@ The data grid displays query results and table data. It covers both read-only an
 
 The view options provide independent **Hide NULL** and **Hide NULL / empty-string columns** switches. The latter hides columns whose currently loaded values are all `NULL` or `""`, including mixtures of both. It does not hide zero, `false`, whitespace, or columns based on an empty result. Both switches default to off and preserve manually hidden columns when disabled.
 
-DBX uses virtual scrolling and renders only the visible area. The horizontal and vertical scrollbars match the SQL editor: the thumb widens when hovered or dragged without changing the viewport size. Common browsing operations include:
+dataz uses virtual scrolling and renders only the visible area. The horizontal and vertical scrollbars match the SQL editor: the thumb widens when hovered or dragged without changing the viewport size. Common browsing operations include:
 
 - Dragging column edges to resize, or double-clicking to fit content
 - Dragging headers to reorder columns and saving the layout per table or query
@@ -39,7 +39,7 @@ The `WHERE` and `ORDER BY` inputs support long expressions, collapse/expand beha
 
 ## When Results Are Editable
 
-Results are editable only when DBX can identify the target table and has enough key or row-identity information to generate reviewable SQL.
+Results are editable only when dataz can identify the target table and has enough key or row-identity information to generate reviewable SQL.
 
 | Result type | Typical behavior |
 | --- | --- |
@@ -63,7 +63,7 @@ Read-only cells can still open details, copy, and export. Check the data header 
 - **Generate values** with built-in test-data generators for selected cells
 - **Update by `WHERE`** in MySQL table-data views to set one writable column for every database row matching a condition you enter, including rows outside the loaded page
 
-DBX uses specialized controls for recognizable date/time, enum, JSON, and related types. Before bulk editing, verify that the selected region matches the target column types.
+dataz uses specialized controls for recognizable date/time, enum, JSON, and related types. Before bulk editing, verify that the selected region matches the target column types.
 
 ## Keyboard
 
@@ -73,9 +73,9 @@ DBX uses specialized controls for recognizable date/time, enum, JSON, and relate
 
 ## SQL Preview and Save
 
-Row-level relational mutations remain local until saved. DBX then shows the generated `INSERT`, `UPDATE`, and `DELETE` statements.
+Row-level relational mutations remain local until saved. dataz then shows the generated `INSERT`, `UPDATE`, and `DELETE` statements.
 
-A MySQL condition-wide bulk update is different because not all matching rows are necessarily loaded into the grid. In the bulk-edit dialog, use the current table filter or build matching conditions by choosing columns, operators, and values; combine multiple rules with `AND` or `OR`. A custom `WHERE` expression remains available as an advanced option. You can preview the estimated affected-row count before continuing; it is a snapshot and the actual count can differ when the update executes. DBX shows the exact `UPDATE ... WHERE ...` statement in a danger confirmation and executes it immediately after confirmation. The database evaluates the condition at execution time, and DBX cannot generate reliable rollback SQL for rows that were not loaded.
+A MySQL condition-wide bulk update is different because not all matching rows are necessarily loaded into the grid. In the bulk-edit dialog, use the current table filter or build matching conditions by choosing columns, operators, and values; combine multiple rules with `AND` or `OR`. A custom `WHERE` expression remains available as an advanced option. You can preview the estimated affected-row count before continuing; it is a snapshot and the actual count can differ when the update executes. dataz shows the exact `UPDATE ... WHERE ...` statement in a danger confirmation and executes it immediately after confirmation. The database evaluates the condition at execution time, and dataz cannot generate reliable rollback SQL for rows that were not loaded.
 
 Review these details before saving:
 
@@ -107,7 +107,7 @@ Formatting and preview actions usually affect display only. Actual edits still b
 
 When a column holds values encrypted or encoded with a custom business algorithm, install a native plugin that declares the
 `sql-value-codec-v1` capability. Right-click a cell and choose **Decode with Plugin**, or pick **Plugin decode** in the
-cell details **Convert preview** panel, then click **Convert** (when several decoder plugins are installed, choose one first). DBX shows the text or pretty-printed JSON the
+cell details **Convert preview** panel, then click **Convert** (when several decoder plugins are installed, choose one first). dataz shows the text or pretty-printed JSON the
 plugin returns. Binary columns offer plugin decoding only, and the plugin receives the original bytes.
 
 The current cell's value is sent to the selected plugin only when you click **Convert**. The plugin receives the database
@@ -117,7 +117,7 @@ Without a codec plugin installed, neither the context menu nor the transform kin
 
 Decoded results are a read-only preview: they are never written back to the database and never enter the grid, exports
 or AI context. Developers can follow the
-[SQL value codec protocol](https://github.com/t8y2/dbx/blob/main/plugins/README.md#sql-value-codec-capability).
+[SQL value codec protocol](https://github.com/Mfuon2/dataz/blob/main/plugins/README.md#sql-value-codec-capability).
 
 ## Transposed View
 
@@ -154,7 +154,7 @@ The grid supports individual cells, rectangular ranges, full rows, and multiple 
 - Exclude primary keys when creating a template for new records
 - Include qualified database names by default when copying rows as SQL DML (`INSERT` and `UPDATE`); migration re-enables this by default for users who previously unchecked it, and it can be customized in extractor settings
 
-When DBX can resolve a foreign-key relationship, a cell can navigate to the referenced record. This depends on metadata and target-connection permissions.
+When dataz can resolve a foreign-key relationship, a cell can navigate to the referenced record. This depends on metadata and target-connection permissions.
 
 ## Export
 

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
-export const SITE_URL = "https://dbxio.com";
-export const SITE_NAME = "DBX";
-export const DEFAULT_DESCRIPTION = "DBX is a free, open-source database client for MySQL, PostgreSQL, SQLite, Redis and 100+ data systems, with SQL editing, AI assistance and Docker self-hosting.";
-export const DEFAULT_OG_IMAGE = "https://dl.dbxio.com/assets/readme-hero-20260925.png";
+import { SITE_URL } from "./siteUrl.mjs";
+
+export { SITE_URL };
+export const SITE_NAME = "dataz";
+export const DEFAULT_DESCRIPTION = "dataz is an open-source database IDE for writing SQL, exploring schemas, and working with data on the desktop or in a self-hosted browser workspace.";
 
 const LOCALE_MAP: Record<string, string> = {
   en: "en_US",
@@ -38,8 +39,6 @@ export function buildMetadata({ title, description, path, lang, ogType = "websit
   const normalizedPath = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   const canonical = `${SITE_URL}${normalizedPath}`;
   const locale = LOCALE_MAP[lang] ?? "en_US";
-  const defaultImage = { url: DEFAULT_OG_IMAGE, width: 1792, height: 896 };
-  const ogImages = images?.map((url) => (url === DEFAULT_OG_IMAGE ? defaultImage : { url })) ?? [defaultImage];
 
   const base: Metadata = {
     title,
@@ -66,17 +65,15 @@ export function buildMetadata({ title, description, path, lang, ogType = "websit
       type: ogType,
       locale,
       alternateLocale: Object.values(LOCALE_MAP).filter((alternate) => alternate !== locale),
-      images: ogImages,
+      ...(images?.length ? { images } : {}),
     },
     twitter: {
-      card: "summary_large_image",
+      card: images?.length ? "summary_large_image" : "summary",
       title,
       description,
-      images: images ?? [DEFAULT_OG_IMAGE],
+      ...(images?.length ? { images } : {}),
     },
-    other: {
-      "og:image:alt": title,
-    },
+    ...(images?.length ? { other: { "og:image:alt": title } } : {}),
   };
 
   if (lastModified) {

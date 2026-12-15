@@ -14,7 +14,7 @@ const languageOptions = [
   { value: "en", label: "English" },
   { value: "zh_pinyin", label: "Chinese (Pinyin)" },
   { value: "zh_eng", label: "Chinese (Eng)" },
-  { value: "zh_hans", label: "Chinese (简体中文)" },
+  { value: "zh_hans", label: "Simplified Chinese" },
   { value: "ja_romaji", label: "Japanese (Romaji)" },
   { value: "ja", label: "Japanese (日本語)" },
 ];

@@ -1,4 +1,4 @@
-// Records a PR's UI changes in the real app: dbx-web is already running
+// Records a PR's UI changes in the real app: dataz-web is already running
 // (run.sh), this reads the PR's diff, has DeepSeek plan what to show from it
 // and the page as it really is, then walks the plan in Chromium with the
 // mouse drawn in (cursor.js) — screenshots always, a video when the change
@@ -9,7 +9,6 @@
 // SRC_DIR (the PR's source, for code context), DEEPSEEK_API_KEY, SECRETS
 // (words that must never be on screen, one per line), UI_LOCALE (zh-CN),
 // PLAN_MODEL, PLAN_FILE (a plan to walk instead of asking for one).
-import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -124,7 +123,7 @@ async function askPlanner(messages) {
       body: JSON.stringify({ model: MODEL, messages, response_format: { type: "json_object" }, max_tokens: 16000 }),
       signal: AbortSignal.timeout(240e3),
     });
-    if (!res.ok) throw new Error(`planner API ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    if (!res.ok) throw new Error(`planner API returned HTTP ${res.status}`);
     const j = await res.json();
     const text = j.choices?.[0]?.message?.content ?? "";
     try {
@@ -259,7 +258,7 @@ async function codeContext(diff, src) {
   return out + (entries ? `\n=== how the changes are reached (other components rendering/opening them — the entry points to plan from) ===\n${entries}` : "");
 }
 
-const GUIDE = `You plan a short screen recording of dbx, a database GUI (shown here in a browser at ${VIEW.width}x${VIEW.height}). It runs for real on a sandbox machine: the web build of the app against a dbx-web backend with password protection off, and made-up data beside it (seed.mjs) so the pages that need data have some. That data: two saved SQLite connections, "商店 Shop (SQLite)" (tables customers, products, orders, audit_log, a view v_daily_revenue, foreign keys and a trigger) and "分析 Analytics (SQLite)" (events with 5000 rows — the grid pages — and daily_stats with 90 days); a small sample.csv (name,category,price,stock) for import dialogs; a saved-SQL folder "常用查询" with three files; and query history over the last three days across both connections, real executions mixed with seeded entries, a few failures among them. The UI language is ${LOCALE}. What it doesn't have: any server database (MySQL, PostgreSQL, Redis, MongoDB… none are connected — connection dialogs can be opened but not completed), no AI provider configured, no plugins or JDBC drivers installed, no SSH tunnels.
+const GUIDE = `You plan a short screen recording of dbx, a database GUI (shown here in a browser at ${VIEW.width}x${VIEW.height}). It runs for real on a sandbox machine: the web build of the app against a dataz-web backend with password protection off, and made-up data beside it (seed.mjs) so the pages that need data have some. That data: two saved SQLite connections, "商店 Shop (SQLite)" (tables customers, products, orders, audit_log, a view v_daily_revenue, foreign keys and a trigger) and "分析 Analytics (SQLite)" (events with 5000 rows — the grid pages — and daily_stats with 90 days); a small sample.csv (name,category,price,stock) for import dialogs; a saved-SQL folder "常用查询" with three files; and query history over the last three days across both connections, real executions mixed with seeded entries, a few failures among them. The UI language is ${LOCALE}. What it doesn't have: any server database (MySQL, PostgreSQL, Redis, MongoDB… none are connected — connection dialogs can be opened but not completed), no AI provider configured, no plugins or JDBC drivers installed, no SSH tunnels.
 
 dbx is a single-page app with no URL routing: every recording starts from the page as it opens. The left sidebar is a tree that opens one level at a time: a click on a connection lists its databases (SQLite shows one, "main 默认库"), a click on that database node lists its tables, and a click on a table opens its data grid — the query editor, table data, structure, ER diagram are that connection's tabs. Tree rows are plain divs inside div.connection-tree-content — click them as div.connection-tree-content div with the node's text, never as buttons. A double-click on a connection instead opens a database-browser tab, so working down the tree is how a table is reached; the outline you are given shows the app at rest, connections collapsed, so a node the plan needs that isn't in it has to be expanded into view first, not looked for on other pages. The search box above the tree (placeholder 搜索...) can reveal a node without that clicking, but while it holds text it filters the tree — a blank tree with text in the box means no match, and its text survives everything else the plan does: clear it with the × at its right end before walking the tree by hand, and never plan other steps while it holds text. The toolbar above the editor runs the SQL; other panels (SQL 库, 查询历史, 全局搜索, 设置) open from the interface itself. Action buttons in toolbars and dialogs are elements carrying data-slot="button", not the button tag — a step targeting "button" matches both, and grid toolbar actions also carry data-toolbar-action (camelCase, e.g. addRow). An editable table's grid toolbar has a 新增行 action (data-toolbar-action="addRow") that adds one row on a click; the icon button beside it, carrying aria-label="新增行" and no label text, opens a menu whose 插入多行… entry opens the insert-rows dialog (title 新增多行, row-count input #insert-rows-count). Two ways of working that reach further than clicks:
 - The query editor runs any SQL against the sandbox's SQLite databases (they are throwaway — writes are fine): when a state needs data (a result with no columns, an empty table, a table of a shape), open a connection, type the SQL that produces it and run it, and show the state it makes.
@@ -590,42 +589,68 @@ async function runStep(page, step, scene) {
   if (step.do !== "shot") await checkLeak(page, `after ${step.do}`);
 }
 
-async function main() {
-  await fs.mkdir(OUT, { recursive: true });
+async function plannerPrompt(appOutline, sourceDirectory) {
   const diff = await fs.readFile(env("DIFF_FILE"), "utf8");
   const body = await fs.readFile(env("PR_BODY_FILE", "/dev/null"), "utf8").catch(() => "");
-  const browser = await chromium.launch();
-  const ctxOpts = { viewport: VIEW, deviceScaleFactor: 2, locale: LOCALE, colorScheme: "light" };
-
-  // what the app looks like now, for the plan
-  const look = await browser.newContext(ctxOpts);
-  const lp = await look.newPage();
-  const outlines = {};
-  try {
-    await lp.goto(BASE);
-    await settle(lp);
-    outlines.app = await lp.evaluate(outline);
-  } catch (e) {
-    outlines.app = `(failed to load: ${e.message})`;
-  }
-  await look.close();
-
-  const MAXDIFF = 150e3;
-  const code = await codeContext(diff, env("SRC_DIR")).catch((e) => (log("code context:", e.message), ""));
-  log(`code context: ${code.length} characters`);
-  const ask = [
+  const title = env("PR_TITLE_FILE")
+    ? (await fs.readFile(env("PR_TITLE_FILE"), "utf8")).trim()
+    : env("PR_TITLE", "");
+  const maxDiff = 150_000;
+  const code = await codeContext(diff, sourceDirectory).catch((error) => (log("code context:", error.message), ""));
+  return [
     { role: "system", content: GUIDE },
     {
       role: "user",
-      content: `PR title: ${env("PR_TITLE", "")}\n\nPR description:\n${body.slice(0, 6000)}\n\nDiff${diff.length > MAXDIFF ? " (cut)" : ""}:\n${diff.slice(0, MAXDIFF)}\n\n` + `=== outline: app ===\n${outlines.app}` + (code ? `\n\n=== the changed frontend files (the PR's version) ===\n${code}` : ""),
+      content: `PR title: ${title}\n\nPR description:\n${body.slice(0, 6000)}\n\nDiff${diff.length > maxDiff ? " (cut)" : ""}:\n${diff.slice(0, maxDiff)}\n\n`
+        + `=== outline: app ===\n${appOutline}`
+        + (code ? `\n\n=== the changed frontend files (the PR's version) ===\n${code}` : ""),
     },
   ];
+}
+
+async function planPreview(destination) {
+  let plan = null;
+  if (API_KEY) {
+    try {
+      const prompt = await plannerPrompt("The live outline is unavailable. Use the diff and the app structure described above.");
+      plan = await askPlanner(prompt);
+    } catch (error) {
+      log("Planner unavailable:", error.message);
+    }
+  }
+  await fs.writeFile(destination, JSON.stringify(plan));
+}
+
+async function main() {
+  await fs.mkdir(OUT, { recursive: true });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  const ctxOpts = { viewport: VIEW, deviceScaleFactor: 2, locale: LOCALE, colorScheme: "light" };
+
+  let ask;
   let plan;
   try {
-    plan = env("PLAN_FILE") ? JSON.parse(await fs.readFile(env("PLAN_FILE"), "utf8")) : await askPlanner(ask);
-  } catch (e) {
+    if (env("PLAN_FILE")) {
+      plan = JSON.parse(await fs.readFile(env("PLAN_FILE"), "utf8"));
+    } else {
+      const look = await browser.newContext(ctxOpts);
+      const page = await look.newPage();
+      let appOutline;
+      try {
+        await page.goto(BASE);
+        await settle(page);
+        appOutline = await page.evaluate(outline);
+      } catch (error) {
+        appOutline = `(failed to load: ${error.message})`;
+      } finally {
+        await look.close();
+      }
+      ask = await plannerPrompt(appOutline, env("SRC_DIR"));
+      plan = await askPlanner(ask);
+    }
+  } catch (error) {
     plan = null;
-    manifest.errors.push(`plan: ${e.message}`);
+    manifest.errors.push(`plan: ${error.message}`);
   }
   if (!plan || plan.ui_change === false || !plan.scenes?.length) {
     manifest.summary = plan?.summary || "";
@@ -697,7 +722,7 @@ async function main() {
               await sleep(300);
             }
           } catch {}
-          if (repairs >= 3) continue;
+          if (!ask || repairs >= 3) continue;
           repairs++;
           // the page as it is now, and what went wrong: the rest of the scene again
           try {
@@ -769,7 +794,8 @@ async function poster(browser) {
   return "poster.png";
 }
 
-main().catch(async (e) => {
+const planDestination = process.argv[2] === "--plan" && process.argv[3];
+(planDestination ? planPreview(planDestination) : main()).catch(async (e) => {
   console.error(e);
   manifest.errors.push(`recorder: ${e.message}`);
   await fs.mkdir(OUT, { recursive: true }).catch(() => {});

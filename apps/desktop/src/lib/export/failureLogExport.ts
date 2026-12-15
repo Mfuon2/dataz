@@ -19,7 +19,7 @@ export const FAILURE_LOG_TEXT_TOO_LARGE = "FAILURE_LOG_TEXT_TOO_LARGE";
  *
  * A failure log stores the complete failing statements and the raw database
  * errors, which can contain credentials or personal data — that is the point of
- * the feature, and DBX deliberately does not redact them. The user is therefore
+ * the feature, and Dataz deliberately does not redact them. The user is therefore
  * warned the first time they export or copy, once per app run rather than on
  * every action, which would only train them to dismiss it.
  */

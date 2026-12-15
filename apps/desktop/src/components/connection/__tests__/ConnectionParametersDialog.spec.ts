@@ -175,7 +175,7 @@ describe("connection parameter editor transaction and legacy compatibility", () 
     expect(state.applied).toEqual([source]);
   });
   it("raw to table to raw preserves driver-specific escaping", async () => {
-    const source = ";password={a;b&c=d}}e};applicationName=DBX";
+    const source = ";password={a;b&c=d}}e};applicationName=Dataz";
     const state = await mount(source, { db_type: "sqlserver" });
     await click("Raw text");
     await click("Show raw text");

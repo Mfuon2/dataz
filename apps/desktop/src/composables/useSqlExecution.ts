@@ -28,7 +28,7 @@ import { isElasticsearchRestRequestText, parseElasticsearchRestRequestTarget, sp
 import { extractSqlParameterDescriptors, type SqlParameterDescriptor, type SqlParameterSyntax } from "@/lib/sql/sqlParameters";
 import { expandSqlVariables } from "@/lib/sql/sqlVariables";
 import { enabledSqlParameterSyntaxes, resolveSqlVariableSyntaxToggles } from "@/lib/sql/sqlVariableSyntax";
-import { assessProductionSql } from "@/lib/database/productionSafety";
+import { productionApproval, type ProductionApproval, assessProductionSql } from "@/lib/database/productionSafety";
 import { ensureReadOnlyWriteAccess } from "@/lib/database/readOnlyWriteAccess";
 import { mysqlDataCharsetEnabled } from "@/lib/connection/mysqlDataCharset";
 import { useProductionSafetyStore } from "@/stores/productionSafetyStore";
@@ -452,7 +452,7 @@ export function useSqlExecution(deps: {
         cancelEditorViewportRequest(options.editorViewportRequestId);
         return notStarted("blocked", context.tabId);
       }
-      if (highestSafety === "confirm") {
+      if (highestSafety === "confirm" && !context.connection.is_production) {
         dangerSql.value = sql;
         pendingDangerSql.value = sql;
         pendingDangerKind.value = "redis";
@@ -471,16 +471,18 @@ export function useSqlExecution(deps: {
     }
     const productionAssessment = assessProductionSql(sql, context.connection, tab.database);
     if (productionAssessment.active && productionAssessment.isMutation) {
+      const target = { connectionId: tab.connectionId, catalog: tab.catalog, database: tab.database, schema: tab.schema };
       // Production writes always need a new explicit decision; editor preferences cannot suppress this gate.
       const confirmed = await productionSafetyStore.requestConfirmation({
         sql,
+        dialect: context.connection?.db_type,
         connectionName: context.connection?.name,
         database: tab.database,
         productionDatabases: productionAssessment.databases,
         source: t("production.sourceSqlEditor"),
       });
-      if (confirmed) {
-        return doExecute(sql, sourceOffset, options);
+      if (confirmed && pendingSqlParameterTargetIntact(context.tabId, target)) {
+        return doExecute(sql, sourceOffset, options, productionApproval(sql, target));
       }
       cancelEditorViewportRequest(options.editorViewportRequestId);
       return notStarted("cancelled", context.tabId);
@@ -587,7 +589,7 @@ export function useSqlExecution(deps: {
     queryStore.setActiveResultIndex(executionTabId, sqlServerDataResultIndex !== undefined && sqlServerDataResultIndex >= 0 ? sqlServerDataResultIndex : sqlServerMessageResultIndex);
   }
 
-  async function doExecute(sql?: string, sourceOffset?: number, options: SqlExecutionOptions = {}): Promise<SqlExecutionOutcome> {
+  async function doExecute(sql?: string, sourceOffset?: number, options: SqlExecutionOptions = {}, approval?: ProductionApproval): Promise<SqlExecutionOutcome> {
     if (sql === undefined) {
       const context = captureExecutionContext(options.tabId);
       if (!context) {
@@ -670,6 +672,7 @@ export function useSqlExecution(deps: {
     const start = Date.now();
     const isRedis = executionDatabaseType === "redis";
     const producedResult = await queryStore.executeCurrentSql(sql, {
+      ...(approval ? { productionApproval: approval } : {}),
       tabId: executionTabId,
       ...(isRedis ? { skipRedisSafetyCheck: deps.blockDangerousRedisCommands?.value === false } : {}),
       ...(sourceOffset !== undefined ? { sourceOffset } : {}),
@@ -840,13 +843,16 @@ export function useSqlExecution(deps: {
       }
     }
 
+    let approval: ProductionApproval | undefined;
     const productionAssessment = assessProductionSql(sql, connection, executionTab.database);
     if (productionAssessment.active && productionAssessment.isMutation) {
+      approval = productionApproval(sql, executionTab);
       const confirmed = await waitForConfirmation(() =>
         productionSafetyStore.requestConfirmation({
           sql,
           connectionName: connection.name,
           database: executionTab.database,
+          dialect: connection.db_type,
           productionDatabases: productionAssessment.databases,
           source: t("production.sourceMultiDbSql"),
           scopeId: input.scopeId,
@@ -854,9 +860,7 @@ export function useSqlExecution(deps: {
       );
       if (cancelRequested()) return finish({ status: "cancelled" });
       if (!confirmed) return finish({ status: "skipped", errorMessage: t("dangerDialog.cancel") });
-    }
-
-    if (isDangerousSql(sql, connection.db_type) && settingsStore.editorSettings.confirmDangerousSqlExecution) {
+    } else if (isDangerousSql(sql, connection.db_type) && settingsStore.editorSettings.confirmDangerousSqlExecution) {
       const confirmed = await waitForConfirmation(() =>
         deps.requestDangerConfirmation?.({
           sql,
@@ -992,6 +996,7 @@ export function useSqlExecution(deps: {
         worker.lastExecutedSql = sql;
       } else
         await queryStore.executeTabSql(executionTabId, sql, {
+          ...(approval ? { productionApproval: approval } : {}),
           resultBaseSql: sql,
           // A multi-database run is read to be inspected and exported as one
           // merged table, so every source fetches a real body of rows instead of

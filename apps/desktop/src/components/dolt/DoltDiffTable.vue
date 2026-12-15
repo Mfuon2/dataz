@@ -271,7 +271,7 @@ onUnmounted(() => {
   top: 0;
   z-index: 2;
   min-width: 100%;
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--hairline, 1px) solid var(--border);
   background: var(--background);
   font-size: 11px;
   font-weight: 600;
@@ -289,8 +289,8 @@ onUnmounted(() => {
   box-sizing: border-box;
   min-width: 0;
   overflow: hidden;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-right: var(--hairline, 1px) solid var(--border);
+  border-bottom: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 65%, transparent);
   padding: 5px 8px;
   white-space: nowrap;
   text-overflow: ellipsis;

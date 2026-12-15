@@ -212,9 +212,9 @@ describe("PluginWorkbenchHost initialization", () => {
 
     const { frame } = await mountHost();
     const srcdoc = frame.getAttribute("srcdoc") ?? "";
-    expect(srcdoc).toContain('<script type="module" src="dbx-plugin://localhost/sample/entry/app.mjs"></script>');
-    expect(srcdoc).toContain('<base href="dbx-plugin://localhost/sample/entry/">');
-    expect(srcdoc).toContain("script-src 'unsafe-inline' blob: dbx-plugin:;");
+    expect(srcdoc).toContain('<script type="module" src="dataz-plugin://localhost/sample/entry/app.mjs"></script>');
+    expect(srcdoc).toContain('<base href="dataz-plugin://localhost/sample/entry/">');
+    expect(srcdoc).toContain("script-src 'unsafe-inline' blob: dataz-plugin:;");
     expect(mocks.readPluginUiAsset).not.toHaveBeenCalled();
   });
 

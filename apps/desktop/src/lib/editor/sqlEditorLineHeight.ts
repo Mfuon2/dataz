@@ -1,5 +1,5 @@
 export const SQL_EDITOR_LINE_HEIGHT_CSS_VAR = "--dbx-sql-editor-line-height";
-export const DEFAULT_SQL_EDITOR_LINE_HEIGHT = 1.6;
+export const DEFAULT_SQL_EDITOR_LINE_HEIGHT = 1.3;
 export const MIN_SQL_EDITOR_LINE_HEIGHT = 1.2;
 export const MAX_SQL_EDITOR_LINE_HEIGHT = 2.4;
 

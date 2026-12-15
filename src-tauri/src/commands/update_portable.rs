@@ -8,7 +8,7 @@ use std::io::{Cursor, Read};
 const MAX_PORTABLE_EXECUTABLE_BYTES: usize = 256 * 1024 * 1024;
 const MAX_PORTABLE_MANIFEST_BYTES: usize = 16 * 1024;
 const EMBEDDED_TAURI_CONFIG: &str = include_str!("../../tauri.conf.json");
-const PORTABLE_EXECUTABLE_NAME: &str = "DBX.exe";
+const PORTABLE_EXECUTABLE_NAME: &str = "dataz.exe";
 const PORTABLE_UPDATE_MANIFEST_NAME: &str = "portable-update.json";
 const PORTABLE_UPDATE_MANIFEST_SCHEMA_VERSION: u32 = 1;
 
@@ -45,11 +45,11 @@ pub(super) fn ensure_portable_version_is_newer(
 
 fn is_portable_upgrade(requested: &Version, current: &Version) -> bool {
     let channel = if requested.pre.is_empty() {
-        dbx_core::update::UpdateChannel::Stable
+        dataz_core::update::UpdateChannel::Stable
     } else {
-        dbx_core::update::UpdateChannel::Beta
+        dataz_core::update::UpdateChannel::Beta
     };
-    dbx_core::update::is_channel_update_available(channel, &requested.to_string(), &current.to_string())
+    dataz_core::update::is_channel_update_available(channel, &requested.to_string(), &current.to_string())
 }
 
 fn parse_portable_version(value: &str, label: &str) -> Result<Version, String> {
@@ -72,7 +72,7 @@ pub(super) fn portable_asset_name(version: &str, arch: &str) -> Result<String, S
     // Release workflows keep asset filenames at the stable base version even
     // when the signed executable carries a beta prerelease version.
     let base_version = format!("{}.{}.{}", version.major, version.minor, version.patch);
-    Ok(format!("DBX_{base_version}_{arch}-portable.zip"))
+    Ok(format!("dataz_{base_version}_{arch}-portable.zip"))
 }
 
 pub(super) fn verify_portable_archive(
@@ -96,7 +96,7 @@ pub(super) fn verify_portable_archive(
     public_key
         .verify(archive, &signature, true)
         .map_err(|error| format!("Portable update signature verification failed: {error}"))?;
-    // The manifest lives inside the signed ZIP and hashes DBX.exe, binding the
+    // The manifest lives inside the signed ZIP and hashes dataz.exe, binding the
     // requested version and architecture to the exact executable we install.
     validated_portable_executable(archive, expected_version, expected_arch).map(|_| ())
 }
@@ -164,7 +164,7 @@ fn validated_portable_executable(
     file.by_ref()
         .take((MAX_PORTABLE_EXECUTABLE_BYTES + 1) as u64)
         .read_to_end(&mut executable)
-        .map_err(|error| format!("Failed to extract DBX.exe from update ZIP: {error}"))?;
+        .map_err(|error| format!("Failed to extract dataz.exe from update ZIP: {error}"))?;
     if executable.len() > MAX_PORTABLE_EXECUTABLE_BYTES {
         return Err("Portable update executable is unexpectedly large.".to_string());
     }
@@ -222,8 +222,8 @@ pub(super) fn launch_portable_update_helper(archive: &[u8], version: &Version) -
     let current_exe =
         std::env::current_exe().map_err(|error| format!("Failed to locate the portable executable: {error}"))?;
     let exe_dir = current_exe.parent().ok_or_else(|| "Portable executable directory is unavailable.".to_string())?;
-    if !exe_dir.join("portable.dbx").is_file() {
-        return Err("Portable update marker is missing beside DBX.exe.".to_string());
+    if !exe_dir.join("portable.dataz").is_file() {
+        return Err("Portable update marker is missing beside dataz.exe.".to_string());
     }
 
     let timestamp = SystemTime::now()
@@ -236,7 +236,7 @@ pub(super) fn launch_portable_update_helper(archive: &[u8], version: &Version) -
         .create_new(true)
         .write(true)
         .open(&write_probe)
-        .map_err(|error| format!("The portable DBX directory is not writable: {error}"))?;
+        .map_err(|error| format!("The portable dataz directory is not writable: {error}"))?;
     fs::remove_file(&write_probe)
         .map_err(|error| format!("Failed to finish portable directory write check: {error}"))?;
 
@@ -246,7 +246,7 @@ pub(super) fn launch_portable_update_helper(archive: &[u8], version: &Version) -
     let staging_dir = portable_update_staging_dir(exe_dir, &update_id);
     fs::create_dir(&staging_dir)
         .map_err(|error| format!("Failed to create portable update staging directory: {error}"))?;
-    let staged_exe = staging_dir.join("DBX.exe.new");
+    let staged_exe = staging_dir.join("dataz.exe.new");
     let script_path = staging_dir.join("apply-update.ps1");
     let backup_exe = exe_dir.join(format!(".DBX-{update_id}.old.exe"));
 
@@ -256,11 +256,11 @@ pub(super) fn launch_portable_update_helper(archive: &[u8], version: &Version) -
             .create_new(true)
             .write(true)
             .open(&staged_exe)
-            .map_err(|error| format!("Failed to stage portable DBX executable: {error}"))?;
+            .map_err(|error| format!("Failed to stage portable dataz executable: {error}"))?;
         staged_file
             .write_all(&executable)
             .and_then(|_| staged_file.sync_all())
-            .map_err(|error| format!("Failed to write portable DBX executable: {error}"))?;
+            .map_err(|error| format!("Failed to write portable dataz executable: {error}"))?;
         fs::write(&script_path, PORTABLE_UPDATE_SCRIPT)
             .map_err(|error| format!("Failed to create portable update helper: {error}"))?;
 
@@ -284,7 +284,7 @@ pub(super) fn launch_portable_update_helper(archive: &[u8], version: &Version) -
             .map_err(|error| match resolved_powershell.as_deref() {
                 Some(resolved) => format!("Failed to start portable update helper ({}): {error}", resolved.display()),
                 None => format!(
-                    "Failed to start portable update helper: {error}. Portable updates replace DBX.exe with Windows PowerShell, which was not found at %SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe or on PATH; install it or download the portable ZIP from the release page to update manually."
+                    "Failed to start portable update helper: {error}. Portable updates replace dataz.exe with Windows PowerShell, which was not found at %SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe or on PATH; install it or download the portable ZIP from the release page to update manually."
                 ),
             })?;
         Ok(())
@@ -325,7 +325,7 @@ for ($attempt = 0; $attempt -lt 120; $attempt++) {
         }
 
         if (-not (Test-Path -LiteralPath $BackupExe)) {
-            throw 'The existing DBX executable could not be backed up.'
+            throw 'The existing dataz executable could not be backed up.'
         }
 
         Move-Item -LiteralPath $SourceExe -Destination $TargetExe -Force
@@ -393,8 +393,8 @@ mod tests {
 
     #[test]
     fn builds_portable_asset_names_for_windows_architectures() {
-        assert_eq!(portable_asset_name("0.5.64", "x86_64").unwrap(), "DBX_0.5.64_x64-portable.zip");
-        assert_eq!(portable_asset_name("v0.5.64-beta.1", "aarch64").unwrap(), "DBX_0.5.64_arm64-portable.zip");
+        assert_eq!(portable_asset_name("0.5.64", "x86_64").unwrap(), "dataz_0.5.64_x64-portable.zip");
+        assert_eq!(portable_asset_name("v0.5.64-beta.1", "aarch64").unwrap(), "dataz_0.5.64_arm64-portable.zip");
         assert!(portable_asset_name("0.5.64", "x86").is_err());
         assert!(portable_asset_name("../../0.5.64", "x86_64").is_err());
     }
@@ -406,7 +406,7 @@ mod tests {
 
         assert_eq!(staging_dir.parent(), Some(executable_dir));
         assert_eq!(staging_dir.file_name().and_then(|name| name.to_str()), Some(".dbx-portable-update-123-456"));
-        assert_eq!(staging_dir.join("DBX.exe.new").parent(), Some(staging_dir.as_path()));
+        assert_eq!(staging_dir.join("dataz.exe.new").parent(), Some(staging_dir.as_path()));
         assert_eq!(staging_dir.join("apply-update.ps1").parent(), Some(staging_dir.as_path()));
     }
 

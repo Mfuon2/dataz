@@ -3,7 +3,9 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::connection::AppState;
 
-pub use dbx_core::dameng_dump::{resolve_damp_tool_path, DamengDumpKindArg, DamengDumpProgress, DamengDumpTaskRequest};
+pub use dataz_core::dameng_dump::{
+    resolve_damp_tool_path, DamengDumpKindArg, DamengDumpProgress, DamengDumpTaskRequest,
+};
 
 fn emit_progress(app: &AppHandle, state: &AppState, progress: DamengDumpProgress) {
     crate::commands::observability::publish_transfer_progress(state, "dameng-dump", &progress.task_id, &progress);
@@ -21,19 +23,19 @@ pub async fn start_dameng_dump(
 ) -> Result<(), String> {
     let state = state.inner().clone();
     let task_id = request.task_id.clone();
-    dbx_core::export_runtime::spawn_export_task(async move {
-        let _ = dbx_core::dameng_dump::run_dameng_dump_task(&state, &request, |progress| {
+    dataz_core::export_runtime::spawn_export_task(async move {
+        let _ = dataz_core::dameng_dump::run_dameng_dump_task(&state, &request, |progress| {
             emit_progress(&app, &state, progress)
         })
         .await;
-        dbx_core::dameng_dump::finish_dameng_dump_task(&task_id).await;
+        dataz_core::dameng_dump::finish_dameng_dump_task(&task_id).await;
     });
     Ok(())
 }
 
 #[tauri::command]
 pub async fn cancel_dameng_dump(task_id: String) -> Result<(), String> {
-    dbx_core::database_export::set_export_cancelled(&task_id).await;
+    dataz_core::database_export::set_export_cancelled(&task_id).await;
     Ok(())
 }
 

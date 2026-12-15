@@ -1224,7 +1224,7 @@ async function openSqlFileExecutor(source: ImportSource, requestId = previewRequ
       const { previewSqlFile } = await import("@/lib/backend/http");
       const sqlPreview = await previewSqlFile(source);
       if (!targetIsCurrent()) {
-        if (sqlPreview.cleanupToken) await api.releaseSqlFilePreview(sqlPreview.cleanupToken).catch((error) => console.warn("[DBX][table-import:release-sql-preview-failed]", error));
+        if (sqlPreview.cleanupToken) await api.releaseSqlFilePreview(sqlPreview.cleanupToken).catch((error) => console.warn("[Dataz][table-import:release-sql-preview-failed]", error));
         return;
       }
       store.sqlFileSource = { ...target, preview: sqlPreview };
@@ -1652,7 +1652,7 @@ async function refreshImportedTable(target: Pick<api.TableImportRequest, "connec
     await useQueryStore().refreshDataTabsForTable({ connectionId: target.connectionId, database: target.database, schema, schemaCandidates, name: target.table }, { skipPendingChanges: true });
   } catch (error) {
     // Refresh failure must not turn committed writes into a failed import.
-    console.warn("[DBX][table-import:refresh-data-failed]", error);
+    console.warn("[Dataz][table-import:refresh-data-failed]", error);
   }
 }
 
@@ -1736,7 +1736,7 @@ async function startImport() {
     toast(importSummaryMessage(summary.rowsImported, summary.rowsFailed ?? 0), 2500);
     if (targetMode.value === "create") {
       store.refreshObjectListTreeNode(target.connectionId, target.database, target.schema || undefined).catch((error) => {
-        console.warn("[DBX][table-import:refresh-created-table-failed]", error);
+        console.warn("[Dataz][table-import:refresh-created-table-failed]", error);
       });
     }
   } catch (e: any) {
@@ -1883,7 +1883,7 @@ async function startBatchImport() {
     };
     toast(importSummaryMessage(completedRows, completedFailures), 2500);
     store.refreshObjectListTreeNode(props.prefillConnectionId, props.prefillDatabase || "", targetSchema.value || undefined).catch((error) => {
-      console.warn("[DBX][table-import:refresh-created-table-failed]", error);
+      console.warn("[Dataz][table-import:refresh-created-table-failed]", error);
     });
   } catch (e: any) {
     const task = batchTasks.value[activeTaskIndex.value];

@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -39,17 +40,25 @@ function loadAssetManifest(path) {
   return { manifest, bundles };
 }
 
-function resolveBundle(resolver, coordinate, localRepository, repositories) {
+async function resolveBundle(resolver, coordinate, localRepository, repositories) {
   const javaToolOptions = [process.env.JAVA_TOOL_OPTIONS, "-Djava.net.preferIPv4Stack=true", "-Daether.connector.connectTimeout=30000", "-Daether.connector.requestTimeout=300000"].filter(Boolean).join(" ");
   const args = ["resolve", "--coordinate", coordinate, "--local-repo", localRepository];
   for (const repository of repositories) args.push("--repo", repository);
-  const result = spawnSync(resolver, args, {
-    encoding: "utf8",
-    maxBuffer: 128 * 1024 * 1024,
-    env: { ...process.env, JAVA_TOOL_OPTIONS: javaToolOptions },
-  });
-  if (result.error) fail(`Failed to start JDBC Maven resolver for ${coordinate}: ${result.error.message}`);
-  if (result.status !== 0) fail(`Failed to resolve ${coordinate}: ${(result.stderr || result.stdout).trim()}`);
+  const retryDelays = [5000, 15000, 45000];
+  let result;
+  for (let attempt = 0; ; attempt++) {
+    result = spawnSync(resolver, args, {
+      encoding: "utf8",
+      maxBuffer: 128 * 1024 * 1024,
+      env: { ...process.env, JAVA_TOOL_OPTIONS: javaToolOptions },
+    });
+    if (result.error) fail(`Failed to start JDBC Maven resolver for ${coordinate}: ${result.error.message}`);
+    if (result.status === 0) break;
+    const details = [result.stderr, result.stdout].filter(Boolean).join("\n").trim();
+    if (attempt >= retryDelays.length || !/HTTP Status:\s*429\b/i.test(details)) fail(`Failed to resolve ${coordinate}: ${details}`);
+    console.warn(`Maven rate limited ${coordinate}. Retrying in ${retryDelays[attempt] / 1000}s.`);
+    await delay(retryDelays[attempt]);
+  }
   try {
     return JSON.parse(result.stdout);
   } catch (error) {
@@ -151,9 +160,9 @@ async function main() {
   mkdirSync(mavenDir, { recursive: true });
   copyFileSync(pluginZip, join(payloadDir, "plugin.zip"));
 
-  const externalCache = process.env.DBX_OFFLINE_JDBC_MAVEN_CACHE?.trim();
-  const resolverRepository = process.env.DBX_OFFLINE_JDBC_MAVEN_REPOSITORY?.trim() || assetManifest.repository;
-  const workDir = externalCache ? null : mkdtempSync(join(tmpdir(), "dbx-offline-jdbc-"));
+  const externalCache = process.env.DATAZ_OFFLINE_JDBC_MAVEN_CACHE?.trim();
+  const resolverRepository = process.env.DATAZ_OFFLINE_JDBC_MAVEN_REPOSITORY?.trim() || assetManifest.repository;
+  const workDir = externalCache ? null : mkdtempSync(join(tmpdir(), "dataz-offline-jdbc-"));
   const localRepository = externalCache ? resolve(externalCache) : join(workDir, "maven-cache");
   mkdirSync(localRepository, { recursive: true });
   const manifestBundles = [];
@@ -161,7 +170,7 @@ async function main() {
   try {
     for (const bundle of bundles) {
       console.log(`Resolving offline JDBC bundle ${bundle.coordinate}`);
-      const resolved = resolveBundle(resolver, bundle.coordinate, localRepository, [resolverRepository]);
+      const resolved = await resolveBundle(resolver, bundle.coordinate, localRepository, [resolverRepository]);
       const artifact = await validateAndCopyBundle(bundle, resolved, mavenDir);
       manifestBundles.push({ id: bundle.id, coordinate: bundle.coordinate });
       notices.push({ id: bundle.id, coordinate: bundle.coordinate, artifact, redistribution: bundle.redistribution });

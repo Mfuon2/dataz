@@ -101,7 +101,7 @@ The final PR updates this table with exact results and any documented difference
 ## Implementation verification
 
 - The complete 64-case DataGrip result set is stored in `sql-diagnostics-corpus.json`, including missing headless-output markers; absence of an `Annotator.json` file is not treated as proof that input is valid.
-- Rust: five `dbx-sql-core` syntax tests and two public `dbx-core` API/recovery tests pass. `cargo check -p dbx -p dbx-web` passes for the Tauri and HTTP registrations.
+- Rust: five `dataz-sql-core` syntax tests and two public `dataz-core` API/recovery tests pass. `cargo check -p dataz -p dataz-web` passes for the Tauri and HTTP registrations.
 - Frontend: 13 diagnostics/editor test files, 259 tests, pass, covering structured ranges, EOF mapping, deduplication, backend failures, semantic/execution diagnostics, and existing worker behavior.
 - `typecheck`, `lint`, and the production frontend build pass.
 

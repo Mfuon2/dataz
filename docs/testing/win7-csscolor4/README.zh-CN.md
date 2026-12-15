@@ -11,18 +11,18 @@ Win7 安装包使用固定的 WebView2 109.0.1518.78。该版本内置的 `CSSCo
 每次切换前完全退出 DBX，包括托盘进程，避免新启动被转交给已经运行的实例。
 
 - 正常启动 Win7 构建：默认请求 CSSColor4。
-- 设置 `DBX_DISABLE_WIN7_CSS_COLOR4=1`：明确关闭该功能，可用于对比或兼容回退。
-- 设置 `DBX_KEEP_STARTUP_LOG=1`：保留 `%APPDATA%\com.dbx.app\startup.log`；其中 `CSSColor4 requested=true/false` 表示参数请求状态，仍应通过实际页面验证生效情况。
+- 设置 `DATAZ_DISABLE_WIN7_CSS_COLOR4=1`：明确关闭该功能，可用于对比或兼容回退。
+- 设置 `DBX_KEEP_STARTUP_LOG=1`：保留 `%APPDATA%\com.dataz.app\startup.log`；其中 `CSSColor4 requested=true/false` 表示参数请求状态，仍应通过实际页面验证生效情况。
 
 例如，在 PowerShell 中将程序路径替换为实际位置：
 
 ```powershell
 $env:DBX_KEEP_STARTUP_LOG = '1'
-$env:DBX_DISABLE_WIN7_CSS_COLOR4 = '1'
-& 'C:\path\to\dbx.exe'
+$env:DATAZ_DISABLE_WIN7_CSS_COLOR4 = '1'
+& 'C:\path\to\dataz.exe'
 ```
 
-重新启用时，完全退出 DBX，移除 `DBX_DISABLE_WIN7_CSS_COLOR4` 或设为 `0`，然后再次启动。
+重新启用时，完全退出 DBX，移除 `DATAZ_DISABLE_WIN7_CSS_COLOR4` 或设为 `0`，然后再次启动。
 
 建议比较亮/暗主题、背景、边框、悬停与选中状态，同时检查弹窗、DOM 与 Canvas 表格、滚动和输入法。
 
@@ -30,7 +30,7 @@ $env:DBX_DISABLE_WIN7_CSS_COLOR4 = '1'
 
 可见诊断页发现：开启后，`oklch(0.62 0.22 260)` 虽然被接受，实际渲染却明显偏暗。109 的早期实验实现与当前颜色语法存在差异，`CSS.supports()` 返回 true 不足以确认主题色正确。
 
-Win7 用户实机测试反馈整体展示比之前明显改善。色块偏暗作为已知兼容差异继续跟踪，保留 `DBX_DISABLE_WIN7_CSS_COLOR4=1` 以便按需回退。
+Win7 用户实机测试反馈整体展示比之前明显改善。色块偏暗作为已知兼容差异继续跟踪，保留 `DATAZ_DISABLE_WIN7_CSS_COLOR4=1` 以便按需回退。
 
 下图均由测试包的 WebView2 109 渲染，运行环境为 Windows Server 2022 CI。它们是隔离颜色能力的诊断页，不是完整 DBX 界面，也不是 Win7 系统截图。
 

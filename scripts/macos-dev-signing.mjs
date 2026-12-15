@@ -4,7 +4,7 @@ import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, op
 import { homedir } from "node:os";
 import path from "node:path";
 
-export const developmentIdentifier = "com.dbx.app.development";
+export const developmentIdentifier = "com.dataz.app.development";
 
 export function signingDirectory() {
   return path.join(homedir(), "Library", "Application Support", "DBX", "development-signing");

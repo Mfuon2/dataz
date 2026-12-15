@@ -119,7 +119,7 @@ describe("connectionStore database info", () => {
       await vi.waitFor(() => expect(connectDb).toHaveBeenCalledWith(expect.objectContaining({ id: config.id }), expect.any(Number)));
       await vi.waitFor(() => expect(connectionDatabaseInfo).toHaveBeenCalledWith(config.id));
 
-      // The connection is not exposed as ready until DBX refreshes its product metadata.
+      // The connection is not exposed as ready until Dataz refreshes its product metadata.
       expect(store.connectedIds.has(config.id)).toBe(false);
       resolveDatabaseInfo({ productName: "GaussDB", productVersion: "GaussDB 9.2.0" });
       await connecting;

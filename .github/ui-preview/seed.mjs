@@ -1,4 +1,4 @@
-// Fills the UI preview's sandbox (run.sh) with data to show: a fresh dbx-web
+// Fills the UI preview's sandbox (run.sh) with data to show: a fresh dataz-web
 // has no connections, so a change to the sidebar, the grid, query history or
 // the ER diagram has nothing to draw. Made up, every bit of it, and never
 // real.
@@ -12,9 +12,9 @@
 //       are genuine, then adds a saved-SQL library and a few more history
 //       entries the UI can list.
 //
-// The connections point at files as the dbx-web process sees them: pass
+// The connections point at files as the dataz-web process sees them: pass
 // --as when the databases are generated on another machine than the one
-// dbx-web runs on (local testing over an SSH tunnel).
+// dataz-web runs on (local testing over an SSH tunnel).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

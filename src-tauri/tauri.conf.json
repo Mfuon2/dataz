@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "DBX",
+  "productName": "dataz",
+  "mainBinaryName": "dataz",
   "version": "0.6.79",
-  "identifier": "com.dbx.app",
+  "identifier": "com.dataz.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -12,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "DBX",
+        "title": "dataz",
         "width": 1280,
         "height": 800,
         "minWidth": 760,
@@ -62,16 +63,19 @@
     ],
     "linux": {
       "deb": {
-        "desktopTemplate": "linux/DBX.desktop"
+        "desktopTemplate": "linux/dataz.desktop"
       },
       "rpm": {
-        "desktopTemplate": "linux/DBX.desktop"
+        "desktopTemplate": "linux/dataz.desktop"
       }
     },
     "macOS": {
       "entitlements": "Entitlements.plist"
     },
     "windows": {
+      "wix": {
+        "upgradeCode": "d5bcd8b2-ee99-5d4e-b9f5-10935a28030f"
+      },
       "nsis": {
         "installMode": "currentUser",
         "languages": [
@@ -94,15 +98,14 @@
     "deep-link": {
       "desktop": {
         "schemes": [
-          "dbx"
+          "dataz"
         ]
       }
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkxNEYyMzE3QkJCNkM3REYKUldUZng3YTdGeU5Qa1NnTUZCRVhJVkxsOWZKQWFPVCtacUgySlNlcjRDU2RmZElCQnphd25pYUMK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1QUJEMTUzOTlEOEYwQTgKUldTbzhOaVpVOUdySlRYV1dZREF2WUhPbS9kZi8rODlSVFp3cU5yZmZ5bXBlRVdNS1VyNWFYblIK",
       "endpoints": [
-        "https://dl.dbxio.com/releases/latest/latest.json",
-        "https://github.com/t8y2/dbx/releases/latest/download/latest.json"
+        "https://github.com/Mfuon2/dataz/releases/latest/download/latest.json"
       ]
     }
   }

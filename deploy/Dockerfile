@@ -1,9 +1,10 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # Stage 1: Build frontend (native, no emulation)
-FROM --platform=$BUILDPLATFORM node:22-slim AS frontend
+FROM --platform=$BUILDPLATFORM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend
 WORKDIR /app
-RUN npm i -g pnpm
+ADD --checksum=sha256:c729f6538e005d234889910466fd1c4c44affb0b28ea86d93fcf88aa1aefa694 https://registry.npmjs.org/pnpm/-/pnpm-10.34.7.tgz /tmp/pnpm.tgz
+RUN npm i -g --ignore-scripts /tmp/pnpm.tgz && rm /tmp/pnpm.tgz
 # Keep the workspace package available because Vite resolves it directly from source.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # pnpm applies the SQL parser patch while installing dependencies.
@@ -17,66 +18,67 @@ COPY apps/desktop/ apps/desktop/
 # regenerates the manifest and generated TS types in place.
 COPY scripts/ scripts/
 COPY plugins/ plugins/
-COPY crates/dbx-core/assets/database-drivers.manifest.json crates/dbx-core/assets/database-drivers.manifest.json
+COPY crates/dataz-core/assets/database-drivers.manifest.json crates/dataz-core/assets/database-drivers.manifest.json
 RUN pnpm build
 
 # Stage 2: Cross-compile Rust backend for the requested platform (native, no emulation)
-FROM --platform=$BUILDPLATFORM rust:1-bookworm AS backend
+FROM --platform=$BUILDPLATFORM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS backend
 ARG TARGETARCH
 WORKDIR /app
+COPY deploy/ziglang.requirements.txt /tmp/ziglang.requirements.txt
 RUN dpkg --add-architecture arm64 \
     && apt-get update && apt-get install -y --no-install-recommends \
     build-essential cmake pkg-config perl python3-pip gcc-aarch64-linux-gnu \
     libfontconfig-dev:arm64 libfreetype-dev:arm64 \
-    && pip3 install --break-system-packages ziglang \
-    && cargo install cargo-zigbuild \
+    && pip3 install --break-system-packages --only-binary=:all: --require-hashes -r /tmp/ziglang.requirements.txt \
+    && cargo install --locked cargo-zigbuild --version 0.23.0 \
     && rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy dependency manifests only and create dummy sources to pre-compile dependencies.
 # This layer is cached by GHA as long as Cargo.toml/Cargo.lock don't change.
 COPY Cargo.toml Cargo.lock ./
-COPY crates/dbx-core/Cargo.toml crates/dbx-core/
-COPY crates/dbx-platform/Cargo.toml crates/dbx-platform/
-COPY crates/dbx-types/Cargo.toml crates/dbx-types/
-COPY crates/dbx-sql/Cargo.toml crates/dbx-sql/
-COPY crates/dbx-sql-core/Cargo.toml crates/dbx-sql-core/
-COPY crates/dbx-sql-data/Cargo.toml crates/dbx-sql-data/
-COPY crates/dbx-sql-dialect/Cargo.toml crates/dbx-sql-dialect/
-COPY crates/dbx-sql-schema/Cargo.toml crates/dbx-sql-schema/
-COPY crates/dbx-formats/Cargo.toml crates/dbx-formats/
-COPY crates/dbx-ai-provider/Cargo.toml crates/dbx-ai-provider/
-COPY crates/dbx-plugin-runtime/Cargo.toml crates/dbx-plugin-runtime/
-COPY crates/dbx-driver-agent/Cargo.toml crates/dbx-driver-agent/
-COPY crates/dbx-driver-support/Cargo.toml crates/dbx-driver-support/
-COPY crates/dbx-driver-elasticsearch/Cargo.toml crates/dbx-driver-elasticsearch/
-COPY crates/dbx-driver-mongodb/Cargo.toml crates/dbx-driver-mongodb/
-COPY crates/dbx-driver-mysql/Cargo.toml crates/dbx-driver-mysql/
-COPY crates/dbx-driver-postgres/Cargo.toml crates/dbx-driver-postgres/
-COPY crates/dbx-driver-redis/Cargo.toml crates/dbx-driver-redis/
-COPY crates/dbx-driver-sqlserver/Cargo.toml crates/dbx-driver-sqlserver/
-COPY crates/dbx-drivers/Cargo.toml crates/dbx-drivers/
-COPY crates/dbx-sqlite-worker/Cargo.toml crates/dbx-sqlite-worker/
-COPY crates/dbx-web/Cargo.toml crates/dbx-web/
-COPY crates/dbx-mcp/Cargo.toml crates/dbx-mcp/
-COPY crates/dbx-cli/Cargo.toml crates/dbx-cli/
-COPY crates/dbx-tauri-consul/Cargo.toml crates/dbx-tauri-consul/
-COPY crates/dbx-tauri-schema/Cargo.toml crates/dbx-tauri-schema/
+COPY crates/dataz-core/Cargo.toml crates/dataz-core/
+COPY crates/dataz-platform/Cargo.toml crates/dataz-platform/
+COPY crates/dataz-types/Cargo.toml crates/dataz-types/
+COPY crates/dataz-sql/Cargo.toml crates/dataz-sql/
+COPY crates/dataz-sql-core/Cargo.toml crates/dataz-sql-core/
+COPY crates/dataz-sql-data/Cargo.toml crates/dataz-sql-data/
+COPY crates/dataz-sql-dialect/Cargo.toml crates/dataz-sql-dialect/
+COPY crates/dataz-sql-schema/Cargo.toml crates/dataz-sql-schema/
+COPY crates/dataz-formats/Cargo.toml crates/dataz-formats/
+COPY crates/dataz-ai-provider/Cargo.toml crates/dataz-ai-provider/
+COPY crates/dataz-plugin-runtime/Cargo.toml crates/dataz-plugin-runtime/
+COPY crates/dataz-driver-agent/Cargo.toml crates/dataz-driver-agent/
+COPY crates/dataz-driver-support/Cargo.toml crates/dataz-driver-support/
+COPY crates/dataz-driver-elasticsearch/Cargo.toml crates/dataz-driver-elasticsearch/
+COPY crates/dataz-driver-mongodb/Cargo.toml crates/dataz-driver-mongodb/
+COPY crates/dataz-driver-mysql/Cargo.toml crates/dataz-driver-mysql/
+COPY crates/dataz-driver-postgres/Cargo.toml crates/dataz-driver-postgres/
+COPY crates/dataz-driver-redis/Cargo.toml crates/dataz-driver-redis/
+COPY crates/dataz-driver-sqlserver/Cargo.toml crates/dataz-driver-sqlserver/
+COPY crates/dataz-drivers/Cargo.toml crates/dataz-drivers/
+COPY crates/dataz-sqlite-worker/Cargo.toml crates/dataz-sqlite-worker/
+COPY crates/dataz-web/Cargo.toml crates/dataz-web/
+COPY crates/dataz-mcp/Cargo.toml crates/dataz-mcp/
+COPY crates/dataz-cli/Cargo.toml crates/dataz-cli/
+COPY crates/dataz-tauri-consul/Cargo.toml crates/dataz-tauri-consul/
+COPY crates/dataz-tauri-schema/Cargo.toml crates/dataz-tauri-schema/
 COPY src-tauri/Cargo.toml src-tauri/
 # Copy every vendored crate: root Cargo.toml [patch.crates-io] points at
 # vendor/{ctor,rumqttc,dirs-sys,pageant,wry}; omitting any breaks the offline build.
 COPY vendor/ vendor/
-RUN for crate in dbx-platform dbx-types dbx-sql dbx-sql-core dbx-sql-data dbx-sql-dialect dbx-sql-schema \
-      dbx-formats dbx-ai-provider dbx-plugin-runtime dbx-driver-agent dbx-driver-support \
-      dbx-driver-elasticsearch dbx-driver-mongodb dbx-driver-mysql dbx-driver-postgres \
-      dbx-driver-redis dbx-driver-sqlserver dbx-drivers dbx-sqlite-worker dbx-tauri-consul dbx-tauri-schema; do \
+RUN for crate in dataz-platform dataz-types dataz-sql dataz-sql-core dataz-sql-data dataz-sql-dialect dataz-sql-schema \
+      dataz-formats dataz-ai-provider dataz-plugin-runtime dataz-driver-agent dataz-driver-support \
+      dataz-driver-elasticsearch dataz-driver-mongodb dataz-driver-mysql dataz-driver-postgres \
+      dataz-driver-redis dataz-driver-sqlserver dataz-drivers dataz-sqlite-worker dataz-tauri-consul dataz-tauri-schema; do \
       mkdir -p "crates/$crate/src" && printf "" > "crates/$crate/src/lib.rs"; \
     done \
-    && echo 'fn main() {}' > crates/dbx-sqlite-worker/src/main.rs
-RUN mkdir -p crates/dbx-core/src && echo '' > crates/dbx-core/src/lib.rs \
-    && mkdir -p crates/dbx-web/src && echo 'fn main() {}' > crates/dbx-web/src/main.rs \
-    && mkdir -p crates/dbx-mcp/src && echo '' > crates/dbx-mcp/src/lib.rs && echo 'fn main() {}' > crates/dbx-mcp/src/main.rs \
-    && mkdir -p crates/dbx-cli/src && echo 'fn main() {}' > crates/dbx-cli/src/main.rs \
+    && echo 'fn main() {}' > crates/dataz-sqlite-worker/src/main.rs
+RUN mkdir -p crates/dataz-core/src && echo '' > crates/dataz-core/src/lib.rs \
+    && mkdir -p crates/dataz-web/src && echo 'fn main() {}' > crates/dataz-web/src/main.rs \
+    && mkdir -p crates/dataz-mcp/src && echo '' > crates/dataz-mcp/src/lib.rs && echo 'fn main() {}' > crates/dataz-mcp/src/main.rs \
+    && mkdir -p crates/dataz-cli/src && echo 'fn main() {}' > crates/dataz-cli/src/main.rs \
     && mkdir -p src-tauri/src && echo 'fn main() {}' > src-tauri/src/main.rs && echo 'pub fn run() {}' > src-tauri/src/lib.rs
 
 COPY src-tauri/build.rs src-tauri/
@@ -91,11 +93,11 @@ RUN case "$TARGETARCH" in \
     PKG_CONFIG_PATH="/usr/lib/$lib_arch/pkgconfig" \
     PKG_CONFIG_SYSROOT_DIR="/" \
     RUSTFLAGS="-L native=/usr/lib/$lib_arch" \
-    cargo zigbuild --release -p dbx-web --target "$rust_target" || true
+    cargo zigbuild --locked --release -p dataz-web --target "$rust_target" || true
 
 # Copy real sources and rebuild (only application code recompiles)
 COPY crates/ crates/
-# dbx-sql-dialect/build.rs embeds plugins/dialects; dbx-types/build.rs embeds
+# dataz-sql-dialect/build.rs embeds plugins/dialects; dataz-types/build.rs embeds
 # plugins/connection-types (database manifest + DatabaseType enum);
 # either directory missing makes the build script panic.
 COPY plugins/dialects/ plugins/dialects/
@@ -115,12 +117,12 @@ RUN case "$TARGETARCH" in \
     PKG_CONFIG_PATH="/usr/lib/$lib_arch/pkgconfig" \
     PKG_CONFIG_SYSROOT_DIR="/" \
     RUSTFLAGS="-L native=/usr/lib/$lib_arch" \
-    cargo zigbuild --release -p dbx-web --target "$rust_target" && \
+    cargo zigbuild --locked --release -p dataz-web --target "$rust_target" && \
     mkdir -p "/out/linux/$TARGETARCH" && \
-    cp "/app/target/$rust_target/release/dbx-web" "/out/linux/$TARGETARCH/"
+    cp "/app/target/$rust_target/release/dataz-web" "/out/linux/$TARGETARCH/"
 
 # Stage 3: Final image
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -130,11 +132,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl3 \
     openjdk-17-jre-headless \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=backend /out/${TARGETPLATFORM}/dbx-web /usr/local/bin/
+COPY --from=backend /out/${TARGETPLATFORM}/dataz-web /usr/local/bin/
 COPY --from=frontend /app/dist /app/static
-ENV DBX_STATIC_DIR=/app/static
-ENV DBX_DATA_DIR=/app/data
-ENV DBX_BACKUP_ROOT=/app/backups
+ENV DATAZ_STATIC_DIR=/app/static
+ENV DATAZ_DATA_DIR=/app/data
+ENV DATAZ_BACKUP_ROOT=/app/backups
 ENV DBX_JAVA_BIN=/usr/bin/java
 EXPOSE 4224
-CMD ["dbx-web"]
+CMD ["dataz-web"]

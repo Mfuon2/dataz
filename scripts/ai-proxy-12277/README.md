@@ -1,7 +1,7 @@
 # Issue #12277：通过 aliyun 复现本地 AI 请求误走代理
 
 2026-10-16 在 Windows 上直接调用
-`dbx_ai_provider::ai::build_ai_http_client()` 完成修复前复现和修复后验证。
+`dataz_ai_provider::ai::build_ai_http_client()` 完成修复前复现和修复后验证。
 客户端构建显式启用 `reqwest/system-proxy`，固定 reqwest 0.12.28、hyper-util 0.1.20。
 其他依赖由本目录独立的 Cargo.lock 固定，不修改主工作区依赖。
 
@@ -204,9 +204,9 @@ python scripts\ai-proxy-12277\run_proof.py --suite real-clash --real-proxy http:
 - 模型请求日志与应用进程 socket 采样共同确认直连 `127.0.0.1:13937` / `::1:13938`。
   应用后台更新检查也会连接代理，不能用整个应用是否出现 10433 连接判断 AI 请求路由。
 
-构建命令为 `cargo build --offline -p dbx --no-default-features --features sqlite-bundled`。
+构建命令为 `cargo build --offline -p dataz --no-default-features --features sqlite-bundled`。
 该精简构建未启用 os-keyring，最初保存非空代理配置出现 KEY_PROVIDER_UNAVAILABLE；
-为测试进程指定独立 DBX_SECRET_KEY_FILE 后保存成功，重启后 IPv6 配置与聊天验证通过。
+为测试进程指定独立 DATAZ_SECRET_KEY_FILE 后保存成功，重启后 IPv6 配置与聊天验证通过。
 另一次启动因缺少构建依赖的 DLL 搜索路径返回 0xC0000135，恢复构建环境 PATH 后正常启动。
 这两项是测试构建环境处理，没有追加生产代码修改。
 

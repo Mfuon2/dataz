@@ -4,7 +4,7 @@ dbType: goldendb
 compareModes: [schema, data]
 transferSupportLevel: best-effort
 rustVariant: Goldendb
-label: 金篆 GoldenDB
+label: GoldenDB
 dialect: GoldenDB
 runtimeMode: agent
 mcpMode: bridge

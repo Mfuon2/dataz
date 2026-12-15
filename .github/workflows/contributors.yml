@@ -16,7 +16,7 @@ jobs:
   update:
     # 这条流水线依赖上游的 owner PAT，推送会改写仓库 main；fork 不该跑它，
     # 否则 fork 的 main 会被推离上游镜像（同 sync-mirrors.yml）。
-    if: github.repository == 't8y2/dbx'
+    if: github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-latest
     steps:
       # 这个检查必须排在 checkout 之前：checkout 用的是同一个 token，缺 token 时
@@ -33,13 +33,13 @@ jobs:
           fi
       # main 的 ruleset 要求改动走 PR，默认 GITHUB_TOKEN 直推会被 GH013 拒掉；
       # 用 owner PAT 后 push 以 admin 身份命中 ruleset 的 bypass（同 mcp-release.yml）。
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - name: Refresh contributor activity
         working-directory: docs
         run: pnpm contributors:update

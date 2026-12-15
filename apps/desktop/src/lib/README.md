@@ -3,11 +3,11 @@
 `src/lib` is organized by product/runtime domain. Keep implementation modules inside a domain folder instead of adding new files at the root.
 
 - `backend`: Tauri, HTTP, platform, storage, and transport bridges.
-- `common`: generic helpers with no DBX feature ownership.
+- `common`: generic helpers with no Dataz feature ownership.
 - `app`, `tabs`, `sidebar`, `connection`: shell, navigation, and connection UI state helpers.
 - `database`, `metadata`, `schema`, `table`: relational database metadata, capabilities, DDL, and table-object helpers.
 - `sql`, `sql/semantic`, `editor`, `query`, `history`, `savedSql`: SQL editing, execution, diagnostics, history, and saved SQL behavior.
-  Keep fixed SQL completion statements and their database-specific variants in `sql/sqlSnippetTemplates.ts`; cross-check row-limiting families against `crates/dbx-sql-dialect/src/sql_dialect/capabilities.rs` and authoritative dialect documentation, and never replace a user-customized built-in body with a generated default.
+  Keep fixed SQL completion statements and their database-specific variants in `sql/sqlSnippetTemplates.ts`; cross-check row-limiting families against `crates/dataz-sql-dialect/src/sql_dialect/capabilities.rs` and authoritative dialect documentation, and never replace a user-customized built-in body with a generated default.
 - `dataGrid`: result/grid rendering, editing, previews, pagination, and export helpers tied to the grid.
 - `ai`, `mcp`: AI assistant and MCP configuration helpers.
 - `redis`, `mongo`, `elasticsearch`, `etcd`, `kv`, `mq`, `nacos`, `zookeeper`, `webdav`: non-relational or service-specific helpers.
@@ -38,5 +38,5 @@ Schema Diff review and execution must preserve these invariants:
 Regression coverage belongs in:
 
 - `packages/app-tests/schemaDiff.test.ts`
-- `crates/dbx-core/src/query/mod.rs`
+- `crates/dataz-core/src/query/mod.rs`
 - `src-tauri/src/commands/query.rs`

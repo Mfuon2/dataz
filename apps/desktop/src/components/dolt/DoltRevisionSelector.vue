@@ -203,8 +203,8 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
   height: 28px;
   min-width: 0;
   align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: var(--hairline, 1px) solid var(--border);
+  border-radius: var(--dbx-radius-sm);
   background: color-mix(in srgb, var(--muted) 28%, transparent);
 }
 
@@ -260,8 +260,8 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
   max-width: 280px;
   max-height: 240px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: var(--hairline, 1px) solid var(--border);
+  border-radius: var(--dbx-radius-sm);
   background: var(--popover);
   color: var(--popover-foreground);
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
@@ -273,7 +273,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", onDocumentPointerD
   height: 26px;
   align-items: center;
   gap: 6px;
-  border-radius: 3px;
+  border-radius: var(--dbx-radius-sm);
   padding: 0 6px;
   text-align: left;
 }

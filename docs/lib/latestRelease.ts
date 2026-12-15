@@ -9,7 +9,7 @@ export type LatestReleaseInfo = {
   pub_date?: string;
 };
 
-const LATEST_RELEASE_URL = "https://dl.dbxio.com/releases/latest/latest.json";
+const LATEST_RELEASE_URL = "https://github.com/Mfuon2/dataz/releases/latest/download/latest.json";
 
 function normalizeVersion(version: string) {
   return version.replace(/^v/, "");

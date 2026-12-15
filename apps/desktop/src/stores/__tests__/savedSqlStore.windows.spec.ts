@@ -279,7 +279,7 @@ describe("native SQL library change notifications", () => {
     });
     bridge.window = "detached-tab-query";
     await native.saveSavedSqlFile(file());
-    await vi.waitFor(() => expect(warning).toHaveBeenCalledWith("[DBX][saved-sql:refresh:error]", expect.any(Error)));
+    await vi.waitFor(() => expect(warning).toHaveBeenCalledWith("[Dataz][saved-sql:refresh:error]", expect.any(Error)));
     expect(persisted.files).toHaveLength(1);
   });
 

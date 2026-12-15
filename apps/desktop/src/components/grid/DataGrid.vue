@@ -864,7 +864,7 @@ const autoRefreshSweepKey = autoRefresh.sweepKey;
 const autoRefreshLabel = computed(() => (autoRefreshEnabled.value ? t("tabs.autoRefreshEvery", { seconds: autoRefreshIntervalSeconds.value }) : t("tabs.autoRefresh")));
 
 if (isDebugLoggingEnabled()) {
-  logDataGridTiming("[DBX][DataGrid:setup]", {
+  logDataGridTiming("[Dataz][DataGrid:setup]", {
     traceId: dataGridTraceId,
     cacheKey: props.cacheKey,
     rowCount: props.result.rows.length,
@@ -909,7 +909,7 @@ watch(
   (result) => {
     if (!isDebugLoggingEnabled()) return;
     const startedAt = performance.now();
-    logDataGridTiming("[DBX][DataGrid:result:prop]", {
+    logDataGridTiming("[Dataz][DataGrid:result:prop]", {
       traceId: dataGridTraceId,
       cacheKey: props.cacheKey,
       rowCount: result.rows.length,
@@ -920,14 +920,14 @@ watch(
     });
 
     nextTick(() => {
-      logDataGridTiming("[DBX][DataGrid:result:nextTick]", {
+      logDataGridTiming("[Dataz][DataGrid:result:nextTick]", {
         traceId: dataGridTraceId,
         cacheKey: props.cacheKey,
         elapsed: `${Math.round(performance.now() - startedAt)}ms`,
         loading: props.loading,
       });
       requestAnimationFrame(() => {
-        logDataGridTiming("[DBX][DataGrid:result:first-frame]", {
+        logDataGridTiming("[Dataz][DataGrid:result:first-frame]", {
           traceId: dataGridTraceId,
           cacheKey: props.cacheKey,
           elapsed: `${Math.round(performance.now() - startedAt)}ms`,
@@ -6439,7 +6439,7 @@ async function publishColumnDrop(target: DropColumnTarget, attempted: string[], 
   invalidateTableMetadataCache({ connectionId, database, tableName });
   const metadataMatch = { connectionId, database, schema, tableName, catalog };
   void invalidateObjectMetadataCache(metadataMatch).catch((error: unknown) => {
-    console.warn("[DBX][drop-column:metadata]", error);
+    console.warn("[Dataz][drop-column:metadata]", error);
   });
   connectionStore.invalidateCompletionTableCache(connectionId, database, tableName, schema, catalog);
   queryStore.invalidateTableStructure(connectionId, database, schema, tableName);
@@ -6448,7 +6448,7 @@ async function publishColumnDrop(target: DropColumnTarget, attempted: string[], 
     const remaining = (await api.getColumns(connectionId, database, target.columnsSchema, tableName, catalog)).map((column) => column.name);
     dropped = dataGridDroppedColumnNames(attempted, remaining, dropColumnCaseSensitive());
   } catch (error: unknown) {
-    console.warn("[DBX][drop-column:verify]", error);
+    console.warn("[Dataz][drop-column:verify]", error);
   }
   const stillCurrent = sameDropColumnTarget(target, currentDropColumnTarget());
   const cleared = stillCurrent && dropped.length > 0 ? await forgetDroppedColumnQueryState(dropped) : false;
@@ -6469,7 +6469,7 @@ async function publishColumnDrop(target: DropColumnTarget, attempted: string[], 
     try {
       await connectionStore.refreshTreeNode(group);
     } catch (error: unknown) {
-      console.warn("[DBX][drop-column:sidebar-refresh]", error);
+      console.warn("[Dataz][drop-column:sidebar-refresh]", error);
     }
   }
   if (stillCurrent) await reloadTableData("refresh");
@@ -6840,7 +6840,7 @@ watch(
     const shouldLogTiming = isDebugLoggingEnabled();
     const startedAt = shouldLogTiming ? performance.now() : 0;
     if (shouldLogTiming) {
-      logDataGridTiming("[DBX][DataGrid:display-items:ready]", {
+      logDataGridTiming("[Dataz][DataGrid:display-items:ready]", {
         traceId: dataGridTraceId,
         cacheKey: props.cacheKey,
         displayItemCount: length,
@@ -6857,7 +6857,7 @@ watch(
       if (!shouldLogTiming) return;
       requestAnimationFrame(() => {
         const renderedRows = gridRef.value?.querySelectorAll(".vue-recycle-scroller__item-view").length;
-        logDataGridTiming("[DBX][DataGrid:display-items:first-frame]", {
+        logDataGridTiming("[Dataz][DataGrid:display-items:first-frame]", {
           traceId: dataGridTraceId,
           cacheKey: props.cacheKey,
           displayItemCount: length,
@@ -11481,7 +11481,7 @@ function clipboardShortcut(event: KeyboardEvent, key: string): boolean {
 // The copy/extract "NULL text" a copy writes for a NULL cell, so a paste can
 // turn the very same text back into NULL instead of the literal string
 // (issue #12727). Empty means "no configured sentinel": empty clipboard fields
-// then stay empty strings, which is what the DBX grid copies for both.
+// then stay empty strings, which is what the Dataz grid copies for both.
 const clipboardNullText = computed(() => settingsStore.editorSettings.dataGridExtractorOptions.dsv.nullText);
 
 async function pasteClipboardIntoSelection() {
@@ -15489,7 +15489,7 @@ async function loadForeignKeyDisplayLabels() {
           );
           if (!referenceKeys || !foreignKeyDisplayRequests.isCurrent(requestGeneration)) return;
           if (!manualReferenceKeyColumnIsUnique(columns, referenceKeys, config.refColumn, config.filter)) {
-            appendDebugLog("warn", "[DBX][DataGrid:foreign-key-display:unsafe-manual-reference]", {
+            appendDebugLog("warn", "[Dataz][DataGrid:foreign-key-display:unsafe-manual-reference]", {
               column: props.result.columns[columnIndex],
               reference: `${schema}.${config.refTable}.${config.refColumn}`,
             });
@@ -15569,7 +15569,7 @@ async function loadForeignKeyDisplayLabels() {
         foreignKeyDisplayLabels.value = next;
       } catch (error: any) {
         if (!foreignKeyDisplayRequests.isCurrent(requestGeneration)) return;
-        appendDebugLog("warn", "[DBX][DataGrid:foreign-key-display:error]", {
+        appendDebugLog("warn", "[Dataz][DataGrid:foreign-key-display:error]", {
           column: props.result.columns[columnIndex],
           message: String(error?.message || error),
         });
@@ -15896,7 +15896,7 @@ function startLoadingElapsedTimer(reset = false) {
 watch(gridSurfaceBusy, (isLoading) => {
   stopLoadingElapsedTimer();
   if (isDebugLoggingEnabled()) {
-    logDataGridTiming(isLoading ? "[DBX][DataGrid:loading:start]" : "[DBX][DataGrid:loading:stop]", {
+    logDataGridTiming(isLoading ? "[Dataz][DataGrid:loading:start]" : "[Dataz][DataGrid:loading:stop]", {
       traceId: dataGridTraceId,
       cacheKey: props.cacheKey,
       elapsedSinceSetup: dataGridElapsed(),
@@ -15907,7 +15907,7 @@ watch(gridSurfaceBusy, (isLoading) => {
   } else if (isDebugLoggingEnabled()) {
     nextTick(() => {
       requestAnimationFrame(() => {
-        logDataGridTiming("[DBX][DataGrid:loading:stop:first-frame]", {
+        logDataGridTiming("[Dataz][DataGrid:loading:stop:first-frame]", {
           traceId: dataGridTraceId,
           cacheKey: props.cacheKey,
           elapsedSinceSetup: dataGridElapsed(),

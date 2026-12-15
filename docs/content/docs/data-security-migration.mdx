@@ -32,11 +32,11 @@ The migration uses the fixed ID `secret-store-v1` and records one of these state
 
 ## Before you upgrade
 
-1. Stop DBX and make a copy of the complete data directory, including `dbx.db`, any WAL files, JSON configuration files, and the `.dbx` directory.
+1. Stop DBX and make a copy of the complete data directory, including `dataz.db`, any WAL files, JSON configuration files, and the `.dbx` directory.
 2. Identify the key source used by the deployment. Never rotate, delete, or replace a key while encrypted values exist.
 3. Make sure the account running DBX can read and write the data directory and can access its platform credential store or configured external key.
 4. If the data directory is on a mounted volume, make the volume persistent before restarting the new version.
-5. Do not copy only `dbx.db` to another operating system. Use DBX encrypted export/import for cross-device moves.
+5. Do not copy only `dataz.db` to another operating system. Use DBX encrypted export/import for cross-device moves.
 
 The migration backup is an additional rollback copy. It does not replace your normal backup policy.
 
@@ -63,27 +63,27 @@ Upgrade procedure:
 
 During this process the main DBX window and normal business commands remain blocked. Status, start, retry, diagnostics, and backup cleanup remain available so the wizard can recover from an incomplete upgrade.
 
-### Docker and `dbx-web`
+### Docker and `dataz-web`
 
 Use one persistent data volume for the database, legacy files, and managed key. The default managed key is:
 
 ```text
-${DBX_DATA_DIR}/.dbx/secret.key
+${DATAZ_DATA_DIR}/.dbx/secret.key
 ```
 
 For Docker:
 
-1. Stop the old container and back up the named volume or bind-mounted `DBX_DATA_DIR`.
+1. Stop the old container and back up the named volume or bind-mounted `DATAZ_DATA_DIR`.
 2. Keep the same volume mounted at the same path in the new container.
-3. If you use a production key, mount it and set `DBX_SECRET_KEY_FILE` before starting the new image:
+3. If you use a production key, mount it and set `DATAZ_SECRET_KEY_FILE` before starting the new image:
 
 ```yaml
 services:
   dbx:
     image: t8y2/dbx:latest
     environment:
-      DBX_DATA_DIR: /app/data
-      DBX_SECRET_KEY_FILE: /run/secrets/dbx_secret_key
+      DATAZ_DATA_DIR: /app/data
+      DATAZ_SECRET_KEY_FILE: /run/secrets/dbx_secret_key
     secrets:
       - dbx_secret_key
     volumes:
@@ -98,22 +98,22 @@ secrets:
 5. Start the migration, wait for the success page, and verify representative connections through the Web UI.
 6. Keep the volume and key together. Remove migration backups only after verification.
 
-`DBX_SECRET_KEY` can be supplied by a secret manager instead of `DBX_SECRET_KEY_FILE`. Explicit key configuration takes precedence over the managed data-directory key. If an explicit key is unreadable or invalid, DBX does not silently fall back to another key.
+`DATAZ_SECRET_KEY` can be supplied by a secret manager instead of `DATAZ_SECRET_KEY_FILE`. Explicit key configuration takes precedence over the managed data-directory key. If an explicit key is unreadable or invalid, DBX does not silently fall back to another key.
 
 The Web API allows only migration status, start, retry, ping, authentication, and backup cleanup before migration is ready. Other API calls, MCP routes, and business operations return `423 DATA_MIGRATION_REQUIRED`.
 
 ### Standalone binary or systemd service
 
-1. Stop the service and back up the directory named by `DBX_DATA_DIR`.
-2. Confirm that the service account can preserve `${DBX_DATA_DIR}/.dbx/secret.key`, or provide a stable `DBX_SECRET_KEY_FILE`/`DBX_SECRET_KEY`.
+1. Stop the service and back up the directory named by `DATAZ_DATA_DIR`.
+2. Confirm that the service account can preserve `${DATAZ_DATA_DIR}/.dbx/secret.key`, or provide a stable `DATAZ_SECRET_KEY_FILE`/`DATAZ_SECRET_KEY`.
 3. Upgrade the binary and restart the service.
-4. Open the Web UI exposed by `dbx-web` and complete the wizard.
+4. Open the Web UI exposed by `dataz-web` and complete the wizard.
 5. For systemd, place the key environment in the service's protected environment or credentials mechanism. Do not put a production key in a world-readable unit file.
 6. Verify connections and integrations before deleting migration backups.
 
 ### CLI and MCP
 
-CLI and standalone MCP commands inspect migration state and existing key material, but they do not create a key or run the legacy-data migration. Point `DBX_DATA_DIR` at the existing profile and complete the migration first with Desktop or `dbx-web`. Until then, commands that need business data fail with `DATA_MIGRATION_REQUIRED`.
+CLI and standalone MCP commands inspect migration state and existing key material, but they do not create a key or run the legacy-data migration. Point `DATAZ_DATA_DIR` at the existing profile and complete the migration first with Desktop or `dataz-web`. Until then, commands that need business data fail with `DATA_MIGRATION_REQUIRED`.
 
 ## Key management rules
 
@@ -121,10 +121,10 @@ DBX has two separate key boundaries:
 
 | Key                    | Used for                                                | Where it lives                                                               | Can it be copied through sync?                         |
 | ---------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Local Secret Store key | Encrypts secrets in the local `dbx.db`                  | Platform credential store, managed data-dir key, or explicit environment key | No                                                     |
+| Local Secret Store key | Encrypts secrets in the local `dataz.db`                  | Platform credential store, managed data-dir key, or explicit environment key | No                                                     |
 | Sync passphrase        | Encrypts the sensitive part of an export/import package | Entered by the user for that package                                         | Only as the package protection, never as the local key |
 
-The managed data-directory key is created only when migration or a sensitive write needs it. Back it up with `dbx.db`. A key stored in the same volume protects the database contents at rest, but it does not protect a stolen copy of the entire volume.
+The managed data-directory key is created only when migration or a sensitive write needs it. Back it up with `dataz.db`. A key stored in the same volume protects the database contents at rest, but it does not protect a stolen copy of the entire volume.
 
 If the database already contains encrypted values, using a new key makes them unreadable. Restore the original key instead of creating another one.
 
@@ -165,12 +165,12 @@ The original data and migration backup are retained. Read the error shown in the
 
 - a denied Keychain, Credential Manager, or Secret Service request;
 - a missing or unreadable `.dbx/secret.key`;
-- a changed `DBX_SECRET_KEY_FILE` or `DBX_SECRET_KEY`;
+- a changed `DATAZ_SECRET_KEY_FILE` or `DATAZ_SECRET_KEY`;
 - malformed legacy JSON;
 - insufficient permission or disk space for the backup;
 - a legacy value that cannot be validated.
 
-Do not delete `dbx.db`, WAL files, legacy JSON, or the migration directory while diagnosing the problem.
+Do not delete `dataz.db`, WAL files, legacy JSON, or the migration directory while diagnosing the problem.
 
 ### The wizard appears again after a restart
 
@@ -190,7 +190,7 @@ Keep the backup and retry after checking that the migration state is `succeeded`
 
 ## Cross-device moves are separate from this upgrade
 
-Never move a profile by copying `dbx.db` between operating systems. Local keys belong to the source device. Use encrypted Config Export/Import instead:
+Never move a profile by copying `dataz.db` between operating systems. Local keys belong to the source device. Use encrypted Config Export/Import instead:
 
 1. Export public configuration and sensitive values separately.
 2. Protect the sensitive payload with the user-provided sync passphrase.
@@ -209,4 +209,4 @@ Wrong passphrases, ID conflicts, or field-level failures do not commit a partial
 - [ ] The migration backup is retained or deliberately deleted after verification.
 - [ ] Cross-device moves use encrypted export/import rather than database copying.
 
-For the state machine, storage implementation, and developer test matrix, see [DBX Data Security Upgrade and Migration reference](https://github.com/t8y2/dbx/blob/main/docs/data-security-migration.md).
+For the state machine, storage implementation, and developer test matrix, see [DBX Data Security Upgrade and Migration reference](https://github.com/Mfuon2/dataz/blob/main/docs/data-security-migration.md).

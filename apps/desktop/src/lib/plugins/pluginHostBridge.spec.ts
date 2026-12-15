@@ -368,16 +368,16 @@ describe("PluginHostBridge", () => {
     expect(
       bridge.handleWindowMessage({
         source: target,
-        data: { source: "dbx-plugin", version: 1, type: "request", id: "1", method: "backend.invoke", params: { method: "sample/hello", params: { name: "DBX" } } },
+        data: { source: "dbx-plugin", version: 1, type: "request", id: "1", method: "backend.invoke", params: { method: "sample/hello", params: { name: "Dataz" } } },
       } as MessageEvent),
     ).toBe(true);
     await vi.waitFor(() => expect(messages).toHaveLength(1));
 
-    expect(invoke).toHaveBeenCalledWith("sample", "sample/hello", { name: "DBX" }, undefined);
+    expect(invoke).toHaveBeenCalledWith("sample", "sample/hello", { name: "Dataz" }, undefined);
     expect(messages[0]).toMatchObject({ source: "dbx-host", type: "response", id: "1", result: { ok: true } });
   });
 
-  it("sends the current DBX locale in the init message", () => {
+  it("sends the current Dataz locale in the init message", () => {
     const messages: unknown[] = [];
     const target = { postMessage: (message: unknown) => messages.push(message) } as unknown as Window;
     const bridge = new PluginHostBridge(
@@ -1004,7 +1004,7 @@ describe("PluginHostBridge", () => {
     expect(legacyMessages[1]).toMatchObject({ id: "legacy", error: "Host schema metadata API is unavailable" });
   });
 
-  it.each(["Connection session is not open for the requested database", "Query canceled", "metadata provider denied", "DBX metadata pool is busy; please retry"])("forwards schema metadata failures without retrying: %s", async (error) => {
+  it.each(["Connection session is not open for the requested database", "Query canceled", "metadata provider denied", "Dataz metadata pool is busy; please retry"])("forwards schema metadata failures without retrying: %s", async (error) => {
     const messages: unknown[] = [];
     const target = { postMessage: (message: unknown) => messages.push(message) } as unknown as Window;
     const getTableMetadata = vi.fn().mockRejectedValue(new Error(error));
@@ -1254,13 +1254,13 @@ describe("PluginHostBridge", () => {
   });
 
   it("injects a <base> and widens resource CSP sources for the plugin asset origin", () => {
-    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="dbx-plugin://localhost/io.github.t8y2.s3/entry/app.mjs"></script><script type="module" src="https://cdn.example.test/app.mjs"></script></body></html>', [], undefined, {
-      baseUrl: "dbx-plugin://localhost/io.github.t8y2.s3/assets/",
+    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="dataz-plugin://localhost/io.github.t8y2.s3/entry/app.mjs"></script><script type="module" src="https://cdn.example.test/app.mjs"></script></body></html>', [], undefined, {
+      baseUrl: "dataz-plugin://localhost/io.github.t8y2.s3/assets/",
     });
-    expect(document).toContain('<base href="dbx-plugin://localhost/io.github.t8y2.s3/assets/">');
-    expect(document).toContain("script-src 'unsafe-inline' blob: dbx-plugin:;");
-    expect(document).toContain("font-src data: blob: dbx-plugin:;");
-    expect(document).toContain('src="dbx-plugin://localhost/io.github.t8y2.s3/entry/app.mjs"');
+    expect(document).toContain('<base href="dataz-plugin://localhost/io.github.t8y2.s3/assets/">');
+    expect(document).toContain("script-src 'unsafe-inline' blob: dataz-plugin:;");
+    expect(document).toContain("font-src data: blob: dataz-plugin:;");
+    expect(document).toContain('src="dataz-plugin://localhost/io.github.t8y2.s3/entry/app.mjs"');
     const scriptPolicy = document.match(/script-src[^;]+;/)?.[0] ?? "";
     expect(scriptPolicy).not.toContain("https://cdn.example.test");
     // <base> leads the head injection so inlined CSS url() resolves against it.
@@ -1268,10 +1268,10 @@ describe("PluginHostBridge", () => {
   });
 
   it("allows the WebView2-mapped asset origin exactly", () => {
-    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="http://dbx-plugin.localhost/io.github.t8y2.s3/entry/app.mjs"></script></body></html>', [], undefined, { baseUrl: "http://dbx-plugin.localhost/io.github.t8y2.s3/assets/" });
-    expect(document).toContain("script-src 'unsafe-inline' blob: http://dbx-plugin.localhost;");
-    expect(document).toContain('<base href="http://dbx-plugin.localhost/io.github.t8y2.s3/assets/">');
-    expect(document).toContain('src="http://dbx-plugin.localhost/io.github.t8y2.s3/entry/app.mjs"');
+    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="http://dataz-plugin.localhost/io.github.t8y2.s3/entry/app.mjs"></script></body></html>', [], undefined, { baseUrl: "http://dataz-plugin.localhost/io.github.t8y2.s3/assets/" });
+    expect(document).toContain("script-src 'unsafe-inline' blob: http://dataz-plugin.localhost;");
+    expect(document).toContain('<base href="http://dataz-plugin.localhost/io.github.t8y2.s3/assets/">');
+    expect(document).toContain('src="http://dataz-plugin.localhost/io.github.t8y2.s3/entry/app.mjs"');
   });
 
   it("rejects malformed asset base URLs without touching the CSP", () => {
@@ -1289,16 +1289,16 @@ describe("PluginHostBridge", () => {
 
   it("adds unsafe-eval to script-src only for the granted plugin", () => {
     const granted = pluginSandboxDocument("<html><head></head><body></body></html>", [], undefined, {
-      baseUrl: "http://dbx-plugin.localhost/io.github.t8y2.s3/assets/",
+      baseUrl: "http://dataz-plugin.localhost/io.github.t8y2.s3/assets/",
       allowUnsafeEval: true,
     });
-    expect(granted).toContain("script-src 'unsafe-inline' 'unsafe-eval' blob: http://dbx-plugin.localhost;");
+    expect(granted).toContain("script-src 'unsafe-inline' 'unsafe-eval' blob: http://dataz-plugin.localhost;");
     // The grant is scoped to script-src; no other directive picks it up.
     expect(granted).toContain("style-src 'unsafe-inline' blob:;");
-    expect(granted).not.toContain("img-src data: blob: http://dbx-plugin.localhost 'unsafe-eval'");
+    expect(granted).not.toContain("img-src data: blob: http://dataz-plugin.localhost 'unsafe-eval'");
 
     const withheld = pluginSandboxDocument("<html><head></head><body></body></html>", [], undefined, {
-      baseUrl: "http://dbx-plugin.localhost/io.github.t8y2.s3/assets/",
+      baseUrl: "http://dataz-plugin.localhost/io.github.t8y2.s3/assets/",
     });
     expect(withheld).not.toContain("unsafe-eval");
   });

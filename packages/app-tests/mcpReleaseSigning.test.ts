@@ -28,10 +28,10 @@ test("every macOS MCP build signs before staging and validates npm reruns", () =
   assert.match(publish, /npm pack/);
 });
 
-test("standalone MCP and Homebrew use verified signed npm bytes", () => {
+test("standalone MCP and Homebrew use verified signed build artifacts", () => {
   const job = workflow.jobs["publish-mcp-github-release"];
   assert.match(job["runs-on"], /^macos-/);
-  const pack = job.steps.find((step) => step.name === "Build native release archives from npm packages").run;
+  const pack = job.steps.find((step) => step.name === "Build native release archives from this workflow's builds").run;
   assert.match(pack, /sign-mcp-macos.mjs verify/);
   assert.match(pack, /cmp /);
   assert.match(workflow.jobs["publish-homebrew-formula"].steps.at(-1).run, /render-mcp-formula.mjs/);
@@ -43,7 +43,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 function fixture(config = {}) {
   const root = mkdtempSync(join(tmpdir(), "mcp-signing-test-"));
   roots.push(root);
-  const binary = join(root, "dbx-mcp");
+  const binary = join(root, "dataz-mcp");
   writeFileSync(binary, "first build");
   const state = join(root, "state.json");
   const log = join(root, "commands.jsonl");
@@ -73,7 +73,7 @@ if (security) {
     if (args.includes('-s')) writeFileSync(state, JSON.stringify(args.slice(4)));
     else console.log(JSON.parse(readFileSync(state)).map(keychain => JSON.stringify(keychain)).join('\\n'));
   }
-  if (op === 'find-identity') console.log(config.identities ?? '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: DBX (ABCDE12345)"');
+  if (op === 'find-identity') console.log(config.identities ?? '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: Dataz (ABCDE12345)"');
   if (op === 'delete-keychain') rmSync(keychain);
 } else {
   const binary = args.at(-1);
@@ -103,7 +103,7 @@ if (security) {
   const options = {
     platform: "darwin", security: join(root, "security"), codesign: join(root, "codesign"),
     env: { RUNNER_TEMP: root, APPLE_TEAM_ID: "ABCDE12345", APPLE_CERTIFICATE: Buffer.from("fixture certificate").toString("base64"),
-      APPLE_CERTIFICATE_PASSWORD: "fixture password", APPLE_SIGNING_IDENTITY: "Developer ID Application: DBX (ABCDE12345)" },
+      APPLE_CERTIFICATE_PASSWORD: "fixture password", APPLE_SIGNING_IDENTITY: "Developer ID Application: Dataz (ABCDE12345)" },
   };
   return {
     root, binary, options, original,
@@ -150,7 +150,7 @@ test("distinct builds and renewed certificates keep the same signer-constrained 
   await signMcp(scenario.binary, scenario.options);
   const first = readFileSync(scenario.binary, "utf8");
   writeFileSync(scenario.binary, "second build");
-  scenario.configure({ identities: `  1) ${"B".repeat(40)} "Developer ID Application: DBX (ABCDE12345)"` });
+  scenario.configure({ identities: `  1) ${"B".repeat(40)} "Developer ID Application: Dataz (ABCDE12345)"` });
   await signMcp(scenario.binary, scenario.options);
   assert.notEqual(readFileSync(scenario.binary, "utf8"), first);
   const signatures = scenario.commands().filter(({ args }) => args.includes("--sign")).map(({ args }) => args);
@@ -183,11 +183,11 @@ test.each(["create-keychain", "set-keychain-settings", "unlock-keychain", "impor
 });
 
 test.each([
-  { identities: '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: DBX (OTHER12345)"' },
-  { identities: '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Apple Development: DBX (ABCDE12345)"' },
+  { identities: '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Developer ID Application: Dataz (OTHER12345)"' },
+  { identities: '  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Apple Development: Dataz (ABCDE12345)"' },
   { identities: "0 valid identities found" },
-  { team: "OTHER12345" }, { identifier: "com.dbx.app" }, { adhoc: true }, { noTimestamp: true },
-  { requirement: 'identifier "com.dbx.app.mcp"' }, { requirement: 'cdhash H"abcd"' },
+  { team: "OTHER12345" }, { identifier: "com.dataz.app" }, { adhoc: true }, { noTimestamp: true },
+  { requirement: 'identifier "com.dataz.app.mcp"' }, { requirement: 'cdhash H"abcd"' },
 ])("rejects invalid signer or signature metadata: %j", async (config) => {
   const scenario = fixture(config);
   await assert.rejects(signMcp(scenario.binary, scenario.options), /identity|identifier|requirement/);
@@ -209,10 +209,10 @@ test("signature survives package staging and tar repacking, while tampering and 
   const unpacked = join(scenario.root, "unpacked");
   mkdirSync(staged, { recursive: true });
   mkdirSync(unpacked);
-  copyFileSync(scenario.binary, join(staged, "dbx-mcp"));
+  copyFileSync(scenario.binary, join(staged, "dataz-mcp"));
   assert.equal(spawnSync("tar", ["-czf", join(scenario.root, "package.tgz"), "-C", scenario.root, "package"]).status, 0);
   assert.equal(spawnSync("tar", ["-xzf", join(scenario.root, "package.tgz"), "-C", unpacked]).status, 0);
-  const binary = join(unpacked, "package", "bin", "dbx-mcp");
+  const binary = join(unpacked, "package", "bin", "dataz-mcp");
   assert.deepEqual(readFileSync(binary), readFileSync(scenario.binary));
   await verifyMcp(binary, scenario.options);
   writeFileSync(binary, readFileSync(binary, "utf8").replace("first build", "tampered build"));
@@ -248,7 +248,7 @@ if (args[0] === 'pack') {
   const staging = join(destination, 'input');
   const bin = join(staging, 'package/bin');
   mkdirSync(bin, { recursive: true });
-  const name = args[1].includes('win32') ? 'dbx-mcp.exe' : 'dbx-mcp';
+  const name = args[1].includes('win32') ? 'dataz-mcp.exe' : 'dataz-mcp';
   const source = args[1].startsWith('./') ? join(args[1], 'bin', name) : ${JSON.stringify(scenario.binary)};
   copyFileSync(source, join(bin, name));
   if (${Boolean(config.replacement)}) copyFileSync(${JSON.stringify(config.replacement ?? "")}, join(bin, name));
@@ -270,8 +270,18 @@ import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[2], 'w') as archive:
     archive.write(sys.argv[3], os.path.basename(sys.argv[3]))
 `, { mode: 0o755 });
+  for (const platform of ["darwin-arm64", "darwin-x64", "linux-arm64-gnu", "linux-x64-gnu", "win32-arm64", "win32-x64"]) {
+    const destination = join(scenario.root, "native-builds", `mcp-native-mcp-${platform}`);
+    mkdirSync(destination, { recursive: true });
+    copyFileSync(scenario.binary, join(destination, platform.startsWith("win32-") ? "dataz-mcp.exe" : "dataz-mcp"));
+  }
+  const installerDir = join(scenario.root, "docs", "public");
+  mkdirSync(installerDir, { recursive: true });
+  for (const installer of ["install-mcp.sh", "install-mcp.ps1"]) {
+    copyFileSync(resolve("docs", "public", installer), join(installerDir, installer));
+  }
   return {
-    run: (script, leg = { target: "aarch64-apple-darwin", "package-dir": "mcp-darwin-arm64", "package-name": "@dbx-app/mcp-darwin-arm64", binary: "dbx-mcp", os: "macOS" }) => {
+    run: (script, leg = { target: "aarch64-apple-darwin", "package-dir": "mcp-darwin-arm64", "package-name": "@dataz-app/mcp-darwin-arm64", binary: "dataz-mcp", os: "macOS" }) => {
       const expanded = script.replace(/\$\{\{ matrix\.([^ }]+) \}\}/g, (_expression, key) => leg[key]).replaceAll("${{ runner.os }}", leg.os);
       const mockPath = `${mocks}:/usr/bin:/bin`;
       const isolatedScript = `export PATH=${JSON.stringify(mockPath)}\n[[ "$(command -v npm)" == ${JSON.stringify(join(mocks, "npm"))} ]]\n[[ "$(command -v node)" == ${JSON.stringify(join(mocks, "node"))} ]]\n${expanded}`;
@@ -287,7 +297,7 @@ test.each(["arm64", "x64"])("macOS %s workflow stages and publishes the exact si
   const scenario = fixture();
   const workflowScenario = workflowFixture(scenario);
   const leg = { target: arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin", "package-dir": `mcp-darwin-${arch}`,
-    "package-name": `@dbx-app/mcp-darwin-${arch}`, binary: "dbx-mcp", os: "macOS" };
+    "package-name": `@dataz-app/mcp-darwin-${arch}`, binary: "dataz-mcp", os: "macOS" };
   const release = join(scenario.root, "target", leg.target, "release");
   mkdirSync(release, { recursive: true });
   copyFileSync(scenario.binary, join(release, leg.binary));
@@ -321,7 +331,7 @@ test("an altered new npm tarball blocks publication", async () => {
   await signMcp(scenario.binary, scenario.options);
   const workflowScenario = workflowFixture(scenario, { corrupt: true });
   mkdirSync(join(scenario.root, "packages/mcp-darwin-arm64/bin"), { recursive: true });
-  copyFileSync(scenario.binary, join(scenario.root, "packages/mcp-darwin-arm64/bin/dbx-mcp"));
+  copyFileSync(scenario.binary, join(scenario.root, "packages/mcp-darwin-arm64/bin/dataz-mcp"));
   const result = workflowScenario.run(workflow.jobs["publish-mcp-platforms"].steps.find((step) => step.name === "Publish platform package").run);
   assert.equal(result.status, 1);
   assert.ok(!workflowScenario.npmCommands().some((args) => args[0] === "publish"));
@@ -335,7 +345,7 @@ test("packaging cannot substitute a different valid signed build", async () => {
   await signMcp(replacement, scenario.options);
   const workflowScenario = workflowFixture(scenario, { replacement });
   mkdirSync(join(scenario.root, "packages/mcp-darwin-arm64/bin"), { recursive: true });
-  copyFileSync(scenario.binary, join(scenario.root, "packages/mcp-darwin-arm64/bin/dbx-mcp"));
+  copyFileSync(scenario.binary, join(scenario.root, "packages/mcp-darwin-arm64/bin/dataz-mcp"));
   const result = workflowScenario.run(workflow.jobs["publish-mcp-platforms"].steps.find((step) => step.name === "Publish platform package").run);
   assert.equal(result.status, 1);
   assert.match(result.stdout, /differ/);
@@ -346,21 +356,21 @@ test.each(["Linux", "Windows"])("%s npm publication keeps its existing path with
   const scenario = fixture();
   const workflowScenario = workflowFixture(scenario);
   const result = workflowScenario.run(workflow.jobs["publish-mcp-platforms"].steps.find((step) => step.name === "Publish platform package").run,
-    { target: "unused", "package-dir": "mcp-fixture", "package-name": "@dbx-app/mcp-fixture", binary: "dbx-mcp", os });
+    { target: "unused", "package-dir": "mcp-fixture", "package-name": "@dataz-app/mcp-fixture", binary: "dataz-mcp", os });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(workflowScenario.npmCommands().at(-1), ["publish", "./packages/mcp-fixture", "--access", "public", "--provenance"]);
   assert.deepEqual(scenario.commands(), []);
 });
 
-test("standalone archive workflow preserves npm signatures and produces Homebrew checksums", async () => {
+test("standalone archive workflow preserves build signatures and produces Homebrew checksums", async () => {
   const scenario = fixture();
   await signMcp(scenario.binary, scenario.options);
   const workflowScenario = workflowFixture(scenario);
-  const script = workflow.jobs["publish-mcp-github-release"].steps.find((step) => step.name === "Build native release archives from npm packages").run;
+  const script = workflow.jobs["publish-mcp-github-release"].steps.find((step) => step.name === "Build native release archives from this workflow's builds").run;
   const result = workflowScenario.run(script);
   assert.equal(result.status, 0, result.stderr);
   for (const arch of ["arm64", "x64"]) {
-    const binary = spawnSync("tar", ["-xOzf", join(scenario.root, `release-assets/dbx-mcp-darwin-${arch}.tar.gz`), "dbx-mcp"]);
+    const binary = spawnSync("tar", ["-xOzf", join(scenario.root, `release-assets/dataz-mcp-darwin-${arch}.tar.gz`), "dataz-mcp"]);
     assert.equal(binary.status, 0);
     assert.deepEqual(binary.stdout, readFileSync(scenario.binary));
   }
@@ -386,7 +396,7 @@ test("interruption waits for the signing command to stop and restores the keycha
 
 test("all MCP build paths are covered and CLI jobs keep their original release behavior", () => {
   for (const [name, job] of Object.entries(workflow.jobs) as [string, any][]) {
-    const buildsMcp = job.steps?.some((step) => /cargo (?:build|zigbuild).* -p dbx-mcp\b/.test(step.run ?? ""));
+    const buildsMcp = job.steps?.some((step) => /cargo (?:build|zigbuild).* -p dataz-mcp\b/.test(step.run ?? ""));
     if (buildsMcp) assert.equal(name, "publish-mcp-platforms", "A new MCP build path needs signing coverage");
     if (name.startsWith("publish-cli")) {
       assert.ok(!JSON.stringify(job).includes("sign-mcp-macos"));
@@ -404,10 +414,10 @@ test("tool diagnostics and credential arguments are not exposed in signing error
   scenario.cleaned();
 });
 
-test("standalone repacking rejects unsigned npm artifacts before producing checksums", () => {
+test("standalone packaging rejects unsigned build artifacts before producing checksums", () => {
   const scenario = fixture();
   const workflowScenario = workflowFixture(scenario);
-  const result = workflowScenario.run(workflow.jobs["publish-mcp-github-release"].steps.find((step) => step.name === "Build native release archives from npm packages").run);
+  const result = workflowScenario.run(workflow.jobs["publish-mcp-github-release"].steps.find((step) => step.name === "Build native release archives from this workflow's builds").run);
   assert.equal(result.status, 1);
   assert.ok(!existsSync(join(scenario.root, "release-assets/SHA256SUMS")));
 });

@@ -3,7 +3,7 @@ order: 630
 dbType: sundb
 compareModes: [schema, data]
 rustVariant: Sundb
-label: 科蓝 SUNDB
+label: SUNDB
 dialect: SunDB
 runtimeMode: agent
 mcpMode: bridge

@@ -197,8 +197,8 @@ function confirmRemoveChild() {
   align-items: start;
   margin: 4px 0 4px 2ch;
   padding: 7px 8px;
-  border: 1px solid var(--border);
-  border: 1px solid color-mix(in oklab, var(--border) 82%, transparent);
+  border: var(--hairline, 1px) solid var(--border);
+  border: var(--hairline, 1px) solid color-mix(in oklab, var(--border) 82%, transparent);
   border-left-width: 3px;
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--muted);
@@ -263,7 +263,7 @@ function confirmRemoveChild() {
   width: 100%;
   min-height: 42px;
   resize: vertical;
-  border: 1px solid var(--border);
+  border: var(--hairline, 1px) solid var(--border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--background);
   padding: 5px 8px;
@@ -335,7 +335,7 @@ function confirmRemoveChild() {
 .json-edit-children {
   margin: -4px 0 6px calc(2ch + 12px);
   padding: 4px 0 4px 10px;
-  border-left: 1px solid var(--border);
+  border-left: var(--hairline, 1px) solid var(--border);
 }
 
 .json-edit-close {

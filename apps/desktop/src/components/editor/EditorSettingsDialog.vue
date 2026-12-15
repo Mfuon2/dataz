@@ -39,6 +39,20 @@ import {
   PackageSearch,
   Palette,
   PanelLeft,
+  PanelTop,
+  AppWindow,
+  Braces,
+  Bot,
+  Cable,
+  Database,
+  FileCode,
+  Info,
+  MousePointer2,
+  ShieldCheck,
+  Workflow,
+  type LucideIcon,
+  SlidersHorizontal,
+  Type,
   Pencil,
   Plus,
   RefreshCw,
@@ -63,7 +77,6 @@ import PasswordInput from "@/components/ui/PasswordInput.vue";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HelpTooltip, Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
@@ -381,7 +394,6 @@ import { applySqlShortcutBodyToAllSelected, buildSqlShortcutBodiesForSave, clear
 import { normalizePreferredTableAlias } from "@/lib/sql/sqlIdentifier";
 import { DEFAULT_SQL_SNIPPETS } from "@/lib/sql/sqlCompletion";
 import AiProviderLogo from "@/components/icons/AiProviderLogo.vue";
-import AppLogo from "@/components/icons/AppLogo.vue";
 import ChangelogPanel from "@/components/settings/ChangelogPanel.vue";
 import WebLoginCaptchaSetting from "@/components/settings/WebLoginCaptchaSetting.vue";
 import SettingsTransferPanel from "@/components/settings/SettingsTransferPanel.vue";
@@ -467,7 +479,7 @@ import {
   writeS3LastUploadAt,
 } from "@/lib/s3/s3AutoUploadConfig";
 import { apiUrl, webPath } from "@/lib/common/webPath";
-import { DEFAULT_DATA_GRID_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY, normalizeCustomFontFamilyInput, readableFontFamily, SYSTEM_UI_FONT_FAMILY } from "@/lib/app/appFonts";
+import { DEFAULT_DATA_GRID_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY, GEIST_GRID_FONT_FAMILY, PLATFORM_UI_FONT_FAMILY, normalizeCustomFontFamilyInput, readableFontFamily, SYSTEM_UI_FONT_FAMILY } from "@/lib/app/appFonts";
 import { buildFontFamilyOptions, displayFontFamily, isPresetFontFamily, loadSystemFontNames } from "@/lib/app/fontFamilyOptions";
 import { buildAppSupportInfoRows, formatAppSupportInfoForClipboard, type AppSupportInfoLabels } from "@/lib/app/supportInfo";
 import { useUiFontFamilyPreview } from "@/composables/useUiFontFamilyPreview";
@@ -601,7 +613,7 @@ const appCornerStyleOptions = computed(() => [
   {
     value: "small" as AppCornerStyle,
     label: t("settings.cornerStyleSmall"),
-    previewRadius: "4px",
+    previewRadius: "7px",
   },
   {
     value: "large" as AppCornerStyle,
@@ -644,7 +656,7 @@ const emit = defineEmits<{
 
 const hasAnyUpdate = computed(() => Boolean(props.appUpdateAvailable || (props.driverUpdateCount || 0) > 0 || props.jdbcUpdateAvailable || props.mcpUpdateAvailable || (props.pluginUpdateCount || 0) > 0));
 /**
- * Text for the DBX tile. "unchecked" and "failed" must not read as up to date:
+ * Text for the Dataz tile. "unchecked" and "failed" must not read as up to date:
  * the tile used to claim "已是最新" whenever no verified result existed, which is
  * what #16630 reported next to a changelog that already listed the newer release.
  */
@@ -1979,7 +1991,7 @@ async function exportSnippetsToDesktop() {
   try {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const target = await save({
-      defaultPath: "dbx-snippets.json",
+      defaultPath: "dataz-snippets.json",
       filters: [{ name: "VS Code Snippets", extensions: ["json", "code-snippets"] }],
     });
     if (typeof target !== "string") return;
@@ -1999,7 +2011,7 @@ function exportSnippetsToBrowser() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "dbx-snippets.json";
+    anchor.download = "dataz-snippets.json";
     anchor.click();
     URL.revokeObjectURL(url);
     toast(t("settings.snippetsExportSuccess", { count: editSnippets.value.length }), 2500);
@@ -2244,7 +2256,7 @@ const systemFontOptions = computed(() => {
   return buildFontFamilyOptions(systemFonts.value, [editFontFamily.value]);
 });
 
-const tableFontOptions = computed(() => buildFontFamilyOptions(systemFonts.value, [editTableFontFamily.value], [DEFAULT_DATA_GRID_FONT_FAMILY]));
+const tableFontOptions = computed(() => buildFontFamilyOptions(systemFonts.value, [editTableFontFamily.value], [DEFAULT_DATA_GRID_FONT_FAMILY, GEIST_GRID_FONT_FAMILY]));
 
 const aiFontOptions = computed(() => {
   const options = new Set([DEFAULT_UI_FONT_FAMILY, SYSTEM_UI_FONT_FAMILY, ...systemFonts.value.map(aiConversationFontFamilyForName)]);
@@ -2253,14 +2265,14 @@ const aiFontOptions = computed(() => {
 });
 
 const uiFontOptions = computed(() => {
-  const options = new Set([SYSTEM_UI_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY, ...systemFontOptions.value]);
+  const options = new Set([SYSTEM_UI_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY, PLATFORM_UI_FONT_FAMILY, ...systemFontOptions.value]);
   if (editUiFontFamily.value) options.add(editUiFontFamily.value);
   return [...options];
 });
 
 function displayUiFontFamily(value: string): string {
   if (value === SYSTEM_UI_FONT_FAMILY) return t("settings.uiFontSystemDefault");
-  if (value === DEFAULT_UI_FONT_FAMILY) return t("settings.uiFontAppDefault");
+  if (value === DEFAULT_UI_FONT_FAMILY) return `${readableFontFamily(value)} (${t("settings.uiFontAppDefault")})`;
   return displayFontFamily(value);
 }
 
@@ -2828,7 +2840,7 @@ const shortcutSearchQuery = ref("");
 // 冲突徽章、作用域分组、空态全部沿用既有管线，不新增第二套过滤口径。
 const shortcutRecording = ref(false);
 // 录入态下窗口是否处于激活状态。窗口不在前台时按下的键会被其它应用（或系统）先拿走，
-// DBX 收不到任何事件——提示行必须把这件事说出来，否则「静默待命」看起来就是功能失灵。
+// Dataz 收不到任何事件——提示行必须把这件事说出来，否则「静默待命」看起来就是功能失灵。
 const shortcutRecordingWindowActive = ref(true);
 // 录入态靠「焦点元素带 data-shortcut-recorder」让 App.vue 的两个 capture 阶段
 // 全局快捷键处理器让路（见 App.vue 的 handleGlobalSearchKeydownCapture）。属性只在
@@ -4155,7 +4167,7 @@ function stopShortcutRecording() {
 function onShortcutRecorderBlur() {
   // 窗口失焦不算放弃录入：被系统抢占的组合（Win+*、Alt+Tab、系统保留热键）本来就
   // 到不了页面，但按下它们会把焦点带走（#11787 的实测反馈），此时把录入态一起丢掉，
-  // 用户回到 DBX 后按的键就会被当普通快捷键执行。窗口重新获得焦点时再把焦点还给
+  // 用户回到 Dataz 后按的键就会被当普通快捷键执行。窗口重新获得焦点时再把焦点还给
   // 录入按钮（见 onShortcutRecordingWindowFocus）。
   if (!document.hasFocus()) return;
   // 焦点转移到应用内的其它元素（点了搜索框、某一行……）才是真的放弃录入。
@@ -4327,22 +4339,22 @@ const appSupportInfoRows = computed(() => {
     return { ...row, tooltip: details.join("\n") };
   });
 });
-const settingsCategoryNav = computed<{ value: SettingsCategory; label: string }[]>(() => [
-  { value: "appearance", label: t("settings.appearanceTab") },
-  { value: "editor", label: t("settings.editorTab") },
-  { value: "formatter", label: t("settings.sqlFormatterTab") },
-  { value: "navigation", label: t("settings.navigationTab") },
-  { value: "data", label: t("settings.dataTab") },
-  { value: "backups" as const, label: t("databaseBackup.title") },
-  { value: "tunnels", label: t("settings.tunnelsTab") },
-  { value: "shortcuts", label: t("settings.shortcutsTab") },
-  { value: "snippets", label: t("settings.snippetsTab") },
-  { value: "sync", label: t("settings.syncTab") },
-  { value: "ai", label: t("settings.aiTab") },
-  { value: "mcp" as const, label: t("settings.mcpTab") },
-  { value: "updates" as const, label: t("settings.updatesTab") },
-  ...(isWeb ? [{ value: "security" as const, label: t("settings.securityTab") }] : []),
-  { value: "about", label: t("settings.aboutTab") },
+const settingsCategoryNav = computed<{ value: SettingsCategory; label: string; icon: LucideIcon; startGroup?: boolean }[]>(() => [
+  { value: "appearance", icon: Palette, label: t("settings.appearanceTab") },
+  { value: "navigation", icon: PanelLeft, label: t("settings.navigationTab") },
+  { value: "editor", icon: Code, label: t("settings.editorTab") },
+  { value: "formatter", icon: Braces, label: t("settings.sqlFormatterTab") },
+  { value: "shortcuts", icon: Keyboard, label: t("settings.shortcutsTab") },
+  { value: "snippets", icon: FileCode, label: t("settings.snippetsTab") },
+  { value: "data", icon: Table, startGroup: true, label: t("settings.dataTab") },
+  { value: "backups" as const, icon: HardDrive, label: t("databaseBackup.title") },
+  { value: "tunnels", icon: Cable, label: t("settings.tunnelsTab") },
+  { value: "sync", icon: RefreshCw, label: t("settings.syncTab") },
+  { value: "ai", icon: Bot, startGroup: true, label: t("settings.aiTab") },
+  { value: "mcp" as const, icon: Workflow, label: t("settings.mcpTab") },
+  ...(isWeb ? [{ value: "security" as const, icon: ShieldCheck, startGroup: true, label: t("settings.securityTab") }] : []),
+  { value: "updates" as const, icon: Download, startGroup: !isWeb, label: t("settings.updatesTab") },
+  { value: "about", icon: Info, label: t("settings.aboutTab") },
 ]);
 const settingsTabsWithApplyFooter = new Set<SettingsCategory>(["editor", "formatter", "appearance", "navigation", "data", "shortcuts", "snippets", "updates"]);
 
@@ -4351,10 +4363,7 @@ function hasSettingsApplyFooter(value: SettingsCategory): boolean {
 }
 
 function settingsCategoryButton(value: SettingsCategory): string {
-  return [
-    "settings-category-button w-auto shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm transition-colors lg:w-full",
-    value === activeSettingsTab.value ? "settings-category-button--active bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-  ].join(" ");
+  return ["settings-category-button flex shrink-0 items-center gap-2 whitespace-nowrap text-left text-[13px] leading-[18px] transition-colors", value === activeSettingsTab.value ? "settings-category-button--active" : "text-foreground hover:bg-accent"].join(" ");
 }
 
 const settingsSearchQuery = ref("");
@@ -4443,6 +4452,20 @@ async function focusSettingsSearchInput() {
 
 function settingsSearchTargetClass(targetId: string): string {
   return highlightedSettingsSearchTargetId.value === targetId ? "ring-2 ring-primary ring-offset-2 ring-offset-background transition-shadow" : "";
+}
+
+function focusSettingsCategory(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !(event.target instanceof HTMLButtonElement)) return;
+  const button = event.target;
+  const nav = button.parentElement;
+  if (!nav) return;
+  const vertical = getComputedStyle(nav).flexDirection === "column";
+  const previous = vertical ? "ArrowUp" : "ArrowLeft";
+  const next = vertical ? "ArrowDown" : "ArrowRight";
+  if (!["Home", "End", previous, next].includes(event.key)) return;
+  event.preventDefault();
+  const target = event.key === "Home" ? nav.firstElementChild : event.key === "End" ? nav.lastElementChild : event.key === previous ? button.previousElementSibling : button.nextElementSibling;
+  if (target instanceof HTMLButtonElement) target.focus();
 }
 
 function onSettingsCategoryClick(category: SettingsCategory) {
@@ -5129,7 +5152,7 @@ async function loadMcpPluginViews() {
 // plugin tool, which would make the plugin switches look broken.
 const mcpPluginToolsBlockedByAllowlist = computed(() => {
   const allowed = mcpAllowedToolNames.value;
-  // Any plugin-namespace entry (a wildcard or an explicit `dbx_<prefix>__<tool>`) means
+  // Any plugin-namespace entry (a wildcard or an explicit `dataz_<prefix>__<tool>`) means
   // the user curated plugin tools on purpose.
   return allowed !== null && !allowed.some((name) => /^dbx_.+__/.test(name));
 });
@@ -5200,7 +5223,7 @@ async function loadMcpPluginScopeContext() {
       if (revision === mcpPluginScopeLoadRevision.value) mcpInstalledPluginsForScopes.value = plugins;
     })
     .catch((e: any) => {
-      console.warn("[DBX] MCP plugin scope discovery unavailable:", e?.message || e);
+      console.warn("[Dataz] MCP plugin scope discovery unavailable:", e?.message || e);
     });
   mcpAccessPolicyLoading.value = true;
   try {
@@ -5247,7 +5270,7 @@ watch(mcpManagementTab, (tab) => {
 const mcpCoverageConnections = computed(() => mcpSelectableConnections.value.map((connection) => ({ id: connection.id, name: connection.name, dbType: connection.db_type })));
 
 // Entries beyond the static options: discovered plugin tool names and the
-// `dbx_<prefix>__*` / `dbx_*__*` wildcards the backend matcher expands. They
+// `dataz_<prefix>__*` / `dataz_*__*` wildcards the backend matcher expands. They
 // are invisible in the checkbox grid, so they render as removable chips.
 const mcpCustomToolEntries = computed(() => customMcpAllowedToolNames(mcpAllowedToolNames.value));
 const mcpCustomToolInput = ref("");
@@ -5750,16 +5773,16 @@ async function rotateMcpHttpToken() {
 const mcpLaunchConfig = computed<McpLaunchConfig | undefined>(() => {
   if (isWeb) {
     return {
-      command: "dbx-mcp-server",
+      command: "dataz-mcp-server",
       env: {
-        DBX_WEB_URL: mcpWebBackendUrl(window.location.origin, apiUrl("/api")),
-        DBX_WEB_PASSWORD: "your-web-login-password",
+        DATAZ_WEB_URL: mcpWebBackendUrl(window.location.origin, apiUrl("/api")),
+        DATAZ_WEB_PASSWORD: "your-web-login-password",
       },
     };
   }
-  const env = mcpStatus.value?.data_dir ? { DBX_DATA_DIR: mcpStatus.value.data_dir } : undefined;
+  const env = mcpStatus.value?.data_dir ? { DATAZ_DATA_DIR: mcpStatus.value.data_dir } : undefined;
   if (mcpStatus.value?.native_bin_path) {
-    return preferMcpNativeLaunch({ command: "dbx-mcp-server", env }, mcpStatus.value.native_bin_path);
+    return preferMcpNativeLaunch({ command: "dataz-mcp-server", env }, mcpStatus.value.native_bin_path);
   }
   if (mcpStatus.value?.node_path && mcpStatus.value.script_path) {
     return {
@@ -5771,7 +5794,7 @@ const mcpLaunchConfig = computed<McpLaunchConfig | undefined>(() => {
   if (mcpStatus.value?.bin_path) {
     return { command: mcpStatus.value.bin_path, env };
   }
-  return env ? { command: "dbx-mcp-server", env } : undefined;
+  return env ? { command: "dataz-mcp-server", env } : undefined;
 });
 
 const mcpJsonRecommendedConfig = computed(() => buildMcpJsonConfig(mcpLaunchConfig.value));
@@ -5809,11 +5832,15 @@ const mcpStatusLabel = computed(() => {
 });
 
 const mcpCommand = computed(() => {
-  if (!mcpStatus.value) return isWindows() ? 'powershell -NoProfile -Command "irm https://dbxio.com/install-mcp.ps1 | iex"' : "curl -fsSL https://dbxio.com/install-mcp | sh";
+  if (!mcpStatus.value) {
+    return isWindows()
+      ? "Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.ps1 -OutFile install-mcp.ps1"
+      : "curl -qfsSL --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.sh -o install-mcp.sh";
+  }
   return mcpStatus.value.installed ? mcpStatus.value.update_command : mcpStatus.value.install_command;
 });
 
-const mcpUninstallCommand = computed(() => mcpStatus.value?.uninstall_command || "npm uninstall -g @dbx-app/mcp-server");
+const mcpUninstallCommand = computed(() => mcpStatus.value?.uninstall_command || "npm uninstall -g @dataz-app/mcp-server");
 const mcpNativeMigrationAvailable = computed(() => mcpStatus.value?.installation_source === "npm");
 const mcpInstallDisabled = computed(() => mcpInstalling.value || mcpUninstalling.value || Boolean(mcpStatus.value?.installed && !mcpStatus.value.update_available && !mcpNativeMigrationAvailable.value));
 const mcpInstallButtonLabel = computed(() => {
@@ -5844,7 +5871,7 @@ async function refreshMcpStatus() {
   await refreshMcpKeychainAccess();
 }
 
-// macOS only: an MCP client launches dbx-mcp in the background, where Keychain cannot prompt.
+// macOS only: an MCP client launches dataz-mcp in the background, where Keychain cannot prompt.
 // A missing or stale authorization therefore surfaces only as an opaque tool error in the client.
 async function refreshMcpKeychainAccess() {
   if (!mcpStatus.value?.installed) {
@@ -6336,7 +6363,7 @@ async function runSnippetAction(kind: "test" | "upload" | "download" | "migrate"
     });
   } catch (e: any) {
     snippetMessage.value = e?.message || String(e);
-    if (kind === "upload" && snippetMessage.value.includes("legacy unencrypted DBX snapshot")) {
+    if (kind === "upload" && snippetMessage.value.includes("legacy unencrypted Dataz snapshot")) {
       legacySnippetId.value = snippetId.value.trim();
     }
     snippetError.value = true;
@@ -6688,7 +6715,7 @@ function localBackupFileName() {
   const now = new Date();
   const twoDigits = (value: number) => String(value).padStart(2, "0");
   const timestamp = `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}_${twoDigits(now.getHours())}-${twoDigits(now.getMinutes())}-${twoDigits(now.getSeconds())}-${String(now.getMilliseconds()).padStart(3, "0")}`;
-  return `dbx-backup_${timestamp}.dbxbackup`;
+  return `dataz-backup_${timestamp}.datazbackup`;
 }
 
 async function localBackupPathInDirectory(directory: string) {
@@ -6712,7 +6739,7 @@ async function chooseLocalBackupPath() {
     const path = await save({
       title: t("settings.localBackupExportTitle"),
       defaultPath: localBackupPath.value || localBackupFileName(),
-      filters: [{ name: t("settings.localBackupFileType"), extensions: ["dbxbackup", "zip"] }],
+      filters: [{ name: t("settings.localBackupFileType"), extensions: ["datazbackup", "dbxbackup", "zip"] }],
     });
     if (path) {
       const { dirname } = await import("@tauri-apps/api/path");
@@ -6730,7 +6757,7 @@ async function chooseLocalBackupImport() {
     const selected = await open({
       title: t("settings.localBackupImportTitle"),
       multiple: false,
-      filters: [{ name: t("settings.localBackupFileType"), extensions: ["dbxbackup", "zip"] }],
+      filters: [{ name: t("settings.localBackupFileType"), extensions: ["datazbackup", "dbxbackup", "zip"] }],
     });
     if (typeof selected !== "string" || !selected) return "";
     localBackupPath.value = selected;
@@ -7166,7 +7193,7 @@ onMounted(() => {
   window.addEventListener("pointerdown", modifierDoubleTapRecorder.cancel, true);
   window.addEventListener("compositionstart", modifierDoubleTapRecorder.cancel, true);
   // #11787：系统快捷键（Win+*、Alt+Tab、系统保留热键）把窗口焦点带走后，录入态要
-  // 留着，回到 DBX 时再把焦点还给录入按钮；同时把「窗口不在前台」这件事显示出来。
+  // 留着，回到 Dataz 时再把焦点还给录入按钮；同时把「窗口不在前台」这件事显示出来。
   window.addEventListener("focus", onShortcutRecordingWindowFocus);
   window.addEventListener("blur", onShortcutRecordingWindowBlur);
   window.addEventListener(WEB_DAV_SYNC_SUCCESS_EVENT, refreshWebDavLastSuccessfulSync);
@@ -7381,8 +7408,8 @@ function globalInstructionsTooLong(): boolean {
   return promptTemplateCharacterCount(editGlobalInstructions.value) > GLOBAL_INSTRUCTIONS_MAX;
 }
 
-// Agent turn limit for DBX's API-backed agent loop. CLI providers enforce their own limits.
-// Mirrors DEFAULT/MIN/MAX_MAX_AGENT_TURNS in crates/dbx-core/src/ai/agent_loop.rs —
+// Agent turn limit for Dataz's API-backed agent loop. CLI providers enforce their own limits.
+// Mirrors DEFAULT/MIN/MAX_MAX_AGENT_TURNS in crates/dataz-core/src/ai/agent_loop.rs —
 // keep in sync; the backend clamp on save/load is the actual source of truth.
 const editMaxAgentTurns = ref<number | undefined>(undefined);
 const maxAgentTurnsSaving = ref(false);
@@ -7880,7 +7907,7 @@ function cliEnvFromRows(rows = aiEditCliEnvRows.value): Record<string, string> {
   const result: Record<string, string> = {};
   for (const row of rows) {
     const key = row.key.trim();
-    if (!key || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || key.toUpperCase().startsWith("DBX_MCP_")) continue;
+    if (!key || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || key.toUpperCase().startsWith("DATAZ_MCP_")) continue;
     result[key] = row.value;
   }
   return result;
@@ -7891,7 +7918,7 @@ function cliEnvValidationError(): string {
     const key = row.key.trim();
     if (key && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return t("ai.cliEnvInvalidName", { name: key });
     const upper = key.toUpperCase();
-    if (upper.startsWith("DBX_MCP_") || (aiIsPiAgentCli.value && upper.startsWith("DBX_PI_")) || (aiIsOpenCodeCli.value && OPENCODE_CONTROL_ENV.has(upper)) || (aiIsCursorCli.value && CURSOR_CONTROL_ENV.has(upper))) {
+    if (upper.startsWith("DATAZ_MCP_") || (aiIsPiAgentCli.value && upper.startsWith("DATAZ_PI_")) || (aiIsOpenCodeCli.value && OPENCODE_CONTROL_ENV.has(upper)) || (aiIsCursorCli.value && CURSOR_CONTROL_ENV.has(upper))) {
       return t("ai.cliEnvReservedName", { name: key });
     }
   }
@@ -8865,14 +8892,23 @@ onUnmounted(() => {
       </DialogHeader>
 
       <div class="settings-layout flex min-h-0 flex-1 flex-col gap-3 overflow-visible lg:flex-row">
-        <nav class="settingsCategoryNav settings-category-nav flex min-h-0 shrink-0 gap-1 overflow-x-auto border-b pb-3 lg:w-52 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pb-0 lg:pr-3">
-          <button v-for="category in settingsCategoryNav" :key="category.value" type="button" :class="settingsCategoryButton(category.value)" @click="onSettingsCategoryClick(category.value)">
-            {{ category.label }}
+        <nav class="settingsCategoryNav settings-category-nav" @keydown="focusSettingsCategory" :aria-label="t('settings.title')">
+          <button
+            v-for="category in settingsCategoryNav"
+            :key="category.value"
+            type="button"
+            :aria-current="category.value === activeSettingsTab ? 'page' : undefined"
+            :data-group-start="category.startGroup || undefined"
+            :class="settingsCategoryButton(category.value)"
+            @click="onSettingsCategoryClick(category.value)"
+          >
+            <component :is="category.icon" aria-hidden="true" />
+            <span>{{ category.label }}</span>
           </button>
         </nav>
 
         <div class="min-w-0 min-h-0 flex-1 overflow-visible pl-1 pr-0 flex flex-col">
-          <div class="shrink-0 px-2 pt-1 pb-3">
+          <div class="shrink-0 pl-1 pr-2 pt-1 pb-3">
             <div ref="settingsSearchInputContainerRef" class="relative">
               <Search class="pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -8886,7 +8922,7 @@ onUnmounted(() => {
                 aria-controls="settings-search-results"
                 :aria-activedescendant="settingsSearchVisible && settingsSearchResults.length ? `settings-search-result-${settingsSearchResults[settingsSearchActiveIndex]?.id}` : undefined"
                 :placeholder="t('settings.searchSettings')"
-                class="h-11 w-full rounded-xl border-border bg-muted/30 pr-10 pl-11 text-sm shadow-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:border-primary focus-visible:bg-background"
+                class="h-9 w-full rounded-lg border-border bg-muted/30 pr-10 pl-11 text-sm shadow-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:border-primary focus-visible:bg-background"
                 @focus="settingsSearchOpen = Boolean(settingsSearchQuery.trim())"
                 @keydown="onSettingsSearchKeydown"
               />
@@ -8942,762 +8978,767 @@ onUnmounted(() => {
             </div>
           </div>
           <div v-else ref="settingsContentScrollRef" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pr-6 -mr-4">
-            <section v-if="activeSettingsTab === 'editor'" data-settings-search-id="editor" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('editor')]">
-              <div class="grid gap-4 md:grid-cols-[1fr_auto]">
-                <!-- Font Family -->
-                <div class="space-y-2 min-w-0">
-                  <Label>{{ t("settings.fontFamily") }}</Label>
-                  <SearchableSelect
-                    :model-value="editFontFamily"
-                    :options="systemFontOptions"
-                    :placeholder="t('settings.selectFont')"
-                    :search-placeholder="t('settings.searchFont')"
-                    :empty-text="t('settings.noFontsFound')"
-                    :loading-text="t('settings.loadingFonts')"
-                    allow-custom
-                    :display-name="displayFontFamily"
-                    :normalize-custom="normalizeCustomFontFamilyInput"
-                    :trigger-class="fontSearchTriggerClass"
-                    :trigger-icon-class="fontSearchTriggerIconClass"
-                    content-class="w-[var(--reka-popover-trigger-width)] min-w-[260px]"
-                    @update:model-value="onFontFamilyChange"
-                    @update:open="(open: boolean) => open && loadSystemFontOptions()"
-                  >
-                    <template #trigger-label="{ label, loading }">
-                      <span class="truncate" :style="{ fontFamily: editFontFamily }">
-                        {{ loading ? t("settings.loadingFonts") : label }}
-                      </span>
-                    </template>
-                    <template #option-label="{ option, label }">
-                      <span class="truncate" :style="fontOptionStyle(option)">{{ label }}</span>
-                    </template>
-                    <template #custom-option-label="{ value }">
-                      <span class="truncate" :style="{ fontFamily: value }">
-                        {{
-                          t("settings.useCustomFont", {
-                            font: readableFontFamily(value),
-                          })
-                        }}
-                      </span>
-                    </template>
-                  </SearchableSelect>
-                </div>
-
-                <!-- Theme + Custom Theme Button -->
-                <div data-settings-search-id="editor-theme" class="flex gap-2 items-end">
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.theme") }}</Label>
-                    <Select :model-value="themeSelectValue" @update:model-value="onThemeChange">
-                      <SelectTrigger class="min-w-[80px] max-w-[200px]">
-                        <SelectValue :placeholder="t('settings.selectTheme')" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem v-for="theme in themeSelectOptions" :key="theme.value" :value="theme.value">
-                          <div class="flex items-center gap-2">
-                            <span class="h-3 w-3 rounded-full border" :class="theme.dark ? 'bg-foreground border-foreground/20' : 'bg-muted-foreground/30 border-muted-foreground/40'" />
-                            {{ theme.label }}
-                          </div>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
+            <section v-if="activeSettingsTab === 'editor'" data-settings-search-id="editor" :class="['settings-page', settingsSearchTargetClass('editor')]">
+              <section class="settings-card">
+                <h2 class="settings-heading"><Type aria-hidden="true" /> {{ t("settings.editorDisplay") }}</h2>
+                <div class="grid gap-4 md:grid-cols-[1fr_auto]">
+                  <!-- Font Family -->
+                  <div class="space-y-2 min-w-0">
+                    <Label>{{ t("settings.fontFamily") }}</Label>
+                    <SearchableSelect
+                      :model-value="editFontFamily"
+                      :options="systemFontOptions"
+                      :placeholder="t('settings.selectFont')"
+                      :search-placeholder="t('settings.searchFont')"
+                      :empty-text="t('settings.noFontsFound')"
+                      :loading-text="t('settings.loadingFonts')"
+                      allow-custom
+                      :display-name="displayFontFamily"
+                      :normalize-custom="normalizeCustomFontFamilyInput"
+                      :trigger-class="fontSearchTriggerClass"
+                      :trigger-icon-class="fontSearchTriggerIconClass"
+                      content-class="w-[var(--reka-popover-trigger-width)] min-w-[260px]"
+                      @update:model-value="onFontFamilyChange"
+                      @update:open="(open: boolean) => open && loadSystemFontOptions()"
+                    >
+                      <template #trigger-label="{ label, loading }">
+                        <span class="truncate" :style="{ fontFamily: editFontFamily }">
+                          {{ loading ? t("settings.loadingFonts") : label }}
+                        </span>
+                      </template>
+                      <template #option-label="{ option, label }">
+                        <span class="truncate" :style="fontOptionStyle(option)">{{ label }}</span>
+                      </template>
+                      <template #custom-option-label="{ value }">
+                        <span class="truncate" :style="{ fontFamily: value }">
+                          {{
+                            t("settings.useCustomFont", {
+                              font: readableFontFamily(value),
+                            })
+                          }}
+                        </span>
+                      </template>
+                    </SearchableSelect>
                   </div>
-                  <Button v-if="editTheme === 'custom'" variant="outline" class="h-9 w-auto px-4" @click="showThemeCustomizer = true">
-                    <Settings class="mr-2 h-4 w-4" />
-                    {{ t("settings.customThemeConfigure") }}
-                  </Button>
-                </div>
-              </div>
 
-              <!-- Font Size -->
-              <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                  <Label>{{ t("settings.fontSize") }}</Label>
-                  <span class="text-xs text-muted-foreground tabular-nums">{{ editFontSize }}px</span>
-                </div>
-                <input type="range" min="10" max="24" step="1" :value="editFontSize" @input="editFontSize = Number(($event.target as HTMLInputElement).value)" class="w-full accent-primary" />
-                <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>10px</span>
-                  <span class="flex-1 border-b border-dashed border-muted-foreground/30" />
-                  <span>24px</span>
-                </div>
-              </div>
-
-              <div data-settings-search-id="editor-line-height" :class="['space-y-2', settingsSearchTargetClass('editor-line-height')]">
-                <div class="flex items-center justify-between">
-                  <Label for="sql-editor-line-height">{{ t("settings.sqlLineHeight") }}</Label>
-                  <span class="text-xs text-muted-foreground tabular-nums">{{ editSqlLineHeight }}×</span>
-                </div>
-                <input id="sql-editor-line-height" v-model.number="editSqlLineHeight" type="range" :min="MIN_SQL_EDITOR_LINE_HEIGHT" :max="MAX_SQL_EDITOR_LINE_HEIGHT" step="0.1" class="w-full accent-primary" />
-              </div>
-
-              <div class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-editor-preview-controls>
-                <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label for="editor-show-statement-run-buttons" class="truncate text-xs">{{ t("settings.showStatementRunButtons") }}</Label>
-                    <HelpTooltip :label="t('settings.showStatementRunButtons')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      {{ t("settings.showStatementRunButtonsDescription") }}
-                    </HelpTooltip>
-                  </div>
-                  <Switch id="editor-show-statement-run-buttons" v-model="editShowStatementRunButtons" size="sm" />
-                </div>
-
-                <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label for="editor-show-line-numbers" class="truncate text-xs">{{ t("settings.showLineNumbers") }}</Label>
-                    <HelpTooltip :label="t('settings.showLineNumbers')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      {{ t("settings.showLineNumbersDescription") }}
-                    </HelpTooltip>
-                  </div>
-                  <Switch id="editor-show-line-numbers" v-model="editShowLineNumbers" size="sm" />
-                </div>
-
-                <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label for="editor-show-current-statement-frame" class="truncate text-xs">{{ t("settings.showCurrentStatementFrame") }}</Label>
-                    <HelpTooltip :label="t('settings.showCurrentStatementFrame')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      {{ t("settings.showCurrentStatementFrameDescription") }}
-                    </HelpTooltip>
-                  </div>
-                  <Switch id="editor-show-current-statement-frame" v-model="editShowCurrentStatementFrame" size="sm" />
-                </div>
-
-                <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label for="editor-sql-semantic-diagnostics" class="truncate text-xs">{{ t("settings.sqlSemanticDiagnosticsEnabled") }}</Label>
-                    <HelpTooltip :label="t('settings.sqlSemanticDiagnosticsEnabled')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      {{ t("settings.sqlSemanticDiagnosticsEnabledDescription") }}
-                    </HelpTooltip>
-                  </div>
-                  <Switch id="editor-sql-semantic-diagnostics" :model-value="editSqlSemanticDiagnosticsEnabled" size="sm" @update:model-value="onSqlSemanticDiagnosticsEnabledChange" />
-                </div>
-
-                <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label for="editor-show-table-ddl-hover-preview" class="truncate text-xs">{{ t("settings.showTableDdlHoverPreview") }}</Label>
-                    <HelpTooltip :label="t('settings.showTableDdlHoverPreview')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      {{ t("settings.showTableDdlHoverPreviewDescription") }}
-                    </HelpTooltip>
-                  </div>
-                  <Switch id="editor-show-table-ddl-hover-preview" v-model="editShowTableDdlHoverPreview" size="sm" />
-                </div>
-              </div>
-
-              <Separator />
-
-              <div class="grid gap-4 md:grid-cols-2" data-editor-execution-settings>
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-execute-mode>
-                  <div class="min-w-0 space-y-1">
-                    <Label>{{ executeModeLabel }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ executeModeDescription }}
-                    </p>
-                  </div>
-                  <Select :model-value="editExecuteMode" @update:model-value="onExecuteModeChange">
-                    <SelectTrigger class="h-8 w-48 shrink-0">
-                      <SelectValue :placeholder="executeModeLabel" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{{ t("settings.executeModeAll") }}</SelectItem>
-                      <SelectItem value="current">{{ t("settings.executeModeCurrent") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-table-hover-lookup-mode>
-                  <div class="min-w-0 space-y-1">
-                    <Label>{{ t("settings.tableHoverLookupMode") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ tableHoverLookupModeDescription }}
-                    </p>
-                  </div>
-                  <Select :model-value="editTableHoverLookupMode" @update:model-value="onTableHoverLookupModeChange">
-                    <SelectTrigger class="h-8 w-48 shrink-0">
-                      <SelectValue :placeholder="t('settings.tableHoverLookupMode')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="current">{{ t("settings.tableHoverLookupModeCurrent") }}</SelectItem>
-                      <SelectItem value="fallback">{{ t("settings.tableHoverLookupModeFallback") }}</SelectItem>
-                      <SelectItem value="always">{{ t("settings.tableHoverLookupModeAlways") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-default-transaction-mode>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-default-transaction-mode">{{ t("settings.defaultTransactionMode") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.defaultTransactionModeDescription") }}
-                    </p>
-                  </div>
-                  <Select :model-value="editDefaultTransactionMode" @update:model-value="onDefaultTransactionModeChange">
-                    <SelectTrigger id="editor-default-transaction-mode" class="h-8 w-48 shrink-0">
-                      <SelectValue :placeholder="t('settings.defaultTransactionMode')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">{{ t("settings.defaultTransactionModeAuto") }}</SelectItem>
-                      <SelectItem value="manual">{{ t("settings.defaultTransactionModeManual") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-keep-explicit-transaction>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-keep-explicit-transaction">{{ t("settings.keepExplicitTransactionInAutoCommit") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.keepExplicitTransactionInAutoCommitDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-keep-explicit-transaction" v-model="editKeepExplicitTransactionInAutoCommit" class="mt-0.5 shrink-0" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" :class="{ 'opacity-50': editExecuteMode !== 'current' }">
-                  <div class="space-y-1">
-                    <Label for="editor-execute-all-on-blank-line">{{ t("settings.executeAllOnBlankLine") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.executeAllOnBlankLineDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-execute-all-on-blank-line" v-model="editExecuteAllOnBlankLine" :disabled="editExecuteMode !== 'current'" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-show-execution-target-picker">{{ t("settings.showExecutionTargetPicker") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.showExecutionTargetPickerDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-show-execution-target-picker" v-model="editShowExecutionTargetPicker" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-locate-cursor-on-gutter-execute">{{ t("settings.locateCursorOnGutterExecute") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.locateCursorOnGutterExecuteDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-locate-cursor-on-gutter-execute" v-model="editLocateCursorOnGutterExecute" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-confirm-dangerous-sql">{{ t("settings.confirmDangerousSqlExecution") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.confirmDangerousSqlExecutionDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-confirm-dangerous-sql" v-model="editConfirmDangerousSqlExecution" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-continue-on-error">{{ t("settings.continueOnErrorOnBatch") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.continueOnErrorOnBatchDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-continue-on-error" v-model="editContinueOnErrorOnBatch" class="mt-0.5" />
-                </div>
-
-                <!-- 全局连接超时（秒）：连接编辑对话框「全局」档读取的就是这个值（#13233） -->
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-connect-timeout>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-global-connect-timeout">{{ t("connection.connectTimeout") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("connection.globalConnectTimeoutHint") }}
-                    </p>
-                  </div>
-                  <Input id="editor-global-connect-timeout" v-model.number="editGlobalConnectTimeoutSecs" type="number" min="1" :max="MAX_CONNECT_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
-                </div>
-
-                <!-- 全局查询超时（秒）：0 表示不限制，与连接编辑对话框「全局」档口径一致（#13233） -->
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-query-timeout>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-global-query-timeout">{{ t("connection.queryTimeout") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("connection.globalQueryTimeoutHint") }}
-                    </p>
-                  </div>
-                  <Input id="editor-global-query-timeout" v-model.number="editGlobalQueryTimeoutSecs" type="number" min="0" :max="MAX_QUERY_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-write-timeout>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-global-write-timeout">{{ t("connection.writeTimeout") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("connection.globalWriteTimeoutHint") }}
-                    </p>
-                  </div>
-                  <Input id="editor-global-write-timeout" v-model.number="editGlobalWriteTimeoutSecs" type="number" min="0" :max="MAX_QUERY_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-idle-disconnect>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-global-idle-disconnect">{{ t("connection.idleDisconnect") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("connection.globalIdleDisconnectHint") }}
-                    </p>
-                  </div>
-                  <Input id="editor-global-idle-disconnect" v-model.number="editGlobalIdleDisconnectSecs" type="number" min="0" :max="MAX_IDLE_DISCONNECT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-keepalive-interval>
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-global-keepalive-interval">{{ t("connection.keepaliveInterval") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("connection.globalKeepaliveIntervalHint") }}
-                    </p>
-                  </div>
-                  <Input id="editor-global-keepalive-interval" v-model.number="editGlobalKeepaliveIntervalSecs" type="number" min="0" :max="MAX_KEEPALIVE_INTERVAL_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
-                </div>
-              </div>
-
-              <Separator />
-
-              <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-editor-sql-completion-settings>
-                <div class="settings-item flex items-start justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" data-editor-completion-trigger-mode>
-                  <div class="min-w-0 space-y-1">
-                    <Label>{{ t("settings.completionTriggerMode") }}</Label>
-                    <p class="text-xs leading-tight text-muted-foreground">
-                      {{ completionTriggerModeDescription }}
-                    </p>
-                  </div>
-                  <Select :model-value="editCompletionTriggerMode" @update:model-value="onCompletionTriggerModeChange">
-                    <SelectTrigger class="h-8 w-44 shrink-0">
-                      <SelectValue :placeholder="t('settings.completionTriggerMode')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="manual">{{ t("settings.completionTriggerModeManual") }}</SelectItem>
-                      <SelectItem value="require-prefix">{{ t("settings.completionTriggerModeRequirePrefix") }}</SelectItem>
-                      <SelectItem value="positional">{{ t("settings.completionTriggerModePositional") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-start justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" data-editor-completion-match-mode>
-                  <div class="min-w-0 space-y-1">
-                    <Label>{{ t("settings.completionMatchMode") }}</Label>
-                    <p class="text-xs leading-tight text-muted-foreground">
-                      {{ completionMatchModeDescription }}
-                    </p>
-                  </div>
-                  <Select :model-value="editCompletionMatchMode" @update:model-value="onCompletionMatchModeChange">
-                    <SelectTrigger class="h-8 w-44 shrink-0">
-                      <SelectValue :placeholder="t('settings.completionMatchMode')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="contains">{{ t("settings.completionMatchModeContains") }}</SelectItem>
-                      <SelectItem value="fuzzy">{{ t("settings.completionMatchModeFuzzy") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="space-y-2 md:col-span-2" data-editor-excluded-completion-items>
-                  <Label for="editor-excluded-completion-items">{{ t("settings.excludedCompletionItems") }}</Label>
-                  <textarea
-                    id="editor-excluded-completion-items"
-                    v-model="editExcludedCompletionItems"
-                    class="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    :placeholder="t('settings.excludedCompletionItemsPlaceholder')"
-                  />
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.excludedCompletionItemsDescription") }}
-                  </p>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-select-first-completion-on-open">{{ t("settings.selectFirstCompletionOnOpen") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.selectFirstCompletionOnOpenDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-select-first-completion-on-open" v-model="editSelectFirstCompletionOnOpen" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-completion-auto-activation-delay">{{ t("settings.completionAutoActivationDelay") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.completionAutoActivationDelayDescription") }}
-                    </p>
-                  </div>
-                  <Input
-                    id="editor-completion-auto-activation-delay"
-                    type="number"
-                    inputmode="numeric"
-                    class="h-7 w-24 px-2 text-left text-xs tabular-nums"
-                    :min="MIN_COMPLETION_AUTO_ACTIVATION_DELAY_MS"
-                    :max="MAX_COMPLETION_AUTO_ACTIVATION_DELAY_MS"
-                    v-model="editCompletionAutoActivationDelayMs"
-                    @blur="commitCompletionAutoActivationDelayInput"
-                  />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-auto-close-brackets">{{ t("settings.autoCloseBrackets") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.autoCloseBracketsDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-auto-close-brackets" v-model="editAutoCloseBrackets" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-restore-sql-from-source-paste">{{ t("settings.restoreSqlFromSourcePaste") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.restoreSqlFromSourcePasteDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-restore-sql-from-source-paste" v-model="editRestoreSqlFromSourcePasteEnabled" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-insert-space-after-completion">{{ t("settings.insertSpaceAfterCompletion") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.insertSpaceAfterCompletionDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-insert-space-after-completion" v-model="editInsertSpaceAfterCompletion" class="mt-0.5" />
-                </div>
-
-                <div v-if="showSqlServerSpaceConfirmsCompletion" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-sqlserver-space-confirms-completion">{{ t("settings.sqlServerSpaceConfirmsCompletion") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.sqlServerSpaceConfirmsCompletionDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-sqlserver-space-confirms-completion" v-model="editSqlServerSpaceConfirmsCompletion" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-function-completion-include-params">{{ t("settings.functionCompletionIncludeParams") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.functionCompletionIncludeParamsDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-function-completion-include-params" v-model="editFunctionCompletionIncludeParams" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-sequence-completion-enabled">{{ t("settings.sequenceCompletionEnabled") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.sequenceCompletionEnabledDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-sequence-completion-enabled" v-model="editSequenceCompletionEnabled" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-sort-completion-columns-alphabetically">{{ t("settings.sortCompletionColumnsAlphabetically") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.sortCompletionColumnsAlphabeticallyDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-sort-completion-columns-alphabetically" v-model="editSortCompletionColumnsAlphabetically" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-auto-alias-tables">{{ t("settings.autoAliasTables") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.autoAliasTablesDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-auto-alias-tables" v-model="editAutoAliasTables" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex flex-wrap items-start justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="min-w-0 flex-1 space-y-1">
-                    <Label for="editor-preferred-table-alias">{{ t("settings.preferredTableAlias") }}</Label>
-                    <p id="editor-preferred-table-alias-help" class="text-xs text-muted-foreground">{{ t("settings.preferredTableAliasDescription") }}</p>
-                    <p v-if="preferredTableAliasInvalid" id="editor-preferred-table-alias-error" class="text-xs text-destructive">{{ t("settings.preferredTableAliasInvalid") }}</p>
-                  </div>
-                  <Input id="editor-preferred-table-alias" v-model="editPreferredTableAlias" :aria-invalid="preferredTableAliasInvalid" :aria-describedby="preferredTableAliasInvalid ? 'editor-preferred-table-alias-error' : 'editor-preferred-table-alias-help'" class="h-8 w-36" placeholder="T" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-qualify-column-completions">{{ t("settings.qualifyColumnCompletions") }}</Label>
-                    <p class="text-xs text-muted-foreground">{{ t("settings.qualifyColumnCompletionsDescription") }}</p>
-                  </div>
-                  <Switch id="editor-qualify-column-completions" v-model="editQualifyColumnCompletions" class="mt-0.5" />
-                </div>
-
-                <div data-settings-search-id="editor-batch-column-selection" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-batch-column-selection-enabled">{{ t("settings.batchColumnSelectionEnabled") }}</Label>
-                    <p class="text-xs text-muted-foreground">{{ t("settings.batchColumnSelectionEnabledDescription") }}</p>
-                  </div>
-                  <Switch id="editor-batch-column-selection-enabled" v-model="editBatchColumnSelectionEnabled" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-batch-column-selection-include-comments">{{ t("settings.batchColumnSelectionIncludeComments") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.batchColumnSelectionIncludeCommentsDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-batch-column-selection-include-comments" v-model="editBatchColumnSelectionIncludeComments" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-start justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" data-editor-table-completion-schema-qualification>
-                  <div class="min-w-0 space-y-1">
-                    <Label>{{ t("settings.tableCompletionSchemaQualification") }}</Label>
-                    <p class="text-xs leading-tight text-muted-foreground">
-                      {{ tableCompletionSchemaQualificationDescription }}
-                    </p>
-                  </div>
-                  <Select :model-value="editTableCompletionSchemaQualification" @update:model-value="onTableCompletionSchemaQualificationChange">
-                    <SelectTrigger class="h-8 w-44 shrink-0">
-                      <SelectValue :placeholder="t('settings.tableCompletionSchemaQualification')" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="never">{{ t("settings.tableCompletionSchemaQualificationNever") }}</SelectItem>
-                      <SelectItem value="collision">{{ t("settings.tableCompletionSchemaQualificationCollision") }}</SelectItem>
-                      <SelectItem value="always">{{ t("settings.tableCompletionSchemaQualificationAlways") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <Separator />
-
-              <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-editor-other-settings>
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-show-insert-value-hints">{{ t("settings.showInsertValueHints") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.showInsertValueHintsDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-show-insert-value-hints" v-model="editShowInsertValueHints" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-show-connection-group-path">{{ t("settings.showConnectionGroupPath") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.showConnectionGroupPathDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-show-connection-group-path" v-model="editShowConnectionGroupPath" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-show-whitespace">{{ t("settings.showWhitespace") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.showWhitespaceDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-show-whitespace" v-model="editShowWhitespace" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-word-wrap">{{ t("settings.wordWrap") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.wordWrapDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-word-wrap" v-model="editWordWrap" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-ddl-open-mode">{{ t("settings.ddlOpenMode") }}</Label>
-                    <p class="text-xs text-muted-foreground">{{ t("settings.ddlOpenModeDescription") }}</p>
-                  </div>
-                  <Select :model-value="editDdlOpenMode" @update:model-value="setDdlOpenMode">
-                    <SelectTrigger id="editor-ddl-open-mode" class="h-8 w-36 shrink-0">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="dialog">{{ t("settings.ddlOpenModeDialog") }}</SelectItem>
-                      <SelectItem value="tab">{{ t("settings.ddlOpenModeTab") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-double-click-string">{{ t("settings.doubleClickStringSelectionMode") }}</Label>
-                    <p class="text-xs text-muted-foreground">{{ t("settings.doubleClickStringSelectionModeDescription") }}</p>
-                  </div>
-                  <Select :model-value="editDoubleClickStringSelectionMode" @update:model-value="setDoubleClickStringSelectionMode">
-                    <!-- The option labels are long in several languages; let the trigger hug its value
-                         (bounded) instead of clipping it at a fixed width. -->
-                    <SelectTrigger id="editor-double-click-string" class="h-8 min-w-36 max-w-[13rem] shrink-0">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="content">{{ t("settings.doubleClickStringSelectionModeContent") }}</SelectItem>
-                      <SelectItem value="word">{{ t("settings.doubleClickStringSelectionModeWord") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-vim-mode">{{ t("settings.vimMode") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.vimModeDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-vim-mode" v-model="editVimModeEnabled" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-caret-browsing">{{ t("settings.caretBrowsing") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.caretBrowsingDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-caret-browsing" v-model="editCaretBrowsingEnabled" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="regex-max-match-count">{{ t("settings.regexMaxMatchCount") }}</Label>
-                    <p class="text-xs text-muted-foreground">{{ t("settings.regexMaxMatchCountDescription") }}</p>
-                  </div>
-                  <Input
-                    id="regex-max-match-count"
-                    v-model.number="editRegexMaxMatchCount"
-                    type="number"
-                    inputmode="numeric"
-                    :min="100"
-                    :max="10000"
-                    class="h-7 w-24 px-2 text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  />
-                </div>
-              </div>
-
-              <Separator />
-
-              <div class="grid gap-3 md:grid-cols-2">
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2">
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-saved-sql-open-target">{{ t("settings.savedSqlOpenTarget") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ editSavedSqlOpenTargetMode === "current" ? t("settings.savedSqlOpenTargetCurrentDescription") : t("settings.savedSqlOpenTargetSavedDescription") }}
-                    </p>
-                  </div>
-                  <Select v-model="editSavedSqlOpenTargetMode">
-                    <SelectTrigger id="editor-saved-sql-open-target" class="h-8 w-44 shrink-0 px-2 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="saved">{{ t("settings.savedSqlOpenTargetSaved") }}</SelectItem>
-                      <SelectItem value="current">{{ t("settings.savedSqlOpenTargetCurrent") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2">
-                  <div class="min-w-0 space-y-1">
-                    <Label for="editor-ai-sql-apply-target">{{ t("settings.aiSqlApplyTarget") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ editAiSqlApplyTargetMode === "current" ? t("settings.aiSqlApplyTargetCurrentDescription") : editAiSqlApplyTargetMode === "first" ? t("settings.aiSqlApplyTargetFirstDescription") : t("settings.aiSqlApplyTargetNewDescription") }}
-                    </p>
-                  </div>
-                  <Select v-model="editAiSqlApplyTargetMode">
-                    <SelectTrigger id="editor-ai-sql-apply-target" class="h-8 w-44 shrink-0 px-2 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="current">{{ t("settings.aiSqlApplyTargetCurrent") }}</SelectItem>
-                      <SelectItem value="first">{{ t("settings.aiSqlApplyTargetFirst") }}</SelectItem>
-                      <SelectItem value="new">{{ t("settings.aiSqlApplyTargetNew") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div class="settings-item rounded-md border bg-muted/20 p-3 md:col-span-2" data-editor-unsaved-sql-settings>
-                  <div class="grid gap-4 md:grid-cols-2">
-                    <div class="flex min-w-0 items-start justify-between gap-4">
-                      <div class="min-w-0 space-y-1">
-                        <Label for="editor-confirm-unsaved-sql-close">{{ t("settings.confirmUnsavedSqlClose") }}</Label>
-                        <p class="text-xs text-muted-foreground">
-                          {{ t("settings.confirmUnsavedSqlCloseDescription") }}
-                        </p>
-                      </div>
-                      <Switch id="editor-confirm-unsaved-sql-close" v-model="editConfirmUnsavedSqlClose" class="mt-0.5" />
-                    </div>
-
-                    <div v-if="editConfirmUnsavedSqlClose" class="flex min-w-0 items-start justify-between gap-4 border-t pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
-                      <div class="min-w-0 space-y-1">
-                        <div class="flex items-center gap-2">
-                          <Label for="app-close-unsaved-tabs-mode">{{ t("settings.appCloseUnsavedTabsMode") }}</Label>
-                          <HelpTooltip :label="t('settings.appCloseUnsavedTabsMode')">
-                            {{ t("settings.appCloseUnsavedTabsModeDescription") }}
-                          </HelpTooltip>
-                        </div>
-                        <p class="text-xs text-muted-foreground">
-                          {{ t("settings.appCloseUnsavedTabsModeHint") }}
-                        </p>
-                      </div>
-                      <Select v-model="editAppCloseUnsavedTabsMode">
-                        <SelectTrigger id="app-close-unsaved-tabs-mode" class="h-8 w-44 shrink-0">
-                          <SelectValue />
+                  <!-- Theme + Custom Theme Button -->
+                  <div data-settings-search-id="editor-theme" class="flex gap-2 items-end">
+                    <div class="space-y-2">
+                      <Label>{{ t("settings.theme") }}</Label>
+                      <Select :model-value="themeSelectValue" @update:model-value="onThemeChange">
+                        <SelectTrigger class="min-w-[80px] max-w-[200px]">
+                          <SelectValue :placeholder="t('settings.selectTheme')" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="prompt">{{ t("settings.appCloseUnsavedTabsModePrompt") }}</SelectItem>
-                          <SelectItem value="keep-drafts">{{ t("settings.appCloseUnsavedTabsModeKeepDrafts") }}</SelectItem>
+                          <SelectItem v-for="theme in themeSelectOptions" :key="theme.value" :value="theme.value">
+                            <div class="flex items-center gap-2">
+                              <span class="h-3 w-3 rounded-full border" :class="theme.dark ? 'bg-foreground border-foreground/20' : 'bg-muted-foreground/30 border-muted-foreground/40'" />
+                              {{ theme.label }}
+                            </div>
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
+                    <Button v-if="editTheme === 'custom'" variant="outline" class="h-9 w-auto px-4" @click="showThemeCustomizer = true">
+                      <Settings class="mr-2 h-4 w-4" />
+                      {{ t("settings.customThemeConfigure") }}
+                    </Button>
                   </div>
                 </div>
 
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="generate-sql-include-database-name">{{ t("settings.generateSqlIncludeDatabaseName") }}</Label>
+                <!-- Font Size -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <Label>{{ t("settings.fontSize") }}</Label>
+                    <span class="text-xs text-muted-foreground tabular-nums">{{ editFontSize }}px</span>
+                  </div>
+                  <input type="range" min="10" max="24" step="1" :value="editFontSize" @input="editFontSize = Number(($event.target as HTMLInputElement).value)" class="w-full accent-primary" />
+                  <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>10px</span>
+                    <span class="flex-1 border-b border-dashed border-muted-foreground/30" />
+                    <span>24px</span>
+                  </div>
+                </div>
+
+                <div data-settings-search-id="editor-line-height" :class="['space-y-2', settingsSearchTargetClass('editor-line-height')]">
+                  <div class="flex items-center justify-between">
+                    <Label for="sql-editor-line-height">{{ t("settings.sqlLineHeight") }}</Label>
+                    <span class="text-xs text-muted-foreground tabular-nums">{{ editSqlLineHeight }}×</span>
+                  </div>
+                  <input id="sql-editor-line-height" v-model.number="editSqlLineHeight" type="range" :min="MIN_SQL_EDITOR_LINE_HEIGHT" :max="MAX_SQL_EDITOR_LINE_HEIGHT" step="0.1" class="w-full accent-primary" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 lg:grid-cols-4" data-editor-preview-controls>
+                  <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+                    <div class="flex min-w-0 items-center gap-1">
+                      <Label for="editor-show-statement-run-buttons" class="truncate text-xs">{{ t("settings.showStatementRunButtons") }}</Label>
+                      <HelpTooltip :label="t('settings.showStatementRunButtons')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        {{ t("settings.showStatementRunButtonsDescription") }}
+                      </HelpTooltip>
+                    </div>
+                    <Switch id="editor-show-statement-run-buttons" v-model="editShowStatementRunButtons" size="sm" />
+                  </div>
+
+                  <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+                    <div class="flex min-w-0 items-center gap-1">
+                      <Label for="editor-show-line-numbers" class="truncate text-xs">{{ t("settings.showLineNumbers") }}</Label>
+                      <HelpTooltip :label="t('settings.showLineNumbers')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        {{ t("settings.showLineNumbersDescription") }}
+                      </HelpTooltip>
+                    </div>
+                    <Switch id="editor-show-line-numbers" v-model="editShowLineNumbers" size="sm" />
+                  </div>
+
+                  <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+                    <div class="flex min-w-0 items-center gap-1">
+                      <Label for="editor-show-current-statement-frame" class="truncate text-xs">{{ t("settings.showCurrentStatementFrame") }}</Label>
+                      <HelpTooltip :label="t('settings.showCurrentStatementFrame')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        {{ t("settings.showCurrentStatementFrameDescription") }}
+                      </HelpTooltip>
+                    </div>
+                    <Switch id="editor-show-current-statement-frame" v-model="editShowCurrentStatementFrame" size="sm" />
+                  </div>
+
+                  <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+                    <div class="flex min-w-0 items-center gap-1">
+                      <Label for="editor-sql-semantic-diagnostics" class="truncate text-xs">{{ t("settings.sqlSemanticDiagnosticsEnabled") }}</Label>
+                      <HelpTooltip :label="t('settings.sqlSemanticDiagnosticsEnabled')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        {{ t("settings.sqlSemanticDiagnosticsEnabledDescription") }}
+                      </HelpTooltip>
+                    </div>
+                    <Switch id="editor-sql-semantic-diagnostics" :model-value="editSqlSemanticDiagnosticsEnabled" size="sm" @update:model-value="onSqlSemanticDiagnosticsEnabledChange" />
+                  </div>
+
+                  <div class="settings-item flex min-w-0 items-center justify-between gap-2 rounded-md border bg-muted/20 px-2 py-1.5">
+                    <div class="flex min-w-0 items-center gap-1">
+                      <Label for="editor-show-table-ddl-hover-preview" class="truncate text-xs">{{ t("settings.showTableDdlHoverPreview") }}</Label>
+                      <HelpTooltip :label="t('settings.showTableDdlHoverPreview')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        {{ t("settings.showTableDdlHoverPreviewDescription") }}
+                      </HelpTooltip>
+                    </div>
+                    <Switch id="editor-show-table-ddl-hover-preview" v-model="editShowTableDdlHoverPreview" size="sm" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <h2 class="settings-heading"><Terminal aria-hidden="true" /> {{ t("settings.executionGroup") }}</h2>
+                <div class="grid gap-4 md:grid-cols-2" data-editor-execution-settings>
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-execute-mode>
+                    <div class="min-w-0 space-y-1">
+                      <Label>{{ executeModeLabel }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ executeModeDescription }}
+                      </p>
+                    </div>
+                    <Select :model-value="editExecuteMode" @update:model-value="onExecuteModeChange">
+                      <SelectTrigger class="h-8 w-48 shrink-0">
+                        <SelectValue :placeholder="executeModeLabel" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{{ t("settings.executeModeAll") }}</SelectItem>
+                        <SelectItem value="current">{{ t("settings.executeModeCurrent") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-table-hover-lookup-mode>
+                    <div class="min-w-0 space-y-1">
+                      <Label>{{ t("settings.tableHoverLookupMode") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ tableHoverLookupModeDescription }}
+                      </p>
+                    </div>
+                    <Select :model-value="editTableHoverLookupMode" @update:model-value="onTableHoverLookupModeChange">
+                      <SelectTrigger class="h-8 w-48 shrink-0">
+                        <SelectValue :placeholder="t('settings.tableHoverLookupMode')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="current">{{ t("settings.tableHoverLookupModeCurrent") }}</SelectItem>
+                        <SelectItem value="fallback">{{ t("settings.tableHoverLookupModeFallback") }}</SelectItem>
+                        <SelectItem value="always">{{ t("settings.tableHoverLookupModeAlways") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-default-transaction-mode>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-default-transaction-mode">{{ t("settings.defaultTransactionMode") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.defaultTransactionModeDescription") }}
+                      </p>
+                    </div>
+                    <Select :model-value="editDefaultTransactionMode" @update:model-value="onDefaultTransactionModeChange">
+                      <SelectTrigger id="editor-default-transaction-mode" class="h-8 w-48 shrink-0">
+                        <SelectValue :placeholder="t('settings.defaultTransactionMode')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">{{ t("settings.defaultTransactionModeAuto") }}</SelectItem>
+                        <SelectItem value="manual">{{ t("settings.defaultTransactionModeManual") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-keep-explicit-transaction>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-keep-explicit-transaction">{{ t("settings.keepExplicitTransactionInAutoCommit") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.keepExplicitTransactionInAutoCommitDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-keep-explicit-transaction" v-model="editKeepExplicitTransactionInAutoCommit" class="mt-0.5 shrink-0" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" :class="{ 'opacity-50': editExecuteMode !== 'current' }">
+                    <div class="space-y-1">
+                      <Label for="editor-execute-all-on-blank-line">{{ t("settings.executeAllOnBlankLine") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.executeAllOnBlankLineDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-execute-all-on-blank-line" v-model="editExecuteAllOnBlankLine" :disabled="editExecuteMode !== 'current'" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-show-execution-target-picker">{{ t("settings.showExecutionTargetPicker") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.showExecutionTargetPickerDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-show-execution-target-picker" v-model="editShowExecutionTargetPicker" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-locate-cursor-on-gutter-execute">{{ t("settings.locateCursorOnGutterExecute") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.locateCursorOnGutterExecuteDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-locate-cursor-on-gutter-execute" v-model="editLocateCursorOnGutterExecute" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-confirm-dangerous-sql">{{ t("settings.confirmDangerousSqlExecution") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.confirmDangerousSqlExecutionDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-confirm-dangerous-sql" v-model="editConfirmDangerousSqlExecution" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-continue-on-error">{{ t("settings.continueOnErrorOnBatch") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.continueOnErrorOnBatchDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-continue-on-error" v-model="editContinueOnErrorOnBatch" class="mt-0.5" />
+                  </div>
+
+                  <!-- 全局连接超时（秒）：连接编辑对话框「全局」档读取的就是这个值（#13233） -->
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-connect-timeout>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-global-connect-timeout">{{ t("connection.connectTimeout") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("connection.globalConnectTimeoutHint") }}
+                      </p>
+                    </div>
+                    <Input id="editor-global-connect-timeout" v-model.number="editGlobalConnectTimeoutSecs" type="number" min="1" :max="MAX_CONNECT_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
+                  </div>
+
+                  <!-- 全局查询超时（秒）：0 表示不限制，与连接编辑对话框「全局」档口径一致（#13233） -->
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-query-timeout>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-global-query-timeout">{{ t("connection.queryTimeout") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("connection.globalQueryTimeoutHint") }}
+                      </p>
+                    </div>
+                    <Input id="editor-global-query-timeout" v-model.number="editGlobalQueryTimeoutSecs" type="number" min="0" :max="MAX_QUERY_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-write-timeout>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-global-write-timeout">{{ t("connection.writeTimeout") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("connection.globalWriteTimeoutHint") }}
+                      </p>
+                    </div>
+                    <Input id="editor-global-write-timeout" v-model.number="editGlobalWriteTimeoutSecs" type="number" min="0" :max="MAX_QUERY_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-idle-disconnect>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-global-idle-disconnect">{{ t("connection.idleDisconnect") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("connection.globalIdleDisconnectHint") }}
+                      </p>
+                    </div>
+                    <Input id="editor-global-idle-disconnect" v-model.number="editGlobalIdleDisconnectSecs" type="number" min="0" :max="MAX_IDLE_DISCONNECT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-keepalive-interval>
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-global-keepalive-interval">{{ t("connection.keepaliveInterval") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("connection.globalKeepaliveIntervalHint") }}
+                      </p>
+                    </div>
+                    <Input id="editor-global-keepalive-interval" v-model.number="editGlobalKeepaliveIntervalSecs" type="number" min="0" :max="MAX_KEEPALIVE_INTERVAL_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <h2 class="settings-heading"><Code aria-hidden="true" /> {{ t("settings.completionGroup") }}</h2>
+                <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-editor-sql-completion-settings>
+                  <div class="settings-item flex items-start justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" data-editor-completion-trigger-mode>
+                    <div class="min-w-0 space-y-1">
+                      <Label>{{ t("settings.completionTriggerMode") }}</Label>
+                      <p class="text-xs leading-tight text-muted-foreground">
+                        {{ completionTriggerModeDescription }}
+                      </p>
+                    </div>
+                    <Select :model-value="editCompletionTriggerMode" @update:model-value="onCompletionTriggerModeChange">
+                      <SelectTrigger class="h-8 w-44 shrink-0">
+                        <SelectValue :placeholder="t('settings.completionTriggerMode')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="manual">{{ t("settings.completionTriggerModeManual") }}</SelectItem>
+                        <SelectItem value="require-prefix">{{ t("settings.completionTriggerModeRequirePrefix") }}</SelectItem>
+                        <SelectItem value="positional">{{ t("settings.completionTriggerModePositional") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-start justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" data-editor-completion-match-mode>
+                    <div class="min-w-0 space-y-1">
+                      <Label>{{ t("settings.completionMatchMode") }}</Label>
+                      <p class="text-xs leading-tight text-muted-foreground">
+                        {{ completionMatchModeDescription }}
+                      </p>
+                    </div>
+                    <Select :model-value="editCompletionMatchMode" @update:model-value="onCompletionMatchModeChange">
+                      <SelectTrigger class="h-8 w-44 shrink-0">
+                        <SelectValue :placeholder="t('settings.completionMatchMode')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="contains">{{ t("settings.completionMatchModeContains") }}</SelectItem>
+                        <SelectItem value="fuzzy">{{ t("settings.completionMatchModeFuzzy") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="space-y-2 md:col-span-2" data-editor-excluded-completion-items>
+                    <Label for="editor-excluded-completion-items">{{ t("settings.excludedCompletionItems") }}</Label>
+                    <textarea
+                      id="editor-excluded-completion-items"
+                      v-model="editExcludedCompletionItems"
+                      class="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      :placeholder="t('settings.excludedCompletionItemsPlaceholder')"
+                    />
                     <p class="text-xs text-muted-foreground">
-                      {{ t("settings.generateSqlIncludeDatabaseNameDescription") }}
+                      {{ t("settings.excludedCompletionItemsDescription") }}
                     </p>
                   </div>
-                  <Switch id="generate-sql-include-database-name" v-model="editGenerateSqlIncludeDatabaseName" class="mt-0.5" />
-                </div>
 
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="generate-sql-quote-identifiers">{{ t("settings.generateSqlQuoteIdentifiers") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.generateSqlQuoteIdentifiersDescription") }}
-                    </p>
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-select-first-completion-on-open">{{ t("settings.selectFirstCompletionOnOpen") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.selectFirstCompletionOnOpenDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-select-first-completion-on-open" v-model="editSelectFirstCompletionOnOpen" class="mt-0.5" />
                   </div>
-                  <Switch id="generate-sql-quote-identifiers" v-model="editGenerateSqlQuoteIdentifiers" class="mt-0.5" />
-                </div>
 
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="format-sql-on-sql-file-save">{{ t("settings.formatSqlOnSqlFileSave") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.formatSqlOnSqlFileSaveDescription") }}
-                    </p>
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-completion-auto-activation-delay">{{ t("settings.completionAutoActivationDelay") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.completionAutoActivationDelayDescription") }}
+                      </p>
+                    </div>
+                    <Input
+                      id="editor-completion-auto-activation-delay"
+                      type="number"
+                      inputmode="numeric"
+                      class="h-7 w-24 px-2 text-left text-xs tabular-nums"
+                      :min="MIN_COMPLETION_AUTO_ACTIVATION_DELAY_MS"
+                      :max="MAX_COMPLETION_AUTO_ACTIVATION_DELAY_MS"
+                      v-model="editCompletionAutoActivationDelayMs"
+                      @blur="commitCompletionAutoActivationDelayInput"
+                    />
                   </div>
-                  <Switch id="format-sql-on-sql-file-save" v-model="editFormatSqlOnSqlFileSave" class="mt-0.5" />
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-auto-close-brackets">{{ t("settings.autoCloseBrackets") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.autoCloseBracketsDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-auto-close-brackets" v-model="editAutoCloseBrackets" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-restore-sql-from-source-paste">{{ t("settings.restoreSqlFromSourcePaste") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.restoreSqlFromSourcePasteDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-restore-sql-from-source-paste" v-model="editRestoreSqlFromSourcePasteEnabled" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-insert-space-after-completion">{{ t("settings.insertSpaceAfterCompletion") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.insertSpaceAfterCompletionDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-insert-space-after-completion" v-model="editInsertSpaceAfterCompletion" class="mt-0.5" />
+                  </div>
+
+                  <div v-if="showSqlServerSpaceConfirmsCompletion" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-sqlserver-space-confirms-completion">{{ t("settings.sqlServerSpaceConfirmsCompletion") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.sqlServerSpaceConfirmsCompletionDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-sqlserver-space-confirms-completion" v-model="editSqlServerSpaceConfirmsCompletion" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-function-completion-include-params">{{ t("settings.functionCompletionIncludeParams") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.functionCompletionIncludeParamsDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-function-completion-include-params" v-model="editFunctionCompletionIncludeParams" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-sequence-completion-enabled">{{ t("settings.sequenceCompletionEnabled") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.sequenceCompletionEnabledDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-sequence-completion-enabled" v-model="editSequenceCompletionEnabled" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-sort-completion-columns-alphabetically">{{ t("settings.sortCompletionColumnsAlphabetically") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.sortCompletionColumnsAlphabeticallyDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-sort-completion-columns-alphabetically" v-model="editSortCompletionColumnsAlphabetically" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-auto-alias-tables">{{ t("settings.autoAliasTables") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.autoAliasTablesDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-auto-alias-tables" v-model="editAutoAliasTables" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex flex-wrap items-start justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <Label for="editor-preferred-table-alias">{{ t("settings.preferredTableAlias") }}</Label>
+                      <p id="editor-preferred-table-alias-help" class="text-xs text-muted-foreground">{{ t("settings.preferredTableAliasDescription") }}</p>
+                      <p v-if="preferredTableAliasInvalid" id="editor-preferred-table-alias-error" class="text-xs text-destructive">{{ t("settings.preferredTableAliasInvalid") }}</p>
+                    </div>
+                    <Input id="editor-preferred-table-alias" v-model="editPreferredTableAlias" :aria-invalid="preferredTableAliasInvalid" :aria-describedby="preferredTableAliasInvalid ? 'editor-preferred-table-alias-error' : 'editor-preferred-table-alias-help'" class="h-8 w-36" placeholder="T" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-qualify-column-completions">{{ t("settings.qualifyColumnCompletions") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.qualifyColumnCompletionsDescription") }}</p>
+                    </div>
+                    <Switch id="editor-qualify-column-completions" v-model="editQualifyColumnCompletions" class="mt-0.5" />
+                  </div>
+
+                  <div data-settings-search-id="editor-batch-column-selection" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-batch-column-selection-enabled">{{ t("settings.batchColumnSelectionEnabled") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.batchColumnSelectionEnabledDescription") }}</p>
+                    </div>
+                    <Switch id="editor-batch-column-selection-enabled" v-model="editBatchColumnSelectionEnabled" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-batch-column-selection-include-comments">{{ t("settings.batchColumnSelectionIncludeComments") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.batchColumnSelectionIncludeCommentsDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-batch-column-selection-include-comments" v-model="editBatchColumnSelectionIncludeComments" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-start justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" data-editor-table-completion-schema-qualification>
+                    <div class="min-w-0 space-y-1">
+                      <Label>{{ t("settings.tableCompletionSchemaQualification") }}</Label>
+                      <p class="text-xs leading-tight text-muted-foreground">
+                        {{ tableCompletionSchemaQualificationDescription }}
+                      </p>
+                    </div>
+                    <Select :model-value="editTableCompletionSchemaQualification" @update:model-value="onTableCompletionSchemaQualificationChange">
+                      <SelectTrigger class="h-8 w-44 shrink-0">
+                        <SelectValue :placeholder="t('settings.tableCompletionSchemaQualification')" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="never">{{ t("settings.tableCompletionSchemaQualificationNever") }}</SelectItem>
+                        <SelectItem value="collision">{{ t("settings.tableCompletionSchemaQualificationCollision") }}</SelectItem>
+                        <SelectItem value="always">{{ t("settings.tableCompletionSchemaQualificationAlways") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
+              </section>
 
-              <Separator />
+              <section class="settings-card">
+                <h2 class="settings-heading"><Pencil aria-hidden="true" /> {{ t("settings.editingGroup") }}</h2>
+                <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" data-editor-other-settings>
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-show-insert-value-hints">{{ t("settings.showInsertValueHints") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.showInsertValueHintsDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-show-insert-value-hints" v-model="editShowInsertValueHints" class="mt-0.5" />
+                  </div>
 
-              <div class="space-y-3">
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-show-connection-group-path">{{ t("settings.showConnectionGroupPath") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.showConnectionGroupPathDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-show-connection-group-path" v-model="editShowConnectionGroupPath" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-show-whitespace">{{ t("settings.showWhitespace") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.showWhitespaceDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-show-whitespace" v-model="editShowWhitespace" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-word-wrap">{{ t("settings.wordWrap") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.wordWrapDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-word-wrap" v-model="editWordWrap" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-ddl-open-mode">{{ t("settings.ddlOpenMode") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.ddlOpenModeDescription") }}</p>
+                    </div>
+                    <Select :model-value="editDdlOpenMode" @update:model-value="setDdlOpenMode">
+                      <SelectTrigger id="editor-ddl-open-mode" class="h-8 w-36 shrink-0">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="dialog">{{ t("settings.ddlOpenModeDialog") }}</SelectItem>
+                        <SelectItem value="tab">{{ t("settings.ddlOpenModeTab") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-double-click-string">{{ t("settings.doubleClickStringSelectionMode") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.doubleClickStringSelectionModeDescription") }}</p>
+                    </div>
+                    <Select :model-value="editDoubleClickStringSelectionMode" @update:model-value="setDoubleClickStringSelectionMode">
+                      <!-- The option labels are long in several languages; let the trigger hug its value
+                           (bounded) instead of clipping it at a fixed width. -->
+                      <SelectTrigger id="editor-double-click-string" class="h-8 min-w-36 max-w-[13rem] shrink-0">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="content">{{ t("settings.doubleClickStringSelectionModeContent") }}</SelectItem>
+                        <SelectItem value="word">{{ t("settings.doubleClickStringSelectionModeWord") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-vim-mode">{{ t("settings.vimMode") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.vimModeDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-vim-mode" v-model="editVimModeEnabled" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-caret-browsing">{{ t("settings.caretBrowsing") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.caretBrowsingDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-caret-browsing" v-model="editCaretBrowsingEnabled" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="regex-max-match-count">{{ t("settings.regexMaxMatchCount") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.regexMaxMatchCountDescription") }}</p>
+                    </div>
+                    <Input
+                      id="regex-max-match-count"
+                      v-model.number="editRegexMaxMatchCount"
+                      type="number"
+                      inputmode="numeric"
+                      :min="100"
+                      :max="10000"
+                      class="h-7 w-24 px-2 text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <h2 class="settings-heading"><FileCode aria-hidden="true" /> {{ t("settings.sqlDocuments") }}</h2>
+                <div class="settings-document-options grid gap-3 md:grid-cols-2">
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2">
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-saved-sql-open-target">{{ t("settings.savedSqlOpenTarget") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ editSavedSqlOpenTargetMode === "current" ? t("settings.savedSqlOpenTargetCurrentDescription") : t("settings.savedSqlOpenTargetSavedDescription") }}
+                      </p>
+                    </div>
+                    <Select v-model="editSavedSqlOpenTargetMode">
+                      <SelectTrigger id="editor-saved-sql-open-target" class="h-8 w-44 shrink-0 px-2 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="saved">{{ t("settings.savedSqlOpenTargetSaved") }}</SelectItem>
+                        <SelectItem value="current">{{ t("settings.savedSqlOpenTargetCurrent") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2">
+                    <div class="min-w-0 space-y-1">
+                      <Label for="editor-ai-sql-apply-target">{{ t("settings.aiSqlApplyTarget") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ editAiSqlApplyTargetMode === "current" ? t("settings.aiSqlApplyTargetCurrentDescription") : editAiSqlApplyTargetMode === "first" ? t("settings.aiSqlApplyTargetFirstDescription") : t("settings.aiSqlApplyTargetNewDescription") }}
+                      </p>
+                    </div>
+                    <Select v-model="editAiSqlApplyTargetMode">
+                      <SelectTrigger id="editor-ai-sql-apply-target" class="h-8 w-44 shrink-0 px-2 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="current">{{ t("settings.aiSqlApplyTargetCurrent") }}</SelectItem>
+                        <SelectItem value="first">{{ t("settings.aiSqlApplyTargetFirst") }}</SelectItem>
+                        <SelectItem value="new">{{ t("settings.aiSqlApplyTargetNew") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item rounded-md border bg-muted/20 p-3 md:col-span-2" data-editor-unsaved-sql-settings>
+                    <div class="grid gap-4 md:grid-cols-2">
+                      <div class="flex min-w-0 items-start justify-between gap-4">
+                        <div class="min-w-0 space-y-1">
+                          <Label for="editor-confirm-unsaved-sql-close">{{ t("settings.confirmUnsavedSqlClose") }}</Label>
+                          <p class="text-xs text-muted-foreground">
+                            {{ t("settings.confirmUnsavedSqlCloseDescription") }}
+                          </p>
+                        </div>
+                        <Switch id="editor-confirm-unsaved-sql-close" v-model="editConfirmUnsavedSqlClose" class="mt-0.5" />
+                      </div>
+
+                      <div v-if="editConfirmUnsavedSqlClose" class="flex min-w-0 items-start justify-between gap-4 border-t pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                        <div class="min-w-0 space-y-1">
+                          <div class="flex items-center gap-2">
+                            <Label for="app-close-unsaved-tabs-mode">{{ t("settings.appCloseUnsavedTabsMode") }}</Label>
+                            <HelpTooltip :label="t('settings.appCloseUnsavedTabsMode')">
+                              {{ t("settings.appCloseUnsavedTabsModeDescription") }}
+                            </HelpTooltip>
+                          </div>
+                          <p class="text-xs text-muted-foreground">
+                            {{ t("settings.appCloseUnsavedTabsModeHint") }}
+                          </p>
+                        </div>
+                        <Select v-model="editAppCloseUnsavedTabsMode">
+                          <SelectTrigger id="app-close-unsaved-tabs-mode" class="h-8 w-44 shrink-0">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="prompt">{{ t("settings.appCloseUnsavedTabsModePrompt") }}</SelectItem>
+                            <SelectItem value="keep-drafts">{{ t("settings.appCloseUnsavedTabsModeKeepDrafts") }}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="generate-sql-include-database-name">{{ t("settings.generateSqlIncludeDatabaseName") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.generateSqlIncludeDatabaseNameDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="generate-sql-include-database-name" v-model="editGenerateSqlIncludeDatabaseName" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="generate-sql-quote-identifiers">{{ t("settings.generateSqlQuoteIdentifiers") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.generateSqlQuoteIdentifiersDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="generate-sql-quote-identifiers" v-model="editGenerateSqlQuoteIdentifiers" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="format-sql-on-sql-file-save">{{ t("settings.formatSqlOnSqlFileSave") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.formatSqlOnSqlFileSaveDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="format-sql-on-sql-file-save" v-model="editFormatSqlOnSqlFileSave" class="mt-0.5" />
+                  </div>
+                </div>
+              </section>
+
+              <div class="settings-surface space-y-3">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="space-y-1">
-                    <div class="text-sm font-medium text-muted-foreground">
+                    <div class="settings-heading">
                       {{ t("settings.sqlVariableSyntax") }}
                     </div>
                     <p v-if="editSqlVariableSyntaxDatabaseType !== 'neo4j'" class="text-xs text-muted-foreground">
@@ -9745,10 +9786,8 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div data-settings-search-id="editor-sql-file" :class="['space-y-3', settingsSearchTargetClass('editor-sql-file')]">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div data-settings-search-id="editor-sql-file" :class="['settings-surface space-y-3', settingsSearchTargetClass('editor-sql-file')]">
+                <div class="settings-heading">
                   {{ t("settings.sqlFileSection") }}
                 </div>
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
@@ -9774,8 +9813,8 @@ onUnmounted(() => {
               </div>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'formatter'" data-settings-search-id="formatter" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('formatter')]">
-              <div class="space-y-3 rounded-md border border-border/70 bg-muted/10 p-3">
+            <section v-else-if="activeSettingsTab === 'formatter'" data-settings-search-id="formatter" :class="['settings-page', settingsSearchTargetClass('formatter')]">
+              <div class="settings-surface space-y-3">
                 <div class="text-sm font-medium">
                   {{ t("settings.sqlFormatterEditorShortcuts") }}
                 </div>
@@ -9852,340 +9891,436 @@ onUnmounted(() => {
                   </div>
                 </div>
               </div>
-              <SqlFormatterSettingsPanel v-model="editSqlFormatter" v-model:mode="formatterMode" @validity-change="(value: boolean) => (sqlFormatterConfigValid = value)" />
+              <section class="settings-card">
+                <h2 class="settings-heading"><Braces aria-hidden="true" /> {{ t("settings.sqlFormatterTab") }}</h2>
+                <SqlFormatterSettingsPanel v-model="editSqlFormatter" v-model:mode="formatterMode" @validity-change="(value: boolean) => (sqlFormatterConfigValid = value)" />
+              </section>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'appearance'" class="settings-appearance-section flex flex-col gap-4 py-2" data-settings-search-id="appearance" :class="settingsSearchTargetClass('appearance')">
-              <div class="settings-appearance-top-grid">
-                <div class="settings-appearance-field min-w-0">
-                  <div class="flex h-9 items-end">
-                    <Label class="whitespace-normal leading-tight">{{ t("settings.languageTitle") }}</Label>
+            <section v-else-if="activeSettingsTab === 'appearance'" class="settings-page" data-settings-search-id="appearance" :class="settingsSearchTargetClass('appearance')">
+              <section class="settings-card">
+                <h2 class="settings-heading">
+                  <PanelLeft aria-hidden="true" />
+                  {{ t("settings.appearanceInterface") }}
+                </h2>
+                <div class="settings-appearance-top-grid">
+                  <div class="settings-appearance-field min-w-0">
+                    <div class="flex min-h-5 items-center">
+                      <Label class="whitespace-normal leading-tight">{{ t("settings.languageTitle") }}</Label>
+                    </div>
+                    <Select :model-value="currentLocale()" @update:model-value="onLocaleChange" @update:open="onLocaleOpenChange">
+                      <SelectTrigger class="h-8 w-full gap-2 px-2.5" :aria-label="t('settings.languageTitle')">
+                        <SelectValue>
+                          <span v-if="selectedLocaleOption" class="flex min-w-0 items-center gap-1.5">
+                            <LocaleFlag :option="selectedLocaleOption" />
+                            <span class="truncate">{{ selectedLocaleOption.label }}</span>
+                          </span>
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent class="w-[150px]" @pointerleave="restoreLocaleOptionPreview">
+                        <SelectItem v-for="locale in LOCALE_OPTIONS" :key="locale.value" :value="locale.value" :text-value="locale.label" @pointerenter="scheduleLocaleOptionPreview(locale.value)" @focus="previewLocaleOption(locale.value)">
+                          <div class="flex items-center gap-1">
+                            <LocaleFlag :option="locale" />
+                            <span>{{ locale.label }}</span>
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <Select :model-value="currentLocale()" @update:model-value="onLocaleChange" @update:open="onLocaleOpenChange">
-                    <SelectTrigger class="h-8 w-full gap-0.5 px-0.5" :aria-label="t('settings.languageTitle')">
-                      <SelectValue>
-                        <span v-if="selectedLocaleOption" class="flex min-w-0 items-center gap-0.5">
-                          <LocaleFlag :option="selectedLocaleOption" />
-                          <span class="truncate">{{ selectedLocaleOption.label }}</span>
-                        </span>
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent class="w-[150px]" @pointerleave="restoreLocaleOptionPreview">
-                      <SelectItem v-for="locale in LOCALE_OPTIONS" :key="locale.value" :value="locale.value" :text-value="locale.label" @pointerenter="scheduleLocaleOptionPreview(locale.value)" @focus="previewLocaleOption(locale.value)">
-                        <div class="flex items-center gap-1">
-                          <LocaleFlag :option="locale" />
-                          <span>{{ locale.label }}</span>
-                        </div>
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+
+                  <div class="settings-appearance-field min-w-0">
+                    <div class="flex min-h-5 items-center">
+                      <Label class="whitespace-normal leading-tight">{{ t("settings.colorTheme") }}</Label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <div class="min-w-0 flex-1">
+                        <Select :model-value="themePalette" @update:model-value="onThemePaletteSelect" @update:open="onThemePaletteOpenChange">
+                          <SelectTrigger class="h-8 w-full gap-1">
+                            <SelectValue :placeholder="t('settings.selectColorTheme')">
+                              <span v-if="selectedThemePaletteOption" class="flex min-w-0 items-center gap-1">
+                                <span
+                                  class="h-3 w-3 shrink-0 rounded-full border border-border shadow-xs"
+                                  :style="{
+                                    background: selectedThemePaletteOption.previewColor,
+                                  }"
+                                />
+                                <span class="truncate">{{ selectedThemePaletteOption.label }}</span>
+                              </span>
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent @pointerleave="clearThemePaletteOptionPreview">
+                            <SelectItem v-for="option in appThemePaletteOptions" :key="option.value" :value="option.value" @pointerenter="scheduleThemePalettePreview(option.value)" @focus="previewThemePaletteOption(option.value)">
+                              <div class="flex items-center gap-2">
+                                <span class="h-3 w-3 rounded-full border border-border shadow-xs" :style="{ background: option.previewColor }" />
+                                {{ option.label }}
+                              </div>
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button v-if="themePalette === 'custom'" type="button" variant="outline" size="sm" class="h-8 shrink-0" @click="resetCustomUiColors">
+                        {{ t("settings.customUiReset") }}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div class="settings-appearance-field min-w-0">
+                    <div class="flex min-h-5 items-center">
+                      <div class="flex min-w-0 items-center gap-1">
+                        <Label class="min-w-0 whitespace-normal leading-tight">{{ t("settings.uiScale") }}</Label>
+                        <HelpTooltip :label="t('settings.uiScale')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                          <p>{{ t("settings.uiScaleDescription") }}</p>
+                        </HelpTooltip>
+                      </div>
+                    </div>
+                    <Select :model-value="String(editUiScale)" @update:model-value="onUiScaleChange">
+                      <SelectTrigger class="h-8 w-full">
+                        <SelectValue>{{ Math.round(editUiScale * 100) }}%</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem v-for="scale in uiScaleOptions" :key="scale" :value="String(scale)" class="pl-2.5"> {{ Math.round(scale * 100) }}% </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <template v-if="themePalette === 'custom'">
+                    <div class="settings-appearance-field min-w-0">
+                      <div class="flex h-9 items-center gap-1">
+                        <Label class="truncate text-xs text-muted-foreground">{{ isDark ? t("settings.customUiEditingDark") : t("settings.customUiEditingLight") }}</Label>
+                      </div>
+                    </div>
+                    <div v-for="def in APP_CUSTOM_UI_COLOR_DEFS" :key="def.key" class="settings-appearance-field min-w-0">
+                      <div class="flex h-9 items-center justify-between gap-2">
+                        <Label :for="`custom-ui-${def.key}`" class="truncate text-xs text-muted-foreground">{{ t(def.labelKey) }}</Label>
+                        <input :id="`custom-ui-${def.key}`" type="color" class="h-6 w-10 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0.5" :value="activeCustomUiColors[def.key]" @input="updateCustomUiColor(def.key, ($event.target as HTMLInputElement).value)" />
+                      </div>
+                    </div>
+                  </template>
                 </div>
 
-                <div class="settings-appearance-field min-w-0">
-                  <div class="flex h-9 items-end">
-                    <Label class="whitespace-normal leading-tight">{{ t("settings.colorTheme") }}</Label>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <div class="min-w-0 flex-1">
-                      <Select :model-value="themePalette" @update:model-value="onThemePaletteSelect" @update:open="onThemePaletteOpenChange">
-                        <SelectTrigger class="h-8 w-full gap-1">
-                          <SelectValue :placeholder="t('settings.selectColorTheme')">
-                            <span v-if="selectedThemePaletteOption" class="flex min-w-0 items-center gap-1">
-                              <span
-                                class="h-3 w-3 shrink-0 rounded-full border border-border shadow-xs"
-                                :style="{
-                                  background: selectedThemePaletteOption.previewColor,
-                                }"
-                              />
-                              <span class="truncate">{{ selectedThemePaletteOption.label }}</span>
-                            </span>
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent @pointerleave="clearThemePaletteOptionPreview">
-                          <SelectItem v-for="option in appThemePaletteOptions" :key="option.value" :value="option.value" @pointerenter="scheduleThemePalettePreview(option.value)" @focus="previewThemePaletteOption(option.value)">
-                            <div class="flex items-center gap-2">
-                              <span class="h-3 w-3 rounded-full border border-border shadow-xs" :style="{ background: option.previewColor }" />
-                              {{ option.label }}
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                <div class="settings-appearance-theme-grid">
+                  <div class="settings-appearance-group min-w-0">
+                    <Label>{{ t("settings.theme") }}</Label>
+                    <div class="settings-appearance-button-row">
+                      <Button
+                        v-for="option in appThemeModeOptions"
+                        :key="option.value"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="settings-choice-button h-8 gap-1.5 px-3"
+                        :aria-pressed="themeMode === option.value"
+                        :class="themeMode === option.value ? 'dbx-choice-selected' : 'text-foreground'"
+                        @click="setThemeMode(option.value)"
+                      >
+                        <component :is="option.icon" class="h-3.5 w-3.5" />
+                        {{ option.label }}
+                      </Button>
                     </div>
-                    <Button v-if="themePalette === 'custom'" type="button" variant="outline" size="sm" class="h-8 shrink-0" @click="resetCustomUiColors">
-                      {{ t("settings.customUiReset") }}
+                  </div>
+
+                  <div class="settings-appearance-group min-w-0">
+                    <Label>{{ t("settings.cornerStyle") }}</Label>
+                    <div class="settings-appearance-button-row">
+                      <Button
+                        v-for="option in appCornerStyleOptions"
+                        :key="option.value"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="settings-choice-button h-8 px-3"
+                        :aria-pressed="cornerStyle === option.value"
+                        :class="cornerStyle === option.value ? 'dbx-choice-selected' : 'text-foreground'"
+                        :style="{ borderRadius: option.previewRadius }"
+                        @click="setCornerStyle(option.value)"
+                      >
+                        {{ option.label }}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="settings-appearance-group">
+                  <Label>{{ t("settings.appLayout") }}</Label>
+                  <div class="settings-appearance-choice-grid">
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden border p-3" :aria-pressed="editAppLayout === 'separated'" :class="editAppLayout === 'separated' ? 'dbx-choice-selected' : ''" @click="setAppLayout('separated')">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger as-child>
+                            <div class="w-full min-w-0 text-left">
+                              <div class="text-sm font-medium">
+                                {{ t("settings.appLayoutSeparated") }}
+                              </div>
+                              <div :ref="(el) => setLayoutDescRef('separated', el)" class="text-xs text-muted-foreground truncate">
+                                {{ t("settings.appLayoutSeparatedDescription") }}
+                              </div>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent v-if="layoutDescTruncated.separated.value" class="max-w-[320px] text-xs leading-relaxed">
+                            {{ t("settings.appLayoutSeparatedDescription") }}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </Button>
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden border p-3" :aria-pressed="editAppLayout === 'classic'" :class="editAppLayout === 'classic' ? 'dbx-choice-selected' : ''" @click="setAppLayout('classic')">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger as-child>
+                            <div class="w-full min-w-0 text-left">
+                              <div class="text-sm font-medium">
+                                {{ t("settings.appLayoutClassic") }}
+                              </div>
+                              <div :ref="(el) => setLayoutDescRef('classic', el)" class="text-xs text-muted-foreground truncate">
+                                {{ t("settings.appLayoutClassicDescription") }}
+                              </div>
+                            </div>
+                          </TooltipTrigger>
+                          <TooltipContent v-if="layoutDescTruncated.classic.value" class="max-w-[320px] text-xs leading-relaxed">
+                            {{ t("settings.appLayoutClassicDescription") }}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
                     </Button>
                   </div>
                 </div>
+              </section>
 
-                <div class="settings-appearance-field min-w-0">
-                  <div class="flex h-9 items-end">
+              <section class="settings-card">
+                <h2 class="settings-heading">
+                  <Type aria-hidden="true" />
+                  {{ t("settings.appearanceTypography") }}
+                </h2>
+                <div class="settings-appearance-theme-grid appearance-fonts">
+                  <div class="settings-appearance-field min-w-0">
                     <div class="flex min-w-0 items-center gap-1">
-                      <Label class="min-w-0 whitespace-normal leading-tight">{{ t("settings.uiScale") }}</Label>
-                      <HelpTooltip :label="t('settings.uiScale')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                        <p>{{ t("settings.uiScaleDescription") }}</p>
+                      <Label class="min-w-0 whitespace-normal leading-tight">{{ t("settings.uiFontFamily") }}</Label>
+                      <HelpTooltip :label="t('settings.uiFontFamily')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        <p>{{ t("settings.uiFontFamilyDescription") }}</p>
                       </HelpTooltip>
                     </div>
+                    <SearchableSelect
+                      :model-value="editUiFontFamily"
+                      :options="uiFontOptions"
+                      :placeholder="t('settings.selectFont')"
+                      :search-placeholder="t('settings.searchFont')"
+                      :empty-text="t('settings.noFontsFound')"
+                      :loading-text="t('settings.loadingFonts')"
+                      allow-custom
+                      :display-name="displayUiFontFamily"
+                      :normalize-custom="normalizeCustomFontFamilyInput"
+                      :trigger-class="appearanceFontSearchTriggerClass"
+                      :trigger-icon-class="appearanceFontSearchTriggerIconClass"
+                      content-class="w-[var(--reka-popover-trigger-width)] min-w-[260px]"
+                      :content-style="{ fontFamily: editUiFontFamily || DEFAULT_UI_FONT_FAMILY }"
+                      @update:model-value="onUiFontFamilyChange"
+                      @update:open="onUiFontFamilyOpenChange"
+                      @option-hover="scheduleUiFontOptionPreview"
+                      @option-highlight="previewUiFontOption"
+                      @option-leave="restoreUiFontFamilyPreview"
+                    >
+                      <template #trigger-label="{ label, loading }">
+                        <span class="truncate" :style="{ fontFamily: editUiFontFamily }">
+                          {{ loading ? t("settings.loadingFonts") : label }}
+                        </span>
+                      </template>
+                      <template #option-label="{ option, label }">
+                        <span class="truncate" :style="fontOptionStyle(option, editUiFontFamily)">{{ label }}</span>
+                      </template>
+                      <template #custom-option-label="{ value }">
+                        <span class="truncate" :style="{ fontFamily: value }">
+                          {{
+                            t("settings.useCustomFont", {
+                              font: readableFontFamily(value),
+                            })
+                          }}
+                        </span>
+                      </template>
+                    </SearchableSelect>
                   </div>
-                  <Select :model-value="String(editUiScale)" @update:model-value="onUiScaleChange">
-                    <SelectTrigger class="h-8 w-full">
-                      <SelectValue>{{ Math.round(editUiScale * 100) }}%</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem v-for="scale in uiScaleOptions" :key="scale" :value="String(scale)" class="pl-2.5"> {{ Math.round(scale * 100) }}% </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
 
-                <template v-if="themePalette === 'custom'">
                   <div class="settings-appearance-field min-w-0">
-                    <div class="flex h-9 items-center gap-1">
-                      <Label class="truncate text-xs text-muted-foreground">{{ isDark ? t("settings.customUiEditingDark") : t("settings.customUiEditingLight") }}</Label>
+                    <div class="flex min-w-0 items-center gap-1">
+                      <Label class="min-w-0 whitespace-normal leading-tight">{{ t("settings.dataGridFontFamily") }}</Label>
+                      <HelpTooltip :label="t('settings.dataGridFontFamily')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
+                        <p>{{ t("settings.dataGridFontFamilyDescription") }}</p>
+                      </HelpTooltip>
                     </div>
+                    <SearchableSelect
+                      :model-value="editTableFontFamily"
+                      :options="tableFontOptions"
+                      :placeholder="t('settings.selectFont')"
+                      :search-placeholder="t('settings.searchFont')"
+                      :empty-text="t('settings.noFontsFound')"
+                      :loading-text="t('settings.loadingFonts')"
+                      allow-custom
+                      :display-name="displayFontFamily"
+                      :normalize-custom="normalizeCustomFontFamilyInput"
+                      :trigger-class="appearanceFontSearchTriggerClass"
+                      :trigger-icon-class="appearanceFontSearchTriggerIconClass"
+                      content-class="w-[var(--reka-popover-trigger-width)] min-w-[260px]"
+                      @update:model-value="onTableFontFamilyChange"
+                      @update:open="(open: boolean) => open && loadSystemFontOptions()"
+                    >
+                      <template #trigger-label="{ label, loading }">
+                        <span class="truncate" :style="{ fontFamily: editTableFontFamily }">
+                          {{ loading ? t("settings.loadingFonts") : label }}
+                        </span>
+                      </template>
+                      <template #option-label="{ option, label }">
+                        <span class="truncate" :style="fontOptionStyle(option, editTableFontFamily)">{{ label }}</span>
+                      </template>
+                      <template #custom-option-label="{ value }">
+                        <span class="truncate" :style="{ fontFamily: value }">
+                          {{
+                            t("settings.useCustomFont", {
+                              font: readableFontFamily(value),
+                            })
+                          }}
+                        </span>
+                      </template>
+                    </SearchableSelect>
                   </div>
-                  <div v-for="def in APP_CUSTOM_UI_COLOR_DEFS" :key="def.key" class="settings-appearance-field min-w-0">
-                    <div class="flex h-9 items-center justify-between gap-2">
-                      <Label :for="`custom-ui-${def.key}`" class="truncate text-xs text-muted-foreground">{{ t(def.labelKey) }}</Label>
-                      <input :id="`custom-ui-${def.key}`" type="color" class="h-6 w-10 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0.5" :value="activeCustomUiColors[def.key]" @input="updateCustomUiColor(def.key, ($event.target as HTMLInputElement).value)" />
+                  <div class="appearance-row">
+                    <div class="flex items-center gap-2">
+                      <Label for="font-smoothing">{{ t("settings.fontSmoothing") }}</Label>
+                      <HelpTooltip :label="t('settings.fontSmoothing')">
+                        {{ t("settings.fontSmoothingDescription") }}
+                      </HelpTooltip>
                     </div>
-                  </div>
-                </template>
-              </div>
-
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="font-smoothing">{{ t("settings.fontSmoothing") }}</Label>
-                  <HelpTooltip :label="t('settings.fontSmoothing')">
-                    {{ t("settings.fontSmoothingDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="font-smoothing" v-model="editFontSmoothing" />
-              </div>
-
-              <div class="grid gap-3 md:grid-cols-2">
-                <div class="settings-appearance-field min-w-0">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label class="min-w-0 whitespace-normal leading-tight">{{ t("settings.uiFontFamily") }}</Label>
-                    <HelpTooltip :label="t('settings.uiFontFamily')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      <p>{{ t("settings.uiFontFamilyDescription") }}</p>
-                    </HelpTooltip>
-                  </div>
-                  <SearchableSelect
-                    :model-value="editUiFontFamily"
-                    :options="uiFontOptions"
-                    :placeholder="t('settings.selectFont')"
-                    :search-placeholder="t('settings.searchFont')"
-                    :empty-text="t('settings.noFontsFound')"
-                    :loading-text="t('settings.loadingFonts')"
-                    allow-custom
-                    :display-name="displayUiFontFamily"
-                    :normalize-custom="normalizeCustomFontFamilyInput"
-                    :trigger-class="appearanceFontSearchTriggerClass"
-                    :trigger-icon-class="appearanceFontSearchTriggerIconClass"
-                    content-class="w-[var(--reka-popover-trigger-width)] min-w-[260px]"
-                    :content-style="{ fontFamily: editUiFontFamily || DEFAULT_UI_FONT_FAMILY }"
-                    @update:model-value="onUiFontFamilyChange"
-                    @update:open="onUiFontFamilyOpenChange"
-                    @option-hover="scheduleUiFontOptionPreview"
-                    @option-highlight="previewUiFontOption"
-                    @option-leave="restoreUiFontFamilyPreview"
-                  >
-                    <template #trigger-label="{ label, loading }">
-                      <span class="truncate" :style="{ fontFamily: editUiFontFamily }">
-                        {{ loading ? t("settings.loadingFonts") : label }}
-                      </span>
-                    </template>
-                    <template #option-label="{ option, label }">
-                      <span class="truncate" :style="fontOptionStyle(option, editUiFontFamily)">{{ label }}</span>
-                    </template>
-                    <template #custom-option-label="{ value }">
-                      <span class="truncate" :style="{ fontFamily: value }">
-                        {{
-                          t("settings.useCustomFont", {
-                            font: readableFontFamily(value),
-                          })
-                        }}
-                      </span>
-                    </template>
-                  </SearchableSelect>
-                </div>
-
-                <div class="settings-appearance-field min-w-0">
-                  <div class="flex min-w-0 items-center gap-1">
-                    <Label class="min-w-0 whitespace-normal leading-tight">{{ t("settings.dataGridFontFamily") }}</Label>
-                    <HelpTooltip :label="t('settings.dataGridFontFamily')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-64">
-                      <p>{{ t("settings.dataGridFontFamilyDescription") }}</p>
-                    </HelpTooltip>
-                  </div>
-                  <SearchableSelect
-                    :model-value="editTableFontFamily"
-                    :options="tableFontOptions"
-                    :placeholder="t('settings.selectFont')"
-                    :search-placeholder="t('settings.searchFont')"
-                    :empty-text="t('settings.noFontsFound')"
-                    :loading-text="t('settings.loadingFonts')"
-                    allow-custom
-                    :display-name="displayFontFamily"
-                    :normalize-custom="normalizeCustomFontFamilyInput"
-                    :trigger-class="appearanceFontSearchTriggerClass"
-                    :trigger-icon-class="appearanceFontSearchTriggerIconClass"
-                    content-class="w-[var(--reka-popover-trigger-width)] min-w-[260px]"
-                    @update:model-value="onTableFontFamilyChange"
-                    @update:open="(open: boolean) => open && loadSystemFontOptions()"
-                  >
-                    <template #trigger-label="{ label, loading }">
-                      <span class="truncate" :style="{ fontFamily: editTableFontFamily }">
-                        {{ loading ? t("settings.loadingFonts") : label }}
-                      </span>
-                    </template>
-                    <template #option-label="{ option, label }">
-                      <span class="truncate" :style="fontOptionStyle(option, editTableFontFamily)">{{ label }}</span>
-                    </template>
-                    <template #custom-option-label="{ value }">
-                      <span class="truncate" :style="{ fontFamily: value }">
-                        {{
-                          t("settings.useCustomFont", {
-                            font: readableFontFamily(value),
-                          })
-                        }}
-                      </span>
-                    </template>
-                  </SearchableSelect>
-                </div>
-              </div>
-
-              <div class="settings-appearance-theme-grid">
-                <div class="settings-appearance-group min-w-0">
-                  <Label>{{ t("settings.theme") }}</Label>
-                  <div class="settings-appearance-button-row flex gap-2">
-                    <Button v-for="option in appThemeModeOptions" :key="option.value" type="button" variant="outline" size="sm" class="settings-choice-button h-8 gap-1.5 px-3" :class="themeMode === option.value ? 'dbx-choice-selected' : 'text-foreground'" @click="setThemeMode(option.value)">
-                      <component :is="option.icon" class="h-3.5 w-3.5" />
-                      {{ option.label }}
-                    </Button>
+                    <Switch id="font-smoothing" v-model="editFontSmoothing" />
                   </div>
                 </div>
+              </section>
 
-                <div class="settings-appearance-group min-w-0">
-                  <Label>{{ t("settings.cornerStyle") }}</Label>
-                  <div class="settings-appearance-button-row flex flex-wrap gap-2">
+              <section class="settings-card">
+                <h2 class="settings-heading">
+                  <PanelTop aria-hidden="true" />
+                  {{ t("settings.appearanceTabs") }}
+                </h2>
+                <div class="settings-appearance-group">
+                  <Label>{{ t("settings.tabLayout") }}</Label>
+                  <div class="settings-appearance-choice-grid">
                     <Button
-                      v-for="option in appCornerStyleOptions"
-                      :key="option.value"
                       type="button"
                       variant="outline"
-                      size="sm"
-                      class="settings-choice-button h-8 px-3"
-                      :class="cornerStyle === option.value ? 'dbx-choice-selected' : 'text-foreground'"
-                      :style="{ borderRadius: option.previewRadius }"
-                      @click="setCornerStyle(option.value)"
+                      class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3"
+                      :aria-pressed="editTabLayout === 'scroll'"
+                      :class="editTabLayout === 'scroll' ? 'dbx-choice-selected' : ''"
+                      @click="setTabLayout('scroll')"
                     >
-                      {{ option.label }}
+                      <div class="w-full min-w-0 text-left">
+                        <div class="text-sm font-medium">
+                          {{ t("settings.tabLayoutScroll") }}
+                        </div>
+                        <div class="break-words whitespace-normal text-xs text-muted-foreground">
+                          {{ t("settings.tabLayoutScrollDescription") }}
+                        </div>
+                      </div>
+                    </Button>
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :aria-pressed="editTabLayout === 'wrap'" :class="editTabLayout === 'wrap' ? 'dbx-choice-selected' : ''" @click="setTabLayout('wrap')">
+                      <div class="w-full min-w-0 text-left">
+                        <div class="text-sm font-medium">
+                          {{ t("settings.tabLayoutWrap") }}
+                        </div>
+                        <div class="break-words whitespace-normal text-xs text-muted-foreground">
+                          {{ t("settings.tabLayoutWrapDescription") }}
+                        </div>
+                      </div>
                     </Button>
                   </div>
+                  <div v-if="editTabLayout === 'wrap'" class="appearance-row">
+                    <Label for="tab-wrap-max-rows">{{ t("settings.tabWrapMaxRows") }}</Label>
+                    <Select :model-value="String(editTabWrapMaxRows)" @update:model-value="editTabWrapMaxRows = Number($event)">
+                      <SelectTrigger id="tab-wrap-max-rows" class="w-32"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem v-for="rows in TAB_WRAP_ROW_LIMITS" :key="rows" :value="String(rows)">{{ rows || t("settings.tabMaxWidthUnlimited") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
 
-              <Separator />
-
-              <div class="settings-appearance-group">
-                <Label>{{ t("settings.appLayout") }}</Label>
-                <div class="settings-appearance-choice-grid">
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto justify-start border p-3" :class="editAppLayout === 'separated' ? 'dbx-choice-selected' : ''" @click="setAppLayout('separated')">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <div class="w-full min-w-0 text-left">
-                            <div class="text-sm font-medium">
-                              {{ t("settings.appLayoutSeparated") }}
-                            </div>
-                            <div :ref="(el) => setLayoutDescRef('separated', el)" class="text-xs text-muted-foreground truncate">
-                              {{ t("settings.appLayoutSeparatedDescription") }}
-                            </div>
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent v-if="layoutDescTruncated.separated.value" class="max-w-[320px] text-xs leading-relaxed">
-                          {{ t("settings.appLayoutSeparatedDescription") }}
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </Button>
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto justify-start border p-3" :class="editAppLayout === 'classic' ? 'dbx-choice-selected' : ''" @click="setAppLayout('classic')">
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger as-child>
-                          <div class="w-full min-w-0 text-left">
-                            <div class="text-sm font-medium">
-                              {{ t("settings.appLayoutClassic") }}
-                            </div>
-                            <div :ref="(el) => setLayoutDescRef('classic', el)" class="text-xs text-muted-foreground truncate">
-                              {{ t("settings.appLayoutClassicDescription") }}
-                            </div>
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent v-if="layoutDescTruncated.classic.value" class="max-w-[320px] text-xs leading-relaxed">
-                          {{ t("settings.appLayoutClassicDescription") }}
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </Button>
+                <div class="settings-appearance-top-grid">
+                  <div class="min-w-0">
+                    <Label>{{ t("settings.tabPlacement") }}</Label>
+                    <Select :model-value="editTabPlacement" @update:model-value="setTabPlacement($event as TabPlacement)">
+                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="top">{{ t("settings.tabPlacementTop") }}</SelectItem>
+                        <SelectItem value="bottom">{{ t("settings.tabPlacementBottom") }}</SelectItem>
+                        <SelectItem value="left">{{ t("settings.tabPlacementLeft") }}</SelectItem>
+                        <SelectItem value="right">{{ t("settings.tabPlacementRight") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="min-w-0">
+                    <Label>{{ t("settings.tabGroup") }}</Label>
+                    <Select :model-value="editTabGroupMode" @update:model-value="setTabGroupMode($event as TabGroupMode)">
+                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{{ t("settings.tabGroupNone") }}</SelectItem>
+                        <SelectItem value="database-type">{{ t("settings.tabGroupDatabaseType") }}</SelectItem>
+                        <SelectItem value="database">{{ t("settings.tabGroupDatabase") }}</SelectItem>
+                        <SelectItem value="connection">{{ t("settings.tabGroupConnection") }}</SelectItem>
+                        <SelectItem value="sidebar">{{ t("settings.tabGroupSidebar") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="min-w-0">
+                    <Label>{{ t("settings.tabGroupRows") }}</Label>
+                    <Select :model-value="editTabGroupRows" @update:model-value="setTabGroupRows($event as TabGroupRowMode)">
+                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="single">{{ t("settings.tabGroupRowsSingle") }}</SelectItem>
+                        <SelectItem value="two-row">{{ t("settings.tabGroupRowsTwoRow") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="min-w-0">
+                    <Label>{{ t("settings.tabSort") }}</Label>
+                    <Select :model-value="editTabSortMode" @update:model-value="setTabSortMode($event as TabSortMode)">
+                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="manual">{{ t("settings.tabSortManual") }}</SelectItem>
+                        <SelectItem value="created-asc">{{ t("settings.tabSortCreated") }}</SelectItem>
+                        <SelectItem value="title-asc">{{ t("settings.tabSortTitle") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="min-w-0">
+                    <Label>{{ t("settings.tabDoubleClickAction") }}</Label>
+                    <Select v-model="editTabDoubleClickAction">
+                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">{{ t("settings.tabDoubleClickActionDefault") }}</SelectItem>
+                        <SelectItem value="close">{{ t("settings.tabDoubleClickActionClose") }}</SelectItem>
+                        <SelectItem value="none">{{ t("settings.tabDoubleClickActionNone") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="min-w-0">
+                    <Label>{{ t("settings.tabMaxWidth") }}</Label>
+                    <Select :model-value="String(editTabMaxWidth)" @update:model-value="setTabMaxWidth(Number($event))">
+                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="0">{{ t("settings.tabMaxWidthUnlimited") }}</SelectItem>
+                        <SelectItem value="160">{{ t("settings.tabMaxWidthCompact") }}</SelectItem>
+                        <SelectItem value="200">{{ t("settings.tabMaxWidthMedium") }}</SelectItem>
+                        <SelectItem value="240">{{ t("settings.tabMaxWidthStandard") }}</SelectItem>
+                        <SelectItem value="320">{{ t("settings.tabMaxWidthWide") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
-
-              <Separator />
-
-              <div class="settings-appearance-group">
-                <Label>{{ t("settings.tabLayout") }}</Label>
-                <div class="settings-appearance-choice-grid">
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editTabLayout === 'scroll' ? 'dbx-choice-selected' : ''" @click="setTabLayout('scroll')">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="text-sm font-medium">
-                        {{ t("settings.tabLayoutScroll") }}
-                      </div>
-                      <div class="break-words whitespace-normal text-xs text-muted-foreground">
-                        {{ t("settings.tabLayoutScrollDescription") }}
-                      </div>
-                    </div>
-                  </Button>
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editTabLayout === 'wrap' ? 'dbx-choice-selected' : ''" @click="setTabLayout('wrap')">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="text-sm font-medium">
-                        {{ t("settings.tabLayoutWrap") }}
-                      </div>
-                      <div class="break-words whitespace-normal text-xs text-muted-foreground">
-                        {{ t("settings.tabLayoutWrapDescription") }}
-                      </div>
-                    </div>
-                  </Button>
-                </div>
-                <div v-if="editTabLayout === 'wrap'" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <Label for="tab-wrap-max-rows">{{ t("settings.tabWrapMaxRows") }}</Label>
-                  <Select :model-value="String(editTabWrapMaxRows)" @update:model-value="editTabWrapMaxRows = Number($event)">
-                    <SelectTrigger id="tab-wrap-max-rows" class="w-32"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem v-for="rows in TAB_WRAP_ROW_LIMITS" :key="rows" :value="String(rows)">{{ rows || t("settings.tabMaxWidthUnlimited") }}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="min-w-0 space-y-1">
-                  <Label for="cross-window-tab-drag-preview">{{ t("settings.crossWindowTabDragPreview") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.crossWindowTabDragPreviewDescription") }}</p>
-                </div>
-                <Switch id="cross-window-tab-drag-preview" v-model="editCrossWindowTabDragPreviewEnabled" />
-              </div>
-
-              <div class="settings-item rounded-md border bg-muted/20 px-3 py-2">
-                <div :class="editColorizeConnectionTabs ? 'grid gap-4 md:grid-cols-2' : ''">
-                  <div class="flex min-w-0 items-start justify-between gap-4">
+                <div class="appearance-rows">
+                  <div class="appearance-row">
                     <div class="min-w-0 space-y-1">
                       <Label for="colorize-connection-tabs">{{ t("settings.colorizeConnectionTabs") }}</Label>
                       <p class="text-xs text-muted-foreground">{{ t("settings.colorizeConnectionTabsDescription") }}</p>
                     </div>
-                    <Switch id="colorize-connection-tabs" v-model="editColorizeConnectionTabs" class="mt-0.5" />
+                    <Switch id="colorize-connection-tabs" v-model="editColorizeConnectionTabs" />
                   </div>
 
-                  <div v-if="editColorizeConnectionTabs" class="flex min-w-0 items-start justify-between gap-4 border-t pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                  <div v-if="editColorizeConnectionTabs" class="appearance-row">
                     <div class="min-w-0 space-y-1">
                       <Label for="colorize-connection-tabs-scope">{{ t("settings.colorizeConnectionTabsScope") }}</Label>
                       <p class="text-xs text-muted-foreground">{{ t("settings.colorizeConnectionTabsScopeDescription") }}</p>
@@ -10200,268 +10335,219 @@ onUnmounted(() => {
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
-              </div>
 
-              <div class="settings-appearance-group">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.tabPlacement") }}</Label>
-                    <Select :model-value="editTabPlacement" @update:model-value="setTabPlacement($event as TabPlacement)">
-                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="top">{{ t("settings.tabPlacementTop") }}</SelectItem>
-                        <SelectItem value="bottom">{{ t("settings.tabPlacementBottom") }}</SelectItem>
-                        <SelectItem value="left">{{ t("settings.tabPlacementLeft") }}</SelectItem>
-                        <SelectItem value="right">{{ t("settings.tabPlacementRight") }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.tabGroup") }}</Label>
-                    <Select :model-value="editTabGroupMode" @update:model-value="setTabGroupMode($event as TabGroupMode)">
-                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{{ t("settings.tabGroupNone") }}</SelectItem>
-                        <SelectItem value="database-type">{{ t("settings.tabGroupDatabaseType") }}</SelectItem>
-                        <SelectItem value="database">{{ t("settings.tabGroupDatabase") }}</SelectItem>
-                        <SelectItem value="connection">{{ t("settings.tabGroupConnection") }}</SelectItem>
-                        <SelectItem value="sidebar">{{ t("settings.tabGroupSidebar") }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.tabGroupRows") }}</Label>
-                    <Select :model-value="editTabGroupRows" @update:model-value="setTabGroupRows($event as TabGroupRowMode)">
-                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="single">{{ t("settings.tabGroupRowsSingle") }}</SelectItem>
-                        <SelectItem value="two-row">{{ t("settings.tabGroupRowsTwoRow") }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.tabSort") }}</Label>
-                    <Select :model-value="editTabSortMode" @update:model-value="setTabSortMode($event as TabSortMode)">
-                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="manual">{{ t("settings.tabSortManual") }}</SelectItem>
-                        <SelectItem value="created-asc">{{ t("settings.tabSortCreated") }}</SelectItem>
-                        <SelectItem value="title-asc">{{ t("settings.tabSortTitle") }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.tabDoubleClickAction") }}</Label>
-                    <Select v-model="editTabDoubleClickAction">
-                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="default">{{ t("settings.tabDoubleClickActionDefault") }}</SelectItem>
-                        <SelectItem value="close">{{ t("settings.tabDoubleClickActionClose") }}</SelectItem>
-                        <SelectItem value="none">{{ t("settings.tabDoubleClickActionNone") }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div class="space-y-2">
-                    <Label>{{ t("settings.tabMaxWidth") }}</Label>
-                    <Select :model-value="String(editTabMaxWidth)" @update:model-value="setTabMaxWidth(Number($event))">
-                      <SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">{{ t("settings.tabMaxWidthUnlimited") }}</SelectItem>
-                        <SelectItem value="160">{{ t("settings.tabMaxWidthCompact") }}</SelectItem>
-                        <SelectItem value="200">{{ t("settings.tabMaxWidthMedium") }}</SelectItem>
-                        <SelectItem value="240">{{ t("settings.tabMaxWidthStandard") }}</SelectItem>
-                        <SelectItem value="320">{{ t("settings.tabMaxWidthWide") }}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </div>
-
-              <div v-if="!isWeb && getPlatform() === 'linux'" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="linux-floating-frame">{{ t("settings.linuxFloatingFrame") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.linuxFloatingFrameDescription") }}</p>
-                </div>
-                <Switch id="linux-floating-frame" v-model="editLinuxFloatingFrameEnabled" />
-              </div>
-
-              <div v-if="!isWeb" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="show-tray-icon">{{ t("settings.showTrayIcon") }}</Label>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.showTrayIconDescription") }}
-                  </p>
-                </div>
-                <Switch id="show-tray-icon" v-model="editShowTrayIcon" />
-              </div>
-
-              <div v-if="!isWeb" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="quit-on-close">{{ t("settings.quitOnClose") }}</Label>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.quitOnCloseDescription") }}
-                  </p>
-                </div>
-                <Switch id="quit-on-close" v-model="editQuitOnClose" />
-              </div>
-
-              <Separator />
-
-              <div data-settings-search-id="welcome-page-settings" :class="['settings-appearance-group', settingsSearchTargetClass('welcome-page-settings')]">
-                <div class="flex items-center gap-1">
-                  <Label>{{ t("settings.welcomePage") }}</Label>
-                  <HelpTooltip :label="t('settings.welcomePage')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-72">
-                    <p>{{ t("settings.welcomePageDescription") }}</p>
-                  </HelpTooltip>
-                </div>
-                <div class="settings-appearance-choice-grid">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3"
-                    :class="editWelcomePageMode === 'intro' ? 'dbx-choice-selected' : ''"
-                    :aria-pressed="editWelcomePageMode === 'intro'"
-                    @click="editWelcomePageMode = 'intro'"
-                  >
-                    <div class="w-full min-w-0 text-left">
-                      <div class="text-sm font-medium">{{ t("settings.welcomePageIntro") }}</div>
-                      <div class="break-words whitespace-normal text-xs text-muted-foreground">{{ t("settings.welcomePageIntroDescription") }}</div>
+                  <div class="appearance-row">
+                    <div class="min-w-0 space-y-1">
+                      <Label for="cross-window-tab-drag-preview">{{ t("settings.crossWindowTabDragPreview") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.crossWindowTabDragPreviewDescription") }}</p>
                     </div>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3"
-                    :class="editWelcomePageMode === 'workspace' ? 'dbx-choice-selected' : ''"
-                    :aria-pressed="editWelcomePageMode === 'workspace'"
-                    @click="editWelcomePageMode = 'workspace'"
-                  >
-                    <div class="w-full min-w-0 text-left">
-                      <div class="text-sm font-medium">{{ t("settings.welcomePageWorkspace") }}</div>
-                      <div class="break-words whitespace-normal text-xs text-muted-foreground">{{ t("settings.welcomePageWorkspaceDescription") }}</div>
-                    </div>
-                  </Button>
+                    <Switch id="cross-window-tab-drag-preview" v-model="editCrossWindowTabDragPreviewEnabled" />
+                  </div>
                 </div>
-              </div>
+              </section>
 
-              <div class="settings-appearance-group" data-icon-theme-settings>
-                <Label>{{ t("settings.iconTheme") }}</Label>
-                <div class="settings-appearance-choice-grid settings-icon-theme-grid">
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editIconTheme === 'default' ? 'dbx-choice-selected' : ''" @click="setIconTheme('default')">
-                    <div class="flex w-full min-w-0 items-center gap-3 text-left">
-                      <img :src="webPath('/icon-preview-default.png')" alt="DBX" class="h-12 w-12 shrink-0" />
-                      <div class="min-w-0 text-left">
-                        <div class="text-sm font-medium">
-                          {{ t("settings.iconThemeDefault") }}
-                        </div>
-                        <div class="break-words whitespace-normal text-xs text-muted-foreground">
-                          {{ t("settings.iconThemeDefaultDescription") }}
+              <section class="settings-card">
+                <h2 class="settings-heading">
+                  <AppWindow aria-hidden="true" />
+                  {{ t("settings.appearanceWindow") }}
+                </h2>
+                <div data-settings-search-id="welcome-page-settings" :class="['settings-appearance-group', settingsSearchTargetClass('welcome-page-settings')]">
+                  <div class="flex items-center gap-1">
+                    <Label>{{ t("settings.welcomePage") }}</Label>
+                    <HelpTooltip :label="t('settings.welcomePage')" trigger-class="[&_svg]:h-3 [&_svg]:w-3" content-class="max-w-72">
+                      <p>{{ t("settings.welcomePageDescription") }}</p>
+                    </HelpTooltip>
+                  </div>
+                  <div class="settings-appearance-choice-grid">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3"
+                      :class="editWelcomePageMode === 'intro' ? 'dbx-choice-selected' : ''"
+                      :aria-pressed="editWelcomePageMode === 'intro'"
+                      @click="editWelcomePageMode = 'intro'"
+                    >
+                      <div class="w-full min-w-0 text-left">
+                        <div class="text-sm font-medium">{{ t("settings.welcomePageIntro") }}</div>
+                        <div class="break-words whitespace-normal text-xs text-muted-foreground">{{ t("settings.welcomePageIntroDescription") }}</div>
+                      </div>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3"
+                      :class="editWelcomePageMode === 'workspace' ? 'dbx-choice-selected' : ''"
+                      :aria-pressed="editWelcomePageMode === 'workspace'"
+                      @click="editWelcomePageMode = 'workspace'"
+                    >
+                      <div class="w-full min-w-0 text-left">
+                        <div class="text-sm font-medium">{{ t("settings.welcomePageWorkspace") }}</div>
+                        <div class="break-words whitespace-normal text-xs text-muted-foreground">{{ t("settings.welcomePageWorkspaceDescription") }}</div>
+                      </div>
+                    </Button>
+                  </div>
+                </div>
+
+                <div v-if="!isWeb" class="appearance-rows">
+                  <div v-if="getPlatform() === 'linux'" class="appearance-row">
+                    <div class="space-y-1">
+                      <Label for="linux-floating-frame">{{ t("settings.linuxFloatingFrame") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.linuxFloatingFrameDescription") }}</p>
+                    </div>
+                    <Switch id="linux-floating-frame" v-model="editLinuxFloatingFrameEnabled" />
+                  </div>
+
+                  <div class="appearance-row">
+                    <div class="space-y-1">
+                      <Label for="show-tray-icon">{{ t("settings.showTrayIcon") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.showTrayIconDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="show-tray-icon" v-model="editShowTrayIcon" />
+                  </div>
+
+                  <div class="appearance-row">
+                    <div class="space-y-1">
+                      <Label for="quit-on-close">{{ t("settings.quitOnClose") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.quitOnCloseDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="quit-on-close" v-model="editQuitOnClose" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <h2 class="settings-heading">
+                  <Palette aria-hidden="true" />
+                  {{ t("settings.appearancePersonalization") }}
+                </h2>
+                <div class="settings-appearance-group" data-icon-theme-settings>
+                  <Label>{{ t("settings.iconTheme") }}</Label>
+                  <div class="settings-appearance-choice-grid settings-icon-theme-grid">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3"
+                      :aria-pressed="editIconTheme === 'default'"
+                      :class="editIconTheme === 'default' ? 'dbx-choice-selected' : ''"
+                      @click="setIconTheme('default')"
+                    >
+                      <div class="flex w-full min-w-0 items-center gap-3 text-left">
+                        <img :src="webPath('/icon-preview-default.png')" alt="dataz" class="h-12 w-12 shrink-0" />
+                        <div class="min-w-0 text-left">
+                          <div class="text-sm font-medium">
+                            {{ t("settings.iconThemeDefault") }}
+                          </div>
+                          <div class="break-words whitespace-normal text-xs text-muted-foreground">
+                            {{ t("settings.iconThemeDefaultDescription") }}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </Button>
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editIconTheme === 'black' ? 'dbx-choice-selected' : ''" @click="setIconTheme('black')">
-                    <div class="flex w-full min-w-0 items-center gap-3 text-left">
-                      <img :src="webPath('/icon-preview-black.png')" alt="DBX" class="h-12 w-12 shrink-0" />
-                      <div class="min-w-0 text-left">
-                        <div class="text-sm font-medium">
-                          {{ t("settings.iconThemeBlack") }}
-                        </div>
-                        <div class="break-words whitespace-normal text-xs text-muted-foreground">
-                          {{ iconThemeBlackDescriptionText }}
+                    </Button>
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :aria-pressed="editIconTheme === 'black'" :class="editIconTheme === 'black' ? 'dbx-choice-selected' : ''" @click="setIconTheme('black')">
+                      <div class="flex w-full min-w-0 items-center gap-3 text-left">
+                        <img :src="webPath('/icon-preview-black.png')" alt="dataz" class="h-12 w-12 shrink-0" />
+                        <div class="min-w-0 text-left">
+                          <div class="text-sm font-medium">
+                            {{ t("settings.iconThemeBlack") }}
+                          </div>
+                          <div class="break-words whitespace-normal text-xs text-muted-foreground">
+                            {{ iconThemeBlackDescriptionText }}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </Button>
+                    </Button>
+                  </div>
                 </div>
-              </div>
 
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-connection-icon-style">{{ t("settings.sidebarConnectionIconStyle") }}</Label>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarConnectionIconStyleDescription") }}
-                  </p>
-                </div>
-                <Select
-                  :model-value="editSidebarConnectionIconStyle"
-                  @update:model-value="
-                    (value) => {
-                      if (isSidebarConnectionIconStyle(value)) editSidebarConnectionIconStyle = value;
-                    }
-                  "
-                >
-                  <SelectTrigger id="sidebar-connection-icon-style" class="h-8 w-36 shrink-0 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" align="end">
-                    <SelectItem v-for="style in SIDEBAR_CONNECTION_ICON_STYLES" :key="style" :value="style">
-                      {{ t(`settings.sidebarConnectionIconStyle_${style}`) }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div v-if="!isWeb" class="settings-appearance-group" data-background-image-settings>
-                <Label>{{ t("settings.backgroundImage") }}</Label>
-                <p class="text-xs text-muted-foreground">{{ t("settings.backgroundImageDescription") }}</p>
-                <div class="flex flex-wrap items-center gap-2">
-                  <Button type="button" variant="outline" size="sm" class="h-8" @click="pickBackgroundImage">
-                    {{ t("settings.backgroundImageChoose") }}
-                  </Button>
-                  <Button v-if="editBackgroundImage.filePath" type="button" variant="outline" size="sm" class="h-8" @click="clearBackgroundImageDraft">
-                    {{ t("settings.backgroundImageClear") }}
-                  </Button>
-                  <span v-if="editBackgroundImage.fileName" class="min-w-0 truncate text-xs text-muted-foreground" :title="editBackgroundImage.fileName">
-                    {{ editBackgroundImage.fileName }}
-                  </span>
-                  <span v-else class="text-xs text-muted-foreground">{{ t("settings.backgroundImageNone") }}</span>
-                </div>
-                <p v-if="backgroundImageFileMissing" class="text-xs text-destructive">
-                  {{ t("settings.backgroundImageMissing") }}
-                </p>
-                <div class="space-y-1">
-                  <Label for="background-image-display-mode">{{ t("settings.backgroundImageDisplayMode") }}</Label>
-                  <Select :model-value="editBackgroundImage.displayMode" @update:model-value="updateBackgroundImageDisplayMode">
-                    <SelectTrigger id="background-image-display-mode" class="h-8 w-48">
+                <div class="appearance-row">
+                  <div class="space-y-1">
+                    <Label for="sidebar-connection-icon-style">{{ t("settings.sidebarConnectionIconStyle") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarConnectionIconStyleDescription") }}
+                    </p>
+                  </div>
+                  <Select
+                    :model-value="editSidebarConnectionIconStyle"
+                    @update:model-value="
+                      (value) => {
+                        if (isSidebarConnectionIconStyle(value)) editSidebarConnectionIconStyle = value;
+                      }
+                    "
+                  >
+                    <SelectTrigger id="sidebar-connection-icon-style" class="h-8 w-36 shrink-0 text-xs">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem v-for="mode in BACKGROUND_IMAGE_DISPLAY_MODES" :key="mode" :value="mode">
-                        {{ t(`settings.backgroundImageMode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`) }}
+                    <SelectContent position="popper" align="end">
+                      <SelectItem v-for="style in SIDEBAR_CONNECTION_ICON_STYLES" :key="style" :value="style">
+                        {{ t(`settings.sidebarConnectionIconStyle_${style}`) }}
                       </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-                <div class="grid gap-3 sm:grid-cols-2">
-                  <div class="space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <Label for="background-image-transparency" class="text-xs text-muted-foreground">{{ t("settings.backgroundImageTransparency") }}</Label>
-                      <span class="text-xs text-muted-foreground">{{ backgroundImageTransparencyPercent }}%</span>
-                    </div>
-                    <input id="background-image-transparency" type="range" min="0" max="95" step="1" :value="backgroundImageTransparencyPercent" class="w-full accent-primary" @input="updateBackgroundImageTransparency(Number(($event.target as HTMLInputElement).value))" />
+
+                <div v-if="!isWeb" class="settings-appearance-group" data-background-image-settings>
+                  <Label>{{ t("settings.backgroundImage") }}</Label>
+                  <p class="text-xs text-muted-foreground">{{ t("settings.backgroundImageDescription") }}</p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" class="h-8" @click="pickBackgroundImage">
+                      {{ t("settings.backgroundImageChoose") }}
+                    </Button>
+                    <Button v-if="editBackgroundImage.filePath" type="button" variant="outline" size="sm" class="h-8" @click="clearBackgroundImageDraft">
+                      {{ t("settings.backgroundImageClear") }}
+                    </Button>
+                    <span v-if="editBackgroundImage.fileName" class="min-w-0 truncate text-xs text-muted-foreground" :title="editBackgroundImage.fileName">
+                      {{ editBackgroundImage.fileName }}
+                    </span>
+                    <span v-else class="text-xs text-muted-foreground">{{ t("settings.backgroundImageNone") }}</span>
                   </div>
+                  <p v-if="backgroundImageFileMissing" class="text-xs text-destructive">
+                    {{ t("settings.backgroundImageMissing") }}
+                  </p>
                   <div class="space-y-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <Label for="background-image-blur" class="text-xs text-muted-foreground">{{ t("settings.backgroundImageBlur") }}</Label>
-                      <span class="text-xs text-muted-foreground">{{ editBackgroundImage.blur }}px</span>
+                    <Label for="background-image-display-mode">{{ t("settings.backgroundImageDisplayMode") }}</Label>
+                    <Select :model-value="editBackgroundImage.displayMode" @update:model-value="updateBackgroundImageDisplayMode">
+                      <SelectTrigger id="background-image-display-mode" class="h-8 w-48">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem v-for="mode in BACKGROUND_IMAGE_DISPLAY_MODES" :key="mode" :value="mode">
+                          {{ t(`settings.backgroundImageMode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`) }}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <Label for="background-image-transparency" class="text-xs text-muted-foreground">{{ t("settings.backgroundImageTransparency") }}</Label>
+                        <span class="text-xs text-muted-foreground">{{ backgroundImageTransparencyPercent }}%</span>
+                      </div>
+                      <input id="background-image-transparency" type="range" min="0" max="95" step="1" :value="backgroundImageTransparencyPercent" class="w-full accent-primary" @input="updateBackgroundImageTransparency(Number(($event.target as HTMLInputElement).value))" />
                     </div>
-                    <input id="background-image-blur" type="range" min="0" max="20" step="1" :value="editBackgroundImage.blur" class="w-full accent-primary" @input="updateBackgroundImageBlur(Number(($event.target as HTMLInputElement).value))" />
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <Label for="background-image-blur" class="text-xs text-muted-foreground">{{ t("settings.backgroundImageBlur") }}</Label>
+                        <span class="text-xs text-muted-foreground">{{ editBackgroundImage.blur }}px</span>
+                      </div>
+                      <input id="background-image-blur" type="range" min="0" max="20" step="1" :value="editBackgroundImage.blur" class="w-full accent-primary" @input="updateBackgroundImageBlur(Number(($event.target as HTMLInputElement).value))" />
+                    </div>
                   </div>
                 </div>
-              </div>
+              </section>
 
-              <Separator />
-
-              <div class="space-y-2">
-                <div class="flex items-center gap-2">
-                  <Label>{{ t("settings.toolbarTitle") }}</Label>
+              <section class="settings-card">
+                <h2 class="settings-heading">
+                  <SlidersHorizontal aria-hidden="true" />
+                  {{ t("settings.toolbarTitle") }}
                   <HelpTooltip :label="t('settings.toolbarTitle')" content-class="max-w-64">
                     <p>{{ t("settings.toolbarHiddenHint") }}</p>
                   </HelpTooltip>
-                </div>
-                <div v-if="isWeb" data-settings-search-id="appearance-web-logo-position" :class="['settings-item flex items-center justify-between gap-4 rounded-md border border-border/60 p-3', settingsSearchTargetClass('appearance-web-logo-position')]">
+                </h2>
+                <div v-if="isWeb" data-settings-search-id="appearance-web-logo-position" :class="['appearance-row', settingsSearchTargetClass('appearance-web-logo-position')]">
                   <div class="space-y-1">
                     <Label for="web-logo-position">{{ t("settings.webLogoPosition") }}</Label>
                     <p class="text-xs text-muted-foreground">
@@ -10479,7 +10565,7 @@ onUnmounted(() => {
                     </SelectContent>
                   </Select>
                 </div>
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border border-border/60 p-3">
+                <div class="appearance-row">
                   <div class="space-y-1">
                     <Label for="exclusive-right-sidebar-panels" class="text-sm cursor-pointer">{{ t("settings.exclusiveRightSidebarPanels") }}</Label>
                     <p class="text-xs text-muted-foreground">
@@ -10488,8 +10574,8 @@ onUnmounted(() => {
                   </div>
                   <Switch id="exclusive-right-sidebar-panels" v-model="editToolbarItems.exclusiveRightSidebarPanels" />
                 </div>
-                <p class="mt-2 text-xs text-muted-foreground">{{ t("settings.toolbarOrderHint") }}</p>
-                <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                <p class="text-xs text-muted-foreground">{{ t("settings.toolbarOrderHint") }}</p>
+                <div class="settings-appearance-choice-grid">
                   <div v-for="group in TOOLBAR_SETTINGS_GROUPS" :key="group" class="min-w-0 space-y-1.5">
                     <h4 class="text-xs font-medium">{{ t(`settings.toolbarGroup_${group}`) }}</h4>
                     <ToolbarSettingsList
@@ -10504,910 +10590,941 @@ onUnmounted(() => {
                     />
                   </div>
                 </div>
-              </div>
+              </section>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'navigation'" data-settings-search-id="navigation" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('navigation')]">
-              <SidebarActivationSettings :activation="editSidebarActivation" :column-action="editSidebarColumnDoubleClickAction" @update:activation="setSidebarActivation" @update:column-action="setSidebarColumnDoubleClickAction" />
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-browse-objects-on-database-activation">{{ t("settings.sidebarBrowseObjectsOnDatabaseActivation") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarBrowseObjectsOnDatabaseActivation')">
-                    {{ t("settings.sidebarBrowseObjectsOnDatabaseActivationDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="sidebar-browse-objects-on-database-activation" v-model="editSidebarBrowseObjectsOnDatabaseActivation" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-auto-expand-on-database-activation">{{ t("settings.sidebarAutoExpandOnDatabaseActivation") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarAutoExpandOnDatabaseActivation')">
-                    {{ t("settings.sidebarAutoExpandOnDatabaseActivationDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="sidebar-auto-expand-on-database-activation" v-model="editSidebarAutoExpandOnDatabaseActivation" :disabled="!editSidebarBrowseObjectsOnDatabaseActivation" />
-              </div>
-              <div class="settings-item flex flex-col gap-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-table-double-click-action">{{ t("settings.sidebarTableDoubleClickAction") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarTableDoubleClickAction')">
-                    {{ t("settings.sidebarTableDoubleClickActionDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Select :model-value="editSidebarTableDoubleClickAction" @update:model-value="setSidebarTableDoubleClickAction">
-                  <SelectTrigger id="sidebar-table-double-click-action" class="w-fit max-w-full self-start min-h-8 py-1.5 whitespace-normal text-left data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="default">{{ t("settings.sidebarTableDoubleClickDefault") }}</SelectItem>
-                    <SelectItem value="new-tab">{{ t("settings.sidebarTableDoubleClickNewTab") }}</SelectItem>
-                    <SelectItem value="structure">{{ t("settings.sidebarTableDoubleClickStructure") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div class="space-y-2">
-                <div class="flex items-center gap-2">
-                  <Label>{{ t("settings.reuseDataTab") }}</Label>
-                  <HelpTooltip :label="t('settings.reuseDataTab')">
-                    {{ t("settings.reuseDataTabDescription") }}
-                  </HelpTooltip>
-                </div>
-                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 items-start justify-start overflow-hidden whitespace-normal border p-3" :class="editDataTabReuseMode === 'always-new' ? 'dbx-choice-selected' : ''" @click="editDataTabReuseMode = 'always-new'">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="flex min-w-0 items-center gap-2">
-                        <div class="min-w-0 break-words text-sm font-medium">{{ t("settings.dataTabReuseAlwaysNew") }}</div>
-                        <Tooltip :open="dataTabReuseModeHelp === 'always-new'">
-                          <TooltipTrigger as-child>
-                            <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="dataTabReuseModeHelp = 'always-new'" @mouseleave="dataTabReuseModeHelp = null">
-                              <CircleHelp class="h-3.5 w-3.5" />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
-                            {{ t("settings.dataTabReuseAlwaysNewDescription") }}
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  </Button>
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 items-start justify-start overflow-hidden whitespace-normal border p-3" :class="editDataTabReuseMode === 'same-table' ? 'dbx-choice-selected' : ''" @click="editDataTabReuseMode = 'same-table'">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="flex min-w-0 items-center gap-2">
-                        <div class="min-w-0 break-words text-sm font-medium">{{ t("settings.dataTabReuseSameTable") }}</div>
-                        <Tooltip :open="dataTabReuseModeHelp === 'same-table'">
-                          <TooltipTrigger as-child>
-                            <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="dataTabReuseModeHelp = 'same-table'" @mouseleave="dataTabReuseModeHelp = null">
-                              <CircleHelp class="h-3.5 w-3.5" />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
-                            {{ t("settings.dataTabReuseSameTableDescription") }}
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  </Button>
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 items-start justify-start overflow-hidden whitespace-normal border p-3" :class="editDataTabReuseMode === 'active-tab' ? 'dbx-choice-selected' : ''" @click="editDataTabReuseMode = 'active-tab'">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="flex min-w-0 items-center gap-2">
-                        <div class="min-w-0 break-words text-sm font-medium">{{ t("settings.dataTabReuseActiveTab") }}</div>
-                        <Tooltip :open="dataTabReuseModeHelp === 'active-tab'">
-                          <TooltipTrigger as-child>
-                            <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="dataTabReuseModeHelp = 'active-tab'" @mouseleave="dataTabReuseModeHelp = null">
-                              <CircleHelp class="h-3.5 w-3.5" />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
-                            {{ t("settings.dataTabReuseActiveTabDescription") }}
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  </Button>
-                </div>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="open-data-tabs-next-to-active">{{ t("settings.openDataTabsNextToActive") }}</Label>
-                  <HelpTooltip :label="t('settings.openDataTabsNextToActive')">
-                    {{ t("settings.openDataTabsNextToActiveDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="open-data-tabs-next-to-active" v-model="editOpenDataTabsNextToActive" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="open-tables-in-detached-window">{{ t("settings.openTablesInDetachedWindow") }}</Label>
-                  <HelpTooltip :label="t('settings.openTablesInDetachedWindow')">
-                    {{ t("settings.openTablesInDetachedWindowDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="open-tables-in-detached-window" v-model="editOpenTablesInDetachedWindow" />
-              </div>
-              <div class="space-y-2">
-                <Label>{{ t("settings.sidebarObjectDisplay") }}</Label>
-                <div class="grid grid-cols-2 gap-2">
-                  <Button type="button" variant="outline" class="h-auto justify-start border p-3" :class="editSidebarObjectDisplay === 'grouped' ? 'dbx-choice-selected' : ''" @click="setSidebarObjectDisplay('grouped')">
-                    <div class="text-left">
-                      <div class="flex items-center gap-2">
-                        <div class="text-sm font-medium">
-                          {{ t("settings.sidebarObjectDisplayGrouped") }}
-                        </div>
-                        <Tooltip :open="sidebarObjectDisplayHelp === 'grouped'">
-                          <TooltipTrigger as-child>
-                            <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="sidebarObjectDisplayHelp = 'grouped'" @mouseleave="sidebarObjectDisplayHelp = null">
-                              <CircleHelp class="h-3.5 w-3.5" />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
-                            {{ t("settings.sidebarObjectDisplayGroupedDescription") }}
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  </Button>
-                  <Button type="button" variant="outline" class="h-auto justify-start border p-3" :class="editSidebarObjectDisplay === 'simple' ? 'dbx-choice-selected' : ''" @click="setSidebarObjectDisplay('simple')">
-                    <div class="text-left">
-                      <div class="flex items-center gap-2">
-                        <div class="text-sm font-medium">
-                          {{ t("settings.sidebarObjectDisplaySimple") }}
-                        </div>
-                        <Tooltip :open="sidebarObjectDisplayHelp === 'simple'">
-                          <TooltipTrigger as-child>
-                            <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="sidebarObjectDisplayHelp = 'simple'" @mouseleave="sidebarObjectDisplayHelp = null">
-                              <CircleHelp class="h-3.5 w-3.5" />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
-                            {{ t("settings.sidebarObjectDisplaySimpleDescription") }}
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  </Button>
-                </div>
-              </div>
-              <div v-if="editSidebarObjectDisplay === 'simple'" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <Label for="sidebar-simple-hide-indexes">{{ t("settings.sidebarSimpleHideIndexes") }}</Label>
-                <Switch id="sidebar-simple-hide-indexes" v-model="editSidebarSimpleHideIndexes" />
-              </div>
-              <div class="space-y-2">
-                <div class="flex items-center gap-2">
-                  <Label>{{ t("settings.routineSourceOpenMode") }}</Label>
-                  <HelpTooltip :label="t('settings.routineSourceOpenMode')">
-                    {{ t("settings.routineSourceOpenModeQueryTabDescription") }}
-                  </HelpTooltip>
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editRoutineSourceOpenMode === 'query-tab' ? 'dbx-choice-selected' : ''" @click="setRoutineSourceOpenMode('query-tab')">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="text-sm font-medium">{{ t("settings.routineSourceOpenModeQueryTab") }}</div>
-                      <div class="break-words whitespace-normal text-xs text-muted-foreground">
-                        {{ t("settings.routineSourceOpenModeQueryTabDescription") }}
-                      </div>
-                    </div>
-                  </Button>
-                  <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editRoutineSourceOpenMode === 'dialog' ? 'dbx-choice-selected' : ''" @click="setRoutineSourceOpenMode('dialog')">
-                    <div class="w-full min-w-0 text-left">
-                      <div class="text-sm font-medium">{{ t("settings.routineSourceOpenModeDialog") }}</div>
-                      <div class="break-words whitespace-normal text-xs text-muted-foreground">
-                        {{ t("settings.routineSourceOpenModeDialogDescription") }}
-                      </div>
-                    </div>
-                  </Button>
-                </div>
-              </div>
-              <div class="grid gap-3 md:grid-cols-2">
+            <section v-else-if="activeSettingsTab === 'navigation'" data-settings-search-id="navigation" :class="['settings-page', settingsSearchTargetClass('navigation')]">
+              <section class="settings-card">
+                <h2 class="settings-heading"><MousePointer2 aria-hidden="true" /> {{ t("settings.navigationActivation") }}</h2>
+                <SidebarActivationSettings :activation="editSidebarActivation" :column-action="editSidebarColumnDoubleClickAction" @update:activation="setSidebarActivation" @update:column-action="setSidebarColumnDoubleClickAction" />
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-click-table-navigation-target">{{ t("settings.clickTableNavigationTarget") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.clickTableNavigationTargetDescription") }}
-                    </p>
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-browse-objects-on-database-activation">{{ t("settings.sidebarBrowseObjectsOnDatabaseActivation") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarBrowseObjectsOnDatabaseActivation')">
+                      {{ t("settings.sidebarBrowseObjectsOnDatabaseActivationDescription") }}
+                    </HelpTooltip>
                   </div>
-                  <Select v-model="editClickTableNavigationTarget">
-                    <SelectTrigger id="editor-click-table-navigation-target" class="h-8 w-40 max-w-[50%] shrink-0 px-2 text-xs">
+                  <Switch id="sidebar-browse-objects-on-database-activation" v-model="editSidebarBrowseObjectsOnDatabaseActivation" />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-auto-expand-on-database-activation">{{ t("settings.sidebarAutoExpandOnDatabaseActivation") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarAutoExpandOnDatabaseActivation')">
+                      {{ t("settings.sidebarAutoExpandOnDatabaseActivationDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-auto-expand-on-database-activation" v-model="editSidebarAutoExpandOnDatabaseActivation" :disabled="!editSidebarBrowseObjectsOnDatabaseActivation" />
+                </div>
+                <div class="settings-item flex flex-col gap-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-table-double-click-action">{{ t("settings.sidebarTableDoubleClickAction") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarTableDoubleClickAction')">
+                      {{ t("settings.sidebarTableDoubleClickActionDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editSidebarTableDoubleClickAction" @update:model-value="setSidebarTableDoubleClickAction">
+                    <SelectTrigger id="sidebar-table-double-click-action" class="w-fit max-w-full self-start min-h-8 py-1.5 whitespace-normal text-left data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="data">{{ t("contextMenu.viewData") }}</SelectItem>
-                      <SelectItem value="ddl">{{ t("contextMenu.viewDdl") }}</SelectItem>
-                      <SelectItem value="sidebar">{{ t("sidebar.locateActiveTab") }}</SelectItem>
+                      <SelectItem value="default">{{ t("settings.sidebarTableDoubleClickDefault") }}</SelectItem>
+                      <SelectItem value="new-tab">{{ t("settings.sidebarTableDoubleClickNewTab") }}</SelectItem>
+                      <SelectItem value="structure">{{ t("settings.sidebarTableDoubleClickStructure") }}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-object-browser-auto-open-detail">{{ t("settings.objectBrowserAutoOpenDetailPanel") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.objectBrowserAutoOpenDetailPanelDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-object-browser-auto-open-detail" v-model="editObjectBrowserAutoOpenDetailPanel" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-prefill-new-query">{{ t("settings.prefillNewQueryWithSelect") }}</Label>
-                    <p class="text-xs text-muted-foreground">
-                      {{ t("settings.prefillNewQueryWithSelectDescription") }}
-                    </p>
-                  </div>
-                  <Switch id="editor-prefill-new-query" v-model="editPrefillNewQueryWithSelect" class="mt-0.5" />
-                </div>
-
-                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                  <div class="space-y-1">
-                    <Label for="editor-open-query-on-connection">{{ t("settings.openQueryOnConnectionOpen") }}</Label>
-                    <p class="text-xs text-muted-foreground">{{ t("settings.openQueryOnConnectionOpenDescription") }}</p>
-                  </div>
-                  <Switch id="editor-open-query-on-connection" v-model="editOpenQueryOnConnectionOpen" class="mt-0.5" />
-                </div>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-table-search-enabled">{{ t("settings.sidebarTableSearchEnabled") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarTableSearchEnabled')">
-                    {{ t("settings.sidebarTableSearchEnabledDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="sidebar-table-search-enabled" v-model="editSidebarTableSearchEnabled" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-search-opened-databases-only">{{ t("settings.sidebarSearchOpenedDatabasesOnly") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarSearchOpenedDatabasesOnly')">
-                    {{ t("settings.sidebarSearchOpenedDatabasesOnlyDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="sidebar-search-opened-databases-only" v-model="editSidebarSearchOpenedDatabasesOnly" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="auto-select-active-sidebar-node">{{ t("settings.autoSelectActiveSidebarNode") }}</Label>
-                  <HelpTooltip :label="t('settings.autoSelectActiveSidebarNode')">
-                    {{ t("settings.autoSelectActiveSidebarNodeDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="auto-select-active-sidebar-node" v-model="editAutoSelectActiveSidebarNode" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-pin-default-database">{{ t("settings.sidebarPinDefaultDatabase") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarPinDefaultDatabase')">
-                    {{ t("settings.sidebarPinDefaultDatabaseDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="sidebar-pin-default-database" v-model="editSidebarPinDefaultDatabase" />
-              </div>
-              <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="open-tabs-restore-mode">{{ t("settings.openTabsRestoreMode") }}</Label>
-                  <HelpTooltip :label="t('settings.openTabsRestoreMode')">
-                    {{ t("settings.openTabsRestoreModeDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Select :model-value="editOpenTabsRestoreMode" @update:model-value="(value) => (editOpenTabsRestoreMode = value as OpenTabsRestoreMode)">
-                  <SelectTrigger id="open-tabs-restore-mode" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{{ t("settings.openTabsRestoreModeAll") }}</SelectItem>
-                    <SelectItem value="pinned">{{ t("settings.openTabsRestoreModePinned") }}</SelectItem>
-                    <SelectItem value="none">{{ t("settings.openTabsRestoreModeNone") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p class="text-xs text-muted-foreground">
-                  {{ t("settings.openTabsRestoreModeHint") }}
-                </p>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="auto-reload-restored-data-tabs">{{ t("settings.autoReloadRestoredDataTabsOnOpen") }}</Label>
-                  <HelpTooltip :label="t('settings.autoReloadRestoredDataTabsOnOpen')">
-                    {{ t("settings.autoReloadRestoredDataTabsOnOpenDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Switch id="auto-reload-restored-data-tabs" v-model="editAutoReloadRestoredDataTabsOnOpen" />
-              </div>
-              <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="disconnect-tab-handling-mode">{{ t("settings.disconnectTabHandlingMode") }}</Label>
-                  <HelpTooltip :label="t('settings.disconnectTabHandlingMode')">
-                    {{ t("settings.disconnectTabHandlingModeDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Select :model-value="editDisconnectTabHandlingMode" @update:model-value="onDisconnectTabHandlingModeChange">
-                  <SelectTrigger id="disconnect-tab-handling-mode" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="close-tabs">{{ t("settings.disconnectTabHandlingModeCloseTabs") }}</SelectItem>
-                    <SelectItem value="keep-tabs-clear-results">
-                      {{ t("settings.disconnectTabHandlingModeKeepTabsClearResults") }}
-                    </SelectItem>
-                    <SelectItem value="keep-tabs-keep-results">
-                      {{ t("settings.disconnectTabHandlingModeKeepTabsKeepResults") }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <p class="text-xs text-muted-foreground">
-                  {{ t(`settings.${disconnectTabHandlingModeDescriptionKey}`) }}
-                </p>
-              </div>
-              <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="delete-connection-tab-handling-mode">{{ t("settings.deleteConnectionTabHandlingMode") }}</Label>
-                  <HelpTooltip :label="t('settings.deleteConnectionTabHandlingMode')">
-                    {{ t("settings.deleteConnectionTabHandlingModeDescription") }}
-                  </HelpTooltip>
-                </div>
-                <Select :model-value="editDeleteConnectionTabHandlingMode" @update:model-value="onDeleteConnectionTabHandlingModeChange">
-                  <SelectTrigger id="delete-connection-tab-handling-mode" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="close-tabs">{{ t("settings.deleteConnectionTabHandlingModeCloseTabs") }}</SelectItem>
-                    <SelectItem value="keep-sql-tabs">{{ t("settings.deleteConnectionTabHandlingModeKeepSqlTabs") }}</SelectItem>
-                    <SelectItem value="keep-pinned-sql-tabs">
-                      {{ t("settings.deleteConnectionTabHandlingModeKeepPinnedSqlTabs") }}
-                    </SelectItem>
-                    <SelectItem value="keep-all-tabs">{{ t("settings.deleteConnectionTabHandlingModeKeepAllTabs") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p class="text-xs text-muted-foreground">
-                  {{ t(`settings.${deleteConnectionTabHandlingModeDescriptionKey}`) }}
-                </p>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="min-w-0 space-y-1">
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><PanelTop aria-hidden="true" /> {{ t("settings.navigationDataTabs") }}</h2>
+                <div class="space-y-2">
                   <div class="flex items-center gap-2">
-                    <Label for="remember-connection-database-on-delete">{{ t("settings.rememberConnectionDatabaseOnDelete") }}</Label>
-                    <HelpTooltip :label="t('settings.rememberConnectionDatabaseOnDelete')">
-                      {{ t("settings.rememberConnectionDatabaseOnDeleteDescription") }}
+                    <Label>{{ t("settings.reuseDataTab") }}</Label>
+                    <HelpTooltip :label="t('settings.reuseDataTab')">
+                      {{ t("settings.reuseDataTabDescription") }}
                     </HelpTooltip>
                   </div>
-                  <p class="text-xs text-muted-foreground">
-                    {{ t("settings.rememberConnectionDatabaseOnDeleteHint") }}
-                  </p>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs text-muted-foreground">
-                      {{ t("settings.rememberedConnectionDatabaseCount", { count: rememberedConnectionDatabaseCount }) }}
-                    </span>
-                    <Button variant="outline" size="sm" :disabled="rememberedConnectionDatabaseCount === 0" @click="clearRememberedConnectionDatabases">
-                      {{ t("settings.clearRememberedConnectionDatabases") }}
+                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 items-start justify-start overflow-hidden whitespace-normal border p-3" :class="editDataTabReuseMode === 'always-new' ? 'dbx-choice-selected' : ''" @click="editDataTabReuseMode = 'always-new'">
+                      <div class="w-full min-w-0 text-left">
+                        <div class="flex min-w-0 items-center gap-2">
+                          <div class="min-w-0 break-words text-sm font-medium">{{ t("settings.dataTabReuseAlwaysNew") }}</div>
+                          <Tooltip :open="dataTabReuseModeHelp === 'always-new'">
+                            <TooltipTrigger as-child>
+                              <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="dataTabReuseModeHelp = 'always-new'" @mouseleave="dataTabReuseModeHelp = null">
+                                <CircleHelp class="h-3.5 w-3.5" />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
+                              {{ t("settings.dataTabReuseAlwaysNewDescription") }}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    </Button>
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 items-start justify-start overflow-hidden whitespace-normal border p-3" :class="editDataTabReuseMode === 'same-table' ? 'dbx-choice-selected' : ''" @click="editDataTabReuseMode = 'same-table'">
+                      <div class="w-full min-w-0 text-left">
+                        <div class="flex min-w-0 items-center gap-2">
+                          <div class="min-w-0 break-words text-sm font-medium">{{ t("settings.dataTabReuseSameTable") }}</div>
+                          <Tooltip :open="dataTabReuseModeHelp === 'same-table'">
+                            <TooltipTrigger as-child>
+                              <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="dataTabReuseModeHelp = 'same-table'" @mouseleave="dataTabReuseModeHelp = null">
+                                <CircleHelp class="h-3.5 w-3.5" />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
+                              {{ t("settings.dataTabReuseSameTableDescription") }}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    </Button>
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 items-start justify-start overflow-hidden whitespace-normal border p-3" :class="editDataTabReuseMode === 'active-tab' ? 'dbx-choice-selected' : ''" @click="editDataTabReuseMode = 'active-tab'">
+                      <div class="w-full min-w-0 text-left">
+                        <div class="flex min-w-0 items-center gap-2">
+                          <div class="min-w-0 break-words text-sm font-medium">{{ t("settings.dataTabReuseActiveTab") }}</div>
+                          <Tooltip :open="dataTabReuseModeHelp === 'active-tab'">
+                            <TooltipTrigger as-child>
+                              <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="dataTabReuseModeHelp = 'active-tab'" @mouseleave="dataTabReuseModeHelp = null">
+                                <CircleHelp class="h-3.5 w-3.5" />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
+                              {{ t("settings.dataTabReuseActiveTabDescription") }}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
                     </Button>
                   </div>
                 </div>
-                <Switch id="remember-connection-database-on-delete" v-model="editRememberConnectionDatabaseOnDelete" />
-              </div>
-              <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="deeplink-connection-confirm-mode">{{ t("settings.deepLinkConnectionConfirmMode") }}</Label>
-                  <HelpTooltip :label="t('settings.deepLinkConnectionConfirmMode')">
-                    {{ t("settings.deepLinkConnectionConfirmModeDescription") }}
-                  </HelpTooltip>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="open-data-tabs-next-to-active">{{ t("settings.openDataTabsNextToActive") }}</Label>
+                    <HelpTooltip :label="t('settings.openDataTabsNextToActive')">
+                      {{ t("settings.openDataTabsNextToActiveDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="open-data-tabs-next-to-active" v-model="editOpenDataTabsNextToActive" />
                 </div>
-                <Select :model-value="editDeepLinkConnectionConfirmMode" @update:model-value="(value) => (editDeepLinkConnectionConfirmMode = value as DeepLinkConnectionConfirmMode)">
-                  <SelectTrigger id="deeplink-connection-confirm-mode" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="always">{{ t("settings.deepLinkConnectionConfirmModeAlways") }}</SelectItem>
-                    <SelectItem value="create">{{ t("settings.deepLinkConnectionConfirmModeCreate") }}</SelectItem>
-                    <SelectItem value="update">{{ t("settings.deepLinkConnectionConfirmModeUpdate") }}</SelectItem>
-                    <SelectItem value="all">{{ t("settings.deepLinkConnectionConfirmModeAll") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p class="text-xs text-muted-foreground">
-                  {{ t(`settings.${deepLinkConnectionConfirmModeDescriptionKey}`) }}
-                </p>
-              </div>
-              <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="duplicate-tab-title-mode">{{ t("settings.duplicateTabTitleMode") }}</Label>
-                  <HelpTooltip :label="t('settings.duplicateTabTitleMode')">
-                    {{ t("settings.duplicateTabTitleModeDescription") }}
-                  </HelpTooltip>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="open-tables-in-detached-window">{{ t("settings.openTablesInDetachedWindow") }}</Label>
+                    <HelpTooltip :label="t('settings.openTablesInDetachedWindow')">
+                      {{ t("settings.openTablesInDetachedWindowDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="open-tables-in-detached-window" v-model="editOpenTablesInDetachedWindow" />
                 </div>
-                <Select :model-value="editDuplicateTabTitleMode" @update:model-value="(value) => (editDuplicateTabTitleMode = value as DuplicateTabTitleMode)">
-                  <SelectTrigger id="duplicate-tab-title-mode" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ordinal">{{ t("settings.duplicateTabTitleModeOrdinal") }}</SelectItem>
-                    <SelectItem value="connection">{{ t("settings.duplicateTabTitleModeConnection") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p class="text-xs text-muted-foreground">
-                  {{ t(`settings.${duplicateTabTitleModeDescriptionKey}`) }}
-                </p>
-              </div>
-              <div data-settings-search-id="connection-tab-title-format" :class="['settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('connection-tab-title-format')]">
-                <div class="flex items-center gap-2">
-                  <Label for="connection-tab-title-format">{{ t("settings.connectionTabTitleFormat") }}</Label>
-                  <HelpTooltip :label="t('settings.connectionTabTitleFormat')">
-                    {{ t("settings.connectionTabTitleFormatDescription") }}
-                  </HelpTooltip>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><Database aria-hidden="true" /> {{ t("settings.navigationObjects") }}</h2>
+                <div class="space-y-2">
+                  <Label>{{ t("settings.sidebarObjectDisplay") }}</Label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <Button type="button" variant="outline" class="h-auto justify-start border p-3" :class="editSidebarObjectDisplay === 'grouped' ? 'dbx-choice-selected' : ''" @click="setSidebarObjectDisplay('grouped')">
+                      <div class="text-left">
+                        <div class="flex items-center gap-2">
+                          <div class="text-sm font-medium">
+                            {{ t("settings.sidebarObjectDisplayGrouped") }}
+                          </div>
+                          <Tooltip :open="sidebarObjectDisplayHelp === 'grouped'">
+                            <TooltipTrigger as-child>
+                              <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="sidebarObjectDisplayHelp = 'grouped'" @mouseleave="sidebarObjectDisplayHelp = null">
+                                <CircleHelp class="h-3.5 w-3.5" />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
+                              {{ t("settings.sidebarObjectDisplayGroupedDescription") }}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    </Button>
+                    <Button type="button" variant="outline" class="h-auto justify-start border p-3" :class="editSidebarObjectDisplay === 'simple' ? 'dbx-choice-selected' : ''" @click="setSidebarObjectDisplay('simple')">
+                      <div class="text-left">
+                        <div class="flex items-center gap-2">
+                          <div class="text-sm font-medium">
+                            {{ t("settings.sidebarObjectDisplaySimple") }}
+                          </div>
+                          <Tooltip :open="sidebarObjectDisplayHelp === 'simple'">
+                            <TooltipTrigger as-child>
+                              <span class="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground" @click.stop @pointerdown.stop @mouseenter="sidebarObjectDisplayHelp = 'simple'" @mouseleave="sidebarObjectDisplayHelp = null">
+                                <CircleHelp class="h-3.5 w-3.5" />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent class="max-w-[320px] text-xs leading-relaxed" side="top" align="center" :side-offset="8">
+                              {{ t("settings.sidebarObjectDisplaySimpleDescription") }}
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    </Button>
+                  </div>
                 </div>
-                <Select :model-value="editConnectionTabTitleFormat" @update:model-value="(value) => (editConnectionTabTitleFormat = value as ConnectionTabTitleFormat)">
-                  <SelectTrigger id="connection-tab-title-format" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="connection">{{ t("settings.connectionTabTitleFormatConnection") }}</SelectItem>
-                    <SelectItem value="user-at-connection">{{ t("settings.connectionTabTitleFormatUserAtConnection") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p class="text-xs text-muted-foreground">
-                  {{ t(`settings.${connectionTabTitleFormatDescriptionKey}`) }}
-                </p>
-              </div>
-              <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-object-info-mode">{{ t("settings.sidebarObjectInfoMode") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarObjectInfoMode')">
-                    {{ t("settings.sidebarObjectInfoModeDescription") }}
-                  </HelpTooltip>
+                <div v-if="editSidebarObjectDisplay === 'simple'" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <Label for="sidebar-simple-hide-indexes">{{ t("settings.sidebarSimpleHideIndexes") }}</Label>
+                  <Switch id="sidebar-simple-hide-indexes" v-model="editSidebarSimpleHideIndexes" />
                 </div>
-                <Select :model-value="editSidebarObjectInfoMode" @update:model-value="(value) => (editSidebarObjectInfoMode = value as SidebarObjectInfoMode)">
-                  <SelectTrigger id="sidebar-object-info-mode" class="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="comment-inline">{{ t("settings.sidebarObjectInfoModeCommentInline") }}</SelectItem>
-                    <SelectItem value="comment-aligned">{{ t("settings.sidebarObjectInfoModeCommentAligned") }}</SelectItem>
-                    <SelectItem value="comment-right">{{ t("settings.sidebarObjectInfoModeCommentRight") }}</SelectItem>
-                    <SelectItem value="size">{{ t("settings.sidebarObjectInfoModeSize") }}</SelectItem>
-                    <SelectItem value="comment-and-size">{{ t("settings.sidebarObjectInfoModeCommentAndSize") }}</SelectItem>
-                    <SelectItem value="hidden">{{ t("settings.sidebarObjectInfoModeHidden") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-allow-horizontal-scroll">
-                    {{ t("settings.sidebarAllowHorizontalScroll") }}
-                  </Label>
-                  <HelpTooltip :label="t('settings.sidebarAllowHorizontalScroll')">
-                    {{ t("settings.sidebarAllowHorizontalScrollDescription") }}
-                  </HelpTooltip>
+                <div class="space-y-2">
+                  <div class="flex items-center gap-2">
+                    <Label>{{ t("settings.routineSourceOpenMode") }}</Label>
+                    <HelpTooltip :label="t('settings.routineSourceOpenMode')">
+                      {{ t("settings.routineSourceOpenModeQueryTabDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editRoutineSourceOpenMode === 'query-tab' ? 'dbx-choice-selected' : ''" @click="setRoutineSourceOpenMode('query-tab')">
+                      <div class="w-full min-w-0 text-left">
+                        <div class="text-sm font-medium">{{ t("settings.routineSourceOpenModeQueryTab") }}</div>
+                        <div class="break-words whitespace-normal text-xs text-muted-foreground">
+                          {{ t("settings.routineSourceOpenModeQueryTabDescription") }}
+                        </div>
+                      </div>
+                    </Button>
+                    <Button type="button" variant="outline" class="settings-choice-card h-auto min-w-0 justify-start overflow-hidden whitespace-normal border p-3" :class="editRoutineSourceOpenMode === 'dialog' ? 'dbx-choice-selected' : ''" @click="setRoutineSourceOpenMode('dialog')">
+                      <div class="w-full min-w-0 text-left">
+                        <div class="text-sm font-medium">{{ t("settings.routineSourceOpenModeDialog") }}</div>
+                        <div class="break-words whitespace-normal text-xs text-muted-foreground">
+                          {{ t("settings.routineSourceOpenModeDialogDescription") }}
+                        </div>
+                      </div>
+                    </Button>
+                  </div>
                 </div>
-                <Switch id="sidebar-allow-horizontal-scroll" v-model="editSidebarAllowHorizontalScroll" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-show-connection-endpoints">
-                    {{ t("settings.sidebarShowConnectionEndpoints") }}
-                  </Label>
-                  <HelpTooltip :label="t('settings.sidebarShowConnectionEndpoints')">
-                    {{ t("settings.sidebarShowConnectionEndpointsDescription") }}
-                  </HelpTooltip>
+                <div class="grid gap-3 md:grid-cols-2">
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-click-table-navigation-target">{{ t("settings.clickTableNavigationTarget") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.clickTableNavigationTargetDescription") }}
+                      </p>
+                    </div>
+                    <Select v-model="editClickTableNavigationTarget">
+                      <SelectTrigger id="editor-click-table-navigation-target" class="h-8 w-40 max-w-[50%] shrink-0 px-2 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="data">{{ t("contextMenu.viewData") }}</SelectItem>
+                        <SelectItem value="ddl">{{ t("contextMenu.viewDdl") }}</SelectItem>
+                        <SelectItem value="sidebar">{{ t("sidebar.locateActiveTab") }}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-object-browser-auto-open-detail">{{ t("settings.objectBrowserAutoOpenDetailPanel") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.objectBrowserAutoOpenDetailPanelDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-object-browser-auto-open-detail" v-model="editObjectBrowserAutoOpenDetailPanel" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-prefill-new-query">{{ t("settings.prefillNewQueryWithSelect") }}</Label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t("settings.prefillNewQueryWithSelectDescription") }}
+                      </p>
+                    </div>
+                    <Switch id="editor-prefill-new-query" v-model="editPrefillNewQueryWithSelect" class="mt-0.5" />
+                  </div>
+
+                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                    <div class="space-y-1">
+                      <Label for="editor-open-query-on-connection">{{ t("settings.openQueryOnConnectionOpen") }}</Label>
+                      <p class="text-xs text-muted-foreground">{{ t("settings.openQueryOnConnectionOpenDescription") }}</p>
+                    </div>
+                    <Switch id="editor-open-query-on-connection" v-model="editOpenQueryOnConnectionOpen" class="mt-0.5" />
+                  </div>
                 </div>
-                <Switch id="sidebar-show-connection-endpoints" v-model="editSidebarShowConnectionEndpoints" />
-              </div>
-              <div data-settings-search-id="sidebar-show-group-connection-counts" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('sidebar-show-group-connection-counts')]">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-show-group-connection-counts">{{ t("settings.sidebarShowGroupConnectionCounts") }}</Label>
-                  <HelpTooltip :label="t('settings.sidebarShowGroupConnectionCounts')">
-                    {{ t("settings.sidebarShowGroupConnectionCountsDescription") }}
-                  </HelpTooltip>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><Search aria-hidden="true" /> {{ t("settings.navigationFind") }}</h2>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-table-search-enabled">{{ t("settings.sidebarTableSearchEnabled") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarTableSearchEnabled')">
+                      {{ t("settings.sidebarTableSearchEnabledDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-table-search-enabled" v-model="editSidebarTableSearchEnabled" />
                 </div>
-                <Switch id="sidebar-show-group-connection-counts" v-model="editSidebarShowGroupConnectionCounts" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-hover-enabled">{{ t("settings.sidebarHoverEnabled") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.sidebarHoverEnabledDescription") }}</p>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-search-opened-databases-only">{{ t("settings.sidebarSearchOpenedDatabasesOnly") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarSearchOpenedDatabasesOnly')">
+                      {{ t("settings.sidebarSearchOpenedDatabasesOnlyDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-search-opened-databases-only" v-model="editSidebarSearchOpenedDatabasesOnly" />
                 </div>
-                <Switch id="sidebar-hover-enabled" v-model="editSidebarHoverEnabled" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-hover-delay">{{ t("settings.sidebarHoverDelay") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.sidebarHoverDelayDescription") }}</p>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="auto-select-active-sidebar-node">{{ t("settings.autoSelectActiveSidebarNode") }}</Label>
+                    <HelpTooltip :label="t('settings.autoSelectActiveSidebarNode')">
+                      {{ t("settings.autoSelectActiveSidebarNodeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="auto-select-active-sidebar-node" v-model="editAutoSelectActiveSidebarNode" />
                 </div>
-                <Input
-                  id="sidebar-hover-delay"
-                  type="number"
-                  class="w-24 text-right"
-                  :disabled="!editSidebarHoverEnabled"
-                  :min="SIDEBAR_HOVER_DELAY_MIN"
-                  :max="SIDEBAR_HOVER_DELAY_MAX"
-                  :step="50"
-                  :model-value="editSidebarHoverDelay"
-                  @update:model-value="
-                    (value: string | number) => {
-                      const n = typeof value === 'string' ? Number(value) : value;
-                      if (Number.isFinite(n)) editSidebarHoverDelay = n;
-                    }
-                  "
-                />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="flex items-center gap-2">
-                  <Label for="sidebar-show-tooltips">
-                    {{ t("settings.sidebarShowTooltips") }}
-                  </Label>
-                  <HelpTooltip :label="t('settings.sidebarShowTooltips')">
-                    {{ t("settings.sidebarShowTooltipsDescription") }}
-                  </HelpTooltip>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-pin-default-database">{{ t("settings.sidebarPinDefaultDatabase") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarPinDefaultDatabase')">
+                      {{ t("settings.sidebarPinDefaultDatabaseDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-pin-default-database" v-model="editSidebarPinDefaultDatabase" />
                 </div>
-                <Switch id="sidebar-show-tooltips" v-model="editSidebarShowTooltips" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-indent">{{ t("settings.sidebarIndent") }}</Label>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><History aria-hidden="true" /> {{ t("settings.navigationSessions") }}</h2>
+                <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="open-tabs-restore-mode">{{ t("settings.openTabsRestoreMode") }}</Label>
+                    <HelpTooltip :label="t('settings.openTabsRestoreMode')">
+                      {{ t("settings.openTabsRestoreModeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editOpenTabsRestoreMode" @update:model-value="(value) => (editOpenTabsRestoreMode = value as OpenTabsRestoreMode)">
+                    <SelectTrigger id="open-tabs-restore-mode" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{{ t("settings.openTabsRestoreModeAll") }}</SelectItem>
+                      <SelectItem value="pinned">{{ t("settings.openTabsRestoreModePinned") }}</SelectItem>
+                      <SelectItem value="none">{{ t("settings.openTabsRestoreModeNone") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarIndentDescription") }}
+                    {{ t("settings.openTabsRestoreModeHint") }}
                   </p>
                 </div>
-                <Input
-                  id="sidebar-indent"
-                  type="number"
-                  class="w-24 text-right"
-                  :min="SIDEBAR_INDENT_MIN"
-                  :max="SIDEBAR_INDENT_MAX"
-                  :step="2"
-                  :model-value="editSidebarIndent"
-                  @update:model-value="
-                    (value: string | number) => {
-                      const n = typeof value === 'string' ? parseInt(value) : value;
-                      if (!isNaN(n)) editSidebarIndent = n;
-                    }
-                  "
-                />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-font-size">{{ t("settings.sidebarFontSize") }}</Label>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="auto-reload-restored-data-tabs">{{ t("settings.autoReloadRestoredDataTabsOnOpen") }}</Label>
+                    <HelpTooltip :label="t('settings.autoReloadRestoredDataTabsOnOpen')">
+                      {{ t("settings.autoReloadRestoredDataTabsOnOpenDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="auto-reload-restored-data-tabs" v-model="editAutoReloadRestoredDataTabsOnOpen" />
+                </div>
+                <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="disconnect-tab-handling-mode">{{ t("settings.disconnectTabHandlingMode") }}</Label>
+                    <HelpTooltip :label="t('settings.disconnectTabHandlingMode')">
+                      {{ t("settings.disconnectTabHandlingModeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editDisconnectTabHandlingMode" @update:model-value="onDisconnectTabHandlingModeChange">
+                    <SelectTrigger id="disconnect-tab-handling-mode" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="close-tabs">{{ t("settings.disconnectTabHandlingModeCloseTabs") }}</SelectItem>
+                      <SelectItem value="keep-tabs-clear-results">
+                        {{ t("settings.disconnectTabHandlingModeKeepTabsClearResults") }}
+                      </SelectItem>
+                      <SelectItem value="keep-tabs-keep-results">
+                        {{ t("settings.disconnectTabHandlingModeKeepTabsKeepResults") }}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarFontSizeDescription") }}
+                    {{ t(`settings.${disconnectTabHandlingModeDescriptionKey}`) }}
                   </p>
                 </div>
-                <Input
-                  id="sidebar-font-size"
-                  type="number"
-                  class="w-24 text-right"
-                  :min="SIDEBAR_FONT_SIZE_MIN"
-                  :max="SIDEBAR_FONT_SIZE_MAX"
-                  :step="1"
-                  :model-value="editSidebarFontSize"
-                  @update:model-value="
-                    (value: string | number) => {
-                      const n = typeof value === 'string' ? parseInt(value) : value;
-                      if (!isNaN(n)) editSidebarFontSize = n;
-                    }
-                  "
-                />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-density">{{ t("settings.sidebarDensity") }}</Label>
+                <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="delete-connection-tab-handling-mode">{{ t("settings.deleteConnectionTabHandlingMode") }}</Label>
+                    <HelpTooltip :label="t('settings.deleteConnectionTabHandlingMode')">
+                      {{ t("settings.deleteConnectionTabHandlingModeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editDeleteConnectionTabHandlingMode" @update:model-value="onDeleteConnectionTabHandlingModeChange">
+                    <SelectTrigger id="delete-connection-tab-handling-mode" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="close-tabs">{{ t("settings.deleteConnectionTabHandlingModeCloseTabs") }}</SelectItem>
+                      <SelectItem value="keep-sql-tabs">{{ t("settings.deleteConnectionTabHandlingModeKeepSqlTabs") }}</SelectItem>
+                      <SelectItem value="keep-pinned-sql-tabs">
+                        {{ t("settings.deleteConnectionTabHandlingModeKeepPinnedSqlTabs") }}
+                      </SelectItem>
+                      <SelectItem value="keep-all-tabs">{{ t("settings.deleteConnectionTabHandlingModeKeepAllTabs") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarDensityDescription") }}
+                    {{ t(`settings.${deleteConnectionTabHandlingModeDescriptionKey}`) }}
                   </p>
                 </div>
-                <Select
-                  :model-value="editSidebarDensity"
-                  @update:model-value="
-                    (value) => {
-                      if (isSidebarDensity(value)) editSidebarDensity = value;
-                    }
-                  "
-                >
-                  <SelectTrigger id="sidebar-density" class="h-8 w-36 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" align="end">
-                    <SelectItem v-for="density in SIDEBAR_DENSITIES" :key="density" :value="density" class="text-xs">
-                      {{ t(`settings.sidebarDensity_${density}`) }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div class="space-y-2">
-                <Label for="sidebar-hidden-table-prefixes">{{ t("settings.sidebarHiddenTablePrefixes") }}</Label>
-                <textarea
-                  id="sidebar-hidden-table-prefixes"
-                  v-model="editSidebarHiddenTablePrefixes"
-                  class="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  :placeholder="t('settings.sidebarHiddenTablePrefixesPlaceholder')"
-                />
-                <p class="text-xs text-muted-foreground">
-                  {{ t("settings.sidebarHiddenTablePrefixesDescription") }}
-                </p>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-copy-table-name-separator">{{ t("settings.sidebarCopyTableNameSeparator") }}</Label>
+                <div class="settings-item flex items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex items-center gap-2">
+                      <Label for="remember-connection-database-on-delete">{{ t("settings.rememberConnectionDatabaseOnDelete") }}</Label>
+                      <HelpTooltip :label="t('settings.rememberConnectionDatabaseOnDelete')">
+                        {{ t("settings.rememberConnectionDatabaseOnDeleteDescription") }}
+                      </HelpTooltip>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.rememberConnectionDatabaseOnDeleteHint") }}
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs text-muted-foreground">
+                        {{ t("settings.rememberedConnectionDatabaseCount", { count: rememberedConnectionDatabaseCount }) }}
+                      </span>
+                      <Button variant="outline" size="sm" :disabled="rememberedConnectionDatabaseCount === 0" @click="clearRememberedConnectionDatabases">
+                        {{ t("settings.clearRememberedConnectionDatabases") }}
+                      </Button>
+                    </div>
+                  </div>
+                  <Switch id="remember-connection-database-on-delete" v-model="editRememberConnectionDatabaseOnDelete" />
+                </div>
+                <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="deeplink-connection-confirm-mode">{{ t("settings.deepLinkConnectionConfirmMode") }}</Label>
+                    <HelpTooltip :label="t('settings.deepLinkConnectionConfirmMode')">
+                      {{ t("settings.deepLinkConnectionConfirmModeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editDeepLinkConnectionConfirmMode" @update:model-value="(value) => (editDeepLinkConnectionConfirmMode = value as DeepLinkConnectionConfirmMode)">
+                    <SelectTrigger id="deeplink-connection-confirm-mode" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="always">{{ t("settings.deepLinkConnectionConfirmModeAlways") }}</SelectItem>
+                      <SelectItem value="create">{{ t("settings.deepLinkConnectionConfirmModeCreate") }}</SelectItem>
+                      <SelectItem value="update">{{ t("settings.deepLinkConnectionConfirmModeUpdate") }}</SelectItem>
+                      <SelectItem value="all">{{ t("settings.deepLinkConnectionConfirmModeAll") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarCopyTableNameSeparatorDescription") }}
+                    {{ t(`settings.${deepLinkConnectionConfirmModeDescriptionKey}`) }}
                   </p>
                 </div>
-                <Select
-                  :model-value="editSidebarCopyTableNameSeparator"
-                  @update:model-value="
-                    (value) => {
-                      if (isColumnNameCopySeparator(value)) editSidebarCopyTableNameSeparator = value;
-                    }
-                  "
-                >
-                  <SelectTrigger id="sidebar-copy-table-name-separator" class="h-8 w-44 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" align="end">
-                    <SelectItem v-for="option in COLUMN_NAME_COPY_SEPARATOR_OPTIONS" :key="option" :value="option" class="font-mono text-xs">
-                      {{ COLUMN_NAME_COPY_SEPARATOR_LABELS[option] }}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-copy-table-name-include-schema">{{ t("settings.sidebarCopyTableNameIncludeSchema") }}</Label>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><PanelTop aria-hidden="true" /> {{ t("settings.navigationTitles") }}</h2>
+                <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="duplicate-tab-title-mode">{{ t("settings.duplicateTabTitleMode") }}</Label>
+                    <HelpTooltip :label="t('settings.duplicateTabTitleMode')">
+                      {{ t("settings.duplicateTabTitleModeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editDuplicateTabTitleMode" @update:model-value="(value) => (editDuplicateTabTitleMode = value as DuplicateTabTitleMode)">
+                    <SelectTrigger id="duplicate-tab-title-mode" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ordinal">{{ t("settings.duplicateTabTitleModeOrdinal") }}</SelectItem>
+                      <SelectItem value="connection">{{ t("settings.duplicateTabTitleModeConnection") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarCopyTableNameIncludeSchemaDescription") }}
+                    {{ t(`settings.${duplicateTabTitleModeDescriptionKey}`) }}
                   </p>
                 </div>
-                <Switch id="sidebar-copy-table-name-include-schema" v-model="editSidebarCopyTableNameIncludeSchema" class="mt-0.5" />
-              </div>
-              <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
-                <div class="space-y-1">
-                  <Label for="sidebar-table-page-size">{{ t("settings.sidebarTablePageSize") }}</Label>
+                <div data-settings-search-id="connection-tab-title-format" :class="['settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('connection-tab-title-format')]">
+                  <div class="flex items-center gap-2">
+                    <Label for="connection-tab-title-format">{{ t("settings.connectionTabTitleFormat") }}</Label>
+                    <HelpTooltip :label="t('settings.connectionTabTitleFormat')">
+                      {{ t("settings.connectionTabTitleFormatDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editConnectionTabTitleFormat" @update:model-value="(value) => (editConnectionTabTitleFormat = value as ConnectionTabTitleFormat)">
+                    <SelectTrigger id="connection-tab-title-format" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="connection">{{ t("settings.connectionTabTitleFormatConnection") }}</SelectItem>
+                      <SelectItem value="user-at-connection">{{ t("settings.connectionTabTitleFormatUserAtConnection") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <p class="text-xs text-muted-foreground">
-                    {{ t("settings.sidebarTablePageSizeDescription") }}
+                    {{ t(`settings.${connectionTabTitleFormatDescriptionKey}`) }}
                   </p>
                 </div>
-                <Input
-                  id="sidebar-table-page-size"
-                  type="number"
-                  class="w-24 text-right"
-                  :min="100"
-                  :max="10000"
-                  :step="100"
-                  :model-value="editSidebarTablePageSize"
-                  @update:model-value="
-                    (value: string | number) => {
-                      const n = typeof value === 'string' ? parseInt(value) : value;
-                      if (!isNaN(n)) editSidebarTablePageSize = n;
-                    }
-                  "
-                />
-              </div>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><PanelLeft aria-hidden="true" /> {{ t("settings.navigationSidebar") }}</h2>
+                <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-object-info-mode">{{ t("settings.sidebarObjectInfoMode") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarObjectInfoMode')">
+                      {{ t("settings.sidebarObjectInfoModeDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Select :model-value="editSidebarObjectInfoMode" @update:model-value="(value) => (editSidebarObjectInfoMode = value as SidebarObjectInfoMode)">
+                    <SelectTrigger id="sidebar-object-info-mode" class="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="comment-inline">{{ t("settings.sidebarObjectInfoModeCommentInline") }}</SelectItem>
+                      <SelectItem value="comment-aligned">{{ t("settings.sidebarObjectInfoModeCommentAligned") }}</SelectItem>
+                      <SelectItem value="comment-right">{{ t("settings.sidebarObjectInfoModeCommentRight") }}</SelectItem>
+                      <SelectItem value="size">{{ t("settings.sidebarObjectInfoModeSize") }}</SelectItem>
+                      <SelectItem value="comment-and-size">{{ t("settings.sidebarObjectInfoModeCommentAndSize") }}</SelectItem>
+                      <SelectItem value="hidden">{{ t("settings.sidebarObjectInfoModeHidden") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-allow-horizontal-scroll">
+                      {{ t("settings.sidebarAllowHorizontalScroll") }}
+                    </Label>
+                    <HelpTooltip :label="t('settings.sidebarAllowHorizontalScroll')">
+                      {{ t("settings.sidebarAllowHorizontalScrollDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-allow-horizontal-scroll" v-model="editSidebarAllowHorizontalScroll" />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-show-connection-endpoints">
+                      {{ t("settings.sidebarShowConnectionEndpoints") }}
+                    </Label>
+                    <HelpTooltip :label="t('settings.sidebarShowConnectionEndpoints')">
+                      {{ t("settings.sidebarShowConnectionEndpointsDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-show-connection-endpoints" v-model="editSidebarShowConnectionEndpoints" />
+                </div>
+                <div data-settings-search-id="sidebar-show-group-connection-counts" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('sidebar-show-group-connection-counts')]">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-show-group-connection-counts">{{ t("settings.sidebarShowGroupConnectionCounts") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarShowGroupConnectionCounts')">
+                      {{ t("settings.sidebarShowGroupConnectionCountsDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-show-group-connection-counts" v-model="editSidebarShowGroupConnectionCounts" />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-hover-enabled">{{ t("settings.sidebarHoverEnabled") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.sidebarHoverEnabledDescription") }}</p>
+                  </div>
+                  <Switch id="sidebar-hover-enabled" v-model="editSidebarHoverEnabled" />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-hover-delay">{{ t("settings.sidebarHoverDelay") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.sidebarHoverDelayDescription") }}</p>
+                  </div>
+                  <Input
+                    id="sidebar-hover-delay"
+                    type="number"
+                    class="w-24 text-right"
+                    :disabled="!editSidebarHoverEnabled"
+                    :min="SIDEBAR_HOVER_DELAY_MIN"
+                    :max="SIDEBAR_HOVER_DELAY_MAX"
+                    :step="50"
+                    :model-value="editSidebarHoverDelay"
+                    @update:model-value="
+                      (value: string | number) => {
+                        const n = typeof value === 'string' ? Number(value) : value;
+                        if (Number.isFinite(n)) editSidebarHoverDelay = n;
+                      }
+                    "
+                  />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-show-tooltips">
+                      {{ t("settings.sidebarShowTooltips") }}
+                    </Label>
+                    <HelpTooltip :label="t('settings.sidebarShowTooltips')">
+                      {{ t("settings.sidebarShowTooltipsDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-show-tooltips" v-model="editSidebarShowTooltips" />
+                </div>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><SlidersHorizontal aria-hidden="true" /> {{ t("settings.navigationDensity") }}</h2>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-indent">{{ t("settings.sidebarIndent") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarIndentDescription") }}
+                    </p>
+                  </div>
+                  <Input
+                    id="sidebar-indent"
+                    type="number"
+                    class="w-24 text-right"
+                    :min="SIDEBAR_INDENT_MIN"
+                    :max="SIDEBAR_INDENT_MAX"
+                    :step="2"
+                    :model-value="editSidebarIndent"
+                    @update:model-value="
+                      (value: string | number) => {
+                        const n = typeof value === 'string' ? parseInt(value) : value;
+                        if (!isNaN(n)) editSidebarIndent = n;
+                      }
+                    "
+                  />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-font-size">{{ t("settings.sidebarFontSize") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarFontSizeDescription") }}
+                    </p>
+                  </div>
+                  <Input
+                    id="sidebar-font-size"
+                    type="number"
+                    class="w-24 text-right"
+                    :min="SIDEBAR_FONT_SIZE_MIN"
+                    :max="SIDEBAR_FONT_SIZE_MAX"
+                    :step="1"
+                    :model-value="editSidebarFontSize"
+                    @update:model-value="
+                      (value: string | number) => {
+                        const n = typeof value === 'string' ? parseInt(value) : value;
+                        if (!isNaN(n)) editSidebarFontSize = n;
+                      }
+                    "
+                  />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-density">{{ t("settings.sidebarDensity") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarDensityDescription") }}
+                    </p>
+                  </div>
+                  <Select
+                    :model-value="editSidebarDensity"
+                    @update:model-value="
+                      (value) => {
+                        if (isSidebarDensity(value)) editSidebarDensity = value;
+                      }
+                    "
+                  >
+                    <SelectTrigger id="sidebar-density" class="h-8 w-36 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="end">
+                      <SelectItem v-for="density in SIDEBAR_DENSITIES" :key="density" :value="density" class="text-xs">
+                        {{ t(`settings.sidebarDensity_${density}`) }}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><Table aria-hidden="true" /> {{ t("settings.navigationTables") }}</h2>
+                <div class="space-y-2">
+                  <Label for="sidebar-hidden-table-prefixes">{{ t("settings.sidebarHiddenTablePrefixes") }}</Label>
+                  <textarea
+                    id="sidebar-hidden-table-prefixes"
+                    v-model="editSidebarHiddenTablePrefixes"
+                    class="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    :placeholder="t('settings.sidebarHiddenTablePrefixesPlaceholder')"
+                  />
+                  <p class="text-xs text-muted-foreground">
+                    {{ t("settings.sidebarHiddenTablePrefixesDescription") }}
+                  </p>
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-copy-table-name-separator">{{ t("settings.sidebarCopyTableNameSeparator") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarCopyTableNameSeparatorDescription") }}
+                    </p>
+                  </div>
+                  <Select
+                    :model-value="editSidebarCopyTableNameSeparator"
+                    @update:model-value="
+                      (value) => {
+                        if (isColumnNameCopySeparator(value)) editSidebarCopyTableNameSeparator = value;
+                      }
+                    "
+                  >
+                    <SelectTrigger id="sidebar-copy-table-name-separator" class="h-8 w-44 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="end">
+                      <SelectItem v-for="option in COLUMN_NAME_COPY_SEPARATOR_OPTIONS" :key="option" :value="option" class="font-mono text-xs">
+                        {{ COLUMN_NAME_COPY_SEPARATOR_LABELS[option] }}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-copy-table-name-include-schema">{{ t("settings.sidebarCopyTableNameIncludeSchema") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarCopyTableNameIncludeSchemaDescription") }}
+                    </p>
+                  </div>
+                  <Switch id="sidebar-copy-table-name-include-schema" v-model="editSidebarCopyTableNameIncludeSchema" class="mt-0.5" />
+                </div>
+                <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="sidebar-table-page-size">{{ t("settings.sidebarTablePageSize") }}</Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.sidebarTablePageSizeDescription") }}
+                    </p>
+                  </div>
+                  <Input
+                    id="sidebar-table-page-size"
+                    type="number"
+                    class="w-24 text-right"
+                    :min="100"
+                    :max="10000"
+                    :step="100"
+                    :model-value="editSidebarTablePageSize"
+                    @update:model-value="
+                      (value: string | number) => {
+                        const n = typeof value === 'string' ? parseInt(value) : value;
+                        if (!isNaN(n)) editSidebarTablePageSize = n;
+                      }
+                    "
+                  />
+                </div>
+              </section>
             </section>
 
             <!-- Data Tab -->
-            <section v-else-if="activeSettingsTab === 'data'" data-settings-search-id="data" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('data')]">
-              <div data-settings-search-id="history-retention" :class="['flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('history-retention')]">
-                <div class="min-w-0 space-y-1">
-                  <Label for="history-retention-limit">{{ t("settings.historyRetentionLimit") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.historyRetentionDescription") }}</p>
-                </div>
-                <Select :model-value="String(editHistoryRetentionLimit)" :disabled="!historyRetentionLoaded || historyRetentionSaving" @update:model-value="(value) => (editHistoryRetentionLimit = Number(value))">
-                  <SelectTrigger id="history-retention-limit" class="w-40 shrink-0"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem v-for="limit in HISTORY_RETENTION_LIMITS" :key="limit" :value="String(limit)">{{ limit === 0 ? t("settings.historyRetentionUnlimited") : String(limit) }}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p v-if="historyRetentionLoading" class="text-xs text-muted-foreground">{{ t("common.loading") }}</p>
-                <div v-if="historyRetentionLoadError" class="flex items-center gap-2 text-xs text-destructive" role="alert">
-                  <span>{{ t("settings.historyRetentionLoadFailed", { error: historyRetentionLoadError }) }}</span>
-                  <Button type="button" variant="outline" size="sm" @click="historyRetention.load">{{ t("common.retry") }}</Button>
-                </div>
-              </div>
-              <div data-settings-search-id="mcp-history-retention" :class="['flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('mcp-history-retention')]">
-                <div class="min-w-0 space-y-1">
-                  <Label for="mcp-history-retention-limit">{{ t("settings.mcpHistoryRetentionLimit") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.mcpHistoryRetentionDescription") }}</p>
-                </div>
-                <div class="flex shrink-0 items-center gap-2">
-                  <Select :model-value="String(editMcpHistoryRetentionLimit)" :disabled="!mcpHistoryRetentionLoaded || mcpHistoryRetentionSaving" @update:model-value="(value) => (editMcpHistoryRetentionLimit = Number(value))">
-                    <SelectTrigger id="mcp-history-retention-limit" class="w-40"><SelectValue /></SelectTrigger>
-                    <SelectContent
-                      ><SelectItem v-for="limit in HISTORY_RETENTION_LIMITS" :key="limit" :value="String(limit)">{{ limit === 0 ? t("settings.historyRetentionUnlimited") : String(limit) }}</SelectItem></SelectContent
-                    >
+            <section v-else-if="activeSettingsTab === 'data'" data-settings-search-id="data" :class="['settings-page', settingsSearchTargetClass('data')]">
+              <section class="settings-card">
+                <h2 class="settings-heading"><History aria-hidden="true" /> {{ t("settings.retentionGroup") }}</h2>
+                <div data-settings-search-id="history-retention" :class="['settings-item flex flex-wrap items-center justify-between gap-3', settingsSearchTargetClass('history-retention')]">
+                  <div class="min-w-0 space-y-1">
+                    <Label for="history-retention-limit">{{ t("settings.historyRetentionLimit") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.historyRetentionDescription") }}</p>
+                  </div>
+                  <Select :model-value="String(editHistoryRetentionLimit)" :disabled="!historyRetentionLoaded || historyRetentionSaving" @update:model-value="(value) => (editHistoryRetentionLimit = Number(value))">
+                    <SelectTrigger id="history-retention-limit" class="w-40 shrink-0"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem v-for="limit in HISTORY_RETENTION_LIMITS" :key="limit" :value="String(limit)">{{ limit === 0 ? t("settings.historyRetentionUnlimited") : String(limit) }}</SelectItem>
+                    </SelectContent>
                   </Select>
-                  <p v-if="mcpHistoryRetentionLoading" class="text-xs text-muted-foreground">{{ t("common.loading") }}</p>
-                  <div v-if="mcpHistoryRetentionLoadError" class="flex items-center gap-2 text-xs text-destructive" role="alert">
-                    <span>{{ t("settings.historyRetentionLoadFailed", { error: mcpHistoryRetentionLoadError }) }}</span>
-                    <Button type="button" variant="outline" size="sm" @click="mcpHistoryRetention.load">{{ t("common.retry") }}</Button>
+                  <p v-if="historyRetentionLoading" class="text-xs text-muted-foreground">{{ t("common.loading") }}</p>
+                  <div v-if="historyRetentionLoadError" class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-destructive [overflow-wrap:anywhere]" role="alert">
+                    <span>{{ t("settings.historyRetentionLoadFailed", { error: historyRetentionLoadError }) }}</span>
+                    <Button type="button" variant="outline" size="sm" @click="historyRetention.load">{{ t("common.retry") }}</Button>
                   </div>
-                  <Button type="button" variant="outline" size="sm" :disabled="mcpHistoryCleanupLoading || !mcpHistoryRetentionLoaded" @click="cleanupMcpHistory">
-                    {{ mcpHistoryCleanupLoading ? t("common.loading") : t("settings.mcpHistoryCleanup") }}
-                  </Button>
                 </div>
-              </div>
-              <div id="data-grid-toolbar-layout" data-settings-search-id="data-grid-toolbar-layout" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('data-grid-toolbar-layout')]">
-                <div class="min-w-0 space-y-1">
-                  <Label for="data-grid-toolbar-layout-select">{{ t("settings.dataGridToolbarLayout") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.dataGridToolbarLayoutDescription") }}</p>
-                </div>
-                <Select v-model="editDataGridToolbarLayout">
-                  <SelectTrigger id="data-grid-toolbar-layout-select" class="w-48 shrink-0">
-                    <SelectValue :placeholder="t('settings.dataGridToolbarLayout')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="split">{{ t("settings.dataGridToolbarLayoutSplit") }}</SelectItem>
-                    <SelectItem value="single">{{ t("settings.dataGridToolbarLayoutSingle") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div data-settings-search-id="data-grid-filter-view" :class="['overflow-hidden rounded-md border bg-muted/20', settingsSearchTargetClass('data-grid-filter-view')]">
-                <div class="space-y-3 p-3">
-                  <div class="flex items-start justify-between gap-4">
-                    <div class="min-w-0 space-y-1">
-                      <Label>{{ t("settings.dataGridFilterView") }}</Label>
-                      <p class="text-xs text-muted-foreground">
-                        {{ t("settings.dataGridFilterViewDescription") }}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      class="h-7 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
-                      :aria-expanded="dataGridFilterViewPreviewExpanded"
-                      :aria-label="t(dataGridFilterViewPreviewExpanded ? 'settings.dataGridFilterViewPreviewCollapse' : 'settings.dataGridFilterViewPreviewExpand')"
-                      data-data-grid-filter-view-preview-toggle
-                      @click="dataGridFilterViewPreviewExpanded = !dataGridFilterViewPreviewExpanded"
-                    >
-                      <Eye class="h-3.5 w-3.5" />
-                      <span>{{ t("settings.dataGridFilterViewPreview") }}</span>
-                      <ChevronUp v-if="dataGridFilterViewPreviewExpanded" class="h-3.5 w-3.5" />
-                      <ChevronDown v-else class="h-3.5 w-3.5" />
-                    </Button>
+                <div data-settings-search-id="mcp-history-retention" :class="['settings-item flex flex-wrap items-center justify-between gap-3', settingsSearchTargetClass('mcp-history-retention')]">
+                  <div class="min-w-0 space-y-1">
+                    <Label for="mcp-history-retention-limit">{{ t("settings.mcpHistoryRetentionLimit") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.mcpHistoryRetentionDescription") }}</p>
                   </div>
-
-                  <div class="grid grid-cols-3 gap-2" data-data-grid-filter-view-options>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      class="settings-choice-card h-10 min-w-0 justify-start overflow-hidden whitespace-normal border px-3"
-                      :class="editDataGridFilterEditorView === 'quick' ? 'dbx-choice-selected' : ''"
-                      :aria-pressed="editDataGridFilterEditorView === 'quick'"
-                      @click="editDataGridFilterEditorView = 'quick'"
-                    >
-                      <span class="truncate">{{ t("grid.filterQuickView") }}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      class="settings-choice-card h-10 min-w-0 justify-start overflow-hidden whitespace-normal border px-3"
-                      :class="editDataGridFilterEditorView === 'conditions' ? 'dbx-choice-selected' : ''"
-                      :aria-pressed="editDataGridFilterEditorView === 'conditions'"
-                      @click="editDataGridFilterEditorView = 'conditions'"
-                    >
-                      <span class="truncate">{{ t("grid.filterConditionView") }}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      class="settings-choice-card h-10 min-w-0 justify-start overflow-hidden whitespace-normal border px-3"
-                      :class="editDataGridFilterEditorView === 'text' ? 'dbx-choice-selected' : ''"
-                      :aria-pressed="editDataGridFilterEditorView === 'text'"
-                      @click="editDataGridFilterEditorView = 'text'"
-                    >
-                      <span class="truncate">{{ t("grid.filterTextView") }}</span>
-                    </Button>
-                  </div>
-                  <div v-if="editDataGridFilterEditorView !== 'quick'" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2">
-                    <div class="space-y-1">
-                      <Label for="data-grid-keep-filter-editor-expanded">{{ t("settings.dataGridKeepFilterEditorExpanded") }}</Label>
-                      <p class="text-xs text-muted-foreground">{{ t("settings.dataGridKeepFilterEditorExpandedDescription") }}</p>
-                    </div>
-                    <Switch id="data-grid-keep-filter-editor-expanded" v-model="editDataGridKeepFilterEditorExpanded" />
-                  </div>
-                  <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2">
-                    <div class="space-y-1">
-                      <Label for="data-grid-order-by-visible">{{ t("settings.dataGridOrderByVisible") }}</Label>
-                      <p class="text-xs text-muted-foreground">{{ t("settings.dataGridOrderByVisibleDescription") }}</p>
-                    </div>
-                    <Switch id="data-grid-order-by-visible" v-model="editDataGridOrderByVisible" />
-                  </div>
-                  <div v-if="editDataGridOrderByVisible" class="settings-item space-y-2 rounded-md border bg-background px-3 py-2">
-                    <div class="flex items-center justify-between">
-                      <div class="space-y-1">
-                        <Label for="data-grid-where-ratio">{{ t("settings.dataGridWhereRatio") }}</Label>
-                        <p class="text-xs text-muted-foreground">{{ t("settings.dataGridWhereRatioDescription") }}</p>
-                      </div>
-                      <span class="text-xs text-muted-foreground tabular-nums shrink-0 font-medium"> WHERE {{ Math.round(editDataGridWhereRatio * 100) }}% : ORDER BY {{ Math.round((1 - editDataGridWhereRatio) * 100) }}% </span>
-                    </div>
-                    <input id="data-grid-where-ratio" type="range" min="20" max="85" step="1" :value="Math.round(editDataGridWhereRatio * 100)" @input="editDataGridWhereRatio = Number(($event.target as HTMLInputElement).value) / 100" class="w-full accent-primary cursor-pointer" />
-                    <div class="relative flex items-center justify-between text-xs text-muted-foreground select-none pt-0.5">
-                      <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-b border-dashed border-muted-foreground/25 pointer-events-none" />
-                      <button type="button" class="relative z-10 bg-background pr-1.5 hover:text-primary hover:underline cursor-pointer transition-colors" :class="Math.round(editDataGridWhereRatio * 100) === 20 ? 'text-primary font-medium' : ''" @click="editDataGridWhereRatio = 0.2">
-                        20% : 80%
-                      </button>
-                      <button
-                        type="button"
-                        class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 bg-background px-1.5 hover:text-primary hover:underline cursor-pointer transition-colors whitespace-nowrap"
-                        style="left: 46.15%"
-                        :class="Math.round(editDataGridWhereRatio * 100) === 50 ? 'text-primary font-medium' : ''"
-                        @click="editDataGridWhereRatio = 0.5"
+                  <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    <Select :model-value="String(editMcpHistoryRetentionLimit)" :disabled="!mcpHistoryRetentionLoaded || mcpHistoryRetentionSaving" @update:model-value="(value) => (editMcpHistoryRetentionLimit = Number(value))">
+                      <SelectTrigger id="mcp-history-retention-limit" class="w-40"><SelectValue /></SelectTrigger>
+                      <SelectContent
+                        ><SelectItem v-for="limit in HISTORY_RETENTION_LIMITS" :key="limit" :value="String(limit)">{{ limit === 0 ? t("settings.historyRetentionUnlimited") : String(limit) }}</SelectItem></SelectContent
                       >
-                        50% : 50%
-                      </button>
-                      <button type="button" class="relative z-10 bg-background pl-1.5 hover:text-primary hover:underline cursor-pointer transition-colors" :class="Math.round(editDataGridWhereRatio * 100) === 85 ? 'text-primary font-medium' : ''" @click="editDataGridWhereRatio = 0.85">
-                        85% : 15%
-                      </button>
+                    </Select>
+                    <p v-if="mcpHistoryRetentionLoading" class="text-xs text-muted-foreground">{{ t("common.loading") }}</p>
+                    <div v-if="mcpHistoryRetentionLoadError" class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-destructive [overflow-wrap:anywhere]" role="alert">
+                      <span>{{ t("settings.historyRetentionLoadFailed", { error: mcpHistoryRetentionLoadError }) }}</span>
+                      <Button type="button" variant="outline" size="sm" @click="mcpHistoryRetention.load">{{ t("common.retry") }}</Button>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" :disabled="mcpHistoryCleanupLoading || !mcpHistoryRetentionLoaded" @click="cleanupMcpHistory">
+                      {{ mcpHistoryCleanupLoading ? t("common.loading") : t("settings.mcpHistoryCleanup") }}
+                    </Button>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-card">
+                <h2 class="settings-heading"><Table aria-hidden="true" /> {{ t("settings.gridTools") }}</h2>
+                <div id="data-grid-toolbar-layout" data-settings-search-id="data-grid-toolbar-layout" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('data-grid-toolbar-layout')]">
+                  <div class="min-w-0 space-y-1">
+                    <Label for="data-grid-toolbar-layout-select">{{ t("settings.dataGridToolbarLayout") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.dataGridToolbarLayoutDescription") }}</p>
+                  </div>
+                  <Select v-model="editDataGridToolbarLayout">
+                    <SelectTrigger id="data-grid-toolbar-layout-select" class="w-48 shrink-0">
+                      <SelectValue :placeholder="t('settings.dataGridToolbarLayout')" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="split">{{ t("settings.dataGridToolbarLayoutSplit") }}</SelectItem>
+                      <SelectItem value="single">{{ t("settings.dataGridToolbarLayoutSingle") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div data-settings-search-id="data-grid-filter-view" :class="['overflow-hidden rounded-md border bg-muted/20', settingsSearchTargetClass('data-grid-filter-view')]">
+                  <div class="space-y-3 p-3">
+                    <div class="flex items-start justify-between gap-4">
+                      <div class="min-w-0 space-y-1">
+                        <Label>{{ t("settings.dataGridFilterView") }}</Label>
+                        <p class="text-xs text-muted-foreground">
+                          {{ t("settings.dataGridFilterViewDescription") }}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="h-7 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
+                        :aria-expanded="dataGridFilterViewPreviewExpanded"
+                        :aria-label="t(dataGridFilterViewPreviewExpanded ? 'settings.dataGridFilterViewPreviewCollapse' : 'settings.dataGridFilterViewPreviewExpand')"
+                        data-data-grid-filter-view-preview-toggle
+                        @click="dataGridFilterViewPreviewExpanded = !dataGridFilterViewPreviewExpanded"
+                      >
+                        <Eye class="h-3.5 w-3.5" />
+                        <span>{{ t("settings.dataGridFilterViewPreview") }}</span>
+                        <ChevronUp v-if="dataGridFilterViewPreviewExpanded" class="h-3.5 w-3.5" />
+                        <ChevronDown v-else class="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2" data-data-grid-filter-view-options>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        class="settings-choice-card h-10 min-w-0 justify-start overflow-hidden whitespace-normal border px-3"
+                        :class="editDataGridFilterEditorView === 'quick' ? 'dbx-choice-selected' : ''"
+                        :aria-pressed="editDataGridFilterEditorView === 'quick'"
+                        @click="editDataGridFilterEditorView = 'quick'"
+                      >
+                        <span class="truncate">{{ t("grid.filterQuickView") }}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        class="settings-choice-card h-10 min-w-0 justify-start overflow-hidden whitespace-normal border px-3"
+                        :class="editDataGridFilterEditorView === 'conditions' ? 'dbx-choice-selected' : ''"
+                        :aria-pressed="editDataGridFilterEditorView === 'conditions'"
+                        @click="editDataGridFilterEditorView = 'conditions'"
+                      >
+                        <span class="truncate">{{ t("grid.filterConditionView") }}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        class="settings-choice-card h-10 min-w-0 justify-start overflow-hidden whitespace-normal border px-3"
+                        :class="editDataGridFilterEditorView === 'text' ? 'dbx-choice-selected' : ''"
+                        :aria-pressed="editDataGridFilterEditorView === 'text'"
+                        @click="editDataGridFilterEditorView = 'text'"
+                      >
+                        <span class="truncate">{{ t("grid.filterTextView") }}</span>
+                      </Button>
+                    </div>
+                    <div v-if="editDataGridFilterEditorView !== 'quick'" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2">
+                      <div class="space-y-1">
+                        <Label for="data-grid-keep-filter-editor-expanded">{{ t("settings.dataGridKeepFilterEditorExpanded") }}</Label>
+                        <p class="text-xs text-muted-foreground">{{ t("settings.dataGridKeepFilterEditorExpandedDescription") }}</p>
+                      </div>
+                      <Switch id="data-grid-keep-filter-editor-expanded" v-model="editDataGridKeepFilterEditorExpanded" />
+                    </div>
+                    <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2">
+                      <div class="space-y-1">
+                        <Label for="data-grid-order-by-visible">{{ t("settings.dataGridOrderByVisible") }}</Label>
+                        <p class="text-xs text-muted-foreground">{{ t("settings.dataGridOrderByVisibleDescription") }}</p>
+                      </div>
+                      <Switch id="data-grid-order-by-visible" v-model="editDataGridOrderByVisible" />
+                    </div>
+                    <div v-if="editDataGridOrderByVisible" class="settings-item space-y-2 rounded-md border bg-background px-3 py-2">
+                      <div class="flex items-center justify-between">
+                        <div class="space-y-1">
+                          <Label for="data-grid-where-ratio">{{ t("settings.dataGridWhereRatio") }}</Label>
+                          <p class="text-xs text-muted-foreground">{{ t("settings.dataGridWhereRatioDescription") }}</p>
+                        </div>
+                        <span class="text-xs text-muted-foreground tabular-nums shrink-0 font-medium"> WHERE {{ Math.round(editDataGridWhereRatio * 100) }}% : ORDER BY {{ Math.round((1 - editDataGridWhereRatio) * 100) }}% </span>
+                      </div>
+                      <input id="data-grid-where-ratio" type="range" min="20" max="85" step="1" :value="Math.round(editDataGridWhereRatio * 100)" @input="editDataGridWhereRatio = Number(($event.target as HTMLInputElement).value) / 100" class="w-full accent-primary cursor-pointer" />
+                      <div class="relative flex items-center justify-between text-xs text-muted-foreground select-none pt-0.5">
+                        <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-b border-dashed border-muted-foreground/25 pointer-events-none" />
+                        <button type="button" class="relative z-10 bg-background pr-1.5 hover:text-primary hover:underline cursor-pointer transition-colors" :class="Math.round(editDataGridWhereRatio * 100) === 20 ? 'text-primary font-medium' : ''" @click="editDataGridWhereRatio = 0.2">
+                          20% : 80%
+                        </button>
+                        <button
+                          type="button"
+                          class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 bg-background px-1.5 hover:text-primary hover:underline cursor-pointer transition-colors whitespace-nowrap"
+                          style="left: 46.15%"
+                          :class="Math.round(editDataGridWhereRatio * 100) === 50 ? 'text-primary font-medium' : ''"
+                          @click="editDataGridWhereRatio = 0.5"
+                        >
+                          50% : 50%
+                        </button>
+                        <button type="button" class="relative z-10 bg-background pl-1.5 hover:text-primary hover:underline cursor-pointer transition-colors" :class="Math.round(editDataGridWhereRatio * 100) === 85 ? 'text-primary font-medium' : ''" @click="editDataGridWhereRatio = 0.85">
+                          85% : 15%
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="dataGridFilterViewPreviewExpanded" class="pointer-events-none select-none overflow-hidden border-t bg-background" data-data-grid-filter-view-preview>
+                    <div class="flex h-8 min-w-0 items-center border-b bg-muted/20 text-[11px]">
+                      <div class="flex h-full shrink-0 items-center border-r px-2">
+                        <span class="flex h-5 w-5 items-center justify-center rounded border" :class="editDataGridFilterEditorView === 'quick' ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border/70 text-muted-foreground'">
+                          <Filter class="h-3 w-3" />
+                        </span>
+                      </div>
+                      <div class="flex min-w-0 items-center gap-1.5 px-2" :class="editDataGridOrderByVisible ? 'border-r' : 'flex-1'" :style="editDataGridOrderByVisible ? { flex: `0 0 ${editDataGridWhereRatio * 100}%` } : undefined">
+                        <span class="shrink-0 text-muted-foreground">WHERE</span>
+                        <code class="truncate text-foreground">status = 'ACTIVE'</code>
+                      </div>
+                      <div v-if="editDataGridOrderByVisible" class="flex min-w-0 flex-1 items-center gap-1.5 px-2">
+                        <span class="shrink-0 text-muted-foreground">ORDER BY</span>
+                        <code class="truncate text-foreground">id</code>
+                      </div>
+                    </div>
+
+                    <div v-if="editDataGridFilterEditorView === 'quick'" class="h-[104px] bg-muted/5 p-2" data-data-grid-filter-preview-quick>
+                      <div class="w-[360px] max-w-full space-y-2 rounded-md border bg-background p-2 shadow-sm">
+                        <div class="flex items-center justify-between text-xs font-medium">
+                          <span>{{ t("grid.filter") }}</span>
+                          <Trash2 class="h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                        <div class="grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] gap-1.5 text-[11px]">
+                          <span class="truncate rounded border px-2 py-1">status</span>
+                          <span class="truncate rounded border px-2 py-1">=</span>
+                          <span class="truncate rounded border px-2 py-1">ACTIVE</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div v-else-if="editDataGridFilterEditorView === 'conditions'" class="flex h-[104px] flex-col bg-muted/5" data-data-grid-filter-preview-conditions>
+                      <div class="flex-1 p-2">
+                        <div class="grid grid-cols-[18px_minmax(0,1fr)_92px_minmax(0,1.2fr)_24px] items-center gap-1.5 text-[11px]">
+                          <GripVertical class="h-3.5 w-3.5 text-muted-foreground" />
+                          <span class="truncate rounded border bg-background px-2 py-1">status</span>
+                          <span class="truncate rounded border bg-background px-2 py-1">=</span>
+                          <span class="truncate rounded border bg-background px-2 py-1">ACTIVE</span>
+                          <X class="h-3.5 w-3.5 justify-self-center text-muted-foreground" />
+                        </div>
+                      </div>
+                      <div class="flex h-8 min-w-0 items-center gap-2 border-t bg-background/35 px-2 text-[11px]">
+                        <span class="shrink-0 text-muted-foreground">{{ t("grid.filterSqlPreview") }}</span>
+                        <code class="min-w-0 flex-1 truncate rounded bg-muted/35 px-1.5 py-0.5">WHERE status = 'ACTIVE'</code>
+                        <span class="shrink-0 text-muted-foreground/70">{{ t("grid.applyFilter") }}</span>
+                      </div>
+                    </div>
+
+                    <div v-else class="flex h-[104px] flex-col bg-muted/5" data-data-grid-filter-preview-text>
+                      <div class="flex-1 px-2 py-1.5 text-[11px]">
+                        <div class="grid min-h-7 grid-cols-[18px_18px_minmax(0,1fr)_72px_minmax(0,1.2fr)_36px] items-center gap-1 border-b border-border/45">
+                          <GripVertical class="h-3.5 w-3.5 text-muted-foreground" />
+                          <span class="flex h-3.5 w-3.5 items-center justify-center border border-primary bg-primary/10 text-primary"><Check class="h-3 w-3" /></span>
+                          <span class="truncate px-1">status</span>
+                          <span class="truncate px-1">=</span>
+                          <span class="truncate px-1">ACTIVE</span>
+                          <Plus class="h-3.5 w-3.5 justify-self-center text-muted-foreground" />
+                        </div>
+                      </div>
+                      <div class="flex h-8 min-w-0 items-center gap-2 border-t bg-background/45 px-2 text-[11px]">
+                        <span class="shrink-0 text-muted-foreground">{{ t("grid.filterSqlPreview") }}</span>
+                        <code class="min-w-0 flex-1 truncate">WHERE status = 'ACTIVE'</code>
+                        <span class="shrink-0 text-muted-foreground/70">{{ t("grid.applyFilter") }}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
+              </section>
 
-                <div v-if="dataGridFilterViewPreviewExpanded" class="pointer-events-none select-none overflow-hidden border-t bg-background" data-data-grid-filter-view-preview>
-                  <div class="flex h-8 min-w-0 items-center border-b bg-muted/20 text-[11px]">
-                    <div class="flex h-full shrink-0 items-center border-r px-2">
-                      <span class="flex h-5 w-5 items-center justify-center rounded border" :class="editDataGridFilterEditorView === 'quick' ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border/70 text-muted-foreground'">
-                        <Filter class="h-3 w-3" />
-                      </span>
-                    </div>
-                    <div class="flex min-w-0 items-center gap-1.5 px-2" :class="editDataGridOrderByVisible ? 'border-r' : 'flex-1'" :style="editDataGridOrderByVisible ? { flex: `0 0 ${editDataGridWhereRatio * 100}%` } : undefined">
-                      <span class="shrink-0 text-muted-foreground">WHERE</span>
-                      <code class="truncate text-foreground">status = 'ACTIVE'</code>
-                    </div>
-                    <div v-if="editDataGridOrderByVisible" class="flex min-w-0 flex-1 items-center gap-1.5 px-2">
-                      <span class="shrink-0 text-muted-foreground">ORDER BY</span>
-                      <code class="truncate text-foreground">id</code>
-                    </div>
-                  </div>
-
-                  <div v-if="editDataGridFilterEditorView === 'quick'" class="h-[104px] bg-muted/5 p-2" data-data-grid-filter-preview-quick>
-                    <div class="w-[360px] max-w-full space-y-2 rounded-md border bg-background p-2 shadow-sm">
-                      <div class="flex items-center justify-between text-xs font-medium">
-                        <span>{{ t("grid.filter") }}</span>
-                        <Trash2 class="h-3.5 w-3.5 text-muted-foreground" />
-                      </div>
-                      <div class="grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] gap-1.5 text-[11px]">
-                        <span class="truncate rounded border px-2 py-1">status</span>
-                        <span class="truncate rounded border px-2 py-1">=</span>
-                        <span class="truncate rounded border px-2 py-1">ACTIVE</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div v-else-if="editDataGridFilterEditorView === 'conditions'" class="flex h-[104px] flex-col bg-muted/5" data-data-grid-filter-preview-conditions>
-                    <div class="flex-1 p-2">
-                      <div class="grid grid-cols-[18px_minmax(0,1fr)_92px_minmax(0,1.2fr)_24px] items-center gap-1.5 text-[11px]">
-                        <GripVertical class="h-3.5 w-3.5 text-muted-foreground" />
-                        <span class="truncate rounded border bg-background px-2 py-1">status</span>
-                        <span class="truncate rounded border bg-background px-2 py-1">=</span>
-                        <span class="truncate rounded border bg-background px-2 py-1">ACTIVE</span>
-                        <X class="h-3.5 w-3.5 justify-self-center text-muted-foreground" />
-                      </div>
-                    </div>
-                    <div class="flex h-8 min-w-0 items-center gap-2 border-t bg-background/35 px-2 text-[11px]">
-                      <span class="shrink-0 text-muted-foreground">{{ t("grid.filterSqlPreview") }}</span>
-                      <code class="min-w-0 flex-1 truncate rounded bg-muted/35 px-1.5 py-0.5">WHERE status = 'ACTIVE'</code>
-                      <span class="shrink-0 text-muted-foreground/70">{{ t("grid.applyFilter") }}</span>
-                    </div>
-                  </div>
-
-                  <div v-else class="flex h-[104px] flex-col bg-muted/5" data-data-grid-filter-preview-text>
-                    <div class="flex-1 px-2 py-1.5 text-[11px]">
-                      <div class="grid min-h-7 grid-cols-[18px_18px_minmax(0,1fr)_72px_minmax(0,1.2fr)_36px] items-center gap-1 border-b border-border/45">
-                        <GripVertical class="h-3.5 w-3.5 text-muted-foreground" />
-                        <span class="flex h-3.5 w-3.5 items-center justify-center border border-primary bg-primary/10 text-primary"><Check class="h-3 w-3" /></span>
-                        <span class="truncate px-1">status</span>
-                        <span class="truncate px-1">=</span>
-                        <span class="truncate px-1">ACTIVE</span>
-                        <Plus class="h-3.5 w-3.5 justify-self-center text-muted-foreground" />
-                      </div>
-                    </div>
-                    <div class="flex h-8 min-w-0 items-center gap-2 border-t bg-background/45 px-2 text-[11px]">
-                      <span class="shrink-0 text-muted-foreground">{{ t("grid.filterSqlPreview") }}</span>
-                      <code class="min-w-0 flex-1 truncate">WHERE status = 'ACTIVE'</code>
-                      <span class="shrink-0 text-muted-foreground/70">{{ t("grid.applyFilter") }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <Separator />
-
-              <div class="space-y-3">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div class="settings-surface space-y-3">
+                <div class="settings-heading">
                   {{ t("settings.dataGridDisplay") }}
                 </div>
                 <div data-settings-search-id="data-grid-type-colors" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('data-grid-type-colors')]">
@@ -11913,8 +12030,8 @@ onUnmounted(() => {
               </div>
 
               <template v-if="!isWeb">
-                <div class="space-y-3">
-                  <div class="text-sm font-medium text-muted-foreground">DuckDB</div>
+                <div class="settings-surface space-y-3">
+                  <div class="settings-heading">DuckDB</div>
                   <div class="settings-item space-y-3 rounded-md border bg-muted/20 px-3 py-2">
                     <div class="flex items-start justify-between gap-4">
                       <div class="space-y-1">
@@ -11959,21 +12076,18 @@ onUnmounted(() => {
                     </div>
                   </div>
                 </div>
-
-                <Separator />
               </template>
 
-              <div data-settings-search-id="global-number-grouping" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" :class="settingsSearchTargetClass('global-number-grouping')">
-                <div class="min-w-0 space-y-1">
-                  <Label for="global-number-grouping">{{ t("settings.globalNumberGrouping") }}</Label>
-                  <p class="text-xs text-muted-foreground">{{ t("settings.globalNumberGroupingDescription") }}</p>
-                </div>
-                <Switch id="global-number-grouping" v-model="editGlobalNumberGrouping" />
-              </div>
-
-              <div class="space-y-3">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div class="settings-surface space-y-3">
+                <div class="settings-heading">
                   {{ t("settings.dateTimeSection") }}
+                </div>
+                <div data-settings-search-id="global-number-grouping" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" :class="settingsSearchTargetClass('global-number-grouping')">
+                  <div class="min-w-0 space-y-1">
+                    <Label for="global-number-grouping">{{ t("settings.globalNumberGrouping") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.globalNumberGroupingDescription") }}</p>
+                  </div>
+                  <Switch id="global-number-grouping" v-model="editGlobalNumberGrouping" />
                 </div>
                 <div class="settings-item grid gap-3 rounded-md border bg-muted/20 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)] sm:items-center">
                   <div>
@@ -12036,10 +12150,8 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div id="redis-key-templates" data-settings-search-id="redis-key-templates" class="space-y-3">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div id="redis-key-templates" data-settings-search-id="redis-key-templates" class="settings-surface space-y-3">
+                <div class="settings-heading">
                   {{ t("settings.redisKeyTemplatesSection") }}
                 </div>
                 <div class="space-y-2">
@@ -12076,10 +12188,8 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div class="space-y-3">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div class="settings-surface space-y-3">
+                <div class="settings-heading">
                   {{ t("settings.exportSection") }}
                 </div>
                 <div class="flex items-center justify-between gap-4">
@@ -12224,10 +12334,8 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div v-if="isWeb" data-settings-search-id="data-sql-file-upload" :class="['space-y-3', settingsSearchTargetClass('data-sql-file-upload')]">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div v-if="isWeb" data-settings-search-id="data-sql-file-upload" :class="['settings-surface space-y-3', settingsSearchTargetClass('data-sql-file-upload')]">
+                <div class="settings-heading">
                   {{ t("settings.sqlFileSection") }}
                 </div>
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2" :class="{ 'settings-item-disabled': !webSqlFileUploadMaxMbLoaded || webSqlFileUploadMaxMbLoading }">
@@ -12258,10 +12366,8 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div data-settings-search-id="data-performance" :class="['space-y-3', settingsSearchTargetClass('data-performance')]">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div data-settings-search-id="data-performance" :class="['settings-surface space-y-3', settingsSearchTargetClass('data-performance')]">
+                <div class="settings-heading">
                   {{ t("settings.performanceSection") }}
                 </div>
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
@@ -12278,10 +12384,8 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <Separator />
-
-              <div class="space-y-3">
-                <div class="text-sm font-medium text-muted-foreground">
+              <div class="settings-surface space-y-3">
+                <div class="settings-heading">
                   {{ t("settings.tableStructureSection") }}
                 </div>
                 <div data-settings-search-id="hide-common-columns" :class="['settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('hide-common-columns')]">
@@ -12403,70 +12507,72 @@ onUnmounted(() => {
               </div>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'shortcuts'" data-settings-search-id="shortcuts" :class="['flex flex-col gap-2 py-2', settingsSearchTargetClass('shortcuts')]">
-              <div class="flex items-center gap-2">
-                <div class="relative min-w-0 flex-1">
-                  <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input v-model="shortcutSearchQuery" autocomplete="off" :placeholder="t('settings.shortcutSearchPlaceholder')" class="h-9 pl-9 text-sm" />
-                </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger as-child>
-                    <Button type="button" variant="outline" size="sm" class="h-9 shrink-0">
-                      {{ t("settings.shortcutPresets") }}
-                      <ChevronDown class="h-3.5 w-3.5" />
+            <section v-else-if="activeSettingsTab === 'shortcuts'" data-settings-search-id="shortcuts" :class="['settings-page', settingsSearchTargetClass('shortcuts')]">
+              <section class="settings-card">
+                <h2 class="settings-heading"><Keyboard aria-hidden="true" /> {{ t("settings.shortcutsTab") }}</h2>
+                <div class="flex items-center gap-2">
+                  <div class="relative min-w-0 flex-1">
+                    <Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input v-model="shortcutSearchQuery" autocomplete="off" :placeholder="t('settings.shortcutSearchPlaceholder')" class="h-9 pl-9 text-sm" />
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                      <Button type="button" variant="outline" size="sm" class="h-9 shrink-0">
+                        {{ t("settings.shortcutPresets") }}
+                        <ChevronDown class="h-3.5 w-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem @select="applyShortcutPreset('dbx')">dataz · {{ t("common.default") }}</DropdownMenuItem>
+                      <DropdownMenuItem @select="applyShortcutPreset('jetbrains')">JetBrains</DropdownMenuItem>
+                      <DropdownMenuItem @select="applyShortcutPreset('eclipse')">Eclipse</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <!-- #11787：VS Code 式键盘录入。data-shortcut-recorder 只在录入态渲染：
+                       App.vue 的两个 capture 阶段全局快捷键处理器按「焦点元素是否带该属性」
+                       决定让路，非录入态焦点停在这个按钮上的行为与普通按钮一致。 -->
+                  <LightTooltip :text="shortcutRecording ? t('settings.shortcutRecordKeysRecordingHint') : t('settings.shortcutRecordKeys')" :open-on-focus="false">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      class="h-9 w-9 shrink-0"
+                      :class="shortcutRecording ? 'bg-primary/10 text-primary ring-2 ring-primary/40' : ''"
+                      :aria-pressed="shortcutRecording"
+                      :aria-label="t('settings.shortcutRecordKeys')"
+                      :data-shortcut-recorder="shortcutRecording ? 'active' : undefined"
+                      @click="toggleShortcutRecording"
+                      @keydown="onShortcutRecorderKeydown"
+                      @blur="onShortcutRecorderBlur"
+                    >
+                      <Keyboard class="h-4 w-4" />
                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem @select="applyShortcutPreset('dbx')">DBX · {{ t("common.default") }}</DropdownMenuItem>
-                    <DropdownMenuItem @select="applyShortcutPreset('jetbrains')">JetBrains</DropdownMenuItem>
-                    <DropdownMenuItem @select="applyShortcutPreset('eclipse')">Eclipse</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <!-- #11787：VS Code 式键盘录入。data-shortcut-recorder 只在录入态渲染：
-                     App.vue 的两个 capture 阶段全局快捷键处理器按「焦点元素是否带该属性」
-                     决定让路，非录入态焦点停在这个按钮上的行为与普通按钮一致。 -->
-                <LightTooltip :text="shortcutRecording ? t('settings.shortcutRecordKeysRecordingHint') : t('settings.shortcutRecordKeys')" :open-on-focus="false">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    class="h-9 w-9 shrink-0"
-                    :class="shortcutRecording ? 'bg-primary/10 text-primary ring-2 ring-primary/40' : ''"
-                    :aria-pressed="shortcutRecording"
-                    :aria-label="t('settings.shortcutRecordKeys')"
-                    :data-shortcut-recorder="shortcutRecording ? 'active' : undefined"
-                    @click="toggleShortcutRecording"
-                    @keydown="onShortcutRecorderKeydown"
-                    @blur="onShortcutRecorderBlur"
-                  >
-                    <Keyboard class="h-4 w-4" />
-                  </Button>
-                </LightTooltip>
-                <!-- 冲突摘要只需计数，明细进浮层：不再用整条横幅占掉列表高度。
-                     计数随搜索同口径（见 visibleShortcutConflict* computeds）；
-                     页脚的应用门禁保持全局，不受搜索影响。 -->
-                <LightTooltip v-if="visibleShortcutConflictIds.length > 0" :text="t('settings.shortcutConflictSummaryTooltip', { count: visibleShortcutConflictIds.length, pairs: visibleShortcutConflictPairCount })">
-                  <span class="inline-flex h-9 shrink-0 cursor-help items-center gap-1.5 rounded-md border border-destructive/25 bg-destructive/10 px-2 text-[11.5px] font-medium tabular-nums text-destructive">
-                    <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                    {{ t("settings.shortcutConflictBadge", { count: visibleShortcutConflictIds.length }) }}
-                  </span>
-                </LightTooltip>
-                <LightTooltip v-if="visibleCrossScopeShortcutConflictIds.length > 0" :text="t('settings.shortcutCrossScopeSummaryTooltip', { count: visibleCrossScopeShortcutConflictIds.length, pairs: visibleCrossScopeShortcutPairCount })">
-                  <span class="inline-flex h-9 shrink-0 cursor-help items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 text-[11.5px] font-medium tabular-nums text-warning">
-                    <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                    <!-- 黄色徽章按“组”（pairs）计数，避免与行级绑定条目数混淆。 -->
-                    {{ t("settings.shortcutCrossScopeBadge", { count: visibleCrossScopeShortcutPairCount }) }}
-                  </span>
-                </LightTooltip>
-              </div>
+                  </LightTooltip>
+                  <!-- 冲突摘要只需计数，明细进浮层：不再用整条横幅占掉列表高度。
+                       计数随搜索同口径（见 visibleShortcutConflict* computeds）；
+                       页脚的应用门禁保持全局，不受搜索影响。 -->
+                  <LightTooltip v-if="visibleShortcutConflictIds.length > 0" :text="t('settings.shortcutConflictSummaryTooltip', { count: visibleShortcutConflictIds.length, pairs: visibleShortcutConflictPairCount })">
+                    <span class="inline-flex h-9 shrink-0 cursor-help items-center gap-1.5 rounded-md border border-destructive/25 bg-destructive/10 px-2 text-[11.5px] font-medium tabular-nums text-destructive">
+                      <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                      {{ t("settings.shortcutConflictBadge", { count: visibleShortcutConflictIds.length }) }}
+                    </span>
+                  </LightTooltip>
+                  <LightTooltip v-if="visibleCrossScopeShortcutConflictIds.length > 0" :text="t('settings.shortcutCrossScopeSummaryTooltip', { count: visibleCrossScopeShortcutConflictIds.length, pairs: visibleCrossScopeShortcutPairCount })">
+                    <span class="inline-flex h-9 shrink-0 cursor-help items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 text-[11.5px] font-medium tabular-nums text-warning">
+                      <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                      <!-- 黄色徽章按“组”（pairs）计数，避免与行级绑定条目数混淆。 -->
+                      {{ t("settings.shortcutCrossScopeBadge", { count: visibleCrossScopeShortcutPairCount }) }}
+                    </span>
+                  </LightTooltip>
+                </div>
 
-              <!-- 录入态的操作提示常驻一条：此时焦点在录入按钮上，tooltip 不可用，
-                   Esc/Backspace 这两个控制键必须让用户看得见；窗口不在前台时提示要换
-                   成「按键会被别的应用先抢走」，否则静默待命看起来就是功能失灵。 -->
-              <p v-if="shortcutRecording" class="rounded-md border px-3 py-1.5 text-xs" :class="shortcutRecordingWindowActive ? 'border-primary/30 bg-primary/5 text-muted-foreground' : 'border-warning/40 bg-warning/10 text-warning'" aria-live="polite">
-                {{ shortcutRecordingWindowActive ? t("settings.shortcutRecordKeysRecordingHint") : t("settings.shortcutRecordKeysWindowInactive") }}
-              </p>
-
+                <!-- 录入态的操作提示常驻一条：此时焦点在录入按钮上，tooltip 不可用，
+                     Esc/Backspace 这两个控制键必须让用户看得见；窗口不在前台时提示要换
+                     成「按键会被别的应用先抢走」，否则静默待命看起来就是功能失灵。 -->
+                <p v-if="shortcutRecording" class="rounded-md border px-3 py-1.5 text-xs" :class="shortcutRecordingWindowActive ? 'border-primary/30 bg-primary/5 text-muted-foreground' : 'border-warning/40 bg-warning/10 text-warning'" aria-live="polite">
+                  {{ shortcutRecordingWindowActive ? t("settings.shortcutRecordKeysRecordingHint") : t("settings.shortcutRecordKeysWindowInactive") }}
+                </p>
+              </section>
               <div v-if="filteredShortcutDefinitions.length === 0" class="rounded-md border border-border/70 px-3 py-8 text-center text-sm text-muted-foreground">
                 {{ t("settings.shortcutSearchNoResults") }}
               </div>
@@ -12597,7 +12703,7 @@ onUnmounted(() => {
                 </section>
               </div>
 
-              <div class="mt-6 border-t border-border/70 pt-6" data-settings-search-id="sql-shortcuts">
+              <div class="settings-surface" data-settings-search-id="sql-shortcuts">
                 <div class="mb-4 flex items-center justify-between gap-3">
                   <div class="min-w-0">
                     <h3 class="text-sm font-medium">{{ t("settings.sqlShortcutsTitle") }}</h3>
@@ -12673,153 +12779,159 @@ onUnmounted(() => {
             </section>
 
             <!-- Snippets Tab -->
-            <section v-else-if="activeSettingsTab === 'snippets'" data-settings-search-id="snippets" :class="['flex flex-col gap-4 py-2', settingsSearchTargetClass('snippets')]">
-              <div class="flex items-center justify-between">
-                <p class="text-sm text-muted-foreground">
-                  {{ t("settings.snippetsDescription") }}
-                </p>
-                <div class="flex shrink-0 items-center gap-2">
-                  <Button v-if="selectedSnippetCount > 0" variant="outline" size="sm" @click="deleteSelectedSnippets">
-                    <Trash2 class="mr-2 h-4 w-4" />
-                    {{ t("settings.snippetsDeleteSelected", { count: selectedSnippetCount }) }}
-                  </Button>
-                  <Button variant="outline" size="sm" :disabled="snippetsImporting" @click="onImportSnippetsClick">
-                    <Loader2 v-if="snippetsImporting" class="mr-2 h-4 w-4 animate-spin" />
-                    <Upload v-else class="mr-2 h-4 w-4" />
-                    {{ t("settings.snippetsImport") }}
-                  </Button>
-                  <Button variant="outline" size="sm" :disabled="snippetsExporting || editSnippets.length === 0" @click="onExportSnippetsClick">
-                    <Loader2 v-if="snippetsExporting" class="mr-2 h-4 w-4 animate-spin" />
-                    <Download v-else class="mr-2 h-4 w-4" />
-                    {{ t("settings.snippetsExport") }}
-                  </Button>
-                  <Button variant="outline" size="sm" @click="openAddSnippetDialog">
-                    <Plus class="mr-2 h-4 w-4" />
-                    {{ t("settings.snippetsAdd") }}
-                  </Button>
-                </div>
-              </div>
-
-              <div data-settings-search-id="snippet-trigger-key" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('snippet-trigger-key')]">
-                <div class="min-w-0 space-y-1">
-                  <Label>{{ t("settings.snippetTriggerKey") }}</Label>
-                  <p class="text-xs leading-tight text-muted-foreground">
-                    {{ t("settings.snippetTriggerKeyDescription") }}
+            <section v-else-if="activeSettingsTab === 'snippets'" data-settings-search-id="snippets" :class="['settings-page', settingsSearchTargetClass('snippets')]">
+              <section class="settings-card">
+                <h2 class="settings-heading"><FileCode aria-hidden="true" /> {{ t("settings.snippetsTab") }}</h2>
+                <div class="flex flex-wrap gap-2 items-center justify-between">
+                  <p class="text-sm text-muted-foreground">
+                    {{ t("settings.snippetsDescription") }}
                   </p>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <Button v-if="selectedSnippetCount > 0" variant="outline" size="sm" @click="deleteSelectedSnippets">
+                      <Trash2 class="mr-2 h-4 w-4" />
+                      {{ t("settings.snippetsDeleteSelected", { count: selectedSnippetCount }) }}
+                    </Button>
+                    <Button variant="outline" size="sm" :disabled="snippetsImporting" @click="onImportSnippetsClick">
+                      <Loader2 v-if="snippetsImporting" class="mr-2 h-4 w-4 animate-spin" />
+                      <Upload v-else class="mr-2 h-4 w-4" />
+                      {{ t("settings.snippetsImport") }}
+                    </Button>
+                    <Button variant="outline" size="sm" :disabled="snippetsExporting || editSnippets.length === 0" @click="onExportSnippetsClick">
+                      <Loader2 v-if="snippetsExporting" class="mr-2 h-4 w-4 animate-spin" />
+                      <Download v-else class="mr-2 h-4 w-4" />
+                      {{ t("settings.snippetsExport") }}
+                    </Button>
+                    <Button variant="outline" size="sm" @click="openAddSnippetDialog">
+                      <Plus class="mr-2 h-4 w-4" />
+                      {{ t("settings.snippetsAdd") }}
+                    </Button>
+                  </div>
                 </div>
-                <Select :model-value="editSnippetTriggerKey" @update:model-value="onSnippetTriggerKeyChange">
-                  <SelectTrigger class="h-8 w-44 shrink-0">
-                    <SelectValue :placeholder="t('settings.snippetTriggerKey')" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="tab">{{ t("settings.snippetTriggerKeyTab") }}</SelectItem>
-                    <SelectItem value="space">{{ t("settings.snippetTriggerKeySpace") }}</SelectItem>
-                    <SelectItem value="both">{{ t("settings.snippetTriggerKeyBoth") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
 
-              <div class="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                <p>{{ t("settings.snippetsPlaceholderHint") }}</p>
-                <pre class="mt-2 overflow-x-auto whitespace-pre-wrap rounded bg-background/70 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-foreground">
-SELECT t.*
-FROM ${1:table} t
-WHERE t.del_flag = 0
-LIMIT 100;</pre>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <div class="relative w-full max-w-sm">
-                  <Search class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input v-model="snippetFilter" :placeholder="t('settings.snippetsFilterPlaceholder')" class="pl-8" autocomplete="off" spellcheck="false" />
+                <div data-settings-search-id="snippet-trigger-key" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('snippet-trigger-key')]">
+                  <div class="min-w-0 space-y-1">
+                    <Label>{{ t("settings.snippetTriggerKey") }}</Label>
+                    <p class="text-xs leading-tight text-muted-foreground">
+                      {{ t("settings.snippetTriggerKeyDescription") }}
+                    </p>
+                  </div>
+                  <Select :model-value="editSnippetTriggerKey" @update:model-value="onSnippetTriggerKeyChange">
+                    <SelectTrigger class="h-8 w-44 shrink-0">
+                      <SelectValue :placeholder="t('settings.snippetTriggerKey')" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="tab">{{ t("settings.snippetTriggerKeyTab") }}</SelectItem>
+                      <SelectItem value="space">{{ t("settings.snippetTriggerKeySpace") }}</SelectItem>
+                      <SelectItem value="both">{{ t("settings.snippetTriggerKeyBoth") }}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
-                <p v-if="snippetFilter.trim()" class="whitespace-nowrap text-xs text-muted-foreground">
-                  {{ t("settings.snippetsFilterCount", { shown: visibleSnippets.length, total: editSnippets.length }) }}
-                </p>
-                <Button v-if="snippetFilter" variant="ghost" size="sm" class="h-7 shrink-0 px-2" :aria-label="t('settings.snippetsFilterClear')" @click="snippetFilter = ''">
-                  <X class="h-3.5 w-3.5" />
-                </Button>
-              </div>
 
-              <div class="overflow-x-auto rounded-md border">
-                <table class="w-full min-w-[760px] text-sm">
-                  <thead>
-                    <tr class="border-b bg-muted/50">
-                      <th class="px-3 py-2 w-10">
-                        <input type="checkbox" class="h-3.5 w-3.5 accent-primary" :checked="allSnippetsSelected" :aria-label="t('settings.snippetsSelectAll')" @change="toggleAllSnippetsSelected(($event.target as HTMLInputElement).checked)" />
-                      </th>
-                      <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
-                        {{ t("settings.snippetsLabel") }}
-                      </th>
-                      <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
-                        {{ t("settings.snippetsPrefix") }}
-                      </th>
-                      <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
-                        {{ t("settings.snippetsStatus") }}
-                      </th>
-                      <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
-                        {{ t("settings.snippetsBody") }}
-                      </th>
-                      <th class="px-3 py-2 w-20"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-if="visibleSnippets.length === 0" class="hover:bg-muted/30">
-                      <td colspan="6" class="px-3 py-8 text-center text-sm text-muted-foreground">
-                        {{ t("settings.snippetsFilterNoMatch") }}
-                      </td>
-                    </tr>
-                    <tr v-for="snippet in visibleSnippets" :key="snippet.id" class="border-b last:border-b-0 hover:bg-muted/30" :class="snippet.enabled === false ? 'text-muted-foreground' : ''">
-                      <td class="px-3 py-2">
-                        <input
-                          type="checkbox"
-                          class="h-3.5 w-3.5 accent-primary"
-                          :checked="selectedSnippetIds.has(snippet.id)"
-                          :aria-label="t('settings.snippetsSelectSnippet')"
-                          @click="handleSnippetCheckboxClick($event, snippet)"
-                          @change="handleSnippetCheckboxChange(snippet, ($event.target as HTMLInputElement).checked)"
-                        />
-                      </td>
-                      <td class="px-3 py-2">{{ snippet.label }}</td>
-                      <td class="px-3 py-2">
-                        <Badge variant="outline" class="h-5 rounded-md px-1.5 text-[11px] font-mono text-muted-foreground">
-                          {{ snippet.prefix }}
-                        </Badge>
-                      </td>
-                      <td class="px-3 py-2">
-                        <div class="flex items-center gap-2">
-                          <Switch :id="`snippet-enabled-${snippet.id}`" :model-value="snippet.enabled !== false" size="sm" :aria-label="t('settings.snippetsToggle')" @update:model-value="(value: boolean) => setSnippetEnabled(snippet.id, value)" />
-                          <Label :for="`snippet-enabled-${snippet.id}`" class="text-xs font-normal text-muted-foreground">
-                            {{ snippet.enabled === false ? t("settings.snippetsDisabled") : t("settings.snippetsEnabled") }}
-                          </Label>
-                        </div>
-                      </td>
-                      <td class="px-3 py-2 font-mono text-xs text-muted-foreground max-w-[300px] truncate">
-                        {{ snippet.body }}
-                      </td>
-                      <td class="px-3 py-2">
-                        <div class="flex items-center gap-1">
-                          <Button variant="ghost" size="icon-xs" @click="openEditSnippetDialog(snippet)">
-                            <Pencil class="size-3.5" />
-                          </Button>
-                          <Button variant="ghost" size="icon-xs" @click="confirmDeleteSnippet(snippet)">
-                            <Trash2 class="size-3.5" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                <div class="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                  <p>{{ t("settings.snippetsPlaceholderHint") }}</p>
+                  <pre class="mt-2 overflow-x-auto whitespace-pre-wrap rounded bg-background/70 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-foreground">
+  SELECT t.*
+  FROM ${1:table} t
+  WHERE t.del_flag = 0
+  LIMIT 100;</pre>
+                </div>
+              </section>
+
+              <section class="settings-card">
+                <h2 class="settings-heading"><Code aria-hidden="true" /> {{ t("settings.snippetLibrary") }}</h2>
+                <div class="flex items-center gap-2">
+                  <div class="relative w-full max-w-sm">
+                    <Search class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input v-model="snippetFilter" :placeholder="t('settings.snippetsFilterPlaceholder')" class="pl-8" autocomplete="off" spellcheck="false" />
+                  </div>
+                  <p v-if="snippetFilter.trim()" class="whitespace-nowrap text-xs text-muted-foreground">
+                    {{ t("settings.snippetsFilterCount", { shown: visibleSnippets.length, total: editSnippets.length }) }}
+                  </p>
+                  <Button v-if="snippetFilter" variant="ghost" size="sm" class="h-7 shrink-0 px-2" :aria-label="t('settings.snippetsFilterClear')" @click="snippetFilter = ''">
+                    <X class="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                <div class="overflow-x-auto rounded-md border">
+                  <table class="w-full min-w-[760px] text-sm">
+                    <thead>
+                      <tr class="border-b bg-muted/50">
+                        <th class="px-3 py-2 w-10">
+                          <input type="checkbox" class="h-3.5 w-3.5 accent-primary" :checked="allSnippetsSelected" :aria-label="t('settings.snippetsSelectAll')" @change="toggleAllSnippetsSelected(($event.target as HTMLInputElement).checked)" />
+                        </th>
+                        <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
+                          {{ t("settings.snippetsLabel") }}
+                        </th>
+                        <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
+                          {{ t("settings.snippetsPrefix") }}
+                        </th>
+                        <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
+                          {{ t("settings.snippetsStatus") }}
+                        </th>
+                        <th class="px-3 py-2 text-left font-medium whitespace-nowrap">
+                          {{ t("settings.snippetsBody") }}
+                        </th>
+                        <th class="px-3 py-2 w-20"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-if="visibleSnippets.length === 0" class="hover:bg-muted/30">
+                        <td colspan="6" class="px-3 py-8 text-center text-sm text-muted-foreground">
+                          {{ t("settings.snippetsFilterNoMatch") }}
+                        </td>
+                      </tr>
+                      <tr v-for="snippet in visibleSnippets" :key="snippet.id" class="border-b last:border-b-0 hover:bg-muted/30" :class="snippet.enabled === false ? 'text-muted-foreground' : ''">
+                        <td class="px-3 py-2">
+                          <input
+                            type="checkbox"
+                            class="h-3.5 w-3.5 accent-primary"
+                            :checked="selectedSnippetIds.has(snippet.id)"
+                            :aria-label="t('settings.snippetsSelectSnippet')"
+                            @click="handleSnippetCheckboxClick($event, snippet)"
+                            @change="handleSnippetCheckboxChange(snippet, ($event.target as HTMLInputElement).checked)"
+                          />
+                        </td>
+                        <td class="px-3 py-2">{{ snippet.label }}</td>
+                        <td class="px-3 py-2">
+                          <Badge variant="outline" class="h-5 rounded-md px-1.5 text-[11px] font-mono text-muted-foreground">
+                            {{ snippet.prefix }}
+                          </Badge>
+                        </td>
+                        <td class="px-3 py-2">
+                          <div class="flex items-center gap-2">
+                            <Switch :id="`snippet-enabled-${snippet.id}`" :model-value="snippet.enabled !== false" size="sm" :aria-label="t('settings.snippetsToggle')" @update:model-value="(value: boolean) => setSnippetEnabled(snippet.id, value)" />
+                            <Label :for="`snippet-enabled-${snippet.id}`" class="text-xs font-normal text-muted-foreground">
+                              {{ snippet.enabled === false ? t("settings.snippetsDisabled") : t("settings.snippetsEnabled") }}
+                            </Label>
+                          </div>
+                        </td>
+                        <td class="px-3 py-2 font-mono text-xs text-muted-foreground max-w-[300px] truncate">
+                          {{ snippet.body }}
+                        </td>
+                        <td class="px-3 py-2">
+                          <div class="flex items-center gap-1">
+                            <Button variant="ghost" size="icon-xs" @click="openEditSnippetDialog(snippet)">
+                              <Pencil class="size-3.5" />
+                            </Button>
+                            <Button variant="ghost" size="icon-xs" @click="confirmDeleteSnippet(snippet)">
+                              <Trash2 class="size-3.5" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
               <input ref="snippetsFileInputRef" type="file" accept=".json,.code-snippets,application/json" class="hidden" @change="handleSnippetsFileInputChange" />
             </section>
 
-            <section v-else-if="activeSettingsTab === 'backups'" data-settings-search-id="backups" :class="['py-2', settingsSearchTargetClass('backups')]">
+            <section v-else-if="activeSettingsTab === 'backups'" data-settings-search-id="backups" :class="['settings-page', settingsSearchTargetClass('backups')]">
               <ScheduledDatabaseBackupSettings />
             </section>
 
-            <section v-else-if="activeSettingsTab === 'sync'" data-settings-search-id="sync" :class="['py-2', settingsSearchTargetClass('sync')]">
-              <Tabs v-model="syncMethodTab" class="w-full">
+            <section v-else-if="activeSettingsTab === 'sync'" data-settings-search-id="sync" :class="['settings-page', settingsSearchTargetClass('sync')]">
+              <Tabs v-model="syncMethodTab" class="settings-surface w-full">
                 <TabsList :class="['grid w-full', isWeb ? 'grid-cols-2' : 'grid-cols-4']">
                   <TabsTrigger value="webdav">WebDAV</TabsTrigger>
                   <TabsTrigger value="s3">S3</TabsTrigger>
@@ -13069,7 +13181,7 @@ LIMIT 100;</pre>
                         <Cloud class="h-4 w-4 text-muted-foreground" />
                         {{ t("settings.syncSnippetTitle") }}
                       </div>
-                      <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="openExternalUrl(`https://dbxio.com/${currentLocale() === 'zh-CN' ? 'cn' : 'en'}/docs/cloud-sync`)">
+                      <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/cloud-sync${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
                         <ExternalLink class="mr-1 h-3 w-3" />
                         {{ t("settings.syncSnippetGuide") }}
                       </Button>
@@ -13255,7 +13367,7 @@ LIMIT 100;</pre>
                 </TabsContent>
               </Tabs>
 
-              <div v-if="syncMethodTab !== 'local'" class="settings-item mt-5 space-y-3 rounded-md border bg-muted/20 px-3 py-3">
+              <div v-if="syncMethodTab !== 'local'" class="settings-surface space-y-3 rounded-md border bg-muted/20 px-3 py-3">
                 <div class="flex items-center justify-between gap-4">
                   <div class="space-y-1">
                     <Label for="sync-secrets">{{ t("settings.syncSecrets") }}</Label>
@@ -13304,9 +13416,9 @@ LIMIT 100;</pre>
             </section>
 
             <!-- AI Settings Tab -->
-            <section v-else-if="activeSettingsTab === 'ai'" data-settings-search-id="ai" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('ai')]">
+            <section v-else-if="activeSettingsTab === 'ai'" data-settings-search-id="ai" :class="['settings-page', settingsSearchTargetClass('ai')]">
               <!-- Config List View -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-4">
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="text-sm font-medium">{{ t("ai.configList") }}</h3>
                   <div class="flex flex-wrap items-center justify-end gap-2">
@@ -13358,8 +13470,7 @@ LIMIT 100;</pre>
                 </div>
               </div>
 
-              <div v-if="aiConfigListMode === 'list'" data-settings-search-id="ai-typography" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" data-settings-search-id="ai-typography" class="settings-surface space-y-3">
                 <div class="settings-item space-y-3 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="flex items-start justify-between gap-3">
                     <div class="space-y-1">
@@ -13447,8 +13558,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Agent Turn Limit (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div>
                   <h3 class="text-sm font-medium">
                     {{ t("ai.maxAgentTurns") }}
@@ -13479,8 +13589,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Default AI Mode (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div>
                   <h3 class="text-sm font-medium">
                     {{ t("ai.defaultAiMode") }}
@@ -13503,8 +13612,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Default auto intent routing (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="space-y-1">
                     <Label for="ai-default-auto-routing">
@@ -13519,8 +13627,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Restore last AI conversation (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="space-y-1">
                     <Label for="ai-restore-last-conversation">
@@ -13535,8 +13642,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Send query results to AI (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="space-y-1">
                     <Label for="ai-include-query-result">
@@ -13551,8 +13657,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- AI SQL Apply Target (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="min-w-0 space-y-1">
                     <Label for="ai-sql-apply-target">
@@ -13585,8 +13690,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Custom skill directory (list mode, global, desktop-only) -->
-              <div v-if="aiConfigListMode === 'list' && !isWeb" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list' && !isWeb" class="settings-surface space-y-3">
                 <div class="settings-item space-y-2 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="flex items-center justify-between gap-4">
                     <div class="space-y-1">
@@ -13614,8 +13718,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Max Retries (list mode, global) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div>
                   <h3 class="text-sm font-medium">
                     {{ t("ai.maxRetriesGlobal") }}
@@ -13640,8 +13743,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Global Custom Instructions (list mode) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div>
                   <h3 class="text-sm font-medium">
                     {{ t("ai.globalInstructions") }}
@@ -13667,8 +13769,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Prompt Templates Management (list mode) -->
-              <div v-if="aiConfigListMode === 'list'" class="space-y-3">
-                <Separator />
+              <div v-if="aiConfigListMode === 'list'" class="settings-surface space-y-3">
                 <div class="flex items-center justify-between">
                   <div>
                     <h3 class="text-sm font-medium">
@@ -13789,7 +13890,7 @@ LIMIT 100;</pre>
               </div>
 
               <!-- Config Edit View -->
-              <div v-else class="space-y-4">
+              <div v-else class="settings-surface space-y-4">
                 <div class="flex items-center justify-between">
                   <Button type="button" variant="ghost" size="sm" class="settings-ai-back-button" @click="aiEnterListMode()">
                     <ArrowLeft class="mr-1 h-3.5 w-3.5" />
@@ -14167,8 +14268,8 @@ LIMIT 100;</pre>
               </div>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'mcp'" data-settings-search-id="mcp" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('mcp')]">
-              <div class="rounded-lg border border-border/70 bg-card/70 p-4 shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]">
+            <section v-else-if="activeSettingsTab === 'mcp'" data-settings-search-id="mcp" :class="['settings-page', settingsSearchTargetClass('mcp')]">
+              <div class="settings-surface">
                 <div class="flex items-start justify-between gap-4">
                   <div class="min-w-0 space-y-2">
                     <div class="flex items-center gap-2">
@@ -14193,7 +14294,7 @@ LIMIT 100;</pre>
                 </div>
               </div>
 
-              <Tabs v-model="mcpManagementTab" class="space-y-4">
+              <Tabs v-model="mcpManagementTab" class="settings-surface space-y-4">
                 <TabsList class="grid h-9 w-full grid-cols-3">
                   <TabsTrigger value="access">{{ t("settings.mcpManagementAccess") }}</TabsTrigger>
                   <TabsTrigger value="capabilities">{{ t("settings.mcpManagementCapabilities") }}</TabsTrigger>
@@ -14922,8 +15023,8 @@ LIMIT 100;</pre>
               </Tabs>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'updates'" data-settings-search-id="updates" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('updates')]">
-              <div class="space-y-3 rounded-lg border bg-muted/20 p-4">
+            <section v-else-if="activeSettingsTab === 'updates'" data-settings-search-id="updates" :class="['settings-page', settingsSearchTargetClass('updates')]">
+              <div class="settings-surface space-y-3">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div class="min-w-0 space-y-1">
                     <Label>{{ t("settings.updateStatusTitle") }}</Label>
@@ -15011,7 +15112,7 @@ LIMIT 100;</pre>
                 <p class="border-t pt-3 text-xs text-muted-foreground">{{ t("settings.updateRestartHint") }}</p>
               </div>
 
-              <div class="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="settings-surface flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0 space-y-1">
                   <Label>{{ t("settings.updateChannel") }}</Label>
                   <p class="text-sm text-muted-foreground">{{ t("settings.updateChannelDescription") }}</p>
@@ -15025,7 +15126,7 @@ LIMIT 100;</pre>
                 </Select>
               </div>
 
-              <div class="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="settings-surface flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0 space-y-1">
                   <Label>{{ t("settings.updateDownloadSource") }}</Label>
                   <p class="text-sm text-muted-foreground">{{ t("settings.updateDownloadSourceDescription") }}</p>
@@ -15038,11 +15139,11 @@ LIMIT 100;</pre>
                   </SelectContent>
                 </Select>
               </div>
-              <ChangelogPanel :checking-updates="props.checkingUpdates" @check-updates="emit('check-updates')" />
+              <ChangelogPanel class="settings-surface" :checking-updates="props.checkingUpdates" @check-updates="emit('check-updates')" />
             </section>
 
-            <section v-else-if="activeSettingsTab === 'security' && isWeb" data-settings-search-id="security" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('security')]">
-              <div class="space-y-3">
+            <section v-else-if="activeSettingsTab === 'security' && isWeb" data-settings-search-id="security" :class="['settings-page', settingsSearchTargetClass('security')]">
+              <div class="settings-surface space-y-3">
                 <Label class="text-base">{{ t("auth.changePassword") }}</Label>
                 <p class="text-sm text-muted-foreground">
                   {{ t("auth.changePasswordDescription") }}
@@ -15055,11 +15156,11 @@ LIMIT 100;</pre>
                 </p>
               </div>
 
-              <div class="border-t border-border/60 pt-5 space-y-3">
+              <div class="settings-surface space-y-3">
                 <WebLoginCaptchaSetting />
               </div>
 
-              <div class="border-t border-border/60 pt-5 space-y-3">
+              <div class="settings-surface space-y-3">
                 <Label class="text-base">{{ t("auth.logout") }}</Label>
                 <p class="text-sm text-muted-foreground">
                   {{ t("auth.logoutDescription") }}
@@ -15073,12 +15174,15 @@ LIMIT 100;</pre>
               </div>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'tunnels'" data-settings-search-id="tunnels" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('tunnels')]">
-              <TunnelProfileManager />
+            <section v-else-if="activeSettingsTab === 'tunnels'" data-settings-search-id="tunnels" :class="['settings-page', settingsSearchTargetClass('tunnels')]">
+              <section class="settings-card">
+                <h2 class="settings-heading"><Cable aria-hidden="true" /> {{ t("settings.tunnelsTab") }}</h2>
+                <TunnelProfileManager />
+              </section>
             </section>
 
-            <section v-else-if="activeSettingsTab === 'about'" data-settings-search-id="about" :class="['flex flex-col gap-5 py-2', settingsSearchTargetClass('about')]">
-              <div class="rounded-lg border p-4">
+            <section v-else-if="activeSettingsTab === 'about'" data-settings-search-id="about" :class="['settings-page', settingsSearchTargetClass('about')]">
+              <div class="settings-surface">
                 <div class="settings-about-section-header flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div class="min-w-0 space-y-1">
                     <Label>{{ t("settings.supportInfoTitle") }}</Label>
@@ -15135,7 +15239,7 @@ LIMIT 100;</pre>
                 :get-draft-conflict-categories="getDraftConflictCategories"
               />
 
-              <div v-if="!isWeb" class="settings-item flex flex-col gap-3 rounded-md border bg-muted/20 px-3 py-2">
+              <div v-if="!isWeb" class="settings-surface flex flex-col gap-3">
                 <div class="flex items-center justify-between gap-4">
                   <div class="space-y-1">
                     <Label for="debug-logging-enabled">{{ t("settings.debugLoggingEnabled") }}</Label>
@@ -15158,78 +15262,19 @@ LIMIT 100;</pre>
                 </div>
               </div>
 
-              <div class="grid gap-3 sm:grid-cols-3">
-                <button type="button" class="rounded-lg border p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" @click="openExternalUrl('https://qm.qq.com/cgi-bin/qm/qr?k=&group_code=244975070')">
-                  <div class="flex items-center gap-2 text-sm font-medium">
-                    <img
-                      src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iODYiIHdpZHRoPSI4NiIgdmlld0JveD0iMCAwIDEyMCAxNDUiPjxwYXRoIGZpbGw9IiNmYWFiMDciIGQ9Ik02MC41MDMgMTQyLjIzN2MtMTIuNTMzIDAtMjQuMDM4LTQuMTk1LTMxLjQ0NS0xMC40Ni0zLjc2MiAxLjEyNC04LjU3NCAyLjkzMi0xMS42MSA1LjE3NS0yLjYgMS45MTgtMi4yNzUgMy44NzQtMS44MDcgNC42NjMgMi4wNTYgMy40NyAzNS4yNzMgMi4yMTYgNDQuODYyIDEuMTM2em0wIDBjMTIuNTM1IDAgMjQuMDM5LTQuMTk1IDMxLjQ0Ny0xMC40NiAzLjc2IDEuMTI0IDguNTczIDIuOTMyIDExLjYxIDUuMTc1IDIuNTk4IDEuOTE4IDIuMjc0IDMuODc0IDEuODA1IDQuNjYzLTIuMDU2IDMuNDctMzUuMjcyIDIuMjE2LTQ0Ljg2MiAxLjEzNnptMCAwIi8+PHBhdGggZD0iTTYwLjU3NiA2Ny4xMTljMjAuNjk4LS4xNCAzNy4yODYtNC4xNDcgNDIuOTA3LTUuNjgzIDEuMzQtLjM2NyAyLjA1Ni0xLjAyNCAyLjA1Ni0xLjAyNC4wMDUtLjE4OS4wODUtMy4zNy4wODUtNS4wMUMxMDUuNjI0IDI3Ljc2OCA5Mi41OC4wMDEgNjAuNSAwIDI4LjQyLjAwMSAxNS4zNzUgMjcuNzY5IDE1LjM3NSA1NS40MDFjMCAxLjY0Mi4wOCA0LjgyMi4wODYgNS4wMSAwIDAgLjU4My42MTUgMS42NS45MTMgNS4xOSAxLjQ0NCAyMi4wOSA1LjY1IDQzLjMxMiA1Ljc5NXptNTYuMjQ1IDIzLjAyYy0xLjI4My00LjEyOS0zLjAzNC04Ljk0NC00LjgwOC0xMy41NjggMCAwLTEuMDItLjEyNi0xLjUzNy4wMjMtMTUuOTEzIDQuNjIzLTM1LjIwMiA3LjU3LTQ5LjkgNy4zOTJoLS4xNTNjLTE0LjYxNi4xNzUtMzMuNzc0LTIuNzM3LTQ5LjYzNC03LjMxNS0uNjA2LS4xNzUtMS44MDItLjEtMS44MDItLjEtMS43NzQgNC42MjQtMy41MjUgOS40NC00LjgwOCAxMy41NjgtNi4xMTkgMTkuNjktNC4xMzYgMjcuODM4LTIuNjI3IDI4LjAyIDMuMjM5LjM5MiAxMi42MDYtMTQuODIxIDEyLjYwNi0xNC44MjEgMCAxNS40NTkgMTMuOTU3IDM5LjE5NSA0NS45MTggMzkuNDEzaC44NDhjMzEuOTYtLjIxOCA0NS45MTctMjMuOTU0IDQ1LjkxNy0zOS40MTMgMCAwIDkuMzY4IDE1LjIxMyAxMi42MDcgMTQuODIyIDEuNTA4LS4xODMgMy40OTEtOC4zMzItMi42MjctMjguMDIxIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTQ5LjA4NSA0MC44MjRjLTQuMzUyLjE5Ny04LjA3LTQuNzYtOC4zMDQtMTEuMDYzLS4yMzYtNi4zMDUgMy4wOTgtMTEuNTc2IDcuNDUtMTEuNzczIDQuMzQ3LS4xOTUgOC4wNjQgNC43NiA4LjMgMTEuMDY1LjIzOCA2LjMwNi0zLjA5NyAxMS41NzctNy40NDYgMTEuNzcxbTMxLjEzMy0xMS4wNjNjLS4yMzMgNi4zMDItMy45NTEgMTEuMjYtOC4zMDMgMTEuMDYzLTQuMzUtLjE5NS03LjY4NC01LjQ2NS03LjQ0Ni0xMS43Ny4yMzYtNi4zMDUgMy45NTItMTEuMjYgOC4zLTExLjA2NiA0LjM1Mi4xOTcgNy42ODYgNS40NjggNy40NDkgMTEuNzczIi8+PHBhdGggZmlsbD0iI2ZhYWIwNyIgZD0iTTg3Ljk1MiA0OS43MjVDODYuNzkgNDcuMTUgNzUuMDc3IDQ0LjI4IDYwLjU3OCA0NC4yOGgtLjE1NmMtMTQuNSAwLTI2LjIxMiAyLjg3LTI3LjM3NSA1LjQ0NmEuODYzLjg2MyAwIDAwLS4wODUuMzY3Ljg4Ljg4IDAgMDAuMTYuNDk2Yy45OCAxLjQyNyAxMy45ODUgOC40ODcgMjcuMyA4LjQ4N2guMTU2YzEzLjMxNCAwIDI2LjMxOS03LjA1OCAyNy4yOTktOC40ODdhLjg3My44NzMgMCAwMC4xNi0uNDk4Ljg1Ni44NTYgMCAwMC0uMDg1LS4zNjUiLz48cGF0aCBkPSJNNTQuNDM0IDI5Ljg1NGMuMTk5IDIuNDktMS4xNjcgNC43MDItMy4wNDYgNC45NDMtMS44ODMuMjQyLTMuNTY4LTEuNTgtMy43NjgtNC4wNy0uMTk3LTIuNDkyIDEuMTY3LTQuNzA0IDMuMDQzLTQuOTQ0IDEuODg2LS4yNDQgMy41NzQgMS41OCAzLjc3MSA0LjA3bTExLjk1Ni44MzNjLjM4NS0uNjg5IDMuMDA0LTQuMzEyIDguNDI3LTIuOTkzIDEuNDI1LjM0NyAyLjA4NC44NTcgMi4yMjMgMS4wNTcuMjA1LjI5Ni4yNjIuNzE4LjA1MyAxLjI4Ni0uNDEyIDEuMTI2LTEuMjYzIDEuMDk1LTEuNzM0Ljg3NS0uMzA1LS4xNDItNC4wODItMi42Ni03LjU2MiAxLjA5Ny0uMjQuMjU3LS42NjguMzQ2LTEuMDczLjA0LS40MDctLjMwOC0uNTc0LS45My0uMzM0LTEuMzYyIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTYwLjU3NiA4My4wOGgtLjE1M2MtOS45OTYuMTItMjIuMTE2LTEuMjA0LTMzLjg1NC0zLjUxOC0xLjAwNCA1LjgxOC0xLjYxIDEzLjEzMi0xLjA5IDIxLjg1MyAxLjMxNiAyMi4wNDMgMTQuNDA3IDM1LjkgMzQuNjE0IDM2LjFoLjgyYzIwLjIwOC0uMiAzMy4yOTgtMTQuMDU3IDM0LjYxNi0zNi4xLjUyLTguNzIzLS4wODctMTYuMDM1LTEuMDkyLTIxLjg1NC0xMS43MzkgMi4zMTUtMjMuODYyIDMuNjQtMzMuODYgMy41MTgiLz48cGF0aCBmaWxsPSIjZWIxOTIzIiBkPSJNMzIuMTAyIDgxLjIzNXYyMS42OTNzOS45MzcgMi4wMDQgMTkuODkzLjYxNlY4My41MzVjLTYuMzA3LS4zNTctMTMuMTA5LTEuMTUyLTE5Ljg5My0yLjMiLz48cGF0aCBmaWxsPSIjZWIxOTIzIiBkPSJNMTA1LjUzOSA2MC40MTJzLTE5LjMzIDYuMTAyLTQ0Ljk2MyA2LjI3NWgtLjE1M2MtMjUuNTkxLS4xNzItNDQuODk2LTYuMjU1LTQ0Ljk2Mi02LjI3NUw4Ljk4NyA3Ni41N2MxNi4xOTMgNC44ODIgMzYuMjYxIDguMDI4IDUxLjQzNiA3Ljg0NWguMTUzYzE1LjE3NS4xODMgMzUuMjQyLTIuOTYzIDUxLjQzNy03Ljg0NXptMCAwIi8+PC9zdmc+"
-                      alt="QQ"
-                      class="h-7 w-7 rounded-md bg-white p-1"
-                    />
-                    {{ t("settings.qqGroup") }}
-                    <ExternalLink class="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <div class="mt-1 font-mono text-base">244975070</div>
-                </button>
-                <button type="button" class="rounded-lg border p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" @click="openExternalUrl('https://discord.gg/W7NyVDRt6a')">
-                  <div class="flex items-center gap-2 text-sm font-medium">
-                    <img src="https://cdn.simpleicons.org/discord/5865F2" alt="Discord" class="h-7 w-7 rounded-md bg-white p-1" />
-                    Discord
-                    <ExternalLink class="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <div class="mt-1 text-sm text-primary">discord.gg/W7NyVDRt6a</div>
-                </button>
-                <button type="button" class="rounded-lg border p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" @click="openExternalUrl('https://docs.qq.com/doc/DVVhMY0h1ekJqc0tz')">
-                  <div class="flex items-center gap-2 text-sm font-medium">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-md bg-[#07C160] text-white">
-                      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path
-                          d="M9.5 4C5.36 4 2 6.69 2 10c0 1.89 1.08 3.56 2.78 4.66l-.7 2.1 2.46-1.23c.87.27 1.8.42 2.78.42.24 0 .48-.01.71-.03A5.93 5.93 0 0 1 10 14c0-3.31 3.13-6 7-6 .34 0 .67.03 1 .07C17.27 5.56 13.72 4 9.5 4Zm-3 4.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm5 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2ZM22 14c0-2.76-2.69-5-6-5s-6 2.24-6 5 2.69 5 6 5c.73 0 1.43-.11 2.09-.3l1.72.86-.49-1.46C20.94 17.07 22 15.64 22 14Zm-7.5-.5a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Zm4 0a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z"
-                        />
-                      </svg>
-                    </span>
-                    {{ t("settings.wechatGroup") }}
-                    <ExternalLink class="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <div class="mt-1 text-sm text-primary">
-                    {{ t("settings.wechatGroupInvite") }}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  class="rounded-lg border p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  @click="openExternalUrl('https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=30cvb14f-a9b1-4b12-adb6-2ff6d476a227')"
-                >
-                  <div class="flex items-center gap-2 text-sm font-medium">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-md bg-[#3370FF] text-white">
-                      <svg class="h-4 w-4" viewBox="164 204 762 617" fill="currentColor" aria-hidden="true">
-                        <path
-                          d="M559.915 530.453c-46.507-111.786-194.56-248.469-262.806-302.826h333.782c47.146 16.298 87.616 134.677 101.973 191.808-35.499 31.21-119.787 97.109-172.95 111.018zM632.021 452.992c-45.184 60.48-133.546 121.963-172.053 145.13l-2.88 24.278 235.947 63.637c32.213-25.962 103.061-87.296 128.96-124.928 4.394-6.378 68.992-135.914 79.402-151.552-18.24-11.306-42.56-18.261-104.277-21.738-82.56-4.331-116.437 20.864-165.099 65.173zM187.883 712.917V393.515C397.568 599.808 558.315 642.688 641.045 653.76c124.459 5.419 154.667-73.045 181.142-93.099-97.024 153.174-224.64 235.734-384.747 235.734-128.107 0-219.755-55.659-249.557-83.478z"
-                        />
-                      </svg>
-                    </span>
-                    {{ t("settings.feishuGroup") }}
-                    <ExternalLink class="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <div class="mt-1 text-sm text-primary">applink.feishu.cn</div>
-                </button>
-                <button type="button" class="rounded-lg border p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" @click="openExternalUrl('https://github.com/t8y2/dbx')">
-                  <div class="flex items-center gap-2 text-sm font-medium">
-                    <img src="https://cdn.simpleicons.org/github/181717" alt="GitHub" class="h-7 w-7 rounded-md bg-white p-1" />
+              <section class="settings-card">
+                <h2 class="settings-heading"><ExternalLink aria-hidden="true" /> {{ t("settings.aboutResources") }}</h2>
+                <div class="flex flex-wrap gap-3">
+                  <Button variant="outline" @click="openExternalUrl('https://github.com/Mfuon2/dataz')">
+                    <ExternalLink class="mr-1 h-3.5 w-3.5" />
                     {{ t("settings.openSource") }}
-                    <ExternalLink class="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <div class="mt-1 text-sm text-primary">github.com/t8y2/dbx</div>
-                </button>
-                <button type="button" class="rounded-lg border p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" @click="openExternalUrl('https://dbxio.com')">
-                  <div class="flex items-center gap-2 text-sm font-medium">
-                    <AppLogo class="h-7 w-7" />
+                  </Button>
+                  <Button variant="outline" @click="openExternalUrl('https://github.com/Mfuon2/dataz/blob/main/README.md')">
+                    <ExternalLink class="mr-1 h-3.5 w-3.5" />
                     {{ t("settings.officialDocs") }}
-                    <ExternalLink class="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <div class="mt-1 text-sm text-primary">dbxio.com</div>
-                </button>
-              </div>
+                  </Button>
+                </div>
+              </section>
             </section>
           </div>
         </div>
@@ -15308,7 +15353,7 @@ LIMIT 100;</pre>
       </DialogFooter>
 
       <DialogFooter
-        v-else-if="activeSettingsTab === 'sync' || activeSettingsTab === 'backups'"
+        v-else-if="activeSettingsTab === 'sync' || activeSettingsTab === 'backups' || activeSettingsTab === 'tunnels'"
         class="shrink-0 mx-0 mb-0 flex-row flex-wrap items-center justify-end gap-2 rounded-none border-t border-border/60 bg-transparent px-0 pb-0 pt-3 sm:flex-row sm:gap-2 [&>button]:w-auto [&>button]:shrink-0"
       >
         <Button variant="outline" @click="closeSettings">
@@ -15326,7 +15371,7 @@ LIMIT 100;</pre>
           <RefreshCw v-else class="mr-1 h-3 w-3" />
           {{ t("settings.mcpRefresh") }}
         </Button>
-        <Button variant="outline" @click="openExternalUrl('https://dbxio.com/cn/docs/mcp')">
+        <Button variant="outline" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/mcp${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
           <ExternalLink class="mr-1 h-3 w-3" />
           {{ t("settings.mcpGuide") }}
         </Button>
@@ -15697,74 +15742,322 @@ LIMIT 100;</pre>
   display: none;
 }
 
+.settings-category-nav {
+  display: flex;
+  flex: none;
+  min-height: 0;
+  gap: 2px;
+  overflow: auto;
+  padding: 0.375rem;
+  background: color-mix(in srgb, var(--muted) 50%, var(--background));
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--dbx-radius-xl);
+}
+
+.settings-category-button {
+  position: relative;
+  min-height: 2rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--dbx-radius-md);
+}
+
+.settings-category-button > svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  stroke-width: 1.7;
+  color: var(--muted-foreground);
+}
+
+.settings-category-button--active {
+  color: var(--foreground);
+  font-weight: 550;
+  background: color-mix(in srgb, var(--settings-accent) 15%, var(--background));
+  box-shadow: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--settings-accent) 30%, transparent);
+}
+
+.settings-category-button--active > svg {
+  color: var(--settings-accent);
+}
+
+.settings-category-button:focus-visible {
+  outline: 2px solid var(--settings-accent);
+  outline-offset: -2px;
+}
+
+.settings-layout :is(h2, h3) {
+  font-weight: 600;
+}
+
 @media (min-width: 1024px) {
   .settings-layout {
     flex-direction: row !important;
   }
 
   .settings-category-nav {
-    width: 10rem !important;
-    flex-direction: column !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    border-bottom-width: 0 !important;
-    border-right: 1px solid var(--border) !important;
-    padding-bottom: 0 !important;
-    padding-right: 0.75rem !important;
+    width: clamp(12rem, 16vw, 14rem);
+    flex-direction: column;
+    overflow-x: hidden;
   }
 
   .settings-category-button {
-    width: 100% !important;
-    text-align: left !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-category-button[data-group-start] {
+    margin-top: 0.875rem;
+  }
+
+  .settings-category-button[data-group-start]::before {
+    content: "";
+    position: absolute;
+    inset: -0.5rem 0.625rem auto;
+    height: var(--hairline);
+    background: var(--border);
   }
 }
 
-.settings-appearance-top-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 0.75rem;
-  row-gap: 1rem;
+.settings-layout {
+  --settings-accent: #326aca;
 }
 
-.settings-appearance-section {
+.dark .settings-layout {
+  --settings-accent: #80b3ff;
+}
+
+.settings-page {
   container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-bottom: 1.25rem;
 }
 
-.settings-appearance-field > * + * {
+/* Let the content pane scroll, including pages with nested tables and tab panels. */
+.settings-page > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.settings-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.settings-page :is(.settings-card, .settings-surface) {
+  min-width: 0;
+  padding: 1rem 1.125rem;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--dbx-radius-xl);
+  background-color: color-mix(in srgb, var(--muted) 18%, var(--background));
+}
+
+.settings-heading {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.settings-heading > svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--settings-accent);
+  stroke-width: 1.75;
+}
+
+/* Rows inside one section share the outer frame. */
+.settings-page :is(.settings-card, .settings-surface) > .settings-item {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.settings-page :is(.settings-card, .settings-surface) > .settings-item + .settings-item {
+  padding-top: 0.75rem;
+  border-top: var(--hairline) solid var(--border);
+}
+
+.settings-page .settings-item > :first-child {
+  min-width: 0;
+}
+
+.settings-page .settings-item p.text-muted-foreground {
+  line-height: 1.45;
+}
+
+.settings-page .dbx-choice-selected {
+  background-color: color-mix(in srgb, var(--settings-accent) 9%, var(--background)) !important;
+  border-color: color-mix(in srgb, var(--settings-accent) 60%, var(--border)) !important;
+  color: var(--foreground) !important;
+}
+
+.settings-page .settings-card button.h-auto.justify-start {
+  min-width: 0;
+  white-space: normal;
+  border-radius: var(--dbx-radius-lg);
+}
+
+@container (max-width: 48rem) {
+  .settings-card > :is([data-editor-execution-settings], [data-editor-sql-completion-settings], [data-editor-other-settings], .settings-document-options) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-card > .grid > .settings-item {
+    grid-column: auto;
+  }
+}
+
+@container (max-width: 35rem) {
+  .settings-card .grid.grid-cols-2,
+  .settings-card [data-editor-preview-controls] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-page .settings-item.flex:has(> [data-slot="select-trigger"]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .settings-page .settings-item > [data-slot="select-trigger"] {
+    width: 100%;
+  }
+}
+
+.settings-appearance-top-grid,
+.settings-appearance-theme-grid,
+.settings-appearance-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.settings-appearance-top-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.settings-appearance-theme-grid > .settings-appearance-group {
+  align-self: start;
+}
+
+.settings-appearance-top-grid > *,
+.settings-appearance-theme-grid > * {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.settings-card > .settings-appearance-group > * + * {
   margin-top: 0.5rem;
 }
 
-.settings-appearance-group > * + * {
-  margin-top: 0.625rem;
+.appearance-fonts > .appearance-row {
+  grid-column: 1 / -1;
+  align-self: end;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@container (width > 46rem) {
+  .appearance-fonts {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+  .appearance-fonts > .appearance-row {
+    grid-column: auto;
+  }
 }
 
 .settings-appearance-button-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.375rem;
 }
 
-.settings-appearance-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.625rem;
+.settings-layout .settings-choice-card {
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--dbx-radius-lg);
+  white-space: normal;
 }
 
-.settings-appearance-theme-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+.settings-page .dbx-choice-selected:not(:focus-visible) {
+  box-shadow: none !important;
 }
 
-@container (max-width: 34rem) {
-  .settings-appearance-theme-grid {
-    grid-template-columns: 1fr;
+.settings-layout :is(.settings-choice-button, .settings-choice-card):focus-visible {
+  outline: 2px solid var(--settings-accent);
+  outline-offset: 2px;
+}
+
+.settings-layout .settings-choice-card[aria-pressed="true"]::after {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.8rem;
+  margin-inline: 0.375rem;
+  border: solid var(--settings-accent);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.settings-layout :is(.settings-choice-card, .appearance-row) .text-muted-foreground {
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.appearance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2rem;
+}
+
+.appearance-rows > .appearance-row + .appearance-row {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: var(--hairline) solid var(--border);
+}
+
+.appearance-row [data-slot="select-trigger"] {
+  width: 12rem;
+}
+
+@container (max-width: 46rem) {
+  .settings-appearance-top-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-appearance-top-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
-@container (max-width: 36rem) {
-  .settings-icon-theme-grid {
+@container (max-width: 38rem) {
+  .settings-page :is(.settings-card, .settings-surface) {
+    padding: 0.875rem;
+  }
+  .settings-appearance-top-grid,
+  .settings-appearance-theme-grid,
+  .settings-appearance-choice-grid {
     grid-template-columns: 1fr;
+    gap: 0.625rem;
+  }
+  .appearance-row:has([data-slot="select-trigger"]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+  .appearance-row [data-slot="select-trigger"] {
+    width: 100%;
   }
 }
 
@@ -15791,7 +16084,7 @@ LIMIT 100;</pre>
 }
 
 .settings-editor-live-preview {
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-bottom: var(--hairline, 1px) solid color-mix(in oklab, var(--border) 70%, transparent);
   background: var(--background);
 }
 

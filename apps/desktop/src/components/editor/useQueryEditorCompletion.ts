@@ -2066,7 +2066,7 @@ export function useQueryEditorCompletion(options: QueryEditorCompletionOptions) 
             if (prefixCacheKey) cachedPrefixColumnsByTable.set(prefixCacheKey, columns);
             else cachedColumnsByTable.set(cacheKey, columns);
           } catch (e) {
-            console.error(`[DBX] Failed to load columns for ${cacheKey}:`, e);
+            console.error(`[Dataz] Failed to load columns for ${cacheKey}:`, e);
           }
         }),
       );

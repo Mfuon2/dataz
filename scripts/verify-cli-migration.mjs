@@ -9,13 +9,13 @@ const legacyBinary = process.env.DBX_CLI_LEGACY_BIN;
 const connection = process.env.DBX_CLI_TEST_CONNECTION;
 
 if (!rustBinary || !existsSync(rustBinary)) {
-  throw new Error("Set DBX_CLI_RUST_BIN to a release dbx binary before running this test.");
+  throw new Error("Set DATAZ_CLI_RUST_BIN to a release dbx binary before running this test.");
 }
 if (!legacyBinary || !existsSync(legacyBinary)) {
-  throw new Error("Set DBX_CLI_LEGACY_BIN to the legacy TypeScript dbx binary before running this test.");
+  throw new Error("Set DATAZ_CLI_LEGACY_BIN to the legacy TypeScript dbx binary before running this test.");
 }
 if (!connection) {
-  throw new Error("Set DBX_CLI_TEST_CONNECTION to a safe test connection name before running this test.");
+  throw new Error("Set DATAZ_CLI_TEST_CONNECTION to a safe test connection name before running this test.");
 }
 
 function run(binary, args, extraEnv = {}) {
@@ -109,17 +109,17 @@ assert.match(context.stdout, /Connection:/);
 assert.match(context.stdout, /## /);
 console.log("PASS context");
 
-const contextJson = jsonOutput(run(rustBinary, ["context", "--tables", table, "--json"], { DBX_CONNECTION: connection }));
+const contextJson = jsonOutput(run(rustBinary, ["context", "--tables", table, "--json"], { DATAZ_CONNECTION: connection }));
 assert.equal(contextJson.connection, connection);
 assert.equal(contextJson.tables.length, 1);
 assert.equal(contextJson.tables[0].name.toLowerCase(), table.toLowerCase());
 assert.equal(typeof contextJson.truncated, "boolean");
-console.log("PASS DBX_CONNECTION context");
+console.log("PASS DATAZ_CONNECTION context");
 
-const defaultConnectionQuery = jsonOutput(run(rustBinary, ["query", "select 1 as default_connection", "--json"], { DBX_CONNECTION: connection }));
+const defaultConnectionQuery = jsonOutput(run(rustBinary, ["query", "select 1 as default_connection", "--json"], { DATAZ_CONNECTION: connection }));
 assert.equal(defaultConnectionQuery.connection, connection);
 assert.equal(String(defaultConnectionQuery.rows[0].default_connection), "1");
-console.log("PASS DBX_CONNECTION query");
+console.log("PASS DATAZ_CONNECTION query");
 
 const formatAlias = jsonOutput(run(rustBinary, ["query", connection, "select 1 as format_alias", "--format", "json"]));
 assert.equal(String(formatAlias.rows[0].format_alias), "1");
@@ -162,7 +162,7 @@ for (const [name, args, code] of [
   console.log(`PASS ${name}`);
 }
 
-const missingDefault = run(rustBinary, ["query", "select 1", "--json"], { DBX_CONNECTION: null });
+const missingDefault = run(rustBinary, ["query", "select 1", "--json"], { DATAZ_CONNECTION: null });
 assert.equal(missingDefault.status, 1);
 assert.equal(JSON.parse(missingDefault.stderr).error.code, "INVALID_ARGUMENT");
 console.log("PASS missing default connection");

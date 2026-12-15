@@ -24,7 +24,7 @@ describe("sqlFormatterConfig shortcut storage", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("merges DBX custom parameter types with user paramTypes", () => {
+  it("merges Dataz custom parameter types with user paramTypes", () => {
     const options = sqlFormatterOptions({
       paramTypes: {
         positional: false,
@@ -40,7 +40,7 @@ describe("sqlFormatterConfig shortcut storage", () => {
     });
   });
 
-  it("recognizes DBX positional and named parameter syntaxes by default", () => {
+  it("recognizes Dataz positional and named parameter syntaxes by default", () => {
     expect(sqlFormatterOptions({}).paramTypes).toEqual({
       positional: true,
       named: [":", "@"],
@@ -91,7 +91,7 @@ describe("sqlFormatterConfig shortcut storage", () => {
 });
 
 describe("sqlFormatterConfig layout style", () => {
-  it("defaults to the DBX layout and keeps the style out of sql-formatter options", () => {
+  it("defaults to the Dataz layout and keeps the style out of sql-formatter options", () => {
     const config = JSON.parse(serializeSqlFormatterConfig({}));
 
     expect(config.options.layoutStyle).toBe("dbx");

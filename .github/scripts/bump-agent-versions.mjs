@@ -62,7 +62,7 @@ const nativeDriverDirectories = {
   etcd2: "etcd2-go",
 };
 const crateNativeDriverDirectories = {
-  "sqlite-worker": "crates/dbx-sqlite-worker",
+  "sqlite-worker": "crates/dataz-sqlite-worker",
 };
 const nativeDriverModules = new Set(["cassandra", "duckdb", "hive", "argo", "oracle", "oracle-oci", "xugu", "kingbase", "iotdb", "neo4j", "nebula", "vastbase", "rabbitmq", "rocketmq", "zookeeper", "tdengine", "cnosdb", "etcd", "etcd2", "sqlite-worker"]);
 const nativeDriverSharedPaths = {

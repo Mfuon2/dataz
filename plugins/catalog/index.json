@@ -1,0 +1,9 @@
+{
+  "catalogVersion": 1,
+  "repository": {
+    "id": "dataz-official",
+    "name": "Dataz Marketplace",
+    "homepage": "https://github.com/Mfuon2/dataz"
+  },
+  "plugins": []
+}

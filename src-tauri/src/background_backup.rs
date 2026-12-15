@@ -1,4 +1,4 @@
-use dbx_core::{
+use dataz_core::{
     connection::AppState,
     scheduled_backup::{BackupCommand, BackupService},
     storage::Storage,
@@ -334,7 +334,7 @@ fn register(data_dir: &Path, _app_identifier: &str) -> Result<(), String> {
     if data_dir.to_string_lossy().chars().chain(exe.to_string_lossy().chars()).any(char::is_control) {
         return Err("Service paths contain control characters".into());
     }
-    let content = format!("[Unit]\nDescription=DBX database backups\nAfter=network-online.target\n[Service]\nExecStart={} --managed-backup-worker --data-dir {}\nRestart=on-failure\nRestartSec=30\nTimeoutStopSec=90\n[Install]\nWantedBy=default.target\n", systemd_arg(&exe.to_string_lossy()), systemd_arg(&data_dir.to_string_lossy()));
+    let content = format!("[Unit]\nDescription=Dataz database backups\nAfter=network-online.target\n[Service]\nExecStart={} --managed-backup-worker --data-dir {}\nRestart=on-failure\nRestartSec=30\nTimeoutStopSec=90\n[Install]\nWantedBy=default.target\n", systemd_arg(&exe.to_string_lossy()), systemd_arg(&data_dir.to_string_lossy()));
     std::fs::create_dir_all(path.parent().ok_or("Invalid systemd path")?).map_err(|e| e.to_string())?;
     std::fs::write(&path, content).map_err(|e| e.to_string())?;
     run(Command::new("systemctl").args(["--user", "daemon-reload"]))?;
@@ -376,8 +376,8 @@ pub fn run_if_requested() -> bool {
     let result = (|| {
         let index = args.iter().position(|a| a == "--data-dir").ok_or("--data-dir is required for backup workers")?;
         let dir = PathBuf::from(args.get(index + 1).ok_or("--data-dir requires a path")?);
-        if !dir.is_absolute() || !dir.join("dbx.db").is_file() {
-            return Err("Worker requires an existing absolute DBX data directory".to_string());
+        if !dir.is_absolute() || !dir.join("dataz.db").is_file() {
+            return Err("Worker requires an existing absolute Dataz data directory".to_string());
         }
         let lease = args.iter().position(|a| a == "--ui-lease").and_then(|i| args.get(i + 1)).map(PathBuf::from);
         if ui && lease.is_none() {
@@ -387,11 +387,11 @@ pub fn run_if_requested() -> bool {
             return Ok(());
         }
         worker_logging(&dir)?;
-        let runtime = dbx_core::scheduled_backup::worker_runtime().map_err(|e| e.to_string())?;
+        let runtime = dataz_core::scheduled_backup::worker_runtime().map_err(|e| e.to_string())?;
         let result = runtime.block_on(async {
             let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-            dbx_core::sql_dialect::dialect_loader::register_core_dialects();
-            let storage = Storage::open_unmigrated(&dir.join("dbx.db")).await?;
+            dataz_core::sql_dialect::dialect_loader::register_core_dialects();
+            let storage = Storage::open_unmigrated(&dir.join("dataz.db")).await?;
             let state = Arc::new(AppState::new_with_plugin_dir(storage, dir.join("plugins")));
             let stop = CancellationToken::new();
             let drain = CancellationToken::new();
@@ -425,8 +425,8 @@ pub fn run_if_requested() -> bool {
         result
     })();
     if let Err(error) = result {
-        log::error!("DBX backup worker: {error}");
-        eprintln!("DBX backup worker: {error}");
+        log::error!("dataz backup worker: {error}");
+        eprintln!("dataz backup worker: {error}");
         std::process::exit(1);
     }
     true
@@ -440,15 +440,15 @@ mod tests {
     fn launch_agent_is_associated_with_its_registering_app_bundle() {
         let plist = launch_agent_plist(
             "app.dbx.backup-test",
-            Path::new("/Applications/DBX Dev.app/Contents/MacOS/dbx"),
+            Path::new("/Applications/Dataz Dev.app/Contents/MacOS/dbx"),
             Path::new("/tmp/dbx&test"),
-            "com.dbx.app.dev.issue-11332",
+            "com.dataz.app.dev.issue-11332",
         );
 
         assert!(plist.contains(
-            "<key>AssociatedBundleIdentifiers</key><array><string>com.dbx.app.dev.issue-11332</string></array>"
+            "<key>AssociatedBundleIdentifiers</key><array><string>com.dataz.app.dev.issue-11332</string></array>"
         ));
-        assert!(plist.contains("/Applications/DBX Dev.app/Contents/MacOS/dbx"));
+        assert!(plist.contains("/Applications/Dataz Dev.app/Contents/MacOS/dbx"));
         assert!(plist.contains("/tmp/dbx&amp;test"));
     }
 
@@ -468,17 +468,17 @@ mod tests {
     #[test]
     fn appimage_service_uses_the_persistent_outer_launcher() {
         let mut env = tauri::Env::default();
-        env.appimage = Some("/home/user/DBX new%build.AppImage".into());
+        env.appimage = Some("/home/user/Dataz new%build.AppImage".into());
         env.appdir = Some("/tmp/.mount_DBX123".into());
         env.args_os.clear();
         let executable = service_executable(&env).unwrap();
-        assert_eq!(executable, PathBuf::from("/home/user/DBX new%build.AppImage"));
-        assert_eq!(systemd_arg(&executable.to_string_lossy()), "\"/home/user/DBX new%%build.AppImage\"");
+        assert_eq!(executable, PathBuf::from("/home/user/Dataz new%build.AppImage"));
+        assert_eq!(systemd_arg(&executable.to_string_lossy()), "\"/home/user/Dataz new%%build.AppImage\"");
     }
 
     #[test]
     fn service_arguments_preserve_spaces_and_escape_systemd_expansion() {
-        assert_eq!(systemd_arg("/home/user/DBX $next%build.AppImage"), "\"/home/user/DBX $$next%%build.AppImage\"");
+        assert_eq!(systemd_arg("/home/user/Dataz $next%build.AppImage"), "\"/home/user/Dataz $$next%%build.AppImage\"");
     }
 
     #[test]
@@ -513,7 +513,7 @@ mod tests {
     #[tokio::test]
     async fn shutdown_stops_the_mock_supervisor_and_removes_only_its_lease() {
         let directory = tempfile::tempdir().unwrap();
-        let storage = dbx_core::persistence::test_storage::open(&directory.path().join("dbx.db")).await.unwrap();
+        let storage = dataz_core::persistence::test_storage::open(&directory.path().join("dataz.db")).await.unwrap();
         let state = Arc::new(AppState::new(storage));
         std::fs::create_dir_all(directory.path().join("database-backups")).unwrap();
         std::fs::write(marker(directory.path()), b"1").unwrap();
@@ -527,7 +527,7 @@ mod tests {
         let backup = BackgroundBackup {
             service: BackupService::new(state, directory.path(), None),
             data_dir: directory.path().to_path_buf(),
-            app_identifier: "com.dbx.app".to_string(),
+            app_identifier: "com.dataz.app".to_string(),
             stop: stop.clone(),
             worker: tokio::sync::Mutex::new(Some(worker)),
             lease: lease.clone(),

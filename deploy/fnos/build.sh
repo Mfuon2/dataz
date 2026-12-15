@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 package_source="$repo_root/deploy/fnos/package"
-output_dir="${DBX_FNOS_OUTPUT_DIR:-$repo_root/dist/fnos}"
+output_dir="${DATAZ_FNOS_OUTPUT_DIR:-$repo_root/dist/fnos}"
 fnpack_version="1.2.3"
 scratch_root="$(mktemp -d "${TMPDIR:-/tmp}/dbx-fnos-build.XXXXXX")"
 
@@ -16,12 +16,12 @@ trap cleanup EXIT
 
 read_package_version() {
   sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' \
-    "$repo_root/crates/dbx-web/Cargo.toml" | head -n 1
+    "$repo_root/crates/dataz-web/Cargo.toml" | head -n 1
 }
 
-version="${DBX_FNOS_VERSION:-$(read_package_version)}"
-image="${DBX_FNOS_IMAGE:-docker.cnb.cool/dbxio.com/dbx:$version}"
-changelog="${DBX_FNOS_CHANGELOG:-升级至 DBX ${version}。}"
+version="${DATAZ_FNOS_VERSION:-$(read_package_version)}"
+image="${DATAZ_FNOS_IMAGE:-${DATAZ_FNOS_REGISTRY_REPOSITORY:-dataz}:$version}"
+changelog="${DATAZ_FNOS_CHANGELOG:-升级至 DBX ${version}。}"
 
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
   echo "invalid fnOS package version: $version" >&2
@@ -39,7 +39,7 @@ if [[ "$image" != *:"$version" ]]; then
 fi
 
 if [[ "$changelog" == *$'\n'* || "$changelog" == *$'\r'* ]]; then
-  echo "DBX_FNOS_CHANGELOG must be a single line" >&2
+  echo "DATAZ_FNOS_CHANGELOG must be a single line" >&2
   exit 1
 fi
 
@@ -120,7 +120,7 @@ if [[ ! -x "$fnpack_bin" ]]; then
 fi
 
 work_root="$scratch_root/package"
-package_dir="$work_root/dbx"
+package_dir="$work_root/dataz"
 mkdir -p "$package_dir" "$output_dir"
 cp -R "$package_source/." "$package_dir/"
 mkdir -p "$package_dir/app/ui/images" "$package_dir/wizard"
@@ -144,7 +144,7 @@ if [[ -z "$fpk_path" ]]; then
   exit 1
 fi
 
-artifact="$output_dir/DBX_${version}_fnos.fpk"
+artifact="$output_dir/dataz_${version}_fnos.fpk"
 cp "$fpk_path" "$artifact"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$output_dir" && sha256sum "$(basename "$artifact")" > "$(basename "$artifact").sha256")

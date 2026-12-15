@@ -17,7 +17,7 @@ function fixture(lang, suffix = "/docs") {
     <link rel="alternate" hreflang="zh-CN" href="${SITE_URL}/cn${suffix}">
     <link rel="alternate" hreflang="x-default" href="${SITE_URL}/en${suffix}">
     <meta property="og:url" content="${SITE_URL}${path}">
-    <meta property="og:image" content="${SITE_URL}/logo.png"><meta property="og:image:alt" content="DBX">
+    <meta property="og:image" content="${SITE_URL}/logo.png"><meta property="og:image:alt" content="dataz">
     </head><body><main><h1>Documentation</h1></main></body></html>`),
   };
 }

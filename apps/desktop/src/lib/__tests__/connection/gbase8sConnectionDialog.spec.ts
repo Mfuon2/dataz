@@ -22,10 +22,10 @@ function selectedProfileHarness(selectedTypeValue: string, driverProfile: string
   const selectedProfile = new Function("driverProfiles", "selectedType", "form", "parsePluginConnectionProviderOptionValue", "selectedPluginProvider", "gbaseProfileFromConfig", `${javascript}\nreturn selectedProfile;`)(
     {
       mysql: { label: "MySQL" },
-      gbase: { label: "南大通用 GBase 8a" },
-      gbase8a: { label: "南大通用 GBase 8a" },
-      gbase8s: { label: "南大通用 GBase 8s" },
-      gbase8c: { label: "南大通用 GBase 8c" },
+      gbase: { label: "GBase 8a" },
+      gbase8a: { label: "GBase 8a" },
+      gbase8s: { label: "GBase 8s" },
+      gbase8c: { label: "GBase 8c" },
     },
     { value: selectedTypeValue },
     { value: { db_type: driverProfile === "gbase8c" ? "gbase8c" : driverProfile === "gbase8s" ? "gbase8s" : "gbase", driver_profile: driverProfile } },
@@ -38,9 +38,9 @@ function selectedProfileHarness(selectedTypeValue: string, driverProfile: string
 
 describe("GBase 8s connection dialog", () => {
   it.each([
-    ["gbase8a", "南大通用 GBase 8a"],
-    ["gbase8s", "南大通用 GBase 8s"],
-    ["gbase8c", "南大通用 GBase 8c"],
+    ["gbase8a", "GBase 8a"],
+    ["gbase8s", "GBase 8s"],
+    ["gbase8c", "GBase 8c"],
   ])("shows the active %s profile in the merged GBase type field", (profile, label) => {
     expect(selectedProfileHarness("gbase", profile).label).toBe(label);
   });

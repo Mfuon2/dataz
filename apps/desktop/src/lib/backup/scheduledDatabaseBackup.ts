@@ -6,14 +6,14 @@ export const DATABASE_BACKUP_SCHEDULES_STORAGE_KEY = "dbx-database-backup-schedu
 export const DATABASE_BACKUP_RUNS_STORAGE_KEY = "dbx-database-backup-runs";
 export const DATABASE_BACKUP_CONFIG_CHANGED_EVENT = "dbx:database-backup-config-changed";
 export const MAX_DATABASE_BACKUP_HISTORY = 200;
-export const DEFAULT_DATABASE_BACKUP_RUN_DIRECTORY_PATTERN = "dbx-backup__{schedule}__{timestamp}__{runId}";
-export const DEFAULT_DATABASE_BACKUP_FILE_NAME_PATTERN = "dbx-backup__{schedule}__{timestamp}__{database}__{runId}";
+export const DEFAULT_DATABASE_BACKUP_RUN_DIRECTORY_PATTERN = "dataz-backup__{schedule}__{timestamp}__{runId}";
+export const DEFAULT_DATABASE_BACKUP_FILE_NAME_PATTERN = "dataz-backup__{schedule}__{timestamp}__{database}__{runId}";
 
 export type DatabaseBackupFrequency = "hourly" | "daily" | "weekly";
 export type DatabaseBackupExportStatus = "Running" | "Done" | "Error" | "Cancelled";
 export type DatabaseBackupRunStatus = "running" | "success" | "failed" | "cancelled";
 export type DatabaseBackupRunTrigger = "manual" | "scheduled";
-/** `imported` runs list backup files created outside DBX; DBX never deletes their files. */
+/** `imported` runs list backup files created outside Dataz; Dataz never deletes their files. */
 export type DatabaseBackupRunSource = "scheduled" | "one-shot" | "imported";
 export type DatabaseBackupTableFilterMode = "all" | "include" | "exclude" | "selected";
 /** Output format of a backup file: plain SQL, gzipped SQL, or a Navicat `.nb3` archive. */
@@ -478,7 +478,9 @@ export function sanitizeDatabaseBackupFileSegment(value: string): string {
  * file picker. Empty and legacy schedules keep the stable default template.
  */
 export function normalizeDatabaseBackupRunDirectoryPattern(value: unknown): string {
-  return stringValue(value).trim() || DEFAULT_DATABASE_BACKUP_RUN_DIRECTORY_PATTERN;
+  const pattern = stringValue(value).trim();
+  const defaultPattern = DEFAULT_DATABASE_BACKUP_RUN_DIRECTORY_PATTERN;
+  return !pattern || pattern === defaultPattern.replace("dataz-backup__", "dbx-backup__") ? defaultPattern : pattern;
 }
 
 function renderDatabaseBackupRunDirectoryPattern(pattern: string, scheduleName: string, startedAt: Date | string, runId: string, timeZone?: string): string {
@@ -516,7 +518,9 @@ export function databaseBackupRunDirectoryPatternIsValid(pattern: string): boole
  * legacy configurations retain the previous file-name format.
  */
 export function normalizeDatabaseBackupFileNamePattern(value: unknown): string {
-  return stringValue(value).trim() || DEFAULT_DATABASE_BACKUP_FILE_NAME_PATTERN;
+  const pattern = stringValue(value).trim();
+  const defaultPattern = DEFAULT_DATABASE_BACKUP_FILE_NAME_PATTERN;
+  return !pattern || pattern === defaultPattern.replace("dataz-backup__", "dbx-backup__") ? defaultPattern : pattern;
 }
 
 /** Only `{runId}` is unique per run, so it is what keeps several runs started together from writing the same file. */

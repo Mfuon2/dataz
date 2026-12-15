@@ -40,7 +40,7 @@ const URL_COPY_UNSUPPORTED_DB_TYPES = new Set<DatabaseType>(["bigquery", "spanne
 
 /**
  * Standard (non-JDBC) URL schemes keyed by db_type. Values intentionally match
- * what real client libraries accept, not necessarily DBX's own display scheme.
+ * what real client libraries accept, not necessarily Dataz's own display scheme.
  */
 const STANDARD_URL_SCHEMES: Partial<Record<DatabaseType, string>> = {
   mysql: "mysql",
@@ -231,7 +231,7 @@ export function encodeOceanBaseUrlUsername(value: string): string {
  * Characters an Oracle `oracle://` credential keeps verbatim: the RFC 3986
  * unreserved and sub-delim sets, plus `^`.
  *
- * Oracle has no URL client, so this string is a DBX interchange format and
+ * Oracle has no URL client, so this string is a Dataz interchange format and
  * Oracle never percent-decodes credentials (the same reason the Oracle JDBC
  * item below keeps them literal, issue #11612). Emitting `%5E` for `^` made
  * users read a password that differs from the one they typed (issue #10057

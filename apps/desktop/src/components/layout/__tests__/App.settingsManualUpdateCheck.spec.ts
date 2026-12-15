@@ -54,7 +54,7 @@ describe("manual update check in settings when toolbar entry is hidden (#16430)"
             portable_mode: false,
             manual_update_only: false,
             release_name: "v1.2.0",
-            release_url: "https://github.com/t8y2/dbx/releases/tag/v1.2.0",
+            release_url: "https://github.com/Mfuon2/dataz/releases/tag/v1.2.0",
             release_notes: "Manual check release notes",
             channel: "stable",
           });
@@ -110,7 +110,7 @@ describe("manual update check in settings when toolbar entry is hidden (#16430)"
     await vi.waitFor(() => expect(updateCheckCalls).toHaveLength(2), { timeout: 5000 });
     await vi.waitFor(() => expect(findCheckButton()?.disabled).toBe(false), { timeout: 5000 });
 
-    // Clicking the DBX row in Settings opens the Update Center and re-checks updates even while hidden.
+    // Clicking the Dataz row in Settings opens the Update Center and re-checks updates even while hidden.
     const updateClientLabel = i18n.global.t("settings.updateClient");
     const clientRowButton = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-settings-search-id="updates"] button')).find((button) => button.textContent?.includes(updateClientLabel));
     expect(clientRowButton).toBeDefined();

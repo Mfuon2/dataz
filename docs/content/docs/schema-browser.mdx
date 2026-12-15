@@ -1,9 +1,9 @@
 ---
 title: Schema Browser and Object Tree
-description: Organize connections, search database objects, open data and structure, and run database-specific actions from the DBX sidebar.
+description: Organize connections, search database objects, open data and structure, and run database-specific actions from the dataz sidebar.
 ---
 
-The object tree is the main navigation surface in DBX. It displays more than databases, schemas, tables, and columns: it also manages connection groups, visible scope, object search, pins, copy/paste, schema actions, specialized workspaces, and administration views.
+The object tree is the main navigation surface in dataz. It displays more than databases, schemas, tables, and columns: it also manages connection groups, visible scope, object search, pins, copy/paste, schema actions, specialized workspaces, and administration views.
 
 ## Connection and Object Hierarchy
 
@@ -40,7 +40,7 @@ The actual hierarchy follows the database model:
 - Copy a connection name or duplicate the full connection as a new entry
 - Inspect host, port, database type, and other summaries in connection tooltips
 
-Supported connection imports can retain group information. When sidebar layouts move between devices, DBX remaps connection IDs.
+Supported connection imports can retain group information. When sidebar layouts move between devices, dataz remaps connection IDs.
 
 ## Database Virtual Groups
 
@@ -48,7 +48,7 @@ Databases within a connection can also be organized into virtual groups. Right-c
 
 Groups support nested folders, renaming, deletion, and hiding/showing from the owning connection or catalog. Hiding preserves membership; deleting a group returns its members to the parent level without deleting any database. Groups are confined to the same connection and catalog, and their layout survives refreshes and restarts.
 
-These groups are local DBX navigation layouts: they do not change server metadata and are not included in connection configuration exports or cloud sync. Manage membership and order through context menus or drag and drop: drop in the middle of a folder row to join it, or on its upper/lower insertion line to place the database before/after that node at its parent level. Dropping on the owning connection or catalog leaves all groups and places the database first in the database list. Manual order survives refreshes and restarts; while the group layout is enabled, name sorting and pin-state synchronization do not rearrange it. Valid targets are highlighted, and Escape cancels the drag. Cross-connection and cross-catalog drops are rejected; no database is transferred on the server.
+These groups are local dataz navigation layouts: they do not change server metadata and are not included in connection configuration exports or cloud sync. Manage membership and order through context menus or drag and drop: drop in the middle of a folder row to join it, or on its upper/lower insertion line to place the database before/after that node at its parent level. Dropping on the owning connection or catalog leaves all groups and places the database first in the database list. Manual order survives refreshes and restarts; while the group layout is enabled, name sorting and pin-state synchronization do not rearrange it. Valid targets are highlighted, and Escape cancels the drag. Cross-connection and cross-catalog drops are rejected; no database is transferred on the server.
 
 ## Expand, Collapse, and Pin
 
@@ -75,7 +75,7 @@ Other supported object types (including procedures, functions, triggers, sequenc
 
 Enable **Local search** to search loaded objects and existing cached indexes without building missing indexes or making remote requests. Regex search also uses existing indexes only. You can restrict results by node type or use the separate table search inside a database.
 
-Use **Refresh** to update cached metadata after external schema changes. Database and schema refreshes, including refreshes triggered by DBX object changes, invalidate the affected indexes.
+Use **Refresh** to update cached metadata after external schema changes. Database and schema refreshes, including refreshes triggered by dataz object changes, invalidate the affected indexes.
 
 Visible-scope settings can hide databases, schemas, system schemas, or tables with configured prefixes. Newly created databases or schemas can be added to the visible list automatically.
 
@@ -151,7 +151,7 @@ Cross-database copying involves type mapping, defaults, constraints, and identit
 
 ## Database-Specific Hierarchies
 
-DBX does not force every system into a relational tree. For example:
+dataz does not force every system into a relational tree. For example:
 
 - SQL Server can expose linked servers and database objects
 - Doris / StarRocks support external catalogs and three-part names for external tables

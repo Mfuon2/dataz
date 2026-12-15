@@ -750,7 +750,7 @@ export interface AiMessage {
   toolCalls?: AiToolCallRef[];
 }
 
-/** Mirrors `ToolCallRef` in `crates/dbx-ai-provider/src/ai.rs`. `providerPayload`
+/** Mirrors `ToolCallRef` in `crates/dataz-ai-provider/src/ai.rs`. `providerPayload`
  *  is provider-private replay data (Gemini thought signatures) that only a real
  *  provider round can produce; a panel-built call leaves it unset. */
 export interface AiToolCallRef {
@@ -835,7 +835,7 @@ export type AgentEvent =
       plugin_tool: string;
       connection_id: string;
       connection_name: string;
-      /** Exactly the arguments DBX forwards if the user approves. */
+      /** Exactly the arguments Dataz forwards if the user approves. */
       args: Record<string, unknown>;
       timeout_secs: number;
     }
@@ -1121,11 +1121,11 @@ export async function loadWebMcpHttpStatus(): Promise<WebMcpHttpStatus> {
 }
 
 export async function saveWebMcpHttpSettings(_settings: WebMcpHttpSettings): Promise<WebMcpHttpStatus> {
-  throw new Error("Web MCP settings are available only in DBX Web");
+  throw new Error("Web MCP settings are available only in the dataz browser app");
 }
 
 export async function rotateWebMcpToken(): Promise<WebMcpHttpStatus> {
-  throw new Error("Web MCP settings are available only in DBX Web");
+  throw new Error("Web MCP settings are available only in the dataz browser app");
 }
 
 export async function loadWebCapabilities(): Promise<WebCapabilities> {
@@ -1688,7 +1688,7 @@ export interface AiChatMessage {
   mentions?: unknown[];
   reasoning?: string;
   kind?: "contextSummary" | "writeSqlConfirmation" | "productionWriteBlocked" | "outputTruncated";
-  /** Set on the assistant message whose generation failed; persisted (mirrors dbx-core `AiChatMessage.failed`). */
+  /** Set on the assistant message whose generation failed; persisted (mirrors dataz-core `AiChatMessage.failed`). */
   failed?: boolean;
   /** Target frozen when this assistant turn started, retained for confirmation. */
   sourceBinding?: import("@/lib/ai/aiConversationBinding").AiConversationBinding;
@@ -2375,7 +2375,7 @@ export async function executeMulti(
       ...options,
     });
     if (diagnosticsEnabled) {
-      appendDebugLog("info", "[DBX][query-transport:tauri]", {
+      appendDebugLog("info", "[Dataz][query-transport:tauri]", {
         traceId: executionId?.slice(0, 8),
         totalMs: Math.round(performance.now() - startedAt),
         resultCount: results.length,
@@ -2386,7 +2386,7 @@ export async function executeMulti(
     return results;
   } catch (error) {
     if (diagnosticsEnabled) {
-      appendDebugLog("warn", "[DBX][query-transport:tauri:error]", {
+      appendDebugLog("warn", "[Dataz][query-transport:tauri:error]", {
         traceId: executionId?.slice(0, 8),
         totalMs: Math.round(performance.now() - startedAt),
       });
@@ -3393,7 +3393,7 @@ export async function installMarketplacePlugin(request: PluginMarketplaceInstall
 }
 
 export async function installPluginPackage(pathOrFile: string | File, allowUnsigned = false): Promise<PluginInstallResult> {
-  if (typeof pathOrFile !== "string") throw new Error("Desktop plugin installation requires a local .dbxp file path");
+  if (typeof pathOrFile !== "string") throw new Error("Desktop plugin installation requires a local .datazp file path");
   return invoke("install_plugin_package", { path: pathOrFile, allowUnsigned });
 }
 

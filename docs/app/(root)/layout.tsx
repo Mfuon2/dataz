@@ -1,7 +1,7 @@
 import "../global.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/metadata";
+import { DEFAULT_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/metadata";
 
 export const metadata: Metadata = {
   title: SITE_NAME,
@@ -14,10 +14,9 @@ export const metadata: Metadata = {
   },
   openGraph: {
     siteName: SITE_NAME,
-    images: [{ url: DEFAULT_OG_IMAGE }],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
   },
 };
 
@@ -31,7 +30,7 @@ export const viewport: Viewport = {
 
 export default function RedirectRootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="en">
       <body className="flex min-h-screen flex-col">{children}</body>
     </html>
   );

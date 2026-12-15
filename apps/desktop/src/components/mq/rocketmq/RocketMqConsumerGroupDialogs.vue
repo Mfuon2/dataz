@@ -437,13 +437,13 @@ watch(
   justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-footer {
   justify-content: flex-end;
   border-bottom: 0;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -516,7 +516,7 @@ watch(
 .detail-table th,
 .detail-table td {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
   text-align: left;
   font-size: 13px;
   white-space: nowrap;
@@ -542,7 +542,7 @@ watch(
 .form-group input[type="number"] {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   box-sizing: border-box;
   background: var(--color-background);

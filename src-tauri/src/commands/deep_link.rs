@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 use std::sync::Mutex;
 
-const CONNECTION_DEEP_LINK_PREFIX: &str = "dbx://connection/new";
-const AI_CONFIG_DEEP_LINK_PREFIX: &str = "dbx://settings/ai/new";
-const PLUGIN_INSTALL_DEEP_LINK_PREFIX: &str = "dbx://plugins/install";
-const APP_OPEN_DEEP_LINK_PREFIX: &str = "dbx://open";
+const CONNECTION_DEEP_LINK_PREFIX: &str = "dataz://connection/new";
+const AI_CONFIG_DEEP_LINK_PREFIX: &str = "dataz://settings/ai/new";
+const PLUGIN_INSTALL_DEEP_LINK_PREFIX: &str = "dataz://plugins/install";
+const APP_OPEN_DEEP_LINK_PREFIX: &str = "dataz://open";
 
 #[tauri::command]
 pub fn pending_open_connection_links(state: tauri::State<'_, DeepLinkOpenState>) -> Vec<String> {
@@ -156,74 +156,76 @@ mod tests {
     #[test]
     fn filters_connection_deep_links() {
         let links = connection_deep_links_from_args([
-            "dbx://connection/new?type=mysql&host=127.0.0.1",
-            "dbx://settings/ai/new?provider=openai-compatible",
+            "dataz://connection/new?type=mysql&host=127.0.0.1",
+            "dataz://settings/ai/new?provider=openai-compatible",
             "--flag",
-            "dbx://open?x=1",
-            "dbx://connections/new?type=postgres",
-            "dbx://connection/newer?type=mysql",
+            "dataz://open?x=1",
+            "dataz://connections/new?type=postgres",
+            "dataz://connection/newer?type=mysql",
         ]);
 
-        assert_eq!(links, vec!["dbx://connection/new?type=mysql&host=127.0.0.1".to_string()]);
+        assert_eq!(links, vec!["dataz://connection/new?type=mysql&host=127.0.0.1".to_string()]);
     }
 
     #[test]
     fn filters_ai_config_deep_links() {
         let links = ai_config_deep_links_from_args([
-            "dbx://settings/ai/new?v=1&provider=openai-compatible",
+            "dataz://settings/ai/new?v=1&provider=openai-compatible",
             "--flag",
-            "dbx://settings/ai/edit?provider=openai-compatible",
-            "dbx://settings/ai/newer?provider=openai-compatible",
-            "dbx://connection/new?type=mysql",
+            "dataz://settings/ai/edit?provider=openai-compatible",
+            "dataz://settings/ai/newer?provider=openai-compatible",
+            "dataz://connection/new?type=mysql",
         ]);
 
-        assert_eq!(links, vec!["dbx://settings/ai/new?v=1&provider=openai-compatible".to_string()]);
+        assert_eq!(links, vec!["dataz://settings/ai/new?v=1&provider=openai-compatible".to_string()]);
     }
 
     #[test]
     fn filters_plugin_install_deep_links() {
         let links = plugin_install_deep_links_from_args([
-            "dbx://plugins/install?url=https%3A%2F%2Fdl.dbxio.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp",
+            "dataz://plugins/install?url=https%3A%2F%2Fdl.dbxio.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp",
             "--flag",
-            "dbx://plugins/installed?url=https://example.com/plugin.dbxp",
-            "dbx://plugins/installation?url=https://example.com/plugin.dbxp",
-            "dbx://connection/new?type=mysql",
+            "dataz://plugins/installed?url=https://example.com/plugin.datazp",
+            "dataz://plugins/installation?url=https://example.com/plugin.datazp",
+            "dataz://connection/new?type=mysql",
         ]);
 
         assert_eq!(
             links,
-            vec!["dbx://plugins/install?url=https%3A%2F%2Fdl.dbxio.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp".to_string()]
+            vec!["dataz://plugins/install?url=https%3A%2F%2Fdl.dbxio.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp".to_string()]
         );
     }
 
     #[test]
     fn recognizes_app_open_deep_links() {
-        assert!(is_app_open_deep_link("dbx://open"));
-        assert!(is_app_open_deep_link(" dbx://open?source=sponsor "));
-        assert!(is_app_open_deep_link("dbx://open/#landing"));
-        assert!(!is_app_open_deep_link("dbx://opened"));
-        assert!(!is_app_open_deep_link("dbx://open/window"));
-        assert!(!is_app_open_deep_link("dbx://connection/new"));
+        assert!(is_app_open_deep_link("dataz://open"));
+        assert!(is_app_open_deep_link(" dataz://open?source=sponsor "));
+        assert!(is_app_open_deep_link("dataz://open/#landing"));
+        assert!(!is_app_open_deep_link("dataz://opened"));
+        assert!(!is_app_open_deep_link("dataz://open/window"));
+        assert!(!is_app_open_deep_link("dataz://connection/new"));
     }
 
     #[test]
     fn queues_links_until_the_frontend_activates_each_listener() {
         let state = DeepLinkOpenState::default();
-        assert!(!state.route_connection_links(vec!["dbx://connection/new?type=mysql".to_string()]));
-        assert!(!state.route_ai_config_links(vec!["dbx://settings/ai/new?provider=openai-compatible".to_string()]));
-        assert!(!state
-            .route_plugin_install_links(vec!["dbx://plugins/install?url=https://example.com/plugin.dbxp".to_string()]));
+        assert!(!state.route_connection_links(vec!["dataz://connection/new?type=mysql".to_string()]));
+        assert!(!state.route_ai_config_links(vec!["dataz://settings/ai/new?provider=openai-compatible".to_string()]));
+        assert!(!state.route_plugin_install_links(vec![
+            "dataz://plugins/install?url=https://example.com/plugin.datazp".to_string()
+        ]));
 
-        assert_eq!(state.activate_connection_links(), vec!["dbx://connection/new?type=mysql"]);
-        assert_eq!(state.activate_ai_config_links(), vec!["dbx://settings/ai/new?provider=openai-compatible"]);
+        assert_eq!(state.activate_connection_links(), vec!["dataz://connection/new?type=mysql"]);
+        assert_eq!(state.activate_ai_config_links(), vec!["dataz://settings/ai/new?provider=openai-compatible"]);
         assert_eq!(
             state.activate_plugin_install_links(),
-            vec!["dbx://plugins/install?url=https://example.com/plugin.dbxp"]
+            vec!["dataz://plugins/install?url=https://example.com/plugin.datazp"]
         );
-        assert!(state.route_connection_links(vec!["dbx://connection/new?type=postgres".to_string()]));
-        assert!(state.route_ai_config_links(vec!["dbx://settings/ai/new?provider=anthropic".to_string()]));
-        assert!(state
-            .route_plugin_install_links(vec!["dbx://plugins/install?url=https://example.com/next.dbxp".to_string()]));
+        assert!(state.route_connection_links(vec!["dataz://connection/new?type=postgres".to_string()]));
+        assert!(state.route_ai_config_links(vec!["dataz://settings/ai/new?provider=anthropic".to_string()]));
+        assert!(state.route_plugin_install_links(vec![
+            "dataz://plugins/install?url=https://example.com/next.datazp".to_string()
+        ]));
         assert!(state.activate_connection_links().is_empty());
         assert!(state.activate_ai_config_links().is_empty());
         assert!(state.activate_plugin_install_links().is_empty());
@@ -233,11 +235,11 @@ mod tests {
     fn dedupes_links_while_preserving_order() {
         assert_eq!(
             dedupe_links(vec![
-                "dbx://connection/new?type=mysql".to_string(),
-                "dbx://connection/new?type=postgres".to_string(),
-                "dbx://connection/new?type=mysql".to_string(),
+                "dataz://connection/new?type=mysql".to_string(),
+                "dataz://connection/new?type=postgres".to_string(),
+                "dataz://connection/new?type=mysql".to_string(),
             ]),
-            vec!["dbx://connection/new?type=mysql", "dbx://connection/new?type=postgres"]
+            vec!["dataz://connection/new?type=mysql", "dataz://connection/new?type=postgres"]
         );
     }
 }

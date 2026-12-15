@@ -11,7 +11,7 @@ export async function emitAlwaysOnTopToolbarVisibilityChanged(visible: boolean):
     const { emit } = await import("@tauri-apps/api/event");
     await emit(ALWAYS_ON_TOP_TOOLBAR_VISIBILITY_CHANGED_EVENT, visible);
   } catch (error) {
-    console.error("[DBX][window:always-on-top-toolbar-visibility-event]", error);
+    console.error("[Dataz][window:always-on-top-toolbar-visibility-event]", error);
   }
 }
 
@@ -27,7 +27,7 @@ export async function emitWindowAlwaysOnTopChanged(windowLabel: string, alwaysOn
     const payload: WindowAlwaysOnTopChangedPayload = { windowLabel, alwaysOnTop };
     await emit(WINDOW_ALWAYS_ON_TOP_CHANGED_EVENT, payload);
   } catch (error) {
-    console.error("[DBX][window:always-on-top-event]", windowLabel, error);
+    console.error("[Dataz][window:always-on-top-event]", windowLabel, error);
   }
 }
 
@@ -44,7 +44,7 @@ export async function raiseDetachedWindowsAboveMain(): Promise<void> {
       await win.show();
       await win.setFocus();
     } catch (error) {
-      console.error("[DBX][window:raise-detached]", win.label, error);
+      console.error("[Dataz][window:raise-detached]", win.label, error);
     }
   }
 }
@@ -68,6 +68,6 @@ export async function pinDetachedWindowIfMainPinned(detached: DetachedAlwaysOnTo
       }
     }
   } catch (error) {
-    console.error("[DBX][window:pin-detached-from-main]", error);
+    console.error("[Dataz][window:pin-detached-from-main]", error);
   }
 }

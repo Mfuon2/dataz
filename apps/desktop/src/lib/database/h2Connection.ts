@@ -104,7 +104,7 @@ export function h2FileJdbcUrlWithPath(source: string | undefined | null, path: s
     const { urlParams, hasAutoServer } = extractH2JdbcSemicolonParams(trimmed);
     if (hasAutoServer) return `${H2_FILE_PREFIX}${h2JdbcFileBasePath(path)};${urlParams}`;
 
-    // Keep the default that lets DBX's separate agents open the same file.
+    // Keep the default that lets Dataz's separate agents open the same file.
     const defaultUrl = h2FileJdbcUrl(path);
     return urlParams ? `${defaultUrl};${urlParams}` : defaultUrl;
   }

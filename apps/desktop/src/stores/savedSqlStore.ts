@@ -796,7 +796,7 @@ export const useSavedSqlStore = defineStore("savedSql", () => {
       try {
         await syncToLocalDirectory();
       } catch (error) {
-        console.warn("[DBX][saved-sql:sync:error]", error);
+        console.warn("[Dataz][saved-sql:sync:error]", error);
       }
     }
 
@@ -876,7 +876,7 @@ export const useSavedSqlStore = defineStore("savedSql", () => {
       bumpVersion();
       return saved;
     } catch (error) {
-      console.warn("[DBX][saved-sql:usage:error]", error);
+      console.warn("[Dataz][saved-sql:usage:error]", error);
       return existing;
     }
   }
@@ -988,7 +988,7 @@ export const useSavedSqlStore = defineStore("savedSql", () => {
     try {
       await syncPromise;
     } catch (error) {
-      console.warn("[DBX][saved-sql:sync:error]", error);
+      console.warn("[Dataz][saved-sql:sync:error]", error);
     } finally {
       if (pendingSync === syncPromise) {
         pendingSync = null;

@@ -5,7 +5,7 @@ compareModes: [schema, data]
 transferSupportLevel: family-compatible
 transferObjectFamily: oracle
 rustVariant: Dameng
-label: 达梦 DM8
+label: DM8
 dialect: Dameng
 runtimeMode: agent
 mcpMode: bridge

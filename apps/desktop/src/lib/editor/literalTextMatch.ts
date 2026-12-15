@@ -3,7 +3,7 @@
  * folds compatibility characters together: "," with "，", ";" with "；",
  * "A" with "Ａ", "1" with "１" and "①". Literal find/replace in a SQL editor
  * must only match the characters actually typed — turning "，" into "," (or a
- * replace-all doing so) silently changes the statement. DBX therefore filters
+ * replace-all doing so) silently changes the statement. Dataz therefore filters
  * every literal cursor hit down to the raw document text.
  *
  * NFC is used instead of a plain byte comparison so canonical equivalence is

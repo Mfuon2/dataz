@@ -51,7 +51,7 @@ export interface TabWindowTransferPayload extends TabWindowTransferEntry {
   dropCursorPhysical?: { x: number; y: number };
 }
 
-/** Temporary cursor state broadcast while a tab is being dragged between DBX windows. */
+/** Temporary cursor state broadcast while a tab is being dragged between Dataz windows. */
 export interface TabWindowDragPreviewPayload {
   transferId: string;
   sourceWindowLabel: string;
@@ -72,7 +72,7 @@ export interface TabWindowPlacement {
   y: number;
 }
 
-/** 供显式标签转移选择的 DBX 窗口。 */
+/** 供显式标签转移选择的 Dataz 窗口。 */
 export interface TabWindowTarget {
   label: string;
   title: string;
@@ -230,7 +230,7 @@ async function peekSharedTransfer<T>(key: string): Promise<T | null> {
 export async function storeDetachedTabTransfer(payload: TabWindowTransferPayload): Promise<void> {
   safeLocalStorageSet(transferStorageKey(payload.transferId), encodeTabWindowTransfer(payload));
   // Chromium does not consistently expose drag DataTransfer data to a separate
-  // WebView during `dragover`. Publish the active transfer so every DBX window
+  // WebView during `dragover`. Publish the active transfer so every Dataz window
   // can still recognize the drop before the browser reveals `getData()`.
   safeLocalStorageSet(ACTIVE_TRANSFER_STORAGE_KEY, activeTransferStorageValue(payload.transferId));
   await saveSharedTransfer(`${SHARED_TRANSFER_PREFIX}${payload.transferId}`, payload);
@@ -318,7 +318,7 @@ export async function waitForTabWindowTransferAccepted(transferId: string, timeo
 }
 
 /**
- * Finds the DBX window physically below the pointer when a native drag ends.
+ * Finds the Dataz window physically below the pointer when a native drag ends.
  * WebView2 does not reliably deliver DOM `drop` events between WebViews, so
  * this source-side hit test is the authoritative cross-window destination.
  */
@@ -348,7 +348,7 @@ export async function tabWindowAtCursor(): Promise<string | null> {
   return candidates.filter((candidate): candidate is { label: string; focused: boolean } => !!candidate).sort((a, b) => Number(b.focused) - Number(a.focused))[0]?.label ?? null;
 }
 
-/** Finds the visible DBX tab window containing a physical desktop point. */
+/** Finds the visible Dataz tab window containing a physical desktop point. */
 export async function tabWindowAtPhysicalPosition(cursorPhysical: { x: number; y: number }): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   const { getAllWindows } = await import("@tauri-apps/api/window");
@@ -369,7 +369,7 @@ export async function tabWindowAtPhysicalPosition(cursorPhysical: { x: number; y
   return candidates.filter((candidate): candidate is { label: string; focused: boolean } => !!candidate).sort((a, b) => Number(b.focused) - Number(a.focused))[0]?.label ?? null;
 }
 
-/** 列出其他可接收标签转移的 DBX 窗口。 */
+/** 列出其他可接收标签转移的 Dataz 窗口。 */
 export async function listOtherTabWindows(): Promise<TabWindowTarget[]> {
   if (!isTauriRuntime()) return [];
   const { getAllWindows, getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -545,7 +545,7 @@ export async function showTabDragPreviewWebview(title: string, cursorPhysical: {
   url.searchParams.set("title", title);
   const preview = new WebviewWindow(TAB_DRAG_PREVIEW_WEBVIEW_LABEL, {
     url: url.toString(),
-    title: "DBX tab preview",
+    title: "dataz tab preview",
     width: TAB_DRAG_PREVIEW_WIDTH + TAB_DRAG_PREVIEW_HOST_PADDING * 2,
     height: TAB_DRAG_PREVIEW_HEIGHT + TAB_DRAG_PREVIEW_HOST_PADDING * 2,
     visible: false,
@@ -631,7 +631,7 @@ export async function createDetachedTabWindow(payload: TabWindowTransferPayload,
   }
   const child = new WebviewWindow(label, {
     url: url.toString(),
-    title: "DBX",
+    title: "dataz",
     ...bounds,
     resizable: true,
     fullscreen: false,

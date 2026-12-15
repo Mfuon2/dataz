@@ -202,7 +202,7 @@ async function loadTopics() {
     topics.value = loaded;
     emit("loaded", loaded);
   } catch (e: unknown) {
-    console.warn("[DBX] Failed to load RocketMQ topics:", e);
+    console.warn("[Dataz] Failed to load RocketMQ topics:", e);
   } finally {
     if (requestVersion === loadRequestVersion) loading.value = false;
   }
@@ -366,7 +366,7 @@ defineExpose({
   display: flex;
   align-items: center;
   min-height: 34px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   transition:
@@ -463,7 +463,7 @@ defineExpose({
   z-index: 30;
   max-height: 240px;
   overflow: auto;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);

@@ -35,12 +35,12 @@ describe("connectionTransportRouteHint", () => {
 
   it("lists the route when every layer is enabled", () => {
     const hint = connectionTransportRouteHint(config([ssh({ name: "bastion" })]), t);
-    expect(hint).toBe("connection.transportRoutePath(path=DBX › bastion › 10.0.0.5)");
+    expect(hint).toBe("connection.transportRoutePath(path=Dataz › bastion › 10.0.0.5)");
   });
 
   it("says how many layers are disabled when only some of them are", () => {
     const hint = connectionTransportRouteHint(config([ssh({ name: "bastion" }), proxy({ enabled: false })]), t);
-    expect(hint).toBe("connection.transportRoutePathPartial(path=DBX › bastion › 10.0.0.5,disabled=1)");
+    expect(hint).toBe("connection.transportRoutePathPartial(path=Dataz › bastion › 10.0.0.5,disabled=1)");
   });
 
   it("treats a layer without an explicit flag as enabled, matching the backend", () => {
@@ -51,20 +51,20 @@ describe("connectionTransportRouteHint", () => {
 describe("transportRouteSegments", () => {
   it("leaves disabled layers out of the path", () => {
     const segments = transportRouteSegments(config([ssh({ name: "bastion" }), proxy({ name: "socks", enabled: false })]), t);
-    expect(segments).toEqual(["DBX", "bastion", "10.0.0.5"]);
+    expect(segments).toEqual(["Dataz", "bastion", "10.0.0.5"]);
   });
 
   it("falls back to the layer host, then to a default name", () => {
-    expect(transportRouteSegments(config([ssh({ name: "   " })]), t)).toEqual(["DBX", "jump.example.com", "10.0.0.5"]);
-    expect(transportRouteSegments(config([proxy({ name: "", host: "" })]), t)).toEqual(["DBX", "Proxy 1", "10.0.0.5"]);
+    expect(transportRouteSegments(config([ssh({ name: "   " })]), t)).toEqual(["Dataz", "jump.example.com", "10.0.0.5"]);
+    expect(transportRouteSegments(config([proxy({ name: "", host: "" })]), t)).toEqual(["Dataz", "Proxy 1", "10.0.0.5"]);
   });
 
   it("uses the caller's label resolver when one is given", () => {
     const segments = transportRouteSegments(config([ssh({ name: "bastion" })]), t, (layer, index) => `${index}:${layer.type}`);
-    expect(segments).toEqual(["DBX", "0:ssh", "10.0.0.5"]);
+    expect(segments).toEqual(["Dataz", "0:ssh", "10.0.0.5"]);
   });
 
   it("labels the destination when the connection has no host yet", () => {
-    expect(transportRouteSegments({ host: "", transport_layers: [] }, t)).toEqual(["DBX", "Database"]);
+    expect(transportRouteSegments({ host: "", transport_layers: [] }, t)).toEqual(["Dataz", "Database"]);
   });
 });

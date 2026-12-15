@@ -115,7 +115,7 @@ effective_write_allowed =
 
 ### 原生 MCP 发布链
 
-- `@dbx-app/mcp-server` 是轻量 Node 启动器，运行时选择对应平台的 Rust `dbx-mcp` 二进制。
+- `@dbx-app/mcp-server` 是轻量 Node 启动器，运行时选择对应平台的 Rust `dataz-mcp` 二进制。
 - `mcp-release.yml` 为 macOS、Linux 和 Windows 构建并发布平台包，再发布 MCP Server 启动器和原生 GitHub Release 归档。
 - 旧 `packages/node-core` 和 TypeScript MCP 运行时已删除，不再参与构建、测试或发布。
 - 本轮只修复发布配置和迁移冲突，没有实际向 npm 发布。
@@ -123,19 +123,19 @@ effective_write_allowed =
 ## 自动化验证结果
 
 ```text
-cargo test -p dbx-core mongo_shell --lib
+cargo test -p dataz-core mongo_shell --lib
   PASS
 
-cargo test -p dbx-mcp --no-default-features --lib --test protocol
+cargo test -p dataz-mcp --no-default-features --lib --test protocol
   PASS
 
-cargo test -p dbx-web mcp_
+cargo test -p dataz-web mcp_
   PASS
 
 pnpm --filter @dbx-app/mcp-server test
   PASS
 
-cargo check -p dbx-core -p dbx-web -p dbx-mcp
+cargo check -p dataz-core -p dataz-web -p dataz-mcp
   PASS
 
 cargo fmt --all -- --check

@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "dbx": {
-      "command": "dbx-mcp-server",
+    "dataz": {
+      "command": "dataz-mcp-server",
       "env": {
-        "DBX_WEB_URL": "http://localhost:4224",
-        "DBX_WEB_PASSWORD": "changeme"
+        "DATAZ_WEB_URL": "http://localhost:4224",
+        "DATAZ_WEB_PASSWORD": "changeme"
       }
     }
   }

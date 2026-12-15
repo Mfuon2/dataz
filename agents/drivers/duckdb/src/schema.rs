@@ -599,7 +599,7 @@ fn duckdb_completion_like_pattern(request: &db::CompletionAssistantRequest) -> S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dbx_core::models::connection::DatabaseType;
+    use dataz_core::models::connection::DatabaseType;
     #[test]
     fn duckdb_list_databases_includes_attached_database() {
         let unique = uuid::Uuid::new_v4();
@@ -894,10 +894,10 @@ mod tests {
         let edited_source = source.replace("SELECT 1", "SELECT 2");
         assert_ne!(edited_source, source);
 
-        let statements = dbx_core::object_source_sql::build_executable_object_source_statements(
-            dbx_core::object_source_sql::EditableObjectSourceSqlInput {
+        let statements = dataz_core::object_source_sql::build_executable_object_source_statements(
+            dataz_core::object_source_sql::EditableObjectSourceSqlInput {
                 database_type: DatabaseType::DuckDb,
-                object_type: dbx_core::db::ObjectSourceKind::View,
+                object_type: dataz_core::db::ObjectSourceKind::View,
                 schema: Some("main".to_string()),
                 name: "active_orders".to_string(),
                 source: edited_source,

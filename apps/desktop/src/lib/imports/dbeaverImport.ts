@@ -58,8 +58,8 @@ const profileMap: Record<string, ConnectionProfile> = {
   easysearch: { dbType: "easysearch", profile: "easysearch", label: "Easysearch", port: 9200, user: "" },
   doris: { dbType: "doris", profile: "doris", label: "Doris", port: 9030, user: "root" },
   starrocks: { dbType: "starrocks", profile: "starrocks", label: "StarRocks", port: 9030, user: "root" },
-  dameng: { dbType: "dameng", profile: "dm", label: "达梦 Dameng", port: 5236, user: "SYSDBA" },
-  dm: { dbType: "dameng", profile: "dm", label: "达梦 Dameng", port: 5236, user: "SYSDBA" },
+  dameng: { dbType: "dameng", profile: "dm", label: "Dameng", port: 5236, user: "SYSDBA" },
+  dm: { dbType: "dameng", profile: "dm", label: "Dameng", port: 5236, user: "SYSDBA" },
   gaussdb: { dbType: "gaussdb", profile: "gaussdb", label: "GaussDB", port: 5432, user: "gaussdb" },
   kwdb: { dbType: "kwdb", profile: "kwdb", label: "KWDB", port: 26257, user: "root" },
   opengauss: { dbType: "gaussdb", profile: "opengauss", label: "openGauss", port: 5432, user: "gaussdb" },
@@ -104,7 +104,7 @@ function firstNonEmptyString(...values: unknown[]) {
 function inferProfile(entry: DbeaverConnectionEntry): ConnectionProfile {
   const url = getString(entry.configuration?.url);
   if (/^jdbcx:/i.test(url)) return profileMap.jdbcx;
-  if (/^jdbc:xugu:/i.test(url)) return { dbType: "xugu", profile: "xugu", label: "虚谷 XuguDB", port: 5138, user: "" };
+  if (/^jdbc:xugu:/i.test(url)) return { dbType: "xugu", profile: "xugu", label: "XuguDB", port: 5138, user: "" };
   if (normalizeKey(entry.provider) === "opentenbase") return profileMap.opentenbase;
   const driverProfile = profileMap[normalizeKey(entry.driver)];
   if (driverProfile) return driverProfile;
@@ -312,7 +312,7 @@ export async function parseDbeaverImport(content: string): Promise<DbeaverImport
 
   // DBeaver stores declared folders separately and connections reference full
   // slash-delimited paths. Missing ancestors are created during DBeaver load,
-  // so mirror that behavior when producing DBX's nested sidebar layout.
+  // so mirror that behavior when producing Dataz's nested sidebar layout.
   const layout = buildSidebarLayoutFromFolderPaths(
     configs.map((config) => config.id),
     extractFolderPaths(dataSources),

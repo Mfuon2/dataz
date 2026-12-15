@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SITE_URL } from "../lib/siteUrl.mjs";
 import { LANGUAGES } from "./languages.mjs";
 
 const outputDirectory = fileURLToPath(new URL("../out/", import.meta.url));
@@ -46,7 +47,7 @@ const requiredContent = [
     file: `${language}.html`,
     includes: [`<html lang="${HTML_LANG[language] ?? language}"`, '"@type":"SoftwareApplication"'],
   })),
-  { file: "llms.txt", includes: ["100+ data systems", "25 MB", "Apache-2.0"] },
+  { file: "llms.txt", includes: ["# dataz", "database IDE", "Apache-2.0", "https://github.com/Mfuon2/dataz"] },
 ];
 
 for (const requirement of requiredContent) {
@@ -80,13 +81,13 @@ for (const file of localizedHtmlFiles) {
 console.log(`Static export semantics verified for ${localizedHtmlFiles.length} localized pages.`);
 
 const sitemap = await readFile(join(outputDirectory, "sitemap.xml"), "utf8");
-for (const localizedHome of LANGUAGES.map((language) => `https://dbxio.com/${language}`)) {
+for (const localizedHome of LANGUAGES.map((language) => `${SITE_URL}/${language}`)) {
   if (!sitemap.includes(`<loc>${localizedHome}</loc>`)) {
     throw new Error(`sitemap.xml is missing localized URL: ${localizedHome}`);
   }
 }
 
-for (const privateRoute of LANGUAGES.map((language) => `https://dbxio.com/${language}/issue`)) {
+for (const privateRoute of LANGUAGES.map((language) => `${SITE_URL}/${language}/issue`)) {
   if (sitemap.includes(`<loc>${privateRoute}</loc>`)) {
     throw new Error(`sitemap.xml must not advertise direct-only route: ${privateRoute}`);
   }

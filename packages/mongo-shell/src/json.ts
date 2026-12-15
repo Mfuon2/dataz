@@ -107,7 +107,7 @@ function readMongoTemplate(source: string, start: number): { value: string; end:
         if (next === "\r" && source[i + 1] === "\n") i++;
         continue;
       }
-      if (next === undefined || !Object.hasOwn(escapes, next)) return null;
+      if (next === undefined || !Object.prototype.hasOwnProperty.call(escapes, next)) return null;
       value += escapes[next];
     } else if (ch === "\r") {
       if (source[i + 1] === "\n") i++;
