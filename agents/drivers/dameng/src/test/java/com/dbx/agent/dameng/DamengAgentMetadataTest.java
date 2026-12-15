@@ -118,13 +118,13 @@ class DamengAgentMetadataTest {
 
         List<DatabaseInfo> databases = agent.listDatabases();
         List<String> schemas = agent.listSchemas();
-        List<TableInfo> tables = agent.listTables("DBX_TEST");
+        List<TableInfo> tables = agent.listTables("DATAZ_TEST");
 
-        Assertions.assertEquals(List.of("DBX_TEST", "SYSDBA"), databases.stream().map(DatabaseInfo::getName).toList());
-        Assertions.assertEquals(List.of("DBX_TEST", "SYSDBA"), schemas);
+        Assertions.assertEquals(List.of("DATAZ_TEST", "SYSDBA"), databases.stream().map(DatabaseInfo::getName).toList());
+        Assertions.assertEquals(List.of("DATAZ_TEST", "SYSDBA"), schemas);
         Assertions.assertEquals(List.of("CONNECTION_SMOKE"), tables.stream().map(TableInfo::getName).toList());
         Assertions.assertTrue(metadataCalls.contains("getSchemas"), metadataCalls.toString());
-        Assertions.assertTrue(metadataCalls.contains("getTables:Dataz\\_TEST"), metadataCalls.toString());
+        Assertions.assertTrue(metadataCalls.contains("getTables:DATAZ\\_TEST"), metadataCalls.toString());
     }
 
     @Test
@@ -2097,7 +2097,7 @@ class DamengAgentMetadataTest {
         Assertions.assertEquals(
             java.util.Set.of("ID"),
             DamengAgent.identityColumnsFromDdlText(
-                "CREATE TABLE \"DBX_TEST\".\"T\"\n(\n\"ID\" INT IDENTITY(1, 1) NOT NULL,\n"
+                "CREATE TABLE \"DATAZ_TEST\".\"T\"\n(\n\"ID\" INT IDENTITY(1, 1) NOT NULL,\n"
                     + "\"NAME\" VARCHAR(64),\nNOT CLUSTER PRIMARY KEY(\"ID\")) STORAGE(ON \"MAIN\") ;"
             )
         );
@@ -2110,7 +2110,7 @@ class DamengAgentMetadataTest {
         Assertions.assertEquals(
             java.util.Set.of(),
             DamengAgent.identityColumnsFromDdlText(
-                "CREATE TABLE \"DBX_TEST\".\"T\"\n(\n\"IDENTITY\" VARCHAR(32) DEFAULT 'IDENTITY(1,1)',\n"
+                "CREATE TABLE \"DATAZ_TEST\".\"T\"\n(\n\"IDENTITY\" VARCHAR(32) DEFAULT 'IDENTITY(1,1)',\n"
                     + "\"PLAIN\" INT,\n\"IDENTITY_KIND\" VARCHAR(8)) STORAGE(ON \"MAIN\") ;"
             )
         );
@@ -3158,7 +3158,7 @@ class DamengAgentMetadataTest {
             switch (method.getName()) {
                 case "getSchemas":
                     calls.add("getSchemas");
-                    return metadataResultSet(List.of(List.of("SYSDBA"), List.of("DBX_TEST")));
+                    return metadataResultSet(List.of(List.of("SYSDBA"), List.of("DATAZ_TEST")));
                 case "getTableTypes":
                     return metadataResultSet(List.of(List.of("", "TABLE", "")));
                 case "getTables":

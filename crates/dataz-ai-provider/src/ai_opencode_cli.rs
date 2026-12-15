@@ -271,7 +271,7 @@ fn opencode_process_env(config: &AiConfig, runtime_config: Value) -> Result<Vec<
 
 fn opencode_runtime_config(options: Option<&OpenCodeRunOptions>) -> Value {
     let mut config = Map::new();
-    config.insert("permission".to_string(), json!({ "*": "deny", "dbx_*": "allow" }));
+    config.insert("permission".to_string(), json!({ "*": "deny", "dataz_*": "allow" }));
 
     if let Some(options) = options {
         let command = options
@@ -571,7 +571,7 @@ fn classify_opencode_run_error(message: &str) -> String {
         format!("[openCodeNotAuthenticated] {message}")
     } else if lower.contains("dataz-mcp-server") || lower.contains("enoent") {
         format!("[dbxMcpMissing] {message}")
-    } else if lower.contains("mcp") && (lower.contains("dbx") || lower.contains("server")) {
+    } else if lower.contains("mcp") && (lower.contains("dataz") || lower.contains("server")) {
         format!("[openCodeMcpStartupFailed] {message}")
     } else if lower.contains("json") || lower.contains("protocol") {
         format!("[openCodeProtocolError] {message}")
@@ -712,7 +712,7 @@ mod tests {
             allow_dangerous: false,
             confirmed_write_sql: None,
             mcp_server_command: Some(CliAgentCommandSpec {
-                program: "/opt/dbx/dataz-mcp-server".to_string(),
+                program: "/opt/dataz/dataz-mcp-server".to_string(),
                 args: vec!["--stdio".to_string()],
             }),
             plugin_enabled_tools: Vec::new(),
@@ -890,15 +890,18 @@ mod tests {
         let runtime = opencode_runtime_config(Some(&options()));
 
         assert_eq!(runtime.pointer("/permission/*").and_then(Value::as_str), Some("deny"));
-        assert_eq!(runtime.pointer("/permission/dbx_*").and_then(Value::as_str), Some("allow"));
-        assert_eq!(runtime.pointer("/mcp/dbx/command/0").and_then(Value::as_str), Some("/opt/dbx/dataz-mcp-server"));
-        assert_eq!(runtime.pointer("/mcp/dbx/command/1").and_then(Value::as_str), Some("--stdio"));
+        assert_eq!(runtime.pointer("/permission/dataz_*").and_then(Value::as_str), Some("allow"));
         assert_eq!(
-            runtime.pointer("/mcp/dbx/environment/DATAZ_MCP_SCOPE_CONNECTION_ID").and_then(Value::as_str),
+            runtime.pointer("/mcp/dataz/command/0").and_then(Value::as_str),
+            Some("/opt/dataz/dataz-mcp-server")
+        );
+        assert_eq!(runtime.pointer("/mcp/dataz/command/1").and_then(Value::as_str), Some("--stdio"));
+        assert_eq!(
+            runtime.pointer("/mcp/dataz/environment/DATAZ_MCP_SCOPE_CONNECTION_ID").and_then(Value::as_str),
             Some("conn-1")
         );
         assert_eq!(
-            runtime.pointer("/mcp/dbx/environment/DATAZ_MCP_SCOPE_SCHEMA").and_then(Value::as_str),
+            runtime.pointer("/mcp/dataz/environment/DATAZ_MCP_SCOPE_SCHEMA").and_then(Value::as_str),
             Some("public")
         );
     }
@@ -974,12 +977,12 @@ mod tests {
         assert!(matches!(&reasoning[0], AgentEvent::ReasoningDelta { delta } if delta == "thinking"));
 
         let tool = parse_opencode_jsonl_event(
-            r#"{"type":"tool_use","part":{"id":"part-1","callID":"call-1","tool":"dbx_dbx_list_connections","state":{"status":"completed","input":{},"output":"ok"}}}"#,
+            r#"{"type":"tool_use","part":{"id":"part-1","callID":"call-1","tool":"dataz_dataz_list_connections","state":{"status":"completed","input":{},"output":"ok"}}}"#,
         )
         .unwrap();
         assert_eq!(tool.len(), 2);
         assert!(
-            matches!(&tool[0], AgentEvent::ToolCallStart { tool_call_id, tool_name, .. } if tool_call_id == "call-1" && tool_name == "dbx_dbx_list_connections")
+            matches!(&tool[0], AgentEvent::ToolCallStart { tool_call_id, tool_name, .. } if tool_call_id == "call-1" && tool_name == "dataz_dataz_list_connections")
         );
         assert!(matches!(&tool[1], AgentEvent::ToolCallEnd { result, is_error: false, .. } if result == "ok"));
 

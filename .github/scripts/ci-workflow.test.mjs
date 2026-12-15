@@ -228,7 +228,7 @@ test("shared Rust caches publish only complete builds outside the old cache name
     assert.ok(content.includes("prefix-key: v1-rust-complete"), name);
     assert.ok(content.includes("cache-on-failure: false"), name);
     assert.doesNotMatch(content, /cache-on-failure: true/);
-    assert.ok(content.includes("save-if: ${{ github.ref == 'refs/heads/main'"), name);
+    assert.ok(content.includes("save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))"), name);
   }
 });
 
@@ -504,7 +504,7 @@ test("Win7 TLS artifact names ignore the workspace lockfile", () => {
   assert.doesNotMatch(win7, /WIN7_PREBUILT_ARTIFACT_NAME: win7-(?:aws-lc|openssl).*hashFiles\('Cargo\.lock'/);
 });
 
-test("Win7 TLS artifacts come from main and retain a build fallback", () => {
+test("Win7 TLS artifacts come from dev and retain a build fallback", () => {
   const win7 = job("windows-win7-bundle");
   assert.ok(win7.includes("actions: read"));
   assert.doesNotMatch(win7, /uses: actions\/cache(?:\/restore|\/save)?@v4/);
@@ -514,12 +514,12 @@ test("Win7 TLS artifacts come from main and retain a build fallback", () => {
   ]) {
     assert.ok(win7.includes(`if: steps.${id}.outputs.run_id != ''`));
     assert.ok(win7.includes(`if: steps.${id}.outputs.run_id == ''`));
-    assert.ok(win7.includes(`if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.${id}.outputs.run_id == ''`));
+    assert.ok(win7.includes(`if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.${id}.outputs.run_id == ''`));
     assert.ok(win7.includes(`name: \${{ steps.${id}.outputs.name }}`));
     assert.ok(win7.indexOf(`name: Find prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`));
     assert.ok(win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Build prebuilt Win7 ${name}`));
-    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on main`));
-    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on main`));
+    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on dev`));
+    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on dev`));
   }
 });
 

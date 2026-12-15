@@ -346,7 +346,7 @@ mod tests {
         classify_response, has_complete_content_range, retry_after_delay_at, retry_delay, strong_etag, ClassifyError,
         ResumePlan,
     };
-    use super::{download_candidate_urls, resilient_download_bytes, DownloadSource};
+    use super::{resilient_download_bytes, DownloadSource};
     use reqwest::header::{HeaderMap, HeaderValue, CONTENT_RANGE, ETAG, RETRY_AFTER};
     use std::io::{Read, Write};
     use std::net::{Shutdown, TcpListener};

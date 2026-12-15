@@ -115,7 +115,7 @@ pub fn policy_allows_tool(policy: &McpGlobalPolicy, tool_name: &str) -> bool {
     let Some((prefix, _)) = tool_name.strip_prefix("dataz_").and_then(|rest| rest.split_once("__")) else {
         return false;
     };
-    !prefix.is_empty() && allowed.iter().any(|name| name == "dataz_*__*" || name == &format!("dbx_{prefix}__*"))
+    !prefix.is_empty() && allowed.iter().any(|name| name == "dataz_*__*" || name == &format!("dataz_{prefix}__*"))
 }
 
 /// Resolve an omitted or blank request database to the connection default.

@@ -14,8 +14,8 @@ if (tarballs.length !== expectedPackages.length) {
   throw new Error(`Expected ${expectedPackages.length} package tarballs, found ${tarballs.length}: ${tarballs.map(basename).join(", ")}`);
 }
 
-const installDirectory = mkdtempSync(join(tmpdir(), "dbx-package-install-"));
-writeFileSync(join(installDirectory, "package.json"), `${JSON.stringify({ name: "dbx-package-install-check", private: true }, null, 2)}\n`);
+const installDirectory = mkdtempSync(join(tmpdir(), "dataz-package-install-"));
+writeFileSync(join(installDirectory, "package.json"), `${JSON.stringify({ name: "dataz-package-install-check", private: true }, null, 2)}\n`);
 
 // Installing every release tarball together verifies workspace dependencies are publishable and semver-compatible.
 const install = spawnSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs], { cwd: installDirectory, stdio: "inherit" });

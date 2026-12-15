@@ -271,9 +271,9 @@ pub fn grok_cli_env(config: &AiConfig) -> Result<Vec<(String, String)>, String> 
 /// Grok MCP tool names are `server__tool` (no `mcp__` prefix). Permission rules
 /// must use `MCPTool(server__tool)` form — `mcp__server__tool` never matches.
 fn grok_mcp_permission_rules(options: &GrokRunOptions) -> Vec<String> {
-    let mut rules = vec!["MCPTool(dbx__*)".to_string()];
+    let mut rules = vec!["MCPTool(dataz__*)".to_string()];
     for tool in dbx_mcp_enabled_tools(options.agent_mode) {
-        rules.push(format!("MCPTool(dbx__{tool})"));
+        rules.push(format!("MCPTool(dataz__{tool})"));
     }
     rules
 }
@@ -722,7 +722,7 @@ fn classify_grok_run_error(stderr: &str) -> String {
         format!("[grokCliNotAuthenticated] Grok CLI is not authenticated. Run `grok login` and try again. {stderr}")
     } else if lower.contains("dataz-mcp-server") || lower.contains("enoent") {
         format!("[dbxMcpMissing] Dataz MCP server was not found. Install @dataz-app/mcp-server and try again. {stderr}")
-    } else if lower.contains("mcp") && (lower.contains("dbx") || lower.contains("server")) {
+    } else if lower.contains("mcp") && (lower.contains("dataz") || lower.contains("server")) {
         format!("[grokCliMcpStartupFailed] Grok could not start the Dataz MCP server. {stderr}")
     } else {
         format!("[grokCliRunFailed] Grok CLI failed. {stderr}")
@@ -864,7 +864,7 @@ mod tests {
         assert!(command.args.windows(2).any(|pair| pair == ["--model", "grok-4.5"]));
         assert!(command.args.iter().any(|arg| arg == "--disable-web-search"));
         // Grok permission rule form — not Claude-style mcp__server__tool.
-        assert!(command.args.windows(2).any(|pair| pair == ["--allow", "MCPTool(dbx__*)"]));
+        assert!(command.args.windows(2).any(|pair| pair == ["--allow", "MCPTool(dataz__*)"]));
         assert!(command.args.windows(2).any(|pair| pair == ["--allow", "MCPTool(dataz__dataz_list_tables)"]));
         assert!(!command.args.iter().any(|arg| arg.contains("mcp__dataz__")));
     }
@@ -1073,7 +1073,7 @@ esac
         assert!(toml.contains("DATAZ_MCP_ALLOW_WRITES = \"0\""));
         assert!(toml.contains("[permission]"));
         assert!(toml.contains("use_leader = false"));
-        assert!(toml.contains("MCPTool(dbx__*)"));
+        assert!(toml.contains("MCPTool(dataz__*)"));
         // Invalid fields removed: grok has no "always-approve" permission_mode,
         // and startup_timeout_sec/tool_timeout_sec/enabled_tools are not mcp_servers keys.
         assert!(!toml.contains("permission_mode"));

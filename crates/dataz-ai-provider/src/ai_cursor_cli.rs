@@ -347,7 +347,7 @@ fn classify_cursor_run_error(message: &str) -> String {
         format!("[cursorNotAuthenticated] {message}")
     } else if lower.contains("dataz-mcp-server") || lower.contains("enoent") {
         format!("[dbxMcpMissing] {message}")
-    } else if lower.contains("mcp") && (lower.contains("dbx") || lower.contains("server")) {
+    } else if lower.contains("mcp") && (lower.contains("dataz") || lower.contains("server")) {
         format!("[cursorMcpStartupFailed] {message}")
     } else if lower.contains("json") || lower.contains("protocol") {
         format!("[cursorProtocolError] {message}")
@@ -533,9 +533,9 @@ mod tests {
         let runtime = CursorIsolatedRuntime::create(Some(&options)).unwrap();
         let mcp: Value =
             serde_json::from_slice(&std::fs::read(runtime.workspace.join(".cursor/mcp.json")).unwrap()).unwrap();
-        assert_eq!(mcp.pointer("/mcpServers/dbx/command").and_then(Value::as_str), Some("node"));
+        assert_eq!(mcp.pointer("/mcpServers/dataz/command").and_then(Value::as_str), Some("node"));
         assert_eq!(
-            mcp.pointer("/mcpServers/dbx/env/DATAZ_MCP_SCOPE_CONNECTION_ID").and_then(Value::as_str),
+            mcp.pointer("/mcpServers/dataz/env/DATAZ_MCP_SCOPE_CONNECTION_ID").and_then(Value::as_str),
             Some("sqlite-1")
         );
         let permissions: Value =

@@ -5451,7 +5451,7 @@ mod tests {
             )
             .unwrap();
         assert!(plaintext.is_empty());
-        assert!(encrypted.starts_with("dbxenc1."));
+        assert!(encrypted.starts_with("datazenc1."));
 
         let locked_directory = tempfile::tempdir().unwrap();
         let locked_target =

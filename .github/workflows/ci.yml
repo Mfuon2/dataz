@@ -302,8 +302,8 @@ jobs:
           # those crate types.
           cache-workspace-crates: true
           cache-on-failure: false
-          # PR caches are large and branch-scoped; restore them from main without saving per-PR copies.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Warm dev for new PRs and reuse successful builds within each same-repository PR.
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
 
       # mold -run injects itself as `ld` through PATH for the whole process
       # tree. It must stay a wrapper: putting the linker into RUSTFLAGS or
@@ -312,6 +312,10 @@ jobs:
         run: mold -run pnpm test:packages
 
       - name: Node package publish dry run
+        # Check release builds and installation without paying for distribution-only LTO.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"
         run: mold -run pnpm publish:dry-run
 
       - name: Show sccache stats
@@ -587,8 +591,8 @@ jobs:
           "AWS_LC_SYS_STATIC=1" >> $env:GITHUB_ENV
           "AWS-LC artifact hit: ${{ steps.aws-lc-artifact.outputs.run_id != '' }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload prebuilt Win7 AWS-LC on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.aws-lc-artifact.outputs.run_id == ''
+      - name: Upload prebuilt Win7 AWS-LC on dev
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.aws-lc-artifact.outputs.run_id == ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.aws-lc-artifact.outputs.name }}
@@ -663,8 +667,8 @@ jobs:
           "OPENSSL_STATIC=1" >> $env:GITHUB_ENV
           "OpenSSL artifact hit: ${{ steps.openssl-artifact.outputs.run_id != '' }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload prebuilt Win7 OpenSSL on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.openssl-artifact.outputs.run_id == ''
+      - name: Upload prebuilt Win7 OpenSSL on dev
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.openssl-artifact.outputs.run_id == ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.openssl-artifact.outputs.name }}
@@ -1003,8 +1007,8 @@ jobs:
           workspaces: "./ -> target"
           shared-key: ci-rust-fmt-clippy-x86_64-unknown-linux-gnu
           cache-on-failure: false
-          # PR caches are large and branch-scoped; restore them from main without saving per-PR copies.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Warm dev for new PRs and reuse successful builds within each same-repository PR.
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
 
       - name: Cargo clippy
         run: |-
@@ -1128,8 +1132,8 @@ jobs:
           # Test linking dominates this job and sccache cannot cache those crate types.
           cache-workspace-crates: true
           cache-on-failure: false
-          # PR caches are large and branch-scoped; restore them from main without saving per-PR copies.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Warm dev for new PRs and reuse successful builds within each same-repository PR.
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
 
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
@@ -1239,12 +1243,12 @@ jobs:
       - name: Cache approved Maven assets
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.cache/dbx-offline-jdbc-maven
+          path: ${{ runner.temp }}/dataz-offline-jdbc-maven
           key: offline-jdbc-${{ hashFiles('apps/desktop/src/lib/database/managedJdbcAssets.json') }}
 
       - name: Build real managed JDBC payload
         env:
-          DBX_OFFLINE_JDBC_MAVEN_CACHE: ~/.cache/dbx-offline-jdbc-maven
+          DATAZ_OFFLINE_JDBC_MAVEN_CACHE: ${{ runner.temp }}/dataz-offline-jdbc-maven
         run: |
           python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
           JDBC_VERSION="$(sed -nE "s/^version[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" plugins/jdbc/build.gradle | head -n 1)"
@@ -1618,7 +1622,7 @@ jobs:
           # A failed bundled native build can leave link-compatible but invalid artifacts.
           shared-key: ci-agent-rust-v2-${{ matrix.driver }}
           cache-on-failure: false
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
@@ -1760,7 +1764,7 @@ jobs:
           prefix-key: v1-rust-complete
           workspaces: agents/drivers/tdengine -> target
           cache-on-failure: false
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.version == '3.4.2.2' }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.version == '3.4.2.2' }}
       - name: Run one live engine and version
         env:
           SCENARIO: ${{ matrix.scenario }}
