@@ -25,13 +25,13 @@ pub(crate) fn cleanup_mcp_installation_temp_files() {
 }
 
 const MCP_PACKAGE_NAME: &str = "@dataz-app/mcp-server";
-const MCP_LATEST_URL: &str = "https://registry.npmjs.org/@dbx-app%2fmcp-server/latest";
+const MCP_LATEST_URL: &str = "https://registry.npmjs.org/@dataz-app%2fmcp-server/latest";
 const MCP_UNINSTALL_COMMAND: &str = "npm uninstall -g @dataz-app/mcp-server";
 const MCP_PNPM_UNINSTALL_COMMAND: &str = "pnpm remove -g @dataz-app/mcp-server";
 const MCP_BUN_UNINSTALL_COMMAND: &str = "bun remove -g @dataz-app/mcp-server";
 const MCP_MIN_NODE_VERSION: NodeVersion = NodeVersion { major: 18, minor: 18, patch: 0 };
 const MCP_MIN_NODE_VERSION_REQUIREMENT: &str = ">=18.18.0";
-const SHELL_COMMAND_MARKER: &str = "__DBX_MCP_COMMAND_OUTPUT_START__";
+const SHELL_COMMAND_MARKER: &str = "__DATAZ_MCP_COMMAND_OUTPUT_START__";
 
 #[derive(Debug, Serialize)]
 pub struct McpServerStatus {
@@ -491,7 +491,8 @@ fn uninstall_npm_mcp_server_sync() -> Result<String, String> {
 }
 
 async fn fetch_latest_mcp_version() -> Result<String, String> {
-    let mut builder = reqwest::Client::builder().timeout(Duration::from_secs(10)).user_agent("dbx-mcp-status-checker");
+    let mut builder =
+        reqwest::Client::builder().timeout(Duration::from_secs(10)).user_agent("dataz-mcp-status-checker");
     let proxy_url =
         tauri::async_runtime::spawn_blocking(dataz_core::update::system_proxy_url).await.map_err(|e| e.to_string())?;
     if let Some(proxy_url) = proxy_url {
@@ -1620,9 +1621,9 @@ fn user_shell_invocation_args(script: &str) -> (String, Vec<String>) {
 #[cfg(not(windows))]
 fn bash_login_script(script: &str) -> String {
     format!(
-        "for dbx_profile in ~/.bash_profile ~/.bash_login ~/.profile ~/.bashrc; do \
-         [ -r \"$dbx_profile\" ] && . \"$dbx_profile\"; \
-         done; unset dbx_profile; {script}"
+        "for dataz_profile in ~/.bash_profile ~/.bash_login ~/.profile ~/.bashrc; do \
+         [ -r \"$dataz_profile\" ] && . \"$dataz_profile\"; \
+         done; unset dataz_profile; {script}"
     )
 }
 
@@ -1708,7 +1709,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("dbx-pnpm-10-27-fixture-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("dataz-pnpm-10-27-fixture-{}-{nonce}", std::process::id()));
         let pnpm_home = root.join("pnpm-home");
         let launcher_path = pnpm_home.join(launcher_name);
         let pnpm_path = pnpm_home.join(if cfg!(windows) { "pnpm.cmd" } else { "pnpm" });
@@ -1717,7 +1718,7 @@ mod tests {
             .join(".pnpm")
             .join("@dataz-app+mcp-server@0.4.71")
             .join("node_modules")
-            .join("@dbx-app")
+            .join("@dataz-app")
             .join("mcp-server");
         let script_path = package_root.join("bin").join("dataz-mcp-server.js");
 
@@ -1759,13 +1760,13 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("dbx-bun-fixture-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("dataz-bun-fixture-{}-{nonce}", std::process::id()));
         let bun_install = root.join(".bun");
         let bin_dir = bun_install.join("bin");
         let launcher_path = bin_dir.join(launcher_name);
         let bun_path = bin_dir.join(if cfg!(windows) { "bun.exe" } else { "bun" });
         let global_modules_root = bun_install.join("install").join("global").join("node_modules");
-        let package_root = global_modules_root.join("@dbx-app").join("mcp-server");
+        let package_root = global_modules_root.join("@dataz-app").join("mcp-server");
         let script_path = package_root.join("bin").join("dataz-mcp-server.js");
 
         std::fs::create_dir_all(script_path.parent().unwrap()).unwrap();
@@ -1869,7 +1870,7 @@ mod tests {
 
     #[test]
     fn reported_global_root_can_be_resolved_before_it_exists() {
-        let path = std::env::temp_dir().join(format!("dbx-mcp-missing-root-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("dataz-mcp-missing-root-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
 
         assert_eq!(normalized_reported_path(&path), Some(path));
@@ -1934,7 +1935,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("dbx-mcp-package-test-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dataz-mcp-package-test-{}-{nonce}", std::process::id()));
         let current_entry = dir.join("bin").join("dataz-mcp-server.js");
         std::fs::create_dir_all(current_entry.parent().unwrap()).unwrap();
         std::fs::write(&current_entry, "// native launcher\n").unwrap();
@@ -1971,8 +1972,8 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("dbx-mcp-script-entry-test-{}-{nonce}", std::process::id()));
-        let package_root = dir.join("@dbx-app").join("mcp-server");
+        let dir = std::env::temp_dir().join(format!("dataz-mcp-script-entry-test-{}-{nonce}", std::process::id()));
+        let package_root = dir.join("@dataz-app").join("mcp-server");
         let declared_entry = package_root.join("bin").join("dataz-mcp-server.js");
         let undeclared_entry = package_root.join("bin").join("other.js");
 
@@ -2193,10 +2194,10 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("dbx-bun-native-fixture-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("dataz-bun-native-fixture-{}-{nonce}", std::process::id()));
         let global_modules_root = root.join("install").join("global").join("node_modules");
         let package_root = global_modules_root.join(MCP_PACKAGE_NAME);
-        let native_package_root = global_modules_root.join("@dbx-app").join("mcp-native");
+        let native_package_root = global_modules_root.join("@dataz-app").join("mcp-native");
         let native_binary = native_package_root.join("bin").join("dataz-mcp");
         std::fs::create_dir_all(package_root.join("bin")).unwrap();
         std::fs::create_dir_all(native_binary.parent().unwrap()).unwrap();
@@ -2232,7 +2233,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("dbx-mcp-unrecognized-shim-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("dataz-mcp-unrecognized-shim-{}-{nonce}", std::process::id()));
         let target = root.join("target.js");
         let launcher = root.join("dataz-mcp-server");
         std::fs::create_dir_all(&root).unwrap();
@@ -2249,9 +2250,9 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("dbx-mcp-native-package-test-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dataz-mcp-native-package-test-{}-{nonce}", std::process::id()));
         let npm_root = dir.join("node_modules");
-        let package_root = npm_root.join("@dbx-app").join("mcp-server");
+        let package_root = npm_root.join("@dataz-app").join("mcp-server");
         let package_name = "@dataz-app/mcp-win32-x64";
         let binary_name = "dataz-mcp.exe";
         let nested_binary = package_root.join("node_modules").join(package_name).join("bin").join(binary_name);
@@ -2329,7 +2330,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("dbx mise shim test {} {nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dataz mise shim test {} {nonce}", std::process::id()));
         let shim_dir = dir.join("mise").join("shims");
         let shim_path = shim_dir.join("dataz-mcp-server.exe");
         let node_path = dir.join("mise").join("installs").join("node").join("22.23.1").join("node.exe");
@@ -2338,7 +2339,7 @@ mod tests {
             .join("installs")
             .join("npm-db-server")
             .join("node_modules")
-            .join("@dbx-app")
+            .join("@dataz-app")
             .join("mcp-server");
         let script_path = package_root.join("bin").join("dataz-mcp-server.js");
 
@@ -2438,7 +2439,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("dbx-pnpm-local-fixture-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("dataz-pnpm-local-fixture-{}-{nonce}", std::process::id()));
         let node_modules = root.join("project").join("node_modules");
         let launcher_dir = node_modules.join(".bin");
         let launcher_path = launcher_dir.join("dataz-mcp-server");
@@ -2487,7 +2488,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("dbx-mcp-npm-regression-{}-{nonce}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("dataz-mcp-npm-regression-{}-{nonce}", std::process::id()));
         let npm_root = root.join("lib").join("node_modules");
         let package_root = npm_root.join(MCP_PACKAGE_NAME);
         let script_path = package_root.join("bin").join("dataz-mcp-server.js");
@@ -2678,7 +2679,7 @@ mod tests {
         use std::time::{SystemTime, UNIX_EPOCH};
 
         let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("dbx-mcp-runtime-test-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dataz-mcp-runtime-test-{}-{nonce}", std::process::id()));
         let prefix = dir.join("prefix");
         let npm_root = prefix.join("lib").join("node_modules");
         let package_root = npm_root.join(super::MCP_PACKAGE_NAME);
@@ -2837,7 +2838,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_command_lookup_prefers_cmd_over_extensionless_shim() {
-        let dir = std::env::temp_dir().join(format!("dbx-mcp-command-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dataz-mcp-command-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let extensionless = dir.join("codex");
         let cmd = dir.join("codex.cmd");
@@ -2856,7 +2857,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_command_lookup_rejects_extensionless_only_shim() {
-        let dir = std::env::temp_dir().join(format!("dbx-mcp-command-extensionless-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dataz-mcp-command-extensionless-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let extensionless = dir.join("codex");
         std::fs::write(&extensionless, "#!/bin/sh\n").unwrap();

@@ -317,7 +317,7 @@ Legacy connection scope variables can still narrow the dataz allowlist for exist
 ```json
 {
   "mcpServers": {
-    "dbx-production-scope": {
+    "dataz-production-scope": {
       "command": "dataz-mcp-server",
       "env": {
         "DATAZ_MCP_SCOPE_CONNECTION_NAME": "production-postgres",
@@ -690,7 +690,7 @@ dataz 在 **设置 → MCP** 中保存一份权威策略，并在每次请求时
 ```json
 {
   "mcpServers": {
-    "dbx-production-scope": {
+    "dataz-production-scope": {
       "command": "dataz-mcp-server",
       "env": {
         "DATAZ_MCP_SCOPE_CONNECTION_NAME": "production-postgres",

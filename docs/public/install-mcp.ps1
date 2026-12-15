@@ -47,7 +47,7 @@ function Remove-McpReplacementTempFiles([string]$Directory) {
         if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
         Get-ChildItem -LiteralPath $Directory -Force -ErrorAction Stop | Where-Object {
             !$_.PSIsContainer -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
-            $_.Name -imatch '\Adbx-mcp\.exe[~.]RF[0-9a-f]+\.TMP\z'
+            $_.Name -imatch '\Adataz-mcp\.exe[~.]RF[0-9a-f]+\.TMP\z'
         } | ForEach-Object {
             # A running MCP process may still hold the old executable; retry on the next run.
             # A READONLY attribute makes [IO.File]::Delete throw, so one read-only
@@ -59,8 +59,8 @@ function Remove-McpReplacementTempFiles([string]$Directory) {
 }
 function Send-EnvironmentChangeNotification {
     try {
-        if (!('DbxInstaller.NativeMethods' -as [type])) {
-            Add-Type -Namespace DbxInstaller -Name NativeMethods -MemberDefinition @'
+        if (!('DatazInstaller.NativeMethods' -as [type])) {
+            Add-Type -Namespace DatazInstaller -Name NativeMethods -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
 public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);
 '@
@@ -69,7 +69,7 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
         # HWND_BROADCAST (0xffff), WM_SETTINGCHANGE (0x1a), SMTO_ABORTIFHUNG (0x2).
         # [Environment]::SetEnvironmentVariable sent this automatically; the raw
         # registry write below has to do it itself or running apps never learn.
-        [void][DbxInstaller.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$notified)
+        [void][DatazInstaller.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$notified)
     } catch {}
 }
 function Get-UpdatedUserPath([string]$Raw, [string]$Directory) {
@@ -136,7 +136,7 @@ function Test-McpArchiveAttestation([string]$Archive) {
     if ($LASTEXITCODE -ne 0) { throw 'GitHub release attestation verification failed; existing installation unchanged.' }
 }
 
-function Install-DbxMcp {
+function Install-DatazMcp {
     $platform = Get-McpPlatform
     $installDir = [IO.Path]::GetFullPath((Join-Path $HOME '.dataz\bin'))
     [IO.Directory]::CreateDirectory($installDir) | Out-Null
@@ -218,4 +218,4 @@ function Install-DbxMcp {
     }
 }
 
-Install-DbxMcp
+Install-DatazMcp

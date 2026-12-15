@@ -85,8 +85,8 @@ configure_path() {
       ;;
     *) printf '\nAdd %s to PATH for terminal use. Client configs already use the absolute path.\n' "$install_dir"; return ;;
   esac
-  if ! grep -Fq '# added by dbx installer' "$rc_file" 2>/dev/null; then
-    printf '\n# added by dbx installer\nexport PATH="$HOME/.dataz/bin:$PATH"\n' >> "$rc_file" ||
+  if ! grep -Fq '# added by Dataz installer' "$rc_file" 2>/dev/null; then
+    printf '\n# added by Dataz installer\nexport PATH="$HOME/.dataz/bin:$PATH"\n' >> "$rc_file" ||
       printf 'Could not update %s; add %s to PATH manually.\n' "$rc_file" "$install_dir" >&2
   fi
 }

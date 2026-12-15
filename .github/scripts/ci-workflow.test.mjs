@@ -308,9 +308,9 @@ test("S3 and secretless Rust jobs export identical compiler wrappers", (context)
 
 test("Rust build timings remain available after failures without waiting for cancelled runs", () => {
   for (const [name, artifact, location] of [
-    ["rust-fmt-clippy", "DBX-clippy-cargo-timings", "target/cargo-timings/"],
-    ["rust-test", "DBX-rust-${{ matrix.group }}-cargo-timings", "target/cargo-timings/"],
-    ["agent-rust", "DBX-agent-${{ matrix.driver }}-cargo-timings", "agents/drivers/${{ matrix.driver }}/target/cargo-timings/"],
+    ["rust-fmt-clippy", "Dataz-clippy-cargo-timings", "target/cargo-timings/"],
+    ["rust-test", "Dataz-rust-${{ matrix.group }}-cargo-timings", "target/cargo-timings/"],
+    ["agent-rust", "Dataz-agent-${{ matrix.driver }}-cargo-timings", "agents/drivers/${{ matrix.driver }}/target/cargo-timings/"],
   ]) {
     const content = job(name);
     assert.match(content, /name: Upload Rust Cargo timings\s+if: always\(\) && !cancelled\(\)\s+uses: actions\/upload-artifact@[a-f0-9]{40} # v6/);
@@ -476,9 +476,9 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(hostConfig.includes('rustflags = ["-Clink-arg=/Brepro"]'));
   assert.ok(win7.includes('CARGO_BUILD_JOBS: "1"'));
   assert.ok(win7.includes("--timings"));
-  assert.ok(win7.includes("name: DBX-win7-cargo-timings"));
+  assert.ok(win7.includes("name: Dataz-win7-cargo-timings"));
   assert.ok(win7.includes("path: target/cargo-timings/"));
-  assert.ok(win7.includes("name: Measure dbx library command registry expansion"));
+  assert.ok(win7.includes("name: Measure Dataz library command registry expansion"));
   assert.ok(win7.includes("if: vars.WIN7_REGISTRY_AB == 'true'"));
   assert.ok(win7.includes("--package dataz"));
   assert.ok(win7.includes("--lib"));
@@ -488,12 +488,12 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(win7.includes('"-Zdump-mono-stats=$outputDir"'));
   assert.ok(win7.includes('"-Zdump-mono-stats-format=json"'));
   assert.ok(win7.includes("git restore --source=HEAD -- $sourcePath"));
-  assert.ok(win7.includes("name: DBX-win7-dbx-lib-command-registry-ab"));
+  assert.ok(win7.includes("name: Dataz-win7-command-registry-ab"));
   assert.ok(win7.includes("if: always() && vars.WIN7_REGISTRY_AB == 'true'"));
-  assert.ok(win7.includes("path: ${{ runner.temp }}/dbx-lib-command-registry-ab/"));
+  assert.ok(win7.includes("path: ${{ runner.temp }}/dataz-lib-command-registry-ab/"));
   assert.ok(win7.includes("retention-days: 3"));
-  assert.ok(win7.indexOf("name: Build DBX for Windows 7") < win7.indexOf("name: Measure dbx library command registry expansion"));
-  assert.ok(win7.indexOf("name: Measure dbx library command registry expansion") < win7.indexOf("name: Upload dbx library command registry A/B"));
+  assert.ok(win7.indexOf("name: Build DBX for Windows 7") < win7.indexOf("name: Measure Dataz library command registry expansion"));
+  assert.ok(win7.indexOf("name: Measure Dataz library command registry expansion") < win7.indexOf("name: Upload Dataz library command registry A/B"));
   assert.doesNotMatch(win7, /^\s+(?:CC|CXX):/m);
 });
 

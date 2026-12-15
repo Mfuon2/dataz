@@ -16,11 +16,11 @@ fn is_replacement_temp_file(name: &str) -> bool {
         .is_some_and(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
-/// `.dbx-mcp-install.<guid N>`: the working directory one installer run creates.
+/// `.dataz-mcp-install.<guid N>`: the working directory one installer run creates.
 /// Its `finally` cleanup never runs when the install is hard-killed (#13009).
 fn is_install_work_directory(name: &str) -> bool {
     name.to_ascii_lowercase()
-        .strip_prefix(".dbx-mcp-install.")
+        .strip_prefix(".dataz-mcp-install.")
         .is_some_and(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
@@ -114,7 +114,8 @@ mod tests {
         fn new() -> Self {
             let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
             let sequence = NEXT_DIRECTORY_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("dbx-mcp-cleanup-{}-{nonce}-{sequence}", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("dataz-mcp-cleanup-{}-{nonce}-{sequence}", std::process::id()));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
@@ -139,7 +140,7 @@ mod tests {
         }
         for name in [
             "dataz-mcp.exe",
-            ".dbx-mcp-version",
+            ".dataz-mcp-version",
             "dataz-mcp.exe~RF.TMP",
             "dataz-mcp.exe~RFxyz.TMP",
             "dataz-mcp.exe~RF123.TMP.bak",
@@ -157,17 +158,17 @@ mod tests {
     #[test]
     fn removes_only_abandoned_install_work_directories() {
         let directory = TestDirectory::new();
-        let abandoned = directory.0.join(".dbx-mcp-install.0123456789abcdef0123456789abcdef");
+        let abandoned = directory.0.join(".dataz-mcp-install.0123456789abcdef0123456789abcdef");
         fs::create_dir(&abandoned).unwrap();
         fs::write(abandoned.join("npm.tgz"), b"partial download").unwrap();
-        let unrelated = directory.0.join(".dbx-mcp-install.not-a-guid");
+        let unrelated = directory.0.join(".dataz-mcp-install.not-a-guid");
         fs::create_dir(&unrelated).unwrap();
 
         assert_eq!(sweep(&directory.0, Duration::ZERO).unwrap(), 1);
         assert!(!abandoned.exists());
         assert!(unrelated.exists());
 
-        let live = directory.0.join(".dbx-mcp-install.fedcba9876543210fedcba9876543210");
+        let live = directory.0.join(".dataz-mcp-install.fedcba9876543210fedcba9876543210");
         fs::create_dir(&live).unwrap();
         assert_eq!(sweep(&directory.0, INSTALL_DIRECTORY_MINIMUM_AGE).unwrap(), 0);
         assert!(live.exists());
@@ -177,7 +178,7 @@ mod tests {
     fn removes_only_matching_files_without_recursing() {
         let directory = TestDirectory::new();
         let stale = ["dataz-mcp.exe~RF8c73e4f.TMP", "DATAZ-MCP.EXE~rfABC123.tmp"];
-        let preserved = ["dataz-mcp.exe", ".dbx-mcp-version", "other.tmp", "dataz-mcp.exe~RFxyz.TMP"];
+        let preserved = ["dataz-mcp.exe", ".dataz-mcp-version", "other.tmp", "dataz-mcp.exe~RFxyz.TMP"];
         for name in stale.iter().chain(preserved.iter()) {
             fs::write(directory.0.join(name), b"original contents").unwrap();
         }
@@ -231,7 +232,7 @@ mod tests {
         symlink(&target_file, &file_link).unwrap();
         let dir_link = directory.0.join("linked-bin");
         symlink(&target.0, &dir_link).unwrap();
-        let work_link = directory.0.join(".dbx-mcp-install.0123456789abcdef0123456789abcdef");
+        let work_link = directory.0.join(".dataz-mcp-install.0123456789abcdef0123456789abcdef");
         symlink(&target.0, &work_link).unwrap();
 
         assert_eq!(cleanup_directory(&directory.0).unwrap(), 0);

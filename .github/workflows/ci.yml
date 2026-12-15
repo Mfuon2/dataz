@@ -329,7 +329,7 @@ jobs:
       # An env RUSTFLAGS replaces .cargo/config.toml target rustflags, so the
       # 8 MiB main-thread stack must be repeated here: without it the Windows PE
       # keeps the 1 MiB linker default and deep connect/serde call stacks abort
-      # with 0xC00000FD ("DBX 已停止工作"). Verified below for x64 and ARM64.
+      # with 0xC00000FD (application stopped working). Verified below for x64 and ARM64.
       RUSTFLAGS: -C debuginfo=line-tables-only -C target-feature=+crt-static -C link-arg=/STACK:8388608
       RUSTC_WRAPPER: sccache
       # Prefer S3 when available; GitHub's 10 GB cache quota evicts the shared
@@ -419,7 +419,7 @@ jobs:
       # An env RUSTFLAGS replaces .cargo/config.toml target rustflags, so the
       # 8 MiB main-thread stack must be repeated here: without it the Windows PE
       # keeps the 1 MiB linker default and deep connect/serde call stacks abort
-      # with 0xC00000FD ("DBX 已停止工作"). Guarded by assert-win7-pe-compat.ps1.
+      # with 0xC00000FD (application stopped working). Guarded by assert-win7-pe-compat.ps1.
       RUSTFLAGS: -C debuginfo=line-tables-only -C target-feature=+crt-static -C link-arg=/STACK:8388608
       RUSTC_WRAPPER: sccache
       # Prefer S3 when available; GitHub's 10 GB cache quota evicts the shared
@@ -705,7 +705,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: DBX-win7-cargo-timings
+          name: Dataz-win7-cargo-timings
           path: target/cargo-timings/
           if-no-files-found: warn
           retention-days: 7
@@ -738,16 +738,16 @@ jobs:
       - name: Upload Windows 7 test installer
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: DBX-win7-fixed-runtime-test
+          name: Dataz-win7-fixed-runtime-test
           path: target/x86_64-win7-windows-msvc/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 7
 
-      - name: Measure dbx library command registry expansion
+      - name: Measure Dataz library command registry expansion
         if: vars.WIN7_REGISTRY_AB == 'true'
         shell: pwsh
         run: |
-          $resultRoot = Join-Path $env:RUNNER_TEMP "dbx-lib-command-registry-ab"
+          $resultRoot = Join-Path $env:RUNNER_TEMP "dataz-lib-command-registry-ab"
           $sourcePath = "src-tauri/src/lib.rs"
           New-Item -ItemType Directory -Force -Path $resultRoot | Out-Null
           $env:TAURI_CONFIG = Get-Content src-tauri/tauri.webview2-win7-fixed.conf.json -Raw
@@ -842,7 +842,7 @@ jobs:
           }
 
           @(
-            "### dbx library command registry A/B"
+            "### Dataz library command registry A/B"
             ""
             "| Registry | Commands | Definitions | Estimated cost | Seconds |"
             "| --- | ---: | ---: | ---: | ---: |"
@@ -850,12 +850,12 @@ jobs:
             "| Half | $($results['half'].Commands) | $($results['half'].Definitions) | $($results['half'].TotalEstimate) | $($results['half'].Seconds) |"
           ) | Add-Content $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload dbx library command registry A/B
+      - name: Upload Dataz library command registry A/B
         if: always() && vars.WIN7_REGISTRY_AB == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: DBX-win7-dbx-lib-command-registry-ab
-          path: ${{ runner.temp }}/dbx-lib-command-registry-ab/
+          name: Dataz-win7-command-registry-ab
+          path: ${{ runner.temp }}/dataz-lib-command-registry-ab/
           if-no-files-found: error
           retention-days: 3
 
@@ -870,7 +870,7 @@ jobs:
       # An env RUSTFLAGS replaces .cargo/config.toml target rustflags, so the
       # 8 MiB main-thread stack must be repeated here: without it the Windows PE
       # keeps the 1 MiB linker default and deep connect/serde call stacks abort
-      # with 0xC00000FD ("DBX 已停止工作"). Guarded by assert-win7-pe-compat.ps1.
+      # with 0xC00000FD (application stopped working). Guarded by assert-win7-pe-compat.ps1.
       RUSTFLAGS: -C debuginfo=line-tables-only -C target-feature=+crt-static -C link-arg=/STACK:8388608
       RUSTC_WRAPPER: sccache
       # Prefer S3 when available; GitHub's 10 GB cache quota evicts the shared
@@ -1014,7 +1014,7 @@ jobs:
         if: always() && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: DBX-clippy-cargo-timings
+          name: Dataz-clippy-cargo-timings
           path: target/cargo-timings/
           if-no-files-found: ignore
           retention-days: 3
@@ -1161,7 +1161,7 @@ jobs:
         if: always() && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: DBX-rust-${{ matrix.group }}-cargo-timings
+          name: Dataz-rust-${{ matrix.group }}-cargo-timings
           path: target/cargo-timings/
           if-no-files-found: ignore
           retention-days: 3
@@ -1341,7 +1341,7 @@ jobs:
               - 'scripts/run-check.mjs'
               - 'crates/dataz-core/src/**'
               - 'crates/dataz-drivers/src/**'
-              - 'crates/dbx-driver-*/src/**'
+              - 'crates/dataz-driver-*/src/**'
               - 'crates/dataz-sql*/src/**'
               - 'crates/dataz-formats/src/**'
               - 'crates/dataz-types/src/**'
@@ -1641,7 +1641,7 @@ jobs:
         if: always() && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: DBX-agent-${{ matrix.driver }}-cargo-timings
+          name: Dataz-agent-${{ matrix.driver }}-cargo-timings
           path: agents/drivers/${{ matrix.driver }}/target/cargo-timings/
           if-no-files-found: ignore
           retention-days: 3

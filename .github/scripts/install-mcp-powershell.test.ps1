@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../docs/public/install-mcp.ps1') -Raw
-. ([scriptblock]::Create(($source -replace '(?m)^Install-DbxMcp\s*$', '')))
+. ([scriptblock]::Create(($source -replace '(?m)^Install-DatazMcp\s*$', '')))
 $originalHome = $HOME
-$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('dbx-mcp-ps-test-' + [Guid]::NewGuid().ToString('N'))
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('dataz-mcp-ps-test-' + [Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($testRoot) | Out-Null
 $realTar = (Get-Command tar).Source
 $script:count = 0
@@ -42,7 +42,7 @@ function New-Fixture([string]$Platform, [string]$Mode) {
     $script:mode = $Mode
     $script:requests = @()
     $script:fixture = Join-Path $testRoot ([Guid]::NewGuid().ToString('N'))
-    $homePath = Join-Path $script:fixture "DBX User's home"
+    $homePath = Join-Path $script:fixture "DATAZ User's home"
     [IO.Directory]::CreateDirectory($homePath) | Out-Null
     Set-Variable HOME -Scope Global -Force -Value $homePath
     $packageBin = Join-Path $script:fixture 'source/package/bin'
@@ -72,7 +72,7 @@ function New-Fixture([string]$Platform, [string]$Mode) {
     $script:marker = Join-Path $HOME '.dataz/bin/.dataz-mcp-version'
 }
 function Expect-Failure([string]$Pattern) {
-    try { Install-DbxMcp | Out-Null } catch {
+    try { Install-DatazMcp | Out-Null } catch {
         Assert-True ($_.Exception.Message -match $Pattern) "Unexpected error: $_"
         return
     }
@@ -83,7 +83,7 @@ try {
     foreach ($platformName in @('win32-arm64', 'win32-x64')) {
         foreach ($sourceMode in @('npm', 'mirror', 'github')) {
             New-Fixture $platformName $sourceMode
-            $output = Install-DbxMcp | Out-String
+            $output = Install-DatazMcp | Out-String
             Assert-True ((Get-Content -LiteralPath $binary -Raw) -eq 'fixture binary') 'First install binary differs'
             Assert-True ((Get-Content -LiteralPath $marker -Raw).Trim() -eq '0.4.96') 'Marker differs'
             Assert-True ($output.Contains((ConvertTo-Json -InputObject $binary -Compress))) 'Config is not the escaped absolute path'
@@ -91,16 +91,16 @@ try {
             Assert-True (!(Get-ChildItem -LiteralPath (Split-Path $binary) -Directory -Force)) 'Temporary install directory leaked'
             $stale = Join-Path (Split-Path $binary) 'dataz-mcp.exe~RF8c73e4f.TMP'
             [IO.File]::WriteAllText($stale, 'old executable')
-            $rerun = Install-DbxMcp | Out-String
+            $rerun = Install-DatazMcp | Out-String
             Assert-True ($rerun.Contains('dataz-mcp 0.4.96 already up to date')) 'Rerun not idempotent'
             Assert-True (!(Test-Path -LiteralPath $stale)) 'Up-to-date install left replacement temp file'
             [IO.File]::WriteAllText($stale, 'old executable')
             '0.4.95' | Set-Content -LiteralPath $marker
-            $updated = Install-DbxMcp | Out-String
+            $updated = Install-DatazMcp | Out-String
             Assert-True ($updated.Contains('Installed dataz-mcp 0.4.96')) 'Marker-based upgrade failed'
             Assert-True (!(Test-Path -LiteralPath $stale)) 'Upgrade left replacement temp file'
             Remove-Item -LiteralPath $binary
-            $repaired = Install-DbxMcp | Out-String
+            $repaired = Install-DatazMcp | Out-String
             Assert-True ($repaired.Contains('Installed dataz-mcp 0.4.96')) 'Orphan marker prevented installation'
             $script:count++
             Write-Output "PASS $platformName $sourceMode install/rerun/update/configs"
@@ -117,7 +117,7 @@ try {
         return $value
     }
     New-Fixture 'win32-x64' 'github'
-    $nestedTagsOutput = Install-DbxMcp | Out-String
+    $nestedTagsOutput = Install-DatazMcp | Out-String
     Assert-True ($nestedTagsOutput.Contains('Installed dataz-mcp 0.4.96')) 'Nested tags did not select the latest stable version'
     Assert-True ((Get-Content -LiteralPath $marker -Raw).Trim() -eq '0.4.96') 'Nested tags wrote the wrong version marker'
     ${function:Read-Json} = $script:originalReadJson
@@ -125,7 +125,7 @@ try {
     Write-Output 'PASS GitHub fallback handles nested tag array'
     foreach ($sourceMode in @('attestation', 'github', 'offline')) {
         New-Fixture 'win32-x64' 'npm'
-        Install-DbxMcp | Out-Null
+        Install-DatazMcp | Out-Null
         '0.4.95' | Set-Content -LiteralPath $marker
         $script:mode = $sourceMode
         if ($sourceMode -eq 'github') { 'corrupted' | Set-Content (Join-Path $fixture 'github.zip') }
@@ -136,10 +136,10 @@ try {
         Write-Output "PASS $sourceMode failure preserves installation"
     }
     New-Fixture 'win32-x64' 'npm'
-    Install-DbxMcp | Out-Null
+    Install-DatazMcp | Out-Null
     '0.4.97' | Set-Content -LiteralPath $marker
     $script:mode = 'mirror'
-    $newer = Install-DbxMcp | Out-String
+    $newer = Install-DatazMcp | Out-String
     Assert-True ($newer.Contains('keeping current installation')) 'Older mirror downgraded installation'
     Assert-True ((Get-Content -LiteralPath $marker -Raw).Trim() -eq '0.4.97') 'Downgrade changed marker'
     $script:count++
@@ -153,7 +153,7 @@ try {
     [IO.Directory]::CreateDirectory($nested) | Out-Null
     $nestedFile = Join-Path $nested 'dataz-mcp.exe~RFabc.TMP'
     [IO.File]::WriteAllText($nestedFile, 'nested')
-    $stale = Join-Path $installDir 'DBX-MCP.EXE~rfABC123.tmp'
+    $stale = Join-Path $installDir 'DATAZ-MCP.EXE~rfABC123.tmp'
     [IO.File]::WriteAllText($stale, 'old executable')
     # ReplaceFile also writes the dot-separated form (#13009); it must be swept too.
     $staleDot = Join-Path $installDir 'dataz-mcp.exe.RF1A2B3C4D.TMP'

@@ -10,9 +10,9 @@ const installer = resolve("docs/public/install-mcp.sh");
 const platforms = ["darwin-arm64", "darwin-x64", "linux-arm64-gnu", "linux-x64-gnu"];
 
 function fixture(context, platform = "darwin-arm64") {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "dbx-mcp-test-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "dataz-mcp-test-")));
   context.after(() => rmSync(root, { recursive: true, force: true }));
-  const home = join(root, "DBX User's 中文");
+  const home = join(root, "Dataz User's Café");
   const mocks = join(root, "mocks");
   const source = join(root, "source");
   mkdirSync(home);
@@ -162,7 +162,7 @@ test("rerun is idempotent, binary version precedes marker, legacy marker enables
   assert.equal(readFileSync(setup.marker, "utf8"), "0.4.96\n");
   writeFileSync(setup.binary, "#!/bin/sh\nexit 1\n");
   assert.match(setup.run().stdout, /already up to date/);
-  assert.equal(readFileSync(join(setup.home, ".zshrc"), "utf8").match(/# added by dbx installer/g).length, 1);
+  assert.equal(readFileSync(join(setup.home, ".zshrc"), "utf8").match(/# added by Dataz installer/g).length, 1);
 });
 
 for (const [name, failUrl, expected] of [

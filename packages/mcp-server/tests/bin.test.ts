@@ -82,7 +82,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
         params: {
           _meta: {
             "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientInfo": { name: "dbx-test", version: "0.0.0" },
+            "io.modelcontextprotocol/clientInfo": { name: "dataz-test", version: "0.0.0" },
             "io.modelcontextprotocol/clientCapabilities": {},
           },
         },
@@ -108,7 +108,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "dbx-test", version: "0.0.0" },
+          clientInfo: { name: "dataz-test", version: "0.0.0" },
         },
       }),
     );
@@ -124,7 +124,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
 });
 
 async function symlinkedMcpServer() {
-  const dir = await mkdtemp(join(tmpdir(), "dbx-mcp-bin-"));
+  const dir = await mkdtemp(join(tmpdir(), "dataz-mcp-bin-"));
   const path = join(dir, "dataz-mcp-server");
   await symlink(mcpBin, path);
   return { dir, path };
