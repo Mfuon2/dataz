@@ -116,7 +116,7 @@ describe("fork-aware workflow contract", () => {
     expect(dockerHub).toContain("contents: read");
     // The description still points at the upstream Docker Hub account.
     expect(dockerHub).toContain("secrets.DOCKERHUB_USERNAME");
-    expect(dockerHub).toContain("peter-evans/dockerhub-description@v5");
+    expect(dockerHub).toMatch(/peter-evans\/dockerhub-description@[a-f0-9]{40}\b/);
 
     const nixHash = readWorkflow("update-nix-pnpm-hash.yml");
     expect(nixHash).toContain("'package.json'");

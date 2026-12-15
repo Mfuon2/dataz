@@ -1,19 +1,19 @@
 ---
 title: Web API 参考
-description: DBX Web 与 Docker UI 使用的内部 HTTP API，包括认证、查询、后台任务、上传和下载边界。
+description: dataz Web 与 Docker UI 使用的内部 HTTP API，包括认证、查询、后台任务、上传和下载边界。
 ---
 
-<Callout type="warn">这套 API 主要服务于 DBX Web 界面，以及 MCP Web 模式等内部工具。它不是单独对外承诺的集成契约，路由和字段可能随版本调整。做脚本或 Agent 集成时，优先使用 [@dbx-app/cli](/cn/docs/cli) 或 [@dbx-app/mcp-server](/cn/docs/mcp)。</Callout>
+<Callout type="warn">这套 API 主要服务于 dataz Web 界面，以及 MCP Web 模式等内部工具。它不是单独对外承诺的集成契约，路由和字段可能随版本调整。做脚本或 Agent 集成时，优先使用 [@dbx-app/cli](/cn/docs/cli) 或 [@dataz-app/mcp-server](/cn/docs/mcp)。</Callout>
 
 ## 基础地址
 
-DBX Web 默认监听 `4224` 端口：
+dataz Web 默认监听 `4224` 端口：
 
 ```text
 http://localhost:4224
 ```
 
-如果通过反向代理挂在子路径下，需要设置 `DBX_PUBLIC_BASE_PATH`。例如 `/dbx`：
+如果通过反向代理挂在子路径下，需要设置 `DATAZ_PUBLIC_BASE_PATH`。例如 `/dbx`：
 
 ```text
 https://example.com/dbx/api/auth/check
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 登录成功后，响应会返回 `Set-Cookie: dbx_session=...`。后续请求带上这个 Cookie 即可。
 
-连续 5 次登录失败会触发约 60 秒锁定。会话保存在当前 Web 进程内，进程重启后需要重新登录；Cookie 使用 `HttpOnly` 和 `SameSite=Lax`，路径会跟随 `DBX_PUBLIC_BASE_PATH`。
+连续 5 次登录失败会触发约 60 秒锁定。会话保存在当前 Web 进程内，进程重启后需要重新登录；Cookie 使用 `HttpOnly` 和 `SameSite=Lax`，路径会跟随 `DATAZ_PUBLIC_BASE_PATH`。
 
 ### 退出登录
 
@@ -84,26 +84,26 @@ Cookie: dbx_session=...
 
 | 变量 | 作用 |
 | --- | --- |
-| `DBX_PASSWORD` | 容器启动时设置初始密码 |
-| `DBX_DISABLE_PASSWORD=1` | 完全关闭密码保护 |
-| `DBX_PORT` | 修改监听端口，默认 `4224` |
-| `DBX_DATA_DIR` | 存放 `dbx.db` 的数据目录 |
-| `DBX_PUBLIC_BASE_PATH` | 在子路径下提供服务，例如 `/dbx` |
-| `DBX_MAX_UPLOAD_MB` | 调整通用请求及上传文件大小上限，默认 1024 MB；multipart 路由会额外预留固定的协议开销（如需上传 4 GiB 文件，请设为至少 `4096`） |
-| `DBX_AGENT_DIR` | 覆盖 Web 端 Agent/驱动目录，默认位于数据目录下的 `agents` |
-| `DBX_STATIC_DIR` | 覆盖 Web 静态文件目录 |
-| `RUST_LOG` | 配置 Rust 后端日志过滤；默认值为 `dbx_web=info,tower_http=info` |
+| `DATAZ_PASSWORD` | 容器启动时设置初始密码 |
+| `DATAZ_DISABLE_PASSWORD=1` | 完全关闭密码保护 |
+| `DATAZ_PORT` | 修改监听端口，默认 `4224` |
+| `DATAZ_DATA_DIR` | 存放 `dataz.db` 的数据目录 |
+| `DATAZ_PUBLIC_BASE_PATH` | 在子路径下提供服务，例如 `/dbx` |
+| `DATAZ_MAX_UPLOAD_MB` | 调整通用请求及上传文件大小上限，默认 1024 MB；multipart 路由会额外预留固定的协议开销（如需上传 4 GiB 文件，请设为至少 `4096`） |
+| `DATAZ_AGENT_DIR` | 覆盖 Web 端 Agent/驱动目录，默认位于数据目录下的 `agents` |
+| `DATAZ_STATIC_DIR` | 覆盖 Web 静态文件目录 |
+| `RUST_LOG` | 配置 Rust 后端日志过滤；默认值为 `dataz_web=info,tower_http=info` |
 | `RUST_BACKTRACE=1` | 错误包含 Rust 回溯时输出 backtrace |
 
 ## 日志与问题排查
 
-DBX Web 启动时读取标准 `RUST_LOG` 过滤器。排查问题时，可以只提高 Web 和 HTTP 中间件的日志级别，避免打开所有依赖的日志：
+dataz Web 启动时读取标准 `RUST_LOG` 过滤器。排查问题时，可以只提高 Web 和 HTTP 中间件的日志级别，避免打开所有依赖的日志：
 
 ```bash
-RUST_LOG=dbx_web=debug,tower_http=info ./dbx
+RUST_LOG=dataz_web=debug,tower_http=info ./dataz
 ```
 
-如果错误需要 Rust 回溯，同时设置 `RUST_BACKTRACE=1`。如果问题位于其他 DBX crate，可以在同一个过滤器中加入 `dbx_core`、`dbx_drivers`、`dbx_sql`、`dbx_plugin_runtime`、`dbx_ai_provider` 或 `dbx_platform`。`RUST_LOG=debug` 会启用范围更广、噪声更大的过滤器。日志写入进程输出，需要保存诊断文件时可自行重定向输出。
+如果错误需要 Rust 回溯，同时设置 `RUST_BACKTRACE=1`。如果问题位于其他 dataz crate，可以在同一个过滤器中加入 `dataz_core`、`dataz_drivers`、`dataz_sql`、`dataz_plugin_runtime`、`dataz_ai_provider` 或 `dataz_platform`。`RUST_LOG=debug` 会启用范围更广、噪声更大的过滤器。日志写入进程输出，需要保存诊断文件时可自行重定向输出。
 
 ## 请求约定
 
@@ -112,7 +112,7 @@ RUST_LOG=dbx_web=debug,tower_http=info ./dbx
 - 出错时通常返回带 `error` 字段的 JSON 和对应 HTTP 状态码。
 - 导出、导入、数据传输、SQL 文件和 AI 等长任务通常使用“启动请求 + SSE 进度 + 取消/下载”组合，不是一个同步响应。
 
-只有数据网格提取器当前提供受测试的局部 OpenAPI 文档：`/api/query/data-grid-extractor-openapi.json`。它不覆盖完整 DBX Web API，也不代表其它路由已经版本化。
+只有数据网格提取器当前提供受测试的局部 OpenAPI 文档：`/api/query/data-grid-extractor-openapi.json`。它不覆盖完整 dataz Web API，也不代表其它路由已经版本化。
 
 ## 连接相关 API
 
@@ -353,7 +353,7 @@ Content-Type: application/json
 
 做自动化时，通常比直接调 Web API 更好维护：
 
-- MCP：[@dbx-app/mcp-server](/cn/docs/mcp)
+- MCP：[@dataz-app/mcp-server](/cn/docs/mcp)
 - CLI：[@dbx-app/cli](/cn/docs/cli)
 
 如果 MCP 连接的是已部署的 Web 实例，可设置：
@@ -361,15 +361,15 @@ Content-Type: application/json
 ```json
 {
   "env": {
-    "DBX_WEB_URL": "http://localhost:4224",
-    "DBX_WEB_PASSWORD": "your-password"
+    "DATAZ_WEB_URL": "http://localhost:4224",
+    "DATAZ_WEB_PASSWORD": "your-password"
   }
 }
 ```
 
 MCP Server 会自动处理登录和会话 Cookie。
 
-CLI 同样支持 `DBX_WEB_URL` 和 `DBX_WEB_PASSWORD`。两者都复用 Web 后端的连接、驱动、只读保护、生产保护和数据库权限，比复制内部路由字段更容易随 DBX 升级。
+CLI 同样支持 `DATAZ_WEB_URL` 和 `DATAZ_WEB_PASSWORD`。两者都复用 Web 后端的连接、驱动、只读保护、生产保护和数据库权限，比复制内部路由字段更容易随 dataz 升级。
 
 ## 写入、安全和文件边界
 
@@ -383,9 +383,9 @@ CLI 同样支持 `DBX_WEB_URL` 和 `DBX_WEB_PASSWORD`。两者都复用 Web 后�
 
 仓库内示例：
 
-- [examples/web-api/automation.sh](https://github.com/t8y2/dbx/tree/main/examples/web-api/automation.sh)
-- [examples/docker/docker-compose.yml](https://github.com/t8y2/dbx/tree/main/examples/docker/docker-compose.yml)
-- [examples/cli/basic-workflow.sh](https://github.com/t8y2/dbx/tree/main/examples/cli/basic-workflow.sh)
+- [examples/web-api/automation.sh](https://github.com/Mfuon2/dataz/blob/main/examples/web-api/automation.sh)
+- [examples/docker/docker-compose.yml](https://github.com/Mfuon2/dataz/blob/main/examples/docker/docker-compose.yml)
+- [examples/cli/basic-workflow.sh](https://github.com/Mfuon2/dataz/blob/main/examples/cli/basic-workflow.sh)
 
 ## 其他路由分组
 
@@ -398,4 +398,4 @@ Web 后端还为界面提供了更多路由，例如：
 - `/api/agents/*`、`/api/jdbc/*`：驱动管理
 - `/api/history/*`、`/api/saved-sql/*`：编辑器状态
 
-完整路由列表见仓库中的 `crates/dbx-web/src/main.rs`。
+完整路由列表见仓库中的 `crates/dataz-web/src/main.rs`。

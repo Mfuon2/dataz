@@ -143,7 +143,7 @@ async function exportFromMachineA(protection: ConnectionExportProtection = { mod
   }
 }
 
-test("importing a dbx export merges into the existing sidebar instead of replacing it", async () => {
+test("importing a dataz export merges into the existing sidebar instead of replacing it", async () => {
   const exported = await exportFromMachineA();
 
   const localLayout: SidebarLayout = {
@@ -175,7 +175,7 @@ test("importing a dbx export merges into the existing sidebar instead of replaci
   }
 });
 
-test("re-importing the same dbx export does not duplicate connections", async () => {
+test("re-importing the same dataz export does not duplicate connections", async () => {
   const exported = await exportFromMachineA();
   const backend = installBackend([], null);
   const storage = installMemoryStorage();
@@ -288,7 +288,8 @@ test("selective plaintext export keeps only chosen connections, layout, and tunn
     await store.exportConnectionsToFile({ mode: "plaintext" }, selected);
     const plain = JSON.parse(await capture.content());
 
-    assert.equal(plain.format, undefined);
+    assert.equal(plain.format, "dataz-config");
+    assert.equal(plain.version, 1);
     assert.equal(plain.salt, undefined);
     assert.deepEqual(
       plain.connections.map((connection: ConnectionConfig) => connection.name),
@@ -406,7 +407,7 @@ test("wrong passphrase and preview-only parse do not mutate local connections", 
   }
 });
 
-test("plaintext dbx export round-trips through the password-free import path", async () => {
+test("plaintext dataz export round-trips through the password-free import path", async () => {
   const exported = await exportFromMachineA({ mode: "plaintext" });
   const backend = installBackend([], null);
   const storage = installMemoryStorage();
@@ -516,7 +517,7 @@ test("RDM imports preserve credentials and selected groups without changing exis
   }
 });
 
-test("plain legacy dbx config still imports a selected subset", async () => {
+test("plain legacy dataz config still imports a selected subset", async () => {
   const backend = installBackend([], null);
   const storage = installMemoryStorage();
   try {

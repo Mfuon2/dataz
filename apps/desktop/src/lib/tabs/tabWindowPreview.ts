@@ -67,7 +67,7 @@ export function tabWindowPreviewRect(point: { x: number; y: number }, viewport: 
   };
 }
 
-/** A compact tab chip used while dragging across native windows or outside DBX. */
+/** A compact tab chip used while dragging across native windows or outside Dataz. */
 export function tabDragPreviewRect(point: { x: number; y: number }, viewport: { width: number; height: number }): TabWindowPreviewRect {
   const width = Math.min(TAB_DRAG_PREVIEW_WIDTH, Math.max(1, viewport.width - PREVIEW_MARGIN * 2));
   const height = Math.min(TAB_DRAG_PREVIEW_HEIGHT, Math.max(1, viewport.height - PREVIEW_MARGIN * 2));

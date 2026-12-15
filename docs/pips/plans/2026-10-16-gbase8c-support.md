@@ -91,32 +91,32 @@ GBase 8c 的内核是 openGauss（PostgreSQL 9.2 世代），因此**原生 Rust
 | `apps/desktop/src/lib/database/databaseNamespaceCreation.ts` | 修改 | `Record<DatabaseType, …>` 矩阵加 `gbase8c`（deferred：建库要显式 `DBCOMPATIBILITY`） |
 | `apps/desktop/src/lib/database/databasePropertyEditing.ts` | 修改 | 同一张 `Record<DatabaseType, …>` 矩阵加 `gbase8c`（deferred） |
 | `docs/data/databaseSupport.ts` | 修改 | 加一行 `gbase8c` |
-| `crates/dbx-types/src/models/connection.rs` | 修改 | `default_database` → `Some("postgres")`；脱敏 URL 与带凭据 URL 各加一支 `gbase8c://` |
-| `crates/dbx-sql-dialect/src/sql_dialect/ddl_profile.rs` | 修改 | `profile_for` 的 PG 家族臂加 `Gbase8c`（**编译必需**） |
-| `crates/dbx-sql-dialect/src/sql_dialect/capabilities.rs` | 修改 | `is_schema_aware` 加 `Gbase8c`（`schemaAware` 在 Rust 侧**唯一**载体：capabilities/traits 不进 `DatabaseManifestEntry`） |
-| `crates/dbx-sql-core/src/sql.rs` | 修改 | `is_postgres_string_lexer_database` 加 `Gbase8c`（字面量词法 `E'…'`/嵌套注释） |
-| `crates/dbx-sql-core/src/query_execution_sql.rs`、`sql_risk.rs` | 修改 | PG 家族写检测加 `Gbase8c`（缺了会让 `SELECT … INTO newtable` 漏检成只读） |
-| `crates/dbx-sql-data/src/data_grid_sql.rs` | 修改 | 三处：字面量反斜杠保留、`col::text` 过滤转换、无主键行谓词 |
-| `crates/dbx-sql-data/src/database_structure_search_sql.rs` | 修改 | 结构搜索的 PG 家族臂加 `Gbase8c`（缺了功能静默不可用） |
-| `crates/dbx-sql-schema/src/schema_diff.rs` | 修改 | `is_postgres_family_ddl` 加 `Gbase8c`（`compareModes` 含 schema） |
-| `crates/dbx-sql-schema/src/db_admin_sql.rs` | 修改 | `supports_vacuum_table`（`pgVacuum` 的唯一载体）、`supports_truncate_table_cascade` |
-| `crates/dbx-core/src/connection/mod.rs` | 修改 | `agent_connection_pool_database_type!` 宏加 `Gbase8c`（**编译必需**：`:2780` 的 `match` 无通配） |
-| `crates/dbx-core/src/safety/production_safety.rs` | 修改 | `schema_first_qualifier_type`（两段名归属判定）+ SQL 扫描器的 `postgres_family` |
-| `crates/dbx-core/src/data/script_generator.rs` | 修改 | 幂等 `CREATE TABLE` 重写的 PG 臂 |
-| `crates/dbx-core/tests/database_capabilities.rs` | 修改 | `agent_key` / `is_agent_type` / 产品能力断言 |
+| `crates/dataz-types/src/models/connection.rs` | 修改 | `default_database` → `Some("postgres")`；脱敏 URL 与带凭据 URL 各加一支 `gbase8c://` |
+| `crates/dataz-sql-dialect/src/sql_dialect/ddl_profile.rs` | 修改 | `profile_for` 的 PG 家族臂加 `Gbase8c`（**编译必需**） |
+| `crates/dataz-sql-dialect/src/sql_dialect/capabilities.rs` | 修改 | `is_schema_aware` 加 `Gbase8c`（`schemaAware` 在 Rust 侧**唯一**载体：capabilities/traits 不进 `DatabaseManifestEntry`） |
+| `crates/dataz-sql-core/src/sql.rs` | 修改 | `is_postgres_string_lexer_database` 加 `Gbase8c`（字面量词法 `E'…'`/嵌套注释） |
+| `crates/dataz-sql-core/src/query_execution_sql.rs`、`sql_risk.rs` | 修改 | PG 家族写检测加 `Gbase8c`（缺了会让 `SELECT … INTO newtable` 漏检成只读） |
+| `crates/dataz-sql-data/src/data_grid_sql.rs` | 修改 | 三处：字面量反斜杠保留、`col::text` 过滤转换、无主键行谓词 |
+| `crates/dataz-sql-data/src/database_structure_search_sql.rs` | 修改 | 结构搜索的 PG 家族臂加 `Gbase8c`（缺了功能静默不可用） |
+| `crates/dataz-sql-schema/src/schema_diff.rs` | 修改 | `is_postgres_family_ddl` 加 `Gbase8c`（`compareModes` 含 schema） |
+| `crates/dataz-sql-schema/src/db_admin_sql.rs` | 修改 | `supports_vacuum_table`（`pgVacuum` 的唯一载体）、`supports_truncate_table_cascade` |
+| `crates/dataz-core/src/connection/mod.rs` | 修改 | `agent_connection_pool_database_type!` 宏加 `Gbase8c`（**编译必需**：`:2780` 的 `match` 无通配） |
+| `crates/dataz-core/src/safety/production_safety.rs` | 修改 | `schema_first_qualifier_type`（两段名归属判定）+ SQL 扫描器的 `postgres_family` |
+| `crates/dataz-core/src/data/script_generator.rs` | 修改 | 幂等 `CREATE TABLE` 重写的 PG 臂 |
+| `crates/dataz-core/tests/database_capabilities.rs` | 修改 | `agent_key` / `is_agent_type` / 产品能力断言 |
 
 ### 刻意不做的改动
 
 | 位置 | 为什么不改 |
 |---|---|
 | `agents/common/**` | 原计划要把 `gbase8c` 加进 `isPostgresCompatibleJdbc`，被实测推翻（见决策 5）；本功能零共享 Java 代码改动 |
-| `crates/dbx-driver-agent/src/agent_connection.rs` | `agent_connect_params_with_role` 的三段 postgres-like 分支都**不能**加 `Gbase8c`：只加 `:106/:122` 会在 `:555-561` 的 scheme `match` 撞 `unreachable!()`；两处都加则 Rust 会自己拼 URL，与「Java profile 自己拼 `jdbc:gbase8c://`」冲突。兜底臂 `:141-143` 返回空 `connection_string`，正是 Java `JdbcAgentProfile.buildUrl` 期望的输入 |
+| `crates/dataz-driver-agent/src/agent_connection.rs` | `agent_connect_params_with_role` 的三段 postgres-like 分支都**不能**加 `Gbase8c`：只加 `:106/:122` 会在 `:555-561` 的 scheme `match` 撞 `unreachable!()`；两处都加则 Rust 会自己拼 URL，与「Java profile 自己拼 `jdbc:gbase8c://`」冲突。兜底臂 `:141-143` 返回空 `connection_string`，正是 Java `JdbcAgentProfile.buildUrl` 期望的输入 |
 | `src-tauri/src/commands/connection.rs` | agent 家族路由由 manifest 驱动（`database_capabilities::is_agent_type` ← `database_manifest::is_agent_runtime`），`Gbase8c` 自动命中 `:1845`/`:2313` 的守卫臂 |
-| `crates/dbx-core/src/schema/providers/native.rs` | 该 provider 无任何调用点（`providers/mod.rs` 只有一行 `pub(super) mod native;`，`crates/dbx-core/src` 内 grep `native::` 零命中），且 agent 类型不会进去 |
-| `crates/dbx-core/src/connection/mod.rs:1066 needs_legacy_postgres_like_database_probe` | 它给「旧记录/被清空的 database」在 `postgres` 不存在时回退 `template1`。实测实例的 `postgres` 存在，`default_database()` 现在也给 `postgres`，没有 legacy 记录需要兜底；纳入会引入每次空库连接的探测成本 |
-| `crates/dbx-core/src/schema/mod.rs:7765 is_agent_postgres_metadata_fallback_config` | 是否让 agent 元数据缺失时回退原生 tokio-postgres 池需要针对本类型实测（注释明确 UXDB 被排除，并非「PG 家族一律纳入」） |
-| `crates/dbx-core/src/schema/mod.rs:9942 is_agent_pg_sequence_config` | 序列走 agent 的 `relkind='S'` 查询还是原路径，同样需要实测 |
-| `crates/dbx-core/src/schema/mod.rs:11083 supports_custom_type_details` | 刻意收窄的「已验证五族」名单，测试 `:3513-3532` 反而断言 Highgo/Uxdb 为假 |
+| `crates/dataz-core/src/schema/providers/native.rs` | 该 provider 无任何调用点（`providers/mod.rs` 只有一行 `pub(super) mod native;`，`crates/dataz-core/src` 内 grep `native::` 零命中），且 agent 类型不会进去 |
+| `crates/dataz-core/src/connection/mod.rs:1066 needs_legacy_postgres_like_database_probe` | 它给「旧记录/被清空的 database」在 `postgres` 不存在时回退 `template1`。实测实例的 `postgres` 存在，`default_database()` 现在也给 `postgres`，没有 legacy 记录需要兜底；纳入会引入每次空库连接的探测成本 |
+| `crates/dataz-core/src/schema/mod.rs:7765 is_agent_postgres_metadata_fallback_config` | 是否让 agent 元数据缺失时回退原生 tokio-postgres 池需要针对本类型实测（注释明确 UXDB 被排除，并非「PG 家族一律纳入」） |
+| `crates/dataz-core/src/schema/mod.rs:9942 is_agent_pg_sequence_config` | 序列走 agent 的 `relkind='S'` 查询还是原路径，同样需要实测 |
+| `crates/dataz-core/src/schema/mod.rs:11083 supports_custom_type_details` | 刻意收窄的「已验证五族」名单，测试 `:3513-3532` 反而断言 Highgo/Uxdb 为假 |
 | `agents/metadata-constraint-coverage.tsv` | 该表只要求覆写了 `listTables`/`listObjects` 的驱动登记；本 agent 不覆写，靠收窄 `tableTypes` 白名单解决 |
 | `deploy/database/gbase8c/**` | Q9 决策：不做菜谱 |
 
@@ -215,14 +215,14 @@ pg_catalog, pkg_service, securityadmin, snapshot, sqladvisor, sysadmin
 | 位置 | 改动 |
 |---|---|
 | ~~`agents/common/src/main/java/com/dbx/agent/AbstractJdbcAgent.java:534-554`~~ | **不改**：实测推翻（见决策 5）。`isPostgresCompatibleJdbc` 的唯一消费点是 `:448` 的 `resolveIdentifierQuote`，默认回落给出的双引号在四种模式下都正确 |
-| `crates/dbx-types/build.rs` | 无需改（读目录自动生成 `DatabaseType::Gbase8c`） |
-| `crates/dbx-core/src/connection/mod.rs:2780+` | 无需改（agent 路线不发原生 pool） |
+| `crates/dataz-types/build.rs` | 无需改（读目录自动生成 `DatabaseType::Gbase8c`） |
+| `crates/dataz-core/src/connection/mod.rs:2780+` | 无需改（agent 路线不发原生 pool） |
 | `src-tauri/src/commands/connection.rs:1432` | 无需改（同上） |
-| `crates/dbx-core/src/schema/providers/native.rs` | 无需改（同上） |
+| `crates/dataz-core/src/schema/providers/native.rs` | 无需改（同上） |
 | `apps/desktop/src/components/connection/ConnectionDialog.vue:3778-3780` | `supportsNativeAgentJdbcDriverConfigType` 加 `gbase8c`，否则用户在表单里看不到 `jdbc_driver_paths` |
 | `apps/desktop/src/components/connection/ConnectionDialog.vue:3795-3799` | `nativeAgentJdbcDriverHint` 加 `gbase8c` 分支 |
 | ~~`apps/desktop/src/lib/database/gbase8cDriverOptions.ts`~~ | **不建**：`AbstractJdbcAgent.loadDriver`（`:127-144`）在 `jdbc_driver_class` 为空时回落到 profile 的 `driverClass()`，所以只给 `jdbc_driver_paths` 即可；唯一先例 `bigquery`（同为 `Agent-External-Driver`）也没有 `*DriverOptions.ts` |
-| `crates/dbx-core/assets/database-drivers.manifest.json`（生成物） | 由 `pnpm generate:connection-types` 重生成 |
+| `crates/dataz-core/assets/database-drivers.manifest.json`（生成物） | 由 `pnpm generate:connection-types` 重生成 |
 
 ## 非目标
 
@@ -337,7 +337,7 @@ pg_catalog, pkg_service, securityadmin, snapshot, sqladvisor, sysadmin
 
 ### `schemaSearch` 的证据
 
-结构搜索的 SQL 由 Rust 侧的 `postgres_family_structure_search_sql`（`crates/dbx-sql-data/src/database_structure_search_sql.rs:179-222`）生成，Java 测试拿不到它，因此把生成的字符串按 `schema=None` / `schema='public'`、`term='probe'`、`limit=200` 复刻后用容器内 `gsql` 对同一实例执行，两种过滤都返回同样的两行：
+结构搜索的 SQL 由 Rust 侧的 `postgres_family_structure_search_sql`（`crates/dataz-sql-data/src/database_structure_search_sql.rs:179-222`）生成，Java 测试拿不到它，因此把生成的字符串按 `schema=None` / `schema='public'`、`term='probe'`、`limit=200` 复刻后用容器内 `gsql` 对同一实例执行，两种过滤都返回同样的两行：
 
 | object_schema | object_name | column_name | column_comment | table_comment |
 |---|---|---|---|---|

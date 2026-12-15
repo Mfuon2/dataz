@@ -206,7 +206,7 @@ describe("query history retention settings", { timeout: 30_000 }, () => {
     const host = await mountDataTab();
     button(host, "settings.resetDefaults").click();
     await flushAsyncUpdates();
-    expect(host.querySelector("#history-retention-limit")!.textContent).toContain("1000");
+    expect(host.querySelector("#history-retention-limit")!.textContent).toContain("settings.historyRetentionUnlimited");
     hoisted.failSave = true;
     button(host, "settings.apply").click();
     await flushAsyncUpdates();
@@ -215,7 +215,7 @@ describe("query history retention settings", { timeout: 30_000 }, () => {
     hoisted.failSave = false;
     button(host, "settings.apply").click();
     await flushAsyncUpdates();
-    expect(hoisted.limit).toBe(1000);
+    expect(hoisted.limit).toBe(0);
   });
 
   it("Apply and Close waits for persistence and reloads the saved value", async () => {
@@ -231,9 +231,9 @@ describe("query history retention settings", { timeout: 30_000 }, () => {
     button(host, "settings.applyAndClose").click();
     await flushAsyncUpdates();
     expect(hoisted.closes).toEqual([false]);
-    expect(hoisted.limit).toBe(1000);
+    expect(hoisted.limit).toBe(0);
     const reopened = await mountDataTab();
-    expect(reopened.querySelector("#history-retention-limit")!.textContent).toContain("1000");
+    expect(reopened.querySelector("#history-retention-limit")!.textContent).toContain("settings.historyRetentionUnlimited");
   });
 
   it("Apply and Close closes the settings page when nothing is staged (#13862)", async () => {

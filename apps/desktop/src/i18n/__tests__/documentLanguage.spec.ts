@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { previewLocale, restoreLocalePreview, setLocale } from "@/i18n";
 
 describe("document language", () => {
@@ -14,6 +14,18 @@ describe("document language", () => {
   afterEach(async () => {
     await setLocale("en");
     window.localStorage.clear();
+  });
+
+  it("starts in English on a fresh profile with a Chinese system language", async () => {
+    const systemLanguages = vi.spyOn(window.navigator, "languages", "get").mockReturnValue(["zh-CN"]);
+    try {
+      vi.resetModules();
+      const { default: freshI18n } = await import("@/i18n");
+      expect(freshI18n.global.locale.value).toBe("en");
+      expect(document.documentElement.lang).toBe("en");
+    } finally {
+      systemLanguages.mockRestore();
+    }
   });
 
   it("follows the selected UI locale", async () => {

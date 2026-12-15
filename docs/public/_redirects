@@ -1,5 +1,9 @@
-/ /cn 301
-/en/docs /en/docs/what-is-dbx 301
-/en/docs/ /en/docs/what-is-dbx 301
-/cn/docs /cn/docs/what-is-dbx 301
-/cn/docs/ /cn/docs/what-is-dbx 301
+/ /en 301
+/en/docs /en/docs/what-is-dataz 301
+/en/docs/ /en/docs/what-is-dataz 301
+/cn/docs /cn/docs/what-is-dataz 301
+/cn/docs/ /cn/docs/what-is-dataz 301
+/en/docs/what-is-dbx /en/docs/what-is-dataz 301
+/cn/docs/what-is-dbx /cn/docs/what-is-dataz 301
+/en/markdown/what-is-dbx.md /en/markdown/what-is-dataz.md 301
+/cn/markdown/what-is-dbx.md /cn/markdown/what-is-dataz.md 301

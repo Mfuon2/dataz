@@ -16,7 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * 科蓝 SUNDB Agent。
+ * SUNDB Agent。
  *
  * <p>SUNDB 不是 MySQL 兼容库：服务端会以 16062（SQLState 42000）拒绝
  * {@code SHOW DATABASES}、{@code SHOW INDEX} 这类 MySQL 专有语句，因此元数据

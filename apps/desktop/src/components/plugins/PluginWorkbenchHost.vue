@@ -501,10 +501,10 @@ function onHostFileDrop(event: Event): void {
       if (files.length) {
         bridge?.forwardFileDrop(files, { dropId, truncated, position: point });
       } else {
-        console.error("[DBX][plugin-workbench:drop] no dropped files could be opened", paths);
+        console.error("[Dataz][plugin-workbench:drop] no dropped files could be opened", paths);
       }
     } catch (error) {
-      console.error("[DBX][plugin-workbench:drop]", error);
+      console.error("[Dataz][plugin-workbench:drop]", error);
     } finally {
       if (!disposed && generation === loadGeneration) {
         forwardDragState(false);
@@ -528,7 +528,7 @@ const hostSurfaceClass = computed(() => (surface.value === "tab" ? "min-h-40 bg-
 const overlayClass = computed(() => (surface.value === "window" ? "bg-transparent" : "bg-background"));
 const isFloatingSurface = isFloatingPluginWindow();
 
-/** Collect resolved DBX design tokens so the sandbox can theme itself with the same values. */
+/** Collect resolved Dataz design tokens so the sandbox can theme itself with the same values. */
 function currentBridgeTheme(): PluginBridgeTheme {
   const tokens: Record<string, string> = {};
   if (typeof document !== "undefined") {
@@ -910,7 +910,7 @@ onMounted(async () => {
     } catch (interestError) {
       // Observation is additive: a registration failure must not break the
       // workbench, it only silences the observation stream for this tab.
-      console.error("[DBX][plugin-workbench:observation-interest]", interestError);
+      console.error("[Dataz][plugin-workbench:observation-interest]", interestError);
     }
     unsubscribeObservations = await api.subscribeHostObservations(
       (event) => bridge?.forwardObservation(event),

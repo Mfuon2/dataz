@@ -18,7 +18,7 @@ defineProps<{
   align-items: center;
   gap: 10px 14px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border-light, var(--color-border));
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light, var(--color-border));
   background: var(--color-background-secondary);
 }
 

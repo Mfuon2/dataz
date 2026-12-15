@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DRIVER_CATEGORIES } from "@/lib/connection/driver-category-definitions";
 import ConnectionWatermarkSettings from "./ConnectionWatermarkSettings.vue";
 import type { ObjectDirective } from "vue";
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
@@ -87,7 +88,7 @@ import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
 import { getSqlFileDefaultSaveDirectory, saveSqlFileDefaultSaveDirectory } from "@/lib/sqlFile/sqlFileUiState";
 import { isWindows } from "@/lib/backend/platform";
 import { applyCnosdbTenantToExternalConfig, CNOSDB_DEFAULT_TENANT, cnosdbTenantFromExternalConfig } from "@/lib/connection/cnosdbTenant";
-import { applyMeilisearchBasePathToExternalConfig, applyParsedConnectionUrl, externalBasePath, normalizeBasePath, normalizeMongoConnectionString, parseConnectionUrl } from "@/lib/connection/connectionUrl";
+import { applyMeilisearchBasePathToExternalConfig, applyParsedConnectionUrl, externalBasePath, isCompleteConnectionUrl, normalizeBasePath, normalizeMongoConnectionString, parseConnectionUrl } from "@/lib/connection/connectionUrl";
 import { hasGbase8cConnectionDatabase } from "@/lib/connection/gbase8cDatabase";
 import { type GbaseProfile, gbaseProfileFromConfig, isGbaseProfile } from "@/lib/connection/gbaseProfiles";
 import { loadVisibleDatabasesPickerNames } from "@/lib/connection/visibleDatabasesPickerLoad";
@@ -985,6 +986,7 @@ const selectedJdbcDriverPath = ref("");
 const jdbcManualClasspathOpen = ref(false);
 const connectionUrlInput = ref("");
 const appliedConnectionUrlInput = ref("");
+let generatedConnectionUrlName = "";
 const showConnectionUrlCopyConfirm = ref(false);
 const meilisearchHostInput = ref("");
 const appliedMeilisearchHostInput = ref("");
@@ -3230,6 +3232,7 @@ function applyPluginProvider(value: string, preserveConnectionFields = false, ex
     if (typeof defaultName === "string" && defaultName.trim()) form.value.name = defaultName.trim();
   }
   connectionUrlInput.value = "";
+  generatedConnectionUrlName = "";
   appliedConnectionUrlInput.value = "";
   return true;
 }
@@ -3972,17 +3975,7 @@ const iconTypeMap: Record<string, string> = {
   ...jdbcProductIconTypes(),
 };
 
-const dbCategoryMetadata: Array<{ key: DbCategoryKey; titleKey: string }> = [
-  { key: "sql", titleKey: "connection.databaseCategorySql" },
-  { key: "analytics", titleKey: "connection.databaseCategoryAnalytics" },
-  { key: "domestic", titleKey: "connection.databaseCategoryDomestic" },
-  { key: "lightweight", titleKey: "connection.databaseCategoryLightweight" },
-  { key: "document", titleKey: "connection.databaseCategoryDocument" },
-  { key: "graph_ai", titleKey: "connection.databaseCategoryGraphAi" },
-  { key: "timeseries", titleKey: "connection.databaseCategoryTimeseries" },
-  { key: "mq", titleKey: "connection.databaseCategoryMq" },
-  { key: "registry_config", titleKey: "connection.databaseCategoryRegistryConfig" },
-];
+const dbCategoryMetadata: ReadonlyArray<{ key: DbCategoryKey; titleKey: string }> = DRIVER_CATEGORIES;
 
 function jdbcProductCategory(profileId: string): ConnectionProfileCategory {
   const category: DbCategoryKey | undefined = dbCategoryMetadata.find(({ key }) => jdbcProductProfileIdsForCategory(key).includes(profileId))?.key;
@@ -4021,7 +4014,11 @@ const dbCategories = computed<DbCategory[]>(() => {
     pluginIcon: pluginConnectionProviderIcon(entry),
   }));
   if (pluginOptions.length) {
-    categories.push({ key: "plugins", title: t("connection.databaseCategoryPlugins"), options: pluginOptions });
+    categories.splice(
+      categories.findIndex(({ key }) => key === "domestic"),
+      0,
+      { key: "plugins", title: t("connection.databaseCategoryPlugins"), options: pluginOptions },
+    );
   }
   return categories;
 });
@@ -4350,10 +4347,10 @@ const canUseTransportLayers = computed(() => {
 const sqliteRemoteTransportRestricted = computed(() => form.value.db_type === "sqlite");
 const sqliteUsesSsh = computed(() => form.value.db_type === "sqlite" && connectionUsesSsh(form.value));
 const sqliteWorkerPlacement = computed({
-  get: () => getUrlParam(form.value.url_params, "dbx_sqlite_worker") || "session",
+  get: () => getUrlParam(form.value.url_params, "dataz_sqlite_worker") || "session",
   set: (value: string) => {
     const next = value === "session" ? "" : value;
-    form.value.url_params = setUrlParam(form.value.url_params, "dbx_sqlite_worker", next);
+    form.value.url_params = setUrlParam(form.value.url_params, "dataz_sqlite_worker", next);
     if (value !== "preplaced" && !getUrlParam(form.value.url_params, "dbx_sqlite_worker_path")) {
       return;
     }
@@ -5087,8 +5084,11 @@ function applyConnectionUrlToForm(input: string): boolean {
     if (form.value.db_type === "h2") {
       h2ConnectionMode.value = h2ConnectionModeForConfig(form.value);
     }
-    if (!form.value.name.trim()) {
-      form.value.name = parsed.database || parsed.host || parsed.driverLabel;
+    if (!form.value.name.trim() || (!editingId.value && !parsed.name && form.value.name === generatedConnectionUrlName)) {
+      generatedConnectionUrlName = parsed.database || parsed.host || parsed.driverLabel;
+      form.value.name = generatedConnectionUrlName;
+    } else {
+      generatedConnectionUrlName = "";
     }
     resetTestState();
     appliedConnectionUrlInput.value = input.trim();
@@ -5308,7 +5308,7 @@ function connectionConfigForSubmit(id: string, generatedName = "", validatePlugi
     if (resolvedPluginConnectTimeout !== undefined) {
       // A provider declaring its own connect_timeout_secs field makes it the
       // single source of truth (declared default or advanced-form value): the
-      // typed timeout mirrors it, and the generic global/per-connection DBX
+      // typed timeout mirrors it, and the generic global/per-connection Dataz
       // timeout radios do not apply. Otherwise the host RPC deadline and the
       // plugin's own handshake timeout could disagree and the host would kill
       // slow connects first.
@@ -5414,7 +5414,7 @@ function connectionConfigForSubmit(id: string, generatedName = "", validatePlugi
     config.database = alias;
     config.connection_string = buildOracleTnsConnectionString(alias, tnsAdmin);
   } else if (config.db_type === "oracle" && parseOracleTnsConnectionString(config.connection_string)) {
-    // Only clear DBX-generated TNS URLs when switching modes; preserve custom
+    // Only clear Dataz-generated TNS URLs when switching modes; preserve custom
     // service, SID, and descriptor JDBC strings exactly as before.
     config.connection_string = undefined;
   }
@@ -6660,6 +6660,16 @@ function handleDraftSchemasShowAll() {
   }
 }
 
+function handleConnectionUrlPaste(event: ClipboardEvent) {
+  if (props.editConfig) return;
+  const url = event.clipboardData?.getData("text/plain").trim();
+  if (!url || !isCompleteConnectionUrl(url)) return;
+
+  event.preventDefault();
+  connectionUrlInput.value = url;
+  applyConnectionUrl();
+}
+
 function applyConnectionUrl() {
   if (applyConnectionUrlToForm(connectionUrlInput.value)) {
     toast(t("connection.parseConnectionUrlApplied"), 2000);
@@ -6757,6 +6767,7 @@ function resetForm(options: { preservePickerState?: boolean } = {}) {
   jdbcDriverPathsInput.value = "";
   selectedJdbcDriverPath.value = "";
   connectionUrlInput.value = "";
+  generatedConnectionUrlName = "";
   appliedConnectionUrlInput.value = "";
   resetMeilisearchHostInput();
   oracleTnsAdminPath.value = "";
@@ -8006,7 +8017,7 @@ function openExternalUrl(url: string) {
                 v-for="category in dbCategories"
                 :key="category.key"
                 type="button"
-                class="connection-db-category-option shrink-0 whitespace-nowrap rounded-[4px] px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-full"
+                class="connection-db-category-option shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-full"
                 :class="!isDbSearchActive && selectedDbCategory === category.key ? 'connection-db-category-option--selected bg-primary/10 font-medium text-primary hover:bg-primary/10' : 'text-muted-foreground hover:bg-muted/70'"
                 :aria-current="!isDbSearchActive && selectedDbCategory === category.key ? 'page' : undefined"
                 @click="selectDbCategory(category.key)"
@@ -8027,7 +8038,7 @@ function openExternalUrl(url: string) {
                     :key="opt.value"
                     type="button"
                     :title="opt.label"
-                    class="connection-db-picker-option group flex min-h-24 flex-col items-center justify-center gap-2 rounded-[4px] border bg-background/70 p-3 text-center transition hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="connection-db-picker-option group flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border bg-background/70 p-3 text-center transition hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="isPickerOptionSelected(opt.value) ? 'dbx-tile-selected shadow-sm' : 'border-border'"
                     :aria-pressed="isPickerOptionSelected(opt.value)"
                     @click="onDbTypeChange(opt.value)"
@@ -8048,7 +8059,7 @@ function openExternalUrl(url: string) {
                     v-for="opt in category.options"
                     :key="opt.value"
                     type="button"
-                    class="connection-db-picker-option flex items-center gap-3 rounded-[4px] border bg-background px-3 py-2 text-left transition hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="connection-db-picker-option flex items-center gap-3 rounded-md border bg-background px-3 py-2 text-left transition hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="isPickerOptionSelected(opt.value) ? 'dbx-tile-selected' : 'border-border'"
                     :aria-pressed="isPickerOptionSelected(opt.value)"
                     @click="onDbTypeChange(opt.value)"
@@ -8099,7 +8110,7 @@ function openExternalUrl(url: string) {
                 <div v-if="!isPluginConnection && !isJdbcConnection && form.db_type !== 'nacos' && form.db_type !== 'consul' && form.db_type !== 'mq' && form.db_type !== 'salesforce'" class="grid grid-cols-4 items-center gap-4">
                   <Label :class="connectionLabelClass">{{ t("connection.connectionUrlOptional") }}</Label>
                   <div class="col-span-3 flex items-center gap-1">
-                    <Input v-model="connectionUrlInput" class="flex-1" :placeholder="connectionUrlPlaceholder" @keydown.enter.prevent="applyConnectionUrl" />
+                    <Input v-model="connectionUrlInput" class="flex-1" :aria-label="t('connection.connectionUrlOptional')" :placeholder="connectionUrlPlaceholder" @paste="handleConnectionUrlPaste" @keydown.enter.prevent="applyConnectionUrl" />
                     <Tooltip>
                       <TooltipTrigger as-child>
                         <Button variant="outline" size="icon" class="h-9 w-9 shrink-0" :disabled="!connectionUrlInput.trim()" :aria-label="t('connection.parseConnectionUrl')" @click="applyConnectionUrl">
@@ -8433,7 +8444,7 @@ function openExternalUrl(url: string) {
                             <FolderOpen class="h-3.5 w-3.5" />
                             {{ t("toolbar.driverManager") }}
                           </Button>
-                          <Button type="button" variant="outline" size="sm" @click="openExternalUrl(activeJdbcProductProfile?.docsUrl || 'https://dbxio.com')">
+                          <Button type="button" variant="outline" size="sm" @click="openExternalUrl(activeJdbcProductProfile?.docsUrl || 'https://github.com/Mfuon2/dataz')">
                             <ExternalLink class="h-3.5 w-3.5" />
                             {{ activeJdbcProductProfile ? t(activeJdbcProductProfile.docsLabelKey) : t("connection.jdbcDocs") }}
                           </Button>
@@ -10542,7 +10553,7 @@ function openExternalUrl(url: string) {
                               <FolderOpen class="h-3.5 w-3.5" />
                               {{ t("toolbar.driverManager") }}
                             </Button>
-                            <Button v-if="form.db_type !== 'dameng'" type="button" variant="outline" size="sm" @click="openExternalUrl('https://dbxio.com')">
+                            <Button v-if="form.db_type !== 'dameng'" type="button" variant="outline" size="sm" @click="openExternalUrl('https://github.com/Mfuon2/dataz')">
                               <ExternalLink class="h-3.5 w-3.5" />
                               {{ t("connection.jdbcDocs") }}
                             </Button>
@@ -11885,7 +11896,7 @@ function openExternalUrl(url: string) {
                         <Input
                           v-model="selectedHttpTunnelLayer!.url"
                           class="w-full min-w-0"
-                          :placeholder="selectedHttpTunnelLayer!.protocol === 'navicat_mysql' ? 'https://example.com/ntunnel_mysql.php' : selectedHttpTunnelLayer!.protocol === 'sqlyog_mysql' ? 'https://example.com/SQLyogTunnel.php' : 'https://dbx.example.com/dbx_tunnel.php'"
+                          :placeholder="selectedHttpTunnelLayer!.protocol === 'navicat_mysql' ? 'https://example.com/ntunnel_mysql.php' : selectedHttpTunnelLayer!.protocol === 'sqlyog_mysql' ? 'https://example.com/SQLyogTunnel.php' : 'https://dataz.example.com/dataz_tunnel.php'"
                           :disabled="selectedHttpTunnelLayer!.enabled === false"
                         />
                       </div>
@@ -12438,7 +12449,7 @@ html.dbx-legacy-webview.dark .connection-transport-layer-option--selected:hover 
 }
 
 .connection-config-step :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="tabs-list"], [data-slot="tabs-trigger"], textarea) {
-  border-radius: var(--dbx-radius-fixed-4, 4px);
+  border-radius: var(--dbx-radius-md, 7px);
 }
 
 .connection-config-step .connection-form-body :is(label, button, [data-slot="input"], [data-slot="select-trigger"], textarea),

@@ -21,7 +21,7 @@
 //         kind also land here — they keep feeding the historical mixed-event
 //         base until the fleet upgrades, so the inst curve stays comparable
 // - updt: version update (beacon `kind:"update"`)
-// - dl:   completed `.dbxp` artifact download. Not an Analytics Engine event
+// - dl:   completed `.datazp` artifact download. Not an Analytics Engine event
 //         any more: counted from edge analytics (HTTP 200 responses only —
 //         429s, 206 resume fragments and 304s are not downloads) at
 //         aggregation time. Counts are sampled estimates; legacy `dl` events
@@ -63,7 +63,7 @@ type Env = {
 type EventKind = "inst" | "updt";
 
 const DOWNLOAD_HOST = "dl.dbxio.com";
-const DOWNLOAD_PATH_PATTERN = /^\/plugins\/([A-Za-z0-9._-]{1,64})\/([0-9A-Za-z.+-]{1,32})\/[^/]+\.dbxp$/;
+const DOWNLOAD_PATH_PATTERN = /^\/plugins\/([A-Za-z0-9._-]{1,64})\/([0-9A-Za-z.+-]{1,32})\/[^/]+\.datazp$/;
 const PLUGIN_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const VERSION_PATTERN = /^[0-9A-Za-z.+-]{1,32}$/;
 const CLIENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -201,7 +201,7 @@ async function fetchDailyUniques(env: Env, from: Date, to: Date): Promise<DailyU
     .sort((a, b) => `${a.kind}:${a.plugin}:${a.day}`.localeCompare(`${b.kind}:${b.plugin}:${b.day}`));
 }
 
-// Completed `.dbxp` downloads in (from, to] from the zone's edge request
+// Completed `.datazp` downloads in (from, to] from the zone's edge request
 // analytics. Only HTTP 200 counts: 429/5xx are failures, 206 are Range resume
 // fragments of a download already counted at its 200, 304 are revalidations.
 // `count` is already scaled for adaptive sampling. A window longer than the
@@ -216,7 +216,7 @@ async function fetchDownloadCounts(env: Env, from: Date, to: Date): Promise<Wind
         filter: {
           datetime_gt: $since, datetime_leq: $until,
           clientRequestHTTPHost: ${JSON.stringify(DOWNLOAD_HOST)},
-          clientRequestPath_like: "/plugins/%.dbxp",
+          clientRequestPath_like: "/plugins/%.datazp",
           edgeResponseStatus: 200,
           requestSource: "eyeball"
         }

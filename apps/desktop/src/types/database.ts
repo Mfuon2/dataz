@@ -188,7 +188,7 @@ export interface ConnectionConfig {
   write_timeout_inherit?: boolean;
   query_timeout_inherit?: boolean;
   idle_timeout_secs?: number;
-  /** Seconds a manual transaction may sit idle before DBX rolls it back. */
+  /** Seconds a manual transaction may sit idle before Dataz rolls it back. */
   manual_transaction_timeout_secs?: number;
   /**
    * 空闲自动断开阈值（秒）：后端在连接池层面实现，连接在此秒数内无任何查询活动时自动关闭其
@@ -529,7 +529,7 @@ export interface PluginFormField {
   default?: PluginFormFieldValue | null;
   options?: PluginFormFieldOption[];
   /** Plugin method returning `{ options: [{ value, label }] }` for dynamic
-   * select rendering; the host calls it with `{ locale }` (the current DBX UI
+   * select rendering; the host calls it with `{ locale }` (the current Dataz UI
    * locale) so plugins can localize the labels. Falls back to the declared
    * type when unavailable. */
   options_action?: string;
@@ -699,7 +699,7 @@ export interface PluginOpenWorkbenchAction extends PluginOpenWorkbenchTarget {
   /**
    * Generic launch-options extension point: sidecar method returning
    * `{ entries: [{ label, description?, context? }] }` for the dock "+" picker.
-   * The host calls it with `{ locale }` (the current DBX UI locale, e.g.
+   * The host calls it with `{ locale }` (the current Dataz UI locale, e.g.
    * "en"/"zh-CN") so plugins can localize the returned labels, renders the
    * labels and merges the chosen context into the host-authored panel
    * context — never interpreting the business meaning.
@@ -922,7 +922,7 @@ export interface PluginVersionCompatibility {
   /** Which requirement failed; absent when the version is compatible. */
   blockedBy?: "dbx" | "hostApi";
   /**
-   * `true` when a newer DBX could satisfy the failing requirement, `false` when it could not
+   * `true` when a newer Dataz could satisfy the failing requirement, `false` when it could not
    * (upper bound such as `<0.7.0`, exact older version, or an unsatisfied host API range);
    * absent when the version is compatible.
    */
@@ -1851,7 +1851,7 @@ export interface QueryResult {
   server_message?: true;
   /** Manual-transaction UX marker for sticky proven-read-only dialects (Oracle,
    *  OceanBase-Oracle, MySQL, PostgreSQL): set on a manual-transaction result
-   *  whose statement DBX proved to be an ordinary read by that dialect's strict
+   *  whose statement Dataz proved to be an ordinary read by that dialect's strict
    *  heuristic. Absent for unproven statements and non-participating dialects. */
   manual_transaction_proven_read_only?: true;
   /** Manual-transaction UX marker for the same dialects: set on the synthetic
@@ -1859,7 +1859,7 @@ export interface QueryResult {
   manual_transaction_no_statement?: true;
   /** MySQL auto-commit tab session state reported by the backend for this
    *  execution: true = the tab connection still holds a transaction the user
-   *  opened explicitly (`BEGIN` / `START TRANSACTION`) and DBX kept it open;
+   *  opened explicitly (`BEGIN` / `START TRANSACTION`) and Dataz kept it open;
    *  false = the backend settled the connection and no such transaction is
    *  open. Absent when the execution never observed a tab-scoped MySQL
    *  connection, so the tab must keep its previous state. */
@@ -3250,7 +3250,7 @@ export interface QueryTab {
   txnAutoRolledBack?: boolean;
   /** Sticky proven-read-only dialects (Oracle/OceanBase-Oracle/MySQL/PostgreSQL),
    *  not persisted: whether the current manual session has executed at least one
-   *  statement DBX cannot prove read-only. Commit/Rollback actions are hidden
+   *  statement Dataz cannot prove read-only. Commit/Rollback actions are hidden
    *  while a session is clean. Never cleared by a later read. */
   txnPossiblyDirty?: boolean;
   /** Auto-commit tabs (`Tx:A`) with a MySQL-family connection: whether the tab's

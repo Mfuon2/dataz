@@ -340,13 +340,13 @@ export function redisDeleteGroupPreview(pattern: string, options?: RedisDeleteGr
   const headerComments = isCluster
     ? [
         "# Applicable: Redis Cluster (slot-routed multi-node execution)",
-        `# Matches DBX delete_keys_by_pattern: SCAN COUNT ${scanCount}, bounded DEL <= ${batchSize} keys per slot batch`,
+        `# Matches Dataz delete_keys_by_pattern: SCAN COUNT ${scanCount}, bounded DEL <= ${batchSize} keys per slot batch`,
         "# Scans all master nodes via CLUSTER NODES, groups keys by CRC16 hash slot ({...} hash tags supported),",
         "# and executes DEL per slot batch to prevent CROSSSLOT errors while preserving raw bytes.",
       ]
     : [
         `# Applicable: Standalone Redis${dbIndex > 0 ? ` (db ${dbIndex})` : ""}`,
-        `# Matches DBX delete_keys_by_pattern: SCAN COUNT ${scanCount}, bounded DEL <= ${batchSize} keys per batch`,
+        `# Matches Dataz delete_keys_by_pattern: SCAN COUNT ${scanCount}, bounded DEL <= ${batchSize} keys per batch`,
         "# Preserves raw byte fidelity (spaces, newlines, quotes, backslashes, binary) without argument splitting or delimiter corruption.",
       ];
 

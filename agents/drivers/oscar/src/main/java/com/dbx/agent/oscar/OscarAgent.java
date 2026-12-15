@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 神通 OSCAR v7 agent。
+ * OSCAR v7 agent。
  *
  * <p>神通是 Oracle 兼容的国产数据库，系统视图（ALL_VIEWS/ALL_SOURCE/ALL_TRIGGERS/ALL_SEQUENCES 等）
  * 与 Oracle 基本一致，但有两处关键差异（实测 v7.0.8，见 issue #5505）：

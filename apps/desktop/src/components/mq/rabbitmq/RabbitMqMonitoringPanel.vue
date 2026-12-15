@@ -317,7 +317,7 @@ onUnmounted(() => {
 
 .refresh-interval {
   padding: 4px 8px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   color: var(--color-text);
@@ -345,7 +345,7 @@ onUnmounted(() => {
 .stat-card {
   padding: 12px 14px;
   background: var(--color-background);
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   display: flex;
   flex-direction: column;
@@ -366,7 +366,7 @@ onUnmounted(() => {
 .data-table {
   overflow: auto;
   background: var(--color-background);
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
 }
 
@@ -382,12 +382,12 @@ th {
   font-size: 13px;
   color: var(--color-text-secondary);
   background: var(--color-background-secondary);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   font-size: 13px;
 }
 

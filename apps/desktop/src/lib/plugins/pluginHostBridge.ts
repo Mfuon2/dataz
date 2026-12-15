@@ -26,7 +26,7 @@ const MAX_CLIPBOARD_IMAGE_BASE64_BYTES = 24 * 1024 * 1024;
 // Distinct from the sidecar binary cap: saved files go straight from the
 // plugin iframe to disk and never traverse plugin frames.
 const MAX_BRIDGE_SAVE_BYTES = 512 * 1024 * 1024;
-// Mirrors MAX_PLUGIN_PLAN_NAME_CHARS in crates/dbx-core/src/query/plugin_plan.rs.
+// Mirrors MAX_PLUGIN_PLAN_NAME_CHARS in crates/dataz-core/src/query/plugin_plan.rs.
 const MAX_PLUGIN_PLAN_IDENTIFIER_CHARS = 256;
 /**
  * In-flight `host.queryData` calls per bridge. Plugin queries share the
@@ -88,7 +88,7 @@ export interface PluginEditorAppearance {
 
 export interface PluginBridgeTheme {
   appearance: "light" | "dark";
-  /** Resolved DBX design tokens (`--color-*`, `--radius-*`, `--font-*`, ...) for the current theme. */
+  /** Resolved Dataz design tokens (`--color-*`, `--radius-*`, `--font-*`, ...) for the current theme. */
   tokens: Record<string, string>;
   /** Editor appearance snapshot. Optional: older in-flight snapshots omit it. */
   editor?: PluginEditorAppearance;
@@ -449,7 +449,7 @@ export class PluginHostBridge {
       try {
         await reinit();
       } catch (error) {
-        console.warn("[DBX][plugin-bridge:reinit]", error);
+        console.warn("[Dataz][plugin-bridge:reinit]", error);
       }
       // A newer load generation supersedes this one; never post a stale init.
       if (!this.disposed && generation === this.initGeneration) this.postInit();
@@ -615,7 +615,7 @@ export class PluginHostBridge {
     this.post({ source: HOST_MESSAGE_SOURCE, version: BRIDGE_VERSION, type: "env", locale });
   }
 
-  /** Push resolved theme tokens so the plugin UI can follow DBX light/dark and palette changes. */
+  /** Push resolved theme tokens so the plugin UI can follow Dataz light/dark and palette changes. */
   updateTheme(theme: PluginBridgeTheme): void {
     this.theme = clonePluginData(theme);
     this.post({ source: HOST_MESSAGE_SOURCE, version: BRIDGE_VERSION, type: "env", locale: this.locale, theme: this.theme });
@@ -755,13 +755,13 @@ export class PluginHostBridge {
     }
     if (method === "host.ai.listModels") {
       this.requirePermission("host.ai");
-      if (!this.api.listAiModels) throw new Error("DBX AI model selection is unavailable");
+      if (!this.api.listAiModels) throw new Error("dataz AI model selection is unavailable");
       // Whitelist response fields even if an adapter accidentally returns config objects.
       return (await this.api.listAiModels()).map((m) => ({ configId: m.configId, name: m.name, model: m.model, isDefault: !!m.isDefault }));
     }
     if (method === "host.ai.generateText") {
       this.requirePermission("host.ai");
-      if (!this.api.generateAiText) throw new Error("DBX AI text generation is unavailable");
+      if (!this.api.generateAiText) throw new Error("dataz AI text generation is unavailable");
       const input = requireRecord(params, "AI generation request");
       for (const key of ["configId", "model", "prompt"] as const) {
         if (typeof input[key] !== "string" || !input[key].trim() || input[key].length > (key === "prompt" ? 100000 : 256)) throw new Error("Invalid AI " + key);
@@ -775,7 +775,7 @@ export class PluginHostBridge {
       this.requirePermission("host.ai");
       // Same conjunction the aiCompletionStream capability advertises: a host
       // that cannot cancel does not stream.
-      if (!this.api.generateAiTextStream || !this.api.cancelAiGeneration) throw new Error("DBX AI text generation streaming is unavailable");
+      if (!this.api.generateAiTextStream || !this.api.cancelAiGeneration) throw new Error("dataz AI text generation streaming is unavailable");
       const input = requireRecord(params, "AI generation request");
       for (const key of ["configId", "model", "prompt"] as const) {
         if (typeof input[key] !== "string" || !input[key].trim() || input[key].length > (key === "prompt" ? 100000 : 256)) throw new Error("Invalid AI " + key);
@@ -810,14 +810,14 @@ export class PluginHostBridge {
     }
     if (method === "host.ai.openConversation") {
       this.requirePermission("host.ai");
-      if (!this.api.openAiConversation) throw new Error("DBX AI conversation panel is unavailable");
+      if (!this.api.openAiConversation) throw new Error("dataz AI conversation panel is unavailable");
       const request = createPluginAiConversation(this.plugin.manifest, params);
       await this.api.openAiConversation(request);
       return null;
     }
     if (method === "host.ai.setRecommendations") {
       this.requirePermission("host.ai");
-      if (!this.api.openAiConversation || !this.api.setAiRecommendations) throw new Error("DBX AI recommendations are unavailable");
+      if (!this.api.openAiConversation || !this.api.setAiRecommendations) throw new Error("dataz AI recommendations are unavailable");
       const update = requirePluginAiRecommendationUpdate(params);
       this.runtimeAiRecommendations = update;
       this.publishAiRecommendations();
@@ -825,7 +825,7 @@ export class PluginHostBridge {
     }
     if (method === "host.ai.clearRecommendations") {
       this.requirePermission("host.ai");
-      if (!this.api.openAiConversation || !this.api.setAiRecommendations) throw new Error("DBX AI recommendations are unavailable");
+      if (!this.api.openAiConversation || !this.api.setAiRecommendations) throw new Error("dataz AI recommendations are unavailable");
       this.runtimeAiRecommendations = { context: {}, items: [] };
       this.publishAiRecommendations();
       return null;
@@ -1228,7 +1228,7 @@ export class PluginHostBridge {
 /**
  * Parse `host.network:<origin>` permission entries into CSP connect-src
  * origins. Must stay aligned with `parse_host_network_permission` and
- * `MAX_PLUGIN_NETWORK_ORIGINS` in crates/dbx-plugin-runtime/src/plugins/manifest.rs:
+ * `MAX_PLUGIN_NETWORK_ORIGINS` in crates/dataz-plugin-runtime/src/plugins/manifest.rs:
  * the manifest validator rejects a plugin beyond that bound, so this only
  * mirrors it instead of silently dropping origins a plugin declared legally
  * (t8y2/dbx#14299 — 8 was too tight for bookmark collections).
@@ -1250,8 +1250,8 @@ export function pluginNetworkOrigins(permissions: readonly string[] | undefined)
 export interface PluginSandboxOptions {
   /**
    * Base URL for plugin UI resources resolved relative to the srcdoc document
-   * (for example, inlined CSS `url()` references) — `dbx-plugin://localhost/<id>/`
-   * on native custom schemes, `http(s)://dbx-plugin.localhost/<id>/` where
+   * (for example, inlined CSS `url()` references) — `dataz-plugin://localhost/<id>/`
+   * on native custom schemes, `http(s)://dataz-plugin.localhost/<id>/` where
    * WebView2 maps the scheme to an http subdomain. Injected as the document
    * `<base>` and allowed in resource CSP directives. External module imports
    * resolve from their own preserved URLs. Omit on hosts without the plugin
@@ -1303,9 +1303,9 @@ export function pluginSandboxDocument(html: string, permissions?: readonly strin
  */
 function pluginAssetCspSource(baseUrl: string | undefined): string {
   if (!baseUrl) return "";
-  const mapped = baseUrl.match(/^(https?:\/\/dbx-plugin\.localhost)(?:\/|$)/i);
+  const mapped = baseUrl.match(/^(https?:\/\/dataz-plugin\.localhost)(?:\/|$)/i);
   if (mapped) return ` ${mapped[1].toLowerCase()}`;
-  return /^dbx-plugin:\/\//i.test(baseUrl) ? " dbx-plugin:" : "";
+  return /^dataz-plugin:\/\//i.test(baseUrl) ? " dataz-plugin:" : "";
 }
 
 function escapeHtmlAttribute(value: string): string {
@@ -1334,12 +1334,15 @@ export function pluginBootThemeCss(theme?: PluginBridgeTheme): string {
 
 /**
  * Minimal official component kit for plugin workbenches. Every class is built
- * on the DBX design tokens the host pushes through the bridge, so plugin UI
+ * on the Dataz design tokens the host pushes through the bridge, so plugin UI
  * follows light/dark and palette changes without any plugin-side logic.
  */
 export function pluginUiKitCss(): string {
   return `
-:root { color-scheme: light dark; }
+:root { color-scheme: light dark; --hairline: 1px; }
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  :root { --hairline: 0.5px; }
+}
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -1350,7 +1353,7 @@ body {
   background: var(--color-background, #ffffff);
 }
 .dbx-card {
-  border: 1px solid var(--color-border, #e4e4e7);
+  border: var(--hairline) solid var(--color-border, #e4e4e7);
   border-radius: var(--radius-lg, 10px);
   background: var(--color-card, #ffffff);
   padding: 14px 16px;
@@ -1370,8 +1373,8 @@ body {
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--color-border, #d4d4d8);
+  border-radius: var(--radius-md, 7px);
+  border: var(--hairline) solid var(--color-border, #d4d4d8);
   background: var(--color-background, #ffffff);
   color: var(--color-foreground, #18181b);
   font-size: 13px;
@@ -1388,8 +1391,8 @@ body {
   width: 100%;
   height: 30px;
   padding: 0 10px;
-  border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--color-input, #d4d4d8);
+  border-radius: var(--radius-md, 7px);
+  border: var(--hairline) solid var(--color-input, #d4d4d8);
   background: var(--color-background, #ffffff);
   color: var(--color-foreground, #18181b);
   font-size: 13px;
@@ -1400,8 +1403,8 @@ body {
 .dbx-hint { font-size: 12px; color: var(--color-muted-foreground, #71717a); }
 .dbx-row { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 10px; }
 .dbx-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.dbx-table th { text-align: left; font-weight: 600; color: var(--color-muted-foreground, #71717a); border-bottom: 1px solid var(--color-border, #e4e4e7); padding: 6px 8px; }
-.dbx-table td { border-bottom: 1px solid var(--color-border, #e4e4e7); padding: 6px 8px; }
+.dbx-table th { text-align: left; font-weight: 600; color: var(--color-muted-foreground, #71717a); border-bottom: var(--hairline) solid var(--color-border, #e4e4e7); padding: 6px 8px; }
+.dbx-table td { border-bottom: var(--hairline) solid var(--color-border, #e4e4e7); padding: 6px 8px; }
 .dbx-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--color-primary-alpha, rgba(37, 99, 235, 0.12)); color: var(--color-primary, #2563eb); font-size: 11px; font-weight: 500; }
 .dbx-link { color: var(--color-primary, #2563eb); text-decoration: none; cursor: pointer; }
 .dbx-link:hover { text-decoration: underline; }

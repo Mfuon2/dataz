@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn preserves_other_arguments_and_feature_names() {
-        let args = r#"--user-agent="DBX test browser" --disable-gpu --enable-blink-features=FeatureA,FeatureB"#;
+        let args = r#"--user-agent="Dataz test browser" --disable-gpu --enable-blink-features=FeatureA,FeatureB"#;
         assert_eq!(configure(args, true, false), format!("{args},CSSColor4"));
     }
 

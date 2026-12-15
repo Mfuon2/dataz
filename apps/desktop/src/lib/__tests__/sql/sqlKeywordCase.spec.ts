@@ -66,7 +66,7 @@ describe("applySqlKeywordCase", () => {
   });
 
   it("re-cases backtick-quoted identifiers pasted into a PostgreSQL editor", async () => {
-    // DBX's formatter options treat backticks as opaque under PostgreSQL; the
+    // Dataz's formatter options treat backticks as opaque under PostgreSQL; the
     // keyword scan has to tolerate them for the same reason.
     await expect(convert("select `weird` from t", "upper", "postgres")).resolves.toBe("SELECT `weird` FROM t");
   });

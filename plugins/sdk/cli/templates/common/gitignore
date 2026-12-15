@@ -1,5 +1,5 @@
 /dist/
-/.dbx-dev/
+/.dataz-dev/
 .dbx-repository-signing-key.env
 .DS_Store
 *.log

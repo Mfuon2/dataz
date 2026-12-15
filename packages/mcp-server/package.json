@@ -1,5 +1,5 @@
 {
-  "name": "@dbx-app/mcp-server",
+  "name": "@dataz-app/mcp-server",
   "version": "0.4.151",
   "description": "MCP server for DBX — query databases from Claude Code, Cursor, and other AI agents",
   "keywords": [
@@ -11,16 +11,16 @@
     "mysql",
     "postgresql"
   ],
-  "homepage": "https://github.com/t8y2/dbx/tree/main/packages/mcp-server",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/main/packages/mcp-server",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/t8y2/dbx",
+    "url": "https://github.com/Mfuon2/dataz",
     "directory": "packages/mcp-server"
   },
   "bin": {
-    "dbx-mcp-server": "bin/dbx-mcp-server.js",
-    "mcp-server": "bin/dbx-mcp-server.js"
+    "dataz-mcp-server": "bin/dataz-mcp-server.js",
+    "mcp-server": "bin/dataz-mcp-server.js"
   },
   "files": [
     "bin",
@@ -28,18 +28,18 @@
   ],
   "type": "module",
   "scripts": {
-    "start": "cargo run -p dbx-mcp --",
-    "test": "cargo build -p dbx-mcp && vitest run --config vitest.config.ts",
-    "build": "node --check bin/dbx-mcp-server.js",
-    "prepublishOnly": "node bin/dbx-mcp-server.js --verify-platform"
+    "start": "cargo run -p dataz-mcp --",
+    "test": "cargo build -p dataz-mcp && vitest run --config vitest.config.ts",
+    "build": "node --check bin/dataz-mcp-server.js",
+    "prepublishOnly": "node bin/dataz-mcp-server.js --verify-platform"
   },
   "optionalDependencies": {
-    "@dbx-app/mcp-darwin-arm64": "0.4.151",
-    "@dbx-app/mcp-darwin-x64": "0.4.151",
-    "@dbx-app/mcp-linux-arm64-gnu": "0.4.151",
-    "@dbx-app/mcp-linux-x64-gnu": "0.4.151",
-    "@dbx-app/mcp-win32-arm64": "0.4.151",
-    "@dbx-app/mcp-win32-x64": "0.4.151"
+    "@dataz-app/mcp-darwin-arm64": "0.4.151",
+    "@dataz-app/mcp-darwin-x64": "0.4.151",
+    "@dataz-app/mcp-linux-arm64-gnu": "0.4.151",
+    "@dataz-app/mcp-linux-x64-gnu": "0.4.151",
+    "@dataz-app/mcp-win32-arm64": "0.4.151",
+    "@dataz-app/mcp-win32-x64": "0.4.151"
   },
   "devDependencies": {
     "@types/node": "^22.15.21",
@@ -48,5 +48,5 @@
   "engines": {
     "node": ">=18.18.0"
   },
-  "mcpName": "io.github.t8y2/dbx"
+  "mcpName": "io.github.mfuon2/dataz"
 }

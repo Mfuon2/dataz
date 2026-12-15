@@ -168,7 +168,7 @@ watch(open, async (value) => {
 }
 
 .dbx-compare-key-columns-list::-webkit-scrollbar-thumb {
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: 999px;
   background: color-mix(in oklch, var(--foreground) 30%, transparent);
   background-clip: padding-box;

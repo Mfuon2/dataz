@@ -7,7 +7,7 @@ import { Loader2 } from "@lucide/vue";
 import { apiUrl } from "@/lib/common/webPath";
 
 /**
- * `设置 → 安全` entry for the Web login captcha (`DBX_WEB_CAPTCHA` in the
+ * `设置 → 安全` entry for the Web login captcha (`DATAZ_WEB_CAPTCHA` in the
  * environment pins it, in which case the control is read-only).
  *
  * Kept in its own component on purpose: the settings dialog is a very large

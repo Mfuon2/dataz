@@ -43,7 +43,7 @@ onMounted(async () => {
     if (unmounted) unlisten();
     else unlistenToolbarVisibility = unlisten;
   } catch (error) {
-    console.error("[DBX][window:always-on-top-toolbar-visibility-listen]", error);
+    console.error("[Dataz][window:always-on-top-toolbar-visibility-listen]", error);
   }
 });
 

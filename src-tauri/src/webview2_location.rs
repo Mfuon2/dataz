@@ -21,7 +21,7 @@ pub(crate) const EVERGREEN_APPLICATION_PATH: [&str; 3] = ["Microsoft", "EdgeWebV
 
 /// Health of the WebView2 runtime as seen by this process.
 ///
-/// Distinguishing these three states is what keeps DBX from blaming security
+/// Distinguishing these three states is what keeps Dataz from blaming security
 /// software for a broken runtime installation:
 /// - [`Available`](WebView2RuntimeHealth::Available): the runtime files were
 ///   found or the installation check was bypassed. Window creation is untested.
@@ -31,7 +31,7 @@ pub(crate) const EVERGREEN_APPLICATION_PATH: [&str; 3] = ["Microsoft", "EdgeWebV
 ///   version is registered (so Tauri's own version check passes!) but the runtime
 ///   files are gone/corrupted. This is the state that produced the misleading
 ///   "enterprise compatibility mode" dialog on one affected client: the window
-///   creation failed for minutes while DBX blamed AV blocking. Tell the user to
+///   creation failed for minutes while Dataz blamed AV blocking. Tell the user to
 ///   repair WebView2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WebView2RuntimeHealth {

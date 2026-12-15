@@ -14,20 +14,20 @@ test("a plain stable tag has no aliases", () => {
 
 test("a beta tag aliases every user-facing package to the stable file name", () => {
   const pairs = new Map(stableAliasPairs(tag));
-  assert.equal(pairs.get("DBX_0.6.63-beta.20261101.3_x64-setup.exe"), "DBX_0.6.63_x64-setup.exe");
-  assert.equal(pairs.get("DBX_0.6.63-beta.20261101.3_amd64.AppImage"), "DBX_0.6.63_amd64.AppImage");
-  assert.equal(pairs.get("DBX_0.6.63-beta.20261101.3_amd64.deb"), "DBX_0.6.63_amd64.deb");
-  assert.equal(pairs.get("DBX-0.6.63-beta.20261101.3-1.x86_64.rpm"), "DBX-0.6.63-1.x86_64.rpm");
+  assert.equal(pairs.get("dataz_0.6.63-beta.20261101.3_x64-setup.exe"), "dataz_0.6.63_x64-setup.exe");
+  assert.equal(pairs.get("dataz_0.6.63-beta.20261101.3_amd64.AppImage"), "dataz_0.6.63_amd64.AppImage");
+  assert.equal(pairs.get("dataz_0.6.63-beta.20261101.3_amd64.deb"), "dataz_0.6.63_amd64.deb");
+  assert.equal(pairs.get("dataz-0.6.63-beta.20261101.3-1.x86_64.rpm"), "dataz-0.6.63-1.x86_64.rpm");
 });
 
 test("applying aliases copies the packages and tolerates an existing alias", async () => {
   const directory = await mkdtemp(join(tmpdir(), "dbx-aliases-"));
   for (const [source] of stableAliasPairs(tag)) await writeFile(join(directory, source), source);
-  await writeFile(join(directory, "DBX_0.6.63_x64-setup.exe"), "already there");
+  await writeFile(join(directory, "dataz_0.6.63_x64-setup.exe"), "already there");
 
   const created = applyStableAliases(tag, directory);
   assert.equal(created.length, stableAliasPairs(tag).length - 1);
-  assert.ok((await readdir(directory)).includes("DBX-0.6.63-1.x86_64.rpm"));
+  assert.ok((await readdir(directory)).includes("dataz-0.6.63-1.x86_64.rpm"));
   assert.deepEqual(applyStableAliases(tag, directory), []);
 });
 

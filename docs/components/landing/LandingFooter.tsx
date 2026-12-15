@@ -3,14 +3,14 @@ import type { DocsLang } from "@/lib/i18n";
 
 const i18n = {
   en: {
-    tagline: "25 MB to manage 100+ databases.",
+    tagline: "Open-source database IDE.",
     privacy: "Privacy",
-    copyright: `© ${new Date().getFullYear()} DBX. All rights reserved.`,
+    copyright: `© ${new Date().getFullYear()} dataz. All rights reserved.`,
   },
   cn: {
-    tagline: "25MB，管理100+种数据库。",
+    tagline: "开源数据库 IDE。",
     privacy: "隐私政策",
-    copyright: `© ${new Date().getFullYear()} DBX.`,
+    copyright: `© ${new Date().getFullYear()} dataz.`,
   },
 };
 
@@ -31,8 +31,8 @@ export function LandingFooter({ lang }: { lang: DocsLang }) {
         <div className="flex items-center justify-between gap-4 max-[760px]:flex-col max-[760px]:gap-3 max-[760px]:text-center">
           {/* Logo */}
           <Link href={`/${lang}`} prefetch={false} className="flex min-h-11 items-center gap-2.5 text-[var(--color-landing-ink)] text-lg font-[820] shrink-0">
-            <img src="/logo-64.png" alt="" aria-hidden="true" width={22} height={22} />
-            <span>DBX</span>
+            <img src="/branding/mark-dark.svg" alt="" aria-hidden="true" width={22} height={22} />
+            <span>dataz</span>
           </Link>
 
           {/* Tagline */}
@@ -46,14 +46,8 @@ export function LandingFooter({ lang }: { lang: DocsLang }) {
 
           {/* Repo icons */}
           <div className="flex items-center gap-3 shrink-0">
-            <a href="https://github.com/t8y2/dbx" target="_blank" rel="noopener noreferrer" className="inline-flex size-11 items-center justify-center text-[var(--color-landing-muted)] hover:text-[var(--color-landing-ink)] transition-colors" aria-label="GitHub">
+            <a href="https://github.com/Mfuon2/dataz" target="_blank" rel="noopener noreferrer" className="inline-flex size-11 items-center justify-center text-[var(--color-landing-muted)] hover:text-[var(--color-landing-ink)] transition-colors" aria-label="GitHub">
               <GithubIcon />
-            </a>
-            <a href="https://cnb.cool/dbxio.com/dbx" target="_blank" rel="noopener noreferrer" className="inline-flex size-11 items-center justify-center opacity-40 hover:opacity-100 transition-opacity" aria-label="CNB">
-              <img src="/icons/cnb.svg" alt="CNB" width={18} height={18} />
-            </a>
-            <a href="https://atomgit.com/t8y2/dbx" target="_blank" rel="noopener noreferrer" className="inline-flex size-11 items-center justify-center opacity-40 hover:opacity-100 transition-opacity" aria-label="AtomGit">
-              <img src="/icons/atomgit.png" alt="AtomGit" width={18} height={18} />
             </a>
           </div>
 

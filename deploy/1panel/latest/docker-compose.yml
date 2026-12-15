@@ -5,7 +5,7 @@ services:
     ports:
       - "${PANEL_APP_PORT_HTTP}:4224"
     environment:
-      - DBX_PASSWORD=${PANEL_DB_PASSWORD}
+      - DATAZ_PASSWORD=${PANEL_DB_PASSWORD}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

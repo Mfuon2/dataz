@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseConnectionDeepLink } from "@/lib/connection/connectionDeepLink";
 
 function parse(fields: Record<string, string>) {
-  return parseConnectionDeepLink(`dbx://connection/new?${new URLSearchParams({ v: "1", type: "kafka", ...fields })}`)!;
+  return parseConnectionDeepLink(`dataz://connection/new?${new URLSearchParams({ v: "1", type: "kafka", ...fields })}`)!;
 }
 
 describe("Kafka connection deep links", () => {
@@ -34,7 +34,7 @@ describe("Kafka connection deep links", () => {
     expect(draft.ssl).toBe(true);
     expect(draft.mqConfig).toMatchObject({ auth: { kind: "basic", username: " user ", password: " +& secret " }, extra: { securityProtocol: "SASL_SSL", saslMechanism: "SCRAM-SHA-512" } });
   });
-  it("infers SASL from username and permits a password to be entered in DBX", () => {
+  it("infers SASL from username and permits a password to be entered in Dataz", () => {
     expect(parse({ user: "app" }).mqConfig).toMatchObject({ auth: { kind: "basic", username: "app", password: "" }, extra: { securityProtocol: "SASL_PLAINTEXT", saslMechanism: "PLAIN" } });
   });
   it("uses SSL from the bootstrap prefix without downgrading it", () => {
@@ -62,7 +62,7 @@ describe("Kafka connection deep links", () => {
     expect(() => parse(fields)).toThrow();
   });
   it("rejects duplicate Kafka parameters and unsupported versions", () => {
-    expect(() => parseConnectionDeepLink("dbx://connection/new?type=kafka&bootstrap_servers=a:9092&bootstrap_servers=b:9092")).toThrow(/Duplicate/);
+    expect(() => parseConnectionDeepLink("dataz://connection/new?type=kafka&bootstrap_servers=a:9092&bootstrap_servers=b:9092")).toThrow(/Duplicate/);
     expect(() => parse({ v: "2" })).toThrow(/version/);
   });
 });

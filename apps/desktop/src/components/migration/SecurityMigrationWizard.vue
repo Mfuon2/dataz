@@ -29,7 +29,7 @@ const diagnosticText = computed(() => (props.store.state.error ? JSON.stringify(
 const exportingDiagnostic = ref(false);
 const canRevealPaths = computed(() => isTauriRuntime());
 const errorCode = computed(() => props.store.state.errorCode);
-// Keychain ACL/signature failures cannot be fixed from inside DBX, so give macOS users the manual recovery path.
+// Keychain ACL/signature failures cannot be fixed from inside Dataz, so give macOS users the manual recovery path.
 const showMacKeychainAdvice = computed(() => errorCode.value === "KEYRING_ACCESS_FAILED" && isMacOS());
 const errorMessage = computed(() => props.store.state.errorMessage);
 const keyRecoveryRequired = computed(() => props.store.state.status?.keyRecoveryRequired === true);
@@ -94,7 +94,7 @@ async function diagnostic() {
   if (exportingDiagnostic.value) return;
   exportingDiagnostic.value = true;
   try {
-    await saveTextFile(diagnosticText.value, "dbx-migration-diagnostic.json", "JSON", "json");
+    await saveTextFile(diagnosticText.value, "dataz-migration-diagnostic.json", "JSON", "json");
   } catch {
     // Keep a selectable, redacted report visible even if native saving fails.
   } finally {

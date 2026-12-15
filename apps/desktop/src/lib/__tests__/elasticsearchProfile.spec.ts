@@ -114,7 +114,7 @@ describe("parseElasticsearchProfile", () => {
   it("marks the critical path recursively to the leaf", () => {
     const tree = parseElasticsearchProfile(PROFILE_BODY)!.shards[0]!.tree;
     const [left, right] = tree.children;
-    // The highest-cost child is TermQuery title:dbx (500000).
+    // The highest-cost child is TermQuery title:dataz (500000).
     expect(tree.isCriticalPath).toBe(true);
     expect(left!.isCriticalPath).toBe(true);
     expect(right!.isCriticalPath).toBe(false);

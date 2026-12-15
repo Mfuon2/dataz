@@ -34,7 +34,7 @@ NATIVE_ONLY_AGENT_MODULES = {
     "etcd2": "drivers/etcd2-go",
 }
 CRATE_NATIVE_AGENT_MODULES = {
-    "sqlite-worker": Path("..") / "crates" / "dbx-sqlite-worker",
+    "sqlite-worker": Path("..") / "crates" / "dataz-sqlite-worker",
 }
 AUTO_VERSIONED_NATIVE_MODULES = {"duckdb"}
 JDBC_ARCHITECTURE_ALLOWLIST = {

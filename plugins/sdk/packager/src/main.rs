@@ -119,8 +119,8 @@ where
     let artifact_metadata = artifact_metadata
         .map(|request| attach_source(request, source_revision.as_deref(), source_dirty))
         .transpose()?;
-    if output.extension().and_then(|extension| extension.to_str()) != Some("dbxp") {
-        return Err("Output file must use the .dbxp extension".to_string());
+    if output.extension().and_then(|extension| extension.to_str()) != Some("datazp") {
+        return Err("Output file must use the .datazp extension".to_string());
     }
     let source = std::fs::canonicalize(&source)
         .map_err(|error| format!("Failed to resolve package source {}: {error}", source.display()))?;
@@ -193,7 +193,7 @@ where
 
     let temporary = output_parent.join(format!(
         ".{}.{}.tmp",
-        output.file_name().and_then(|name| name.to_str()).unwrap_or("plugin.dbxp"),
+        output.file_name().and_then(|name| name.to_str()).unwrap_or("plugin.datazp"),
         std::process::id()
     ));
     let package_result = write_package(&temporary, files, &checksums, signature.as_deref());
@@ -258,11 +258,11 @@ fn sign_existing_package(
     print_output: bool,
 ) -> Result<(), String> {
     validate_key_id(key_id)?;
-    if input.extension().and_then(|extension| extension.to_str()) != Some("dbxp") {
-        return Err("Input file must use the .dbxp extension".to_string());
+    if input.extension().and_then(|extension| extension.to_str()) != Some("datazp") {
+        return Err("Input file must use the .datazp extension".to_string());
     }
-    if output.extension().and_then(|extension| extension.to_str()) != Some("dbxp") {
-        return Err("Output file must use the .dbxp extension".to_string());
+    if output.extension().and_then(|extension| extension.to_str()) != Some("datazp") {
+        return Err("Output file must use the .datazp extension".to_string());
     }
     let input = std::fs::canonicalize(input)
         .map_err(|error| format!("Failed to resolve candidate package {}: {error}", input.display()))?;
@@ -289,7 +289,7 @@ fn sign_existing_package(
         artifact_metadata.map(|request| prepare_artifact_metadata_request(request, &input, &output)).transpose()?;
     let temporary = output_parent.join(format!(
         ".{}.{}.tmp",
-        output.file_name().and_then(|name| name.to_str()).unwrap_or("plugin.dbxp"),
+        output.file_name().and_then(|name| name.to_str()).unwrap_or("plugin.datazp"),
         std::process::id()
     ));
     std::fs::copy(&input, &temporary).map_err(|error| error.to_string())?;
@@ -485,7 +485,7 @@ fn write_artifact_metadata(
     package_size: u64,
 ) -> Result<(), String> {
     let url = request.url.clone().unwrap_or_else(|| {
-        package_output.file_name().and_then(|name| name.to_str()).unwrap_or("plugin.dbxp").to_string()
+        package_output.file_name().and_then(|name| name.to_str()).unwrap_or("plugin.datazp").to_string()
     });
     let mut metadata = serde_json::json!({
         "target": request.target,
@@ -714,13 +714,13 @@ fn executable_permissions(path: &Path) -> u32 {
 
 fn usage() -> String {
     format!(
-        "Usage: dbx-plugin-packager <source-dir> <output.dbxp> [--key-id ID] [--artifact-metadata FILE --target TARGET [--artifact-url URL] [--source-revision HASH [--source-dirty]]]\n       {}",
+        "Usage: dbx-plugin-packager <source-dir> <output.datazp> [--key-id ID] [--artifact-metadata FILE --target TARGET [--artifact-url URL] [--source-revision HASH [--source-dirty]]]\n       {}",
         sign_usage()
     )
 }
 
 fn sign_usage() -> String {
-    "dbx-plugin-packager sign <unsigned.dbxp> <signed.dbxp> --key-id ID [--artifact-metadata FILE --target TARGET [--artifact-url URL]]".to_string()
+    "dbx-plugin-packager sign <unsigned.datazp> <signed.datazp> --key-id ID [--artifact-metadata FILE --target TARGET [--artifact-url URL]]".to_string()
 }
 
 #[cfg(test)]
@@ -779,7 +779,7 @@ mod tests {
         assert!(artifact_metadata_request(
             Some("artifact.json".into()),
             Some("universal".to_string()),
-            Some("plugin.dbxp".to_string()),
+            Some("plugin.datazp".to_string()),
             None,
         )
         .unwrap()
@@ -787,7 +787,7 @@ mod tests {
         assert!(artifact_metadata_request(
             Some("artifact.json".into()),
             Some("universal".to_string()),
-            Some("plugin.dbxp".to_string()),
+            Some("plugin.datazp".to_string()),
             Some("vendor.release"),
         )
         .unwrap()
@@ -808,7 +808,7 @@ mod tests {
         std::fs::write(source.join("manifest.json"), r#"{"manifest_version":1,"id":"example.plugin"}"#).unwrap();
         let revision = "0123456789abcdef0123456789abcdef01234567";
         let package = |name: &str, provenance: &[&str]| {
-            let output = root.path().join(format!("{name}.dbxp"));
+            let output = root.path().join(format!("{name}.datazp"));
             let metadata = root.path().join(format!("{name}.artifact.json"));
             let mut arguments = vec![
                 source.to_string_lossy().into_owned(),
@@ -835,7 +835,7 @@ mod tests {
         );
 
         let reject = |provenance: &[&str], message: &str| {
-            let output = root.path().join("rejected.dbxp");
+            let output = root.path().join("rejected.datazp");
             let mut arguments = vec![
                 source.to_string_lossy().into_owned(),
                 output.to_string_lossy().into_owned(),
@@ -863,8 +863,8 @@ mod tests {
         std::fs::create_dir_all(&source).unwrap();
         std::fs::write(source.join("manifest.json"), r#"{"manifest_version":1,"id":"example.plugin"}"#).unwrap();
         std::fs::write(source.join("asset.txt"), "candidate").unwrap();
-        let unsigned = root.path().join("unsigned.dbxp");
-        let signed = root.path().join("signed.dbxp");
+        let unsigned = root.path().join("unsigned.datazp");
+        let signed = root.path().join("signed.datazp");
         run_package_cli([source.to_string_lossy().into_owned(), unsigned.to_string_lossy().into_owned()], false)
             .unwrap();
 
@@ -888,7 +888,7 @@ mod tests {
         signing_key.verifying_key().verify(&checksums, &Signature::from_bytes(&signature_bytes)).unwrap();
         assert!(sign_existing_package(
             &signed,
-            &root.path().join("resigned.dbxp"),
+            &root.path().join("resigned.datazp"),
             "dbx-store.test",
             &signing_key,
             None,

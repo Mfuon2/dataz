@@ -60,9 +60,11 @@ ${StrLoc}
 !define WEBVIEW2BOOTSTRAPPERPATH "{{webview2_bootstrapper_path}}"
 !define WEBVIEW2INSTALLERPATH "{{webview2_installer_path}}"
 !define MINIMUMWEBVIEW2VERSION "{{minimum_webview2_version}}"
-!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}"
+; Keep the existing installer registry keys across the product rename.
+!define INSTALLIDENTITY "dataz"
+!define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${INSTALLIDENTITY}"
 !define MANUKEY "Software\${MANUFACTURER}"
-!define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"
+!define MANUPRODUCTKEY "${MANUKEY}\${INSTALLIDENTITY}"
 !define UNINSTALLERSIGNCOMMAND "{{uninstaller_sign_cmd}}"
 !define ESTIMATEDSIZE "{{estimated_size}}"
 !define STARTMENUFOLDER "{{start_menu_folder}}"
@@ -104,10 +106,8 @@ Var DbxDirectoryProbeError
 Var DbxFailedFile
 Var DbxWriteFailureAction
 
-; The fixed-runtime build advertises the legacy systems it targets. Registry
-; keys, install dir and shortcuts keep using ${PRODUCTNAME}, which stays stable
-; across packages (Tauri rejects "/" in productName, so the bundle-wide name
-; cannot carry "Windows 7 / Server 2008 R2+").
+; The fixed-runtime installer adds its target systems to the window title.
+; The product name stays consistent across packages.
 !if "${INSTALLWEBVIEW2MODE}" != ""
   !define DBX_WINDOW_TITLE "${PRODUCTNAME}"
 !else if "${ARCH}" == "x64"
@@ -245,7 +245,8 @@ Function PageReinstall
     IntOp $0 $0 + 1
     ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$1" "DisplayName"
     ReadRegStr $R1 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$1" "Publisher"
-    StrCmp "$R0$R1" "${PRODUCTNAME}${MANUFACTURER}" 0 wix_loop
+    StrCmp "$R0$R1" "${PRODUCTNAME}${MANUFACTURER}" +2
+    StrCmp "$R0$R1" "${INSTALLIDENTITY}${MANUFACTURER}" 0 wix_loop
     ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$1" "UninstallString"
     ${StrCase} $R1 $R0 "L"
     ${StrLoc} $R0 $R1 "msiexec" ">"
@@ -547,12 +548,12 @@ LangString dbxWin7InstallerRequired ${LANG_SIMPCHINESE} "此安装包需要 Wind
 LangString dbxWin7InstallerRequired ${LANG_TRADCHINESE} "此安裝套件需要 Windows 10 或更新版本。Windows 7 與 Windows Server 2008 R2 及以上請改用 Windows 7 / Server 2008 R2+ 專用套件。$\r$\n$\r$\n是否立即開啟下載網址？"
 FileErrorText "$(dbxFileWriteErrorNoIgnore)" "$(dbxFileWriteErrorNoIgnore)"
 
-LangString dbxElevationFailed ${LANG_ENGLISH} "Administrator permission is required to install DBX in this folder. Permission was denied or the elevated installer could not be started."
+LangString dbxElevationFailed ${LANG_ENGLISH} "Administrator permission is required to install dataz in this folder. Permission was denied or the elevated installer could not be started."
 LangString dbxElevationFailed ${LANG_SIMPCHINESE} "安装到此目录需要管理员权限。授权已被拒绝，或无法启动提权后的安装程序。"
 LangString dbxElevationFailed ${LANG_TRADCHINESE} "安裝到此目錄需要系統管理員權限。授權已被拒絕，或無法啟動提升權限後的安裝程式。"
-LangString dbxElevationUserMismatch ${LANG_ENGLISH} "Please approve elevation using the same Windows account that started this installer, so DBX keeps its installation and shortcuts in the correct user profile."
-LangString dbxElevationUserMismatch ${LANG_SIMPCHINESE} "请使用启动安装程序的同一个 Windows 账户授权提权，以确保 DBX 的安装信息和快捷方式保留在正确的用户配置中。"
-LangString dbxElevationUserMismatch ${LANG_TRADCHINESE} "請使用啟動安裝程式的同一個 Windows 帳戶授權提升權限，以確保 DBX 的安裝資訊和捷徑保留在正確的使用者設定中。"
+LangString dbxElevationUserMismatch ${LANG_ENGLISH} "Please approve elevation using the same Windows account that started this installer, so dataz keeps its installation and shortcuts in the correct user profile."
+LangString dbxElevationUserMismatch ${LANG_SIMPCHINESE} "请使用启动安装程序的同一个 Windows 账户授权提权，以确保 dataz 的安装信息和快捷方式保留在正确的用户配置中。"
+LangString dbxElevationUserMismatch ${LANG_TRADCHINESE} "請使用啟動安裝程式的同一個 Windows 帳戶授權提升權限，以確保 dataz 的安裝資訊和捷徑保留在正確的使用者設定中。"
 
 Function DbxUpdateElevationStatus
   ; Compact support code: A=admin, E=elevation state, F/D=access prechecks.
@@ -787,7 +788,7 @@ Function .onInit
   !endif
 
   ; Tauri renders fixedRuntime (and skip) as an empty install mode in NSIS;
-  ; DBX does not ship a skip-mode installer. Only route builds that actually
+  ; dataz does not ship a skip-mode installer. Only route builds that actually
   ; install an Evergreen WebView2 runtime to the fixed WebView2 109 bundle.
   !if "${INSTALLWEBVIEW2MODE}" != ""
     ${If} ${IsWin7}
@@ -804,11 +805,7 @@ Function .onInit
       Quit
 
       dbx_open_win7_installer:
-        ; Derive the releases root from the installer path so installers served
-        ; from mirrors or the GitHub release page download from the same host.
-        ${GetParent} "$EXEPATH" $0
-        ${GetParent} "$0" $0
-        ExecShell "open" "$0/v${VERSION}/DBX_${VERSION}_x64-win7-server2008r2-offline-setup.exe?from=${VERSION}"
+        ExecShell "open" "https://github.com/Mfuon2/dataz/releases/download/v${VERSION}/dataz_${VERSION}_x64-win7-server2008r2-offline-setup.exe?from=${VERSION}"
         SetErrorLevel 1633
         Quit
     ${EndIf}
@@ -1253,7 +1250,18 @@ Function un.SkipIfPassive
   ${IfThen} $PassiveMode = 1  ${|} Abort ${|}
 FunctionEnd
 
+!macro RenameLegacyShortcut DIRECTORY
+  !insertmacro IsShortcutTarget "${DIRECTORY}\${INSTALLIDENTITY}.lnk" "$INSTDIR\$OldMainBinaryName"
+  Pop $0
+  ${If} $0 = 1
+  ${AndIfNot} ${FileExists} "${DIRECTORY}\${PRODUCTNAME}.lnk"
+    Rename "${DIRECTORY}\${INSTALLIDENTITY}.lnk" "${DIRECTORY}\${PRODUCTNAME}.lnk"
+  ${EndIf}
+!macroend
+
 Function CreateOrUpdateStartMenuShortcut
+  !insertmacro RenameLegacyShortcut "$SMPROGRAMS\$AppStartMenuFolder"
+  !insertmacro RenameLegacyShortcut "$SMPROGRAMS"
   ; We used to use product name as MAINBINARYNAME
   ; migrate old shortcuts to target the new MAINBINARYNAME
   StrCpy $R0 0
@@ -1296,6 +1304,7 @@ Function CreateOrUpdateStartMenuShortcut
 FunctionEnd
 
 Function CreateOrUpdateDesktopShortcut
+  !insertmacro RenameLegacyShortcut "$DESKTOP"
   ; We used to use product name as MAINBINARYNAME
   ; migrate old shortcuts to target the new MAINBINARYNAME
   !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\$OldMainBinaryName"

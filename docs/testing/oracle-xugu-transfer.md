@@ -151,7 +151,7 @@ The change was rebased without conflicts onto upstream main `f9f7dfed4`
 (v0.6.61), preserving its new charset-transfer guards. On that baseline:
 
 - Backend transfer regression: 589 passed, zero failed, using `cargo test
-  -p dbx-core --no-default-features --features sqlite-bundled --lib data::transfer`.
+  -p dataz-core --no-default-features --features sqlite-bundled --lib data::transfer`.
 - Frontend transfer regression: 421 passed across 19 files.
 - Frontend typecheck passed with an 8 GiB Node heap limit.
 - The unmodified native Oracle Agent's focused DDL/cursor regression passed.

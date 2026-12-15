@@ -5,7 +5,7 @@ describe("cellDetailPresentation", () => {
   it("offers compact JSON beside format JSON for editable JSON values", () => {
     expect(valueEditorActions({ canSetNull: true, canFormatJson: true })).toEqual(["formatJson", "compactJson", "setNull", "restoreOriginal"]);
     expect(valueEditorActions({ canSetNull: false, canFormatJson: false })).toEqual(["restoreOriginal"]);
-    expect(compactJsonText('{\n  "name": "DBX",\n  "enabled": true\n}')).toBe('{"name":"DBX","enabled":true}');
+    expect(compactJsonText('{\n  "name": "Dataz",\n  "enabled": true\n}')).toBe('{"name":"Dataz","enabled":true}');
   });
 
   it("formats serialized JSON strings into pretty-printed JSON (issue #11636)", () => {

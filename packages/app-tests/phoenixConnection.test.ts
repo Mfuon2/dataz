@@ -163,7 +163,7 @@ test("defines mode-specific Phoenix Maven runtimes", () => {
 });
 
 test("accepts legacy distribution Phoenix Direct client jar names", () => {
-  assert.equal(isPhoenixRuntimePath("D:\\apps\\DBX\\plugins\\jdbc\\drivers\\phoenix-5.0.0-HBase-2.0-client.jar", "direct"), true);
+  assert.equal(isPhoenixRuntimePath("D:\\apps\\Dataz\\plugins\\jdbc\\drivers\\phoenix-5.0.0-HBase-2.0-client.jar", "direct"), true);
   assert.equal(isPhoenixRuntimePath("/opt/phoenix-4.14.3-HBase-1.3-client.jar", "direct"), true);
   assert.equal(isPhoenixRuntimePath("/opt/PHOENIX-5.1.3-hbase-2.4-CLIENT.JAR", "direct"), true);
   assert.equal(isPhoenixRuntimePath("/opt/phoenix-5.0.0-HBase-2.0-thin-client.jar", "direct"), false);
@@ -173,7 +173,7 @@ test("accepts legacy distribution Phoenix Direct client jar names", () => {
 
 test("keeps a manually selected legacy Phoenix Direct client runtime", async () => {
   const config = phoenixConfig();
-  config.jdbc_driver_paths = ["D:\\apps\\DBX\\plugins\\jdbc\\drivers\\phoenix-5.0.0-HBase-2.0-client.jar", "D:\\hbase\\conf"];
+  config.jdbc_driver_paths = ["D:\\apps\\Dataz\\plugins\\jdbc\\drivers\\phoenix-5.0.0-HBase-2.0-client.jar", "D:\\hbase\\conf"];
   const runtime = runtimeApi();
 
   const result = await ensureJdbcProductRuntimeDrivers(PHOENIX_JDBC_PRODUCT_PROFILE, config, runtime.api);

@@ -446,7 +446,7 @@ describe("TableImportDialog batch selection", () => {
   });
 
   it("hands a selected Navicat backup to the SQL file executor targeting this database", async () => {
-    const preview = { fileName: "shop.nb3", filePath: "/server/tmp/shop.nb3", preview: "-- Navicat backup restored by DBX" };
+    const preview = { fileName: "shop.nb3", filePath: "/server/tmp/shop.nb3", preview: "-- Navicat backup restored by Dataz" };
     mocks.previewSqlFile.mockResolvedValue(preview);
     const onUpdateOpen = vi.fn();
     await mountSourceDialog("mysql-1", { prefillSchema: "", "onUpdate:open": onUpdateOpen });

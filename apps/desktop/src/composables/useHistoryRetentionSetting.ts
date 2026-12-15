@@ -2,7 +2,7 @@ import { computed, ref } from "vue";
 import { loadHistoryRetentionLimit, saveHistoryRetentionLimit } from "@/lib/backend/api";
 
 export const HISTORY_RETENTION_LIMITS = [200, 1000, 5000, 10000, 0] as const;
-export const DEFAULT_HISTORY_RETENTION_LIMIT = 1000;
+export const DEFAULT_HISTORY_RETENTION_LIMIT = 0;
 
 export function isHistoryRetentionLimit(value: unknown): value is number {
   return typeof value === "number" && HISTORY_RETENTION_LIMITS.some((limit) => limit === value);

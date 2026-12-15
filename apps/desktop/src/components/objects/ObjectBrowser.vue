@@ -3543,7 +3543,7 @@ async function confirmDrop() {
       elapsedMs: Date.now() - start,
       success: true,
       target: row.name,
-    }).catch((err) => console.warn("[DBX] failed to record drop history", err));
+    }).catch((err) => console.warn("[Dataz] failed to record drop history", err));
     successRecorded = true;
     const successKey = row.type === "VIEW" ? "contextMenu.dropViewSuccess" : row.type === "PROCEDURE" ? "contextMenu.dropProcedureSuccess" : row.type === "FUNCTION" ? "contextMenu.dropFunctionSuccess" : row.type === "EVENT" ? "contextMenu.dropEventSuccess" : "contextMenu.dropTableSuccess";
     toast(t(successKey, { name: row.name }));
@@ -3565,7 +3565,7 @@ async function confirmDrop() {
         success: false,
         error: e?.message || String(e),
         target: row.name,
-      }).catch((err) => console.warn("[DBX] failed to record drop history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record drop history", err));
     }
     toast(t("contextMenu.tableOperationFailed", { message: e?.message || String(e) }), 5000);
   }
@@ -4153,7 +4153,7 @@ async function confirmBatchDropTables() {
       success: !result.failed,
       error: result.failed ? String(result.failed.message || result.failed) : undefined,
       target: targets.map((t) => t.name).join(", "),
-    }).catch((err) => console.warn("[DBX] failed to record batch drop history", err));
+    }).catch((err) => console.warn("[Dataz] failed to record batch drop history", err));
 
     for (const row of result.succeeded) closeDroppedTableObjectTabsForRow(row);
     if (result.succeeded.length > 0) {
@@ -4175,7 +4175,7 @@ async function confirmBatchDropTables() {
         success: false,
         error: e?.message || String(e),
         target: targets.map((t) => t.name).join(", "),
-      }).catch((err) => console.warn("[DBX] failed to record batch drop history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record batch drop history", err));
     }
     toast(t("contextMenu.tableOperationFailed", { message: e?.message || String(e) }), 5000);
   } finally {
@@ -4221,7 +4221,7 @@ async function refreshMutatedTableDataTabsForRows(rows: readonly ObjectBrowserRo
     try {
       await queryStore.refreshDataTabsForTable(target);
     } catch (error) {
-      console.warn("[DBX][table-data-refresh-after-mutation:error]", { target, error });
+      console.warn("[Dataz][table-data-refresh-after-mutation:error]", { target, error });
     }
   }
 }
@@ -4268,7 +4268,7 @@ async function confirmBatchTruncateTables() {
       elapsedMs: Date.now() - start,
       success: true,
       target: targets.map((t) => t.name).join(", "),
-    }).catch((err) => console.warn("[DBX] failed to record batch truncate history", err));
+    }).catch((err) => console.warn("[Dataz] failed to record batch truncate history", err));
     successRecorded = true;
     toast(t("objects.batchTruncateSuccess", { count: targets.length }));
     clearTableSelection();
@@ -4286,7 +4286,7 @@ async function confirmBatchTruncateTables() {
         success: false,
         error: e?.message || String(e),
         target: targets.map((t) => t.name).join(", "),
-      }).catch((err) => console.warn("[DBX] failed to record batch truncate history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record batch truncate history", err));
     }
     toast(t("contextMenu.tableOperationFailed", { message: e?.message || String(e) }), 5000);
   }
@@ -4342,7 +4342,7 @@ async function confirmBatchEmptyTables() {
     success: result.failed.length === 0,
     error: result.failed.length > 0 ? result.failed.map((f) => `${f.target.target.name}: ${f.error}`).join("; ") : undefined,
     target: plan.map((p) => p.target.name).join(", "),
-  }).catch((err) => console.warn("[DBX] failed to record batch empty history", err));
+  }).catch((err) => console.warn("[Dataz] failed to record batch empty history", err));
   for (const failure of result.failed) {
     console.error(`Failed to empty table "${failure.target.target.name}":`, failure.error);
   }
@@ -5615,7 +5615,7 @@ async function confirmTruncateTable() {
       elapsedMs: Date.now() - start,
       success: true,
       target: row.name,
-    }).catch((err) => console.warn("[DBX] failed to record truncate history", err));
+    }).catch((err) => console.warn("[Dataz] failed to record truncate history", err));
     successRecorded = true;
     toast(t("contextMenu.truncateTableSuccess", { name: row.name }));
     await refreshMutatedTableDataTabsForRows([row]);
@@ -5630,7 +5630,7 @@ async function confirmTruncateTable() {
         success: false,
         error: e?.message || String(e),
         target: row.name,
-      }).catch((err) => console.warn("[DBX] failed to record truncate history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record truncate history", err));
     }
     toast(t("contextMenu.tableOperationFailed", { message: e?.message || String(e) }), 5000);
   }
@@ -5718,7 +5718,7 @@ async function confirmEmptyTable() {
       elapsedMs: Date.now() - start,
       success: true,
       target: row.name,
-    }).catch((err) => console.warn("[DBX] failed to record empty history", err));
+    }).catch((err) => console.warn("[Dataz] failed to record empty history", err));
     successRecorded = true;
     toast(t("contextMenu.emptyTableSuccess", { name: row.name }));
     await refreshMutatedTableDataTabsForRows([row]);
@@ -5733,7 +5733,7 @@ async function confirmEmptyTable() {
         success: false,
         error: e?.message || String(e),
         target: row.name,
-      }).catch((err) => console.warn("[DBX] failed to record empty history", err));
+      }).catch((err) => console.warn("[Dataz] failed to record empty history", err));
     }
     toast(t("contextMenu.tableOperationFailed", { message: e?.message || String(e) }), 5000);
   }
@@ -6842,7 +6842,7 @@ watch(
       // 不在这里把它连回来。
       await connectionStore.ensureConnected(props.connection.id, { skipIfClosedByUser: true });
     } catch (e) {
-      console.warn("[DBX] ensureConnected failed for", props.connection.id, e);
+      console.warn("[Dataz] ensureConnected failed for", props.connection.id, e);
     }
     if (!schemaListLoadGuard.isEpochCurrent(contextEpoch)) return;
     void reload({ allowCachedObjects: true, contextEpoch });

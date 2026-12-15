@@ -18,7 +18,7 @@ test("latest release metadata uses only the static R2 endpoint", async () => {
   );
 
   assert.deepEqual(await fetchLatestReleaseInfo(), { version: "0.5.66", notes: "Static metadata" });
-  assert.deepEqual(requestedUrls, ["https://dl.dbxio.com/releases/latest/latest.json"]);
+  assert.deepEqual(requestedUrls, ["https://github.com/Mfuon2/dataz/releases/latest/download/latest.json"]);
 });
 
 test("latest release metadata fails closed without a GitHub API fallback", async () => {
@@ -32,7 +32,7 @@ test("latest release metadata fails closed without a GitHub API fallback", async
   );
 
   assert.equal(await fetchLatestReleaseInfo(), null);
-  assert.deepEqual(requestedUrls, ["https://dl.dbxio.com/releases/latest/latest.json"]);
+  assert.deepEqual(requestedUrls, ["https://github.com/Mfuon2/dataz/releases/latest/download/latest.json"]);
 });
 
 test("latest release metadata keeps the release tag of a promoted beta", async () => {

@@ -1,7 +1,7 @@
 export const rustGroups = {
-  foundation: ["dbx-types", "dbx-platform", "dbx-sql-core", "dbx-sql-dialect", "dbx-sql-data", "dbx-sql-schema", "dbx-sql", "dbx-formats", "dbx-ai-provider", "dbx-plugin-runtime"],
-  drivers: ["dbx-driver-support", "dbx-driver-agent", "dbx-driver-elasticsearch", "dbx-driver-mongodb", "dbx-driver-mysql", "dbx-driver-postgres", "dbx-driver-redis", "dbx-driver-sqlserver", "dbx-drivers", "dbx-sqlite-worker"],
-  application: ["dbx", "dbx-core", "dbx-web", "dbx-cli", "dbx-mcp", "dbx-tauri-consul", "dbx-tauri-schema"],
+  foundation: ["dataz-types", "dataz-platform", "dataz-sql-core", "dataz-sql-dialect", "dataz-sql-data", "dataz-sql-schema", "dataz-sql", "dataz-formats", "dataz-ai-provider", "dataz-plugin-runtime"],
+  drivers: ["dataz-driver-support", "dataz-driver-agent", "dataz-driver-elasticsearch", "dataz-driver-mongodb", "dataz-driver-mysql", "dataz-driver-postgres", "dataz-driver-redis", "dataz-driver-sqlserver", "dataz-drivers", "dataz-sqlite-worker"],
+  application: ["dataz", "dataz-core", "dataz-web", "dataz-cli", "dataz-mcp", "dataz-tauri-consul", "dataz-tauri-schema"],
 };
 
 export const goAgents = [

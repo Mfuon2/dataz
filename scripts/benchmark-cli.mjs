@@ -8,10 +8,10 @@ const table = process.env.DBX_CLI_TEST_TABLE ?? "orders";
 const iterations = Number.parseInt(process.env.DBX_CLI_BENCH_ITERATIONS ?? "12", 10);
 
 if (!rustBinary || !legacyBinary || !connection) {
-  throw new Error("Set DBX_CLI_RUST_BIN, DBX_CLI_LEGACY_BIN, and DBX_CLI_TEST_CONNECTION.");
+  throw new Error("Set DATAZ_CLI_RUST_BIN, DATAZ_CLI_LEGACY_BIN, and DATAZ_CLI_TEST_CONNECTION.");
 }
 if (!Number.isInteger(iterations) || iterations < 3) {
-  throw new Error("DBX_CLI_BENCH_ITERATIONS must be an integer of at least 3.");
+  throw new Error("DATAZ_CLI_BENCH_ITERATIONS must be an integer of at least 3.");
 }
 
 const cases = [

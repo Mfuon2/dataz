@@ -1,13 +1,13 @@
 export const DRIVER_CATEGORIES = [
   { key: "sql", order: 1, titleKey: "connection.databaseCategorySql" },
   { key: "analytics", order: 2, titleKey: "connection.databaseCategoryAnalytics" },
-  { key: "domestic", order: 3, titleKey: "connection.databaseCategoryDomestic" },
-  { key: "lightweight", order: 4, titleKey: "connection.databaseCategoryLightweight" },
-  { key: "document", order: 5, titleKey: "connection.databaseCategoryDocument" },
-  { key: "graph_ai", order: 6, titleKey: "connection.databaseCategoryGraphAi" },
-  { key: "timeseries", order: 7, titleKey: "connection.databaseCategoryTimeseries" },
-  { key: "mq", order: 8, titleKey: "connection.databaseCategoryMq" },
-  { key: "registry_config", order: 9, titleKey: "connection.databaseCategoryRegistryConfig" },
+  { key: "lightweight", order: 3, titleKey: "connection.databaseCategoryLightweight" },
+  { key: "document", order: 4, titleKey: "connection.databaseCategoryDocument" },
+  { key: "graph_ai", order: 5, titleKey: "connection.databaseCategoryGraphAi" },
+  { key: "timeseries", order: 6, titleKey: "connection.databaseCategoryTimeseries" },
+  { key: "mq", order: 7, titleKey: "connection.databaseCategoryMq" },
+  { key: "registry_config", order: 8, titleKey: "connection.databaseCategoryRegistryConfig" },
+  { key: "domestic", order: 9, titleKey: "connection.databaseCategoryDomestic" },
 ] as const;
 
 export type DriverCategoryKey = (typeof DRIVER_CATEGORIES)[number]["key"];

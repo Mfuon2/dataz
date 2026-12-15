@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Manually verify the dbx-mcp stdio handshake paths without extra tooling.
+"""Manually verify the dataz-mcp stdio handshake paths without extra tooling.
 
 Usage:
-    python3 scripts/manual-mcp-check.py [path/to/dbx-mcp]
+    python3 scripts/manual-mcp-check.py [path/to/dataz-mcp]
 
 Runs the four paths that matter after the MCP protocol work:
 
@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULT_BINARY = "target/debug/dbx-mcp"
+DEFAULT_BINARY = "target/debug/dataz-mcp"
 
 META_2026 = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -30,7 +30,7 @@ META_2026 = {
 class Probe:
     def __init__(self, binary):
         self.data_dir = tempfile.mkdtemp(prefix="dbx-mcp-manual-")
-        env = {**os.environ, "DBX_DATA_DIR": self.data_dir, "RUST_LOG": "warn"}
+        env = {**os.environ, "DATAZ_DATA_DIR": self.data_dir, "RUST_LOG": "warn"}
         self.process = subprocess.Popen(
             [binary],
             stdin=subprocess.PIPE,
@@ -69,7 +69,7 @@ def main():
         if os.path.exists(os.path.join(os.path.dirname(__file__), "..", binary)):
             binary = os.path.join(os.path.dirname(__file__), "..", binary)
         else:
-            sys.exit(f"binary not found: {binary}\nBuild it first:\n  cargo build -p dbx-mcp --no-default-features --features sqlite-bundled")
+            sys.exit(f"binary not found: {binary}\nBuild it first:\n  cargo build -p dataz-mcp --no-default-features --features sqlite-bundled")
 
     failures = []
     probe = Probe(binary)

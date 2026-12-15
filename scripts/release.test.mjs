@@ -46,10 +46,10 @@ function createMockGh() {
       "  const version = tagName.slice(1);",
       "  const assets = [",
       '    "latest.json",',
-      '    "DBX_" + version + "_" + (process.env.MOCK_ARM64_DMG_ARCH || "arm64") + ".dmg",',
-      '    "DBX_" + version + "_x64.dmg",',
-      '    "DBX_" + version + "_x64-setup.exe",',
-      '    "DBX_" + version + "_arm64-setup.exe",',
+      '    "dataz_" + version + "_" + (process.env.MOCK_ARM64_DMG_ARCH || "arm64") + ".dmg",',
+      '    "dataz_" + version + "_x64.dmg",',
+      '    "dataz_" + version + "_x64-setup.exe",',
+      '    "dataz_" + version + "_arm64-setup.exe",',
       "  ].map((name) => ({ name }));",
       '  process.stdout.write(JSON.stringify({ tagName, isDraft: false, isPrerelease: false, publishedAt: "2026-07-21T00:00:00Z", assets }));',
       "  process.exit(0);",
@@ -98,7 +98,7 @@ test("app release workflows preserve beta tags and stable package URLs", () => {
   // approve-promotion is skipped for plain tags, so every job after it must opt out of the implicit success().
   assert.match(publish, /name: Upload to R2\n    needs: validate-candidate\n(?:    #[^\n]*\n)+    if: \$\{\{ !cancelled\(\) && needs\.validate-candidate\.result == 'success' \}\}/);
   assert.match(publish, /name: Promote to Release\n    needs: \[upload-r2, validate-candidate\]\n    if: \$\{\{ !cancelled\(\) && needs\.upload-r2\.result == 'success' \}\}/);
-  assert.match(publish, /edit_args\+=\(--title "DBX v\$\{\{ needs\.validate-candidate\.outputs\.version \}\}"\)/);
+  assert.match(publish, /edit_args\+=\(--title "dataz v\$\{\{ needs\.validate-candidate\.outputs\.version \}\}"\)/);
   assert.match(publish, /sync-source-version:[\s\S]+needs: \[validate-candidate, promote-release\][\s\S]+ref: main[\s\S]+MCP_RELEASE_TOKEN/);
   assert.match(publish, /set-release-version\.mjs "v\$\{VERSION\}"/);
   assert.match(publish, /promote-docker:[\s\S]+is_beta == 'true'[\s\S]+needs: \[validate-candidate, promote-release\]/);
@@ -107,7 +107,7 @@ test("app release workflows preserve beta tags and stable package URLs", () => {
   assert.doesNotMatch(publish, /no promotion needed/);
   assert.match(release, /prepare-macos-plist-config\.mjs "\$\{RELEASE_TAG\}" src-tauri\/tauri\.macos-version\.conf\.json src-tauri\/Info\.release-version\.plist/);
   assert.match(release, /--config src-tauri\/tauri\.macos-version\.conf\.json/);
-  assert.match(release, /prepare-macos-plist-config\.mjs --verify "\$\{RELEASE_TAG\}" "target\/\$\{\{ matrix\.target \}\}\/release\/bundle\/macos\/DBX\.app\/Contents\/Info\.plist" src-tauri\/Info\.plist/);
+  assert.match(release, /prepare-macos-plist-config\.mjs --verify "\$\{RELEASE_TAG\}" "target\/\$\{\{ matrix\.target \}\}\/release\/bundle\/macos\/dataz\.app\/Contents\/Info\.plist" src-tauri\/Info\.plist/);
   assert.match(release, /prepare-msi-config\.mjs "\$\{env:RELEASE_TAG\}" src-tauri\/tauri\.msi-version\.conf\.json/);
   assert.match(release, /--config src-tauri\/tauri\.msi-version\.conf\.json/);
   assert.doesNotMatch(release, /--bundles nsis' \|\| ''/);
@@ -151,7 +151,7 @@ test("promoting a beta moves its Release to the plain version tag", () => {
   has('gh release download "${{ needs.validate-candidate.outputs.current_tag }}"');
   has('SOURCE_TAG="${{ needs.validate-candidate.outputs.current_tag }}"');
   // The GitHub manifest copy points its package URLs at the new tag.
-  has('"https://github.com/t8y2/dbx/releases/download/" + $tag + "/"');
+  has('"https://github.com/Mfuon2/dataz/releases/download/" + $tag + "/"');
   // Everything user-facing follows the Release to its new tag.
   has("TAG: ${{ needs.validate-candidate.outputs.stable_tag }}");
   has('stable-asset-aliases.mjs pairs "$BETA_TAG"');
@@ -172,7 +172,7 @@ test("rollback dispatches each distribution workflow after validation", () => {
 
   assert.equal(result.status, 0, result.stderr);
   const commands = readFileSync(logPath, "utf8").trim().split("\n");
-  assert.deepEqual(commands, ["workflow run publish-packages.yml --repo t8y2/dbx -f tag=v0.5.63 -f notify=false", "workflow run sync-cnb-release-assets.yml --repo t8y2/dbx -f tag=v0.5.63", "workflow run rollback-docker-latest.yml --repo t8y2/dbx -f tag=v0.5.63"]);
+  assert.deepEqual(commands, ["workflow run publish-packages.yml --repo Mfuon2/dataz -f tag=v0.5.63 -f notify=false", "workflow run sync-cnb-release-assets.yml --repo Mfuon2/dataz -f tag=v0.5.63", "workflow run rollback-docker-latest.yml --repo Mfuon2/dataz -f tag=v0.5.63"]);
 });
 
 test("rollback rejects a target that is not older than latest", () => {
@@ -188,7 +188,7 @@ test("rollback rejects a target that is not older than latest", () => {
   assert.match(result.stderr, /must be older than the current latest release v0\.5\.64/);
 });
 
-test("rollback accepts pre-rename releases that ship the aarch64 dmg asset", () => {
+test("rollback accepts releases that ship the aarch64 dmg asset", () => {
   const mockBin = createMockGh();
   const logPath = join(mockBin, "gh.log");
   const result = runRelease(["rollback", "v0.5.63", "--yes", "--skip-fetch"], {
@@ -212,7 +212,7 @@ test("rollback rejects a release missing both arm64 dmg asset names", () => {
   });
 
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /missing required distribution assets: DBX_0\.5\.63_arm64\.dmg or DBX_0\.5\.63_aarch64\.dmg/);
+  assert.match(result.stderr, /missing required distribution assets: dataz_0\.5\.63_arm64\.dmg or dataz_0\.5\.63_aarch64\.dmg/);
 });
 
 test("rollback rejects prerelease tag syntax", () => {
@@ -314,19 +314,19 @@ test("AppImage GTK wrapper removes bundled display-stack libraries", () => {
 test("desktop-only Cargo.lock version refresh does not count as a Node package change", () => {
   const before = `
 [[package]]
-name = "dbx"
+name = "dataz"
 version = "0.5.95"
-dependencies = ["dbx-core"]
+dependencies = ["dataz-core"]
 
 [[package]]
-name = "dbx-web"
+name = "dataz-web"
 version = "0.5.95"
-dependencies = ["dbx-core"]
+dependencies = ["dataz-core"]
 
 [[package]]
-name = "dbx-mcp"
+name = "dataz-mcp"
 version = "0.4.73"
-dependencies = ["dbx-core"]
+dependencies = ["dataz-core"]
 `;
   const after = before.replaceAll('version = "0.5.95"', 'version = "0.5.96"');
 
@@ -336,11 +336,11 @@ dependencies = ["dbx-core"]
 test("Cargo.lock dependency changes still count as a Node package change", () => {
   const before = `
 [[package]]
-name = "dbx"
+name = "dataz"
 version = "0.5.95"
-dependencies = ["dbx-core"]
+dependencies = ["dataz-core"]
 `;
-  const after = before.replace('dependencies = ["dbx-core"]', 'dependencies = ["dbx-core", "dbx-mcp"]');
+  const after = before.replace('dependencies = ["dataz-core"]', 'dependencies = ["dataz-core", "dataz-mcp"]');
 
   assert.equal(isDesktopVersionOnlyCargoLockChange(before, after), false);
 });

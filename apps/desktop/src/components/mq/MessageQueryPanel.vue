@@ -509,7 +509,7 @@ watch(topicName, () => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .panel-toolbar h3 {
@@ -538,7 +538,7 @@ watch(topicName, () => {
 .query-mode-tabs {
   display: flex;
   gap: 24px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .query-tab {
@@ -615,7 +615,7 @@ watch(topicName, () => {
 .filter-field input {
   width: 100%;
   padding: 7px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   color: var(--color-text);
@@ -656,7 +656,7 @@ watch(topicName, () => {
 }
 
 .results-table-wrap {
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   overflow: auto;
 }
@@ -670,7 +670,7 @@ watch(topicName, () => {
 .results-table th,
 .results-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   text-align: left;
   vertical-align: top;
 }
@@ -726,7 +726,7 @@ watch(topicName, () => {
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -740,7 +740,7 @@ watch(topicName, () => {
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 16px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-body {
@@ -791,7 +791,7 @@ watch(topicName, () => {
   padding: 12px;
   max-height: 360px;
   overflow: auto;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background-secondary);
   color: var(--color-text);

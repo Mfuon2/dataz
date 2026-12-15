@@ -5,7 +5,7 @@ dbType: transwarp
 compareModes: [schema, data]
 transferSupportLevel: best-effort
 rustVariant: Transwarp
-label: 星环Inceptor
+label: Inceptor
 dialect: Transwarp
 runtimeMode: agent
 mcpMode: bridge
@@ -15,7 +15,7 @@ driverStoreOrder: 52
 driverProfiles:
   - profile: transwarp-inceptor
     agentKey: transwarp
-    label: 星环Inceptor
+    label: Inceptor
     storeVisible: false
 singleConnectionPool: false
 metadataConnectionScoped: false

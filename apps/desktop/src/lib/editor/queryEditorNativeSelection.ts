@@ -81,7 +81,7 @@ export interface EditorNativeSelectionParkOptions {
   /**
    * Applied to the text the parked copy path puts on the clipboard. Pass the
    * same normalizer the editor registers as `EditorView.clipboardOutputFilter`
-   * (DBX rewrites line endings there) so copying with the menu open matches
+   * (Dataz rewrites line endings there) so copying with the menu open matches
    * copying with it closed. Injected rather than read from the facet so this
    * module never pulls CodeMirror into the startup bundle.
    */
@@ -231,7 +231,7 @@ function restoreSelectionFromState(currentView: EditorView, selection: Selection
     // selection change makes CodeMirror rewrite the browser selection anyway.
     // Until then the selection stays outside the content, which is exactly the
     // state that makes copy and paste do nothing, so leave a trace for reports.
-    appendDebugLog("info", "[DBX][QueryEditor:native-selection:restore-failed]", {});
+    appendDebugLog("info", "[Dataz][QueryEditor:native-selection:restore-failed]", {});
   }
 }
 
@@ -373,7 +373,7 @@ function createNativeSelectionPark(currentView: EditorView, config: NativeSelect
       // Kept for field diagnosis: it only writes while debug logging is
       // switched on, and it is the one line that shows whether the parking
       // window was even entered when somebody reports the editor stuttering.
-      appendDebugLog("info", "[DBX][QueryEditor:native-selection:park]", {
+      appendDebugLog("info", "[Dataz][QueryEditor:native-selection:park]", {
         chars: currentView.state.selection.main.to - currentView.state.selection.main.from,
         suppressesEditorWrites: !!restoreWrites,
       });
@@ -421,7 +421,7 @@ function createNativeSelectionPark(currentView: EditorView, config: NativeSelect
         // Field diagnosis for "the selection took seconds to clear": how long a
         // park lived says whether a gesture was still parked while the user
         // thought it had ended, and how many frame-collapses it took.
-        appendDebugLog("info", "[DBX][QueryEditor:native-selection:release]", {
+        appendDebugLog("info", "[Dataz][QueryEditor:native-selection:release]", {
           ms: Math.round(performance.now() - parkedSince),
           chars: currentView.state.selection.main.to - currentView.state.selection.main.from,
           suppressedEditorWrites: suppressWrites,
@@ -712,7 +712,7 @@ export function createQueryEditorNativeSelectionGuard(
         // click moved focus to the execute button.
         if (this.park) {
           const main = this.currentView.state.selection.main;
-          appendDebugLog("info", "[DBX][QueryEditor:native-selection:hold]", { chars: main.to - main.from });
+          appendDebugLog("info", "[Dataz][QueryEditor:native-selection:hold]", { chars: main.to - main.from });
         }
       };
 

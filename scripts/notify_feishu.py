@@ -15,9 +15,9 @@ import subprocess
 import sys
 import urllib.request
 
-REPO = "t8y2/dbx"
+REPO = "Mfuon2/dataz"
 CNB_TAG_URL = "https://cnb.cool/dbxio.com/dbx/-/releases/tag/{tag}"
-GH_TAG_URL = "https://github.com/t8y2/dbx/releases/tag/{tag}"
+GH_TAG_URL = "https://github.com/Mfuon2/dataz/releases/tag/{tag}"
 
 SECTION_META = [
     ("新功能", "✨ 新功能"),

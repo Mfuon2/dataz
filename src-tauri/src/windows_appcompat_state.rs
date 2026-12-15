@@ -41,7 +41,7 @@ pub(crate) fn set_if_unconfigured<R: LayerRegistry>(
     Ok(true)
 }
 
-/// Remove only DBX-owned values that still equal what DBX wrote. Other apps'
+/// Remove only DBX-owned values that still equal what Dataz wrote. Other apps'
 /// paths and subsequent user edits are left in place, including their type.
 pub(crate) fn remove_owned<R: LayerRegistry>(registry: &R) -> Result<u32, R::Error> {
     let mut removed = 0;

@@ -25,7 +25,7 @@ jobs:
   update:
     # 这条流水线用上游的 owner PAT 往受保护的 main 推 hash 更新，
     # fork 不该跑它，否则 fork 的 main 会被推离上游镜像（同 contributors.yml）。
-    if: github.repository == 't8y2/dbx'
+    if: github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-22.04
     steps:
       - name: Verify push token
@@ -39,7 +39,7 @@ jobs:
 
       # main 的 ruleset 要求改动走 PR，默认 GITHUB_TOKEN 直推会被 GH013 拒掉；
       # 用 owner PAT 后 push 以 admin 身份命中 ruleset 的 bypass（同 contributors.yml）。
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN }}
 
@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
 
           build_log=$(mktemp)
-          if nix build .#dbx-pnpm-deps --no-link --print-build-logs >"$build_log" 2>&1; then
+          if nix build .#dataz-pnpm-deps --no-link --print-build-logs >"$build_log" 2>&1; then
             echo "Nix pnpm dependencies already have the correct hash."
             exit 0
           fi
@@ -67,7 +67,7 @@ jobs:
           EXPECTED_HASH="$expected_hash" perl -0pi -e \
             's/(hash = ")sha256-[^"]+(")/$1 . $ENV{EXPECTED_HASH} . $2/e' flake.nix
 
-          nix build .#dbx-pnpm-deps --no-link --print-build-logs
+          nix build .#dataz-pnpm-deps --no-link --print-build-logs
 
           if git diff --quiet -- flake.nix; then
             echo "The Nix build passed without changing flake.nix."

@@ -27,8 +27,8 @@ type Profile = { dbType: DatabaseType; profile: string; label: string; port: num
 
 /** SQLark `DB_TYPE` values, keyed by the string its H2 rows carry. */
 const typeMap: Record<string, Profile> = {
-  DM: { dbType: "dameng", profile: "dm", label: "达梦 Dameng", port: 5236, user: "SYSDBA" },
-  DAMENG: { dbType: "dameng", profile: "dm", label: "达梦 Dameng", port: 5236, user: "SYSDBA" },
+  DM: { dbType: "dameng", profile: "dm", label: "Dameng", port: 5236, user: "SYSDBA" },
+  DAMENG: { dbType: "dameng", profile: "dm", label: "Dameng", port: 5236, user: "SYSDBA" },
   MYSQL: { dbType: "mysql", profile: "mysql", label: "MySQL", port: 3306, user: "root" },
   MARIADB: { dbType: "mysql", profile: "mariadb", label: "MariaDB", port: 3306, user: "root" },
   ORACLE: { dbType: "oracle", profile: "oracle", label: "Oracle", port: 1521, user: "system" },

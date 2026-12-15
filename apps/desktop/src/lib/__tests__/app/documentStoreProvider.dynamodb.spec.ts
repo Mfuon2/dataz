@@ -16,7 +16,7 @@ describe("DynamoDB document store provider", () => {
         skip: 100,
         limit: 50,
       }),
-    ).toContain('DBX DYNAMODB QUERY / SCAN\ntable: "orders"\nlimit: 50');
+    ).toContain('DATAZ DYNAMODB QUERY / SCAN\ntable: "orders"\nlimit: 50');
   });
 
   it("keeps composite key identity and large-number wrappers intact", () => {

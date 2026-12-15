@@ -4,11 +4,11 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::connection::AppState;
 
-use dbx_core::query::oracle_datapump::list_oracle_datapump_directories as list_directories;
-use dbx_core::query::oracle_datapump::{
+use dataz_core::query::oracle_datapump::list_oracle_datapump_directories as list_directories;
+use dataz_core::query::oracle_datapump::{
     create_oracle_datapump_directory as create_directory, drop_oracle_datapump_directory as drop_directory,
 };
-pub use dbx_core::query::oracle_datapump::{
+pub use dataz_core::query::oracle_datapump::{
     run_oracle_datapump_task, OracleDatapumpDirectory, OracleDatapumpProgress, OracleDatapumpTaskRequest,
 };
 
@@ -26,7 +26,7 @@ pub async fn start_oracle_datapump(
     request: OracleDatapumpTaskRequest,
 ) -> Result<(), String> {
     let state = state.inner().clone();
-    dbx_core::export_runtime::spawn_export_task(async move {
+    dataz_core::export_runtime::spawn_export_task(async move {
         run_oracle_datapump_task(&state, &request, |progress| emit_progress(&app, progress)).await;
     });
     Ok(())
@@ -34,7 +34,7 @@ pub async fn start_oracle_datapump(
 
 #[tauri::command]
 pub async fn cancel_oracle_datapump(task_id: String) -> Result<(), String> {
-    dbx_core::database_export::set_export_cancelled(&task_id).await;
+    dataz_core::database_export::set_export_cancelled(&task_id).await;
     Ok(())
 }
 

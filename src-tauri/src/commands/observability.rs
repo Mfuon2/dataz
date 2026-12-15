@@ -2,10 +2,10 @@
 //! observation bus (`transfer.progress`).
 //!
 //! This is the desktop shell half of the observability feature. Progress
-//! producers in dbx-core stay shell-agnostic; each command that already emits
+//! producers in dataz-core stay shell-agnostic; each command that already emits
 //! a Tauri progress event also calls [`publish_transfer_progress`], so plugins
 //! with `host.observe:transfers` see the same stream without polling. The
-//! dbx-web shell parity is a follow-up.
+//! dataz-web shell parity is a follow-up.
 
 use serde::Serialize;
 use serde_json::Map;
@@ -87,7 +87,7 @@ const TRANSFER_PROGRESS_FIELDS: &[&str] = &[
 /// [`TRANSFER_PROGRESS_FIELDS`] are published; everything else is dropped
 /// before the event reaches the bus.
 pub fn publish_transfer_progress<T: Serialize>(state: &AppState, task_kind: &str, task_id: &str, progress: &T) {
-    if !state.host_observations.is_enabled(dbx_core::models::observability::KIND_TRANSFER_PROGRESS) {
+    if !state.host_observations.is_enabled(dataz_core::models::observability::KIND_TRANSFER_PROGRESS) {
         return;
     }
     let Ok(serde_json::Value::Object(fields)) = serde_json::to_value(progress) else {
@@ -102,7 +102,7 @@ pub fn publish_transfer_progress<T: Serialize>(state: &AppState, task_kind: &str
     payload.insert("taskKind".to_string(), serde_json::Value::String(task_kind.to_string()));
     payload.insert("taskId".to_string(), serde_json::Value::String(task_id.to_string()));
     state.host_observations.publish(
-        dbx_core::models::observability::KIND_TRANSFER_PROGRESS,
+        dataz_core::models::observability::KIND_TRANSFER_PROGRESS,
         None,
         None,
         serde_json::Value::Object(payload),
@@ -116,8 +116,9 @@ mod tests {
 
     async fn state_with_bus() -> (tempfile::TempDir, AppState) {
         let dir = tempfile::tempdir().expect("temp dir");
-        let storage =
-            dbx_core::persistence::test_storage::open(&dir.path().join("storage.db")).await.expect("open test storage");
+        let storage = dataz_core::persistence::test_storage::open(&dir.path().join("storage.db"))
+            .await
+            .expect("open test storage");
         let state = AppState::new_with_plugin_dir(storage, dir.path().join("plugins"));
         (dir, state)
     }
@@ -128,14 +129,14 @@ mod tests {
         state
             .host_observations
             .interest()
-            .acquire("test", &[dbx_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
+            .acquire("test", &[dataz_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
         let mut receiver = state.host_observations.subscribe();
 
         let progress = serde_json::json!({ "transferId": "t1", "rowsTransferred": 3 });
         publish_transfer_progress(&state, "transfer", "t1", &progress);
 
         let event = receiver.recv().await.expect("transfer.progress event");
-        assert_eq!(event.kind, dbx_core::models::observability::KIND_TRANSFER_PROGRESS);
+        assert_eq!(event.kind, dataz_core::models::observability::KIND_TRANSFER_PROGRESS);
         assert_eq!(event.payload["taskKind"], "transfer");
         assert_eq!(event.payload["taskId"], "t1");
         assert_eq!(event.payload["transferId"], "t1");
@@ -151,7 +152,7 @@ mod tests {
         state
             .host_observations
             .interest()
-            .acquire("test", &[dbx_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
+            .acquire("test", &[dataz_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
         let mut receiver = state.host_observations.subscribe();
 
         let progress = serde_json::json!({
@@ -190,7 +191,7 @@ mod tests {
         state
             .host_observations
             .interest()
-            .acquire("test", &[dbx_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
+            .acquire("test", &[dataz_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
         let mut receiver = state.host_observations.subscribe();
 
         let progress = serde_json::json!({
@@ -213,11 +214,11 @@ mod tests {
 
     #[test]
     fn transfer_progress_is_dropped_without_subscribers() {
-        let bus = dbx_core::observability::HostObservationBus::new();
+        let bus = dataz_core::observability::HostObservationBus::new();
         // Mirrors the AppState fast path: no observer, no allocation.
         assert_eq!(bus.subscriber_count(), 0);
         assert!(!bus.publish(
-            dbx_core::models::observability::KIND_TRANSFER_PROGRESS,
+            dataz_core::models::observability::KIND_TRANSFER_PROGRESS,
             None,
             None,
             serde_json::json!({})
@@ -228,10 +229,10 @@ mod tests {
     /// must not turn the transfer tap back on.
     #[test]
     fn transfer_progress_stays_off_with_a_receiver_but_no_interest() {
-        let bus = dbx_core::observability::HostObservationBus::new();
+        let bus = dataz_core::observability::HostObservationBus::new();
         let _receiver = bus.subscribe();
-        assert!(!bus.is_enabled(dbx_core::models::observability::KIND_TRANSFER_PROGRESS));
-        bus.interest().acquire("test", &[dbx_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
-        assert!(bus.is_enabled(dbx_core::models::observability::KIND_TRANSFER_PROGRESS));
+        assert!(!bus.is_enabled(dataz_core::models::observability::KIND_TRANSFER_PROGRESS));
+        bus.interest().acquire("test", &[dataz_core::models::observability::OBSERVE_TRANSFERS_PERMISSION.to_string()]);
+        assert!(bus.is_enabled(dataz_core::models::observability::KIND_TRANSFER_PROGRESS));
     }
 }

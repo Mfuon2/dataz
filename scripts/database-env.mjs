@@ -439,7 +439,7 @@ export function dbxConnectionDeepLink(recipe, environment = process.env) {
   if (connection.username) params.set("user", connection.username);
   if (connection.password) params.set("password", environment.DB_PASSWORD || connection.password);
   if (connection.urlParams) params.set("url_params", connection.urlParams);
-  return `dbx://connection/new?${params}`;
+  return `dataz://connection/new?${params}`;
 }
 
 function ensureBootstrap(recipe) {

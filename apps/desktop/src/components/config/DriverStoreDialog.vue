@@ -228,7 +228,7 @@ const runtimeError = ref("");
 const runtimeBusy = ref<string | null>(null);
 let runtimeTimer: ReturnType<typeof setInterval> | null = null;
 const DRIVER_RUNTIME_POLL_MS = 5000;
-const OFFLINE_DRIVER_DOWNLOAD_URL = "https://dbxio.com/cn/drivers";
+const OFFLINE_DRIVER_DOWNLOAD_URL = "https://github.com/Mfuon2/dataz/releases";
 
 let unlisten: (() => void) | null = null;
 const lastAgentProgressPercent: Record<string, number> = {};
@@ -367,7 +367,9 @@ function isManagedJdbcBuiltinDriver(dbType: string): boolean {
   return isManagedJdbcDriver(dbType);
 }
 
-const builtinDriverRows = computed<AgentDriverInfo[]>(() => [...drivers.value, ...managedJdbcDriverRows(jdbcMavenBundles.value, jdbcPluginStatus.value)]);
+const builtinDriverRows = computed<AgentDriverInfo[]>(() =>
+  [...drivers.value, ...managedJdbcDriverRows(jdbcMavenBundles.value, jdbcPluginStatus.value)].sort((left, right) => Number(getCategoryForAgentDriver(left.db_type) === "domestic") - Number(getCategoryForAgentDriver(right.db_type) === "domestic")),
+);
 
 function driverLabel(dbType: string): string {
   return builtinDriverRows.value.find((d) => d.db_type === dbType)?.label ?? dbType;
@@ -670,7 +672,7 @@ async function exportOfflinePackage(driverKeys: string[], includeJres = true) {
       const { save } = await import("@tauri-apps/plugin-dialog");
       return save({
         title: t("driverStore.offlineExportChooseDestination"),
-        defaultPath: `dbx-agents-offline-${platform}.zip`,
+        defaultPath: `dataz-agents-offline-${platform}.zip`,
         filters: [{ name: "ZIP", extensions: ["zip"] }],
       });
     },

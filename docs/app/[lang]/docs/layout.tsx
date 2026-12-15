@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import { DocsSidebarFooter, DocsSidebarLanguageButton } from "@/components/DocsSidebarFooter";
-import { FloatingSponsorCard } from "@/components/FloatingSponsorCard";
 import { StaticSearchDialog } from "@/components/StaticSearchDialog";
 import { i18nUI, resolveLang } from "@/lib/i18n";
 import { source } from "@/lib/source";
@@ -24,8 +23,9 @@ export default async function Layout({ params, children }: { params: Promise<{ l
         nav={{
           title: (
             <div className="flex items-center gap-2">
-              <img src="/logo-64.png" alt="" aria-hidden="true" width={24} height={24} />
-              <span className="font-semibold">DBX</span>
+              <img src="/branding/mark-light.svg" alt="" width={24} height={24} className="dark:hidden" />
+              <img src="/branding/mark-dark.svg" alt="" width={24} height={24} className="hidden dark:block" />
+              <span className="font-semibold">dataz</span>
             </div>
           ),
           children: <DocsSidebarLanguageButton />,
@@ -38,7 +38,6 @@ export default async function Layout({ params, children }: { params: Promise<{ l
         }}
       >
         {children}
-        <FloatingSponsorCard lang={locale} />
       </DocsLayout>
     </RootProvider>
   );

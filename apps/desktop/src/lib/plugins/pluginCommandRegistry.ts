@@ -123,7 +123,7 @@ export function usePluginToolbarCommands() {
       }));
       registry.value = nextRegistry;
     } catch (cause) {
-      console.warn("[DBX][plugin:toolbar-entries]", cause);
+      console.warn("[Dataz][plugin:toolbar-entries]", cause);
       entries.value = [];
       registry.value = null;
     }

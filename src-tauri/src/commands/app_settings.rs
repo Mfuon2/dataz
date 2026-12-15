@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
-use dbx_core::storage::{
+use dataz_core::storage::{
     AppAppearanceSettings, AppAppearanceSettingsPatch, DesktopSettings, McpGlobalPolicy, McpGlobalPolicyState,
     SavedSqlEditorPositionsUpdate,
 };
@@ -191,7 +191,7 @@ pub async fn set_promoted_build(
     promoted_build: State<'_, PromotedBuildState>,
     build_version: String,
 ) -> Result<(), String> {
-    let normalize = dbx_platform::version::normalize_version;
+    let normalize = dataz_platform::version::normalize_version;
     let build_version = normalize(&build_version);
     // A report about some other build says nothing about this one: the renderer
     // can still hold a marker from before an upgrade. Ignore it rather than
@@ -389,24 +389,24 @@ pub async fn load_mcp_global_policy(state: State<'_, Arc<AppState>>) -> Result<M
 }
 
 #[tauri::command]
-pub fn load_mcp_tool_catalog() -> dbx_core::mcp_catalog::McpToolCatalog {
-    dbx_mcp::DbxMcpServer::tool_catalog()
+pub fn load_mcp_tool_catalog() -> dataz_core::mcp_catalog::McpToolCatalog {
+    dataz_mcp::DbxMcpServer::tool_catalog()
 }
 
 /// Plugin cards of the MCP capability tab (probes plugin sidecars).
 #[tauri::command]
 pub async fn list_plugin_mcp_views(
     state: State<'_, Arc<AppState>>,
-) -> Result<Vec<dbx_core::plugin_mcp::PluginMcpView>, String> {
-    dbx_core::plugin_mcp::list_plugin_views(state.inner()).await
+) -> Result<Vec<dataz_core::plugin_mcp::PluginMcpView>, String> {
+    dataz_core::plugin_mcp::list_plugin_views(state.inner()).await
 }
 
 #[tauri::command]
 pub async fn load_plugin_mcp_view(
     state: State<'_, Arc<AppState>>,
     plugin_id: String,
-) -> Result<dbx_core::plugin_mcp::PluginMcpView, String> {
-    dbx_core::plugin_mcp::plugin_view_for(state.inner(), &plugin_id).await
+) -> Result<dataz_core::plugin_mcp::PluginMcpView, String> {
+    dataz_core::plugin_mcp::plugin_view_for(state.inner(), &plugin_id).await
 }
 
 #[tauri::command]
@@ -429,7 +429,7 @@ pub async fn list_mcp_plugin_scopes(
         .ok_or_else(|| "This plugin does not declare a scope list method.".to_string())?;
     let policy = state.storage.load_enforced_mcp_policy().await?.policy();
     let group_paths = match state.storage.load_sidebar_layout().await? {
-        Some(layout) => dbx_core::mcp_policy::connection_group_paths(&layout)
+        Some(layout) => dataz_core::mcp_policy::connection_group_paths(&layout)
             .map_err(|error| format!("MCP_POLICY_UNAVAILABLE: {error}"))?,
         None => std::collections::HashMap::new(),
     };
@@ -443,8 +443,8 @@ pub async fn list_mcp_plugin_scopes(
     if connection.plugin_id.as_deref() != Some(plugin_id.as_str()) {
         return Err("CONNECTION_OUT_OF_SCOPE: connection is not owned by this plugin.".to_string());
     }
-    if !dbx_core::mcp_policy::policy_allows_connection(&policy, group_paths.get(&connection.id), &connection.id) {
-        return Err("CONNECTION_OUT_OF_SCOPE: connection is not allowed by DBX MCP settings.".to_string());
+    if !dataz_core::mcp_policy::policy_allows_connection(&policy, group_paths.get(&connection.id), &connection.id) {
+        return Err("CONNECTION_OUT_OF_SCOPE: connection is not allowed by Dataz MCP settings.".to_string());
     }
     let value = state
         .plugin_host
@@ -470,16 +470,16 @@ pub async fn list_mcp_plugin_scopes(
 pub async fn save_plugin_mcp_grant(
     state: State<'_, Arc<AppState>>,
     plugin_id: String,
-    grant: dbx_core::storage::PluginMcpGrant,
+    grant: dataz_core::storage::PluginMcpGrant,
     approve_current: bool,
-) -> Result<dbx_core::plugin_mcp::PluginMcpView, String> {
-    dbx_core::plugin_mcp::save_plugin_grant(state.inner(), &plugin_id, grant, approve_current).await
+) -> Result<dataz_core::plugin_mcp::PluginMcpView, String> {
+    dataz_core::plugin_mcp::save_plugin_grant(state.inner(), &plugin_id, grant, approve_current).await
 }
 
 #[tauri::command]
 pub async fn load_mcp_access_policy(
     state: State<'_, Arc<AppState>>,
-) -> Result<dbx_core::mcp_access::McpAccessPolicy, String> {
+) -> Result<dataz_core::mcp_access::McpAccessPolicy, String> {
     state.storage.load_mcp_access_policy().await
 }
 
@@ -489,11 +489,12 @@ pub async fn set_mcp_plugin_scope_rule(
     connection_id: String,
     kind: String,
     value: Option<String>,
-    rule: Option<dbx_core::mcp_access::McpAccessRule>,
-    sub_scope: Option<dbx_core::mcp_access::McpSubScopeMode>,
-) -> Result<dbx_core::mcp_access::McpAccessPolicy, String> {
+    rule: Option<dataz_core::mcp_access::McpAccessRule>,
+    sub_scope: Option<dataz_core::mcp_access::McpSubScopeMode>,
+) -> Result<dataz_core::mcp_access::McpAccessPolicy, String> {
     let access =
-        dbx_core::plugin_mcp::set_scope_rule(&state, &connection_id, &kind, value.as_deref(), rule, sub_scope).await?;
+        dataz_core::plugin_mcp::set_scope_rule(&state, &connection_id, &kind, value.as_deref(), rule, sub_scope)
+            .await?;
     super::mcp_bridge::clear_mcp_sql_approvals();
     Ok(access)
 }
@@ -821,7 +822,7 @@ fn default_agent_store_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(if data_dir_resolution.uses_custom_data_dir() {
         data_dir_resolution.data_dir.join("agents")
     } else {
-        dbx_core::connection::default_agent_dir()
+        dataz_core::connection::default_agent_dir()
     })
 }
 
@@ -1037,65 +1038,65 @@ mod tests {
     #[test]
     fn plugin_store_result_uses_selected_directory_without_agent_prefix() {
         let settings = DesktopSettings {
-            plugin_store_dir: Some(path("D:/develop/DBX")),
-            agent_store_dir: Some(path("D:/develop/DBX/agents")),
+            plugin_store_dir: Some(path("D:/develop/Dataz")),
+            agent_store_dir: Some(path("D:/develop/Dataz/agents")),
             ..Default::default()
         };
-        let plugins_dir = PathBuf::from(path("D:/develop/DBX"));
-        let agents_dir = PathBuf::from(path("D:/develop/DBX/agents"));
+        let plugins_dir = PathBuf::from(path("D:/develop/Dataz"));
+        let agents_dir = PathBuf::from(path("D:/develop/Dataz/agents"));
 
         let result = driver_store_migration_result(settings, &plugins_dir, &agents_dir, true, false);
 
-        assert_eq!(result.plugin_store_dir.as_deref(), Some(path("D:/develop/DBX").as_str()));
-        assert_eq!(result.plugins_dir, path("D:/develop/DBX"));
-        assert_eq!(result.agents_dir, path("D:/develop/DBX/agents"));
-        assert!(!result.plugins_dir.contains(&path("agents/com.dbx.app/plugins")));
+        assert_eq!(result.plugin_store_dir.as_deref(), Some(path("D:/develop/Dataz").as_str()));
+        assert_eq!(result.plugins_dir, path("D:/develop/Dataz"));
+        assert_eq!(result.agents_dir, path("D:/develop/Dataz/agents"));
+        assert!(!result.plugins_dir.contains(&path("agents/com.dataz.app/plugins")));
     }
 
     #[test]
     fn legacy_driver_store_result_keeps_plugins_and_agents_as_siblings() {
-        let settings = DesktopSettings { driver_store_dir: Some(path("D:/develop/DBX")), ..Default::default() };
-        let plugins_dir = PathBuf::from(path("D:/develop/DBX/plugins"));
-        let agents_dir = PathBuf::from(path("D:/develop/DBX/agents"));
+        let settings = DesktopSettings { driver_store_dir: Some(path("D:/develop/Dataz")), ..Default::default() };
+        let plugins_dir = PathBuf::from(path("D:/develop/Dataz/plugins"));
+        let agents_dir = PathBuf::from(path("D:/develop/Dataz/agents"));
 
         let result = driver_store_migration_result(settings, &plugins_dir, &agents_dir, true, true);
 
-        assert_eq!(result.driver_store_dir.as_deref(), Some(path("D:/develop/DBX").as_str()));
-        assert_eq!(result.plugins_dir, path("D:/develop/DBX/plugins"));
-        assert_eq!(result.agents_dir, path("D:/develop/DBX/agents"));
+        assert_eq!(result.driver_store_dir.as_deref(), Some(path("D:/develop/Dataz").as_str()));
+        assert_eq!(result.plugins_dir, path("D:/develop/Dataz/plugins"));
+        assert_eq!(result.agents_dir, path("D:/develop/Dataz/agents"));
     }
 
     #[test]
     fn resolves_separate_plugin_store_dir_as_exact_selected_dir() {
         let settings = DesktopSettings {
             driver_store_dir: Some(path("D:/legacy-base")),
-            plugin_store_dir: Some(path("D:/develop/DBX")),
-            agent_store_dir: Some(path("D:/develop/DBX/agents")),
+            plugin_store_dir: Some(path("D:/develop/Dataz")),
+            agent_store_dir: Some(path("D:/develop/Dataz/agents")),
             ..Default::default()
         };
 
         let (plugins_dir, agents_dir) = resolve_driver_store_dirs_from_settings(
             &settings,
-            &PathBuf::from(path("C:/Users/lenovo/AppData/Roaming/com.dbx.app")),
+            &PathBuf::from(path("C:/Users/lenovo/AppData/Roaming/com.dataz.app")),
             Some(PathBuf::from(path("C:/Users/lenovo/.dbx/agents"))),
         );
 
-        assert_eq!(plugins_dir, PathBuf::from(path("D:/develop/DBX")));
-        assert_eq!(agents_dir, Some(PathBuf::from(path("D:/develop/DBX/agents"))));
+        assert_eq!(plugins_dir, PathBuf::from(path("D:/develop/Dataz")));
+        assert_eq!(agents_dir, Some(PathBuf::from(path("D:/develop/Dataz/agents"))));
     }
 
     #[test]
     fn resolves_legacy_driver_store_dir_to_sibling_plugins_and_agents() {
-        let settings = DesktopSettings { driver_store_dir: Some(path("D:/develop/DBX")), ..Default::default() };
+        let settings = DesktopSettings { driver_store_dir: Some(path("D:/develop/Dataz")), ..Default::default() };
 
         let (plugins_dir, agents_dir) = resolve_driver_store_dirs_from_settings(
             &settings,
-            &PathBuf::from(path("C:/Users/lenovo/AppData/Roaming/com.dbx.app")),
+            &PathBuf::from(path("C:/Users/lenovo/AppData/Roaming/com.dataz.app")),
             Some(PathBuf::from(path("C:/Users/lenovo/.dbx/agents"))),
         );
 
-        assert_eq!(plugins_dir, PathBuf::from(path("D:/develop/DBX/plugins")));
-        assert_eq!(agents_dir, Some(PathBuf::from(path("D:/develop/DBX/agents"))));
+        assert_eq!(plugins_dir, PathBuf::from(path("D:/develop/Dataz/plugins")));
+        assert_eq!(agents_dir, Some(PathBuf::from(path("D:/develop/Dataz/agents"))));
     }
 
     #[test]

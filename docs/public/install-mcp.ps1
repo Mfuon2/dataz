@@ -27,7 +27,7 @@ function Get-InstalledVersion([string]$Binary, [string]$Marker) {
         $process.StandardInput.Close()
         if (!$process.WaitForExit(3000)) { $process.Kill(); $process.WaitForExit() }
         if ($process.ExitCode -eq 0) {
-            $reported = $process.StandardOutput.ReadToEnd().Trim() -replace '^dbx-mcp ', ''
+            $reported = $process.StandardOutput.ReadToEnd().Trim() -replace '^dataz-mcp ', ''
             if (Test-Version $reported) { return $reported }
         }
     } catch {} finally { $process.Dispose() }
@@ -106,14 +106,14 @@ function Set-InstallPath([string]$Directory) {
 }
 function Show-Configs([string]$Binary) {
     Write-Output "`nClaude Code (.mcp.json), Cursor (.cursor/mcp.json), ZCode config, generic JSON:"
-    @{ mcpServers = @{ dbx = @{ command = $Binary } } } | ConvertTo-Json -Depth 5
+    @{ mcpServers = @{ dataz = @{ command = $Binary } } } | ConvertTo-Json -Depth 5
     $quoted = ConvertTo-Json -InputObject $Binary -Compress
-    Write-Output "`nCodex (~/.codex/config.toml):`n[mcp_servers.dbx]`ncommand = $quoted"
-    $launcher = Get-Command dbx-mcp-server -ErrorAction SilentlyContinue
+    Write-Output "`nCodex (~/.codex/config.toml):`n[mcp_servers.dataz]`ncommand = $quoted"
+    $launcher = Get-Command dataz-mcp-server -ErrorAction SilentlyContinue
     if ($launcher) {
         Write-Output "`nExisting npm launcher: $($launcher.Source)"
         Write-Output "Replace its command with $quoted and remove Node/npx arguments; preserve env."
-        Write-Output 'Optional cleanup: npm rm -g @dbx-app/mcp-server'
+        Write-Output 'Optional cleanup: npm rm -g @dataz-app/mcp-server'
     }
 }
 
@@ -128,25 +128,33 @@ function Get-McpPlatform {
     }
 }
 
+function Test-McpArchiveAttestation([string]$Archive) {
+    $cli = Get-Command gh -CommandType Application -ErrorAction SilentlyContinue
+    if (!$cli) { throw 'Install GitHub CLI and sign in with gh auth login to verify the Windows release.' }
+    & $cli.Source attestation verify $Archive --repo Mfuon2/dataz --deny-self-hosted-runners `
+        --cert-identity 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main' *> $null
+    if ($LASTEXITCODE -ne 0) { throw 'GitHub release attestation verification failed; existing installation unchanged.' }
+}
+
 function Install-DbxMcp {
     $platform = Get-McpPlatform
-    $installDir = [IO.Path]::GetFullPath((Join-Path $HOME '.dbx\bin'))
+    $installDir = [IO.Path]::GetFullPath((Join-Path $HOME '.dataz\bin'))
     [IO.Directory]::CreateDirectory($installDir) | Out-Null
-    $binary = Join-Path $installDir 'dbx-mcp.exe'
-    $marker = Join-Path $installDir '.dbx-mcp-version'
-    $workDir = Join-Path $installDir ('.dbx-mcp-install.' + [Guid]::NewGuid().ToString('N'))
+    $binary = Join-Path $installDir 'dataz-mcp.exe'
+    $marker = Join-Path $installDir '.dataz-mcp-version'
+    $workDir = Join-Path $installDir ('.dataz-mcp-install.' + [Guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($workDir) | Out-Null
     try {
         $metadataFile = Join-Path $workDir 'metadata.json'
         $registries = @('https://registry.npmjs.org', 'https://registry.npmmirror.com')
         $version = ''
         foreach ($registry in $registries) {
-            if (Get-Download "$registry/@dbx-app/mcp-server/latest" $metadataFile) {
+            if (Get-Download "$registry/@dataz-app/mcp-server/latest" $metadataFile) {
                 $candidate = (Read-Json $metadataFile).version
                 if (Test-Version $candidate) { $version = $candidate; break }
             }
         }
-        if (!$version -and (Get-Download 'https://api.github.com/repos/t8y2/dbx/git/matching-refs/tags/packages-v' $metadataFile)) {
+        if (!$version -and (Get-Download 'https://api.github.com/repos/Mfuon2/dataz/git/matching-refs/tags/packages-v' $metadataFile)) {
             $tags = @(Read-Json $metadataFile)
             # Windows PowerShell 5.1's ConvertFrom-Json emits a JSON array as a single
             # Object[] item; flatten it so every tag is matched below.
@@ -159,76 +167,50 @@ function Install-DbxMcp {
         if (!(Test-Version $version)) { throw 'Unable to resolve a release (offline or registries unavailable); existing installation unchanged.' }
         $current = Get-InstalledVersion $binary $marker
         if ($current -eq $version) {
-            Write-Output "dbx-mcp $version already up to date"
+            Write-Output "dataz-mcp $version already up to date"
             Set-InstallPath $installDir
             Show-Configs $binary
             return
         }
         if ((Test-Version $current) -and [version]$current -gt [version]$version) {
-            Write-Output "dbx-mcp $current is newer than available $version; keeping current installation"
+            Write-Output "dataz-mcp $current is newer than available $version; keeping current installation"
             Set-InstallPath $installDir
             Show-Configs $binary
             return
         }
-        $archive = Join-Path $workDir 'archive.tgz'
-        $stagedBinary = Join-Path $workDir 'dbx-mcp.exe'
-        $downloaded = $false
-        foreach ($registry in $registries) {
-            if (!(Get-Command tar.exe -ErrorAction SilentlyContinue)) { break }
-            if (!(Get-Download "$registry/@dbx-app/mcp-$platform/$version" $metadataFile)) { continue }
-            $integrity = (Read-Json $metadataFile).dist.integrity
-            if ($integrity -cnotmatch '^sha512-[A-Za-z0-9+/]{86}==$') { continue }
-            if (!(Get-Download "$registry/@dbx-app/mcp-$platform/-/mcp-$platform-$version.tgz" $archive)) { continue }
-            $stream = [IO.File]::OpenRead($archive)
-            $hasher = [Security.Cryptography.SHA512]::Create()
-            try { $actual = 'sha512-' + [Convert]::ToBase64String($hasher.ComputeHash($stream)) }
-            finally { $stream.Dispose(); $hasher.Dispose() }
-            if ($actual -cne $integrity) { throw "Integrity verification failed for $registry; refusing to install." }
-            # GNU tar (Git for Windows / MSYS2) parses an absolute archive path such as
-            # C:\...\archive.tgz as a remote "host:file" operand and fails with
-            # "tar (child): Cannot connect to C: resolve failed". Extract through a
-            # relative archive name from inside the work directory so both GNU tar and
-            # the bsdtar shipped with Windows treat it as a local file.
-            Push-Location $workDir
-            try {
-                & tar.exe -xzf 'archive.tgz' -C '.' 'package/bin/dbx-mcp.exe' 2>$null
-            } finally {
-                Pop-Location
-            }
-            if ($LASTEXITCODE -ne 0) { throw 'Binary missing from npm archive.' }
-            [IO.File]::Move((Join-Path $workDir 'package\bin\dbx-mcp.exe'), $stagedBinary)
-            $downloaded = $true
-            break
+        $archive = Join-Path $workDir 'archive.zip'
+        $stagedBinary = Join-Path $workDir 'dataz-mcp.exe'
+        $asset = "dataz-mcp-$platform.zip"
+        $release = "https://github.com/Mfuon2/dataz/releases/download/packages-v$version"
+        $checksums = Join-Path $workDir 'SHA256SUMS'
+        if (!(Get-Download "$release/SHA256SUMS" $checksums) -or !(Get-Download "$release/$asset" $archive)) {
+            throw 'GitHub release download unavailable; existing installation unchanged.'
         }
-        if (!$downloaded) {
-            $asset = "dbx-mcp-$platform.zip"
-            $release = "https://github.com/t8y2/dbx/releases/download/packages-v$version"
-            $checksums = Join-Path $workDir 'SHA256SUMS'
-            if (!(Get-Download "$release/SHA256SUMS" $checksums) -or !(Get-Download "$release/$asset" $archive)) {
-                throw 'All download sources unavailable; existing installation unchanged.'
-            }
-            $hashes = @(Get-Content -LiteralPath $checksums | ForEach-Object {
-                if ($_ -match ('^([a-fA-F0-9]{64})\s+\*?' + [regex]::Escape($asset) + '$')) { $Matches[1] }
-            })
-            if ($hashes.Count -ne 1 -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $hashes[0]) {
-                throw 'SHA256 verification failed; refusing to install.'
-            }
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            $zip = [IO.Compression.ZipFile]::OpenRead($archive)
-            try {
-                $entry = $zip.GetEntry('dbx-mcp.exe')
-                if (!$entry) { throw 'Binary missing from Release archive.' }
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $stagedBinary)
-            } finally { $zip.Dispose() }
+        $hashes = @(Get-Content -LiteralPath $checksums | ForEach-Object {
+            if ($_ -match ('^([a-fA-F0-9]{64})\s+\*?' + [regex]::Escape($asset) + '$')) { $Matches[1] }
+        })
+        if ($hashes.Count -ne 1 -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $hashes[0]) {
+            throw 'SHA256 verification failed; refusing to install.'
         }
+        Test-McpArchiveAttestation $archive
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+        try {
+            $entry = $zip.GetEntry('dataz-mcp.exe')
+            if (!$entry) { throw 'Binary missing from Release archive.' }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $stagedBinary)
+        } finally { $zip.Dispose() }
         $staged = Get-Item -LiteralPath $stagedBinary
         if (!$staged.Length -or ($staged.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Downloaded binary is empty or a link.' }
+        if ((Get-InstalledVersion $stagedBinary (Join-Path $workDir 'missing-marker')) -cne $version) {
+            throw 'Verified binary version does not match the selected release.'
+        }
         $stagedMarker = Join-Path $workDir 'version'
         [IO.File]::WriteAllText($stagedMarker, "$version`n", (New-Object Text.UTF8Encoding($false)))
         Move-Atomic $stagedBinary $binary
         Move-Atomic $stagedMarker $marker
         Set-InstallPath $installDir
-        Write-Output "Installed dbx-mcp $version at $binary"
+        Write-Output "Installed dataz-mcp $version at $binary"
         Show-Configs $binary
     } finally {
         Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue

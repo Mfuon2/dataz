@@ -267,7 +267,7 @@ describe("always-on-top toolbar visibility across windows", () => {
     expect(persistedSettings.toolbarItems.alwaysOnTop).toBe(true);
     expect(main.editorSettings.toolbarItems.alwaysOnTop).toBe(true);
     expect(detached.store.editorSettings.toolbarItems.alwaysOnTop).toBe(false);
-    expect(log).toHaveBeenCalledWith("[DBX][window:always-on-top-toolbar-visibility-event]", error);
+    expect(log).toHaveBeenCalledWith("[Dataz][window:always-on-top-toolbar-visibility-event]", error);
     await main.updateEditorSettingsAndPersist(toolbarPatch(main, false));
     expect(emit).toHaveBeenLastCalledWith(ALWAYS_ON_TOP_TOOLBAR_VISIBILITY_CHANGED_EVENT, false);
   });
@@ -309,7 +309,7 @@ describe("always-on-top toolbar visibility across windows", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const detached = await mountDetached("detached-tab-listen-failure");
     expect(pinButton(detached.host)).toBeNull();
-    expect(log).toHaveBeenCalledWith("[DBX][window:always-on-top-toolbar-visibility-listen]", eventBus.registrationError);
+    expect(log).toHaveBeenCalledWith("[Dataz][window:always-on-top-toolbar-visibility-listen]", eventBus.registrationError);
   });
 
   it("saves queued pre-initialization changes and publishes only after initialization", async () => {

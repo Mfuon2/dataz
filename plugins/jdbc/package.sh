@@ -3,9 +3,9 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 VERSION="$(sed -nE "s/^version[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" "$ROOT/build.gradle" | head -n 1)"
-PACKAGE_DIR="$ROOT/dist/dbx-jdbc-plugin-$VERSION"
-ZIP_PATH="$ROOT/dist/dbx-jdbc-plugin-$VERSION.zip"
-LATEST_ZIP_PATH="$ROOT/dist/dbx-jdbc-plugin-latest.zip"
+PACKAGE_DIR="$ROOT/dist/dataz-jdbc-plugin-$VERSION"
+ZIP_PATH="$ROOT/dist/dataz-jdbc-plugin-$VERSION.zip"
+LATEST_ZIP_PATH="$ROOT/dist/dataz-jdbc-plugin-latest.zip"
 
 cd "$ROOT"
 # -Dorg.gradle.internal.repository.* retries dependency resolution when
@@ -25,7 +25,7 @@ cp "$ROOT/build/libs/dbx-jdbc-plugin-all.jar" "$PACKAGE_DIR/lib/dbx-jdbc-plugin.
 chmod +x "$PACKAGE_DIR/bin/dbx-jdbc-plugin"
 chmod +x "$PACKAGE_DIR/bin/dbx-maven-resolver"
 
-(cd "$ROOT/dist" && zip -qr "dbx-jdbc-plugin-$VERSION.zip" "dbx-jdbc-plugin-$VERSION")
+(cd "$ROOT/dist" && zip -qr "dataz-jdbc-plugin-$VERSION.zip" "dataz-jdbc-plugin-$VERSION")
 cp "$ZIP_PATH" "$LATEST_ZIP_PATH"
 echo "$ZIP_PATH"
 echo "$LATEST_ZIP_PATH"

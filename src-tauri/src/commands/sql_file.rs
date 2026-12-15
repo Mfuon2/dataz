@@ -9,7 +9,7 @@ use tokio::sync::RwLock;
 use tokio_util::sync::CancellationToken;
 
 use crate::commands::connection::{ensure_connection_writable, AppState};
-use dbx_core::sql_file_import::{
+use dataz_core::sql_file_import::{
     execute_sql_file_paths, execute_sql_file_zip_package_paths, export_sql_file_failure_log as derive_failure_log_file,
     mysql_like_sql_file_bootstrap_analysis, prune_sql_file_failure_logs, read_sql_file_preview_with_encoding,
     sql_file_failure_log_text as derive_failure_log_text, sql_file_progress, start_sql_file_failure_log,
@@ -19,7 +19,7 @@ use dbx_core::sql_file_import::{
     SQL_FILE_FAILURE_LOG_DIR,
 };
 
-pub use dbx_core::sql::{SqlFileEncoding, SqlFilePreview, SqlFileRequest, SqlFileStatus};
+pub use dataz_core::sql::{SqlFileEncoding, SqlFilePreview, SqlFileRequest, SqlFileStatus};
 
 static SQL_FILE_EXECUTIONS: OnceLock<RwLock<HashMap<String, CancellationToken>>> = OnceLock::new();
 
@@ -51,8 +51,8 @@ struct SqlFileSummary {
 pub async fn inspect_sql_file_tables(
     file_path: String,
     encoding: Option<SqlFileEncoding>,
-) -> Result<Vec<dbx_core::sql_file_import::SqlFileTable>, String> {
-    dbx_core::sql_file_import::inspect_sql_file_tables_with_encoding(
+) -> Result<Vec<dataz_core::sql_file_import::SqlFileTable>, String> {
+    dataz_core::sql_file_import::inspect_sql_file_tables_with_encoding(
         std::path::Path::new(&file_path),
         encoding.unwrap_or_default(),
     )
@@ -71,15 +71,15 @@ pub async fn preview_sql_file(file_path: String, encoding: Option<SqlFileEncodin
         sweep_stale_sql_zip_packages();
         let extraction_dir = std::env::temp_dir().join(format!(
             "{}{}",
-            dbx_core::sql_file_zip_package::SQL_FILE_ZIP_EXTRACTION_DIR_PREFIX_DESKTOP,
+            dataz_core::sql_file_zip_package::SQL_FILE_ZIP_EXTRACTION_DIR_PREFIX_DESKTOP,
             uuid::Uuid::new_v4()
         ));
         let (package, extracted_paths) = tokio::task::spawn_blocking({
             let path = path.clone();
             let extraction_dir = extraction_dir.clone();
             move || {
-                let package = dbx_core::sql_file_zip_package::extract_sql_file_zip_package(&path, &extraction_dir)?;
-                let paths = dbx_core::sql_file_zip_package::extracted_sql_zip_paths(&extraction_dir, &package)
+                let package = dataz_core::sql_file_zip_package::extract_sql_file_zip_package(&path, &extraction_dir)?;
+                let paths = dataz_core::sql_file_zip_package::extracted_sql_zip_paths(&extraction_dir, &package)
                     .into_iter()
                     .map(|part| part.to_string_lossy().to_string())
                     .collect::<Vec<_>>();
@@ -143,16 +143,16 @@ fn execution_targets_zip_package(file_paths: &[String]) -> bool {
 /// A desktop ZIP-package part lives in a `dbx-sql-package-<uuid>` directory
 /// under the OS temp dir, exactly where `preview_sql_file` extracts uploads.
 /// Requiring both the prefix and the temp-dir parent confines matching to
-/// directories DBX created itself: desktop `file_paths` are arbitrary
+/// directories Dataz created itself: desktop `file_paths` are arbitrary
 /// user-chosen paths, so a user directory named `package-1.0/` (or even
 /// `dbx-sql-package-...`) must never be mistaken for an extraction dir and
 /// routed through the ZIP importer or its `remove_dir_all` cleanup.
 fn is_desktop_sql_zip_package_part(path: &Path) -> bool {
     path.parent().is_some_and(|parent| {
         parent.starts_with(std::env::temp_dir())
-            && dbx_core::sql_file_zip_package::is_extracted_sql_zip_package_path(
+            && dataz_core::sql_file_zip_package::is_extracted_sql_zip_package_path(
                 path,
-                dbx_core::sql_file_zip_package::SQL_FILE_ZIP_EXTRACTION_DIR_PREFIX_DESKTOP,
+                dataz_core::sql_file_zip_package::SQL_FILE_ZIP_EXTRACTION_DIR_PREFIX_DESKTOP,
             )
     })
 }
@@ -379,7 +379,7 @@ fn sweep_stale_sql_zip_packages() {
     };
     for entry in entries.flatten() {
         if !entry.file_name().to_str().is_some_and(|name| {
-            name.starts_with(dbx_core::sql_file_zip_package::SQL_FILE_ZIP_EXTRACTION_DIR_PREFIX_DESKTOP)
+            name.starts_with(dataz_core::sql_file_zip_package::SQL_FILE_ZIP_EXTRACTION_DIR_PREFIX_DESKTOP)
         }) {
             continue;
         }
@@ -630,8 +630,8 @@ mod execution_tests {
         success: usize,
         failures: usize,
         affected: u64,
-    ) -> dbx_core::sql::SqlFileProgress {
-        dbx_core::sql::SqlFileProgress {
+    ) -> dataz_core::sql::SqlFileProgress {
+        dataz_core::sql::SqlFileProgress {
             execution_id: "exec-1".to_string(),
             status,
             statement_index: 0,

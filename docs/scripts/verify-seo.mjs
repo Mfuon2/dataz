@@ -11,8 +11,8 @@ const sitemap = await readFile(resolve(outputDirectory, "sitemap.xml"), "utf8");
 if (sitemap !== generateSitemap(pages)) errors.push("sitemap differs from the canonical HTML metadata");
 
 for (const page of pages.filter((entry) => entry.indexable)) {
-  const image = new URL(page.image, SITE_URL);
-  if (image.origin === SITE_URL) {
+  const image = page.image ? new URL(page.image, SITE_URL) : undefined;
+  if (image?.origin === SITE_URL) {
     try {
       await stat(resolve(outputDirectory, `.${image.pathname}`));
     } catch {

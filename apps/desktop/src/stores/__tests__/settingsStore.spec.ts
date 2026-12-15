@@ -30,9 +30,14 @@ import {
 } from "@/stores/settingsStore";
 import type { AiConfigItem } from "@/types/ai";
 import { DATA_GRID_DEFAULT_VISIBLE_COPY_EXTRACTORS, DATA_GRID_EXTRACTOR_OPTIONS_MIGRATION_VERSION, DATA_GRID_VISIBLE_COPY_EXTRACTORS_MIGRATION_VERSION } from "@/lib/dataGrid/dataGridCopyExtractor";
-import { DEFAULT_DATA_GRID_FONT_FAMILY, DEFAULT_MONO_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY } from "@/lib/app/appFonts";
+import { DEFAULT_DATA_GRID_FONT_FAMILY, DEFAULT_MONO_FONT_FAMILY, FIRA_CODE_FONT_FAMILY, GEIST_GRID_FONT_FAMILY, PLATFORM_UI_FONT_FAMILY } from "@/lib/app/appFonts";
 
 describe("normalizeEditorSettings", () => {
+  it("starts with separated panels and preserves an explicit compact layout", () => {
+    expect(normalizeEditorSettings({}).appLayout).toBe("separated");
+    expect(normalizeEditorSettings({ appLayout: "classic" }).appLayout).toBe("classic");
+  });
+
   it("defaults sidebar hover to enabled with a 300ms delay and validates saved values", () => {
     const defaults = { sidebarHoverEnabled: true, sidebarHoverDelay: 300 };
     expect(DEFAULT_EDITOR_SETTINGS).toMatchObject(defaults);
@@ -60,16 +65,16 @@ describe("normalizeEditorSettings", () => {
     expect(settings.editorSettings).toMatchObject(defaults);
   });
 
-  it("defaults dataGridOrderByVisible to true and dataGridWhereRatio to 0.5", () => {
+  it("defaults dataGridOrderByVisible to true and dataGridWhereRatio to 0.51", () => {
     expect(DEFAULT_EDITOR_SETTINGS.dataGridOrderByVisible).toBe(true);
-    expect(DEFAULT_EDITOR_SETTINGS.dataGridWhereRatio).toBe(0.5);
+    expect(DEFAULT_EDITOR_SETTINGS.dataGridWhereRatio).toBe(0.51);
     expect(normalizeEditorSettings({}).dataGridOrderByVisible).toBe(true);
-    expect(normalizeEditorSettings({}).dataGridWhereRatio).toBe(0.5);
+    expect(normalizeEditorSettings({}).dataGridWhereRatio).toBe(0.51);
     expect(normalizeEditorSettings({ dataGridOrderByVisible: false }).dataGridOrderByVisible).toBe(false);
     expect(normalizeEditorSettings({ dataGridWhereRatio: 0.7 }).dataGridWhereRatio).toBe(0.7);
-    expect(normalizeEditorSettings({ dataGridWhereRatio: 0.1 as any }).dataGridWhereRatio).toBe(0.5);
-    expect(normalizeEditorSettings({ dataGridWhereRatio: 0.95 as any }).dataGridWhereRatio).toBe(0.5);
-    expect(normalizeEditorSettings({ dataGridWhereRatio: "0.7" as any }).dataGridWhereRatio).toBe(0.5);
+    expect(normalizeEditorSettings({ dataGridWhereRatio: 0.1 as any }).dataGridWhereRatio).toBe(0.51);
+    expect(normalizeEditorSettings({ dataGridWhereRatio: 0.95 as any }).dataGridWhereRatio).toBe(0.51);
+    expect(normalizeEditorSettings({ dataGridWhereRatio: "0.7" as any }).dataGridWhereRatio).toBe(0.51);
   });
 
   it("defaults the selection statistic to sum and validates every saved metric", () => {
@@ -219,7 +224,7 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ welcomePageMode: "workspace", welcomePageModeDefaultVersion: WELCOME_PAGE_DEFAULT_VERSION }).welcomePageMode).toBe("workspace");
   });
 
-  it("defaults SQL formatter layout to DBX and preserves an explicitly selected Classic layout", () => {
+  it("defaults SQL formatter layout to Dataz and preserves an explicitly selected Classic layout", () => {
     expect(DEFAULT_EDITOR_SETTINGS.sqlFormatter.layoutStyle).toBe("dbx");
     expect(normalizeEditorSettings({}).sqlFormatter.layoutStyle).toBe("dbx");
     expect(
@@ -494,10 +499,10 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ sidebarDensity: 123 } as any).sidebarDensity).toBe("default");
   });
 
-  it("keeps original connection icons for missing or invalid saved preferences", () => {
-    expect(normalizeEditorSettings({}).sidebarConnectionIconStyle).toBe("classic");
+  it("uses connection badges for missing or invalid saved preferences", () => {
+    expect(normalizeEditorSettings({}).sidebarConnectionIconStyle).toBe("badge");
     expect(normalizeEditorSettings({ sidebarConnectionIconStyle: "badge" }).sidebarConnectionIconStyle).toBe("badge");
-    expect(normalizeEditorSettings({ sidebarConnectionIconStyle: "unknown" } as any).sidebarConnectionIconStyle).toBe("classic");
+    expect(normalizeEditorSettings({ sidebarConnectionIconStyle: "unknown" } as any).sidebarConnectionIconStyle).toBe("badge");
   });
 
   it("uses inline comments by default and preserves legacy comment visibility", () => {
@@ -1030,8 +1035,8 @@ describe("normalizeEditorSettings", () => {
     const legacyUiFontFamily = `"Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif`;
     const legacyDataGridFontFamily = `"Geist Variable Tabular", "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
 
-    expect(normalizeEditorSettings({ uiFontFamily: legacyUiFontFamily }).uiFontFamily).toBe(DEFAULT_UI_FONT_FAMILY);
-    expect(normalizeEditorSettings({ tableFontFamily: legacyDataGridFontFamily }).tableFontFamily).toBe(DEFAULT_DATA_GRID_FONT_FAMILY);
+    expect(normalizeEditorSettings({ uiFontFamily: legacyUiFontFamily }).uiFontFamily).toBe(PLATFORM_UI_FONT_FAMILY);
+    expect(normalizeEditorSettings({ tableFontFamily: legacyDataGridFontFamily }).tableFontFamily).toBe(GEIST_GRID_FONT_FAMILY);
     expect(normalizeEditorSettings({ uiFontFamily: `"Aptos", ${legacyUiFontFamily}` }).uiFontFamily).toBe(`"Aptos", ${legacyUiFontFamily}`);
     expect(normalizeEditorSettings({ uiFontFamily: "constructor", tableFontFamily: "__proto__" })).toMatchObject({ uiFontFamily: "constructor", tableFontFamily: "__proto__" });
 
@@ -1039,8 +1044,8 @@ describe("normalizeEditorSettings", () => {
     const { useSettingsStore } = await import("@/stores/settingsStore");
     const settings = useSettingsStore();
     settings.updateEditorSettings({ uiFontFamily: legacyUiFontFamily, tableFontFamily: legacyDataGridFontFamily });
-    expect(settings.editorSettings.uiFontFamily).toBe(DEFAULT_UI_FONT_FAMILY);
-    expect(settings.editorSettings.tableFontFamily).toBe(DEFAULT_DATA_GRID_FONT_FAMILY);
+    expect(settings.editorSettings.uiFontFamily).toBe(PLATFORM_UI_FONT_FAMILY);
+    expect(settings.editorSettings.tableFontFamily).toBe(GEIST_GRID_FONT_FAMILY);
   });
 
   it("defaults the editor font with CJK fallbacks and migrates legacy default presets", () => {
@@ -1049,12 +1054,12 @@ describe("normalizeEditorSettings", () => {
       normalizeEditorSettings({
         fontFamily: "'Fira Code', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', monospace",
       }).fontFamily,
-    ).toBe(DEFAULT_MONO_FONT_FAMILY);
+    ).toBe(FIRA_CODE_FONT_FAMILY);
     expect(
       normalizeEditorSettings({
         fontFamily: `'Fira Code', 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace`,
       }).fontFamily,
-    ).toBe(DEFAULT_MONO_FONT_FAMILY);
+    ).toBe(FIRA_CODE_FONT_FAMILY);
     expect(normalizeEditorSettings({ fontFamily: "'Custom Mono', monospace" }).fontFamily).toBe("'Custom Mono', monospace");
     expect(normalizeEditorSettings({ fontFamily: "   " }).fontFamily).toBe(DEFAULT_MONO_FONT_FAMILY);
   });
@@ -1109,7 +1114,7 @@ describe("normalizeEditorSettings", () => {
 
     expect(settings.toolbarItems.sqlFileTree).toBe(false);
     expect(settings.toolbarItems.history).toBe(false);
-    expect(settings.toolbarItems.sqlLibrary).toBe(true);
+    expect(settings.toolbarItems.sqlLibrary).toBe(false);
     expect(settings.toolbarItems.alwaysOnTop).toBe(false);
     expect(settings.toolbarItems.exclusiveRightSidebarPanels).toBe(true);
   });
@@ -1467,8 +1472,8 @@ describe("normalizeEditorSettings - crossWindowTabDragPreviewEnabled", () => {
 });
 
 describe("normalizeEditorSettings - tabMaxWidth", () => {
-  it("defaults tabMaxWidth to 0", () => {
-    expect(normalizeEditorSettings({}).tabMaxWidth).toBe(0);
+  it("defaults tabMaxWidth to 160", () => {
+    expect(normalizeEditorSettings({}).tabMaxWidth).toBe(160);
   });
 
   it("preserves valid width values", () => {
@@ -1477,12 +1482,12 @@ describe("normalizeEditorSettings - tabMaxWidth", () => {
     expect(normalizeEditorSettings({ tabMaxWidth: 320 }).tabMaxWidth).toBe(320);
   });
 
-  it("falls back to 0 for invalid values", () => {
-    expect(normalizeEditorSettings({ tabMaxWidth: -10 } as any).tabMaxWidth).toBe(0);
-    expect(normalizeEditorSettings({ tabMaxWidth: 9999 } as any).tabMaxWidth).toBe(0);
-    expect(normalizeEditorSettings({ tabMaxWidth: "240" } as any).tabMaxWidth).toBe(0);
-    expect(normalizeEditorSettings({ tabMaxWidth: null } as any).tabMaxWidth).toBe(0);
-    expect(normalizeEditorSettings({ tabMaxWidth: undefined } as any).tabMaxWidth).toBe(0);
+  it("falls back to 160 for invalid values", () => {
+    expect(normalizeEditorSettings({ tabMaxWidth: -10 } as any).tabMaxWidth).toBe(160);
+    expect(normalizeEditorSettings({ tabMaxWidth: 9999 } as any).tabMaxWidth).toBe(160);
+    expect(normalizeEditorSettings({ tabMaxWidth: "240" } as any).tabMaxWidth).toBe(160);
+    expect(normalizeEditorSettings({ tabMaxWidth: null } as any).tabMaxWidth).toBe(160);
+    expect(normalizeEditorSettings({ tabMaxWidth: undefined } as any).tabMaxWidth).toBe(160);
   });
 });
 
@@ -1651,7 +1656,7 @@ describe("settingsStore AI API key normalization", () => {
       apiStyle: "completions",
       authMethod: "bearer",
       requiresApiKey: true,
-      websiteUrl: "https://www.ucloud.cn/site/active/astraflow-credit?ytag=geo_waituo_dbx",
+      websiteUrl: "https://console.ucloud.cn/modelverse/",
       apiKeyUrl: "https://console.ucloud.cn/modelverse/experience/api-keys",
       descriptionKey: "ai.astraflowDescription",
       badgeKey: "ai.astraflowSponsored",
@@ -1732,8 +1737,8 @@ describe("settingsStore AI API key normalization", () => {
       apiStyle: "completions",
       authMethod: "bearer",
       requiresApiKey: true,
-      websiteUrl: "https://console.x6.ai/register?code=EKNZzDPn",
-      apiKeyUrl: "https://console.x6.ai/register?code=EKNZzDPn",
+      websiteUrl: "https://console.x6.ai/",
+      apiKeyUrl: "https://console.x6.ai/",
       descriptionKey: "ai.x6aiDescription",
       badgeKey: "ai.x6aiSponsored",
     });
@@ -1932,6 +1937,48 @@ describe("settingsStore persisted settings initialization", () => {
   beforeEach(() => {
     vi.resetModules();
     setActivePinia(createPinia());
+  });
+
+  it("starts with the installation defaults when no settings have been saved", async () => {
+    vi.doMock("@/lib/backend/api", () => ({ loadEditorSettings: async () => null }));
+    const { useSettingsStore } = await import("@/stores/settingsStore");
+    const store = useSettingsStore();
+    await store.initEditorSettings();
+    expect(store.editorSettings).toMatchObject({
+      fontSize: 15,
+      sqlLineHeight: 1.3,
+      uiScale: 0.95,
+      fontSmoothing: true,
+      theme: "xcode",
+      customThemes: [{ colors: { keyword: "#ad3da4", background: "#ffffff" } }],
+      sidebarGlobalSearchLocal: true,
+      sidebarConnectionIconStyle: "badge",
+      tabMaxWidth: 160,
+      toolbarItems: { pluginCenter: false, sqlLibrary: false, ai: false },
+      tableInfoActiveTab: "triggers",
+      tableInfoDrawerWidth: 900,
+      cellDetailDrawerWidth: 269,
+      backgroundImage: { filePath: null, fileName: null, opacity: 0.65, blur: 15 },
+      connectTimeoutInheritConnectionIds: [],
+    });
+  });
+
+  it("retains explicit choices even when they match earlier defaults", () => {
+    const saved = {
+      fontSize: 13,
+      sqlLineHeight: 1.6,
+      uiScale: 1,
+      fontSmoothing: false,
+      theme: "app",
+      sidebarGlobalSearchLocal: false,
+      sidebarConnectionIconStyle: "classic",
+      tabMaxWidth: 0,
+      toolbarItems: { ...DEFAULT_EDITOR_SETTINGS.toolbarItems, pluginCenter: true, sqlLibrary: true, ai: true },
+      tableInfoActiveTab: "ddl",
+      tableInfoDrawerWidth: 320,
+      cellDetailDrawerWidth: 380,
+    } as const;
+    expect(normalizeEditorSettings(saved)).toMatchObject(saved);
   });
 
   it("persists sidebar hover preferences across restarts and restores defaults", async () => {

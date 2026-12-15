@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev, beta, stable ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner && format('pr-author-{0}-{1}', github.event.pull_request.user.id, (endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '2') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '6') || endsWith(github.event.pull_request.number, '8')) && 'even' || 'odd') || github.ref }}
@@ -23,21 +23,21 @@ jobs:
       # The workspace intentionally contains platform-specific CLI/MCP packages for every release target.
       NPM_CONFIG_LOGLEVEL: error
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
           cache: pnpm
 
       - name: Install frontend dependencies
-        run: pnpm --filter dbx... install --frozen-lockfile
+        run: pnpm --filter dataz... install --frozen-lockfile
 
       - name: Check generated connection types
         run: pnpm check:connection-types
@@ -59,8 +59,8 @@ jobs:
       # frontend-only PR; gate here so such a PR cannot leave main stale.
       - name: Check the docs export manifest is current
         run: |
-          if ! git diff --exit-code -- crates/dbx-core/assets/docs-export.manifest.json; then
-            echo "::error file=crates/dbx-core/assets/docs-export.manifest.json::The docs export bundle is stale. Run 'pnpm build:docs-export' and commit crates/dbx-core/assets/."
+          if ! git diff --exit-code -- crates/dataz-core/assets/docs-export.manifest.json; then
+            echo "::error file=crates/dataz-core/assets/docs-export.manifest.json::The docs export bundle is stale. Run 'pnpm build:docs-export' and commit crates/dataz-core/assets/."
             exit 1
           fi
 
@@ -71,7 +71,7 @@ jobs:
       # rather than reddening every PR at once on a repo we contribute to,
       # not maintain.
       - name: Report any docs export bundle drift
-        run: git diff --exit-code -- crates/dbx-core/assets/
+        run: git diff --exit-code -- crates/dataz-core/assets/
         continue-on-error: true
 
   frontend-typecheck:
@@ -83,21 +83,21 @@ jobs:
       # Cold vue-tsc runs exceed 4 GiB; public Linux runners provide 16 GiB RAM.
       NODE_OPTIONS: --max-old-space-size=8192
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
           cache: pnpm
 
       - name: Install frontend dependencies
-        run: pnpm --filter dbx... install --frozen-lockfile
+        run: pnpm --filter dataz... install --frozen-lockfile
 
       - name: Type-check frontend
         run: pnpm exec vue-tsc --noEmit --project apps/desktop/tsconfig.json
@@ -116,21 +116,21 @@ jobs:
         shard: [1, 2]
     name: frontend-test (${{ matrix.shard }}/2)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
           cache: pnpm
 
       - name: Install frontend dependencies
-        run: pnpm --filter dbx... install --frozen-lockfile
+        run: pnpm --filter dataz... install --frozen-lockfile
 
       - name: Run frontend test shard
         env:
@@ -151,7 +151,7 @@ jobs:
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check selected frontend jobs
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
@@ -162,10 +162,10 @@ jobs:
     if: needs.changes.outputs.github_scripts == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
 
@@ -217,15 +217,15 @@ jobs:
       CARGO_INCREMENTAL: "0"
       RUSTC_WRAPPER: sccache
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
           cache: pnpm
@@ -246,7 +246,9 @@ jobs:
         run: npm ci --prefix plugins/sdk/dev-host
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
+        with:
+          toolchain: 1.97.1
 
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
@@ -291,7 +293,7 @@ jobs:
         env:
           RUST_FEATURE_MODE: ""
           RUST_TEST_GROUP: ""
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           prefix-key: v1-rust-complete
           workspaces: "./ -> target"
@@ -335,11 +337,12 @@ jobs:
       SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}
       SCCACHE_GHA_VERSION: windows-standard-v1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Rust for standard Windows
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
         with:
+          toolchain: 1.97.1
           targets: aarch64-pc-windows-msvc
 
       - name: Windows PE stack reserve audit tests
@@ -394,7 +397,7 @@ jobs:
         run: ./.github/scripts/test-windows-stack-reserve.ps1
 
       - name: Check standard Windows dependency path
-        run: cargo check --locked --package dbx --no-default-features --target x86_64-pc-windows-msvc
+        run: cargo check --locked --package dataz --no-default-features --target x86_64-pc-windows-msvc
 
       - name: Show sccache stats
         if: always()
@@ -428,15 +431,15 @@ jobs:
       # prebuilt AWS-LC artifact name must move together.
       WIN7_NIGHTLY_TOOLCHAIN: nightly-2026-10-25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
           cache: pnpm
@@ -445,7 +448,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Setup Rust for Windows 7
-        uses: dtolnay/rust-toolchain@nightly
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # nightly
         with:
           toolchain: ${{ env.WIN7_NIGHTLY_TOOLCHAIN }}
           components: rust-src
@@ -488,7 +491,7 @@ jobs:
 
       - name: Download prebuilt Win7 AWS-LC artifact
         if: steps.aws-lc-artifact.outputs.run_id != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ steps.aws-lc-artifact.outputs.name }}
           path: ${{ runner.temp }}/win7-aws-lc-install
@@ -586,7 +589,7 @@ jobs:
 
       - name: Upload prebuilt Win7 AWS-LC on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.aws-lc-artifact.outputs.run_id == ''
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.aws-lc-artifact.outputs.name }}
           path: ${{ runner.temp }}/win7-aws-lc-install/
@@ -603,7 +606,7 @@ jobs:
 
       - name: Download prebuilt Win7 OpenSSL artifact
         if: steps.openssl-artifact.outputs.run_id != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ steps.openssl-artifact.outputs.name }}
           path: ${{ runner.temp }}/win7-openssl-install
@@ -662,7 +665,7 @@ jobs:
 
       - name: Upload prebuilt Win7 OpenSSL on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.openssl-artifact.outputs.run_id == ''
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.openssl-artifact.outputs.name }}
           path: ${{ runner.temp }}/win7-openssl-install/
@@ -684,7 +687,7 @@ jobs:
       - name: Build frontend
         run: pnpm build
 
-      - name: Build DBX for Windows 7
+      - name: Build Dataz for Windows 7
         shell: pwsh
         env:
           # Keep LLVM code generation within the hosted runner's memory budget.
@@ -695,12 +698,12 @@ jobs:
           $env:TAURI_CONFIG = Get-Content src-tauri/tauri.webview2-win7-fixed.conf.json -Raw
           cargo -Z host-config -Z target-applies-to-host -Z build-std=std,panic_abort `
             --config .github/fixtures/win7-host-repro-config.toml `
-            build --locked --package dbx --release --features custom-protocol `
+            build --locked --package dataz --release --features custom-protocol `
             --target x86_64-win7-windows-msvc --timings
 
       - name: Upload Windows 7 Cargo timings
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DBX-win7-cargo-timings
           path: target/cargo-timings/
@@ -709,11 +712,11 @@ jobs:
 
       - name: Audit Windows 7 PE imports
         shell: pwsh
-        run: ./.github/scripts/assert-win7-pe-compat.ps1 -BinaryPath target/x86_64-win7-windows-msvc/release/dbx.exe
+        run: ./.github/scripts/assert-win7-pe-compat.ps1 -BinaryPath target/x86_64-win7-windows-msvc/release/dataz.exe
 
       - name: Audit Win7 WebView2 loader markers
         shell: pwsh
-        run: ./.github/scripts/assert-webview2-win7-loader.ps1 -BinaryPath target/x86_64-win7-windows-msvc/release/dbx.exe
+        run: ./.github/scripts/assert-webview2-win7-loader.ps1 -BinaryPath target/x86_64-win7-windows-msvc/release/dataz.exe
 
       - name: Bundle Windows 7 fixed-runtime test installer with zlib
         shell: pwsh
@@ -733,7 +736,7 @@ jobs:
         run: sccache --show-stats
 
       - name: Upload Windows 7 test installer
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DBX-win7-fixed-runtime-test
           path: target/x86_64-win7-windows-msvc/release/bundle/nsis/*.exe
@@ -756,7 +759,7 @@ jobs:
             $timer = [System.Diagnostics.Stopwatch]::StartNew()
             cargo rustc `
               --locked `
-              --package dbx `
+              --package dataz `
               --release `
               --lib `
               --features custom-protocol `
@@ -849,7 +852,7 @@ jobs:
 
       - name: Upload dbx library command registry A/B
         if: always() && vars.WIN7_REGISTRY_AB == 'true'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DBX-win7-dbx-lib-command-registry-ab
           path: ${{ runner.temp }}/dbx-lib-command-registry-ab/
@@ -878,10 +881,10 @@ jobs:
       CC: "sccache cl.exe"
       CXX: "sccache cl.exe"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Rust for Windows 7
-        uses: dtolnay/rust-toolchain@nightly
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # nightly
         with:
           toolchain: nightly-2026-10-25
           components: rust-src
@@ -891,7 +894,7 @@ jobs:
         with:
           arch: x64
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
@@ -945,14 +948,15 @@ jobs:
       # The fast lane skips only system font discovery while retaining the other default capabilities.
       RUST_FEATURE_MODE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rust_full != 'true' && 'fast' || 'full' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install system dependencies
         run: sudo python3 .github/scripts/ci-install-system-deps.py
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
         with:
+          toolchain: 1.97.1
           components: clippy, rustfmt
 
       - name: Setup sccache
@@ -993,7 +997,7 @@ jobs:
         env:
           RUST_FEATURE_MODE: ""
           RUST_TEST_GROUP: ""
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           prefix-key: v1-rust-complete
           workspaces: "./ -> target"
@@ -1008,7 +1012,7 @@ jobs:
 
       - name: Upload Rust Cargo timings
         if: always() && !cancelled()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DBX-clippy-cargo-timings
           path: target/cargo-timings/
@@ -1040,7 +1044,7 @@ jobs:
       RUST_FEATURE_MODE: ${{ github.event_name == 'pull_request' && needs.changes.outputs.rust_full != 'true' && 'fast' || 'full' }}
       RUST_TEST_GROUP: ${{ matrix.group }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Configure public Docker Hub cache
         if: runner.os == 'Linux'
@@ -1072,7 +1076,9 @@ jobs:
         run: bash .github/scripts/ci-install-mold.sh
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
+        with:
+          toolchain: 1.97.1
 
       - name: Setup sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
@@ -1112,7 +1118,7 @@ jobs:
         env:
           RUST_FEATURE_MODE: ""
           RUST_TEST_GROUP: ""
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         # Avoid disk exhaustion when restoring the complete target cache for large Rust test groups.
         if: matrix.group != 'drivers' && matrix.group != 'workspace'
         with:
@@ -1153,7 +1159,7 @@ jobs:
 
       - name: Upload Rust Cargo timings
         if: always() && !cancelled()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DBX-rust-${{ matrix.group }}-cargo-timings
           path: target/cargo-timings/
@@ -1179,7 +1185,7 @@ jobs:
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check selected rust jobs
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
@@ -1190,12 +1196,12 @@ jobs:
     if: needs.changes.outputs.jdbc == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - name: Setup Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
@@ -1221,17 +1227,17 @@ jobs:
     if: needs.changes.outputs.offline_jdbc == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
           cache: gradle
 
       - name: Cache approved Maven assets
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/dbx-offline-jdbc-maven
           key: offline-jdbc-${{ hashFiles('apps/desktop/src/lib/database/managedJdbcAssets.json') }}
@@ -1244,8 +1250,8 @@ jobs:
           JDBC_VERSION="$(sed -nE "s/^version[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" plugins/jdbc/build.gradle | head -n 1)"
           node agents/scripts/build_offline_jdbc_payload.mjs \
             release \
-            "plugins/jdbc/dist/dbx-jdbc-plugin-${JDBC_VERSION}.zip" \
-            "plugins/jdbc/dist/dbx-jdbc-plugin-${JDBC_VERSION}/bin/dbx-maven-resolver"
+            "plugins/jdbc/dist/dataz-jdbc-plugin-${JDBC_VERSION}.zip" \
+            "plugins/jdbc/dist/dataz-jdbc-plugin-${JDBC_VERSION}/bin/dbx-maven-resolver"
 
       - name: Build and unpack all six platform ZIPs
         run: |
@@ -1262,13 +1268,13 @@ jobs:
     runs-on: ubuntu-24.04
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
 
       - name: Validate Nix dependency closures
-        run: nix build .#dbx-pnpm-deps .#dbx-cargo-deps --no-link --print-build-logs
+        run: nix build .#dataz-pnpm-deps .#dataz-cargo-deps --no-link --print-build-logs
 
   changes:
     runs-on: ubuntu-24.04
@@ -1300,7 +1306,7 @@ jobs:
       agent_integration_changed: ${{ steps.plan.outputs.agent_integration_changed }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
 
@@ -1317,7 +1323,7 @@ jobs:
           echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Detect changed areas
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         with:
           token: ''
@@ -1333,22 +1339,22 @@ jobs:
               - 'patches/**'
               - '.oxfmtrc.json'
               - 'scripts/run-check.mjs'
-              - 'crates/dbx-core/src/**'
-              - 'crates/dbx-drivers/src/**'
+              - 'crates/dataz-core/src/**'
+              - 'crates/dataz-drivers/src/**'
               - 'crates/dbx-driver-*/src/**'
-              - 'crates/dbx-sql*/src/**'
-              - 'crates/dbx-formats/src/**'
-              - 'crates/dbx-types/src/**'
-              - 'crates/dbx-plugin-runtime/src/**'
-              - 'crates/dbx-ai-provider/**'
-              - 'crates/dbx-core/assets/docs-export.*'
+              - 'crates/dataz-sql*/src/**'
+              - 'crates/dataz-formats/src/**'
+              - 'crates/dataz-types/src/**'
+              - 'crates/dataz-plugin-runtime/src/**'
+              - 'crates/dataz-ai-provider/**'
+              - 'crates/dataz-core/assets/docs-export.*'
               - '.github/workflows/ci.yml'
             packages:
               - 'packages/cli/**'
               - 'packages/mcp-server/**'
-              - 'crates/dbx-cli/**'
-              - 'crates/dbx-mcp/**'
-              - 'skills/dbx/**'
+              - 'crates/dataz-cli/**'
+              - 'crates/dataz-mcp/**'
+              - 'skills/dataz/**'
               - 'scripts/verify-package-install.mjs'
               - 'package.json'
               - 'pnpm-lock.yaml'
@@ -1381,8 +1387,8 @@ jobs:
               - '.github/workflows/ci.yml'
             agents:
               - 'agents/**'
-              - 'crates/dbx-driver-agent/assets/agent-protocol-v2.json'
-              - 'crates/dbx-core/Cargo.toml'
+              - 'crates/dataz-driver-agent/assets/agent-protocol-v2.json'
+              - 'crates/dataz-core/Cargo.toml'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - '.github/scripts/bump-agent-versions.mjs'
@@ -1426,7 +1432,7 @@ jobs:
               - '.github/workflows/plugin-release-reusable.yml'
               - '.github/workflows/ci.yml'
               - 'apps/desktop/src/types/database.ts'
-              - 'crates/dbx-core/assets/database-drivers.manifest.json'
+              - 'crates/dataz-core/assets/database-drivers.manifest.json'
       - name: Plan dependency-aware CI jobs
         id: plan
         env:
@@ -1447,7 +1453,7 @@ jobs:
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check selected agents jobs
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
@@ -1457,17 +1463,18 @@ jobs:
     if: needs.changes.outputs.fast == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
         with:
+          toolchain: 1.97.1
           components: rustfmt
         if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.agent_rust_changed == 'true'
       - name: Cargo fmt check
         if: needs.changes.outputs.rust == 'true'
         run: cargo fmt --check
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
       - name: CI planner and gate tests
@@ -1477,12 +1484,12 @@ jobs:
         run: node --test scripts/core-architecture.test.mjs
       - name: Setup pnpm
         if: needs.changes.outputs.rust == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 10.34.7
       - name: Install generator dependencies
         if: needs.changes.outputs.rust == 'true'
-        run: pnpm --filter dbx... install --frozen-lockfile --ignore-scripts
+        run: pnpm --filter dataz... install --frozen-lockfile --ignore-scripts
       - name: Check generated connection types
         if: needs.changes.outputs.rust == 'true'
         run: node scripts/sync-connection-types.mjs --check
@@ -1501,9 +1508,9 @@ jobs:
       run:
         working-directory: agents
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.23.4
       - name: Install packaging tools
@@ -1522,16 +1529,16 @@ jobs:
       run:
         working-directory: agents
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: |-
             8
             21
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           cache-provider: basic
       - name: Install packaging tools
@@ -1554,12 +1561,14 @@ jobs:
       run:
         working-directory: agents
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install system dependencies
         if: matrix.driver == 'duckdb'
         run: sudo python3 ../.github/scripts/ci-install-system-deps.py --group duckdb
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
+        with:
+          toolchain: 1.97.1
       # Pin mold because runner image updates can change bundled DuckDB C++ links.
       # See the packages job note for the pinned upstream build.
       - name: Install mold linker
@@ -1602,7 +1611,7 @@ jobs:
         env:
           RUST_FEATURE_MODE: ""
           RUST_TEST_GROUP: ""
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           prefix-key: v1-rust-complete
           workspaces: agents/drivers/${{ matrix.driver }} -> target
@@ -1630,7 +1639,7 @@ jobs:
         run: mold -run cargo build --manifest-path drivers/cnosdb/Cargo.toml --locked --release --bin dbx-cnosdb-driver
       - name: Upload Rust Cargo timings
         if: always() && !cancelled()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DBX-agent-${{ matrix.driver }}-cargo-timings
           path: agents/drivers/${{ matrix.driver }}/target/cargo-timings/
@@ -1653,9 +1662,9 @@ jobs:
       run:
         working-directory: agents
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: 1.27.x
           cache-dependency-path: agents/drivers/${{ matrix.driver }}/go.sum
@@ -1667,7 +1676,7 @@ jobs:
         run: bash ../.github/scripts/ci-agent-go.sh "$DRIVER" "$BINARY" "$RACE"
       - name: Setup Neo4j Windows-compatible Go
         if: matrix.driver == 'neo4j-go'
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.20.14"
           cache-dependency-path: agents/drivers/neo4j-go/go.windows-legacy.sum
@@ -1676,7 +1685,7 @@ jobs:
         run: bash drivers/neo4j-go/build-windows-legacy.sh "$RUNNER_TEMP/dbx-agent-neo4j-windows-x64.exe"
       - name: Setup Oracle Windows-compatible Go
         if: matrix.driver == 'oracle-go'
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.20.14"
           cache-dependency-path: agents/drivers/oracle-go/go.sum
@@ -1702,7 +1711,7 @@ jobs:
       run:
         working-directory: agents
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Configure public Docker Hub cache
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
@@ -1724,18 +1733,20 @@ jobs:
           done
       - name: Setup RocketMQ server Java
         if: matrix.scenario == 'rocketmq'
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: 1.27.x
           cache-dependency-path: agents/drivers/${{ matrix.driver }}/go.sum
         if: matrix.driver != 'tdengine'
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@1.97.1
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
+        with:
+          toolchain: 1.97.1
         if: matrix.driver == 'tdengine'
       - name: Install nextest
         if: matrix.driver == 'tdengine'
@@ -1744,7 +1755,7 @@ jobs:
           tool: cargo-nextest@0.9.137
       - name: TDengine Rust cache
         if: matrix.driver == 'tdengine'
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           prefix-key: v1-rust-complete
           workspaces: agents/drivers/tdengine -> target
@@ -1779,7 +1790,7 @@ jobs:
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check selected all jobs
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}

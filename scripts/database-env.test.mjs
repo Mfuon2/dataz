@@ -364,21 +364,21 @@ test("prints DBX deep links for compatible connection types", () => {
     encoding: "utf8",
   });
   assert.equal(postgres.status, 0, postgres.stderr);
-  assert.match(postgres.stdout, /DBX connection link: dbx:\/\/connection\/new\?type=postgres&/);
+  assert.match(postgres.stdout, /DBX connection link: dataz:\/\/connection\/new\?type=postgres&/);
 
   const elasticsearch = spawnSync(process.execPath, ["scripts/database-env.mjs", "info", "elasticsearch", "6.8"], {
     cwd: repoRoot,
     encoding: "utf8",
   });
   assert.equal(elasticsearch.status, 0, elasticsearch.stderr);
-  assert.match(elasticsearch.stdout, /DBX connection link: dbx:\/\/connection\/new\?type=elasticsearch&/);
+  assert.match(elasticsearch.stdout, /DBX connection link: dataz:\/\/connection\/new\?type=elasticsearch&/);
 
   const consul = spawnSync(process.execPath, ["scripts/database-env.mjs", "info", "consul", "2.0.2"], {
     cwd: repoRoot,
     encoding: "utf8",
   });
   assert.equal(consul.status, 0, consul.stderr);
-  assert.match(consul.stdout, /DBX connection link: dbx:\/\/connection\/new\?type=consul&/);
+  assert.match(consul.stdout, /DBX connection link: dataz:\/\/connection\/new\?type=consul&/);
 });
 
 test("generates canonical service deep-link types from recipes", () => {

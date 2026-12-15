@@ -3,7 +3,7 @@
 //! Security software opens a freshly written package to scan it, which makes Windows reject
 //! directory removal and the commit rename for a moment. `commit` retries that transient lock
 //! so a scan cannot turn a finished download into a failed one.
-use dbx_platform::fs_retry::{retry_transient_lock, TRANSIENT_LOCK_RETRY_DELAYS};
+use dataz_platform::fs_retry::{retry_transient_lock, TRANSIENT_LOCK_RETRY_DELAYS};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -26,7 +26,7 @@ pub struct DownloadedUpdate {
     pub release_notes: String,
     pub downloaded_at: u64,
     #[serde(default)]
-    pub channel: dbx_core::update::UpdateChannel,
+    pub channel: dataz_core::update::UpdateChannel,
     #[serde(default)]
     pub release_tag: Option<String>,
     // Caches written before channel metadata existed were stable updates. Keep
@@ -59,10 +59,10 @@ fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .write(true)
         .create_new(true)
         .open(path)
-        .map_err(|error| context("Failed to create the DBX update cache file", path, error))?;
+        .map_err(|error| context("Failed to create the Dataz update cache file", path, error))?;
     file.write_all(bytes)
         .and_then(|_| file.sync_all())
-        .map_err(|error| context("Failed to write the DBX update cache file", path, error))
+        .map_err(|error| context("Failed to write the Dataz update cache file", path, error))
 }
 
 pub(super) fn commit(root: &Path, record: &CacheRecord, bytes: &[u8]) -> Result<(), String> {
@@ -83,10 +83,10 @@ fn commit_with(
         return Err("Cached update exceeds size limits.".into());
     }
     fs::create_dir_all(root)
-        .map_err(|error| context("Failed to create the DBX update cache directory", root, error))?;
+        .map_err(|error| context("Failed to create the Dataz update cache directory", root, error))?;
     let staging = root.join(format!("partial-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&staging)
-        .map_err(|error| context("Failed to create the DBX update cache staging directory", &staging, error))?;
+        .map_err(|error| context("Failed to create the Dataz update cache staging directory", &staging, error))?;
     let result = (|| {
         write_synced(&staging.join("package"), bytes)?;
         write_synced(&staging.join("metadata.json"), &metadata)?;
@@ -101,7 +101,7 @@ fn commit_with(
         // even though the scan releases it shortly after, so wait out the scan instead of
         // failing the download and making the user transfer the package again.
         retry_transient_lock(retry_delays, || rename(&staging, &ready))
-            .map_err(|error| context("Failed to finalize the DBX update cache", &ready, error))?;
+            .map_err(|error| context("Failed to finalize the Dataz update cache", &ready, error))?;
         #[cfg(unix)]
         fs::File::open(root).and_then(|dir| dir.sync_all()).map_err(|e| e.to_string())?;
         Ok(())
@@ -116,15 +116,15 @@ fn commit_with(
 /// discovered mid-download, where it surfaces as a misleading download error.
 pub(super) fn ensure_writable(root: &Path) -> Result<(), String> {
     fs::create_dir_all(root)
-        .map_err(|error| context("Failed to create the DBX update cache directory", root, error))?;
+        .map_err(|error| context("Failed to create the Dataz update cache directory", root, error))?;
     let probe = root.join(format!("probe-{}", uuid::Uuid::new_v4()));
     fs::OpenOptions::new()
         .create_new(true)
         .write(true)
         .open(&probe)
-        .map_err(|error| context("The DBX update cache directory is not writable", root, error))?;
+        .map_err(|error| context("The Dataz update cache directory is not writable", root, error))?;
     fs::remove_file(&probe)
-        .map_err(|error| context("Failed to clean up the DBX update cache probe file", &probe, error))?;
+        .map_err(|error| context("Failed to clean up the Dataz update cache probe file", &probe, error))?;
     Ok(())
 }
 
@@ -134,16 +134,16 @@ pub(super) fn digest(bytes: &[u8]) -> String {
 
 fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path)
-        .map_err(|error| context("Failed to inspect the DBX update cache file", path, error))?;
+        .map_err(|error| context("Failed to inspect the Dataz update cache file", path, error))?;
     if !metadata.file_type().is_file() || metadata.len() > limit {
         return Err("Invalid cached update file.".into());
     }
     let mut bytes = Vec::new();
     fs::File::open(path)
-        .map_err(|error| context("Failed to open the DBX update cache file", path, error))?
+        .map_err(|error| context("Failed to open the Dataz update cache file", path, error))?
         .take(limit + 1)
         .read_to_end(&mut bytes)
-        .map_err(|error| context("Failed to read the DBX update cache file", path, error))?;
+        .map_err(|error| context("Failed to read the Dataz update cache file", path, error))?;
     if bytes.len() as u64 > limit {
         return Err("Cached update file exceeds limit.".into());
     }
@@ -155,7 +155,7 @@ pub(super) fn read(root: &Path) -> Result<Option<(CacheRecord, Vec<u8>)>, String
     let metadata = match fs::symlink_metadata(&ready) {
         Ok(metadata) => metadata,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(context("Failed to inspect the DBX update cache", &ready, e)),
+        Err(e) => return Err(context("Failed to inspect the Dataz update cache", &ready, e)),
     };
     if !metadata.file_type().is_dir() {
         return Err("Invalid cached update directory.".into());
@@ -177,14 +177,14 @@ pub(super) fn cleanup_partial(root: &Path) -> Result<(), String> {
     let entries = match fs::read_dir(root) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(context("Failed to read the DBX update cache directory", root, e)),
+        Err(e) => return Err(context("Failed to read the Dataz update cache directory", root, e)),
     };
     for entry in entries {
         let entry =
-            entry.map_err(|error| context("Failed to enumerate the DBX update cache directory", root, error))?;
+            entry.map_err(|error| context("Failed to enumerate the Dataz update cache directory", root, error))?;
         if entry.file_name().to_string_lossy().starts_with("partial-") {
             let path = entry.path();
-            let action = "Failed to remove an incomplete DBX update cache entry";
+            let action = "Failed to remove an incomplete Dataz update cache entry";
             if entry.file_type().map_err(|error| context(action, &path, error))?.is_dir() {
                 fs::remove_dir_all(&path).map_err(|error| context(action, &path, error))?;
             } else {
@@ -216,7 +216,7 @@ fn discard_with(
     match retry_transient_lock(retry_delays, || remove(&ready)) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(context("Failed to clear the previous DBX update cache", &ready, error)),
+        Err(error) => Err(context("Failed to clear the previous Dataz update cache", &ready, error)),
     }
 }
 
@@ -243,7 +243,7 @@ mod tests {
                 release_url: String::new(),
                 release_notes: String::new(),
                 downloaded_at: 1,
-                channel: dbx_core::update::UpdateChannel::Stable,
+                channel: dataz_core::update::UpdateChannel::Stable,
                 release_tag: None,
                 is_promoted: true,
             },
@@ -265,7 +265,7 @@ mod tests {
             "downloaded_at":1
         }"#;
         let info: DownloadedUpdate = serde_json::from_str(legacy).unwrap();
-        assert_eq!(info.channel, dbx_core::update::UpdateChannel::Stable);
+        assert_eq!(info.channel, dataz_core::update::UpdateChannel::Stable);
         assert!(info.is_promoted);
         assert!(info.release_tag.is_none());
     }
@@ -324,7 +324,7 @@ mod tests {
                 release_url: String::new(),
                 release_notes: String::new(),
                 downloaded_at: 1,
-                channel: dbx_core::update::UpdateChannel::Stable,
+                channel: dataz_core::update::UpdateChannel::Stable,
                 release_tag: None,
                 is_promoted: true,
             },
@@ -372,7 +372,7 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(attempts, 2);
-        assert!(error.contains("Failed to finalize the DBX update cache"), "{error}");
+        assert!(error.contains("Failed to finalize the Dataz update cache"), "{error}");
         assert!(error.contains("ready"), "{error}");
         assert!(!root.join("ready").exists());
         fs::remove_dir_all(root).unwrap();
@@ -409,7 +409,7 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(attempts, 1);
-        assert!(error.contains("Failed to clear the previous DBX update cache"), "{error}");
+        assert!(error.contains("Failed to clear the previous Dataz update cache"), "{error}");
         assert!(root.join("ready").exists());
         fs::remove_dir_all(root).unwrap();
     }
@@ -437,7 +437,7 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(attempts, 1);
-        assert!(error.contains("Failed to finalize the DBX update cache"), "{error}");
+        assert!(error.contains("Failed to finalize the Dataz update cache"), "{error}");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -458,7 +458,7 @@ mod tests {
                 release_url: String::new(),
                 release_notes: String::new(),
                 downloaded_at: 1,
-                channel: dbx_core::update::UpdateChannel::Stable,
+                channel: dataz_core::update::UpdateChannel::Stable,
                 release_tag: None,
                 is_promoted: true,
             },

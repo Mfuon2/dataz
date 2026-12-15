@@ -335,7 +335,7 @@ function connectionType(id: string): DatabaseType | undefined {
   return store.connections.find((c) => c.id === id)?.db_type;
 }
 
-// Keep in sync with `transfer_table_filter_supported` in dbx-core.
+// Keep in sync with `transfer_table_filter_supported` in dataz-core.
 const tableFilterSupported = computed(() => {
   const type = connectionType(sourceConnectionId.value);
   return type === "mysql" || type === "gbase" || type === "postgres" || type === "kingbase" || type === "gaussdb" || type === "opengauss" || type === "kwdb";

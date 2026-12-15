@@ -51,7 +51,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
   position: relative;
   flex-shrink: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent) !important;
+  border: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 80%, transparent) !important;
   background-color: var(--input) !important;
   vertical-align: middle;
 }

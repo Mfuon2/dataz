@@ -98,7 +98,7 @@ const emit = defineEmits<{
   opened: [];
   pluginRuntimeReplaced: [pluginId: string];
   // Opens the app update dialog: an update blocked by `engines.dbx` can only be resolved by
-  // upgrading DBX itself, so the hint needs a real action instead of dead text.
+  // upgrading Dataz itself, so the hint needs a real action instead of dead text.
   checkAppUpdate: [];
 }>();
 
@@ -392,7 +392,7 @@ function installedUnsupportedListingFor(pluginId: string): MarketplacePluginList
 }
 const customRepositories = computed(() => repositories.value.filter((repository) => !repository.managed));
 const showCustomRepositoryTrustSettings = computed(() => customRepositories.value.length > 0 || trustedKeys.value.length > 0);
-const pluginDevelopmentDocsUrl = computed(() => `https://dbxio.com/${appLocale.value.startsWith("zh") ? "cn" : "en"}/docs/plugin-development`);
+const pluginDevelopmentDocsUrl = computed(() => `https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/plugin-development${appLocale.value.startsWith("zh") ? ".cn" : ""}.mdx`);
 
 function marketplaceActionClass(listing: MarketplacePluginListing): string {
   if (listing.status === "update") return "bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 dark:bg-blue-400/10 dark:text-blue-400 dark:hover:bg-blue-400/20";
@@ -402,8 +402,8 @@ function marketplaceActionClass(listing: MarketplacePluginListing): string {
 
 // Greyed-out update: the catalog (or the rejected install itself) proved this version cannot run on
 // the current build. Naming the requirement turns "why can't I update?" into an actionable hint.
-// "incompatible" means upgrading DBX would not help (upper bound, exact older version), so it must
-// not fall back to the "needs a newer DBX" wording.
+// "incompatible" means upgrading Dataz would not help (upper bound, exact older version), so it must
+// not fall back to the "needs a newer Dataz" wording.
 function pluginRequiresNewerDbxHint(listing: MarketplacePluginListing): string {
   if (listing.requiredEngine) return t("pluginPlatform.requiresNewerDbxWithRequirement", { requirement: listing.requiredEngine });
   return t(listing.status === "incompatible" ? "pluginPlatform.pluginVersionIncompatible" : "pluginPlatform.requiresNewerDbx");
@@ -715,7 +715,7 @@ async function confirmUninstallWithDependents() {
       // 与侧边栏删除流程相同的清理契约：页签已由 removeConnections 处理，
       // 这里只做会话清理，且失败不能把已成功的删除变成失败。
       connectionStore.disconnect(connectionId, { skipTabHandling: true, markClosedByUser: false }).catch((error) => {
-        console.warn("[DBX][plugin:uninstall:dependent-disconnect-failed]", { connectionId, error });
+        console.warn("[Dataz][plugin:uninstall:dependent-disconnect-failed]", { connectionId, error });
       });
     }
   } catch (cause) {
@@ -745,7 +745,7 @@ async function installListing(listing: MarketplacePluginListing, allowSourceChan
     return result;
   } catch (cause) {
     // The catalog did not announce an engine mismatch, but the package manifest refused the
-    // update. Remember the exact version so this card turns into the greyed "requires newer DBX"
+    // update. Remember the exact version so this card turns into the greyed "requires newer Dataz"
     // state instead of offering the same broken update again (single, batch, and confirm-retry
     // all funnel through here).
     const message = typeof cause === "string" ? cause : cause instanceof Error ? cause.message : String(cause);
@@ -1172,7 +1172,7 @@ async function choosePluginPackage() {
     return;
   }
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const path = await open({ multiple: false, filters: [{ name: t("pluginPlatform.packageFileType"), extensions: ["dbxp"] }] });
+  const path = await open({ multiple: false, filters: [{ name: t("pluginPlatform.packageFileType"), extensions: ["datazp", "dbxp"] }] });
   if (typeof path === "string") await installPlugin(path);
 }
 
@@ -1183,25 +1183,8 @@ async function handleWebPackage(event: Event) {
   if (file) await installPlugin(file);
 }
 
-// Fire-and-forget install beacon for the marketplace stats worker
-// (deploy/plugin-stats-worker, POST dbxio.com/api/plugins/install).
-// Decorative counters only: no auth, no PII, failures are never surfaced.
-function reportInstallBeacon(result: PluginInstallResult) {
-  try {
-    void fetch("https://dbxio.com/api/plugins/install", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: result.plugin.manifest.id, version: result.plugin.manifest.version }),
-      keepalive: true,
-    }).catch(() => {});
-  } catch {
-    // stats only — ignore beacon failures
-  }
-}
-
 async function finishInstall(result: PluginInstallResult) {
   notifyPluginRuntimeReplaced(result.plugin.manifest.id);
-  reportInstallBeacon(result);
   toast(t("pluginPlatform.installSuccess", { name: result.plugin.manifest.name, version: result.plugin.manifest.version }));
   clearPluginIconCache();
   notifyComponentPluginsUpdated();
@@ -1277,7 +1260,7 @@ const urlProgressLabel = computed(() => {
 });
 
 function isPluginPackagePath(path: string): boolean {
-  return /\.dbxp$/i.test(path);
+  return /\.datazp$/i.test(path);
 }
 
 function webDropPluginPackage(event: DragEvent): File | null {
@@ -1442,7 +1425,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="panelRootRef" class="plugin-center-view relative mx-auto flex h-full w-full max-w-6xl flex-col gap-4 overflow-hidden px-6 py-6" @dragenter="onWebDragEnter" @dragover="onWebDragOver" @dragleave="onWebDragLeave" @drop="onWebDrop">
-    <input ref="webFileInput" type="file" accept=".dbxp" class="hidden" @change="handleWebPackage" />
+    <input ref="webFileInput" type="file" accept=".datazp,.dbxp" class="hidden" @change="handleWebPackage" />
     <div v-if="errorBannerText" class="flex shrink-0 items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
       <div class="min-w-0 flex-1 whitespace-pre-wrap">{{ errorBannerText }}</div>
       <!-- The banner has no auto-expiry, so the user needs an explicit way out; dismissing only
@@ -2206,7 +2189,7 @@ onBeforeUnmount(() => {
             <div v-if="isEngineBlockedStatus(selectedMarketplaceListing.status)" class="mb-4 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
               <CircleAlert class="mt-0.5 size-4 shrink-0" />
               <div class="min-w-0 flex-1 leading-5">{{ pluginRequiresNewerDbxHint(selectedMarketplaceListing) }}</div>
-              <!-- Only a newer DBX can satisfy a lower-bound requirement; the upgrade entry is hidden
+              <!-- Only a newer Dataz can satisfy a lower-bound requirement; the upgrade entry is hidden
                    for "incompatible" (upper bound / exact older version) where it would be a dead end. -->
               <Button v-if="selectedMarketplaceListing.status === 'requires-newer-dbx'" size="sm" variant="outline" class="h-7 shrink-0 px-2 text-xs" @click="emit('checkAppUpdate')">{{ t("pluginPlatform.upgradeDbx") }}</Button>
             </div>

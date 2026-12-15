@@ -5,7 +5,7 @@ compareModes: [schema, data]
 transferSupportLevel: family-compatible
 transferObjectFamily: postgres
 rustVariant: Kingbase
-label: 金仓KingbaseES
+label: KingbaseES
 dialect: Kingbase
 runtimeMode: agent
 mcpMode: bridge

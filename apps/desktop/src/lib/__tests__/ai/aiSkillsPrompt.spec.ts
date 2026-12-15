@@ -25,7 +25,7 @@ const catalog: UserSkillMeta[] = [{ id: "d-abc123", name: "SQL Review", descript
  * The SKILL.md body text this feature stopped injecting. The catalog carries no
  * body at all any more, so this can only reappear in a prompt if whole-body
  * injection is reintroduced — which is exactly what the assertions below pin.
- * Skill capability is DBX's built-in AI only: a CLI run gets neither the listing
+ * Skill capability is Dataz's built-in AI only: a CLI run gets neither the listing
  * nor the body.
  */
 const SKILL_BODY_SENTINEL = "Always prefix reviews with EXPLAIN checks.";

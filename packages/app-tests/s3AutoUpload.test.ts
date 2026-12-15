@@ -84,7 +84,7 @@ function installWindow() {
 beforeEach(() => {
   vi.useFakeTimers();
   webdavSyncSecretsStatusMock.mockResolvedValue({ enabled: false, hasSavedPassphrase: false });
-  s3SyncUploadMock.mockResolvedValue({ bytes: 42, bucket: "dbx-backup", objectKey: "DBX/sync/snapshot.json" });
+  s3SyncUploadMock.mockResolvedValue({ bytes: 42, bucket: "dbx-backup", objectKey: "dataz/sync/snapshot.json" });
   restoreLocalStorage = installLocalStorage();
   restoreWindow = installWindow();
   setActivePinia(createPinia());
@@ -119,7 +119,7 @@ test("reads normalized S3 auto-upload config and requires bucket plus access key
     region: undefined,
     bucket: "dbx-backup",
     accessKeyId: "AKID",
-    objectKey: "DBX/sync/snapshot.json",
+    objectKey: "dataz/sync/snapshot.json",
     forcePathStyle: true,
   });
 
@@ -153,7 +153,7 @@ test("keeps S3 upload timestamps separate per target and from WebDAV", () => {
   writeS3LastUploadAt(config, 1_000, false);
 
   assert.equal(readS3LastUploadAt(config), 1_000);
-  assert.equal(readS3LastUploadAt({ ...config, objectKey: "DBX/other.json" }), null);
+  assert.equal(readS3LastUploadAt({ ...config, objectKey: "Dataz/other.json" }), null);
   assert.notEqual(s3SyncTarget(config), s3SyncTarget({ ...config, bucket: "other" }));
   assert.equal(readWebDavLastUploadAt({ endpoint: "http://127.0.0.1:9000" }), null);
 });

@@ -62,7 +62,7 @@ export const DATABASE_NAMESPACE_CREATION_MATRIX = {
   exasol: { database: "schema" },
   opengauss: { connection: "database", database: "schema" },
   "oceanbase-oracle": { deferred: "Oracle-mode schemas are users; use a dedicated user workflow" },
-  questdb: { deferred: "single database model in DBX" },
+  questdb: { deferred: "single database model in Dataz" },
   gbase: { database: "schema" },
   // Informix-derived: no `CREATE SCHEMA <name>` (a schema is the table owner), but `CREATE DATABASE` works.
   gbase8s: { connection: "database" },

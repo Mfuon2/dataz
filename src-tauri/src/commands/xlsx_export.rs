@@ -1,4 +1,4 @@
-use dbx_core::xlsx_export::{build_xlsx_workbook_multi_with_options, XlsxWorksheetData};
+use dataz_core::xlsx_export::{build_xlsx_workbook_multi_with_options, XlsxWorksheetData};
 use serde::Deserialize;
 use serde_json::Value;
 

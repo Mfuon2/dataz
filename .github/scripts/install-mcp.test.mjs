@@ -18,12 +18,12 @@ function fixture(context, platform = "darwin-arm64") {
   mkdirSync(home);
   mkdirSync(mocks);
   mkdirSync(join(source, "package/bin"), { recursive: true });
-  const binary = join(source, "package/bin/dbx-mcp");
-  writeFileSync(binary, "#!/bin/sh\nprintf 'dbx-mcp 0.4.96\\n'\n", { mode: 0o755 });
-  copyFileSync(binary, join(source, "dbx-mcp"));
+  const binary = join(source, "package/bin/dataz-mcp");
+  writeFileSync(binary, "#!/bin/sh\nprintf 'dataz-mcp 0.4.96\\n'\n", { mode: 0o755 });
+  copyFileSync(binary, join(source, "dataz-mcp"));
   for (const [archive, member] of [
-    ["npm.tgz", "package/bin/dbx-mcp"],
-    ["github.tar.gz", "dbx-mcp"],
+    ["npm.tgz", "package/bin/dataz-mcp"],
+    ["github.tar.gz", "dataz-mcp"],
   ]) {
     const result = spawnSync("tar", ["-czf", join(root, archive), "-C", source, member]);
     assert.equal(result.status, 0, result.stderr.toString());
@@ -47,16 +47,16 @@ function fixture(context, platform = "darwin-arm64") {
       { ref: "refs/tags/packages-v0.4.10", object: {} },
     ]),
   );
-  writeFileSync(join(root, "SHA256SUMS"), `${checksum}  dbx-mcp-${platform}.tar.gz\n`);
+  writeFileSync(join(root, "SHA256SUMS"), `${checksum}  dataz-mcp-${platform}.tar.gz\n`);
   const routes = {};
   for (const registry of ["https://registry.npmjs.org", "https://registry.npmmirror.com"]) {
-    routes[`${registry}/@dbx-app/mcp-server/latest`] = "latest.json";
-    routes[`${registry}/@dbx-app/mcp-${platform}/0.4.96`] = "metadata.json";
-    routes[`${registry}/@dbx-app/mcp-${platform}/-/mcp-${platform}-0.4.96.tgz`] = "npm.tgz";
+    routes[`${registry}/@dataz-app/mcp-server/latest`] = "latest.json";
+    routes[`${registry}/@dataz-app/mcp-${platform}/0.4.96`] = "metadata.json";
+    routes[`${registry}/@dataz-app/mcp-${platform}/-/mcp-${platform}-0.4.96.tgz`] = "npm.tgz";
   }
-  routes["https://api.github.com/repos/t8y2/dbx/git/matching-refs/tags/packages-v"] = "refs.json";
-  routes["https://github.com/t8y2/dbx/releases/download/packages-v0.4.96/SHA256SUMS"] = "SHA256SUMS";
-  routes[`https://github.com/t8y2/dbx/releases/download/packages-v0.4.96/dbx-mcp-${platform}.tar.gz`] = "github.tar.gz";
+  routes["https://api.github.com/repos/Mfuon2/dataz/git/matching-refs/tags/packages-v"] = "refs.json";
+  routes["https://github.com/Mfuon2/dataz/releases/download/packages-v0.4.96/SHA256SUMS"] = "SHA256SUMS";
+  routes[`https://github.com/Mfuon2/dataz/releases/download/packages-v0.4.96/dataz-mcp-${platform}.tar.gz`] = "github.tar.gz";
   writeFileSync(join(root, "routes.json"), JSON.stringify(routes));
   writeFileSync(
     join(mocks, "curl"),
@@ -80,22 +80,36 @@ fs.copyFileSync(path.join(root, routes[url]), args[args.indexOf('-o') + 1]);
     `#!${process.execPath}
 const args = process.argv.slice(2);
 const mode = process.env.SIGNATURE_MODE || 'valid';
-const requirement = 'identifier "com.dbx.app.mcp" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "TVDM965TDL"';
+const requirement = 'identifier "com.dataz.app.mcp" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "TVDM965TDL"';
 if (process.env.FIXTURE_PLATFORM.startsWith('linux')) process.exit(99);
 if (args[0] === '--verify') {
   if (!args.includes('--strict') || !args.includes('--all-architectures') || args[args.indexOf('-R') + 1] !== '=' + requirement) process.exit(98);
   process.exit(['unsigned', 'adhoc', 'wrong-team', 'wrong-id', 'tampered'].includes(mode) ? 1 : 0);
 }
 if (args[0] !== '--display') process.exit(97);
-console.error('Identifier=com.dbx.app.mcp');
+console.error('Identifier=com.dataz.app.mcp');
 console.error('TeamIdentifier=TVDM965TDL');
 console.error('Timestamp=' + (mode === 'no-timestamp' ? 'none' : 'Oct 3, 2026'));
 console.error('designated => ' + (mode === 'hash-bound' ? 'cdhash H"' + 'ab'.repeat(20) + '"' : requirement.replaceAll('exists', '/* exists */')));
 `,
     { mode: 0o755 },
   );
-  const installedBinary = join(home, ".dbx/bin/dbx-mcp");
-  const marker = join(home, ".dbx/bin/.dbx-mcp-version");
+  writeFileSync(
+    join(mocks, "gh"),
+    `#!${process.execPath}
+const assert = require('node:assert/strict');
+const args = process.argv.slice(2);
+assert.deepEqual(args.slice(0, 2), ['attestation', 'verify']);
+assert.deepEqual(args.slice(3), [
+  '--repo', 'Mfuon2/dataz', '--deny-self-hosted-runners',
+  '--cert-identity', 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main',
+]);
+process.exit(process.env.REJECT_ATTESTATION ? 1 : 0);
+`,
+    { mode: 0o755 },
+  );
+  const installedBinary = join(home, ".dataz/bin/dataz-mcp");
+  const marker = join(home, ".dataz/bin/.dataz-mcp-version");
   const run = (extra = {}) =>
     spawnSync("sh", [installer], {
       env: { ...process.env, HOME: home, SHELL: "/bin/zsh", ZDOTDIR: home, PATH: `${mocks}:${process.env.PATH}`, FIXTURE: root, FIXTURE_PLATFORM: platform, ...extra },
@@ -110,18 +124,28 @@ for (const platform of platforms) {
     const setup = fixture(context, platform);
     const result = setup.run();
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(spawnSync(setup.binary, ["--version"], { encoding: "utf8" }).stdout.trim(), "dbx-mcp 0.4.96");
+    assert.equal(spawnSync(setup.binary, ["--version"], { encoding: "utf8" }).stdout.trim(), "dataz-mcp 0.4.96");
     assert.equal(readFileSync(setup.marker, "utf8"), "0.4.96\n");
     const json = JSON.parse(result.stdout.split("\n").find((line) => line.startsWith('{"mcpServers"')));
-    assert.equal(json.mcpServers.dbx.command, setup.binary);
+    assert.equal(json.mcpServers.dataz.command, setup.binary);
     const tomlCommand = result.stdout
       .split("\n")
       .find((line) => line.startsWith("command = "))
       .slice(10);
     assert.equal(JSON.parse(tomlCommand), setup.binary);
-    assert.deepEqual(readdirSync(join(setup.home, ".dbx/bin")).sort(), [".dbx-mcp-version", "dbx-mcp"]);
+    assert.deepEqual(readdirSync(join(setup.home, ".dataz/bin")).sort(), [".dataz-mcp-version", "dataz-mcp"]);
   });
 }
+
+test("Linux requires an attestation even when the archive checksum matches", (context) => {
+  const setup = fixture(context, "linux-x64-gnu");
+  const result = setup.run({ REJECT_ATTESTATION: "1" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /attestation verification failed/);
+  assert.ok(!existsSync(setup.binary));
+  assert.ok(!existsSync(setup.marker));
+  assert.doesNotMatch(readFileSync(join(setup.root, "requests.log"), "utf8"), /\.tgz/);
+});
 
 test("rerun is idempotent, binary version precedes marker, legacy marker enables update", (context) => {
   const setup = fixture(context);
@@ -129,12 +153,12 @@ test("rerun is idempotent, binary version precedes marker, legacy marker enables
   writeFileSync(setup.marker, "0.4.95\n");
   const unchanged = setup.run();
   assert.equal(unchanged.status, 0, unchanged.stderr);
-  assert.match(unchanged.stdout, /dbx-mcp 0.4.96 already up to date/);
+  assert.match(unchanged.stdout, /dataz-mcp 0.4.96 already up to date/);
   assert.equal(readFileSync(setup.marker, "utf8"), "0.4.95\n");
-  writeFileSync(setup.binary, "#!/bin/sh\nprintf 'dbx-mcp 0.4.96\\n'\nexit 1\n");
+  writeFileSync(setup.binary, "#!/bin/sh\nprintf 'dataz-mcp 0.4.96\\n'\nexit 1\n");
   const updated = setup.run();
   assert.equal(updated.status, 0, updated.stderr);
-  assert.match(updated.stdout, /Installed dbx-mcp 0.4.96/);
+  assert.match(updated.stdout, /Installed dataz-mcp 0.4.96/);
   assert.equal(readFileSync(setup.marker, "utf8"), "0.4.96\n");
   writeFileSync(setup.binary, "#!/bin/sh\nexit 1\n");
   assert.match(setup.run().stdout, /already up to date/);
@@ -143,7 +167,7 @@ test("rerun is idempotent, binary version precedes marker, legacy marker enables
 
 for (const [name, failUrl, expected] of [
   ["npmmirror", "registry\\.npmjs\\.org", "registry.npmmirror.com"],
-  ["GitHub", "registry\\.", "github.com/t8y2/dbx/releases/download/packages-v0.4.96"],
+  ["GitHub", "registry\\.", "github.com/Mfuon2/dataz/releases/download/packages-v0.4.96"],
 ]) {
   test(`falls back to ${name} for metadata and archive`, (context) => {
     const setup = fixture(context);
@@ -163,7 +187,7 @@ test("download fallback retains the version selected by npmjs", (context) => {
 test("an older mirror version cannot downgrade an existing native installation", (context) => {
   const setup = fixture(context);
   assert.equal(setup.run().status, 0);
-  const newer = "#!/bin/sh\nprintf 'dbx-mcp 0.4.97\\n'\n";
+  const newer = "#!/bin/sh\nprintf 'dataz-mcp 0.4.97\\n'\n";
   writeFileSync(setup.binary, newer);
   writeFileSync(setup.marker, "0.4.97\n");
   const result = setup.run({ FAIL_URL: "registry\\.npmjs\\.org" });
@@ -188,7 +212,7 @@ test("offline exits with one concise error and preserves the existing installati
 for (const source of ["npm", "github"]) {
   test(`rejects ${source} checksum mismatch without replacing anything`, (context) => {
     const setup = fixture(context);
-    mkdirSync(join(setup.home, ".dbx/bin"), { recursive: true });
+    mkdirSync(join(setup.home, ".dataz/bin"), { recursive: true });
     writeFileSync(setup.binary, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     writeFileSync(setup.marker, "0.4.95\n");
     const original = readFileSync(setup.binary);
@@ -206,8 +230,8 @@ for (const platform of ["darwin-arm64", "darwin-x64"]) {
   for (const mode of ["unsigned", "adhoc", "wrong-team", "wrong-id", "tampered", "hash-bound", "no-timestamp"]) {
     test(`rejects ${mode} macOS signature before replacing an installation: ${platform}`, (context) => {
       const setup = fixture(context, platform);
-      mkdirSync(join(setup.home, ".dbx/bin"), { recursive: true });
-      const original = "#!/bin/sh\nprintf 'dbx-mcp 0.4.95\\n'\n";
+      mkdirSync(join(setup.home, ".dataz/bin"), { recursive: true });
+      const original = "#!/bin/sh\nprintf 'dataz-mcp 0.4.95\\n'\n";
       writeFileSync(setup.binary, original, { mode: 0o755 });
       writeFileSync(setup.marker, "0.4.95\n");
       const result = setup.run({ SIGNATURE_MODE: mode });
@@ -216,32 +240,32 @@ for (const platform of ["darwin-arm64", "darwin-x64"]) {
       assert.equal(readFileSync(setup.binary, "utf8"), original);
       assert.equal(readFileSync(setup.marker, "utf8"), "0.4.95\n");
       assert.ok(!existsSync(join(setup.home, ".zshrc")));
-      assert.ok(!readdirSync(join(setup.home, ".dbx/bin")).some((name) => name.startsWith(".dbx-mcp-install.")));
+      assert.ok(!readdirSync(join(setup.home, ".dataz/bin")).some((name) => name.startsWith(".dataz-mcp-install.")));
     });
   }
 }
 
 test("stale marker without binary reinstalls, and bash users get migration guidance", (context) => {
   const setup = fixture(context);
-  mkdirSync(join(setup.home, ".dbx/bin"), { recursive: true });
+  mkdirSync(join(setup.home, ".dataz/bin"), { recursive: true });
   writeFileSync(setup.marker, "0.4.96\n");
-  writeFileSync(join(setup.mocks, "dbx-mcp-server"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(setup.mocks, "dataz-mcp-server"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   const result = setup.run({ SHELL: "/bin/bash" });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(existsSync(setup.binary));
   assert.ok(existsSync(join(setup.home, ".bash_profile")));
-  assert.match(result.stdout, /npm rm -g @dbx-app\/mcp-server/);
+  assert.match(result.stdout, /npm rm -g @dataz-app\/mcp-server/);
 });
 
 test("formula generator validates all hashes and both publishing workflows invoke it", (context) => {
   const setup = fixture(context);
   const sums = join(setup.root, "formula-sums");
-  const output = join(setup.root, "dbx-mcp.rb");
-  writeFileSync(sums, platforms.map((platform) => `${"a".repeat(64)}  dbx-mcp-${platform}.tar.gz`).join("\n"));
+  const output = join(setup.root, "dataz-mcp.rb");
+  writeFileSync(sums, platforms.map((platform) => `${"a".repeat(64)}  dataz-mcp-${platform}.tar.gz`).join("\n"));
   const generate = () => spawnSync(process.execPath, [".github/scripts/render-mcp-formula.mjs", "0.4.96", sums, output], { encoding: "utf8" });
   assert.equal(generate().status, 0);
   const formula = readFileSync(output, "utf8");
-  assert.match(formula, /bin.install "dbx-mcp"/);
+  assert.match(formula, /bin.install "dataz-mcp"/);
   assert.doesNotMatch(formula, /__[A-Z_]+__/);
   assert.equal((formula.match(/sha256 /g) ?? []).length, 4);
   writeFileSync(sums, "invalid");
@@ -255,6 +279,6 @@ test("formula generator validates all hashes and both publishing workflows invok
     assert.notEqual(renderIndex, -1);
     assert.ok(checkoutIndex < renderIndex);
     assert.match(text, /render-mcp-formula.mjs/);
-    assert.match(text, /git add .*Formula\/dbx-mcp.rb/);
+    assert.match(text, /git add .*Formula\/dataz-mcp.rb/);
   }
 });

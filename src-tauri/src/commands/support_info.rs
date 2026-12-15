@@ -39,7 +39,7 @@ pub(crate) fn format_support_info_for_clipboard(promoted: Option<&str>) -> Strin
     let operating_system = format_operating_system(&info);
 
     [
-        format!("DBX Version: {}", clipboard_version(&info.app_version, promoted)),
+        format!("dataz Version: {}", clipboard_version(&info.app_version, promoted)),
         "Runtime: Desktop".to_string(),
         format!("Operating System: {}", unknown_if_empty(&operating_system)),
         format!("Architecture: {}", unknown_if_empty(&info.arch)),
@@ -52,8 +52,8 @@ pub(crate) fn format_support_info_for_clipboard(promoted: Option<&str>) -> Strin
 /// bug report still names the build that was actually installed.
 #[cfg(any(target_os = "macos", test))]
 fn clipboard_version(app_version: &str, promoted: Option<&str>) -> String {
-    match dbx_platform::version::promoted_base_version(app_version, promoted) {
-        Some(base) => format!("v{base} ({})", dbx_platform::version::normalize_version(app_version)),
+    match dataz_platform::version::promoted_base_version(app_version, promoted) {
+        Some(base) => format!("v{base} ({})", dataz_platform::version::normalize_version(app_version)),
         None => normalize_app_version(app_version),
     }
 }
@@ -153,7 +153,7 @@ fn platform_product_version() -> Option<String> {
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn command_first_line(command: &str, args: &[&str]) -> Option<String> {
-    let mut process = dbx_core::process::new_std_command(command);
+    let mut process = dataz_core::process::new_std_command(command);
     process.args(args);
     let output = process.output().ok()?;
     if !output.status.success() {
@@ -224,14 +224,14 @@ mod tests {
     fn formats_native_about_support_info_compactly() {
         let text = format_support_info_for_native_about();
         assert!(text.contains("Desktop"));
-        assert!(!text.contains("DBX Version:"));
+        assert!(!text.contains("dataz Version:"));
         assert!(!text.contains('\n'));
     }
 
     #[test]
     fn formats_clipboard_support_info_with_labels() {
         let text = format_support_info_for_clipboard(None);
-        assert!(text.contains("DBX Version:"));
+        assert!(text.contains("dataz Version:"));
         assert!(text.contains("Runtime:"));
         assert!(text.contains("Operating System:"));
         assert!(text.contains("Architecture:"));

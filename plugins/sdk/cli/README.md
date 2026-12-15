@@ -1,31 +1,31 @@
 # dbx-plugin CLI
 
-Creates and packages DBX plugins as frontend-only universal bundles or full-stack projects with Rust or Go sidecars. The CLI also includes a Svelte + Vite workbench starter.
+Creates and packages Dataz plugins as frontend-only universal bundles or full-stack projects with Rust or Go sidecars. The CLI also includes a Svelte + Vite workbench starter.
 
-For the complete [English plugin development guide](https://dbxio.com/en/docs/plugin-development), see the [Chinese quickstart](../../GETTING_STARTED.zh-CN.md) for a step-by-step walkthrough covering installation, templates, local DBX testing, signing, and publishing.
+For the complete [English plugin development guide](https://dbxio.com/en/docs/plugin-development), see the [Chinese quickstart](../../GETTING_STARTED.zh-CN.md) for a step-by-step walkthrough covering installation, templates, local Dataz testing, signing, and publishing.
 
 ```bash
-npm install --global @dbx-app/plugin-cli
+npm install --global @dataz-app/plugin-cli
 
 dbx-plugin create
 cd my-plugin
-dbx-plugin dev --port 5190
+dataz-plugin dev --port 5190
 dbx-plugin package .
 ```
 
 Or run the precompiled CLI without a global installation:
 
 ```bash
-npx @dbx-app/plugin-cli create my-plugin
+npx @dataz-app/plugin-cli create my-plugin
 ```
 
-The npm launcher selects the matching macOS, Linux, or Windows binary and bundles the matching Rust and Go plugin SDK sources. Building the CLI from a DBX checkout is only necessary while developing the CLI itself.
+The npm launcher selects the matching macOS, Linux, or Windows binary and bundles the matching Rust and Go plugin SDK sources. Building the CLI from a Dataz checkout is only necessary while developing the CLI itself.
 
 ## Browser development
 
-`dbx-plugin dev --path /path/to/plugin --port 5190` runs a local browser development host without starting DBX. The npm package includes the prebuilt runtime; only `dev` requires Node.js 22+. Frontend-only plugins need no sidecar; Rust/Go projects are built from `[backend]` configuration. JSONL and framed v1 are supported.
+`dataz-plugin dev --path /path/to/plugin --port 5190` runs a local browser development host without starting Dataz. The npm package includes the prebuilt runtime; only `dev` requires Node.js 22+. Frontend-only plugins need no sidecar; Rust/Go projects are built from `[backend]` configuration. JSONL and framed v1 are supported.
 
-Optional `[dev]` `ui_build` and `ui_watch` argument arrays configure UI builds. Without them, existing UI assets are loaded and watched. The command does not install project dependencies. Development data, including plaintext credentials, defaults to `.dbx-dev/`; use `--data-dir` to override it. See [runtime documentation](../dev-host/README.md) for supported APIs, source builds and limitations.
+Optional `[dev]` `ui_build` and `ui_watch` argument arrays configure UI builds. Without them, existing UI assets are loaded and watched. The command does not install project dependencies. Development data, including plaintext credentials, defaults to `.dataz-dev/`; use `--data-dir` to override it. See [runtime documentation](../dev-host/README.md) for supported APIs, source builds and limitations.
 
 ## Project templates
 
@@ -46,7 +46,7 @@ dbx-plugin create my-plugin \
   --id com.example.my-plugin \
   --name "My Plugin" \
   --publisher example \
-  --description "My DBX plugin." \
+  --description "My Dataz plugin." \
   --version 0.1.0 \
   --yes
 ```
@@ -70,14 +70,14 @@ Rust and Go templates add a `backend/` directory containing the native sidecar p
 
 `dbx-plugin package` reads `dbx-plugin.toml`, verifies that its optional backend matches `manifest.json`, stages only declared files, and reuses `dbx-plugin-packager` to generate:
 
-- `<id>-<version>-<target>.dbxp`
+- `<id>-<version>-<target>.datazp`
 - `<id>-<version>-<target>.artifact.json`
 
 Frontend-only projects default to target `universal`. Native projects must be built on the matching target platform. Temporary stage and backend build directories are removed after both successful and failed package attempts.
 
-Artifact metadata always includes target, URL, SHA-256, and size. The generated Release workflow publishes these files as unsigned review candidates. After approval, DBX Store signs official candidates and emits final metadata containing `signingKeyId`.
+Artifact metadata always includes target, URL, SHA-256, and size. The generated Release workflow publishes these files as unsigned review candidates. After approval, Dataz Store signs official candidates and emits final metadata containing `signingKeyId`.
 
-Use `--sdk-root /path/to/dbx` only with Rust or Go templates while developing unpublished SDK changes from a DBX checkout. Normal npm installations use the SDK sources bundled with `@dbx-app/plugin-cli`. Generated release workflows pin the precompiled CLI version so local and CI packaging use the same SDK contract.
+Use `--sdk-root /path/to/dbx` only with Rust or Go templates while developing unpublished SDK changes from a Dataz checkout. Normal npm installations use the SDK sources bundled with `@dbx-app/plugin-cli`. Generated release workflows pin the precompiled CLI version so local and CI packaging use the same SDK contract.
 
 Generated workflows pin the reusable workflow to the same `plugin-cli-v<version>` tag as the CLI. Go projects skip Rust setup, Rust projects skip Go setup, and frontend-only projects skip both. Source-built CLIs still install Rust even when the plugin does not need it.
 
@@ -87,7 +87,7 @@ Existing plugins pinned to an older workflow tag do not inherit these changes. U
 
 ## Signing
 
-Official plugin authors do not create or manage signing keys. They publish unsigned candidates; DBX Store signs approved packages with the official repository key.
+Official plugin authors do not create or manage signing keys. They publish unsigned candidates; Dataz Store signs approved packages with the official repository key.
 
 `keygen` is an advanced tool for private or custom repository operators. Packaging and signing are intentionally separate:
 
@@ -97,7 +97,7 @@ source .dbx-repository-signing-key.env
 dbx-plugin package .
 cargo run --release \
   --manifest-path /path/to/dbx/plugins/sdk/packager/Cargo.toml \
-  -- sign dist/plugin.unsigned.dbxp dist/plugin.dbxp \
+  -- sign dist/plugin.unsigned.datazp dist/plugin.datazp \
   --key-id "$DBX_PLUGIN_SIGNING_KEY_ID" \
   --artifact-metadata dist/plugin.artifact.json \
   --target universal
@@ -111,4 +111,4 @@ The command prints the public key and key ID for configuring a custom repository
 
 Colors are enabled automatically for interactive terminals. Set `NO_COLOR=1` or `CLICOLOR=0` for plain text; set `CLICOLOR_FORCE=1` to preserve colors when piping output. `NO_COLOR` always takes precedence.
 
-Run `dbx-plugin --help`, `dbx-plugin create --help`, or `dbx-plugin package --help` for the complete command reference.
+Run `dataz-plugin --help`, `dbx-plugin create --help`, or `dbx-plugin package --help` for the complete command reference.

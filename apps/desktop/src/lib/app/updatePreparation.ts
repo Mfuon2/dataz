@@ -184,7 +184,7 @@ export async function setupUpdatePreparation(participant: UpdatePreparationParti
           if (payload.error) {
             // The blocking dialog is usually not in this window, so say so once
             // instead of leaving the user staring at a window with nothing open.
-            const hint = message("preparationOtherWindowHint", " (the dialog is in another DBX window)");
+            const hint = message("preparationOtherWindowHint", " (the dialog is in another Dataz window)");
             reject(new UpdatePreparationError(`${payload.error}${hint}`, payload.code ?? "not_ready"));
             return;
           }

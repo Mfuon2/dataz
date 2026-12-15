@@ -36,8 +36,8 @@ packages/**/*.test.ts linguist-vendored
 # eol conversion on checkout: docs_export_bundle_is_current hashes these two
 # files' raw bytes, and an autocrlf checkout would otherwise change those
 # bytes and fail the guard for a contributor who touched neither file.
-crates/dbx-core/assets/docs-export.js -text -diff linguist-generated
-crates/dbx-core/assets/docs-export.css -text -diff linguist-generated
+crates/dataz-core/assets/docs-export.js -text -diff linguist-generated
+crates/dataz-core/assets/docs-export.css -text -diff linguist-generated
 
 # The pnpm launcher fixtures are captured from real installations and baked into
 # the Rust unit tests with include_str!, so the bytes those tests hand to the shim
@@ -46,4 +46,8 @@ crates/dbx-core/assets/docs-export.css -text -diff linguist-generated
 src-tauri/tests/fixtures/** text eol=lf
 
 # Preserve the upstream SQL attachment bytes used by the live MySQL regression.
-crates/dbx-core/tests/fixtures/qrtz.sql -text
+crates/dataz-core/tests/fixtures/qrtz.sql -text
+
+# The desktop MCP installer checks the published script bytes against its embedded copy.
+docs/public/install-mcp.sh text eol=lf
+docs/public/install-mcp.ps1 text eol=lf

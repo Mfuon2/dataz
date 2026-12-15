@@ -238,7 +238,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -252,7 +252,7 @@ watch(
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 16px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 
 .btn-close {
@@ -317,7 +317,7 @@ watch(
 
 .message-row {
   padding: 10px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background-secondary);
 }
@@ -343,7 +343,7 @@ watch(
 }
 
 .type-badge {
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   background: var(--color-background);
   color: var(--color-text);
 }
@@ -395,7 +395,7 @@ watch(
 
 .message-headers > span {
   padding: 2px 6px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 12px;
   color: var(--color-text-secondary);
@@ -409,7 +409,7 @@ watch(
   gap: 6px;
   width: 100%;
   padding: 4px 6px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 12px;
   color: var(--color-text-secondary);
@@ -429,7 +429,7 @@ watch(
 
 .key-chip {
   padding: 1px 6px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   font-size: 11px;
@@ -453,7 +453,7 @@ watch(
 
 .btn-secondary {
   padding: 7px 16px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   color: var(--color-text);

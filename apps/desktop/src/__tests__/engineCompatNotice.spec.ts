@@ -68,7 +68,7 @@ describe("engine compatibility notice", () => {
   });
 
   it("names the thing to upgrade in the degraded banner", () => {
-    // "建议升级后使用" was ambiguous: upgrade DBX, macOS, or Safari?
+    // "建议升级后使用" was ambiguous: upgrade Dataz, macOS, or Safari?
     expect(script).not.toContain("建议升级后使用");
     // Every language block declares `listSeparator`, so its count is the number
     // of shipped copies; each banner key must carry exactly one per language.

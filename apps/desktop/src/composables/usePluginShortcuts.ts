@@ -27,7 +27,7 @@ export function usePluginShortcuts() {
       if (current === sequence) registry.value = createFrontendPluginRegistry(plugins, locale.value);
     } catch (error) {
       if (current === sequence) registry.value = createFrontendPluginRegistry([]);
-      console.warn("[DBX][plugin:shortcuts]", error);
+      console.warn("[Dataz][plugin:shortcuts]", error);
     }
   }
   function hasSelectedPanel(entry: PluginShortcutEntry): boolean {

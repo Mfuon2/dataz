@@ -9,7 +9,7 @@ const INSTALL_DIRECTORY_MINIMUM_AGE: Duration = Duration::from_secs(60 * 60);
 
 fn is_replacement_temp_file(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    name.strip_prefix("dbx-mcp.exe")
+    name.strip_prefix("dataz-mcp.exe")
         .and_then(|suffix| suffix.strip_prefix('~').or_else(|| suffix.strip_prefix('.')))
         .and_then(|suffix| suffix.strip_prefix("rf"))
         .and_then(|suffix| suffix.strip_suffix(".tmp"))
@@ -129,26 +129,26 @@ mod tests {
     #[test]
     fn recognizes_only_mcp_replacement_temp_names() {
         for name in [
-            "dbx-mcp.exe~RF8c73e4f.TMP",
+            "dataz-mcp.exe~RF8c73e4f.TMP",
             "DBX-MCP.EXE~rfAb123.tmp",
-            "dbx-mcp.exe~RF1.TMP",
-            "dbx-mcp.exe.RF1A2B3C4D.TMP",
+            "dataz-mcp.exe~RF1.TMP",
+            "dataz-mcp.exe.RF1A2B3C4D.TMP",
             "DBX-MCP.EXE.rfabc.tmp",
         ] {
             assert!(is_replacement_temp_file(name), "{name}");
         }
         for name in [
-            "dbx-mcp.exe",
+            "dataz-mcp.exe",
             ".dbx-mcp-version",
-            "dbx-mcp.exe~RF.TMP",
-            "dbx-mcp.exe~RFxyz.TMP",
-            "dbx-mcp.exe~RF123.TMP.bak",
-            "dbx-mcp.exe~RF123.TMP\n",
+            "dataz-mcp.exe~RF.TMP",
+            "dataz-mcp.exe~RFxyz.TMP",
+            "dataz-mcp.exe~RF123.TMP.bak",
+            "dataz-mcp.exe~RF123.TMP\n",
             "other.exe~RF123.TMP",
-            "dbx-mcp.exe.tmp",
-            "dbx-mcp.exe.RF.TMP",
-            "dbx-mcp.exe.RFxyz.TMP",
-            "dbx-mcp.exe.1234.TMP",
+            "dataz-mcp.exe.tmp",
+            "dataz-mcp.exe.RF.TMP",
+            "dataz-mcp.exe.RFxyz.TMP",
+            "dataz-mcp.exe.1234.TMP",
         ] {
             assert!(!is_replacement_temp_file(name), "{name}");
         }
@@ -176,12 +176,12 @@ mod tests {
     #[test]
     fn removes_only_matching_files_without_recursing() {
         let directory = TestDirectory::new();
-        let stale = ["dbx-mcp.exe~RF8c73e4f.TMP", "DBX-MCP.EXE~rfABC123.tmp"];
-        let preserved = ["dbx-mcp.exe", ".dbx-mcp-version", "other.tmp", "dbx-mcp.exe~RFxyz.TMP"];
+        let stale = ["dataz-mcp.exe~RF8c73e4f.TMP", "DBX-MCP.EXE~rfABC123.tmp"];
+        let preserved = ["dataz-mcp.exe", ".dbx-mcp-version", "other.tmp", "dataz-mcp.exe~RFxyz.TMP"];
         for name in stale.iter().chain(preserved.iter()) {
             fs::write(directory.0.join(name), b"original contents").unwrap();
         }
-        let nested = directory.0.join("dbx-mcp.exe~RF123.TMP");
+        let nested = directory.0.join("dataz-mcp.exe~RF123.TMP");
         fs::create_dir(&nested).unwrap();
         fs::write(nested.join(stale[0]), b"nested contents").unwrap();
 
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn removes_read_only_leftovers() {
         let directory = TestDirectory::new();
-        let readonly_path = directory.0.join("dbx-mcp.exe~RF8c73e4f.TMP");
+        let readonly_path = directory.0.join("dataz-mcp.exe~RF8c73e4f.TMP");
         fs::write(&readonly_path, b"readonly leftover").unwrap();
         let mut permissions = fs::metadata(&readonly_path).unwrap().permissions();
         permissions.set_readonly(true);
@@ -225,9 +225,9 @@ mod tests {
 
         let directory = TestDirectory::new();
         let target = TestDirectory::new();
-        let target_file = target.0.join("dbx-mcp.exe~RF123.TMP");
+        let target_file = target.0.join("dataz-mcp.exe~RF123.TMP");
         fs::write(&target_file, b"keep").unwrap();
-        let file_link = directory.0.join("dbx-mcp.exe~RFabc.TMP");
+        let file_link = directory.0.join("dataz-mcp.exe~RFabc.TMP");
         symlink(&target_file, &file_link).unwrap();
         let dir_link = directory.0.join("linked-bin");
         symlink(&target.0, &dir_link).unwrap();
@@ -247,10 +247,10 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
 
         let directory = TestDirectory::new();
-        let locked_path = directory.0.join("dbx-mcp.exe~RF123.TMP");
+        let locked_path = directory.0.join("dataz-mcp.exe~RF123.TMP");
         fs::write(&locked_path, b"locked").unwrap();
         let locked = fs::OpenOptions::new().read(true).share_mode(0).open(&locked_path).unwrap();
-        let unlocked_path = directory.0.join("dbx-mcp.exe~RF456.TMP");
+        let unlocked_path = directory.0.join("dataz-mcp.exe~RF456.TMP");
         fs::write(&unlocked_path, b"unlocked").unwrap();
 
         assert_eq!(cleanup_directory(&directory.0).unwrap(), 1);

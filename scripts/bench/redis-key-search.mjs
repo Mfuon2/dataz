@@ -87,7 +87,7 @@ Options:
   --json                                    Print JSON only
 
 Before running this benchmark, start DBX Web separately, for example:
-  DBX_DATA_DIR=/tmp/dbx-bench DBX_PORT=4224 DBX_DISABLE_PASSWORD=1 cargo run -p dbx-web
+  DATAZ_DATA_DIR=/tmp/dbx-bench DATAZ_PORT=4224 DATAZ_DISABLE_PASSWORD=1 cargo run -p dataz-web
 `);
 }
 

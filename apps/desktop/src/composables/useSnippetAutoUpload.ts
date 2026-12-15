@@ -50,7 +50,7 @@ export function useSnippetAutoUpload() {
         const remoteContentHash = snippetId ? readSnippetRemoteContentHash(config.provider, config.instanceUrl, snippetId) : undefined;
         if (!snippetId || !remoteContentHash) {
           stopAutoUpload(config.provider, config.instanceUrl, config.intervalMinutes);
-          appendDebugLog("error", "[DBX][snippet:auto-upload:paused]", "A manual upload or download is required before automatic uploads can start.");
+          appendDebugLog("error", "[Dataz][snippet:auto-upload:paused]", "A manual upload or download is required before automatic uploads can start.");
           return;
         }
 
@@ -58,19 +58,19 @@ export function useSnippetAutoUpload() {
         const [tokenStatus, passphraseStatus] = await Promise.all([snippetTokenStatus(account), snippetPassphraseStatus(account)]);
         if (!tokenStatus.hasSavedToken || !passphraseStatus.hasSavedPassphrase) {
           stopAutoUpload(config.provider, config.instanceUrl, config.intervalMinutes);
-          appendDebugLog("error", "[DBX][snippet:auto-upload:paused]", "A saved snippet token and encryption password are required for automatic uploads.");
+          appendDebugLog("error", "[Dataz][snippet:auto-upload:paused]", "A saved snippet token and encryption password are required for automatic uploads.");
           return;
         }
 
         const summary = await snippetSyncUpload(account, settingsStore.editorSettings, undefined, false, undefined, readSnippetAutoUploadSelection(config.provider, config.instanceUrl), remoteContentHash, true);
         if (!summary.remoteContentHash) {
           stopAutoUpload(config.provider, config.instanceUrl, config.intervalMinutes);
-          appendDebugLog("error", "[DBX][snippet:auto-upload:paused]", "The provider did not return a remote content hash.");
+          appendDebugLog("error", "[Dataz][snippet:auto-upload:paused]", "The provider did not return a remote content hash.");
           return;
         }
         writeSnippetRemoteContentHash(config.provider, config.instanceUrl, summary.snippetId, summary.remoteContentHash);
         if (!summary.unchanged) writeSnippetLastSuccessfulUpload(config.provider, config.instanceUrl, summary.snippetId);
-        appendDebugLog("info", "[DBX][snippet:auto-upload:success]", {
+        appendDebugLog("info", "[Dataz][snippet:auto-upload:success]", {
           provider: config.provider,
           snippetId: summary.snippetId,
           bytes: summary.bytes,
@@ -89,7 +89,7 @@ export function useSnippetAutoUpload() {
       if (message.includes("legacy unencrypted") || message.includes("failed with HTTP 404") || message.includes("Snippet does not contain")) {
         stopAutoUpload(config.provider, config.instanceUrl, config.intervalMinutes);
       }
-      appendDebugLog("error", "[DBX][snippet:auto-upload:error]", { provider: config.provider, message });
+      appendDebugLog("error", "[Dataz][snippet:auto-upload:error]", { provider: config.provider, message });
     } finally {
       uploading = false;
     }

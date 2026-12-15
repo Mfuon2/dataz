@@ -78,7 +78,7 @@ vi.mock("@/components/objects/CustomTypeInfoPanel.vue", () => ({ default: { rend
 
 const connection = {
   id: "oscar-browser",
-  name: "神通 OSCAR",
+  name: "OSCAR",
   db_type: "oscar",
   database: "osrdb",
   username: "SYSDBA",

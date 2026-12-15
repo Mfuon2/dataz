@@ -1,6 +1,6 @@
-# 公开演示栈：dbx-web（DBX_DEMO_MODE）+ 三台仅供演示的数据库。
+# 公开演示栈：dataz-web（DBX_DEMO_MODE）+ 三台仅供演示的数据库。
 # 整个网络标记 internal: true —— 容器间互通、对外只暴露 4224 端口，
-# dbx-web 自身无法主动出网（插件 URL 安装 / 探测外网端点在网络层就被挡掉）。
+# dataz-web 自身无法主动出网（插件 URL 安装 / 探测外网端点在网络层就被挡掉）。
 services:
   dbx-demo:
     build: .
@@ -9,8 +9,8 @@ services:
       - "4224:4224"
     environment:
       DBX_DEMO_MODE: "1"
-      DBX_DISABLE_PASSWORD: "1"
-      DBX_MAX_UPLOAD_MB: "16"
+      DATAZ_DISABLE_PASSWORD: "1"
+      DATAZ_MAX_UPLOAD_MB: "16"
     volumes:
       - dbx-demo-data:/app/data
     depends_on:

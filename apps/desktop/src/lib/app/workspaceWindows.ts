@@ -59,7 +59,7 @@ export async function restoreWorkspaceWindows(): Promise<void> {
     url.hash = "";
     const child = new WebviewWindow(snapshot.windowLabel, {
       url: url.toString(),
-      title: "DBX",
+      title: "dataz",
       width: snapshot.size?.width ?? 1200,
       height: snapshot.size?.height ?? 800,
       minWidth: 760,

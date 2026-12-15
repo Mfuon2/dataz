@@ -19,14 +19,14 @@ a real user's profile to reproduce this scenario.
    no records or key were changed. Reopen it; reset must be disabled until the
    acknowledgement is checked. Double clicking must submit only once.
 5. Confirm reset. Verify a separate `dbx-credential-reset-*` directory contains
-   a readable, integrity-checked pre-reset `dbx.db` and `reset.json`. The old
+   a readable, integrity-checked pre-reset `dataz.db` and `reset.json`. The old
    encrypted records must still exist in that backup. The active database must
    retain connections, groups, history, SQL and `secret-store-v1=succeeded`.
 6. Enter DBX, save replacement credentials, quit, restart and read them back.
    Verify the new key exists in Windows Credential Manager. Migration backup
    cleanup must not remove the credential-reset backup.
 7. Repeat with a denied credential-store access, an incorrect existing key, a
-   corrupt key and explicit `DBX_SECRET_KEY` / `DBX_SECRET_KEY_FILE` overrides.
+   corrupt key and explicit `DATAZ_SECRET_KEY` / `DATAZ_SECRET_KEY_FILE` overrides.
    None may offer or accept reset. Missing key in a portable desktop profile
    should provision its managed key file, without changing the global key.
 8. Fault checks: deny backup-directory creation; deny credential-store writes;

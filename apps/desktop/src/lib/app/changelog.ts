@@ -75,17 +75,17 @@ export function changelogLangFromLocale(locale: string): ChangelogLang {
   return locale === "zh-CN" || locale === "zh-TW" ? "cn" : "en";
 }
 
-export function changelogWebsiteUrl(lang: ChangelogLang): string {
-  return `https://dbxio.com/${lang}/changelog`;
+export function changelogWebsiteUrl(): string {
+  return "https://github.com/Mfuon2/dataz/releases";
 }
 
 export function changelogReleaseUrl(tag: string): string {
-  return `https://github.com/t8y2/dbx/releases/tag/${encodeURIComponent(tag)}`;
+  return `https://github.com/Mfuon2/dataz/releases/tag/${encodeURIComponent(tag)}`;
 }
 
 /**
  * Tag to show in version lists. A beta promoted to stable is not renamed —
- * the release keeps its beta tag while its name already reads `DBX vX.Y.Z` —
+ * the release keeps its beta tag while its name already reads `Dataz vX.Y.Z` —
  * so a stable user would read a beta identifier for what is actually the
  * stable release (#14739). Genuine beta releases never reach the index
  * (the sync only keeps non-prerelease releases), so a `-beta.` tag here is

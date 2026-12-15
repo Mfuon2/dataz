@@ -124,7 +124,7 @@ class DamengAgentMetadataTest {
         Assertions.assertEquals(List.of("DBX_TEST", "SYSDBA"), schemas);
         Assertions.assertEquals(List.of("CONNECTION_SMOKE"), tables.stream().map(TableInfo::getName).toList());
         Assertions.assertTrue(metadataCalls.contains("getSchemas"), metadataCalls.toString());
-        Assertions.assertTrue(metadataCalls.contains("getTables:DBX\\_TEST"), metadataCalls.toString());
+        Assertions.assertTrue(metadataCalls.contains("getTables:Dataz\\_TEST"), metadataCalls.toString());
     }
 
     @Test

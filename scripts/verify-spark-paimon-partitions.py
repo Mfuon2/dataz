@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Spark/Paimon smoke test using production Rust save plans.
 
-cargo run -p dbx-sql-data --example spark_partition_smoke > /tmp/plans.json
+cargo run -p dataz-sql-data --example spark_partition_smoke > /tmp/plans.json
 spark-submit --jars /path/to/paimon-spark-3.5_2.12-2.1.0.jar \
   scripts/verify-spark-paimon-partitions.py /tmp/plans.json
 

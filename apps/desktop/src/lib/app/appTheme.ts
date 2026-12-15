@@ -178,6 +178,7 @@ export const APP_THEME_PALETTES: AppThemePaletteOption[] = [
 export const APP_THEME_PALETTE_CLASS_NAMES = APP_THEME_PALETTES.map((palette) => palette.className).filter((className): className is string => Boolean(className));
 
 export function normalizeAppThemeMode(value: string | null): AppThemeMode {
+  if (value === null) return "system";
   if (value === "soft-light") return "light";
   if (value === "soft-dark") return "dark";
   if (value === "soft-system") return "system";
@@ -186,6 +187,7 @@ export function normalizeAppThemeMode(value: string | null): AppThemeMode {
 }
 
 export function normalizeAppThemePalette(value: string | null): AppThemePalette {
+  if (value === null) return "xcode";
   if (
     value === "mist" ||
     value === "graphite" ||
@@ -260,6 +262,7 @@ export function customUiAppearance(colors: AppCustomUiColors): AppThemeAppearanc
 }
 
 export function normalizeAppCornerStyle(value: string | null): AppCornerStyle {
+  if (value === null) return "small";
   if (value === "none" || value === "small") return value;
   return "large";
 }

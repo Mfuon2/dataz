@@ -34,7 +34,7 @@ use crate::windows_appcompat_state::{self, LayerRegistry, LayerValue};
 const LAYERS_KEY: &str = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
 /// Separate DBX-owned key records the exact values created by the recovery
 /// chain. Never enumerate the shared Layers key to decide what to remove.
-const OWNED_LAYERS_KEY: &str = r"Software\com.dbx.app\StartupCompat\OwnedWebView2Layers";
+const OWNED_LAYERS_KEY: &str = r"Software\com.dataz.app\StartupCompat\OwnedWebView2Layers";
 /// "Windows 8" mode token; `~` marks the data as a compatibility-layer token list.
 const WIN8_LAYER_DATA: &str = "~ WIN8RTM";
 /// `KEY_QUERY_VALUE` keeps `RegCreateKeyExW` working on an already existing key;
@@ -373,7 +373,7 @@ fn read_registry_value(key: HKEY, name: &str) -> Result<Option<LayerValue>, u32>
     Ok(Some(LayerValue { value_type, data }))
 }
 
-/// Enumerate the separate DBX ownership key, never the user's shared Layers.
+/// Enumerate the separate Dataz ownership key, never the user's shared Layers.
 fn owned_registry_values(key: HKEY) -> Result<Vec<(String, LayerValue)>, u32> {
     let mut values = Vec::new();
     let mut index = 0u32;

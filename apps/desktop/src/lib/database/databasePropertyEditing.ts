@@ -63,7 +63,7 @@ export const DATABASE_PROPERTY_EDITING_MATRIX = {
   exasol: { deferred: "schema properties need product-specific handling" },
   opengauss: { database: ["databaseComment"], schema: ["schemaComment"] },
   "oceanbase-oracle": { deferred: "Oracle-mode schemas are users; use a dedicated user workflow" },
-  questdb: { deferred: "single database model in DBX" },
+  questdb: { deferred: "single database model in Dataz" },
   gbase: { deferred: "schema properties need product-specific handling" },
   gbase8s: { deferred: "schema properties need product-specific handling" },
   gbase8c: { deferred: "database and schema comment editing not verified for first pass" },

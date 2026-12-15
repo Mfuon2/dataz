@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("bookmarks after closing a SQL document", () => {
-  it.each(["", "-- inserted outside DBX\n"])("preserves full-document anchors through a truncated workspace restart and reopen (%j)", async (prefix) => {
+  it.each(["", "-- inserted outside Dataz\n"])("preserves full-document anchors through a truncated workspace restart and reopen (%j)", async (prefix) => {
     const store = await restart();
     const api = await import("@/lib/backend/api");
     const { MAX_PERSISTED_TAB_SQL_CHARS } = await import("@/lib/app/openTabsPersistence");

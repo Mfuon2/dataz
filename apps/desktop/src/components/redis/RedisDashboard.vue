@@ -335,7 +335,7 @@ onMounted(async () => {
   try {
     await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
   } catch (e) {
-    console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+    console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
   }
   await fetchClusterNodes();
   await fetchInfo();

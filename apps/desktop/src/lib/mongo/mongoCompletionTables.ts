@@ -804,7 +804,7 @@ export const BULK_WRITE_OPERATION_FIELDS: Record<string, MongoOperatorSpec[]> = 
 /**
  * Option keys accepted by a collection method's trailing options argument.
  *
- * Only methods whose options DBX actually applies appear here, and only with the keys they
+ * Only methods whose options Dataz actually applies appear here, and only with the keys they
  * accept: several of these are deserialized with `deny_unknown_fields`, so suggesting a key the
  * driver does not know would produce a completion that fails at Run. Methods with no options
  * support (`find`, `insertOne`, `deleteOne`, `countDocuments`, …) are absent by design.

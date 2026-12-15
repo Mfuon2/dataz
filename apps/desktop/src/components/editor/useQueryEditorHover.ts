@@ -100,7 +100,7 @@ export function useQueryEditorHover(options: QueryEditorHoverOptions) {
         semanticModel = getEditorSemanticModel(sql, pos, currentView.state);
       } catch (error) {
         semanticModel = null;
-        console.warn(`[DBX] Failed to build semantic model for hover tooltip:`, error);
+        console.warn(`[Dataz] Failed to build semantic model for hover tooltip:`, error);
       }
     }
     const semanticTarget = semanticModel ? resolveSqlSemanticNavigationTarget(semanticModel, parts) : null;
@@ -254,7 +254,7 @@ export function useQueryEditorHover(options: QueryEditorHoverOptions) {
           }
         } catch (error) {
           if (separateIndexes) metadataLoadFailed = true;
-          console.warn(`[DBX] Failed to load table DDL for ${hoverDatabase}.${hoverSchema}.${table.name}:`, error);
+          console.warn(`[Dataz] Failed to load table DDL for ${hoverDatabase}.${hoverSchema}.${table.name}:`, error);
         }
 
         // Fallback path: rebuild the DDL from cached table metadata when the
@@ -271,14 +271,14 @@ export function useQueryEditorHover(options: QueryEditorHoverOptions) {
             fullIndexes = indexesResult.value;
           } catch (error) {
             metadataLoadFailed = true;
-            console.warn(`[DBX] Failed to load table metadata for ${hoverDatabase}.${hoverSchema}.${table.name}:`, error);
+            console.warn(`[Dataz] Failed to load table metadata for ${hoverDatabase}.${hoverSchema}.${table.name}:`, error);
           }
           if (!metadataLoadFailed) {
             try {
               const commentResult = await loadObjectMetadataFacet(objectMetadataRequest, "comment", () => api.getTableComment(props.connectionId!, hoverDatabase, hoverSchema, table.name, hoverScope.catalog));
               tableComment = commentResult.value?.trim() || tableComment;
             } catch (error) {
-              console.warn(`[DBX] Failed to load table comment for ${hoverDatabase}.${hoverSchema}.${table.name}:`, error);
+              console.warn(`[Dataz] Failed to load table comment for ${hoverDatabase}.${hoverSchema}.${table.name}:`, error);
             }
           }
           if (fullColumns.length > 0) {
@@ -307,7 +307,7 @@ export function useQueryEditorHover(options: QueryEditorHoverOptions) {
           end: range.to,
           create: () => {
             const detail = [sqlObjectHoverDetail(table), tableComment].filter(Boolean).join("\n");
-            const rows = metadataLoadFailed ? ["[DBX] Failed to load table structure — check connection"] : undefined;
+            const rows = metadataLoadFailed ? ["[Dataz] Failed to load table structure — check connection"] : undefined;
             const ddl = sqlContent;
             const pin = options.pinTablePreview;
             if (!pin || !ddl) return createHoverDom(table.name, detail, ddl, rows);

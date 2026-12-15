@@ -26,7 +26,7 @@ import {
 export type { SqlLayoutContext, SqlLayoutOptions } from "./primitives";
 
 /**
- * SQL layout — DBX's default formatting style.
+ * SQL layout — Dataz's default formatting style.
  *
  * The rules:
  *
@@ -64,13 +64,13 @@ function printClause(writer: Writer, clause: ClauseNode, baseColumn: number, ctx
   const items = splitByComma(clause.children);
   const itemColumn = baseColumn + keyword.length + 1;
   const projection = isProjectionClauseName(clause.nameKw.text);
-  // `FROM` is the one clause DBX lets users push its first source off of, so it
+  // `FROM` is the one clause Dataz lets users push its first source off of, so it
   // skips both the collapse and the "element on the keyword's line" rule.
   const sourceOnOwnLine = clause.nameKw.text.toUpperCase() === "FROM" && !ctx.options.fromClauseSourceOnSameLine;
   const childCtx = clauseChildContext(ctx, clause);
 
   // Align explicit SELECT aliases to the same column, matching the tabular
-  // layout used by DBX for CREATE TABLE definitions. Only use this path when
+  // layout used by Dataz for CREATE TABLE definitions. Only use this path when
   // every aliased item can be rendered as a single line; otherwise the normal
   // element printer preserves the formatter's existing wrapping behavior.
   const alignedAliases = projection && items.length > 1 ? alignedProjectionItems(items, childCtx, ctx.options.lineWidth - itemColumn) : null;

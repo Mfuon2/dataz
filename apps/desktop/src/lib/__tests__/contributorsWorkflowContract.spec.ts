@@ -43,7 +43,7 @@ describe("contributors workflow contract", () => {
   it("verifies the push token before checkout", () => {
     const block = updateJobLines(workflow);
     const verifyIndex = stepIndex(block, "Verify push token");
-    const checkoutIndex = stepIndex(block, "actions/checkout@v7");
+    const checkoutIndex = block.findIndex((line) => /^\s*- uses: actions\/checkout@[a-f0-9]{40}\b/.test(line));
     expect(verifyIndex, "the push token check is a step").toBeGreaterThanOrEqual(0);
     expect(checkoutIndex, "the checkout step is a step").toBeGreaterThanOrEqual(0);
     // Checkout consumes the same token, so a missing token must be reported by

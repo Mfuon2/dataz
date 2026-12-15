@@ -1072,7 +1072,7 @@ function blurValueRule(id: string) {
   padding: 0 1px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
+  border: var(--hairline, 1px) solid var(--border);
   border-radius: 2px;
   background: var(--background);
   color: var(--muted-foreground);

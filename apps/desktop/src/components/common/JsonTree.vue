@@ -343,7 +343,7 @@ defineExpose({ expandAll, collapseAll, resetExpansion, refresh, revealSearchMatc
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
+  border-radius: var(--dbx-radius-sm);
   color: var(--muted-foreground);
 }
 

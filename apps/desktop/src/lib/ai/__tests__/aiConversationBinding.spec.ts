@@ -223,7 +223,7 @@ describe("aiTargetFromTab", () => {
   });
 
   it("refuses a tab whose connection is gone instead of half-binding it", () => {
-    // DBX keeps the SQL tab open after its connection is deleted; sending the
+    // Dataz keeps the SQL tab open after its connection is deleted; sending the
     // request anyway would answer from whatever the chat was previously bound to.
     expect(aiTargetFromTab({ connectionId: "conn-deleted", database: "db_a" }, hasConnection)).toBeNull();
     expect(aiTargetFromTab({ connectionId: "", database: "db_a" }, hasConnection)).toBeNull();

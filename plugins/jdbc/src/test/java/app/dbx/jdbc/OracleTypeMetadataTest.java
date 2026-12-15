@@ -200,7 +200,7 @@ final class OracleTypeMetadataTest {
             url = switch (dialect) {
                 case "oceanbase-oracle" -> "jdbc:oceanbase:oracle://localhost/dbx-types-" + id;
                 case "oceanbase" -> "jdbc:oceanbase://localhost/dbx-types-" + id;
-                default -> "jdbc:" + dialect + ":dbx-types:" + id;
+                default -> "jdbc:" + dialect + ":dataz-types:" + id;
             };
             h2Url = "jdbc:h2:mem:dbx_types_" + id;
             catalog = DriverManager.getConnection(h2Url, "sa", "");

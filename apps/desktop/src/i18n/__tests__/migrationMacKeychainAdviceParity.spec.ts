@@ -39,8 +39,8 @@ describe("migration macOS Keychain advice locale parity", () => {
   it.each(locales)("%s keeps the recovery command and key path", (name, locale) => {
     const advice = (locale as { migration: { errors: Record<string, string> } }).migration.errors.macKeychainAdvice;
     expect(advice, `${name}: migration.errors.macKeychainAdvice`).toBeTypeOf("string");
-    expect(advice).toContain("security find-generic-password -s com.dbx.app.secret-store.v1 -a local-data-encryption-key -w");
-    expect(advice).toContain("~/Library/Application Support/dbx/secret.key");
+    expect(advice).toContain("security find-generic-password -s com.dataz.app.secret-store.v1 -a local-data-encryption-key -w");
+    expect(advice).toContain("~/Library/Application Support/com.dataz.app/secret.key");
   });
 
   it.each(locales)("%s labels the agent prompt button", (name, locale) => {

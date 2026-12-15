@@ -28,14 +28,14 @@ import {
 } from "@/lib/mcp/mcpConfigTemplates";
 
 describe("MCP config templates", () => {
-  it.each(["/Users/DBX User/.dbx/bin/dbx-mcp", "/home/dbx/.dbx/bin/dbx-mcp", "C:\\Users\\DBX User\\.dbx\\bin\\dbx-mcp.exe"])("prefers native launch for every client: %s", (binary) => {
-    const shim = { command: "node", args: ["/old/shim.js"], env: { DBX_DATA_DIR: "/custom/data" } };
+  it.each(["/Users/Dataz User/.dataz/bin/dataz-mcp", "/home/dbx/.dataz/bin/dataz-mcp", "C:\\Users\\Dataz User\\.dataz\\bin\\dataz-mcp.exe"])("prefers native launch for every client: %s", (binary) => {
+    const shim = { command: "node", args: ["/old/shim.js"], env: { DATAZ_DATA_DIR: "/custom/data" } };
     const native = preferMcpNativeLaunch(shim, binary);
     expect(native).toEqual({ command: binary, env: shim.env });
     for (const builder of [buildMcpJsonConfig, buildMcpTraeConfig, buildMcpQoderConfig, buildMcpVsCodeConfig, buildMcpCherryStudioConfig, buildMcpCodexConfig, buildMcpDeepSeekHarnessConfig, buildMcpOpenCodeConfig, buildMcpPiConfig, buildMcpWorkBuddyConfig, buildMcpAntigravityConfig]) {
       const result = builder(native);
       expect(result).toContain(JSON.stringify(binary));
-      expect(result).toContain("DBX_DATA_DIR");
+      expect(result).toContain("DATAZ_DATA_DIR");
       expect(result).not.toContain("shim.js");
     }
     expect(preferMcpNativeLaunch(shim)).toBe(shim);
@@ -48,8 +48,8 @@ describe("MCP config templates", () => {
 
     expect(config).toEqual({
       mcpServers: {
-        dbx: {
-          command: "dbx-mcp-server",
+        dataz: {
+          command: "dataz-mcp-server",
         },
       },
     });
@@ -59,53 +59,53 @@ describe("MCP config templates", () => {
     const launch = {
       command: "node",
       args: ["C:\\dbx\\mcp\\dist\\index.js"],
-      env: { DBX_DATA_DIR: "D:\\DBX Data" },
+      env: { DATAZ_DATA_DIR: "D:\\Dataz Data" },
     };
     const config = JSON.parse(buildMcpJsonConfig(launch));
 
-    expect(config).toEqual({ mcpServers: { dbx: launch } });
+    expect(config).toEqual({ mcpServers: { dataz: launch } });
     expect(config).not.toHaveProperty("mcp");
   });
 
   it("builds the standard mcpServers JSON used by the Pi agent", () => {
     expect(JSON.parse(buildMcpPiConfig())).toEqual({
       mcpServers: {
-        dbx: {
-          command: "dbx-mcp-server",
+        dataz: {
+          command: "dataz-mcp-server",
         },
       },
     });
-    expect(buildMcpPiConfig({ command: "npx", args: ["-y", "@dbx-app/mcp-server"] })).toContain('"npx"');
+    expect(buildMcpPiConfig({ command: "npx", args: ["-y", "@dataz-app/mcp-server"] })).toContain('"npx"');
   });
 
   it("builds the standard mcpServers JSON used by WorkBuddy", () => {
-    const launch = { command: "dbx-mcp-server", env: { DBX_DATA_DIR: "D:\\DBX Data" } };
+    const launch = { command: "dataz-mcp-server", env: { DATAZ_DATA_DIR: "D:\\Dataz Data" } };
 
     expect(JSON.parse(buildMcpWorkBuddyConfig(launch))).toEqual({
       mcpServers: {
-        dbx: launch,
+        dataz: launch,
       },
     });
   });
 
   it("builds the standard mcpServers JSON used by Antigravity", () => {
-    const launch = { command: "dbx-mcp-server", env: { DBX_DATA_DIR: "D:\\DBX Data" } };
+    const launch = { command: "dataz-mcp-server", env: { DATAZ_DATA_DIR: "D:\\Dataz Data" } };
 
     expect(JSON.parse(buildMcpAntigravityConfig(launch))).toEqual({
       mcpServers: {
-        dbx: launch,
+        dataz: launch,
       },
     });
   });
 
   it("builds standard JSON configs with a direct node launch command", () => {
-    const config = JSON.parse(buildMcpJsonConfig({ command: "C:\\Program Files\\nodejs\\node.exe", args: ["C:\\Users\\zhiyo\\AppData\\Roaming\\npm\\node_modules\\@dbx-app\\mcp-server\\dist\\index.js"] }));
+    const config = JSON.parse(buildMcpJsonConfig({ command: "C:\\Program Files\\nodejs\\node.exe", args: ["C:\\Users\\zhiyo\\AppData\\Roaming\\npm\\node_modules\\@dataz-app\\mcp-server\\dist\\index.js"] }));
 
     expect(config).toEqual({
       mcpServers: {
-        dbx: {
+        dataz: {
           command: "C:\\Program Files\\nodejs\\node.exe",
-          args: ["C:\\Users\\zhiyo\\AppData\\Roaming\\npm\\node_modules\\@dbx-app\\mcp-server\\dist\\index.js"],
+          args: ["C:\\Users\\zhiyo\\AppData\\Roaming\\npm\\node_modules\\@dataz-app\\mcp-server\\dist\\index.js"],
         },
       },
     });
@@ -114,16 +114,16 @@ describe("MCP config templates", () => {
   it("uses the native binary for TRAE when Windows Node lives under Program Files", () => {
     const nodeLaunch = {
       command: "C:\\Program Files\\nodejs\\node.exe",
-      args: ["C:\\Users\\supervisor\\AppData\\Roaming\\npm\\node_modules\\@dbx-app\\mcp-server\\bin\\dbx-mcp-server.js"],
-      env: { DBX_DATA_DIR: "D:\\GreenSoft\\DBX\\data" },
+      args: ["C:\\Users\\supervisor\\AppData\\Roaming\\npm\\node_modules\\@dataz-app\\mcp-server\\bin\\dataz-mcp-server.js"],
+      env: { DATAZ_DATA_DIR: "D:\\GreenSoft\\Dataz\\data" },
     };
-    const nativeBinPath = "C:\\Users\\supervisor\\AppData\\Roaming\\npm\\node_modules\\@dbx-app\\mcp-win32-x64\\bin\\dbx-mcp.exe";
+    const nativeBinPath = "C:\\Users\\supervisor\\AppData\\Roaming\\npm\\node_modules\\@dataz-app\\mcp-win32-x64\\bin\\dataz-mcp.exe";
 
     expect(JSON.parse(buildMcpTraeConfig(nodeLaunch, nativeBinPath))).toEqual({
-      mcpServers: { dbx: { command: nativeBinPath, env: nodeLaunch.env } },
+      mcpServers: { dataz: { command: nativeBinPath, env: nodeLaunch.env } },
     });
     expect(JSON.parse(buildMcpTraeConfig(nodeLaunch))).toEqual({
-      mcpServers: { dbx: nodeLaunch },
+      mcpServers: { dataz: nodeLaunch },
     });
   });
 
@@ -131,44 +131,44 @@ describe("MCP config templates", () => {
     const launch = {
       command: "C:\\Program Files\\nodejs\\node.exe",
       args: ["C:\\dbx\\mcp\\dist\\index.js"],
-      env: { DBX_DATA_DIR: "D:\\DBX Data" },
+      env: { DATAZ_DATA_DIR: "D:\\Dataz Data" },
     };
-    const nativeBinPath = "C:\\Users\\supervisor\\AppData\\Roaming\\npm\\node_modules\\@dbx-app\\mcp-win32-x64\\bin\\dbx-mcp.exe";
+    const nativeBinPath = "C:\\Users\\supervisor\\AppData\\Roaming\\npm\\node_modules\\@dataz-app\\mcp-win32-x64\\bin\\dataz-mcp.exe";
 
     expect(JSON.parse(buildMcpQoderConfig(launch, nativeBinPath))).toEqual({
-      mcpServers: { dbx: { command: nativeBinPath, env: launch.env } },
+      mcpServers: { dataz: { command: nativeBinPath, env: launch.env } },
     });
   });
 
   it("includes Web runtime settings without restoring permission environment variables", () => {
     const launch = {
-      command: "dbx-mcp-server",
+      command: "dataz-mcp-server",
       env: {
-        DBX_WEB_URL: "https://dbx.example.com/tools/dbx",
-        DBX_WEB_PASSWORD: "your-web-login-password",
+        DATAZ_WEB_URL: "https://dataz.example.com/tools/dbx",
+        DATAZ_WEB_PASSWORD: "your-web-login-password",
       },
     };
 
     expect(JSON.parse(buildMcpJsonConfig(launch))).toEqual({
-      mcpServers: { dbx: { command: "dbx-mcp-server", env: launch.env } },
+      mcpServers: { dataz: { command: "dataz-mcp-server", env: launch.env } },
     });
-    expect(buildMcpCodexConfig(launch)).toContain('[mcp_servers.dbx.env]\nDBX_WEB_URL = "https://dbx.example.com/tools/dbx"');
-    expect(JSON.parse(buildMcpOpenCodeConfig(launch)).mcp.dbx.environment).toEqual(launch.env);
-    expect(buildMcpJsonConfig(launch)).not.toContain("DBX_MCP_ALLOW_WRITES");
+    expect(buildMcpCodexConfig(launch)).toContain('[mcp_servers.dataz.env]\nDATAZ_WEB_URL = "https://dataz.example.com/tools/dbx"');
+    expect(JSON.parse(buildMcpOpenCodeConfig(launch)).mcp.dataz.environment).toEqual(launch.env);
+    expect(buildMcpJsonConfig(launch)).not.toContain("DATAZ_MCP_ALLOW_WRITES");
   });
 
-  it("includes the portable DBX data directory in JSON and Codex configs", () => {
+  it("includes the portable Dataz data directory in JSON and Codex configs", () => {
     const launch = {
-      command: "dbx-mcp-server",
-      env: { DBX_DATA_DIR: "D:\\GreenSoft\\DBX\\data" },
+      command: "dataz-mcp-server",
+      env: { DATAZ_DATA_DIR: "D:\\GreenSoft\\Dataz\\data" },
     };
 
-    expect(JSON.parse(buildMcpJsonConfig(launch)).mcpServers.dbx.env).toEqual(launch.env);
-    expect(buildMcpCodexConfig(launch)).toContain('DBX_DATA_DIR = "D:\\\\GreenSoft\\\\DBX\\\\data"');
+    expect(JSON.parse(buildMcpJsonConfig(launch)).mcpServers.dataz.env).toEqual(launch.env);
+    expect(buildMcpCodexConfig(launch)).toContain('DATAZ_DATA_DIR = "D:\\\\GreenSoft\\\\Dataz\\\\data"');
   });
 
-  it("keeps a deployed Web base path in DBX_WEB_URL", () => {
-    expect(mcpWebBackendUrl("https://dbx.example.com", "/tools/dbx/api")).toBe("https://dbx.example.com/tools/dbx");
+  it("keeps a deployed Web base path in DATAZ_WEB_URL", () => {
+    expect(mcpWebBackendUrl("https://dataz.example.com", "/tools/dbx/api")).toBe("https://dataz.example.com/tools/dbx");
   });
 
   it("builds VS Code MCP config with the servers root and no policy environment", () => {
@@ -176,9 +176,9 @@ describe("MCP config templates", () => {
 
     expect(config).toEqual({
       servers: {
-        dbx: {
+        dataz: {
           type: "stdio",
-          command: "dbx-mcp-server",
+          command: "dataz-mcp-server",
         },
       },
     });
@@ -189,7 +189,7 @@ describe("MCP config templates", () => {
 
     expect(config).toEqual({
       servers: {
-        dbx: {
+        dataz: {
           type: "stdio",
           command: "node",
           args: ["C:\\dbx\\mcp\\dist\\index.js"],
@@ -203,19 +203,19 @@ describe("MCP config templates", () => {
       buildMcpCherryStudioConfig({
         command: "/opt/homebrew/bin/node",
         args: ["/opt/dbx/mcp-server/dist/index.js"],
-        env: { DBX_WEB_URL: "https://dbx.example.com" },
+        env: { DATAZ_WEB_URL: "https://dataz.example.com" },
       }),
     );
 
     expect(config).toEqual({
       mcpServers: {
-        dbx: {
-          name: "dbx",
+        dataz: {
+          name: "dataz",
           description: "",
           baseUrl: "",
           command: "/opt/homebrew/bin/node",
           args: ["/opt/dbx/mcp-server/dist/index.js"],
-          env: { DBX_WEB_URL: "https://dbx.example.com" },
+          env: { DATAZ_WEB_URL: "https://dataz.example.com" },
           isActive: true,
           type: "stdio",
         },
@@ -224,25 +224,25 @@ describe("MCP config templates", () => {
   });
 
   it("builds Codex TOML config without policy environment", () => {
-    expect(buildMcpCodexConfig()).toBe(["[mcp_servers.dbx]", 'command = "dbx-mcp-server"'].join("\n"));
+    expect(buildMcpCodexConfig()).toBe(["[mcp_servers.dataz]", 'command = "dataz-mcp-server"'].join("\n"));
   });
 
   it("builds Codex TOML config with a direct node launch command", () => {
-    expect(buildMcpCodexConfig({ command: "node", args: ["C:\\dbx\\mcp\\dist\\index.js"] })).toBe(["[mcp_servers.dbx]", 'command = "node"', 'args = ["C:\\\\dbx\\\\mcp\\\\dist\\\\index.js"]'].join("\n"));
+    expect(buildMcpCodexConfig({ command: "node", args: ["C:\\dbx\\mcp\\dist\\index.js"] })).toBe(["[mcp_servers.dataz]", 'command = "node"', 'args = ["C:\\\\dbx\\\\mcp\\\\dist\\\\index.js"]'].join("\n"));
   });
 
   it("builds the DeepSeek Harness Cordis insert patch", () => {
-    expect(buildMcpDeepSeekHarnessConfig()).toBe(["- insert:", "    - id: mcp-dbx", "      name: '@deepseek-ai/dsh-mcp-client'", "      config:", "        serverName: dbx", "        transport: stdio", '        command: "dbx-mcp-server"'].join("\n"));
+    expect(buildMcpDeepSeekHarnessConfig()).toBe(["- insert:", "    - id: mcp-dataz", "      name: '@deepseek-ai/dsh-mcp-client'", "      config:", "        serverName: dataz", "        transport: stdio", '        command: "dataz-mcp-server"'].join("\n"));
   });
 
   it("includes launch arguments and explicit environment in the DeepSeek Harness patch", () => {
     expect(
       buildMcpDeepSeekHarnessConfig({
         command: "C:\\Program Files\\nodejs\\node.exe",
-        args: ["C:\\Users\\zhiyo\\AppData\\Roaming\\npm\\node_modules\\@dbx-app\\mcp-server\\dist\\index.js"],
-        env: { DBX_DATA_DIR: "D:\\DBX Data" },
+        args: ["C:\\Users\\zhiyo\\AppData\\Roaming\\npm\\node_modules\\@dataz-app\\mcp-server\\dist\\index.js"],
+        env: { DATAZ_DATA_DIR: "D:\\Dataz Data" },
       }),
-    ).toContain(['        command: "C:\\\\Program Files\\\\nodejs\\\\node.exe"', '        args: ["C:\\\\Users\\\\zhiyo\\\\AppData\\\\Roaming\\\\npm\\\\node_modules\\\\@dbx-app\\\\mcp-server\\\\dist\\\\index.js"]', "        env:", '          "DBX_DATA_DIR": "D:\\\\DBX Data"'].join("\n"));
+    ).toContain(['        command: "C:\\\\Program Files\\\\nodejs\\\\node.exe"', '        args: ["C:\\\\Users\\\\zhiyo\\\\AppData\\\\Roaming\\\\npm\\\\node_modules\\\\@dataz-app\\\\mcp-server\\\\dist\\\\index.js"]', "        env:", '          "DATAZ_DATA_DIR": "D:\\\\Dataz Data"'].join("\n"));
   });
 
   it("builds OpenCode config without policy environment", () => {
@@ -250,9 +250,9 @@ describe("MCP config templates", () => {
 
     expect(config).toEqual({
       mcp: {
-        dbx: {
+        dataz: {
           type: "local",
-          command: ["dbx-mcp-server"],
+          command: ["dataz-mcp-server"],
         },
       },
     });
@@ -263,7 +263,7 @@ describe("MCP config templates", () => {
 
     expect(config).toEqual({
       mcp: {
-        dbx: {
+        dataz: {
           type: "local",
           command: ["node", "C:\\dbx\\mcp\\dist\\index.js"],
         },
@@ -282,7 +282,7 @@ describe("MCP Streamable HTTP config templates", () => {
     const claude = JSON.parse(buildMcpHttpClaudeConfig(httpConfig));
     expect(claude).toEqual({
       mcpServers: {
-        dbx: {
+        dataz: {
           type: "http",
           url: httpConfig.endpoint,
           headers: { Authorization: `Bearer \${${MCP_HTTP_TOKEN_ENV_VAR}}` },
@@ -294,7 +294,7 @@ describe("MCP Streamable HTTP config templates", () => {
     const cursor = JSON.parse(buildMcpHttpCursorConfig(httpConfig));
     expect(cursor).toEqual({
       mcpServers: {
-        dbx: {
+        dataz: {
           url: httpConfig.endpoint,
           headers: { Authorization: `Bearer \${env:${MCP_HTTP_TOKEN_ENV_VAR}}` },
         },
@@ -308,12 +308,12 @@ describe("MCP Streamable HTTP config templates", () => {
         {
           type: "promptString",
           id: MCP_HTTP_VSCODE_TOKEN_INPUT_ID,
-          description: "DBX MCP Bearer Token",
+          description: "dataz MCP Bearer Token",
           password: true,
         },
       ],
       servers: {
-        dbx: {
+        dataz: {
           type: "http",
           url: httpConfig.endpoint,
           headers: { Authorization: `Bearer \${input:${MCP_HTTP_VSCODE_TOKEN_INPUT_ID}}` },
@@ -325,7 +325,7 @@ describe("MCP Streamable HTTP config templates", () => {
     const windsurf = JSON.parse(buildMcpHttpWindsurfConfig(httpConfig));
     expect(windsurf).toEqual({
       mcpServers: {
-        dbx: {
+        dataz: {
           serverUrl: httpConfig.endpoint,
           headers: { Authorization: `Bearer \${env:${MCP_HTTP_TOKEN_ENV_VAR}}` },
         },
@@ -336,7 +336,7 @@ describe("MCP Streamable HTTP config templates", () => {
     const opencode = JSON.parse(buildMcpHttpOpenCodeConfig(httpConfig));
     expect(opencode).toEqual({
       mcp: {
-        dbx: {
+        dataz: {
           type: "remote",
           url: httpConfig.endpoint,
           headers: { Authorization: `Bearer {env:${MCP_HTTP_TOKEN_ENV_VAR}}` },
@@ -350,7 +350,7 @@ describe("MCP Streamable HTTP config templates", () => {
     const antigravity = JSON.parse(buildMcpHttpAntigravityConfig(httpConfig));
     expect(antigravity).toEqual({
       mcpServers: {
-        dbx: {
+        dataz: {
           serverUrl: "http://127.0.0.1:5225/mcp",
           headers: {
             Authorization: "Bearer secret-token-123",
@@ -358,7 +358,7 @@ describe("MCP Streamable HTTP config templates", () => {
         },
       },
     });
-    expect(antigravity.mcpServers.dbx).not.toHaveProperty("type");
+    expect(antigravity.mcpServers.dataz).not.toHaveProperty("type");
     expect(buildMcpHttpClientConfig("antigravity", httpConfig)).toBe(buildMcpHttpAntigravityConfig(httpConfig));
 
     expect(JSON.parse(buildMcpHttpGenericConfig(httpConfig))).toEqual({
@@ -370,12 +370,12 @@ describe("MCP Streamable HTTP config templates", () => {
 
   it("falls back to a placeholder token when the deployment does not expose accessToken", () => {
     for (const token of [undefined, null, "", "   "]) {
-      const config = { endpoint: "https://dbx.example.com/mcp", accessToken: token };
+      const config = { endpoint: "https://dataz.example.com/mcp", accessToken: token };
 
       expect(JSON.parse(buildMcpHttpAntigravityConfig(config))).toEqual({
         mcpServers: {
-          dbx: {
-            serverUrl: "https://dbx.example.com/mcp",
+          dataz: {
+            serverUrl: "https://dataz.example.com/mcp",
             headers: {
               Authorization: `Bearer ${MCP_HTTP_TOKEN_PLACEHOLDER}`,
             },
@@ -385,7 +385,7 @@ describe("MCP Streamable HTTP config templates", () => {
 
       expect(JSON.parse(buildMcpHttpGenericConfig(config))).toEqual({
         type: "http",
-        url: "https://dbx.example.com/mcp",
+        url: "https://dataz.example.com/mcp",
         headers: {
           Authorization: `Bearer ${MCP_HTTP_TOKEN_PLACEHOLDER}`,
         },

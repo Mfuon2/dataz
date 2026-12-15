@@ -24,7 +24,7 @@ selection results here say nothing about WKWebView; use a WebKit build for that.
 ## Sidebar with tens of thousands of databases
 
 Run `node scripts/bench/sidebar-huge-databases.mjs --connection=<id> [--runs=2] [--search=<database>]`
-against a running `dbx-web` (`DBX_DISABLE_PASSWORD=1`) and `pnpm dev:web`. The saved
+against a running `dataz-web` (`DATAZ_DISABLE_PASSWORD=1`) and `pnpm dev:web`. The saved
 connection must point at a server with many databases, for example a MySQL container
 seeded with `seq 50000 | awk '{printf "CREATE DATABASE tenant_%06d;\n", $1}' | mysql`
 (optionally behind ProxySQL, the case this reproduces). Run 1 clears the schema and

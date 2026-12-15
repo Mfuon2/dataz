@@ -1,12 +1,12 @@
 /**
  * PostgreSQL-family engines (PostgreSQL, openGauss, GaussDB, Kingbase, ...) and SQL Server
- * refuse `DROP DATABASE` while other sessions are connected. DBX already disconnects its own
+ * refuse `DROP DATABASE` while other sessions are connected. Dataz already disconnects its own
  * sessions first, so this error always names someone else's connection; the raw text mixes
- * engine-specific force commands and DBX's own diagnostics notice (#13733).
+ * engine-specific force commands and Dataz's own diagnostics notice (#13733).
  */
 const DATABASE_IN_USE_PATTERN = /\bdatabase\s+"(?:[^"]|"")*"\s+is being accessed by other users\b/i;
 /** SQL Server: `Msg 3702, Cannot drop database "app" because it is currently in use.` Matched by
- * wording and, because the server localizes it, by the error code DBX appends to the detail. */
+ * wording and, because the server localizes it, by the error code Dataz appends to the detail. */
 const SQLSERVER_DATABASE_IN_USE_PATTERN = /\bcannot drop database\s+"(?:[^"]|"")*"\s+because it is currently in use\b|\bcode:\s*3702\b/i;
 const OTHER_SESSION_COUNT_PATTERN = /\bthere (?:is|are) (\d+) other sessions? using the database\b/i;
 

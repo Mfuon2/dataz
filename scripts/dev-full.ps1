@@ -58,18 +58,18 @@ $frontendArgs = @(
 )
 
 if ($DryRun) {
-  Write-Host "[dbx-dev] repo: $repoRoot" -ForegroundColor Cyan
-  Write-Host "[dbx-dev] shell: $shell" -ForegroundColor Cyan
-  Write-Host "[dbx-dev] backend window: $shell $($backendArgs -join ' ')" -ForegroundColor Yellow
-  Write-Host "[dbx-dev] frontend window: $shell $($frontendArgs -join ' ')" -ForegroundColor Yellow
+  Write-Host "[dataz-dev] repo: $repoRoot" -ForegroundColor Cyan
+  Write-Host "[dataz-dev] shell: $shell" -ForegroundColor Cyan
+  Write-Host "[dataz-dev] backend window: $shell $($backendArgs -join ' ')" -ForegroundColor Yellow
+  Write-Host "[dataz-dev] frontend window: $shell $($frontendArgs -join ' ')" -ForegroundColor Yellow
   & $shell -NoProfile -ExecutionPolicy Bypass -File $backendScript -RustLog $RustLog -DbxPassword $DbxPassword -NoWatch:$NoWatch -DryRun
   & $shell -NoProfile -ExecutionPolicy Bypass -File $frontendScript -DryRun
   exit 0
 }
 
-Write-Host "[dbx-dev] starting backend and frontend in separate windows..." -ForegroundColor Green
-Write-Host "[dbx-dev] backend: RUST_LOG=$RustLog DBX_PASSWORD=$DbxPassword" -ForegroundColor DarkCyan
-Write-Host "[dbx-dev] frontend: http://127.0.0.1:5173" -ForegroundColor DarkCyan
+Write-Host "[dataz-dev] starting backend and frontend in separate windows..." -ForegroundColor Green
+Write-Host "[dataz-dev] backend: RUST_LOG=$RustLog DATAZ_PASSWORD=$DbxPassword" -ForegroundColor DarkCyan
+Write-Host "[dataz-dev] frontend: http://127.0.0.1:5173" -ForegroundColor DarkCyan
 
 Start-Process -FilePath $shell -ArgumentList $backendArgs -WorkingDirectory $repoRoot
 Start-Process -FilePath $shell -ArgumentList $frontendArgs -WorkingDirectory $repoRoot

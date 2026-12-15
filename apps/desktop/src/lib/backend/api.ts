@@ -29,17 +29,17 @@ function forward<K extends keyof Backend>(name: K, logErrorDetails = true): Back
   return (async (...args: unknown[]) => {
     const startedAt = performance.now();
     const operation = String(name);
-    appendDebugLog("debug", "[DBX][api:start]", operation);
+    appendDebugLog("debug", "[Dataz][api:start]", operation);
     const b = await getBackend();
     try {
       const result = await (b[name] as (...a: unknown[]) => unknown)(...args);
-      appendDebugLog("debug", "[DBX][api:success]", {
+      appendDebugLog("debug", "[Dataz][api:success]", {
         operation,
         elapsedMs: Math.round(performance.now() - startedAt),
       });
       return result;
     } catch (error) {
-      appendDebugLog("error", "[DBX][api:error]", {
+      appendDebugLog("error", "[Dataz][api:error]", {
         operation,
         elapsedMs: Math.round(performance.now() - startedAt),
         ...(logErrorDetails ? { error } : {}),

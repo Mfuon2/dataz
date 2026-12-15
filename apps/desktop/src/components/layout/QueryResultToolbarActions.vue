@@ -46,7 +46,7 @@ async function refreshInstalledPlugins() {
 }
 
 // Plugin install/update/uninstall from the Plugin Center broadcasts this event;
-// without it the toolbar keeps the mount-time snapshot until DBX restarts.
+// without it the toolbar keeps the mount-time snapshot until Dataz restarts.
 const onPluginsChanged = () => void refreshInstalledPlugins();
 window.addEventListener("dbx:plugins-changed", onPluginsChanged);
 onScopeDispose(() => window.removeEventListener("dbx:plugins-changed", onPluginsChanged));

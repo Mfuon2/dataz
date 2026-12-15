@@ -17,7 +17,7 @@ export interface AiAgentStepApproval {
   pluginName: string;
   pluginTool: string;
   connectionName: string;
-  /** Exactly the arguments DBX forwards when approved. */
+  /** Exactly the arguments Dataz forwards when approved. */
   args: Record<string, unknown>;
   /** Wall-clock deadline after which the backend treats the call as denied. */
   expiresAtMs: number;
@@ -97,7 +97,7 @@ export function updateAgentStepApproval(steps: AiAgentStepItem[], toolCallKey: s
 }
 
 /**
- * `ssh__ssh_exec` → `ssh › ssh_exec`: plugin tools carry a DBX prefix that the
+ * `ssh__ssh_exec` → `ssh › ssh_exec`: plugin tools carry a Dataz prefix that the
  * card shows as provenance; built-in tool names pass through unchanged.
  */
 export function formatAgentToolName(toolName: string): string {

@@ -7,7 +7,7 @@ vi.mock("@/lib/backend/api", () => ({
 }));
 
 describe("injected MCP history retention endpoints", () => {
-  it("loads, saves unlimited, and resets through the independent endpoints", async () => {
+  it("loads, saves a cap, and resets to unlimited through the independent endpoints", async () => {
     const loadMcp = vi.fn().mockResolvedValue(5000);
     const saveMcp = vi.fn().mockResolvedValue(undefined);
     const setting = useHistoryRetentionSetting(loadMcp, saveMcp);
@@ -15,15 +15,15 @@ describe("injected MCP history retention endpoints", () => {
     expect(loadMcp).toHaveBeenCalledOnce();
     expect(setting.draft.value).toBe(5000);
     expect(setting.changed.value).toBe(false);
-    setting.draft.value = 0;
-    await setting.save();
-    expect(saveMcp).toHaveBeenLastCalledWith(0);
-    expect(setting.changed.value).toBe(false);
-    setting.reset();
-    expect(setting.draft.value).toBe(1000);
-    expect(setting.changed.value).toBe(true);
+    setting.draft.value = 1000;
     await setting.save();
     expect(saveMcp).toHaveBeenLastCalledWith(1000);
+    expect(setting.changed.value).toBe(false);
+    setting.reset();
+    expect(setting.draft.value).toBe(0);
+    expect(setting.changed.value).toBe(true);
+    await setting.save();
+    expect(saveMcp).toHaveBeenLastCalledWith(0);
   });
 
   it("does not overwrite the server setting after a failed load", async () => {

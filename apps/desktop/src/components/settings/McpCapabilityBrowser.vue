@@ -574,7 +574,7 @@ async function openResult(item: McpCapabilitySearchItem, event: Event) {
   align-self: start;
 }
 .mcp-navigation-rail {
-  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 78%, transparent);
   border-radius: calc(var(--radius-md) + 2px);
   padding: 7px;
   background: color-mix(in srgb, var(--background) 94%, var(--muted));
@@ -586,7 +586,7 @@ async function openResult(item: McpCapabilitySearchItem, event: Event) {
 .mcp-nav-section + .mcp-nav-section {
   margin-top: 9px;
   padding-top: 9px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-top: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 72%, transparent);
 }
 .mcp-nav-section-header {
   display: flex;
@@ -621,7 +621,7 @@ async function openResult(item: McpCapabilitySearchItem, event: Event) {
   height: 26px;
   align-items: center;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
+  border: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 84%, transparent);
   border-radius: var(--radius-sm);
   background: var(--background);
   cursor: text;
@@ -652,7 +652,7 @@ async function openResult(item: McpCapabilitySearchItem, event: Event) {
 }
 .mcp-nav-refresh-action {
   margin: 0;
-  border-left: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
+  border-left: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 84%, transparent);
   border-radius: 0;
   padding-right: 5px;
   padding-left: 5px;
@@ -706,7 +706,7 @@ async function openResult(item: McpCapabilitySearchItem, event: Event) {
 }
 .mcp-advanced-category-button {
   margin-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-top: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 72%, transparent);
   border-radius: 0;
   padding-top: 11px;
 }

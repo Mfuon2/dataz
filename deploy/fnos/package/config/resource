@@ -2,7 +2,7 @@
   "docker-project": {
     "projects": [
       {
-        "name": "dbx",
+        "name": "dataz",
         "path": "docker"
       }
     ]

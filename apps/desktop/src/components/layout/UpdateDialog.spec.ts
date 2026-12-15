@@ -98,8 +98,8 @@ async function mountDialog(activeTaskCount: number, initialState: Partial<Dialog
               update_available: true,
               portable_mode: state.portableMode,
               manual_update_only: state.manualUpdateOnly,
-              release_name: "DBX v0.5.61",
-              release_url: "https://github.com/t8y2/dbx/releases/tag/v0.5.61",
+              release_name: "Dataz v0.5.61",
+              release_url: "https://github.com/Mfuon2/dataz/releases/tag/v0.5.61",
               release_notes: state.releaseNotes,
             },
             updateCheckMessage: "",
@@ -214,8 +214,8 @@ describe("UpdateDialog update channels", () => {
           update_available: false,
           portable_mode: false,
           manual_update_only: false,
-          release_name: "DBX v0.6.59",
-          release_url: "https://github.com/t8y2/dbx/releases/tag/v0.6.59",
+          release_name: "Dataz v0.6.59",
+          release_url: "https://github.com/Mfuon2/dataz/releases/tag/v0.6.59",
           release_notes: "",
           channel: "stable",
           release_tag: "v0.6.59",
@@ -239,8 +239,8 @@ describe("UpdateDialog update channels", () => {
           update_available: false,
           portable_mode: false,
           manual_update_only: false,
-          release_name: "DBX v0.6.60",
-          release_url: "https://github.com/t8y2/dbx/releases/tag/v0.6.60",
+          release_name: "Dataz v0.6.60",
+          release_url: "https://github.com/Mfuon2/dataz/releases/tag/v0.6.60",
           release_notes: "",
           channel: "stable",
           release_tag: "v0.6.60",
@@ -263,8 +263,8 @@ describe("UpdateDialog update channels", () => {
           update_available: true,
           portable_mode: false,
           manual_update_only: false,
-          release_name: "DBX v0.6.60-beta.20261028.1",
-          release_url: "https://github.com/t8y2/dbx/releases/tag/v0.6.60-beta.20261028.1",
+          release_name: "Dataz v0.6.60-beta.20261028.1",
+          release_url: "https://github.com/Mfuon2/dataz/releases/tag/v0.6.60-beta.20261028.1",
           release_notes: "",
           channel: "beta",
           release_tag: "v0.6.60-beta.20261028.1",
@@ -336,8 +336,8 @@ describe("UpdateDialog prepared package without a remote update (#13562)", () =>
     update_available: false,
     portable_mode: false,
     manual_update_only: false,
-    release_name: "DBX v0.5.61",
-    release_url: "https://github.com/t8y2/dbx/releases/tag/v0.5.61",
+    release_name: "Dataz v0.5.61",
+    release_url: "https://github.com/Mfuon2/dataz/releases/tag/v0.5.61",
     release_notes: "",
   };
 
@@ -358,7 +358,7 @@ describe("UpdateDialog prepared package without a remote update (#13562)", () =>
     await mountDialog(0, { updateDownloaded: true, downloadProgress: 100 }, undefined, { updateInfo: upToDateInfo, updateDownloadedVersion: "0.5.62" });
 
     expect(document.body.textContent).toContain("v0.5.62 is downloaded");
-    expect(document.body.textContent).not.toContain("DBX is up to date");
+    expect(document.body.textContent).not.toContain("Dataz is up to date");
     expect(document.body.textContent).not.toContain("v0.5.61 is downloaded");
   });
 });
@@ -404,7 +404,7 @@ describe("UpdateDialog download progress", () => {
     expect(document.body.querySelector('[data-update-tab="app"]')?.getAttribute("aria-selected")).toBe("true");
     expect(document.body.querySelector("[data-download-progress-label]")?.textContent).toBe("0.5.62");
     expect(document.body.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("42");
-    expect(document.body.textContent).not.toContain("DBX is up to date");
+    expect(document.body.textContent).not.toContain("Dataz is up to date");
     cancelDownloadButton()?.click();
     expect(cancelDownload).toHaveBeenCalledOnce();
   });
@@ -571,7 +571,7 @@ describe("UpdateDialog release notes safety", () => {
   });
 
   it("hides HTML comments such as the CNB mirror marker instead of rendering them as text", async () => {
-    await mountDialog(0, { releaseNotes: "### 安装\n- 条目\n\n<!-- dbx-cnb-mirror -->\n> 国内下载：[CNB 镜像](https://cnb.cool/dbxio.com/dbx/-/releases)" });
+    await mountDialog(0, { releaseNotes: "### 安装\n- 条目\n\n<!-- dbx-cnb-mirror -->\n> 国内下载：[CNB 镜像](https://github.com/Mfuon2/dataz/releases)" });
     await vi.waitFor(() => {
       expect(document.body.querySelector('a[href^="https://cnb.cool"]')).not.toBeNull();
     });
@@ -585,11 +585,11 @@ describe("UpdateDialog changelog", () => {
     const checkUpdates = vi.fn();
     updateMocks.fetchChangelogIndex.mockResolvedValue({
       updatedAt: "2026-10-28",
-      releases: [{ tag: "v0.5.60", name: "DBX v0.5.60", date: "2026-10-28" }],
+      releases: [{ tag: "v0.5.60", name: "Dataz v0.5.60", date: "2026-10-28" }],
     });
     updateMocks.fetchChangelogRelease.mockResolvedValue({
       tag: "v0.5.60",
-      name: "DBX v0.5.60",
+      name: "Dataz v0.5.60",
       date: "2026-10-28",
       sections: [{ type: "fixed", title: "Fixed", items: [{ title: "A useful fix", desc: "Details of the fix" }] }],
     });
@@ -628,7 +628,7 @@ describe("UpdateDialog changelog", () => {
 
 describe("UpdateDialog older versions", () => {
   // The rollback list only needs index entries (tag/date); release bodies stay unloaded.
-  const release = (tag: string, date: string) => ({ tag, name: `DBX ${tag}`, date });
+  const release = (tag: string, date: string) => ({ tag, name: `Dataz ${tag}`, date });
   const upToDateInfo = {
     current_version: "0.5.60",
     latest_version: "0.5.60",
@@ -645,7 +645,7 @@ describe("UpdateDialog older versions", () => {
   it("lists only versions older than the current build and opens their release page", async () => {
     updateMocks.fetchChangelogIndex.mockResolvedValue({ updatedAt: "2026-09-10", releases: [release("v0.5.61", "2026-09-10"), release("v0.5.60", "2026-09-01"), release("v0.5.59", "2026-08-20")] });
 
-    await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "DBX is up to date (0.5.60)." });
+    await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "Dataz is up to date (0.5.60)." });
     await flushDialog();
 
     // 默认折叠：即使没有可用更新也先收起，且列表只保留低于当前版本的版本
@@ -663,7 +663,7 @@ describe("UpdateDialog older versions", () => {
     historyButton("Open Release")?.click();
     await flushDialog();
 
-    expect(updateMocks.openExternal).toHaveBeenCalledWith("https://github.com/t8y2/dbx/releases/tag/v0.5.59");
+    expect(updateMocks.openExternal).toHaveBeenCalledWith("https://github.com/Mfuon2/dataz/releases/tag/v0.5.59");
   });
 
   it("keeps the history collapsed until the user expands it", async () => {
@@ -684,7 +684,7 @@ describe("UpdateDialog older versions", () => {
   it("starts collapsed again after the dialog is reopened", async () => {
     updateMocks.fetchChangelogIndex.mockResolvedValue({ updatedAt: "2026-09-10", releases: [release("v0.5.61", "2026-09-10"), release("v0.5.59", "2026-08-20")] });
 
-    const { state } = await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "DBX is up to date (0.5.60)." });
+    const { state } = await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "Dataz is up to date (0.5.60)." });
     await flushDialog();
 
     historyButton("Older versions")?.click();
@@ -718,7 +718,7 @@ describe("UpdateDialog older versions", () => {
       releases: [release("v0.6.69", "2026-11-10"), release("v0.6.68", "2026-11-07"), release("v0.6.64", "2026-11-02"), release("v0.6.63-beta.20261101.3", "2026-11-01"), release("v0.6.62", "2026-10-30")],
     });
 
-    await mountDialog(0, {}, undefined, { updateInfo: { ...upToDateInfo, current_version: "0.6.69-beta.20261110.1", latest_version: "0.6.69" }, updateCheckMessage: "DBX is up to date (0.6.69)." });
+    await mountDialog(0, {}, undefined, { updateInfo: { ...upToDateInfo, current_version: "0.6.69-beta.20261110.1", latest_version: "0.6.69" }, updateCheckMessage: "Dataz is up to date (0.6.69)." });
     await flushDialog();
 
     historyButton("Older versions")?.click();
@@ -733,7 +733,7 @@ describe("UpdateDialog older versions", () => {
   it("surfaces a changelog load failure instead of hiding it silently", async () => {
     updateMocks.fetchChangelogIndex.mockRejectedValue(new Error("offline"));
 
-    await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "DBX is up to date (0.5.60)." });
+    await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "Dataz is up to date (0.5.60)." });
     await flushDialog();
 
     expect(historyRegion()?.textContent).toContain("Older versions");
@@ -758,13 +758,13 @@ describe("UpdateDialog aggregate update center", () => {
         release_url: "",
         release_notes: "",
       },
-      updateCheckMessage: "DBX is up to date (0.5.60).",
+      updateCheckMessage: "Dataz is up to date (0.5.60).",
     });
 
     // 客户端页签常驻（承载回退入口），但没有可更新项时不再出现其他页签
     expect(document.body.querySelector('[data-update-tab="app"]')).not.toBeNull();
     expect(document.body.querySelector('[data-update-tab="drivers"]')).toBeNull();
-    expect(document.body.textContent).toContain("DBX is up to date (0.5.60).");
+    expect(document.body.textContent).toContain("Dataz is up to date (0.5.60).");
   });
 
   it("keeps the client restart gated while update all is still updating components", async () => {
@@ -800,7 +800,7 @@ describe("UpdateDialog aggregate update center", () => {
         {
           key: "official:example",
           status: "update",
-          artifact: { target: "universal", url: "https://example.com/plugin.dbxp", sha256: "hash" },
+          artifact: { target: "universal", url: "https://example.com/plugin.datazp", sha256: "hash" },
           repository: { id: "official" },
           plugin: { id: "example", latestVersion: "1.1.0" },
           name: "Example plugin",
@@ -835,7 +835,7 @@ describe("UpdateDialog aggregate update center", () => {
         {
           key: "official:example",
           status: "update",
-          artifact: { target: "universal", url: "https://example.com/plugin.dbxp", sha256: "hash" },
+          artifact: { target: "universal", url: "https://example.com/plugin.datazp", sha256: "hash" },
           repository: { id: "official" },
           plugin: { id: "example", latestVersion: "1.1.0" },
           name: "Example plugin",
@@ -864,7 +864,7 @@ describe("UpdateDialog aggregate update center", () => {
         {
           key: "official:example",
           status: "update",
-          artifact: { target: "universal", url: "https://example.com/plugin.dbxp", sha256: "hash" },
+          artifact: { target: "universal", url: "https://example.com/plugin.datazp", sha256: "hash" },
           repository: { id: "official" },
           plugin: { id: "example", latestVersion: "1.1.0" },
           name: "Example plugin",
@@ -904,9 +904,9 @@ describe("UpdateDialog aggregate update center", () => {
     const listing = (id: string, provenance: Record<string, string>) => ({
       key: `official:${id}`,
       status: "update",
-      artifact: { target: "universal", url: "https://example.com/plugin.dbxp", sha256: "hash", signingKeyId: "key-a" },
+      artifact: { target: "universal", url: "https://example.com/plugin.datazp", sha256: "hash", signingKeyId: "key-a" },
       repository: { id: "official" },
-      plugin: { id, latestVersion: "1.1.0", publisher: "DBX" },
+      plugin: { id, latestVersion: "1.1.0", publisher: "Dataz" },
       installed: { manifest: { id, version: "1.0.0" }, provenance },
       name: `${id} plugin`,
     });
@@ -973,10 +973,10 @@ describe("UpdateDialog aggregate update center", () => {
     // App.vue passes visibleUpdateInfo, i.e. the ignored release already reports update_available: false.
     const { restoreIgnoredVersion } = await mountDialog(0, {}, undefined, {
       ignoredReleaseVersion: "0.5.61",
-      updateInfo: { current_version: "0.5.60", latest_version: "0.5.61", update_available: false, portable_mode: false, manual_update_only: false, release_name: "v0.5.61", release_url: "https://github.com/t8y2/dbx/releases/tag/v0.5.61", release_notes: "" },
+      updateInfo: { current_version: "0.5.60", latest_version: "0.5.61", update_available: false, portable_mode: false, manual_update_only: false, release_name: "v0.5.61", release_url: "https://github.com/Mfuon2/dataz/releases/tag/v0.5.61", release_notes: "" },
     });
 
-    expect(document.body.textContent).toContain("DBX 0.5.61 is ignored.");
+    expect(document.body.textContent).toContain("dataz 0.5.61 is ignored.");
     expect(document.body.textContent).not.toContain("up to date");
 
     document.querySelector<HTMLButtonElement>("[data-update-restore-ignored]")!.click();

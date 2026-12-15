@@ -252,7 +252,7 @@ function confirmImport() {
 </script>
 
 <template>
-  <div class="rounded-lg border p-4">
+  <div class="settings-surface rounded-lg border p-4">
     <div class="settings-about-section-header flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div class="min-w-0 space-y-1">
         <Label>{{ t("settings.settingsTransferTitle") }}</Label>

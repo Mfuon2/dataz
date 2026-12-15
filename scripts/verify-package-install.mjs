@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const packageDirectory = resolve(process.argv[2] ?? "/tmp/dbx-pack-check");
-const expectedPackages = ["@dbx-app/cli", "@dbx-app/mcp-server", "@dbx-app/plugin-cli"];
+const packageDirectory = resolve(process.argv[2] ?? "/tmp/dataz-pack-check");
+const expectedPackages = ["@dataz-app/cli", "@dataz-app/mcp-server", "@dataz-app/plugin-cli"];
 const tarballs = readdirSync(packageDirectory)
   .filter((file) => file.endsWith(".tgz"))
   .map((file) => join(packageDirectory, file))

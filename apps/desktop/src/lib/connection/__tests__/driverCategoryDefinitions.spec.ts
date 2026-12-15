@@ -1,3 +1,5 @@
+import { LOCALE_OPTIONS } from "@/lib/app/localeOptions";
+import { CONNECTION_PICKER_OPTIONS } from "@/types/generated/connectionProfiles";
 import { describe, expect, it } from "vitest";
 import { AGENT_DRIVER_CATEGORY_MAP, DRIVER_CATEGORIES, assertAgentDriverCategoriesComplete, getCategoryForAgentDriver } from "@/lib/connection/driver-category-definitions";
 import { MANAGED_JDBC_DRIVERS } from "@/lib/database/managedJdbcDrivers";
@@ -125,4 +127,14 @@ describe("Oracle OCI driver category", () => {
   it("groups the OCI (thick) agent with the thin driver under SQL", () => {
     expect(getCategoryForAgentDriver("oracle-oci")).toBe("sql");
   });
+});
+
+it("keeps additional drivers last and uses English driver names", () => {
+  expect(DRIVER_CATEGORIES.at(-1)?.key).toBe("domestic");
+  for (const option of CONNECTION_PICKER_OPTIONS) expect(option.label).not.toMatch(/\p{Script=Han}/u);
+});
+
+it("lists English first and excludes Chinese UI locales", () => {
+  expect(LOCALE_OPTIONS[0].value).toBe("en");
+  expect(LOCALE_OPTIONS.some(({ value }) => value.startsWith("zh"))).toBe(false);
 });

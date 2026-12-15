@@ -1,4 +1,4 @@
-name: Reusable DBX plugin release
+name: Reusable dataz plugin release
 
 on:
   workflow_call:
@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       package-command:
-        description: Command that builds one unsigned candidate .dbxp and one .artifact.json for DBX_PLUGIN_TARGET
+        description: Command that builds one unsigned candidate .datazp and one .artifact.json for DBX_PLUGIN_TARGET
         required: true
         type: string
       working-directory:
@@ -17,8 +17,8 @@ on:
         required: false
         type: string
       package-path:
-        description: Glob relative to working-directory for built .dbxp files
-        default: dist/*.dbxp
+        description: Glob relative to working-directory for built .datazp files
+        default: dist/*.datazp
         required: false
         type: string
       metadata-path:
@@ -46,7 +46,7 @@ on:
         required: false
         type: string
       plugin-cli-version:
-        description: Published @dbx-app/plugin-cli version used to package the plugin
+        description: Published @dataz-app/plugin-cli version used to package the plugin
         default: "0.1.11"
         required: false
         type: string
@@ -77,7 +77,7 @@ jobs:
       matrix: ${{ fromJSON(inputs.build-matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Resolve Node dependency cache
         id: node-cache
@@ -110,45 +110,45 @@ jobs:
           }
           NODE
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.node-cache.outputs.manager == 'pnpm'
         with:
           version: ${{ steps.node-cache.outputs.pnpm-version }}
           package_json_file: ${{ inputs.working-directory }}/package.json
           run_install: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node-version }}
           cache: ${{ steps.node-cache.outputs.cache }}
           cache-dependency-path: ${{ steps.node-cache.outputs.dependency-path }}
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         if: inputs.go-version != ''
         with:
           go-version: ${{ inputs.go-version }}
           cache: ${{ hashFiles(format('{0}/**/go.sum', inputs.working-directory)) != '' }}
           cache-dependency-path: ${{ inputs.working-directory }}/**/go.sum
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         if: inputs.rust-toolchain != '' || (inputs.install-plugin-cli && inputs.install-plugin-cli-from-source)
         with:
           toolchain: ${{ inputs.rust-toolchain || 'stable' }}
 
-      - name: Checkout DBX plugin SDK
+      - name: Checkout dataz plugin SDK
         if: inputs.install-plugin-cli && inputs.install-plugin-cli-from-source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: t8y2/dbx
+          repository: Mfuon2/dataz
           ref: ${{ inputs.sdk-ref }}
           path: .dbx-plugin-sdk
 
-      - name: Install precompiled DBX plugin CLI
+      - name: Install precompiled dataz plugin CLI
         if: inputs.install-plugin-cli && !inputs.install-plugin-cli-from-source
         shell: bash
-        run: npm install --global "@dbx-app/plugin-cli@${{ inputs.plugin-cli-version }}"
+        run: npm install --global "@dataz-app/plugin-cli@${{ inputs.plugin-cli-version }}"
 
-      - name: Install DBX plugin CLI from source
+      - name: Install dataz plugin CLI from source
         if: inputs.install-plugin-cli && inputs.install-plugin-cli-from-source
         shell: bash
         run: cargo install --locked --path .dbx-plugin-sdk/plugins/sdk/cli
@@ -158,11 +158,11 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         env:
           DBX_PLUGIN_TARGET: ${{ matrix.target }}
-          DBX_PLUGIN_SDK_ROOT: ${{ inputs.install-plugin-cli-from-source && format('{0}/.dbx-plugin-sdk', github.workspace) || '' }}
+          DATAZ_PLUGIN_SDK_ROOT: ${{ inputs.install-plugin-cli-from-source && format('{0}/.dbx-plugin-sdk', github.workspace) || '' }}
         run: ${{ inputs.package-command }}
 
       - name: Upload target artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dbx-plugin-${{ matrix.target }}
           if-no-files-found: error
@@ -179,7 +179,7 @@ jobs:
       contents: write
     steps:
       - name: Download target artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: dbx-plugin-*
           path: release-assets
@@ -204,12 +204,12 @@ jobs:
           const files = filesUnder("release-assets");
           const metadataFiles = files.filter((file) => file.endsWith(".artifact.json"));
           const packages = new Map();
-          for (const file of files.filter((file) => file.endsWith(".dbxp"))) {
+          for (const file of files.filter((file) => file.endsWith(".datazp"))) {
             const name = path.basename(file);
             if (packages.has(name)) throw new Error(`Duplicate package filename ${name}`);
             packages.set(name, file);
           }
-          if (metadataFiles.length === 0 || packages.size === 0) throw new Error("Release produced no DBX plugin artifacts");
+          if (metadataFiles.length === 0 || packages.size === 0) throw new Error("Release produced no dataz plugin artifacts");
 
           const targets = new Set();
           let pluginIdentity;
@@ -272,9 +272,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release-tag }}
         run: |
-          mapfile -d '' packages < <(find release-assets -type f -name '*.dbxp' -print0)
+          mapfile -d '' packages < <(find release-assets -type f -name '*.datazp' -print0)
           if [ "${#packages[@]}" -eq 0 ]; then
-            echo "No .dbxp packages were downloaded" >&2
+            echo "No .datazp packages were downloaded" >&2
             exit 1
           fi
           gh release upload "$RELEASE_TAG" "${packages[@]}" release-assets/release-candidates.json \

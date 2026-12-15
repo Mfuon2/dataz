@@ -85,8 +85,8 @@ function refresh() {
         <button
           v-for="l in [
             { value: 'en', label: 'English' },
-            { value: 'zh', label: '简体中文' },
-            { value: 'zh_hant', label: '繁體中文' },
+            { value: 'zh', label: 'Simplified Chinese' },
+            { value: 'zh_hant', label: 'Traditional Chinese' },
             { value: 'ja', label: '日本語' },
           ]"
           :key="l.value"

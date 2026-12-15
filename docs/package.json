@@ -1,6 +1,7 @@
 {
-  "name": "dbx-docs",
+  "name": "dataz-docs",
   "private": true,
+  "repository": "https://github.com/Mfuon2/dataz",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "next dev",

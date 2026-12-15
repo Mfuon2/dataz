@@ -4,8 +4,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-const bridgePath = resolve("crates/dbx-ai-provider/assets/pi-mcp-bridge.mjs");
-const envNames = ["DBX_PI_MCP_PROGRAM", "DBX_PI_MCP_ARGS", "DBX_PI_ENABLED_TOOLS", "DBX_PI_BRIDGE_READY_FILE"] as const;
+const bridgePath = resolve("crates/dataz-ai-provider/assets/pi-mcp-bridge.mjs");
+const envNames = ["DATAZ_PI_MCP_PROGRAM", "DATAZ_PI_MCP_ARGS", "DATAZ_PI_ENABLED_TOOLS", "DATAZ_PI_BRIDGE_READY_FILE"] as const;
 const originalEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
 
 afterEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("Pi Coding Agent MCP bridge", () => {
-  it("registers an allowed DBX MCP tool and forwards its result", async () => {
+  it("registers an allowed Dataz MCP tool and forwards its result", async () => {
     const directory = await mkdtemp(join(tmpdir(), "dbx-pi-bridge-test-"));
     const readyPath = join(directory, "ready");
     const fakeMcp = String.raw`
@@ -34,7 +34,7 @@ describe("Pi Coding Agent MCP bridge", () => {
           result = {
             tools: [{
               name: "dbx_ping",
-              title: "DBX Ping",
+              title: "Dataz Ping",
               description: "Return a deterministic value",
               inputSchema: {
                 type: "object",
@@ -52,10 +52,10 @@ describe("Pi Coding Agent MCP bridge", () => {
         process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + "\n");
       });
     `;
-    process.env.DBX_PI_MCP_PROGRAM = process.execPath;
-    process.env.DBX_PI_MCP_ARGS = JSON.stringify(["-e", fakeMcp]);
-    process.env.DBX_PI_ENABLED_TOOLS = JSON.stringify(["dbx_ping"]);
-    process.env.DBX_PI_BRIDGE_READY_FILE = readyPath;
+    process.env.DATAZ_PI_MCP_PROGRAM = process.execPath;
+    process.env.DATAZ_PI_MCP_ARGS = JSON.stringify(["-e", fakeMcp]);
+    process.env.DATAZ_PI_ENABLED_TOOLS = JSON.stringify(["dbx_ping"]);
+    process.env.DATAZ_PI_BRIDGE_READY_FILE = readyPath;
 
     const registeredTools: Array<{
       name: string;

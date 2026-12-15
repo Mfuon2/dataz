@@ -9,7 +9,7 @@ function safeFileStem(tabId: string): string {
 
 /**
  * Persist one oversized editor SQL body next to the app data so the session
- * snapshot stored in `dbx.db` stays small. Returns the absolute file path, or
+ * snapshot stored in `dataz.db` stays small. Returns the absolute file path, or
  * `null` when unavailable (web runtime, permission errors) — in that case the
  * tab simply restores with a truncated preview and no recovery path.
  */
@@ -23,7 +23,7 @@ export async function writeOpenTabSqlRecovery(tabId: string, sql: string): Promi
     await writeTextFile(path, sql);
     return path;
   } catch (error) {
-    console.warn("[DBX][open-tabs:sql-spill:error]", error);
+    console.warn("[Dataz][open-tabs:sql-spill:error]", error);
     return null;
   }
 }

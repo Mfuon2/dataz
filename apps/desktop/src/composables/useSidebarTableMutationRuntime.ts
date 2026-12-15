@@ -517,7 +517,7 @@ export function useSidebarTableMutationRuntime(options: SidebarTableMutationRunt
           elapsedMs: Date.now() - start,
           success: true,
           target: node.label,
-        }).catch((err) => console.warn("[DBX] failed to record table mutation history", err));
+        }).catch((err) => console.warn("[Dataz] failed to record table mutation history", err));
         successRecorded = true;
       }
       await onSuccess(node);
@@ -537,7 +537,7 @@ export function useSidebarTableMutationRuntime(options: SidebarTableMutationRunt
           success: false,
           error: message,
           target: node.label,
-        }).catch((err) => console.warn("[DBX] failed to record table mutation history", err));
+        }).catch((err) => console.warn("[Dataz] failed to record table mutation history", err));
       }
       toastDangerOperationError(node.label, message, cancellationWasRequested, cancellationWasConfirmed, backendError);
       if (cancellationWasConfirmed || !isQueryTimeoutErrorMessage(message, backendError)) {

@@ -27,7 +27,7 @@ function normalizeBuildVersion(version: string): string {
  */
 function publishPromotedBuild(): void {
   if (!promotedBuild.value || !isTauriRuntime()) return;
-  void import("@tauri-apps/api/core").then(({ invoke }) => invoke("set_promoted_build", { buildVersion: promotedBuild.value })).catch((error) => console.warn("[DBX][promoted-build:sync]", error));
+  void import("@tauri-apps/api/core").then(({ invoke }) => invoke("set_promoted_build", { buildVersion: promotedBuild.value })).catch((error) => console.warn("[Dataz][promoted-build:sync]", error));
 }
 
 export function recordPromotedBuild(info: { current_version: string; promoted_from?: string | null }): void {

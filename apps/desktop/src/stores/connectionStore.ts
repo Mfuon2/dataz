@@ -688,7 +688,7 @@ export const useConnectionStore = defineStore("connection", () => {
   const completionInFlight = new Map<string, Promise<unknown>>();
   const completionCacheRevisions = ref<Record<string, number>>({});
   const completionMetadataLimiter = new MetadataTaskLimiter(COMPLETION_METADATA_CONCURRENCY, (event) => {
-    console.debug("[DBX][completion-metadata:limit]", event);
+    console.debug("[Dataz][completion-metadata:limit]", event);
   });
   const transferSource = ref<{
     connectionId: string;
@@ -824,7 +824,7 @@ export const useConnectionStore = defineStore("connection", () => {
   const activeTreeRefreshGenerations = new Map<string, number>();
   let nextTreeRefreshGeneration = 0;
   const metadataLoadCoordinator = new MetadataLoadCoordinator((event) => {
-    console.debug("[DBX][metadata-load:coordinator]", event);
+    console.debug("[Dataz][metadata-load:coordinator]", event);
   });
   const metadataListPageCache = new MetadataResultCache<MetadataListPageResult>({
     ttlMs: METADATA_LIST_PAGE_CACHE_TTL_MS,
@@ -835,7 +835,7 @@ export const useConnectionStore = defineStore("connection", () => {
   let sidebarObjectSearchRevisionBatchDepth = 0;
   let sidebarObjectSearchRevisionBumpPending = false;
   const metadataTraceLogger: MetadataLoadTraceLogger = (event) => {
-    console.debug("[DBX][metadata-load:trace]", event);
+    console.debug("[Dataz][metadata-load:trace]", event);
   };
   const connectInFlight = new Map<string, Promise<void>>();
   // 自动重连冷却：连接 id -> 冷却截止时间（Unix 毫秒）与最近一次失败。
@@ -1352,7 +1352,7 @@ export const useConnectionStore = defineStore("connection", () => {
     const bounded = withDisconnectRequestTimeout(connectionId, request);
     const tracked = bounded
       .catch((error) => {
-        console.warn("[DBX][connection:disconnect-error]", { connectionId, error });
+        console.warn("[Dataz][connection:disconnect-error]", { connectionId, error });
       })
       .finally(() => {
         if (disconnectInFlight.get(connectionId) === tracked) {
@@ -1414,7 +1414,7 @@ export const useConnectionStore = defineStore("connection", () => {
   /**
    * One-time connections are never persisted, so the backend's "not in the saved
    * list, so reclaim it" branch in `sync_connection_configs` never fires for them
-   * (see dbx-core `should_retain_runtime_config`) and `disconnect_db` is the only
+   * (see dataz-core `should_retain_runtime_config`) and `disconnect_db` is the only
    * reclaim point. Removing one must disconnect it explicitly, or its runtime
    * config, pool, and tunnel live until the process exits.
    *
@@ -1490,7 +1490,7 @@ export const useConnectionStore = defineStore("connection", () => {
     }
     const tracked = withDisconnectRequestTimeout(connectionId, request)
       .catch((error) => {
-        console.warn("[DBX][connection:cancel-disconnect-error]", { connectionId, attempt, error });
+        console.warn("[Dataz][connection:cancel-disconnect-error]", { connectionId, attempt, error });
         throw error;
       })
       .finally(() => {
@@ -1508,7 +1508,7 @@ export const useConnectionStore = defineStore("connection", () => {
       // attempt, so clean again if that cancelled connect later returns a pool.
       await withDisconnectRequestTimeout(connectionId, api.disconnectDb(connectionId, attempt));
     } catch (error) {
-      console.warn("[DBX][connection:cancel-result-cleanup-error]", { connectionId, attempt, error });
+      console.warn("[Dataz][connection:cancel-result-cleanup-error]", { connectionId, attempt, error });
     }
   }
 
@@ -1730,7 +1730,7 @@ export const useConnectionStore = defineStore("connection", () => {
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     void promise.catch((error) => {
-      if (timedOut) console.warn("[DBX][connection:disconnect-late-error]", { connectionId, error });
+      if (timedOut) console.warn("[Dataz][connection:disconnect-late-error]", { connectionId, error });
     });
     try {
       await Promise.race([
@@ -1738,7 +1738,7 @@ export const useConnectionStore = defineStore("connection", () => {
         new Promise<void>((resolve) => {
           timer = setTimeout(() => {
             timedOut = true;
-            console.warn("[DBX][connection:disconnect-timeout]", { connectionId, timeoutMs: DISCONNECT_REQUEST_TIMEOUT_MS });
+            console.warn("[Dataz][connection:disconnect-timeout]", { connectionId, timeoutMs: DISCONNECT_REQUEST_TIMEOUT_MS });
             resolve();
           }, DISCONNECT_REQUEST_TIMEOUT_MS);
         }),
@@ -1897,7 +1897,7 @@ export const useConnectionStore = defineStore("connection", () => {
         const cleanupConnectionId = typeof connectionId === "string" && connectionId ? connectionId : config.id;
         if (connectedIds.value.has(cleanupConnectionId)) return;
         void api.disconnectDb(cleanupConnectionId).catch((error) => {
-          console.warn("[DBX][connection:timeout-cleanup-failed]", { connectionId: cleanupConnectionId, error });
+          console.warn("[Dataz][connection:timeout-cleanup-failed]", { connectionId: cleanupConnectionId, error });
         });
       },
       (error) => {
@@ -1959,16 +1959,16 @@ export const useConnectionStore = defineStore("connection", () => {
       starrocks: "StarRocks",
       manticoresearch: "Manticore Search",
       redshift: "Redshift",
-      dameng: "达梦 Dameng",
+      dameng: "Dameng",
       gaussdb: "GaussDB",
       questdb: "QuestDB",
       kwdb: "KWDB",
-      kingbase: "金仓KingbaseES",
-      highgo: "瀚高 HighGo",
-      uxdb: "优炫 UXDB",
-      yashandb: "崖山 YashanDB",
-      vastbase: "海量 Vastbase",
-      goldendb: "金篆 GoldenDB",
+      kingbase: "KingbaseES",
+      highgo: "HighGo",
+      uxdb: "UXDB",
+      yashandb: "YashanDB",
+      vastbase: "Vastbase",
+      goldendb: "GoldenDB",
       access: "Microsoft Access",
       h2: "H2",
       snowflake: "Snowflake",
@@ -1989,8 +1989,8 @@ export const useConnectionStore = defineStore("connection", () => {
       kylin: "Kylin",
       ignite: "Apache Ignite",
       ignite3: "Apache Ignite 3",
-      sundb: "科蓝 SUNDB",
-      oscar: "神通 OSCAR",
+      sundb: "SUNDB",
+      oscar: "OSCAR",
       influxdb: "InfluxDB",
       victoriametrics: "VictoriaMetrics",
       salesforce: "Salesforce",
@@ -3917,7 +3917,7 @@ export const useConnectionStore = defineStore("connection", () => {
       } catch (error) {
         if (query.exactIdentity && !isTreeLoadSearchChanged(searchFilter, options.loadOptions)) recordMetadataLoadError(options.connectionId, error, options.load);
         // Some drivers only expose table metadata; keep the already-rendered table tree usable.
-        console.debug("[DBX][metadata:simple-supplemental:error]", {
+        console.debug("[Dataz][metadata:simple-supplemental:error]", {
           connectionId: options.connectionId,
           database: options.database,
           schema: options.effectiveSchema,
@@ -5360,12 +5360,12 @@ export const useConnectionStore = defineStore("connection", () => {
     try {
       await applyDeletedConnectionTabHandling(removedConfigs);
     } catch (error) {
-      console.warn("[DBX][connection:delete:tab-handling-failed]", { connectionIds: [...removedIds], error });
+      console.warn("[Dataz][connection:delete:tab-handling-failed]", { connectionIds: [...removedIds], error });
     }
     await cleanupRemovedOneTimeConnections(oneTimeIds);
   }
 
-  /** 删除连接后同步清理其名下的表分组布局（本地内存 + dbx.db 行）。 */
+  /** 删除连接后同步清理其名下的表分组布局（本地内存 + dataz.db 行）。 */
   function purgeTableVGroupsForConnections(removedIds: ReadonlySet<string>) {
     const nextLayouts = { ...tableVGroupLayouts.value };
     let removed = false;
@@ -5589,7 +5589,7 @@ export const useConnectionStore = defineStore("connection", () => {
       const connectionNode = findConnectionNode(connectionId);
       if (connectionNode?.isExpanded && connectedIds.value.has(connectionId)) {
         void refreshTreeNode(connectionNode).catch((error) => {
-          console.debug("[DBX][connection-info:table-metadata-refresh-failed]", { connectionId, error });
+          console.debug("[Dataz][connection-info:table-metadata-refresh-failed]", { connectionId, error });
         });
       } else {
         clearLoadedChildrenCache(connectionId);
@@ -6298,7 +6298,7 @@ export const useConnectionStore = defineStore("connection", () => {
     try {
       open = await api.connectionIsOpen(connectionId);
     } catch (error) {
-      console.warn("[DBX] connection liveness confirm failed:", error);
+      console.warn("[Dataz] connection liveness confirm failed:", error);
       return;
     }
     if (open) return;
@@ -6359,7 +6359,7 @@ export const useConnectionStore = defineStore("connection", () => {
     try {
       open = await api.connectionIsOpen(connectionId);
     } catch (error) {
-      console.warn("[DBX][connection:state-confirm]", error);
+      console.warn("[Dataz][connection:state-confirm]", error);
       return;
     }
     const current = getConfig(connectionId);
@@ -6787,7 +6787,7 @@ export const useConnectionStore = defineStore("connection", () => {
         await startDisconnectRequest(config.id);
         setConnectionError(config.id, PLUGIN_CONFIG_RECONNECT_PASSWORD_MESSAGE);
       } catch (error) {
-        setConnectionError(config.id, `Plugin settings were saved, but DBX could not disconnect the stale plugin connection: ${connectionErrorMessage(error)}. Reconnect manually to apply the new settings.`);
+        setConnectionError(config.id, `Plugin settings were saved, but Dataz could not disconnect the stale plugin connection: ${connectionErrorMessage(error)}. Reconnect manually to apply the new settings.`);
       }
       return;
     }
@@ -6905,7 +6905,7 @@ export const useConnectionStore = defineStore("connection", () => {
         applySidebarDatabaseStorage(currentNode?.children, storage);
       }
     } catch (error) {
-      console.debug("[DBX][sidebar-database-storage:unavailable]", { connectionId, error });
+      console.debug("[Dataz][sidebar-database-storage:unavailable]", { connectionId, error });
     } finally {
       if (sidebarDatabaseStorageInFlight.get(requestKey) === request) {
         sidebarDatabaseStorageInFlight.delete(requestKey);
@@ -6939,7 +6939,7 @@ export const useConnectionStore = defineStore("connection", () => {
       sidebarTableStorageCache.set(cacheScope, statistics);
       applySidebarTableStorage(treeNodes.value, scope, statistics);
     } catch (error) {
-      console.debug("[DBX][sidebar-table-storage:unavailable]", { ...scope, error });
+      console.debug("[Dataz][sidebar-table-storage:unavailable]", { ...scope, error });
     } finally {
       if (sidebarTableStorageInFlight.get(requestKey) === request) {
         sidebarTableStorageInFlight.delete(requestKey);
@@ -6996,7 +6996,7 @@ export const useConnectionStore = defineStore("connection", () => {
           // Storage metadata is an optional, read-only enhancement. A user
           // without SYS_* view access should see an empty group rather than a
           // connection-level RPC error that blocks the rest of the tree.
-          console.debug("[DBX][xugu-tablespaces:unavailable]", { connectionId, error });
+          console.debug("[Dataz][xugu-tablespaces:unavailable]", { connectionId, error });
           const targetNode = treeNodeLoadTarget(load);
           if (targetNode) {
             setChildren(targetNode, []);
@@ -7319,7 +7319,7 @@ export const useConnectionStore = defineStore("connection", () => {
         children.push(
           {
             id: `${connectionId}:etcd-access-control`,
-            label: "用户和角色",
+            label: "Users and Roles",
             type: "etcd-access-control" as const,
             connectionId,
             database: "",
@@ -7328,7 +7328,7 @@ export const useConnectionStore = defineStore("connection", () => {
           },
           {
             id: `${connectionId}:etcd-dashboard`,
-            label: "服务仪表盘",
+            label: "Service Dashboard",
             type: "etcd-dashboard" as const,
             connectionId,
             database: "",
@@ -10335,7 +10335,7 @@ export const useConnectionStore = defineStore("connection", () => {
       limit
         ? retryCompletionMetadata(run, {
             kind: limit.kind,
-            onRetry: (event) => console.debug("[DBX][completion-metadata:retry]", { ...event, scope: limit.scope }),
+            onRetry: (event) => console.debug("[Dataz][completion-metadata:retry]", { ...event, scope: limit.scope }),
           })
         : run()
     ).finally(() => {
@@ -12526,7 +12526,7 @@ export const useConnectionStore = defineStore("connection", () => {
       try {
         await applyDeletedConnectionTabHandling(removedConnectionConfigs);
       } catch (error) {
-        console.warn("[DBX][connection:delete:tab-handling-failed]", { connectionIds: [...removedConnectionIds], error });
+        console.warn("[Dataz][connection:delete:tab-handling-failed]", { connectionIds: [...removedConnectionIds], error });
       }
     } else {
       sidebarLayout.value = nextLayout;
@@ -12627,7 +12627,7 @@ export const useConnectionStore = defineStore("connection", () => {
 
     const tunnelProfileStore = useTunnelProfileStore();
     await tunnelProfileStore.init();
-    // Older DBX versions ignore inheritance flags, so always include the
+    // Older Dataz versions ignore inheritance flags, so always include the
     // effective numeric values as a backward-compatible snapshot.
     const exportedConnections = snapshotConnectionsForExport(connections.value, {
       connectTimeoutSecs: () => settingsStore.editorSettings.globalConnectTimeoutSecs,
@@ -12636,7 +12636,11 @@ export const useConnectionStore = defineStore("connection", () => {
       idleDisconnectSecs: () => settingsStore.editorSettings.globalIdleDisconnectSecs,
       keepaliveIntervalSecs: () => settingsStore.editorSettings.globalKeepaliveIntervalSecs,
     });
-    const exportData = buildConnectionConfigBundle(exportedConnections, sidebarLayout.value, tunnelProfileStore.profiles, selectedConnectionIds);
+    const exportData = {
+      format: "dataz-config",
+      version: 1,
+      ...buildConnectionConfigBundle(exportedConnections, sidebarLayout.value, tunnelProfileStore.profiles, selectedConnectionIds),
+    };
     const json = JSON.stringify(exportData);
     let content: string;
     if (protection.mode === "encrypted") {
@@ -12657,7 +12661,7 @@ export const useConnectionStore = defineStore("connection", () => {
       const { writeTextFile } = await import("@tauri-apps/plugin-fs");
       const path = await save({
         filters: [{ name: "JSON", extensions: ["json"] }],
-        defaultPath: "dbx-connections.json",
+        defaultPath: "dataz-connections.json",
       });
       if (!path) return "cancelled" as const;
       await writeTextFile(path, content);
@@ -12666,7 +12670,7 @@ export const useConnectionStore = defineStore("connection", () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "dbx-connections.json";
+      a.download = "dataz-connections.json";
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -12870,7 +12874,8 @@ export const useConnectionStore = defineStore("connection", () => {
       const { readFile } = await import("@tauri-apps/plugin-fs");
       const { decodeImportFileText } = await import("@/lib/common/decodeText");
       const path = await open({
-        filters: source === "another-redis" ? [{ name: "Another Redis Desktop Manager", extensions: ["ano"] }] : source === "navicat" ? [{ name: "Navicat Connection Export", extensions: ["ncx", "xml"] }] : [{ name: source === "rdm" ? "RedisDesktopManager JSON" : "DBX JSON", extensions: ["json"] }],
+        filters:
+          source === "another-redis" ? [{ name: "Another Redis Desktop Manager", extensions: ["ano"] }] : source === "navicat" ? [{ name: "Navicat Connection Export", extensions: ["ncx", "xml"] }] : [{ name: source === "rdm" ? "RedisDesktopManager JSON" : "Dataz JSON", extensions: ["json"] }],
         multiple: false,
       });
       if (!path) return null;

@@ -753,7 +753,7 @@ func TestGetObjectSourceUsesDatabaseParameterForRoutineSource(t *testing.T) {
 
 // Unlike hive-go (which gates routine listing on the connection's database_type so
 // vanilla Apache Hive never fires the catalog-view queries), the argo agent serves
-// 星环Argo (Transwarp ArgoDB) exclusively and must always query the routine views.
+// Argo (Transwarp ArgoDB) exclusively and must always query the routine views.
 func TestListObjectsQueriesRoutineViewsUnconditionally(t *testing.T) {
 	behavior := &scriptedBehavior{
 		query: func(ctx context.Context, query string) (driver.Rows, error) {

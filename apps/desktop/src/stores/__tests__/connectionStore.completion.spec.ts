@@ -833,7 +833,7 @@ describe("connectionStore completion assistant", () => {
   it("retries a busy metadata pool instead of returning no columns", async () => {
     const getColumns = vi
       .fn()
-      .mockRejectedValueOnce(new Error("DBX metadata pool is busy; please retry"))
+      .mockRejectedValueOnce(new Error("Dataz metadata pool is busy; please retry"))
       .mockResolvedValueOnce([{ name: "REPORT_ID", data_type: "NUMBER", is_nullable: false, column_default: null, is_primary_key: true, extra: null, comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));

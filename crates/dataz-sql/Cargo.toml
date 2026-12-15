@@ -1,0 +1,18 @@
+[package]
+name = "dataz-sql"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = []
+duckdb-sidecar = ["dataz-sql-schema/duckdb-sidecar"]
+openapi = ["dataz-sql-data/openapi", "dataz-types/openapi"]
+
+[dependencies]
+dataz-sql-core = { path = "../dataz-sql-core" }
+dataz-sql-data = { path = "../dataz-sql-data" }
+dataz-sql-dialect = { path = "../dataz-sql-dialect" }
+dataz-sql-schema = { path = "../dataz-sql-schema" }
+dataz-types = { path = "../dataz-types", default-features = false }

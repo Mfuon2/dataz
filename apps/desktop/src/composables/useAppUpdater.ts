@@ -182,27 +182,12 @@ export function tagVersion(version: string): string {
 }
 
 export function resolveUpdateReleaseUrl(info: api.UpdateInfo | null, source: unknown, fallbackUrl: string): string {
-  // Beta releases are mirrored to CNB only after promotion to stable.
-  if (info?.channel === "beta") return info.release_url || fallbackUrl;
-  const normalizedSource = normalizeUpdateDownloadSource(source);
-  if (normalizedSource === "cnb" && (info?.release_tag || info?.latest_version)) {
-    const tag = info.release_tag ?? tagVersion(info.latest_version);
-    return `https://cnb.cool/dbxio.com/dbx/-/releases/tag/${encodeURIComponent(tag)}`;
-  }
-  if (normalizedSource === "cnb") return "https://cnb.cool/dbxio.com/dbx/-/releases";
-  return info?.release_url || fallbackUrl;
+  const tag = info?.release_tag || info?.latest_version;
+  return tag ? resolveReleaseTagUrl(tag, source) : fallbackUrl;
 }
 
-/**
- * 按版本 tag 解析“下载页”地址：CNB 源指向 CNB 的 release 页，其余指向 GitHub release 页。
- * 用于历史版本回退：只做跳转，不在应用内下载/安装旧版本。
- */
-export function resolveReleaseTagUrl(tag: string, source: unknown): string {
-  const normalizedTag = tagVersion(tag);
-  if (normalizeUpdateDownloadSource(source) === "cnb") {
-    return `https://cnb.cool/dbxio.com/dbx/-/releases/tag/${encodeURIComponent(normalizedTag)}`;
-  }
-  return `https://github.com/t8y2/dbx/releases/tag/${encodeURIComponent(normalizedTag)}`;
+export function resolveReleaseTagUrl(tag: string, _source: unknown): string {
+  return `https://github.com/Mfuon2/dataz/releases/tag/${encodeURIComponent(tagVersion(tag))}`;
 }
 
 export async function resolveUpdaterProxy(): Promise<string | undefined> {
@@ -255,7 +240,7 @@ export function useAppUpdater(options: UseAppUpdaterOptions = {}) {
   // `isUpdateIgnored` is only a version comparison, so it also matches once the user
   // has upgraded past the ignored version; require a release that is actually on offer.
   const ignoredReleaseVersion = computed(() => (updateDownloaded.value || updateReady.value || updateInfo.value?.update_available !== true || !isUpdateIgnored(updateInfo.value, settingsStore.editorSettings.ignoredUpdateVersion) ? "" : (settingsStore.editorSettings.ignoredUpdateVersion ?? "")));
-  const latestReleaseUrl = "https://github.com/t8y2/dbx/releases/latest";
+  const latestReleaseUrl = "https://github.com/Mfuon2/dataz/releases/latest";
   let generation = 0;
   let activeDownload: Promise<void> | undefined;
   let ownedDownloadAttemptId: string | undefined;

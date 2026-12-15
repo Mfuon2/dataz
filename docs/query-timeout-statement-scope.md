@@ -30,7 +30,7 @@ a human decision, not a timer's.**
 | `INSERT` / `UPDATE` / `DELETE` / `MERGE` / `COPY` / `CALL` | `write_timeout_secs` (default 0 = unlimited) | stop waiting only, never cancel |
 | `CREATE` / `ALTER` / `DROP` / `TRUNCATE` / ... | never | — |
 
-The three states are modelled explicitly in `dbx_core::query::StatementTimeout`:
+The three states are modelled explicitly in `dataz_core::query::StatementTimeout`:
 
 ```rust
 pub enum StatementTimeout {
@@ -78,17 +78,17 @@ wrong.
 
 Unit tests:
 
-- `dbx-core`: `statement_scope_classifies_ddl_writes_and_reads`,
+- `dataz-core`: `statement_scope_classifies_ddl_writes_and_reads`,
   `schema_changes_are_never_bounded_by_any_timeout`,
   `writes_are_unlimited_by_default_and_detached_when_limited`,
   `reads_keep_the_cancel_semantics`, `detach_never_asks_the_server_to_cancel`.
 - `apps/desktop`: `lib/__tests__/sql/queryTimeout.spec.ts`.
 
-Live check against MySQL 8.x (`crates/dbx-core/tests/live_statement_timeout.rs`,
+Live check against MySQL 8.x (`crates/dataz-core/tests/live_statement_timeout.rs`,
 `#[ignore]`, needs `DBX_LIVE_TIMEOUT_MYSQL_*`):
 
 ```bash
-cargo test -p dbx-core --test live_statement_timeout -- --ignored --test-threads=1
+cargo test -p dataz-core --test live_statement_timeout -- --ignored --test-threads=1
 ```
 
 With a one second read budget it asserts that a 3s `SELECT SLEEP(3)` is cancelled,

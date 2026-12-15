@@ -18,8 +18,8 @@ const mocks = vi.hoisted(() => {
   };
   return {
     entries: [
-      { ...base, id: "mcp-sql", operation: "dbx_execute_query", mcp_tool_name: "dbx_execute_query", mcp_request_json: JSON.stringify({ connection: "dm-test", sql: "SELECT id FROM users WHERE active = 1" }) },
-      { ...base, id: "mcp-list", operation: "dbx_list_tables", mcp_tool_name: "dbx_list_tables", mcp_request_json: JSON.stringify({ connection: "dm-test" }) },
+      { ...base, id: "mcp-sql", operation: "dataz_execute_query", mcp_tool_name: "dataz_execute_query", mcp_request_json: JSON.stringify({ connection: "dm-test", sql: "SELECT id FROM users WHERE active = 1" }) },
+      { ...base, id: "mcp-list", operation: "dataz_list_tables", mcp_tool_name: "dataz_list_tables", mcp_request_json: JSON.stringify({ connection: "dm-test" }) },
     ],
   };
 });
@@ -96,7 +96,7 @@ afterEach(async () => {
 
 describe("QueryHistory MCP call detail", () => {
   it("shows the SQL of the call in its own highlighted block above the request", async () => {
-    await openDetails("dbx_execute_query");
+    await openDetails("dataz_execute_query");
 
     const blocks = sqlBlocks();
     expect(blocks).toHaveLength(1);
@@ -108,7 +108,7 @@ describe("QueryHistory MCP call detail", () => {
   });
 
   it("hides the SQL block for a call that carries no SQL", async () => {
-    await openDetails("dbx_list_tables");
+    await openDetails("dataz_list_tables");
 
     expect(sqlBlocks()).toHaveLength(0);
     expect([...document.querySelectorAll<HTMLPreElement>("pre")].some((item) => item.textContent?.includes('"connection"'))).toBe(true);

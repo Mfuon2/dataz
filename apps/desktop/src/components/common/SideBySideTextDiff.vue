@@ -159,7 +159,7 @@ onUnmounted(() => {
   width: 100%;
   min-width: 100%;
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  border-bottom: var(--hairline, 1px) solid color-mix(in srgb, var(--border) 45%, transparent);
   line-height: 21px;
 }
 
@@ -170,7 +170,7 @@ onUnmounted(() => {
   width: 48px;
   height: 100%;
   flex: 0 0 48px;
-  border-right: 1px solid var(--border);
+  border-right: var(--hairline, 1px) solid var(--border);
   background: var(--background);
   padding-right: 8px;
   text-align: right;

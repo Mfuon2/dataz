@@ -3,7 +3,7 @@
  *
  * The request reuses the canonical `PluginTableContext` from the table tree;
  * this file only defines the narrow response returned by the host. It does not
- * expose DBX's internal `ColumnInfo`, comments, keys, credentials or SQL.
+ * expose Dataz's internal `ColumnInfo`, comments, keys, credentials or SQL.
  */
 
 import type { PluginTableContext } from "@/types/database";

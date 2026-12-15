@@ -42,13 +42,13 @@ function enabledLayers(config: Pick<ConnectionConfig, "transport_layers">): Tran
 }
 
 /**
- * Route segments from DBX to the database, one per enabled transport layer.
+ * Route segments from Dataz to the database, one per enabled transport layer.
  * Disabled layers are left out because they carry no traffic.
  */
 export function transportRouteSegments(config: Pick<ConnectionConfig, "transport_layers" | "host">, t: TransportRouteTranslate, resolveLabel?: TransportLayerLabelResolver): string[] {
   const layers = enabledLayers(config);
   const label = resolveLabel ?? ((layer: TransportLayerConfig, index: number) => fallbackLayerLabel(layer, index, t));
-  return ["DBX", ...layers.map(label), config.host || "Database"];
+  return ["Dataz", ...layers.map(label), config.host || "Database"];
 }
 
 /**

@@ -20,52 +20,69 @@ function job(content, name) {
   return jobs.slice(definitions[index].index, definitions[index + 1]?.index ?? jobs.length);
 }
 
-function evaluateCondition(content, github) {
-  const folded = content.match(/^    if: >-\n((?:      [^\n]*\n)+)/m);
-  const expression = (folded?.[1] ?? content.match(/^    if: (.+)$/m)?.[1])?.trim();
+function evaluateCondition(content, github, steps = {}) {
+  const folded = content.match(/^( *)if: >-\n((?:\1 {2}[^\n]*\n)+)/m);
+  const expression = (folded?.[2] ?? content.match(/^ +if: (.+)$/m)?.[1])?.trim();
   assert.ok(expression, "missing job condition");
-  const evaluate = new Function("github", "contains", `return (${expression.replace(/^\$\{\{\s*|\s*\}\}$/g, "")});`);
+  const evaluate = new Function("github", "contains", "steps", `return (${expression.replace(/^\$\{\{\s*|\s*\}\}$/g, "")});`);
   return evaluate(github, (search, item) =>
     String(search ?? "")
       .toLowerCase()
       .includes(String(item).toLowerCase()),
+    steps,
   );
 }
 
 function commentEvent(body, { userType = "User", login = "contributor", pullRequest = false } = {}) {
   return {
     repository_owner: "t8y2",
+    event_name: "issue_comment",
     event: {
+      action: "created",
+      sender: { type: userType, login },
       issue: { pull_request: pullRequest ? { url: "https://api.github.com/repos/t8y2/dbx/pulls/123" } : undefined },
       comment: { body, user: { type: userType, login } },
     },
   };
 }
 
+test("all external workflow actions are pinned to immutable commits", () => {
+  const directory = new URL("../workflows/", import.meta.url);
+  for (const name of readdirSync(directory).filter((file) => file.endsWith(".yml"))) {
+    for (const [, reference] of workflow(name.slice(0, -4)).matchAll(/^\s*(?:- )?uses:\s+([^\s#]+)/gm)) {
+      if (!reference.startsWith("./")) assert.match(reference, /@[a-f0-9]{40}$|@sha256:[a-f0-9]{64}$/, `${name}: ${reference}`);
+    }
+  }
+});
+
 test("issue command prefilter admits every supported command and skips unrelated comments", async () => {
-  const content = job(workflow("issue-claim"), "claim");
+  const triage = job(workflow("issue-automation"), "triage");
+  const content = triage.split("      - name: Handle issue command")[1];
+  assert.ok(content);
+  const shouldHandle = (event) => evaluateCondition(content, event, { spam: { outputs: { deleted: "false" } } });
   for (const body of ["/claim", "please /claim this", "\t/claim\n", "/unclaim", " /unclaimed\n", "\t/close\r\n"]) {
     assert.ok(detectIssueCommand(body), body);
-    assert.equal(evaluateCondition(content, commentEvent(body)), true, body);
-    assert.equal(evaluateCondition(content, commentEvent(body, { userType: "Bot" })), false, body);
-    assert.equal(evaluateCondition(content, commentEvent(body, { pullRequest: true })), false, body);
+    assert.equal(shouldHandle(commentEvent(body)), true, body);
+    assert.equal(shouldHandle(commentEvent(body, { userType: "Bot" })), false, body);
+    assert.equal(shouldHandle(commentEvent(body, { pullRequest: true })), false, body);
   }
   for (const body of ["Thanks!", "Fixed in abc123", "", null]) {
-    assert.equal(evaluateCondition(content, commentEvent(body)), false);
+    assert.equal(shouldHandle(commentEvent(body)), false);
   }
   for (const body of ["/claimable", "please /close", "/unclaim more", "/CLAIM"]) {
-    assert.equal(evaluateCondition(content, commentEvent(body)), true);
+    assert.equal(shouldHandle(commentEvent(body)), true);
     assert.deepEqual(await handleIssueCommand({ commentBody: body, commentUserType: "User", client: {} }), { status: "ignored" });
   }
 });
 
 test("spam guard delegates matching to the tested script and also watches edits", () => {
-  const content = workflow("spam-comment-guard");
+  const content = workflow("issue-automation");
   assert.match(content, /issue_comment:\s+types: \[created, edited\]/);
-  assert.match(content, /issues:\s+types: \[opened, edited\]/);
+  assert.match(content, /issues:\s+types: \[opened, edited, reopened\]/);
   assert.match(content, /node \.github\/scripts\/spam-comment-guard\.mjs/);
   assert.match(content, /PROJECT_AUTOMATION_TOKEN/);
-  assert.doesNotMatch(content, /\$\{\{\s*github\.event\.(?:comment|issue)\.body/);
+  const spamStep = content.split("      - name: Scan for malicious content")[1].split("      - name: ")[0];
+  assert.doesNotMatch(spamStep, /\$\{\{\s*github\.event\.(?:comment|issue)\.body/);
 });
 
 test("PR notification automation stays disabled while its configuration is retained", () => {
@@ -89,7 +106,7 @@ test("plugin checks run once before unchanged cross-platform verification", () =
   assert.match(tests, /needs: checks/);
   assert.match(tests, /os: \[ubuntu-24\.04, macos-15, windows-2022\]/);
   assert.doesNotMatch(tests, /npm run (?:lint|fmt:check)/);
-  for (const command of ["npm test --prefix plugins/sdk/dev-host", "cargo nextest run", "cargo test --doc", "npm test --prefix packages/plugin-cli", "node scripts/verify-plugin-cli-package.mjs", "DBX_PLUGIN_CLI_VERIFY_NATIVE: '1'"]) {
+  for (const command of ["npm test --prefix plugins/sdk/dev-host", "cargo nextest run", "cargo test --doc", "npm test --prefix packages/plugin-cli", "node scripts/verify-plugin-cli-package.mjs", "DATAZ_PLUGIN_CLI_VERIFY_NATIVE: '1'"]) {
     assert.ok(tests.includes(command), command);
   }
   assert.match(content, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\s+cancel-in-progress: true/);

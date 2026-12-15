@@ -1,5 +1,5 @@
 import type { ComposerTranslation } from "vue-i18n";
-import { normalizeJsonArgument } from "@dbx-app/mongo-shell";
+import { normalizeJsonArgument } from "@dataz-app/mongo-shell";
 import { isCouchDbDatabaseType, isElasticsearchCompatibleDatabaseType, isMeilisearchDatabaseType, isSolrDatabaseType, type DatabaseType } from "@/types/database";
 import { quoteUnquotedObjectKeys } from "@/lib/mongo/mongoShellCommand";
 import { formatMongoShellLiteral, mongoShellDateToExtendedJson, normalizeMongoDateInput } from "@/lib/mongo/mongoDocumentValues";
@@ -158,7 +158,7 @@ const meilisearchDocumentProvider: DocumentStoreProvider = {
   sortInputLabel: "sort",
   documentsLabel: ({ total }) => `${total} Documents`,
   queryPreview: ({ collection, filterJson, sortJson, skip, limit }) => {
-    const lines = ["DBX MEILISEARCH FETCH DOCUMENTS", `index: ${JSON.stringify(collection)}`, `offset: ${skip}`, `limit: ${limit}`];
+    const lines = ["DATAZ MEILISEARCH FETCH DOCUMENTS", `index: ${JSON.stringify(collection)}`, `offset: ${skip}`, `limit: ${limit}`];
     const filter = documentStorePreviewJson(filterJson);
     if (filter) lines.push("filter:", filter);
     const sort = documentStorePreviewJson(sortJson);
@@ -174,7 +174,7 @@ const solrDocumentProvider: DocumentStoreProvider = {
   sortInputLabel: "sort",
   documentsLabel: ({ total }) => `${total} Documents`,
   queryPreview: ({ collection, filterJson, sortJson, skip, limit }) => {
-    const lines = ["DBX SOLR QUERY DOCUMENTS", `core: ${JSON.stringify(collection)}`, `offset: ${skip}`, `limit: ${limit}`];
+    const lines = ["DATAZ SOLR QUERY DOCUMENTS", `core: ${JSON.stringify(collection)}`, `offset: ${skip}`, `limit: ${limit}`];
     const filter = documentStorePreviewJson(filterJson);
     if (filter) lines.push("filter:", filter);
     const sort = documentStorePreviewJson(sortJson);
@@ -190,7 +190,7 @@ const couchdbDocumentProvider: DocumentStoreProvider = {
   sortInputLabel: "sort",
   documentsLabel: ({ total }) => `${total} Documents`,
   queryPreview: ({ collection, filterJson, sortJson, skip, limit }) => {
-    const lines = ["DBX COUCHDB FIND DOCUMENTS", `database: ${JSON.stringify(collection)}`, `skip: ${skip}`, `limit: ${limit}`];
+    const lines = ["DATAZ COUCHDB FIND DOCUMENTS", `database: ${JSON.stringify(collection)}`, `skip: ${skip}`, `limit: ${limit}`];
     const filter = documentStorePreviewJson(filterJson);
     if (filter) lines.push("selector:", filter);
     const sort = documentStorePreviewJson(sortJson);
@@ -209,7 +209,7 @@ const dynamodbDocumentProvider: DocumentStoreProvider = {
     const filter = documentStorePreviewJson(filterJson);
     const sort = documentStorePreviewJson(sortJson);
     const operation = filterJson?.includes('"$index"') || (filterJson && filterJson !== "{}") ? "QUERY / SCAN" : "SCAN";
-    const lines = [`DBX DYNAMODB ${operation}`, `table: ${JSON.stringify(collection)}`, `limit: ${limit}`];
+    const lines = [`DATAZ DYNAMODB ${operation}`, `table: ${JSON.stringify(collection)}`, `limit: ${limit}`];
     if (filter) lines.push("filter:", filter);
     if (sort) lines.push("sort:", sort);
     return lines.join("\n");

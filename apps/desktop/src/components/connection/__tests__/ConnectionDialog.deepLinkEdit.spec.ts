@@ -379,7 +379,7 @@ describe("ConnectionDialog generated URL", () => {
   });
 
   it("still shows the preview for PostgreSQL", async () => {
-    await mountNewDialog("dbx://connection/new?type=postgresql&host=pg.example.test&port=5432");
+    await mountNewDialog("dataz://connection/new?type=postgresql&host=pg.example.test&port=5432");
     expect(document.querySelector<HTMLInputElement>("[data-connection-url-preview]")?.value).toContain("pg.example.test:5432");
   });
 });
@@ -476,7 +476,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
       one_time: "true",
     });
 
-    await mountNewDialog(`dbx://connection/new?${params}`);
+    await mountNewDialog(`dataz://connection/new?${params}`);
 
     await vi.waitFor(() => expect(store.addConnection).toHaveBeenCalledOnce());
     expect(store.addConnection).toHaveBeenCalledWith(
@@ -507,7 +507,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
       params.set("user", "app");
       params.set("password", " secret+& ");
     }
-    await mountNewDialog(`dbx://connection/new?${params}`);
+    await mountNewDialog(`dataz://connection/new?${params}`);
     expect([...document.querySelectorAll("input")].some((input) => input.value === brokers)).toBe(true);
     if (sasl) expect([...document.querySelectorAll("input")].some((input) => input.value === " secret+& ")).toBe(true);
     expect(store.addConnection).not.toHaveBeenCalled();
@@ -538,9 +538,9 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("replaces a Kafka prefill when only the later broker changes", async () => {
-    const first = "dbx://connection/new?type=kafka&bootstrap_servers=a:9092,b:9092";
+    const first = "dataz://connection/new?type=kafka&bootstrap_servers=a:9092,b:9092";
     const props = await mountNewDialog(first);
-    props.prefillConfig = parseConnectionDeepLink("dbx://connection/new?type=kafka&bootstrap_servers=a:9092,c:9092");
+    props.prefillConfig = parseConnectionDeepLink("dataz://connection/new?type=kafka&bootstrap_servers=a:9092,c:9092");
     await settle();
     expect([...document.querySelectorAll("input")].some((input) => input.value === "a:9092,c:9092")).toBe(true);
     expect(store.addConnection).not.toHaveBeenCalled();
@@ -732,7 +732,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
 
   it("changes the advanced badge picker and persists it while retaining production protection", async () => {
     visibleTab.value = "advanced";
-    await mountDialog(savedConnection({ production_badge_scope: "connection" }), "dbx://connection/new?id=saved-production");
+    await mountDialog(savedConnection({ production_badge_scope: "connection" }), "dataz://connection/new?id=saved-production");
     const trigger = document.querySelector<HTMLButtonElement>("#production-badge-scope");
     expect(trigger?.textContent).toContain("Connection");
     trigger!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -750,13 +750,13 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
 
   it("shows the default badge picker for an old saved connection", async () => {
     visibleTab.value = "advanced";
-    await mountDialog(savedConnection({ production_badge_scope: undefined }), "dbx://connection/new?id=saved-production");
+    await mountDialog(savedConnection({ production_badge_scope: undefined }), "dataz://connection/new?id=saved-production");
     expect(document.querySelector("#production-badge-scope")?.textContent).toContain("Database / schema (default)");
   });
 
   it("does not save, connect, or send retained credentials before confirmation", async () => {
     const saved = savedConnection();
-    await mountDialog(saved, "dbx://connection/new?id=saved-production&host=new.example.test");
+    await mountDialog(saved, "dataz://connection/new?id=saved-production&host=new.example.test");
 
     expect([...document.querySelectorAll("input")].some((input) => input.value === "new.example.test")).toBe(true);
     expect(saved.host).toBe("old.example.test");
@@ -770,7 +770,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
 
   it("dismisses the draft without persisting or connecting", async () => {
     const saved = savedConnection();
-    const props = await mountDialog(saved, "dbx://connection/new?id=saved-production&password=new-password");
+    const props = await mountDialog(saved, "dataz://connection/new?id=saved-production&password=new-password");
     (document.querySelector('[data-testid="dismiss-dialog"]') as HTMLButtonElement).click();
     await settle();
 
@@ -783,7 +783,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("updates the existing ID only after Save and preserves omitted fields", async () => {
-    await mountDialog(savedConnection({ sidebar_auto_load_all_tables: true }), "dbx://connection/new?id=saved-production&password=new-password");
+    await mountDialog(savedConnection({ sidebar_auto_load_all_tables: true }), "dataz://connection/new?id=saved-production&password=new-password");
     const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save");
     expect(save).toBeTruthy();
     save!.click();
@@ -1058,7 +1058,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("applies explicit empty passwords and false TLS values without create defaults", async () => {
-    await mountDialog(savedConnection(), "dbx://connection/new?id=saved-production&password=&ssl=false");
+    await mountDialog(savedConnection(), "dataz://connection/new?id=saved-production&password=&ssl=false");
     const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save");
     expect(save).toBeTruthy();
     save!.click();
@@ -1081,7 +1081,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("keeps unsaved field edits when the saved config is refreshed", async () => {
-    const props = await mountDialog(savedConnection(), "dbx://connection/new?id=saved-production&password=new-password");
+    const props = await mountDialog(savedConnection(), "dataz://connection/new?id=saved-production&password=new-password");
     const username = [...document.querySelectorAll("input")].find((input) => input.value === "old-user");
     expect(username).toBeTruthy();
     username!.value = "manually-edited-user";
@@ -1097,7 +1097,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
 
   it("hydrates a later-opened update without clearing omitted database or schema filters", async () => {
     const saved = savedConnection({ db_type: "postgres", driver_profile: "postgres", driver_label: "PostgreSQL", url_params: "sslmode=require", visible_schemas: ["approved_schema"], default_schema: "archive" });
-    const props = await mountDialog(saved, "dbx://connection/new?id=saved-production&user=new-user&password=new-password", false);
+    const props = await mountDialog(saved, "dataz://connection/new?id=saved-production&user=new-user&password=new-password", false);
     props.open = true;
     await settle();
 
@@ -1127,7 +1127,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("does not recreate a target removed while its update is awaiting confirmation", async () => {
-    await mountDialog(savedConnection(), "dbx://connection/new?id=saved-production&password=new-password");
+    await mountDialog(savedConnection(), "dataz://connection/new?id=saved-production&password=new-password");
     store.getConfig.mockReturnValue(undefined);
     const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save");
     expect(save).toBeTruthy();
@@ -1147,7 +1147,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
     { title: "retains PostgreSQL external config on a credential-only update", dbType: "postgres", patch: "password=new-password", external: { customSetting: "retained" }, expectedExternal: { customSetting: "retained" }, expectedPort: 3307 },
     { title: "retains the SQL Server explicit-port flag on a credential-only update", dbType: "sqlserver", patch: "password=new-password", external: { customSetting: "retained", portExplicit: true }, expectedExternal: { customSetting: "retained", portExplicit: true }, expectedPort: 3307 },
   ] as const)("$title", async ({ dbType, patch, external, expectedExternal, expectedPort }) => {
-    await mountDialog(savedConnection({ db_type: dbType, driver_profile: dbType, external_config: external }), `dbx://connection/new?id=saved-production&${patch}`);
+    await mountDialog(savedConnection({ db_type: dbType, driver_profile: dbType, external_config: external }), `dataz://connection/new?id=saved-production&${patch}`);
     const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save");
     expect(save).toBeTruthy();
     save!.click();
@@ -1160,7 +1160,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("recomputes the SQL Server explicit-port flag after a manual port edit in an update session", async () => {
-    await mountDialog(savedConnection({ db_type: "sqlserver", driver_profile: "sqlserver", driver_label: "SQL Server", port: 1433, external_config: { customSetting: "retained" } }), "dbx://connection/new?id=saved-production&port=1444");
+    await mountDialog(savedConnection({ db_type: "sqlserver", driver_profile: "sqlserver", driver_label: "SQL Server", port: 1433, external_config: { customSetting: "retained" } }), "dataz://connection/new?id=saved-production&port=1444");
     const port = [...document.querySelectorAll("input")].find((input) => input.value === "1444");
     expect(port).toBeTruthy();
     port!.value = "1445";
@@ -1177,7 +1177,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("normalizes SQL Server host with comma port and marks explicit port on save", async () => {
-    await mountDialog(savedConnection({ db_type: "sqlserver", driver_profile: "sqlserver", driver_label: "SQL Server", host: "127.0.0.1", port: 1433 }), "dbx://connection/new?id=saved-production&host=gg.test.com,9005");
+    await mountDialog(savedConnection({ db_type: "sqlserver", driver_profile: "sqlserver", driver_label: "SQL Server", host: "127.0.0.1", port: 1433 }), "dataz://connection/new?id=saved-production&host=gg.test.com,9005");
     const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save");
     expect(save).toBeTruthy();
     save!.click();
@@ -1222,7 +1222,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
     // 「仅带 id 的更新链接」/「所有连接链接」两种模式下，带 id 的深链不再停在编辑弹窗。
     settings.editorSettings.deepLinkConnectionConfirmMode = "update";
 
-    await mountDialog(savedConnection(), "dbx://connection/new?id=saved-production&host=new.example.test");
+    await mountDialog(savedConnection(), "dataz://connection/new?id=saved-production&host=new.example.test");
     await settle();
 
     expect(store.updateConnection).toHaveBeenCalledTimes(1);
@@ -1232,7 +1232,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   it.each(["dismiss", "save"])("keeps a plugin edit draft pending user action even with auto-save enabled (%s)", async (action) => {
     settings.editorSettings.deepLinkConnectionConfirmMode = "all";
     const saved = savedConnection();
-    const patch = { name: "Renamed connection", host: "new.example.test", port: 3310, database: "reports", note: "Managed in DBX", username: "new-user", password: "fresh-secret+&" };
+    const patch = { name: "Renamed connection", host: "new.example.test", port: 3310, database: "reports", note: "Managed in Dataz", username: "new-user", password: "fresh-secret+&" };
     const props = await mountDialog(saved, { source: "plugin", connectionId: saved.id, patch });
 
     expect(props.open).toBe(true);
@@ -1273,7 +1273,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("keeps an id update link open for confirmation in the default mode", async () => {
-    await mountDialog(savedConnection(), "dbx://connection/new?id=saved-production&host=new.example.test");
+    await mountDialog(savedConnection(), "dataz://connection/new?id=saved-production&host=new.example.test");
     await settle();
 
     expect(store.updateConnection).not.toHaveBeenCalled();
@@ -1321,7 +1321,7 @@ describe("JDBC connection parameter entry and driver metadata", () => {
     property!.click();
     await settle();
     const input = document.getElementById("connection-parameter-value") as HTMLInputElement;
-    input.value = "DBX metadata";
+    input.value = "Dataz metadata";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
     const click = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === text)!.click();
@@ -1332,7 +1332,7 @@ describe("JDBC connection parameter entry and driver metadata", () => {
     await settle();
     expect(store.updateConnection).toHaveBeenCalledWith(
       expect.objectContaining({
-        url_params: "unknown=%2f&ApplicationName=DBX%20metadata",
+        url_params: "unknown=%2f&ApplicationName=Dataz%20metadata",
         jdbc_driver_paths: ["/new/postgresql.jar", "/new/helper.jar"],
       }),
     );
@@ -1373,7 +1373,7 @@ describe("ConnectionDialog plugin connection deep links", () => {
   };
 
   function sshDraft(): ConnectionDeepLinkDraft {
-    const draft = parseConnectionDeepLink("dbx://connection/new?v=1&type=ssh&host=10.0.0.9&port=2222&user=deploy&name=Prod%20SSH&one_time=true", { pluginProviders: [sshProvider] });
+    const draft = parseConnectionDeepLink("dataz://connection/new?v=1&type=ssh&host=10.0.0.9&port=2222&user=deploy&name=Prod%20SSH&one_time=true", { pluginProviders: [sshProvider] });
     expect(draft?.pluginProvider).toBeTruthy();
     return draft!;
   }
