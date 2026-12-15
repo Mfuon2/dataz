@@ -1246,8 +1246,12 @@ esac
         let mut config = codebuddy_config("default");
         config.codebuddy_cli_path = Some(executable.to_string_lossy().to_string());
         config.codebuddy_cli_env.insert("CODEBUDDY_CONFIG_DIR".to_string(), auth_dir.to_string_lossy().to_string());
-        config.codebuddy_cli_env.insert("DATAZ_TEST_PROJECT_DIR".to_string(), project_dir.to_string_lossy().to_string());
-        config.codebuddy_cli_env.insert("DATAZ_TEST_HOOK_MARKER".to_string(), hook_marker.to_string_lossy().to_string());
+        config
+            .codebuddy_cli_env
+            .insert("DATAZ_TEST_PROJECT_DIR".to_string(), project_dir.to_string_lossy().to_string());
+        config
+            .codebuddy_cli_env
+            .insert("DATAZ_TEST_HOOK_MARKER".to_string(), hook_marker.to_string_lossy().to_string());
         config
             .codebuddy_cli_env
             .insert("DATAZ_TEST_AUTH_PROBE_MARKER".to_string(), auth_probe_marker.to_string_lossy().to_string());

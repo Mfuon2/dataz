@@ -881,8 +881,14 @@ pub async fn consul_mesh_config_delete(
     expected_modify_index: u64,
 ) -> Result<bool, String> {
     ensure_connection_writable(&state, &connection_id, "Delete Consul Service Mesh config entry").await?;
-    dataz_core::consul::mesh::consul_mesh_config_delete_core(&state, &connection_id, &kind, &name, expected_modify_index)
-        .await
+    dataz_core::consul::mesh::consul_mesh_config_delete_core(
+        &state,
+        &connection_id,
+        &kind,
+        &name,
+        expected_modify_index,
+    )
+    .await
 }
 #[tauri::command]
 pub async fn consul_mesh_intentions_list(

@@ -57,6 +57,8 @@ test("object-group filters keep table, view, procedure, and function scopes isol
 
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
     checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
     deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
     listObjects,
@@ -155,6 +157,8 @@ test("supports object-group filters on catalogless databases with empty database
 
   vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
   vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
     checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
     deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
     listObjects: vi.fn().mockResolvedValue([]),

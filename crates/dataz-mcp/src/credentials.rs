@@ -100,15 +100,15 @@ fn read_existing_key() -> Result<(), String> {
     let keychain = SecKeychain::default_for_domain(SecPreferencesDomain::User)
         .map_err(|error| format!("KEYRING_ACCESS_FAILED: cannot open the user Keychain: {error}"))?;
     let (_password, _item) =
-        find_generic_password(Some(&[keychain]), "com.dataz.app.secret-store.v1", "local-data-encryption-key").map_err(
-            |error| {
+        find_generic_password(Some(&[keychain]), "com.dataz.app.secret-store.v1", "local-data-encryption-key")
+            .map_err(|error| {
                 if error.code() == -25300 {
-                    "SECRET_KEY_UNAVAILABLE: no existing Dataz Keychain key; use Desktop data-security setup".to_string()
+                    "SECRET_KEY_UNAVAILABLE: no existing Dataz Keychain key; use Desktop data-security setup"
+                        .to_string()
                 } else {
                     format!("KEYRING_ACCESS_FAILED: existing Dataz Keychain key cannot be authorized: {error}")
                 }
-            },
-        )?;
+            })?;
     Ok(())
 }
 

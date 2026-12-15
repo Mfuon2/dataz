@@ -44,7 +44,7 @@ export function getTreeNodeIconInfo(node: TreeNode): TreeNodeIconInfo | null {
     case "consul-root":
       return { icon: Database, colorClass: "text-blue-500" };
     case "table":
-      return { icon: Table, colorClass: "text-green-500" };
+      return { icon: Table, colorClass: "text-muted-foreground" };
     case "view":
       return { icon: Eye, colorClass: "text-purple-500" };
     case "materialized_view":
@@ -131,7 +131,7 @@ export function getTreeNodeIconInfo(node: TreeNode): TreeNodeIconInfo | null {
     case "package-body":
       return { icon: FileCode, colorClass: "text-cyan-400" };
     case "group-tables":
-      return { icon: Table, colorClass: "text-green-500" };
+      return { icon: Table, colorClass: "text-muted-foreground" };
     case "group-dolt-system-tables":
       return { icon: Table, colorClass: "text-slate-500" };
     case "group-views":

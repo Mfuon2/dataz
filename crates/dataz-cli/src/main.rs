@@ -457,11 +457,16 @@ async fn mongo_write_permissions(
         command => command,
     };
     let production_database = if let mongo::MongoCommand::Aggregate { pipeline, .. } = command_to_validate {
-        dataz_core::mcp_policy::ensure_mongo_database_execution_scope(&policy, &connection.id, target_database, pipeline)
-            .map_err(|message| match message.strip_prefix("QUERY_ERROR: ") {
-                Some(message) => CliError::new("QUERY_ERROR", message.to_string()),
-                None => CliError::new("SQL_BLOCKED", message),
-            })?;
+        dataz_core::mcp_policy::ensure_mongo_database_execution_scope(
+            &policy,
+            &connection.id,
+            target_database,
+            pipeline,
+        )
+        .map_err(|message| match message.strip_prefix("QUERY_ERROR: ") {
+            Some(message) => CliError::new("QUERY_ERROR", message.to_string()),
+            None => CliError::new("SQL_BLOCKED", message),
+        })?;
         for output_database in dataz_core::mcp_policy::mongo_pipeline_output_databases(pipeline, target_database)
             .map_err(|message| CliError::new("QUERY_ERROR", message))?
         {

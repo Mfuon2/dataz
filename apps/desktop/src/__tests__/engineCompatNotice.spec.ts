@@ -63,7 +63,7 @@ describe("engine compatibility notice", () => {
     // Desktop users cannot update a browser, and browser users cannot update WebKit.
     expect(script).toContain("12.7.6");
     expect(script).toContain("Safari 17.6");
-    expect(script).toContain("Chrome、Edge、Firefox、Safari");
+    expect(script).toContain("Chrome, Edge, Firefox or Safari");
     expect(script).toContain("Update your browser to the latest version");
   });
 

@@ -31,8 +31,10 @@ fn mongo_connection() -> ConnectionConfig {
 fn live_mongo_connection() -> ConnectionConfig {
     let mut connection = mongo_connection();
     connection.host = std::env::var("DATAZ_MCP_TEST_MONGO_HOST").expect("MongoDB host");
-    connection.port =
-        std::env::var("DATAZ_MCP_TEST_MONGO_PORT").unwrap_or_else(|_| "27017".to_string()).parse().expect("MongoDB port");
+    connection.port = std::env::var("DATAZ_MCP_TEST_MONGO_PORT")
+        .unwrap_or_else(|_| "27017".to_string())
+        .parse()
+        .expect("MongoDB port");
     connection.password = std::env::var("DATAZ_MCP_TEST_MONGO_PASSWORD").expect("MongoDB password");
     connection
 }

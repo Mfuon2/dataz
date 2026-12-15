@@ -1,17 +1,17 @@
 {
   "name": "@dataz-app/mcp-server",
   "version": "0.4.151",
-  "description": "MCP server for DBX — query databases from Claude Code, Cursor, and other AI agents",
+  "description": "MCP server for Dataz — query databases from Claude Code, Cursor, and other AI agents",
   "keywords": [
     "ai-agent",
     "claude",
     "database",
-    "dbx",
+    "dataz",
     "mcp",
     "mysql",
     "postgresql"
   ],
-  "homepage": "https://github.com/Mfuon2/dataz/tree/main/packages/mcp-server",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/packages/mcp-server",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

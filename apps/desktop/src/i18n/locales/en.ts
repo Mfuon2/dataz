@@ -1712,7 +1712,7 @@ export default {
     promptPasswordSubmit: "Connect",
     promptPasswordCancel: "Cancel",
     promptRememberPassword: "Remember password",
-    rememberPasswordSaveFailed: "Connected, but dataz could not remember the password: {message}",
+    rememberPasswordSaveFailed: "Connected, but Dataz could not remember the password: {message}",
     mysqlMissingPasswordHint: "No database password was sent. Enter the password and try again.",
     mysqlPasswordExpiredHint: "This MySQL account's password has expired. Set a new password when prompted or update it on the server.",
     expiredPasswordTitle: "Password expired",

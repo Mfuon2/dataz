@@ -15,7 +15,7 @@ const packageManifest = JSON.parse(readFileSync(join(packageRoot, "package.json"
 const cliManifest = readFileSync(join(repositoryRoot, "plugins/sdk/cli/Cargo.toml"), "utf8");
 const cliVersion = cliManifest.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
 if (cliVersion !== packageManifest.version) {
-  throw new Error(`@dataz-app/plugin-cli version ${packageManifest.version} does not match dbx-plugin-cli ${cliVersion ?? "unknown"}.`);
+  throw new Error(`@dataz-app/plugin-cli version ${packageManifest.version} does not match the Dataz plugin CLI version ${cliVersion ?? "unknown"}.`);
 }
 
 const sources = [
@@ -41,4 +41,4 @@ for (const [sourceRelative, destinationRelative] of sources) {
   });
 }
 
-writeFileSync(join(destinationRoot, "README.md"), "# Bundled Dataz Plugin SDK\n\nThis directory is bundled for `dataz-plugin package` and is managed by `@dbx-app/plugin-cli`.\n");
+writeFileSync(join(destinationRoot, "README.md"), "# Bundled Dataz Plugin SDK\n\nThis directory is bundled for `dataz-plugin package` and is managed by `@dataz-app/plugin-cli`.\n");

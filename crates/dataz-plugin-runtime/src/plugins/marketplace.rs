@@ -31,9 +31,8 @@ const REPOSITORIES_FILE: &str = ".repositories.json";
 const REPOSITORIES_LOCK_FILE: &str = ".repositories.lock";
 const OFFICIAL_CATALOG_URL: &str = "https://raw.githubusercontent.com/Mfuon2/dataz/main/plugins/catalog/index.json";
 const ADDITIONAL_OFFICIAL_TRUSTED_KEYS_JSON: Option<&str> = option_env!("DATAZ_PLUGIN_MARKETPLACE_TRUSTED_KEYS_JSON");
-const BUILTIN_OFFICIAL_TRUSTED_KEYS: &[(&str, &str)] = &[
-    ("dataz-store-release-2026", "vQA+wXZm3pfWlpCG7wZYxfhmHuQHz+fRIlRl6stgG5E="),
-];
+const BUILTIN_OFFICIAL_TRUSTED_KEYS: &[(&str, &str)] =
+    &[("dataz-store-release-2026", "vQA+wXZm3pfWlpCG7wZYxfhmHuQHz+fRIlRl6stgG5E=")];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -415,9 +414,8 @@ impl PluginMarketplace {
     pub async fn fetch_catalog(&self, repository: &PluginRepository) -> Result<PluginMarketplaceCatalog, String> {
         validate_repository(repository)?;
         let catalog_url = repository_catalog_url(repository)?;
-        let raw = self
-            .download_limited(catalog_url.clone(), MAX_PLUGIN_CATALOG_BYTES, "Plugin catalog", |_, _| {})
-            .await?;
+        let raw =
+            self.download_limited(catalog_url.clone(), MAX_PLUGIN_CATALOG_BYTES, "Plugin catalog", |_, _| {}).await?;
         let mut catalog: PluginMarketplaceCatalog = serde_json::from_slice(&raw)
             .map_err(|error| format!("Failed to parse plugin catalog from {catalog_url}: {error}"))?;
         validate_and_resolve_catalog(&mut catalog, repository, &catalog_url)?;
@@ -1774,11 +1772,15 @@ mod tests {
         let server = serve_package_once(listener, signed_package(&signing_key, key_id));
         let mut connection = None;
         let result = marketplace
-            .install_url_package(&format!("http://{address}/plugin.datazp"), PluginInstallPolicy::LocalSigned, |_, _| {
-                connection.get_or_insert_with(|| {
-                    lifecycle.begin_connection("marketplace.install", "Started during download").unwrap()
-                });
-            })
+            .install_url_package(
+                &format!("http://{address}/plugin.datazp"),
+                PluginInstallPolicy::LocalSigned,
+                |_, _| {
+                    connection.get_or_insert_with(|| {
+                        lifecycle.begin_connection("marketplace.install", "Started during download").unwrap()
+                    });
+                },
+            )
             .await;
         server.await.unwrap();
         assert!(result.unwrap_err().contains("Started during download"));
@@ -1816,7 +1818,11 @@ mod tests {
         let server = serve_package_once(listener, package);
         let marketplace = PluginMarketplace::new(root.path().to_path_buf(), "0.5.68").unwrap();
         let error = marketplace
-            .install_url_package(&format!("http://{address}/plugin.datazp"), PluginInstallPolicy::LocalSigned, |_, _| {})
+            .install_url_package(
+                &format!("http://{address}/plugin.datazp"),
+                PluginInstallPolicy::LocalSigned,
+                |_, _| {},
+            )
             .await
             .unwrap_err();
         server.await.unwrap();
@@ -1841,7 +1847,11 @@ mod tests {
         let server = serve_package_once(listener, package);
         let marketplace = PluginMarketplace::new(root.path().to_path_buf(), "0.5.68").unwrap();
         let error = marketplace
-            .install_url_package(&format!("http://{address}/plugin.datazp"), PluginInstallPolicy::LocalSigned, |_, _| {})
+            .install_url_package(
+                &format!("http://{address}/plugin.datazp"),
+                PluginInstallPolicy::LocalSigned,
+                |_, _| {},
+            )
             .await
             .unwrap_err();
         server.await.unwrap();

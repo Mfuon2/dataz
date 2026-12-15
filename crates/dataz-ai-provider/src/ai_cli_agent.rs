@@ -68,7 +68,8 @@ pub fn toml_string_array(values: &[&str]) -> String {
 }
 
 pub fn dbx_mcp_enabled_tools(agent_mode: bool) -> Vec<&'static str> {
-    let mut tools = vec!["dataz_list_connections", "dataz_list_tables", "dataz_describe_table", "dataz_get_schema_context"];
+    let mut tools =
+        vec!["dataz_list_connections", "dataz_list_tables", "dataz_describe_table", "dataz_get_schema_context"];
     if agent_mode {
         tools.push("dataz_execute_query");
         tools.push("dataz_execute_redis_command");
@@ -270,7 +271,8 @@ pub fn build_cli_agent_prompt(
     let mut sections = vec![
         format!("You are running inside Dataz Desktop as the {provider_label} CLI provider."),
         database_access.to_string(),
-        "Do not modify files or run shell commands. The Dataz MCP server is the only intended tool surface.".to_string(),
+        "Do not modify files or run shell commands. The Dataz MCP server is the only intended tool surface."
+            .to_string(),
         String::new(),
         "## System instructions".to_string(),
         system_prompt.to_string(),

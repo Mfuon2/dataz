@@ -570,7 +570,8 @@ pub(crate) fn oracle_snapshot_trigger_source(
         .ok_or("Trigger statement/body is missing from schema snapshot")?;
     let enabled = trigger.enabled.ok_or("Trigger firing state is unavailable")?;
     let statement = statement.trim();
-    let mut ddl = if let Some(source) = dataz_sql_core::object_source_sql::oracle_trigger_source_with_create(statement)? {
+    let mut ddl = if let Some(source) = dataz_sql_core::object_source_sql::oracle_trigger_source_with_create(statement)?
+    {
         source
     } else {
         if trigger.condition.as_deref().is_some_and(|condition| !condition.trim().is_empty()) {

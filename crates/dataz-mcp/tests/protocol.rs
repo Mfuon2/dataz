@@ -557,7 +557,8 @@ async fn initializes_lists_tools_and_calls_a_tool() {
     assert_eq!(mime_type.as_deref(), Some("text/markdown"));
     assert!(text.contains("catalog-"), "{text}");
 
-    let result = client.peer().call_tool(CallToolRequestParams::new("dataz_list_connections")).await.expect("call tool");
+    let result =
+        client.peer().call_tool(CallToolRequestParams::new("dataz_list_connections")).await.expect("call tool");
     let response = result.content[0].as_text().expect("text response");
     assert!(response.text.contains("catalog-"), "{}", response.text);
 

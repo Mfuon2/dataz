@@ -42,7 +42,7 @@ const allCategories = new Set(Object.keys(categoryLabels) as SettingsCategory[])
 describe("settings search", () => {
   it.each([
     ["connection.httpTunnelProtocol", "Tunnel wire protocol", "wire protocol"],
-    ["connection.httpTunnelProtocolDbx", "Dataz tunnel protocol", "dbx tunnel"],
+    ["connection.httpTunnelProtocolDbx", "Dataz tunnel protocol", "dataz tunnel"],
     ["connection.httpTunnelProtocolNavicat", "Navicat tunnel protocol", "navicat tunnel"],
     ["connection.httpTunnelProtocolSqlyog", "SQLyog tunnel protocol", "sqlyog tunnel"],
   ])("finds %s under the existing tunnel management entry", (translationKey, label, query) => {

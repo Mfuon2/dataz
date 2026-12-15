@@ -146,6 +146,8 @@ describe("connectionStore timeout recovery", () => {
     const connectDb = vi.fn().mockResolvedValue("pg-1");
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       connectDb,
       disconnectDb: vi.fn().mockResolvedValue(undefined),
@@ -946,6 +948,8 @@ describe("connectionStore timeout recovery", () => {
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       connectDb,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       disconnectDb,

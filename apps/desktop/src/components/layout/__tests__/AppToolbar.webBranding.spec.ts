@@ -241,6 +241,7 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
   });
 
   it("folds and restores labels progressively without changing the user's preference", async () => {
+    Object.assign(useSettingsStore().editorSettings.toolbarItems, { ai: true, sqlLibrary: true, pluginCenter: true });
     localStorage.setItem("dbx-right-toolbar-labels", "true");
     const { host, unmount } = mount();
     const toolbar = host.querySelector<HTMLElement>(".app-toolbar")!;

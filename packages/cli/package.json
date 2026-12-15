@@ -1,7 +1,7 @@
 {
   "name": "@dataz-app/cli",
   "version": "0.4.151",
-  "description": "Command line interface for DBX database connections, schema, and safe queries",
+  "description": "Command line interface for Dataz database connections, schema, and safe queries",
   "keywords": [
     "ai-agent",
     "automation",
@@ -13,7 +13,7 @@
     "postgresql",
     "terminal"
   ],
-  "homepage": "https://github.com/Mfuon2/dataz/tree/main/packages/cli",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/packages/cli",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

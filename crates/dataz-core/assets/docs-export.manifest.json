@@ -1,7 +1,7 @@
 {
   "sources": {
     "apps/desktop/public/fonts/geist-latin-wght-normal.woff2": "19f9c92546aa300c312235e3125af1b81394d8db9a4bc4a425cd5b641d2d54e1",
-    "apps/desktop/src/docs-export/ExportApp.vue": "499ba5beb89cc411ef32f92d9aaff356a43663f5f455a0a168bb3ade86dd143c",
+    "apps/desktop/src/docs-export/ExportApp.vue": "db7831fa5cd2434ca8202d8bd6be182f2c92efbbb76ee82ffd3be8c4237ccd60",
     "apps/desktop/src/docs-export/export.css": "c96e413fb305e7b06932248d6f03e68ad05928954dc89bac075a79a6d4cf4a9d",
     "apps/desktop/src/docs-export/exportPayload.ts": "bc50285add374ee4a0bf86fc8a6821518736f8478e3a98d91947965a2d94459f",
     "apps/desktop/src/docs-export/exportTranslate.ts": "ac9676521cff38a2a945dd2b7c5b7fda9da0b435106f2bb9a77c4a6bfb1e8b84",
@@ -23,7 +23,7 @@
     "apps/desktop/src/docs/docs.css": "7a2b1f5344b453c7d3673eff7027f7226d0011eb714561e33d1a3e19bc3431c9",
     "apps/desktop/src/docs/docsIndex.ts": "7e993b2039761c69dca2a1eb440eae1d24ac0e8d67802091221f52aaf73a5d72",
     "apps/desktop/src/docs/docsKeys.ts": "f98396155fd83b595080a9311092b86cd50d637f01b0986abe17d56568bdbb24",
-    "apps/desktop/src/docs/docsRoute.ts": "bd7a97b31bef4825e518596937c302a8792ea45e2e31c5b7a1066390aa4de5d2",
+    "apps/desktop/src/docs/docsRoute.ts": "1a91e4306dbb0f460b7cfc83b51ac600ad31fc25a5f8d9ecb0994114d986b369",
     "apps/desktop/src/docs/docsSearch.ts": "2ca70bb8c31510823058b62402999d158592844a6f57205b5a73019d320ef84f",
     "apps/desktop/src/docs/docsWarnings.ts": "0378b27c0c7c841fc9703f4522e13944ee1116db2fbda823f9cd7a8e8fdd3134",
     "apps/desktop/src/docs/groupColor.ts": "a6cee9c5af8e531eaf15486678307b8cad41e75b9ec688ebae6f33c8a0da6a73",
@@ -37,12 +37,12 @@
     "apps/desktop/src/i18n/locales/docs/pt-BR.ts": "f92c0b95b1b807c60a5136677808ed5014d9061dffd970aa5866eb1c82300dc5",
     "apps/desktop/src/i18n/locales/docs/zh-CN.ts": "2092c39277f2a6774405124d1f167bbcbc5f633d8f82bbd2b28ff5e12d78f3f7",
     "apps/desktop/src/i18n/locales/docs/zh-TW.ts": "691cf502248dbd09358c6c276990945013b26c52fb682bcd56b26f378daea29c",
-    "apps/desktop/src/lib/app/localeOptions.ts": "ee15c2a234ed22a81fcd0221b9c8a111325ef63c9bed9c95b8dfc10a8f02ceea",
+    "apps/desktop/src/lib/app/localeOptions.ts": "5132dacc0d086a0e002fa472f1c2601ddef686c81f139d30a4930ff03143c95e",
     "apps/desktop/src/lib/common/utils.ts": "76c4b2af1e03edeb8db389d9b2c1b56b72a57a1b5198d4e224671c1445c527da",
     "apps/desktop/src/lib/database/postgresTypeDisplay.ts": "3241ab8261cb3cab71c4700c95619d29862e45ea083b50e5dc0437bae61e4900",
     "apps/desktop/src/lib/diagram/erDiagram.ts": "c22416a9a5ec5e619acc2d8bc5451254a25abe29fc518e9fb4f611e076fe7b1f",
-    "apps/desktop/src/styles/tokens.css": "74540d2b4c3ff4d3464c47e56df953182677270318da84930c9c4a7ca5b8db5b",
-    "apps/desktop/tsconfig.json": "ee02ba8f2f257b86235cd3053e8d6fbfefd7c39e0807b4ea5e36e133a78e836c",
+    "apps/desktop/src/styles/tokens.css": "a409efd37f07b11e10617de1f07471067c715325ee60c7f3804f6dbed197209e",
+    "apps/desktop/tsconfig.json": "fe526c11f0acfa59aaceef7369b48e462a40ce45051d9d149775ad19b9ce57e7",
     "apps/desktop/vite.docs-export.config.ts": "871639edf7e3d48e32ee142cf304c84ce514fcf507bc0c8e5d33d493716b3d52"
   },
   "deps": {

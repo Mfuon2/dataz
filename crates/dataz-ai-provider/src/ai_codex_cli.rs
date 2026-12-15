@@ -1867,7 +1867,8 @@ mod tests {
     #[test]
     fn codex_command_includes_authorized_plugin_external_tools_and_rejects_non_plugin_injection() {
         let base_spec = build_codex_exec_command(&codex_config("default"), "check remote file", &run_options());
-        let base_enabled = base_spec.args.iter().find(|arg| arg.starts_with("mcp_servers.dataz.enabled_tools=")).unwrap();
+        let base_enabled =
+            base_spec.args.iter().find(|arg| arg.starts_with("mcp_servers.dataz.enabled_tools=")).unwrap();
         assert!(base_enabled.contains("\"dataz_list_connections\""));
         assert!(!base_enabled.contains("\"dataz_ssh__sftp_stat\""));
         assert!(!base_enabled.contains("\"dataz_ssh__sftp_list_dir\""));

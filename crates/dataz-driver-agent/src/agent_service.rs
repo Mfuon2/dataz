@@ -316,7 +316,8 @@ fn replace_old_jre_dir(path: &Path) -> Result<Option<PathBuf>, String> {
     }
 }
 
-const REGISTRY_PATH: &str = "https://github.com/Mfuon2/dataz/releases/download/agents-latest/agent-registry.signed.json";
+const REGISTRY_PATH: &str =
+    "https://github.com/Mfuon2/dataz/releases/download/agents-latest/agent-registry.signed.json";
 const REGISTRY_R2_PATH: &str = "agents/agent-registry.signed.json";
 const REGISTRY_SIGNATURE_CONTEXT: &[u8] = b"dbx-agent-registry-v1\n";
 const MAX_REGISTRY_SIZE: usize = 4 * 1024 * 1024;
@@ -748,8 +749,8 @@ async fn fetch_verified_registry(
         }
     };
 
-    let config: serde_json::Value = serde_json::from_str(include_str!("../../../src-tauri/tauri.conf.json"))
-        .map_err(|error| error.to_string())?;
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../../../src-tauri/tauri.conf.json")).map_err(|error| error.to_string())?;
     let public_key = config
         .pointer("/plugins/updater/pubkey")
         .and_then(serde_json::Value::as_str)

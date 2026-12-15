@@ -32,7 +32,7 @@ function metadataErrorMessage(error: unknown): string {
  */
 export function isCompletionMetadataBusyError(error: unknown): boolean {
   const message = metadataErrorMessage(error).toLowerCase();
-  return message.includes("dbx metadata pool is busy") || message.includes("connection pool checkout timed out");
+  return message.includes("dataz metadata pool is busy") || message.includes("connection pool checkout timed out");
 }
 
 export interface CompletionMetadataRetryEvent {

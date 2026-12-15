@@ -5,10 +5,10 @@ import { basename, dirname, join, resolve } from "node:path";
 
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const platformPackages = {
-  "darwin-arm64": ["plugin-cli-darwin-arm64", "dbx-plugin"],
-  "darwin-x64": ["plugin-cli-darwin-x64", "dbx-plugin"],
-  "linux-arm64": ["plugin-cli-linux-arm64-gnu", "dbx-plugin"],
-  "linux-x64": ["plugin-cli-linux-x64-gnu", "dbx-plugin"],
+  "darwin-arm64": ["plugin-cli-darwin-arm64", "dataz-plugin"],
+  "darwin-x64": ["plugin-cli-darwin-x64", "dataz-plugin"],
+  "linux-arm64": ["plugin-cli-linux-arm64-gnu", "dataz-plugin"],
+  "linux-x64": ["plugin-cli-linux-x64-gnu", "dataz-plugin"],
   "win32-arm64": ["plugin-cli-win32-arm64", "dataz-plugin.exe"],
   "win32-x64": ["plugin-cli-win32-x64", "dataz-plugin.exe"],
 };
@@ -18,7 +18,7 @@ if (!platformPackage) {
   throw new Error(`No DBX Plugin CLI package smoke test is defined for ${platformKey}.`);
 }
 
-const temporaryRoot = mkdtempSync(join(tmpdir(), "dbx-plugin-cli-package-"));
+const temporaryRoot = mkdtempSync(join(tmpdir(), "dataz-plugin-cli-package-"));
 const cargoTarget = join(temporaryRoot, "cargo-target");
 const tarballDirectory = join(temporaryRoot, "tarballs");
 const installDirectory = join(temporaryRoot, "install");
@@ -30,7 +30,7 @@ try {
   cpSync(join(repositoryRoot, "packages", platformPackage[0]), stagedPlatformDirectory, { recursive: true });
   const stagedBinaryDirectory = join(stagedPlatformDirectory, "bin");
   mkdirSync(stagedBinaryDirectory, { recursive: true });
-  const sourceBinary = join(cargoTarget, "release", process.platform === "win32" ? "dataz-plugin.exe" : "dbx-plugin");
+  const sourceBinary = join(cargoTarget, "release", process.platform === "win32" ? "dataz-plugin.exe" : "dataz-plugin");
   const stagedBinary = join(stagedBinaryDirectory, platformPackage[1]);
   copyFileSync(sourceBinary, stagedBinary);
   if (process.platform !== "win32") chmodSync(stagedBinary, 0o755);
@@ -47,13 +47,13 @@ try {
   }
 
   mkdirSync(installDirectory, { recursive: true });
-  writeFileSync(join(installDirectory, "package.json"), `${JSON.stringify({ name: "dbx-plugin-cli-package-smoke", private: true }, null, 2)}\n`);
+  writeFileSync(join(installDirectory, "package.json"), `${JSON.stringify({ name: "dataz-plugin-cli-package-smoke", private: true }, null, 2)}\n`);
   run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", ...tarballs], { cwd: installDirectory });
 
-  const command = join(installDirectory, "node_modules", ".bin", process.platform === "win32" ? "dbx-plugin.cmd" : "dbx-plugin");
+  const command = join(installDirectory, "node_modules", ".bin", process.platform === "win32" ? "dataz-plugin.cmd" : "dataz-plugin");
   const version = run(command, ["--version"], { cwd: installDirectory, capture: true });
   const expectedVersion = JSON.parse(readFileSync(join(repositoryRoot, "packages/plugin-cli/package.json"), "utf8")).version;
-  if (version.stdout.trim() !== `dbx-plugin ${expectedVersion}`) {
+  if (version.stdout.trim() !== `dataz-plugin ${expectedVersion}`) {
     throw new Error(`Unexpected installed CLI version output: ${version.stdout.trim()}`);
   }
 
@@ -178,7 +178,7 @@ function run(command, args, options = {}) {
   if (process.platform === "win32" && command === "npm") {
     args = [process.env.npm_execpath || join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js"), ...args];
     command = process.execPath;
-  } else if (process.platform === "win32" && command.endsWith("dbx-plugin.cmd")) {
+  } else if (process.platform === "win32" && command.endsWith("dataz-plugin.cmd")) {
     args = [join(dirname(command), "../@dataz-app/plugin-cli/bin/dataz-plugin.js"), ...args];
     command = process.execPath;
   }

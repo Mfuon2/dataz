@@ -215,10 +215,10 @@ describe("engine compatibility notice rendering", () => {
 
   it("names exactly what to upgrade instead of a bare 'update it'", () => {
     const mac = runProbe({ capabilities: SAFARI_16_2, userAgent: SAFARI_16_2_UA, desktop: true });
-    expect(mac.noticeText).toContain("把 Safari 升级到最新版");
+    expect(mac.noticeText).toContain("update Safari from System Settings");
 
     const web = runProbe({ capabilities: SAFARI_16_2, userAgent: SAFARI_16_2_UA });
-    expect(web.noticeText).toContain("把浏览器升级到最新版本");
+    expect(web.noticeText).toContain("update your browser to the latest version");
 
     // Windows/Linux desktop clients ship their own WebView, so the fix is the operating system.
     const windowsDesktop = runProbe({
@@ -227,7 +227,7 @@ describe("engine compatibility notice rendering", () => {
       platform: "Win32",
       desktop: true,
     });
-    expect(windowsDesktop.noticeText).toContain("升级操作系统以更新系统内置的 WebView");
+    expect(windowsDesktop.noticeText).toContain("update your operating system so its built-in WebView is updated");
     expect(windowsDesktop.noticeText).not.toContain("Safari");
   });
 

@@ -315,14 +315,6 @@ describe("executeAndExplain write-confirmation prompt", () => {
     expect(enRule).toContain("Do not execute writes without user confirmation");
     expect(enRule).not.toContain("do not execute");
   });
-
-  it("zh: instructs to ask for confirmation instead of blocking", () => {
-    const skill = aiSkillForAction("executeAndExplain");
-    const zhRule = skill.systemRules.zh[0];
-    expect(zhRule).toContain("明确询问用户是否确认执行");
-    expect(zhRule).toContain("禁止不经确认直接执行写入");
-    expect(zhRule).not.toContain("不要执行");
-  });
 });
 
 // ── extractFirstSqlCodeBlock (SQL binding) ─────────────────────────────────

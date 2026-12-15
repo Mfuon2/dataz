@@ -57,7 +57,8 @@ describe("fork-aware workflow contract", () => {
       const workflow = readWorkflow(file);
       const guardLines = jobGuardLines(workflow, jobId);
       expect(guardLines, `job ${jobId} has a repository guard`).toHaveLength(1);
-      expect(guardLines[0]?.trim()).toBe(`if: ${GUARD}`);
+      const expectedGuard = file === "update-nix-pnpm-hash.yml" ? "github.repository == 'Mfuon2/dataz'" : GUARD;
+      expect(guardLines[0]?.trim()).toBe(`if: ${expectedGuard}`);
       // Job-level condition: the `if:` sits directly on the job, not inside a step.
       expect(guardLines[0], `job ${jobId} guard is job-level`).toMatch(/^ {4}if:/);
     });

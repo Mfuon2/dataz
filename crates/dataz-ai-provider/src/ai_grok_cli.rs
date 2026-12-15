@@ -1018,7 +1018,9 @@ esac
         config.grok_cli_env.insert("GROK_HOME".to_string(), project_dir.join(".grok").to_string_lossy().to_string());
         config.grok_cli_env.insert("GROK_AUTH_PATH".to_string(), "/selected/auth.json".to_string());
         config.grok_cli_env.insert("DATAZ_TEST_PROJECT_DIR".to_string(), project_dir.to_string_lossy().to_string());
-        config.grok_cli_env.insert("DATAZ_TEST_MODELS_MARKER".to_string(), fallback_marker.to_string_lossy().to_string());
+        config
+            .grok_cli_env
+            .insert("DATAZ_TEST_MODELS_MARKER".to_string(), fallback_marker.to_string_lossy().to_string());
         config
             .grok_cli_env
             .insert("DATAZ_TEST_INFERENCE_MARKER".to_string(), inference_marker.to_string_lossy().to_string());

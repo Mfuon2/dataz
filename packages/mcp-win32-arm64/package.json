@@ -1,7 +1,7 @@
 {
   "name": "@dataz-app/mcp-win32-arm64",
   "version": "0.4.151",
-  "description": "Precompiled DBX MCP Rust binary for win32 arm64",
+  "description": "Precompiled Dataz MCP Rust binary for win32 arm64",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -15,7 +15,7 @@
     "arm64"
   ],
   "bin": {
-    "dbx-mcp-native": "bin/dataz-mcp.exe"
+    "dataz-mcp-native": "bin/dataz-mcp.exe"
   },
   "files": [
     "bin"

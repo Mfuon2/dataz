@@ -982,7 +982,9 @@ impl LocalBackend {
                     migration.error_code.as_deref().unwrap_or("KEY_PROVIDER_UNAVAILABLE")
                 ));
             }
-            return Err("DATA_MIGRATION_REQUIRED: open Dataz Desktop or Web to complete the data security upgrade".into());
+            return Err(
+                "DATA_MIGRATION_REQUIRED: open Dataz Desktop or Web to complete the data security upgrade".into()
+            );
         }
         let configs = storage.load_connections().await?;
         let desktop_settings = storage.load_desktop_settings().await.unwrap_or_default();
@@ -1469,8 +1471,10 @@ impl DbxBackend for LocalBackend {
             if self.state.pool_handle(&connection.id).await.is_none() {
                 self.state.get_or_create_pool(&connection.id, None).await?;
             }
-            if matches!(self.state.pool_handle(&connection.id).await, Some(dataz_core::connection::PoolKind::MongoDb(_)))
-            {
+            if matches!(
+                self.state.pool_handle(&connection.id).await,
+                Some(dataz_core::connection::PoolKind::MongoDb(_))
+            ) {
                 return dataz_core::mongo_ops::mongo_list_databases_core(&self.state, &connection.id).await;
             }
             // Keep the existing metadata retry path for MongoDB agent pools.
@@ -1874,8 +1878,18 @@ impl DbxBackend for LocalBackend {
         database: &str,
         schema: &str,
     ) -> Result<Vec<TableInfo>, String> {
-        dataz_core::schema::list_tables_core(&self.state, &connection.id, database, schema, None, None, None, None, None)
-            .await
+        dataz_core::schema::list_tables_core(
+            &self.state,
+            &connection.id,
+            database,
+            schema,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
     }
 
     async fn get_columns(
@@ -6053,8 +6067,10 @@ mod tests {
     #[test]
     fn local_agent_directory_honors_desktop_storage_settings() {
         let data_dir = Path::new("C:/Users/user/AppData/Roaming/com.dataz.app");
-        let explicit =
-            DesktopSettings { agent_store_dir: Some("D:/Dataz/agents-custom".to_string()), ..DesktopSettings::default() };
+        let explicit = DesktopSettings {
+            agent_store_dir: Some("D:/Dataz/agents-custom".to_string()),
+            ..DesktopSettings::default()
+        };
         let legacy = DesktopSettings { driver_store_dir: Some("D:/Dataz/drivers".to_string()), ..Default::default() };
 
         assert_eq!(local_agent_dir(&explicit, data_dir), PathBuf::from("D:/Dataz/agents-custom"));

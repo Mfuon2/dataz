@@ -13,6 +13,8 @@ describe("connectionStore table virtual groups during disk reload", () => {
     });
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       loadConnections: vi.fn().mockResolvedValue([]),
       loadEditorSettings: vi.fn().mockResolvedValue(null),
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),

@@ -329,8 +329,16 @@ pub async fn list_table_children(
     limit: Option<usize>,
     offset: Option<usize>,
 ) -> Result<Vec<db::TableInfo>, String> {
-    dataz_core::schema::list_table_children_core(&state, &connection_id, &database, &schema, &parent_name, limit, offset)
-        .await
+    dataz_core::schema::list_table_children_core(
+        &state,
+        &connection_id,
+        &database,
+        &schema,
+        &parent_name,
+        limit,
+        offset,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -667,8 +675,14 @@ pub async fn list_indexes(
         return dataz_core::schema::exact_metadata::indexes(&state, &connection_id, &database, &schema, &table).await;
     }
     if let Some(catalog) = external_doris_catalog(&state, &connection_id, catalog.as_deref()).await {
-        return dataz_core::schema::list_doris_catalog_indexes_core(&state, &connection_id, &catalog, &database, &table)
-            .await;
+        return dataz_core::schema::list_doris_catalog_indexes_core(
+            &state,
+            &connection_id,
+            &catalog,
+            &database,
+            &table,
+        )
+        .await;
     }
     dataz_core::schema::list_indexes_core(&state, &connection_id, &database, &schema, &table).await
 }
@@ -751,7 +765,8 @@ pub async fn list_foreign_keys_for_database(
         if external_doris_catalog(&operation_app, &connection_id, catalog.as_deref()).await.is_some() {
             return Ok(std::collections::HashMap::new());
         }
-        dataz_core::schema::list_foreign_keys_for_database_core(&operation_app, &connection_id, &database, &schema).await
+        dataz_core::schema::list_foreign_keys_for_database_core(&operation_app, &connection_id, &database, &schema)
+            .await
     })
     .await
 }
@@ -771,8 +786,14 @@ pub async fn list_triggers(
         return dataz_core::schema::exact_metadata::triggers(&state, &connection_id, &database, &schema, &table).await;
     }
     if let Some(catalog) = external_doris_catalog(&state, &connection_id, catalog.as_deref()).await {
-        return dataz_core::schema::list_doris_catalog_triggers_core(&state, &connection_id, &catalog, &database, &table)
-            .await;
+        return dataz_core::schema::list_doris_catalog_triggers_core(
+            &state,
+            &connection_id,
+            &catalog,
+            &database,
+            &table,
+        )
+        .await;
     }
     dataz_core::schema::list_triggers_core_with_options(
         &state,
@@ -796,7 +817,8 @@ pub async fn list_constraints(
     exact_identity: Option<bool>,
 ) -> Result<Vec<dataz_core::db::ConstraintInfo>, String> {
     if exact_identity.unwrap_or(false) {
-        return dataz_core::schema::exact_metadata::constraints(&state, &connection_id, &database, &schema, &table).await;
+        return dataz_core::schema::exact_metadata::constraints(&state, &connection_id, &database, &schema, &table)
+            .await;
     }
     let _ = catalog;
     dataz_core::schema::list_constraints_core(&state, &connection_id, &database, &schema, &table).await
@@ -855,8 +877,15 @@ pub async fn list_doris_partitions(
     table: String,
     catalog: Option<String>,
 ) -> Result<dataz_core::db::DorisPartitionsResult, String> {
-    dataz_core::schema::list_doris_partitions_core(&state, &connection_id, &database, &schema, &table, catalog.as_deref())
-        .await
+    dataz_core::schema::list_doris_partitions_core(
+        &state,
+        &connection_id,
+        &database,
+        &schema,
+        &table,
+        catalog.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -899,7 +928,8 @@ pub async fn get_table_ddl(
         )
         .await?
     } else if let Some(catalog) = external_doris_catalog(&state, &connection_id, catalog.as_deref()).await {
-        dataz_core::schema::get_doris_catalog_table_ddl_core(&state, &connection_id, &catalog, &database, &table).await?
+        dataz_core::schema::get_doris_catalog_table_ddl_core(&state, &connection_id, &catalog, &database, &table)
+            .await?
     } else if portable.unwrap_or(false) {
         dataz_core::schema::get_table_export_ddl_core(&state, &connection_id, &database, &schema, &table, object_type)
             .await?

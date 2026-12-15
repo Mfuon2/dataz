@@ -130,10 +130,10 @@ mod tests {
     fn recognizes_only_mcp_replacement_temp_names() {
         for name in [
             "dataz-mcp.exe~RF8c73e4f.TMP",
-            "DBX-MCP.EXE~rfAb123.tmp",
+            "DATAZ-MCP.EXE~rfAb123.tmp",
             "dataz-mcp.exe~RF1.TMP",
             "dataz-mcp.exe.RF1A2B3C4D.TMP",
-            "DBX-MCP.EXE.rfabc.tmp",
+            "DATAZ-MCP.EXE.rfabc.tmp",
         ] {
             assert!(is_replacement_temp_file(name), "{name}");
         }
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn removes_only_matching_files_without_recursing() {
         let directory = TestDirectory::new();
-        let stale = ["dataz-mcp.exe~RF8c73e4f.TMP", "DBX-MCP.EXE~rfABC123.tmp"];
+        let stale = ["dataz-mcp.exe~RF8c73e4f.TMP", "DATAZ-MCP.EXE~rfABC123.tmp"];
         let preserved = ["dataz-mcp.exe", ".dbx-mcp-version", "other.tmp", "dataz-mcp.exe~RFxyz.TMP"];
         for name in stale.iter().chain(preserved.iter()) {
             fs::write(directory.0.join(name), b"original contents").unwrap();

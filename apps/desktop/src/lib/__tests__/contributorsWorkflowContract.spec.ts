@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const UPSTREAM_REPOSITORY = "t8y2/dbx";
+const UPSTREAM_REPOSITORY = "Mfuon2/dataz";
 // Normalize CRLF so line-based matching is checkout-independent.
 const workflow = readFileSync(resolve(process.cwd(), ".github/workflows/contributors.yml"), "utf8").replace(/\r\n/g, "\n");
 

@@ -95,7 +95,7 @@ impl RuntimeConfig {
         let is_loopback = ip.is_loopback();
         if !(is_loopback || (allow_remote && explicit_allow_remote)) {
             return Err(
-                "non-loopback HTTP binding requires both DATAZ_MCP_HTTP_ALLOW_REMOTE=1 and --http-allow-remote".into()
+                "non-loopback HTTP binding requires both DATAZ_MCP_HTTP_ALLOW_REMOTE=1 and --http-allow-remote".into(),
             );
         }
 
@@ -103,7 +103,8 @@ impl RuntimeConfig {
         let allowed_origins = comma_separated_env("DATAZ_MCP_HTTP_ALLOWED_ORIGINS");
         if !is_loopback && (allowed_hosts.is_empty() || allowed_origins.is_empty()) {
             return Err(
-                "non-loopback HTTP binding requires DATAZ_MCP_HTTP_ALLOWED_HOSTS and DATAZ_MCP_HTTP_ALLOWED_ORIGINS".into(),
+                "non-loopback HTTP binding requires DATAZ_MCP_HTTP_ALLOWED_HOSTS and DATAZ_MCP_HTTP_ALLOWED_ORIGINS"
+                    .into(),
             );
         }
 

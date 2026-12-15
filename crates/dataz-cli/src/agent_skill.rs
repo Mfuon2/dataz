@@ -409,9 +409,9 @@ mod tests {
         assert_eq!(output["action"], "installed");
         assert_eq!(output["status"], "up_to_date");
         assert_eq!(output["bundledVersion"], SKILL_VERSION);
-        assert!(directory.path().join("dbx/SKILL.md").exists());
-        assert!(directory.path().join("dbx/references/commands.md").exists());
-        assert!(directory.path().join(format!("dbx/{STATE_FILE_NAME}")).exists());
+        assert!(directory.path().join("dataz/SKILL.md").exists());
+        assert!(directory.path().join("dataz/references/commands.md").exists());
+        assert!(directory.path().join(format!("dataz/{STATE_FILE_NAME}")).exists());
     }
 
     #[test]
@@ -450,7 +450,7 @@ mod tests {
     fn status_reports_locally_modified_managed_skill() {
         let directory = tempfile::tempdir().unwrap();
         run(&args(&["agent", "setup"]), OutputFormat::Table, Some(directory.path()), false).unwrap();
-        fs::write(directory.path().join("dbx/SKILL.md"), "edited").unwrap();
+        fs::write(directory.path().join("dataz/SKILL.md"), "edited").unwrap();
         let output = run(&args(&["agent", "status"]), OutputFormat::Json, Some(directory.path()), false).unwrap();
         let output: serde_json::Value = serde_json::from_str(&output).unwrap();
         assert_eq!(output["status"], "modified");
@@ -505,7 +505,7 @@ mod tests {
     fn missing_main_file_is_treated_as_a_local_modification() {
         let directory = tempfile::tempdir().unwrap();
         run(&args(&["agent", "setup"]), OutputFormat::Table, Some(directory.path()), false).unwrap();
-        fs::remove_file(directory.path().join("dbx/SKILL.md")).unwrap();
+        fs::remove_file(directory.path().join("dataz/SKILL.md")).unwrap();
         let error = run(&args(&["agent", "setup"]), OutputFormat::Table, Some(directory.path()), false).unwrap_err();
         assert_eq!(error.code, "SKILL_MODIFIED");
     }

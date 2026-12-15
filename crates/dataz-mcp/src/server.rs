@@ -2503,7 +2503,10 @@ impl DbxMcpServer {
         }
         let plugin_id = request.plugin_id.trim();
         if plugin_id.is_empty() {
-            return tool_error("PLUGIN_ID_REQUIRED", "plugin_id is required; use dataz_plugin_list to find plugin ids.");
+            return tool_error(
+                "PLUGIN_ID_REQUIRED",
+                "plugin_id is required; use dataz_plugin_list to find plugin ids.",
+            );
         }
         let providers = match self.backend.list_plugin_mcp_tools().await {
             Ok(providers) => providers,
@@ -2652,7 +2655,10 @@ impl DbxMcpServer {
         }
         let plugin_id = request.plugin_id.trim();
         if plugin_id.is_empty() {
-            return tool_error("PLUGIN_ID_REQUIRED", "plugin_id is required; use dataz_plugin_list to find plugin ids.");
+            return tool_error(
+                "PLUGIN_ID_REQUIRED",
+                "plugin_id is required; use dataz_plugin_list to find plugin ids.",
+            );
         }
         let tool = request.tool.trim();
         if tool.is_empty() {
@@ -3090,7 +3096,8 @@ impl DbxMcpServer {
                 "Pass the underlying read-only SQL query directly without prefixing EXPLAIN or EXPLAIN ANALYZE; Dataz generates the dialect-specific estimated plan safely.",
             );
         }
-        if let Err(error) = dataz_core::query::read_only_gate::require_single_read_only_statement(sql, explain_db_type) {
+        if let Err(error) = dataz_core::query::read_only_gate::require_single_read_only_statement(sql, explain_db_type)
+        {
             return tool_error("EXPLAIN_QUERY_REJECTED", error.to_string());
         }
         if is_write_sql_for_database(sql, explain_db_type) {
@@ -5061,8 +5068,9 @@ impl DbxMcpServer {
         if let Err(error) = self.ensure_tool_allowed("dataz_update_connection").await {
             return error;
         }
-        if let Err(error) =
-            self.ensure_global_mcp_access(dataz_core::mcp_access::McpAccessLevel::Write, "dataz_update_connection").await
+        if let Err(error) = self
+            .ensure_global_mcp_access(dataz_core::mcp_access::McpAccessLevel::Write, "dataz_update_connection")
+            .await
         {
             return error;
         }
@@ -5245,8 +5253,9 @@ impl DbxMcpServer {
         if let Err(error) = self.ensure_tool_allowed("dataz_duplicate_connection").await {
             return error;
         }
-        if let Err(error) =
-            self.ensure_global_mcp_access(dataz_core::mcp_access::McpAccessLevel::Write, "dataz_duplicate_connection").await
+        if let Err(error) = self
+            .ensure_global_mcp_access(dataz_core::mcp_access::McpAccessLevel::Write, "dataz_duplicate_connection")
+            .await
         {
             return error;
         }
@@ -8422,15 +8431,18 @@ fn validate_mongo_command_with_groups(
         ));
     }
     if let MongoCommand::Aggregate { pipeline, .. } = command_to_validate {
-        dataz_core::mcp_policy::ensure_mongo_database_execution_scope(policy, &connection.id, target_database, pipeline)
-            .map_err(|error| {
-                let (code, message) = error
-                    .strip_prefix("QUERY_ERROR: ")
-                    .map_or(("DATABASE_EXECUTION_POLICY_OUT_OF_SCOPE", error.as_str()), |message| {
-                        ("QUERY_ERROR", message)
-                    });
-                tool_error(code, message)
-            })?;
+        dataz_core::mcp_policy::ensure_mongo_database_execution_scope(
+            policy,
+            &connection.id,
+            target_database,
+            pipeline,
+        )
+        .map_err(|error| {
+            let (code, message) = error
+                .strip_prefix("QUERY_ERROR: ")
+                .map_or(("DATABASE_EXECUTION_POLICY_OUT_OF_SCOPE", error.as_str()), |message| ("QUERY_ERROR", message));
+            tool_error(code, message)
+        })?;
         for output_database in mongo_aggregate_target_databases(pipeline, target_database)? {
             ensure_database_in_scope(database_scope, &output_database)?;
         }
@@ -8658,13 +8670,15 @@ fn format_credential_update_result(
         "skipped": skipped_rows,
     });
 
-    let updated_fields_label =
-        |item: &dataz_core::storage::McpUpdatedConnectionSummary| match (item.username_updated, item.password_updated) {
-            (true, true) => "username, password",
-            (true, false) => "username",
-            (false, true) => "password",
-            (false, false) => "none",
-        };
+    let updated_fields_label = |item: &dataz_core::storage::McpUpdatedConnectionSummary| match (
+        item.username_updated,
+        item.password_updated,
+    ) {
+        (true, true) => "username, password",
+        (true, false) => "username",
+        (false, true) => "password",
+        (false, false) => "none",
+    };
 
     let mut message = if mode == "connection_id" {
         if let Some(item) = result.updated.first() {
@@ -10568,7 +10582,10 @@ mod tests {
         };
         assert!(policy_allows_tool(&every_plugin, "dataz_kafka__kafka_topics_delete"));
         assert!(policy_allows_tool(&every_plugin, "dataz_ssh__sftp_list_dir"));
-        assert!(policy_allows_tool(&every_plugin, "dataz_plugin_list"), "exact entries keep working beside the wildcard");
+        assert!(
+            policy_allows_tool(&every_plugin, "dataz_plugin_list"),
+            "exact entries keep working beside the wildcard"
+        );
         assert!(!policy_allows_tool(&every_plugin, "dataz_execute_query"));
 
         let explicit = McpGlobalPolicy {
@@ -10689,8 +10706,10 @@ mod tests {
             ..Default::default()
         });
         let flat = DbxMcpServer::with_runtime_options(backend.clone(), McpScope::default(), false);
-        let flat =
-            flat.call_plugin_tool_dispatch("dataz_kafka__kafka_topics_delete", json!({ "topics": ["t"] })).await.unwrap();
+        let flat = flat
+            .call_plugin_tool_dispatch("dataz_kafka__kafka_topics_delete", json!({ "topics": ["t"] }))
+            .await
+            .unwrap();
         assert!(result_text(&flat).contains("MCP_READ_ONLY"), "{}", result_text(&flat));
 
         let lazy =
@@ -11211,7 +11230,9 @@ mod tests {
         let confirm = McpGlobalPolicy { prompt_high_risk_sql: true, ..safe_write.clone() };
         let call = |server: &DbxMcpServer| {
             let server = server.clone();
-            async move { server.call_plugin_tool_dispatch("dataz_ssh__ssh_exec", json!({ "command": "rm x" })).await.unwrap() }
+            async move {
+                server.call_plugin_tool_dispatch("dataz_ssh__ssh_exec", json!({ "command": "rm x" })).await.unwrap()
+            }
         };
 
         // Safe-write without the confirm switch refuses outright, without asking.
@@ -12416,7 +12437,8 @@ mod tests {
         for name in ["dataz_list_databases", "dataz_list_tables", "dataz_execute_query", "dataz_nacos_list_configs"] {
             assert!(!names.contains(name), "{name} requires a visible connection");
         }
-        for name in ["dataz_list_connections", "dataz_add_connection", "dataz_update_connection", "dataz_duplicate_connection"]
+        for name in
+            ["dataz_list_connections", "dataz_add_connection", "dataz_update_connection", "dataz_duplicate_connection"]
         {
             assert!(names.contains(name), "{name} is connection-less");
         }
@@ -13118,7 +13140,9 @@ mod tests {
 
     #[tokio::test]
     async fn update_connection_rejects_empty_credentials_and_read_only_connection_or_group() {
-        use dataz_core::mcp_access::{McpAccessLevel, McpAccessPolicy, McpAccessRule, McpRuleTarget, McpVisibilityMode};
+        use dataz_core::mcp_access::{
+            McpAccessLevel, McpAccessPolicy, McpAccessRule, McpRuleTarget, McpVisibilityMode,
+        };
 
         let mut conn_ro = connection("conn-ro", "Conn ReadOnly", "postgres", "app");
         conn_ro.host = "10.0.0.12".to_string();
@@ -14672,12 +14696,14 @@ mod tests {
 
         let follow_up = tokio::time::timeout(
             std::time::Duration::from_millis(250),
-            client.peer().call_tool(CallToolRequestParams::new("dataz_execute_query").with_arguments(arguments(json!({
-                "connection_id": "mysql",
-                "database": "app",
-                "session_id": session_id,
-                "sql": "SELECT 2"
-            })))),
+            client.peer().call_tool(CallToolRequestParams::new("dataz_execute_query").with_arguments(arguments(
+                json!({
+                    "connection_id": "mysql",
+                    "database": "app",
+                    "session_id": session_id,
+                    "sql": "SELECT 2"
+                }),
+            ))),
         )
         .await
         .expect("protocol cancellation must release the transaction operation slot")
@@ -16267,7 +16293,8 @@ mod tests {
 
         let mut access = McpAccessPolicy { default_access: McpAccessLevel::Full, ..Default::default() };
         let mut rule = McpAccessRule::default();
-        rule.toolset_ceilings.insert(dataz_core::mcp_access::SALESFORCE_WRITE_TOOLSET.to_string(), McpAccessLevel::Read);
+        rule.toolset_ceilings
+            .insert(dataz_core::mcp_access::SALESFORCE_WRITE_TOOLSET.to_string(), McpAccessLevel::Read);
         access.rules.insert(McpRuleTarget::Connection { id: "sfdc".into() }, rule);
         let backend = Arc::new(FakeBackend {
             connections: vec![salesforce_connection()],
@@ -16791,7 +16818,10 @@ mod tests {
 
         // Out-of-scope SSH connection and write/full plugin tools remain blocked.
         let out_of_scope = server
-            .call_plugin_tool_dispatch("dataz_ssh__sftp_stat", json!({ "dataz_connection": "ssh-2", "path": "/etc/hosts" }))
+            .call_plugin_tool_dispatch(
+                "dataz_ssh__sftp_stat",
+                json!({ "dataz_connection": "ssh-2", "path": "/etc/hosts" }),
+            )
             .await
             .unwrap();
         assert_eq!(out_of_scope.is_error, Some(true));

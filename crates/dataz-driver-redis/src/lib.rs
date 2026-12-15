@@ -7928,8 +7928,10 @@ mod tests {
                 assert_eq!(one, format!("db1:master{index}"));
             }
         }
-        let forwarded_port: u16 =
-            std::env::var("DATAZ_TEST_VALKEY_FORWARDED_PORT").expect("DATAZ_TEST_VALKEY_FORWARDED_PORT").parse().unwrap();
+        let forwarded_port: u16 = std::env::var("DATAZ_TEST_VALKEY_FORWARDED_PORT")
+            .expect("DATAZ_TEST_VALKEY_FORWARDED_PORT")
+            .parse()
+            .unwrap();
         let routes = pool
             .node_routes
             .iter()

@@ -1,7 +1,7 @@
 {
   "name": "@dataz-app/cli-linux-x64-gnu",
   "version": "0.4.151",
-  "description": "Precompiled DBX CLI binary for Linux x64 glibc",
+  "description": "Precompiled Dataz CLI binary for Linux x64 glibc",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
     "glibc"
   ],
   "bin": {
-    "dbx-native": "bin/dbx"
+    "dataz-native": "bin/dataz"
   },
   "files": [
     "bin"

@@ -150,15 +150,18 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(win7LoaderAuditScript).toContain('"WebView2: Failed to find an installed WebView2 runtime or non-stable Microsoft Edge installation."');
     expect(win7LoaderAuditScript).toContain("GetEncoding(28591)");
     expect(ciWorkflow).toContain("./.github/scripts/assert-webview2-win7-loader.ps1");
-    expect(releaseWorkflow).toContain("./.github/scripts/assert-webview2-win7-loader.ps1");
+  });
+
+  it("keeps Win7 in CI and gates Windows releases on signing", () => {
+    expect(releaseWorkflow).not.toContain("x86_64-win7-windows-msvc");
+    expect(releaseWorkflow).toContain("build-windows:\n    if: vars.DATAZ_WINDOWS_SIGNING == 'true'");
+    expect(releaseWorkflow).toContain("environment: release-signing");
+    expect(releaseWorkflow).toContain("./.github/scripts/assert-windows-stack-reserve.ps1");
   });
 
   it("caches Win7 Rust compilation without wrapping C or C++ compilers", () => {
-    const releaseWin7Job = releaseWorkflow.slice(releaseWorkflow.indexOf("  build-windows-7-offline:"), releaseWorkflow.indexOf("  static-browser:"));
     const ciWin7Job = ciWorkflow.slice(ciWorkflow.indexOf("  windows-win7-bundle:"), ciWorkflow.indexOf("  duckdb-windows-driver:"));
 
-    expect(releaseWin7Job).toMatch(/swatinem\/rust-cache@[a-f0-9]{40} # v2/);
-    expect(releaseWin7Job).not.toMatch(/RUSTC_WRAPPER|SCCACHE_|sccache/i);
     for (const line of [
       "RUSTC_WRAPPER: sccache",
       "SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}",
@@ -170,7 +173,6 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
       expect(ciWin7Job).toContain(line);
     }
     expect(ciWin7Job).not.toMatch(/^\s+(?:CC|CXX):/m);
-    expect(releaseWin7Job).not.toContain("CARGO_PROFILE_RELEASE_");
     expect(ciWin7Job).toContain('CARGO_PROFILE_RELEASE_LTO: "off"');
     expect(ciWin7Job).toContain('CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"');
   });
@@ -180,7 +182,6 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(win7RuntimeProbeScript).toContain('$ExpectedVersion = "109.0.1518.78"');
     expect(win7RuntimeProbeScript).toContain("msedgewebview2.exe");
     expect(ciWorkflow).toContain("./.github/scripts/assert-webview2-win7-runtime.ps1");
-    expect(releaseWorkflow).toContain("./.github/scripts/assert-webview2-win7-runtime.ps1");
   });
 
   it("passes the configured fixed-runtime folder to WebView2 discovery and creation", () => {
@@ -197,7 +198,6 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(win7InstallerAuditScript).toContain('"webview2-fixed-runtime\\msedgewebview2.exe"');
     expect(win7InstallerAuditScript).toContain('"dataz.exe"');
     expect(ciWorkflow).toContain("./.github/scripts/assert-win7-installer-content.ps1");
-    expect(releaseWorkflow).toContain("./.github/scripts/assert-win7-installer-content.ps1");
   });
 
   it("builds the Windows 7 executable with the production custom protocol", () => {
@@ -206,10 +206,7 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(appBuildScript).toContain("CARGO_CFG_TARGET_VENDOR");
     expect(ciWorkflow).toContain("build --locked --package dataz --release --features custom-protocol");
     expect(ciWorkflow).toContain("--target x86_64-win7-windows-msvc --timings");
-    expect(releaseWorkflow).toContain("--release --features custom-protocol --target x86_64-win7-windows-msvc");
     expect(ciWorkflow).toContain("TAURI_CONFIG = Get-Content src-tauri/tauri.webview2-win7-fixed.conf.json -Raw");
-    expect(releaseWorkflow).toContain("TAURI_CONFIG = Get-Content src-tauri/tauri.webview2-win7-fixed.conf.json -Raw");
     expect(ciWorkflow).toContain("target-feature=+crt-static");
-    expect(releaseWorkflow).toContain("target-feature=+crt-static");
   });
 });

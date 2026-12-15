@@ -457,7 +457,7 @@ export function buildGitHubIssueBody(body: string, imageUrls: string[], language
   }
   const source = language === "cn"
     ? "此 Issue 通过 dataz 官网匿名反馈入口提交，发布前已由提交者确认。"
-    : "This Issue was submitted through the anonymous dataz website form and confirmed before publication.";
+    : "This Issue was submitted through the anonymous Dataz website form and confirmed before publication.";
   sections.push(`---\n\n_${source}_`);
   return sections.join("\n\n");
 }

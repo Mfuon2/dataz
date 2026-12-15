@@ -276,12 +276,15 @@ impl OracleSchemaSyncTableDdl {
                     rebase_oracle_trigger_ddl(&source, &self.table_mapping(target_owner, target_table), &mappings)?;
                 let (_, triggers) = extract_oracle_table_triggers(&mapped, target_owner, target_table)?;
                 Ok(triggers)
-            })();
+            })(
+            );
             match result {
                 Ok(triggers) => {
                     if let Some(existing) = &existing {
-                        match dataz_sql_core::object_source_sql::oracle_trigger_definitions_match(existing, &triggers[0])
-                        {
+                        match dataz_sql_core::object_source_sql::oracle_trigger_definitions_match(
+                            existing,
+                            &triggers[0],
+                        ) {
                             Ok(true) => {}
                             result => issues.push(MissingRollbackObject {
                                 kind: "trigger".into(),

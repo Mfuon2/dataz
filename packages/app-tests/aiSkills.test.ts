@@ -24,15 +24,16 @@ test("defines one internal AI skill per assistant action", () => {
 
     assert.equal(skill.action, action);
     assert.match(skill.id, /^[a-z][a-z0-9_]*$/);
-    assert.ok(skill.title.zh);
+
     assert.ok(skill.title.en);
+    assert.doesNotMatch(JSON.stringify(skill), /\p{Script=Han}/u);
     // general skill has empty contextNeeds, others must have at least one
     if (action !== "general") {
       assert.ok(skill.contextNeeds.length > 0);
     }
-    assert.ok(skill.systemRules.zh.length > 0);
+
     assert.ok(skill.systemRules.en.length > 0);
-    assert.ok(skill.userInstruction.zh.length > 0);
+
     assert.ok(skill.userInstruction.en.length > 0);
   }
 });
@@ -40,16 +41,16 @@ test("defines one internal AI skill per assistant action", () => {
 test("captures safety and output contracts for agent-ready skills", () => {
   const generate = aiSkillForAction("generate");
   assert.equal(generate.riskPolicy, "readonly_preferred");
-  assert.match(generate.outputContract.zh.join("\n"), /第一个 ```sql 代码块/);
-  assert.match(generate.systemRules.zh.join("\n"), /外键关系/);
+  assert.match(generate.outputContract.en.join("\n"), /first ```sql code block/);
+  assert.match(generate.systemRules.en.join("\n"), /foreign key relationships/);
 
   const optimize = aiSkillForAction("optimize");
   assert.equal(optimize.riskPolicy, "readonly");
   assert.deepEqual(optimize.contextNeeds, ["currentSql", "schema", "indexes", "foreignKeys"]);
-  assert.match(optimize.systemRules.zh.join("\n"), /索引信息/);
-  assert.match(optimize.outputContract.zh.join("\n"), /最多 3 条说明/);
+  assert.match(optimize.systemRules.en.join("\n"), /index information/);
+  assert.match(optimize.outputContract.en.join("\n"), /at most 3 notes/);
 
   const fix = aiSkillForAction("fix");
   assert.ok(fix.contextNeeds.includes("lastError"));
-  assert.match(fix.outputContract.zh.join("\n"), /错误原因/);
+  assert.match(fix.outputContract.en.join("\n"), /error cause/);
 });

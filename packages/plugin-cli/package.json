@@ -1,15 +1,15 @@
 {
   "name": "@dataz-app/plugin-cli",
   "version": "0.1.11",
-  "description": "Create and package DBX plugins without compiling the DBX plugin CLI",
+  "description": "Create and package Dataz plugins without compiling the Dataz plugin CLI",
   "keywords": [
     "cli",
     "database",
-    "dbx",
+    "dataz",
     "plugin",
     "plugin-development"
   ],
-  "homepage": "https://github.com/Mfuon2/dataz/tree/main/plugins",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/plugins",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

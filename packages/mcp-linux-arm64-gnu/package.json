@@ -1,7 +1,7 @@
 {
   "name": "@dataz-app/mcp-linux-arm64-gnu",
   "version": "0.4.151",
-  "description": "Precompiled DBX MCP Rust binary for linux arm64",
+  "description": "Precompiled Dataz MCP Rust binary for linux arm64",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
     "glibc"
   ],
   "bin": {
-    "dbx-mcp-native": "bin/dataz-mcp"
+    "dataz-mcp-native": "bin/dataz-mcp"
   },
   "files": [
     "bin"

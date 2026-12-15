@@ -1338,6 +1338,7 @@ dependencies = [
 name = "dataz-driver-agent"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "crc",
  "dataz-platform",
@@ -1346,6 +1347,7 @@ dependencies = [
  "flate2",
  "futures",
  "log",
+ "minisign-verify",
  "percent-encoding",
  "reqwest",
  "serde",
@@ -1569,23 +1571,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-duckdb-driver"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "chrono-tz",
- "dataz-core",
- "duckdb",
- "log",
- "serde",
- "serde_json",
- "sysinfo",
- "tokio",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
 name = "dataz-formats"
 version = "0.1.0"
 dependencies = [
@@ -1724,6 +1709,23 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
+]
+
+[[package]]
+name = "dbx-duckdb-driver"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "dataz-core",
+ "duckdb",
+ "log",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+ "tokio-util",
+ "uuid",
 ]
 
 [[package]]
@@ -3502,6 +3504,12 @@ dependencies = [
  "memo-map",
  "serde",
 ]
+
+[[package]]
+name = "minisign-verify"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22f9645cb765ea72b8111f36c522475d2daa0d22c957a9826437e97534bc4e9e"
 
 [[package]]
 name = "miniz_oxide"
