@@ -107,7 +107,7 @@ async function loadVhosts() {
     const namespaces = await mqListNamespaces(props.connectionId, RABBITMQ_MQ_TENANT);
     vhosts.value = namespaces.map((ns) => ns.namespace);
   } catch (e: unknown) {
-    console.warn("[DBX] Failed to load RabbitMQ vhosts:", e);
+    console.warn("[Dataz] Failed to load RabbitMQ vhosts:", e);
   }
 }
 
@@ -523,7 +523,7 @@ watch(
   width: min(280px, 28vw);
   min-width: 160px;
   padding: 6px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   background: var(--color-background);
   color: var(--color-text);
@@ -579,7 +579,7 @@ watch(
 .data-table {
   overflow: auto;
   background: var(--color-background);
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
 }
 
@@ -595,12 +595,12 @@ th {
   font-size: 13px;
   color: var(--color-text-secondary);
   background: var(--color-background-secondary);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   font-size: 13px;
 }
 
@@ -691,7 +691,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -708,7 +708,7 @@ button:disabled {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 
 .form-group {
@@ -727,7 +727,7 @@ button:disabled {
 .form-group select {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 14px;
   box-sizing: border-box;

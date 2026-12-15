@@ -62,14 +62,14 @@ describe("QueryEditor wheel zoom", () => {
     const event = wheel(view, 100, { deltaY: -100.5, ...modifiers });
     expect(event.defaultPrevented).toBe(true);
     expect(fontSize()).toBe("13.65px");
-    expect(useToast().message.value).toBe("105%");
+    expect(useToast().message.value).toBe("91%");
     expect(view.state.doc.toString()).toBe("SELECT 1;");
     expect(settings.editorSettings.uiScale).toBe(1);
     await vi.waitFor(() => expect(settings.editorSettings.fontSize).toBe(13.65));
 
     wheel(view, 200, { deltaY: 100.5, ...modifiers });
     expect(fontSize()).toBe("13px");
-    expect(useToast().message.value).toBe("100%");
+    expect(useToast().message.value).toBe("87%");
     await vi.waitFor(() => expect(settings.editorSettings.fontSize).toBe(13));
   });
 

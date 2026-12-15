@@ -351,7 +351,7 @@ test("blocked native dialogs surface as diagnostics instead of failing silently"
   assert.equal((await call({ name: "print" })).status, 400);
   assert.equal((await call({ name: "prompt", message: "x".repeat(201) })).status, 400);
 
-  const entries = host.diagnostics.snapshot().filter((e) => e.message === "原生弹窗在 DBX 里不会显示，请改用页内对话框");
+  const entries = host.diagnostics.snapshot().filter((e) => e.message === "原生弹窗在 Dataz 里不会显示，请改用页内对话框");
   assert.deepEqual(
     entries.map((e) => [e.level, e.category, e.details.method, e.details.params]),
     [

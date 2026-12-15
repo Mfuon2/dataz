@@ -29,7 +29,7 @@ class Db2ExplainPlanTest {
     void agentReturnsTaggedPlanWithoutExecutingBusinessQuery() {
         JdbcBoundary jdbc = new JdbcBoundary();
         JsonObject plan = JsonParser.parseString(jdbc.agent().getExplainInfo(
-            "SELECT * FROM ORDERS WHERE NOTE = ';'; -- trailing comment", "DBX", "APP", 9, "explain"
+            "SELECT * FROM ORDERS WHERE NOTE = ';'; -- trailing comment", "Dataz", "APP", 9, "explain"
         )).getAsJsonObject();
         assertEquals(1, plan.get("version").getAsInt());
         assertEquals("db2", plan.get("databaseType").getAsString());

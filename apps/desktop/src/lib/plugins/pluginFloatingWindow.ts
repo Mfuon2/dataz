@@ -4,7 +4,7 @@
 // (player capsule, session badge, quick picker) visible while the user works in
 // other applications.
 //
-// The window is an ordinary DBX webview: it boots the same bundle and renders
+// The window is an ordinary Dataz webview: it boots the same bundle and renders
 // PluginFloatingWindow.vue instead of the workbench shell (see main.ts). All
 // geometry stays host-owned — a plugin drives its own window through the bridge
 // (`dbxPlugin.floating`) and never receives a window handle, so it cannot move,
@@ -411,7 +411,7 @@ async function createFloatingChild(label: string, request: OpenFloatingWindowReq
     // native input); richer creation-time option sets were not.
     const child = new WebviewWindow(label, {
       url: floatingWindowUrl(request.pluginId, request.contributionId, request.context, creatorLabel),
-      title: request.title ?? "DBX",
+      title: request.title ?? "Dataz",
       width: size.width,
       height: size.height,
       minWidth: FLOATING_MIN_WIDTH_PX,
@@ -441,7 +441,7 @@ async function createFloatingChild(label: string, request: OpenFloatingWindowReq
       void child.once("tauri://created", () => settle(resolve));
       void child.once("tauri://error", (event) => {
         const message = typeof event?.payload === "string" ? event.payload : "Floating window creation failed";
-        console.error("[DBX][plugin-floating:create:error]", message);
+        console.error("[Dataz][plugin-floating:create:error]", message);
         settle(() => reject(new Error(message)));
       });
       timeout = setTimeout(() => settle(() => reject(new Error("Timed out while creating the floating plugin window"))), FLOATING_CREATE_TIMEOUT_MS);
@@ -450,8 +450,8 @@ async function createFloatingChild(label: string, request: OpenFloatingWindowReq
     // stays above other applications. Each is best-effort — failing degrades to a
     // taskbar entry or a coverable window, never to a lost widget.
     if (request.alwaysOnTop !== false) await child.setAlwaysOnTop(true).catch(() => undefined);
-    if (request.skipTaskbar !== false) await child.setSkipTaskbar(true).catch((error: unknown) => console.error("[DBX][plugin-floating:skip-taskbar]", error));
-    await child.show().catch((error: unknown) => console.error("[DBX][plugin-floating:show]", error));
+    if (request.skipTaskbar !== false) await child.setSkipTaskbar(true).catch((error: unknown) => console.error("[Dataz][plugin-floating:skip-taskbar]", error));
+    await child.show().catch((error: unknown) => console.error("[Dataz][plugin-floating:show]", error));
     // setPosition speaks the same (outer) coordinate space as the position we
     // persist on drag end; the creation-time x/y do not, once a shadow frame is
     // in play, and restoring through them drifts by the frame thickness.
@@ -496,7 +496,7 @@ export async function openFloatingWindow(request: OpenFloatingWindowRequest): Pr
     // path it would shadow every later open — retire it and retry; only after
     // the last attempt does the failure reach the plugin, which then falls back
     // to an in-shell surface.
-    console.error("[DBX][plugin-floating:webview-dead]", label, attempt);
+    console.error("[Dataz][plugin-floating:webview-dead]", label, attempt);
     await child.destroy().catch(() => undefined);
     if (attempt >= FLOATING_OPEN_ATTEMPTS - 1) throw new Error("The floating plugin window did not come up");
   }
@@ -519,7 +519,7 @@ export async function closeFloatingWindows(labels: readonly string[]): Promise<v
     dragSessions.delete(label);
     undockFloatingWindow(label);
     await target.destroy().catch(async () => {
-      await target.close().catch((error: unknown) => console.error("[DBX][plugin-floating:close]", label, error));
+      await target.close().catch((error: unknown) => console.error("[Dataz][plugin-floating:close]", label, error));
     });
   }
 }
@@ -813,7 +813,7 @@ export function startFloatingWindowReaper(): () => void {
           const misses = (reaperMisses.get(label) ?? 0) + 1;
           reaperMisses.set(label, misses);
           if (misses >= FLOATING_REAPER_MISSES) {
-            console.error("[DBX][plugin-floating:reap]", label, misses);
+            console.error("[Dataz][plugin-floating:reap]", label, misses);
             reaperMisses.delete(label);
             reaperFirstSeen.delete(label);
             void closeFloatingWindows([label]);
@@ -834,7 +834,7 @@ export async function revealFloatingWindow(): Promise<void> {
   if (!isTauriRuntime() || !isFloatingPluginWindow()) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const window = getCurrentWindow();
-  await window.show().catch((error: unknown) => console.error("[DBX][plugin-floating:show]", error));
+  await window.show().catch((error: unknown) => console.error("[Dataz][plugin-floating:show]", error));
   await window.setFocus().catch(() => undefined);
 }
 
@@ -880,7 +880,7 @@ async function currentWindowRect(window: WindowLike): Promise<FloatingRect | nul
     if (!position || !size) return null;
     return { x: position.x, y: position.y, width: size.width, height: size.height };
   } catch (error) {
-    console.error("[DBX][plugin-floating:geometry]", error);
+    console.error("[Dataz][plugin-floating:geometry]", error);
     return null;
   }
 }

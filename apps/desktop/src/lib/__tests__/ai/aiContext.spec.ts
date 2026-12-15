@@ -491,7 +491,7 @@ describe("AI schema notes", () => {
   });
 
   it("matches MySQL notes by database-qualified key even when the display schema is hidden", async () => {
-    // MySQL is not schema-aware in DBX, so the AI schema block hides the schema.
+    // MySQL is not schema-aware in Dataz, so the AI schema block hides the schema.
     // The notes file still keys the table as `shop.orders`, so key computation
     // must use the real namespace rather than the hidden display field.
     apiMock.listSchemas.mockResolvedValue(["shop"]);

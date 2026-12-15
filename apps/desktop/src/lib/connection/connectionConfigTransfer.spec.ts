@@ -179,8 +179,8 @@ describe("connectionConfigTransfer", () => {
   it.each([
     ["password=old-password;encrypt=false;sqlserverAuth=windows", "password=;encrypt=false;sqlserverAuth=windows"],
     ["PWD={old-password;secret&value};encrypt=false;sqlserverAuth=windows", "PWD=;encrypt=false;sqlserverAuth=windows"],
-    ["?PASSWORD={old-password;secret&sqlserverAuth=sql}}tail};applicationName={DBX; Client}&sqlserverAuth=windows", "?PASSWORD=;applicationName={DBX; Client}&sqlserverAuth=windows"],
-    ["applicationName={DBX}}; Client};sqlserverAuth=windows;accessToken=old-token", "applicationName={DBX}}; Client};sqlserverAuth=windows;accessToken="],
+    ["?PASSWORD={old-password;secret&sqlserverAuth=sql}}tail};applicationName={Dataz; Client}&sqlserverAuth=windows", "?PASSWORD=;applicationName={Dataz; Client}&sqlserverAuth=windows"],
+    ["applicationName={Dataz}}; Client};sqlserverAuth=windows;accessToken=old-token", "applicationName={Dataz}}; Client};sqlserverAuth=windows;accessToken="],
   ])("preserves Windows authentication through plaintext export and import while redacting JDBC credentials: %s", (params, expected) => {
     const source = conn("windows", "Windows SQL Server", { db_type: "sqlserver", driver_profile: "sqlserver", password: "old-sql-password", save_password: false, url_params: params });
     const exported = scrubConnectionForPlaintextExport(source);
@@ -209,9 +209,11 @@ describe("connectionConfigTransfer", () => {
     expect(source.password).toBe("secret");
   });
 
-  it("parses legacy arrays and dbx-config payloads without inventing a layout", () => {
+  it("parses legacy arrays and branded configuration payloads without inventing a layout", () => {
     expect(parseConnectionConfigObject([conn("a", "A")])).toEqual({ connections: [conn("a", "A")] });
-    expect(parseConnectionConfigObject({ format: "dbx-config", connections: [conn("a", "A")] })).toEqual({ connections: [conn("a", "A")] });
+    for (const format of ["dataz-config", "dbx-config"]) {
+      expect(parseConnectionConfigObject({ format, connections: [conn("a", "A")] })).toEqual({ connections: [conn("a", "A")] });
+    }
   });
 
   it("remaps ordinary import IDs on collision and updates tunnel/layout references", () => {

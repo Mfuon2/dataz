@@ -49,6 +49,8 @@ describe("connectionStore default schema", () => {
     const saveConnections = vi.fn().mockResolvedValue(undefined);
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       loadSchemaCache: vi.fn().mockResolvedValue(null),
       saveConnections,
@@ -104,6 +106,8 @@ describe("connectionStore default schema", () => {
     const saveConnections = vi.fn().mockResolvedValue(undefined);
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
     vi.doMock("@/lib/backend/api", () => ({
+      listDatabaseStorage: vi.fn().mockResolvedValue([]),
+      listObjectStatistics: vi.fn().mockResolvedValue([]),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       loadSchemaCache: vi.fn().mockResolvedValue(null),
       saveConnections,

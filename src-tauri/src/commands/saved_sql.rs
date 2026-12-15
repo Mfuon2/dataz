@@ -8,8 +8,8 @@ use std::{
 use sha2::{Digest, Sha256};
 use tauri::State;
 
-use dbx_core::connection::AppState;
-use dbx_core::saved_sql::{SavedSqlFile, SavedSqlFolder, SavedSqlLibrary};
+use dataz_core::connection::AppState;
+use dataz_core::saved_sql::{SavedSqlFile, SavedSqlFolder, SavedSqlLibrary};
 
 #[derive(Clone)]
 pub struct SavedSqlStorageState {
@@ -291,7 +291,7 @@ fn verify_previous_sync_files<'a>(
         let contents = std::fs::read(&file_path)
             .map_err(|error| sync_conflict(&file.path, &format!("managed file cannot be read: {error}")))?;
         if !sha256_hex(&contents).eq_ignore_ascii_case(&file.sha256) {
-            return Err(sync_conflict(&file.path, "managed file was edited outside DBX"));
+            return Err(sync_conflict(&file.path, "managed file was edited outside Dataz"));
         }
     }
     Ok(())
@@ -455,21 +455,21 @@ fn unique_sync_relative_path(
 fn open_path(path: &Path) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let mut command = {
-        let mut command = dbx_core::process::new_std_command("open");
+        let mut command = dataz_core::process::new_std_command("open");
         command.arg(path);
         command
     };
 
     #[cfg(target_os = "windows")]
     let mut command = {
-        let mut command = dbx_core::process::new_std_command("explorer");
+        let mut command = dataz_core::process::new_std_command("explorer");
         command.arg(path);
         command
     };
 
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     let mut command = {
-        let mut command = dbx_core::process::new_std_command("xdg-open");
+        let mut command = dataz_core::process::new_std_command("xdg-open");
         command.arg(path);
         command
     };
@@ -485,7 +485,7 @@ mod tests {
 
     impl TestDirectory {
         fn new(name: &str) -> Self {
-            let task_tmp = std::env::var_os("DBX_TEST_TMP_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+            let task_tmp = std::env::var_os("DATAZ_TEST_TMP_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
             let path = task_tmp.join(format!("dbx-saved-sql-{name}-{}", uuid::Uuid::new_v4()));
             std::fs::create_dir_all(&path).unwrap();
             Self(path)
@@ -620,11 +620,11 @@ mod tests {
         sync_saved_sql_directory_blocking(&target.0, &[entry("SELECT 1;")]).unwrap();
 
         let managed_file = target.0.join("dbx-sql-library/reports/daily.sql");
-        std::fs::write(&managed_file, "SELECT 'edited outside DBX';").unwrap();
+        std::fs::write(&managed_file, "SELECT 'edited outside Dataz';").unwrap();
 
         let error = sync_saved_sql_directory_blocking(&target.0, &[entry("SELECT 2;")]).unwrap_err();
         assert!(error.contains("reports/daily.sql"), "unexpected error: {error}");
-        assert_eq!(std::fs::read_to_string(managed_file).unwrap(), "SELECT 'edited outside DBX';");
+        assert_eq!(std::fs::read_to_string(managed_file).unwrap(), "SELECT 'edited outside Dataz';");
     }
 
     #[test]
@@ -633,14 +633,14 @@ mod tests {
         sync_saved_sql_directory_blocking(&target.0, &[entry("SELECT 1;")]).unwrap();
 
         let managed_file = target.0.join("dbx-sql-library/reports/daily.sql");
-        std::fs::write(&managed_file, "SELECT 'edited outside DBX';").unwrap();
+        std::fs::write(&managed_file, "SELECT 'edited outside Dataz';").unwrap();
 
         sync_saved_sql_directory_blocking(&target.0, &[entry("SELECT 1;")]).unwrap();
-        assert_eq!(std::fs::read_to_string(&managed_file).unwrap(), "SELECT 'edited outside DBX';");
+        assert_eq!(std::fs::read_to_string(&managed_file).unwrap(), "SELECT 'edited outside Dataz';");
 
         let error = sync_saved_sql_directory_blocking(&target.0, &[entry("SELECT 2;")]).unwrap_err();
-        assert!(error.contains("managed file was edited outside DBX"), "unexpected error: {error}");
-        assert_eq!(std::fs::read_to_string(managed_file).unwrap(), "SELECT 'edited outside DBX';");
+        assert!(error.contains("managed file was edited outside Dataz"), "unexpected error: {error}");
+        assert_eq!(std::fs::read_to_string(managed_file).unwrap(), "SELECT 'edited outside Dataz';");
     }
 
     #[test]

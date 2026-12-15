@@ -1,6 +1,6 @@
-# DBX Activity Monitor (example plugin)
+# Dataz Activity Monitor (example plugin)
 
-A frontend-only plugin that streams DBX's host observation events into a live
+A frontend-only plugin that streams Dataz's host observation events into a live
 table — the seed for debugging, performance-analysis and audit plugins.
 
 It declares all five observation permissions:
@@ -18,14 +18,14 @@ UI features: per-category filters, pause/resume, clear, dropped-event counter
 
 ## Run it
 
-In the SDK dev host (no DBX desktop needed):
+In the SDK dev host (no Dataz desktop needed):
 
 ```bash
 cd plugins/sdk/dev-host && npm ci && npm run build
 cargo run --manifest-path plugins/sdk/cli/Cargo.toml -- dev --path plugins/examples/activity-monitor
 ```
 
-The dev host has no real DBX activity, so simulate events through the mock API
+The dev host has no real Dataz activity, so simulate events through the mock API
 (the dev host applies the same gate as the desktop bridge: only registered
 kinds whose category permission the manifest declares are delivered):
 
@@ -35,7 +35,7 @@ curl -X POST http://127.0.0.1:5190/api/observations/publish \
   -d '{"event":{"id":1,"tsMs":1730000000000,"kind":"query.finished","payload":{"sql":"select 1","status":"ok","durationMs":12}}}'
 ```
 
-In DBX desktop, package and install it:
+In Dataz desktop, package and install it:
 
 ```bash
 dbx-plugin package plugins/examples/activity-monitor

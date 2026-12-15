@@ -41,7 +41,7 @@ export type SqlKeywordCaseMode = "upper" | "lower";
 
 /**
  * PostgreSQL has no backtick identifiers, but users paste MySQL-style SQL into
- * a PostgreSQL editor. DBX's formatter options already treat complete backtick
+ * a PostgreSQL editor. Dataz's formatter options already treat complete backtick
  * spans as opaque so formatting survives that; the tokenizer needs the same
  * allowance or one pasted identifier would abort the whole scan.
  */

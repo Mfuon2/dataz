@@ -14,7 +14,7 @@ import type { KeyBinding } from "@codemirror/view";
  * `Mod+P` 早已是 global 作用域的 `quickOpen`（`App.vue` 的 quickOpen 分支在
  * window 级、不区分焦点）。ODC 的语义同样是**调试态下才认这三个键**
  * （`odc-client-ref/src/page/Workspace/components/PLPage/index.tsx:375-395`，
- * 三个 `run` 都被 `this.debugMode.get()` 守卫），因此 DBX 也必须按上下文让位：
+ * 三个 `run` 都被 `this.debugMode.get()` 守卫），因此 Dataz 也必须按上下文让位：
  * 调试标签页之外这三个键的行为**逐位不变**。
  */
 export type PlDebugStepCommand = "stepInto" | "stepOut" | "stepOver";

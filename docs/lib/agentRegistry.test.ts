@@ -39,7 +39,7 @@ test("offline download catalog includes the JDBC plugin ZIP", () => {
   const catalog = buildAgentDownloadCatalog([]);
 
   assert.deepEqual(catalog.jdbcPlugin, {
-    label: "DBX JDBC Plugin",
+    label: "JDBC Plugin",
     filename: "dbx-jdbc-plugin-latest.zip",
     url: "https://dl.dbxio.com/releases/latest/dbx-jdbc-plugin-latest.zip",
   });

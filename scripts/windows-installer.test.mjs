@@ -37,7 +37,7 @@ test("Windows installer access checks and elevation handoff", { skip: !available
   const result = path.join(dir, "result.ini");
   const destination = path.join(dir, "existing DBX");
   mkdirSync(destination);
-  const binary = path.join(destination, "dbx.exe");
+  const binary = path.join(destination, "dataz.exe");
   writeFileSync(binary, "original executable contents");
   const script = `Unicode true
 XPStyle on
@@ -66,7 +66,7 @@ ${elevationInit}
   \u0024{EndIf}
   \u0024{GetOptions} $CMDLINE "/TEST_LOCK" $0
   \u0024{IfNot} \u0024{Errors}
-    System::Call 'kernel32::CreateFileW(w "$INSTDIR\\dbx.exe", i 0x80000000, i 0, p 0, i 3, i 0, p 0) p .r0'
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\\dataz.exe", i 0x80000000, i 0, p 0, i 3, i 0, p 0) p .r0'
     StrCpy $DbxTestHandle $0
   \u0024{EndIf}
   \u0024{GetOptions} $CMDLINE "/TEST_CANCEL" $0
@@ -225,7 +225,7 @@ ${elevationInit}
   StrCpy $LANGUAGE $0
   \u0024{GetOptions} $CMDLINE "/LOCK" $0
   \u0024{IfNot} \u0024{Errors}
-    System::Call 'kernel32::CreateFileW(w "$INSTDIR\\dbx.exe", i 0x80000000, i 0, p 0, i 3, i 0, p 0) p .s'
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\\dataz.exe", i 0x80000000, i 0, p 0, i 3, i 0, p 0) p .s'
     Pop $TestHandle
   \u0024{EndIf}
   \u0024{GetOptions} $CMDLINE "/MANUAL" $0
@@ -239,16 +239,16 @@ ${elevationInit}
   Call DbxEnsureInstallAccess
   \u0024{GetOptions} $CMDLINE "/READONLY" $0
   \u0024{IfNot} \u0024{Errors}
-    SetFileAttributes "$INSTDIR\\dbx.exe" READONLY
+    SetFileAttributes "$INSTDIR\\dataz.exe" READONLY
   \u0024{EndIf}
 FunctionEnd
 Section
   SetOutPath $INSTDIR
   ; NSIS applies the selected language after .onInit returns.
   Call DbxUpdateElevationStatus
-  StrCpy $0 "$INSTDIR\\dbx.exe"
+  StrCpy $0 "$INSTDIR\\dataz.exe"
   WriteINIStr "$EXEDIR\\result.ini" "diagnostics" "dialog" "$(dbxFileWriteErrorNoIgnore)"
-  !insertmacro DbxExtractFile "/oname=dbx.exe" "${payload}" "$INSTDIR\\dbx.exe"
+  !insertmacro DbxExtractFile "/oname=dataz.exe" "${payload}" "$INSTDIR\\dataz.exe"
   WriteINIStr "$EXEDIR\\result.ini" "install" "complete" "1"
 SectionEnd
 `;
@@ -266,7 +266,7 @@ SectionEnd
         for (const action of ["writable", "readonly", "retry", "cancel", "manual"]) {
           t.diagnostic(`Windows extraction: language=${language}, action=${action}`);
           const locked = ["retry", "cancel", "manual"].includes(action);
-          writeFileSync(path.join(target, "dbx.exe"), "original executable contents");
+          writeFileSync(path.join(target, "dataz.exe"), "original executable contents");
           // Win32 INI writes otherwise use the runner's ANSI code page.
           writeFileSync(report, "\ufeff", "utf16le");
           let exitCode = 0;
@@ -296,11 +296,11 @@ SectionEnd
             assert.doesNotMatch(output, /complete=1/);
             if (action === "manual") assert.ok(output.includes(`args=/select,"${exe}"`), output);
             else assert.doesNotMatch(output, /\[manual\]/);
-            assert.equal(readFileSync(path.join(target, "dbx.exe"), "utf8"), "original executable contents");
+            assert.equal(readFileSync(path.join(target, "dataz.exe"), "utf8"), "original executable contents");
           } else {
             assert.equal(exitCode, 0);
             assert.match(output, /complete=1/);
-            assert.equal(readFileSync(path.join(target, "dbx.exe"), "utf8"), "new executable contents");
+            assert.equal(readFileSync(path.join(target, "dataz.exe"), "utf8"), "new executable contents");
           }
         }
       }

@@ -5,7 +5,7 @@ import type { SyncSelection, WebDavSyncSecretsStatus } from "@/lib/backend/api";
 
 /** Transport-specific hooks for timed uploads of a file sync snapshot (WebDAV, S3). */
 export interface FileSnapshotAutoUploadAdapter<Config> {
-  /** Debug log tag, e.g. `webdav` → `[DBX][webdav:auto-upload:success]`. */
+  /** Debug log tag, e.g. `webdav` → `[Dataz][webdav:auto-upload:success]`. */
   logTag: string;
   storageKeys: readonly string[];
   configChangedEvent: string;
@@ -115,10 +115,10 @@ export function useFileSnapshotAutoUpload<Config>(adapter: FileSnapshotAutoUploa
 
       adapter.recordSuccess(requestConfig);
       adapter.writeLastUploadAt(requestConfig, Date.now(), false);
-      appendDebugLog("info", `[DBX][${adapter.logTag}:auto-upload:success]`, summary);
+      appendDebugLog("info", `[Dataz][${adapter.logTag}:auto-upload:success]`, summary);
       return isStillCurrent;
     } catch (error) {
-      appendDebugLog("error", `[DBX][${adapter.logTag}:auto-upload:error]`, error);
+      appendDebugLog("error", `[Dataz][${adapter.logTag}:auto-upload:error]`, error);
       return false;
     } finally {
       uploading = false;

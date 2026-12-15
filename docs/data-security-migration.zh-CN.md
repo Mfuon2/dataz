@@ -14,10 +14,10 @@ DBX 使用两套互相独立的密钥体系：
 
 | 用途 | 密钥来源 | 作用 | 是否跨设备 |
 | --- | --- | --- | --- |
-| 本地存储密钥 | 桌面系统凭据库、Windows 便携数据目录托管密钥、Web 数据目录托管密钥，或 `DBX_SECRET_KEY(_FILE)` | 保护当前数据目录 `dbx.db` 中的 Secret Store 密文 | 不通过同步传输；便携版随完整数据目录移动 |
+| 本地存储密钥 | 桌面系统凭据库、Windows 便携数据目录托管密钥、Web 数据目录托管密钥，或 `DATAZ_SECRET_KEY(_FILE)` | 保护当前数据目录 `dataz.db` 中的 Secret Store 密文 | 不通过同步传输；便携版随完整数据目录移动 |
 | 同步口令 | 用户在导出/导入时主动输入 | 保护跨平台同步包中的敏感 payload | 随加密同步包使用 |
 
-本地密钥不会写入同步文件。安装版或只复制 `dbx.db` 时，不能迁移到另一台设备，必须使用加密导出/导入；Windows 便携版则移动包含密钥的完整数据目录。
+本地密钥不会写入同步文件。安装版或只复制 `dataz.db` 时，不能迁移到另一台设备，必须使用加密导出/导入；Windows 便携版则移动包含密钥的完整数据目录。
 
 本地 Secret Store 使用 `dbxenc1` 密文封装、AES-256-GCM 和绑定命名空间/字段名的 AAD。同步包使用独立的同步加密格式和同步口令，不能直接复用本地密文。
 
@@ -35,15 +35,15 @@ DBX 使用两套互相独立的密钥体系：
 
 ### Web、Docker、CLI 和 MCP
 
-`dbx-web` 无论通过 Docker、systemd 还是直接运行二进制，默认都使用 `${DBX_DATA_DIR}/.dbx/secret.key`。只有在开始迁移或第一次写入敏感字段时才创建该密钥，并使用受限权限。它与 `dbx.db` 属于同一恢复单元，必须一起备份和恢复；数据目录内密钥不能防护整个数据卷被复制或泄露。
+`dataz-web` 无论通过 Docker、systemd 还是直接运行二进制，默认都使用 `${DATAZ_DATA_DIR}/.dbx/secret.key`。只有在开始迁移或第一次写入敏感字段时才创建该密钥，并使用受限权限。它与 `dataz.db` 属于同一恢复单元，必须一起备份和恢复；数据目录内密钥不能防护整个数据卷被复制或泄露。
 
 生产环境可以改用外部托管密钥：
 
 ```text
-DBX_SECRET_KEY_FILE=/run/secrets/dbx_secret_key
+DATAZ_SECRET_KEY_FILE=/run/secrets/dbx_secret_key
 ```
 
-也可以由密钥管理系统提供 `DBX_SECRET_KEY`。显式配置优先；显式密钥不可读或格式错误时不会回退到数据目录密钥。已有密文使用期间不能更换密钥。
+也可以由密钥管理系统提供 `DATAZ_SECRET_KEY`。显式配置优先；显式密钥不可读或格式错误时不会回退到数据目录密钥。已有密文使用期间不能更换密钥。
 
 CLI/MCP 启动检查只读取现有密钥，不自动生成密钥，也不自动迁移历史数据。返回 `DATA_MIGRATION_REQUIRED` 时，应先使用桌面端或 Web 向导完成迁移。
 
@@ -157,7 +157,7 @@ Windows 到 Mac 的流程是：
 - 旧同步包继续按版本兼容规则读取；新同步包使用独立的 crypto version。
 - 迁移失败保留原数据库和迁移备份，可以反复重试。
 - 迁移成功后备份默认保留，用户确认连接正常后才清理。
-- 安装版或只复制 `dbx.db` 不属于受支持的跨平台迁移方式；Windows 便携版必须复制完整 `data` 目录。
+- 安装版或只复制 `dataz.db` 不属于受支持的跨平台迁移方式；Windows 便携版必须复制完整 `data` 目录。
 
 ## 9. 用户排障
 
@@ -176,24 +176,24 @@ Windows 到 Mac 的流程是：
 ### 密钥不可用
 
 - 桌面端：允许 DBX 访问系统钥匙串/凭据存储。
-- Windows 便携版：确认 `data/.dbx/secret.key` 与 `dbx.db` 一起存在。旧数据首次升级时先回到原电脑启动一次新版；原密钥丢失后不能生成替代密钥解密旧数据。
-- Web/Docker：确认 `${DBX_DATA_DIR}/.dbx/secret.key` 与数据卷一起保留，或显式配置的 `DBX_SECRET_KEY_FILE` 可读。
+- Windows 便携版：确认 `data/.dbx/secret.key` 与 `dataz.db` 一起存在。旧数据首次升级时先回到原电脑启动一次新版；原密钥丢失后不能生成替代密钥解密旧数据。
+- Web/Docker：确认 `${DATAZ_DATA_DIR}/.dbx/secret.key` 与数据卷一起保留，或显式配置的 `DATAZ_SECRET_KEY_FILE` 可读。
 - 不要删除或更换已经用于加密数据库的密钥文件。
 
 ### 迁移失败
 
-原始数据不会被直接删除。修复向导提示的问题后点击 **重试迁移**。如果需要提交问题报告，只导出向导提供的脱敏诊断，不要上传 `dbx.db`、WAL 文件或迁移备份目录。导出内容中 `state` 为 `failed` 时，`failedStage` 会给出失败的步骤（`preflight`、`backup`、`secret-codec`、`database-legacy-migrations`、`legacy-json-import`、`verify`、`finalize-legacy-json` 或 `mark-succeeded`）；它只是步骤名，不包含数据或配置值。
+原始数据不会被直接删除。修复向导提示的问题后点击 **重试迁移**。如果需要提交问题报告，只导出向导提供的脱敏诊断，不要上传 `dataz.db`、WAL 文件或迁移备份目录。导出内容中 `state` 为 `failed` 时，`failedStage` 会给出失败的步骤（`preflight`、`backup`、`secret-codec`、`database-legacy-migrations`、`legacy-json-import`、`verify`、`finalize-legacy-json` 或 `mark-succeeded`）；它只是步骤名，不包含数据或配置值。
 
 ## 10. 实现位置
 
 | 模块 | 主要职责 |
 | --- | --- |
-| `crates/dbx-core/src/persistence/secret_codec.rs` | 本地密文、密钥提供者和密钥材料解析 |
-| `crates/dbx-core/src/persistence/storage.rs` | 迁移状态、预检查、备份、迁移和验证 |
-| `crates/dbx-core/src/persistence/cloud_sync.rs` | 跨设备同步 payload 和导入导出事务 |
+| `crates/dataz-core/src/persistence/secret_codec.rs` | 本地密文、密钥提供者和密钥材料解析 |
+| `crates/dataz-core/src/persistence/storage.rs` | 迁移状态、预检查、备份、迁移和验证 |
+| `crates/dataz-core/src/persistence/cloud_sync.rs` | 跨设备同步 payload 和导入导出事务 |
 | `src-tauri/src/migration_gate.rs` | 桌面端业务 API 启动门禁 |
-| `crates/dbx-web/src/routes/migration.rs` | Web/Docker 迁移 API |
-| `crates/dbx-web/src/main.rs` | Web 端迁移门禁 |
+| `crates/dataz-web/src/routes/migration.rs` | Web/Docker 迁移 API |
+| `crates/dataz-web/src/main.rs` | Web 端迁移门禁 |
 | `apps/desktop/src/StartupGate.vue` | 桌面端启动路由和向导阻塞 |
 | `apps/desktop/src/components/migration/SecurityMigrationWizard.vue` | 向导 UI、语言切换和诊断导出 |
 | `apps/desktop/src/stores/migrationStore.ts` | 向导状态和动作编排 |
@@ -226,7 +226,7 @@ Rust 侧应覆盖密文 AAD、迁移缓存失效、数据库事务回滚、JSON 
 至少验证以下环境：
 
 1. macOS、Windows、Linux 桌面端各完成一次旧数据迁移。
-2. Docker 命名卷与直接运行 `dbx-web` 都能保留数据目录密钥，重启后仍可读取密文。
+2. Docker 命名卷与直接运行 `dataz-web` 都能保留数据目录密钥，重启后仍可读取密文。
 3. 迁移成功后关闭并重新打开，直接进入主界面。
 4. 错误密钥、错误同步口令和损坏 JSON 不会破坏原始数据。
 5. Windows 导出、Mac 导入后，连接和插件 secret 可以正常使用。

@@ -1,16 +1,16 @@
 services:
-  dbx:
-    image: t8y2/dbx
+  dataz:
+    image: ${DATAZ_RELEASE_IMAGE:?Set DATAZ_RELEASE_IMAGE to the published dataz image by digest}
     ports:
       - "4224:4224"
     environment:
-      # Change this before exposing DBX to a network.
-      - DBX_PASSWORD=changeme
-      # Uncomment when serving DBX behind a reverse-proxy subpath.
-      # - DBX_PUBLIC_BASE_PATH=/dbx
+      # Change this before exposing dataz to a network.
+      - DATAZ_PASSWORD=changeme
+      # Uncomment when serving dataz behind a reverse-proxy subpath.
+      # - DATAZ_PUBLIC_BASE_PATH=/dataz
     volumes:
-      - dbx-data:/app/data
+      - dataz-data:/app/data
     restart: unless-stopped
 
 volumes:
-  dbx-data:
+  dataz-data:

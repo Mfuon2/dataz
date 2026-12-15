@@ -7,6 +7,14 @@ import { tablePartitionGroups } from "@/lib/table/tableTree";
 import { encodeSchemaTreeCache } from "@/lib/metadata/schemaTreeCache";
 import type { ConnectionConfig, ObjectInfo, TableInfo, TreeNode } from "@/types/database";
 
+function mockMetadataApi(factory: () => Record<string, unknown>) {
+  vi.doMock("@/lib/backend/api", () => ({
+    listDatabaseStorage: vi.fn().mockResolvedValue([]),
+    listObjectStatistics: vi.fn().mockResolvedValue([]),
+    ...factory(),
+  }));
+}
+
 function installLocalStorage() {
   const data = new Map<string, string>();
   vi.stubGlobal("localStorage", {
@@ -200,7 +208,7 @@ describe("connectionStore metadata loading", () => {
       const row = { ...procedure(name), name, schema: owner, object_type: "TRIGGER", trigger: { name, oracle_metadata: metadata } } as ObjectInfo;
       const listObjects = vi.fn().mockResolvedValue([row]);
       vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-      vi.doMock("@/lib/backend/api", () => ({ listObjects, cancelQuery: vi.fn(), listInstalledAgents: vi.fn().mockResolvedValue([]) }));
+      mockMetadataApi(() => ({ listObjects, cancelQuery: vi.fn(), listInstalledAgents: vi.fn().mockResolvedValue([]) }));
       const { MetadataResultCache } = await import("@/lib/metadata/metadataResultCache");
       const cachedRead = vi.spyOn(MetadataResultCache.prototype, "get");
       const { useConnectionStore } = await import("@/stores/connectionStore");
@@ -233,7 +241,7 @@ describe("connectionStore metadata loading", () => {
       fallback_used: false,
     });
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       completionAssistantSearch,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
@@ -310,7 +318,7 @@ describe("connectionStore metadata loading", () => {
       fallback_used: false,
     }));
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
+    mockMetadataApi(() => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
@@ -374,7 +382,7 @@ describe("connectionStore metadata loading", () => {
     }));
     const getCustomTypeDetails = vi.fn().mockRejectedValue(new Error("custom type loader must not be called for Xugu types"));
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       completionAssistantSearch,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
@@ -413,7 +421,7 @@ describe("connectionStore metadata loading", () => {
   it("hides the Xugu type expander after loading no members", async () => {
     const completionAssistantSearch = vi.fn().mockResolvedValue({ candidates: [], incomplete: false, fallback_used: false });
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
+    mockMetadataApi(() => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
@@ -451,7 +459,7 @@ describe("connectionStore metadata loading", () => {
 
   it("preserves loaded Xugu type members when a search projection collapses the type", async () => {
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined) }));
+    mockMetadataApi(() => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined) }));
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
@@ -496,7 +504,7 @@ describe("connectionStore metadata loading", () => {
       fallback_used: false,
     });
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
+    mockMetadataApi(() => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
@@ -539,7 +547,7 @@ describe("connectionStore metadata loading", () => {
   it("does not query package members for unsupported databases", async () => {
     const completionAssistantSearch = vi.fn();
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
+    mockMetadataApi(() => ({ checkConnectionHealth: vi.fn().mockResolvedValue(undefined), completionAssistantSearch }));
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
@@ -568,7 +576,7 @@ describe("connectionStore metadata loading", () => {
     const listDatabases = vi.fn().mockResolvedValue([{ name: "dajia", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -626,7 +634,7 @@ describe("connectionStore metadata loading", () => {
     );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       listDatabases,
       loadSchemaCache: vi.fn().mockResolvedValue(null),
@@ -669,7 +677,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn().mockResolvedValue([]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listSchemaInfos,
@@ -716,7 +724,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn().mockResolvedValue([]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listSchemaInfos,
@@ -764,7 +772,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemaInfos = vi.fn().mockResolvedValue(schemas.map((name) => ({ name, comment: null })));
     const saveSchemaCache = vi.fn().mockResolvedValue(undefined);
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listSchemaInfos,
@@ -838,7 +846,7 @@ describe("connectionStore metadata loading", () => {
     const loadSchemaCache = vi.fn(async (key: string) => (legacyKeys.has(key) ? encodeSchemaTreeCache([stale]) : null));
     const listTables = vi.fn().mockResolvedValue([{ name: "APP_table", table_type: "TABLE", comment: null }]);
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -872,7 +880,7 @@ describe("connectionStore metadata loading", () => {
       { name: "orders", table_type: "TABLE", comment: null },
     ]);
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -924,7 +932,7 @@ describe("connectionStore metadata loading", () => {
         ["PUBLIC", "PUBLIC.EXAMPLE", "REMOTE", "service", ""],
       ],
     });
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       executeQuery,
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
@@ -995,7 +1003,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemas = vi.fn().mockResolvedValue(["DBX_TEST"]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -1036,7 +1044,7 @@ describe("connectionStore metadata loading", () => {
     const saveSchemaCache = vi.fn().mockResolvedValue(undefined);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listObjects: vi.fn().mockResolvedValue([]),
@@ -1073,7 +1081,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemaInfos = vi.fn().mockRejectedValue(new Error("schema discovery denied"));
     const listTables = vi.fn();
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       listSchemaInfos,
       listTables,
@@ -1101,7 +1109,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn().mockResolvedValue([{ name: "connection_smoke", table_type: "TABLE", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listObjects: vi.fn().mockResolvedValue([]),
@@ -1139,7 +1147,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn(() => new Promise(() => undefined));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listObjects,
@@ -1234,7 +1242,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1332,7 +1340,7 @@ describe("connectionStore metadata loading", () => {
     );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1420,7 +1428,7 @@ describe("connectionStore metadata loading", () => {
       );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -1494,7 +1502,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn().mockResolvedValue([{ name: "ads_pgc_report", table_type: "BASE TABLE", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -1561,7 +1569,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -1619,7 +1627,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValueOnce([{ name: "public", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1670,7 +1678,7 @@ describe("connectionStore metadata loading", () => {
     const deleteSchemaCachePrefix = vi.fn().mockResolvedValue(undefined);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix,
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1736,7 +1744,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValue([{ name: "latest", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix,
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1793,7 +1801,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValue([{ name: "latest", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1848,7 +1856,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemaInfos = vi.fn().mockReturnValue(pendingMetadata);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       disconnectDb: vi.fn().mockResolvedValue(undefined),
@@ -1929,7 +1937,7 @@ describe("connectionStore metadata loading", () => {
     const loadSchemaCache = vi.fn().mockResolvedValue(null);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -1999,7 +2007,7 @@ describe("connectionStore metadata loading", () => {
       );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents,
@@ -2061,7 +2069,7 @@ describe("connectionStore metadata loading", () => {
     );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listSchemaInfos,
@@ -2111,7 +2119,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemaInfos = vi.fn().mockResolvedValue([{ name: "core", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listSchemaInfos,
@@ -2176,7 +2184,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValueOnce([procedure("p_0999")]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listObjects,
@@ -2259,7 +2267,7 @@ describe("connectionStore metadata loading", () => {
     ];
     const listObjects = vi.fn((_connectionId: string, _database: string, _schema: string, _objectTypes: string[], _filter?: string, limit?: number, offset = 0) => Promise.resolve(objects.slice(offset, offset + (limit ?? objects.length))));
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listObjects,
@@ -2316,7 +2324,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn().mockResolvedValueOnce([packageSpec, packageBody]).mockResolvedValueOnce([packageBody]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listObjects,
@@ -2410,7 +2418,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValueOnce([{ name: "test1", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -2473,7 +2481,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn().mockResolvedValue([]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -2539,7 +2547,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn().mockResolvedValue([]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -2601,7 +2609,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn().mockResolvedValue([]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -2657,7 +2665,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn().mockResolvedValue(tables);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -2731,7 +2739,7 @@ describe("connectionStore metadata loading", () => {
     const listObjects = vi.fn().mockResolvedValue([]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -2808,7 +2816,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn();
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),
@@ -2877,7 +2885,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn().mockResolvedValue([{ name: "users", table_type: "TABLE", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -2935,7 +2943,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn().mockResolvedValue([{ name: "users", table_type: "TABLE", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -2980,7 +2988,7 @@ describe("connectionStore metadata loading", () => {
     const listDatabases = vi.fn().mockResolvedValue([{ name: "testdb", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -3025,7 +3033,7 @@ describe("connectionStore metadata loading", () => {
     );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -3082,7 +3090,7 @@ describe("connectionStore metadata loading", () => {
     const disconnectDb = vi.fn().mockResolvedValue(undefined);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       connectDb,
       disconnectDb,
@@ -3174,7 +3182,7 @@ describe("connectionStore metadata loading", () => {
     const connectDb = vi.fn().mockResolvedValue("mysql-1");
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth,
       connectDb,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
@@ -3243,7 +3251,7 @@ describe("connectionStore metadata loading", () => {
     ]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -3315,7 +3323,7 @@ describe("connectionStore metadata loading", () => {
     const connectDb = vi.fn().mockResolvedValue("mysql-1");
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth,
       connectDb,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
@@ -3392,7 +3400,7 @@ describe("connectionStore metadata loading", () => {
     const connectDb = vi.fn().mockResolvedValue("mysql-1");
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth,
       connectDb,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
@@ -3461,7 +3469,7 @@ describe("connectionStore metadata loading", () => {
     );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       loadSchemaCache: vi.fn().mockResolvedValue(null),
@@ -3534,7 +3542,7 @@ describe("connectionStore metadata loading", () => {
     const saveSchemaCache = vi.fn().mockResolvedValue(undefined);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth,
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       loadSchemaCache: vi.fn().mockResolvedValue(null),
@@ -3614,7 +3622,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValueOnce(refreshedFirstPage);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -3695,7 +3703,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -3768,7 +3776,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn((_connectionId: string, _database: string, _schema: string, _searchFilter?: string, limit?: number, offset?: number) => Promise.resolve(rows.slice(offset ?? 0, (offset ?? 0) + (limit ?? rows.length))));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -3824,7 +3832,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -3916,7 +3924,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4005,7 +4013,7 @@ describe("connectionStore metadata loading", () => {
     const deleteSchemaCachePrefix = vi.fn().mockResolvedValue(undefined);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix,
       listTables,
@@ -4140,7 +4148,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4239,7 +4247,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4345,7 +4353,7 @@ describe("connectionStore metadata loading", () => {
     const deleteSchemaCachePrefix = vi.fn().mockResolvedValue(undefined);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix,
       listTables,
@@ -4403,7 +4411,7 @@ describe("connectionStore metadata loading", () => {
     const listTables = vi.fn((_connectionId: string, _database: string, _schema: string, searchFilter?: string) => Promise.resolve(searchFilter === "orders" || !searchFilter ? [{ name: "orders", table_type: "TABLE" as const, comment: null }] : []));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4484,7 +4492,7 @@ describe("connectionStore metadata loading", () => {
       .mockImplementationOnce(() => secondPagePromise);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4576,7 +4584,7 @@ describe("connectionStore metadata loading", () => {
     const getColumns = vi.fn().mockResolvedValue([{ name: "id", data_type: "INT", is_nullable: false, column_default: null, is_primary_key: true, extra: null, comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4670,7 +4678,7 @@ describe("connectionStore metadata loading", () => {
       .mockImplementation((_connectionId: string, _database: string, _schema: string, _searchFilter?: string, limit?: number, offset?: number) => Promise.resolve(afterCreate.slice(offset ?? 0, (offset ?? 0) + (limit ?? afterCreate.length))));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4762,7 +4770,7 @@ describe("connectionStore metadata loading", () => {
       .mockImplementation((_connectionId: string, _database: string, _schema: string, _searchFilter?: string, limit?: number, offset?: number) => Promise.resolve(afterDrop.slice(offset ?? 0, (offset ?? 0) + (limit ?? afterDrop.length))));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -4841,7 +4849,7 @@ describe("connectionStore metadata loading", () => {
     );
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listSchemas,
@@ -4925,7 +4933,7 @@ describe("connectionStore metadata loading", () => {
       });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       getCustomTypeDetails,
@@ -5009,7 +5017,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValueOnce(oracleDetails([{ name: "CITY", ordinal: 1, typeName: "VARCHAR2" }]));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       getCustomTypeDetails,
@@ -5077,7 +5085,7 @@ describe("connectionStore metadata loading", () => {
       .mockResolvedValueOnce(oracleDetails({ state: "available" }, []));
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       getCustomTypeDetails,
@@ -5142,7 +5150,7 @@ describe("connectionStore metadata loading", () => {
     });
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listTables,
@@ -5232,7 +5240,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemaInfos = vi.fn().mockResolvedValue([{ name: "APP_USER" }, { name: "APP_USER_ARCHIVE" }, { name: "SYS" }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -5294,7 +5302,7 @@ describe("connectionStore metadata loading", () => {
     const listDatabases = vi.fn().mockResolvedValue([{ name: "app", comment: null }]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listDatabases,
@@ -5330,7 +5338,7 @@ describe("connectionStore metadata loading", () => {
     const listSchemas = vi.fn().mockResolvedValue(["dbo", "guest"]);
 
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    vi.doMock("@/lib/backend/api", () => ({
+    mockMetadataApi(() => ({
       checkConnectionHealth: vi.fn().mockResolvedValue(undefined),
       deleteSchemaCachePrefix: vi.fn().mockResolvedValue(undefined),
       listInstalledAgents: vi.fn().mockResolvedValue([]),

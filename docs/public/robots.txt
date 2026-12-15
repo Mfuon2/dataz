@@ -41,5 +41,3 @@ Allow: /
 
 User-agent: CCBot
 Allow: /
-
-Sitemap: https://dbxio.com/sitemap.xml

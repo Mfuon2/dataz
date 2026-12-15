@@ -183,12 +183,12 @@ defineExpose({ openSearch, selectRange, replaceRanges, hasFocus: () => editor.vi
 
 .redis-json-editor--viewer :deep(.cm-gutters) {
   background: transparent;
-  border-right: 1px solid var(--border);
+  border-right: var(--hairline, 1px) solid var(--border);
   padding-inline: 0.25rem;
 }
 
 .redis-json-editor--viewer :deep(.cm-foldGutter .cm-gutterElement) {
-  border-radius: 3px;
+  border-radius: var(--dbx-radius-sm);
   color: var(--muted-foreground);
   cursor: pointer;
   transition:

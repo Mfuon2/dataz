@@ -186,7 +186,7 @@ async function confirmDeleteSelectedConnections() {
       // 页签已由 removeConnections 按「删除连接」策略处理，这里只清会话。
       // 删除是终态，不该留下"用户已关闭"标记（配置都没了）。
       connectionStore.disconnect(connectionId, { skipTabHandling: true, markClosedByUser: false }).catch((error) => {
-        console.warn("[DBX][connection:delete:disconnect-failed]", { connectionId, error });
+        console.warn("[Dataz][connection:delete:disconnect-failed]", { connectionId, error });
       });
     }
     clearConnectionMultiSelection();
@@ -243,7 +243,7 @@ defineExpose({ focusSearch, locateTabInSidebar, disconnectAllActiveConnections, 
 </script>
 
 <template>
-  <div data-app-sidebar class="app-sidebar-panel h-full shrink-0 relative select-none" :class="classicLayout ? '' : 'dbx-panel bg-background'" :style="{ width: sidebarWidth + 'px' }" @keydown="onSidebarKeydown">
+  <div data-app-sidebar class="app-sidebar-panel dbx-panel min-h-0 flex-1 relative select-none" :style="{ width: sidebarWidth + 'px' }" @keydown="onSidebarKeydown">
     <div class="h-full flex flex-col overflow-hidden rounded-[inherit]">
       <div class="app-sidebar-toolbar flex items-center gap-px px-3 text-xs font-medium text-muted-foreground border-b bg-muted/20" :class="classicLayout ? 'h-9' : 'h-10'">
         <span v-if="showConnectionMultiSelectToolbar" class="flex min-w-0 self-stretch items-center" data-tauri-drag-region>

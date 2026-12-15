@@ -74,7 +74,7 @@ function readLastSqlServerJdbcParam(params: string | undefined, key: string): st
   return found;
 }
 
-/** Only DBX's auth setting selects the native mode; JDBC integratedSecurity is independent. */
+/** Only Dataz's auth setting selects the native mode; JDBC integratedSecurity is independent. */
 export function sqlServerAuthentication(params: string | undefined): SqlServerAuthentication | "invalid" {
   const parsed = parseSqlServerJdbcParams(params);
   if (parsed.unterminatedValue) return "invalid";

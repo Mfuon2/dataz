@@ -219,7 +219,7 @@ watch(changelogLang, (lang) => {
           <CloudDownload v-else class="mr-1 h-3.5 w-3.5" />
           {{ t("updates.check") }}
         </Button>
-        <Button type="button" variant="outline" size="sm" :disabled="loading" @click="openExternalUrl(changelogWebsiteUrl(changelogLang))">
+        <Button type="button" variant="outline" size="sm" :disabled="loading" @click="openExternalUrl(changelogWebsiteUrl())">
           <ExternalLink class="mr-1 h-3.5 w-3.5" />
           {{ t("settings.changelogOpenWebsite") }}
         </Button>
@@ -239,7 +239,7 @@ watch(changelogLang, (lang) => {
       <p class="text-sm text-destructive">{{ t("settings.changelogLoadFailed") }}</p>
       <div class="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" @click="load(true)">{{ t("settings.changelogRetry") }}</Button>
-        <Button type="button" variant="outline" size="sm" @click="openExternalUrl(changelogWebsiteUrl(changelogLang))">
+        <Button type="button" variant="outline" size="sm" @click="openExternalUrl(changelogWebsiteUrl())">
           <ExternalLink class="mr-1 h-3.5 w-3.5" />
           {{ t("settings.changelogOpenWebsite") }}
         </Button>

@@ -294,7 +294,7 @@ const draftText = computed({
 function exportImage() {
   if (!cy) return;
   const link = document.createElement("a");
-  link.download = "dbx-graph.png";
+  link.download = "dataz-graph.png";
   link.href = cy.png({ full: true, scale: 2, bg: document.documentElement.classList.contains("dark") ? "#111a1e" : "#ffffff" });
   link.click();
 }

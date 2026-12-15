@@ -1250,12 +1250,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a4ae5f15dda3c708c0ade84bfee31ccab44a3da4f88015ed22f63732abe300c8"
 
 [[package]]
-name = "dbx-ai-provider"
+name = "dataz-ai-provider"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "dbx-platform",
+ "dataz-platform",
  "futures",
  "httpdate",
  "log",
@@ -1268,7 +1268,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-core"
+name = "dataz-core"
 version = "0.1.0"
 dependencies = [
  "aes 0.8.4",
@@ -1284,13 +1284,13 @@ dependencies = [
  "chrono-tz",
  "crc",
  "csv",
- "dbx-ai-provider",
- "dbx-drivers",
- "dbx-formats",
- "dbx-platform",
- "dbx-plugin-runtime",
- "dbx-sql",
- "dbx-types",
+ "dataz-ai-provider",
+ "dataz-drivers",
+ "dataz-formats",
+ "dataz-platform",
+ "dataz-plugin-runtime",
+ "dataz-sql",
+ "dataz-types",
  "deadpool-postgres",
  "encoding_rs",
  "flate2",
@@ -1335,17 +1335,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-agent"
+name = "dataz-driver-agent"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "crc",
- "dbx-platform",
- "dbx-sql-core",
- "dbx-types",
+ "dataz-platform",
+ "dataz-sql-core",
+ "dataz-types",
  "flate2",
  "futures",
  "log",
+ "minisign-verify",
  "percent-encoding",
  "reqwest",
  "serde",
@@ -1362,11 +1364,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-elasticsearch"
+name = "dataz-driver-elasticsearch"
 version = "0.1.0"
 dependencies = [
- "dbx-driver-support",
- "dbx-types",
+ "dataz-driver-support",
+ "dataz-types",
  "percent-encoding",
  "regex",
  "reqwest",
@@ -1376,13 +1378,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-mongodb"
+name = "dataz-driver-mongodb"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
- "dbx-driver-support",
- "dbx-types",
+ "dataz-driver-support",
+ "dataz-types",
  "futures",
  "json5",
  "log",
@@ -1397,14 +1399,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-mysql"
+name = "dataz-driver-mysql"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "dbx-driver-support",
- "dbx-sql-core",
- "dbx-sql-dialect",
- "dbx-types",
+ "dataz-driver-support",
+ "dataz-sql-core",
+ "dataz-sql-dialect",
+ "dataz-types",
  "encoding_rs",
  "futures",
  "log",
@@ -1418,14 +1420,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-postgres"
+name = "dataz-driver-postgres"
 version = "0.1.0"
 dependencies = [
  "bytes",
  "chrono",
- "dbx-driver-support",
- "dbx-sql-core",
- "dbx-types",
+ "dataz-driver-support",
+ "dataz-sql-core",
+ "dataz-types",
  "deadpool-postgres",
  "encoding_rs",
  "futures",
@@ -1446,12 +1448,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-redis"
+name = "dataz-driver-redis"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
- "dbx-driver-support",
- "dbx-types",
+ "dataz-driver-support",
+ "dataz-types",
  "redis",
  "serde",
  "serde_json",
@@ -1460,15 +1462,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-sqlserver"
+name = "dataz-driver-sqlserver"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
- "dbx-driver-support",
- "dbx-sql-core",
- "dbx-sql-data",
- "dbx-types",
+ "dataz-driver-support",
+ "dataz-sql-core",
+ "dataz-sql-data",
+ "dataz-types",
  "futures",
  "log",
  "open",
@@ -1486,13 +1488,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-driver-support"
+name = "dataz-driver-support"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "dbx-platform",
- "dbx-types",
+ "dataz-platform",
+ "dataz-types",
  "glob",
  "log",
  "portpicker",
@@ -1507,7 +1509,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-drivers"
+name = "dataz-drivers"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -1515,20 +1517,20 @@ dependencies = [
  "chrono",
  "crc",
  "csv",
- "dbx-driver-agent",
- "dbx-driver-elasticsearch",
- "dbx-driver-mongodb",
- "dbx-driver-mysql",
- "dbx-driver-postgres",
- "dbx-driver-redis",
- "dbx-driver-sqlserver",
- "dbx-driver-support",
- "dbx-platform",
- "dbx-sql-core",
- "dbx-sql-data",
- "dbx-sql-dialect",
- "dbx-sqlite-worker",
- "dbx-types",
+ "dataz-driver-agent",
+ "dataz-driver-elasticsearch",
+ "dataz-driver-mongodb",
+ "dataz-driver-mysql",
+ "dataz-driver-postgres",
+ "dataz-driver-redis",
+ "dataz-driver-sqlserver",
+ "dataz-driver-support",
+ "dataz-platform",
+ "dataz-sql-core",
+ "dataz-sql-data",
+ "dataz-sql-dialect",
+ "dataz-sqlite-worker",
+ "dataz-types",
  "deadpool-postgres",
  "flate2",
  "futures",
@@ -1569,24 +1571,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-duckdb-driver"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "chrono-tz",
- "dbx-core",
- "duckdb",
- "log",
- "serde",
- "serde_json",
- "sysinfo",
- "tokio",
- "tokio-util",
- "uuid",
-]
-
-[[package]]
-name = "dbx-formats"
+name = "dataz-formats"
 version = "0.1.0"
 dependencies = [
  "chrono",
@@ -1599,7 +1584,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-platform"
+name = "dataz-platform"
 version = "0.1.0"
 dependencies = [
  "futures",
@@ -1614,14 +1599,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-plugin-runtime"
+name = "dataz-plugin-runtime"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
  "chrono",
- "dbx-platform",
- "dbx-types",
+ "dataz-platform",
+ "dataz-types",
  "ed25519-dalek 2.2.0",
  "fs2",
  "futures",
@@ -1638,22 +1623,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-sql"
+name = "dataz-sql"
 version = "0.1.0"
 dependencies = [
- "dbx-sql-core",
- "dbx-sql-data",
- "dbx-sql-dialect",
- "dbx-sql-schema",
- "dbx-types",
+ "dataz-sql-core",
+ "dataz-sql-data",
+ "dataz-sql-dialect",
+ "dataz-sql-schema",
+ "dataz-types",
 ]
 
 [[package]]
-name = "dbx-sql-core"
+name = "dataz-sql-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "dbx-types",
+ "dataz-types",
  "encoding_rs",
  "log",
  "regex",
@@ -1665,13 +1650,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-sql-data"
+name = "dataz-sql-data"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "dbx-sql-core",
- "dbx-sql-dialect",
- "dbx-types",
+ "dataz-sql-core",
+ "dataz-sql-dialect",
+ "dataz-types",
  "serde",
  "serde_json",
  "sqlparser",
@@ -1679,11 +1664,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-sql-dialect"
+name = "dataz-sql-dialect"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "dbx-types",
+ "dataz-types",
  "log",
  "notify",
  "percent-encoding",
@@ -1693,12 +1678,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-sql-schema"
+name = "dataz-sql-schema"
 version = "0.1.0"
 dependencies = [
- "dbx-sql-core",
- "dbx-sql-dialect",
- "dbx-types",
+ "dataz-sql-core",
+ "dataz-sql-dialect",
+ "dataz-types",
  "log",
  "rayon",
  "regex",
@@ -1709,7 +1694,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-sqlite-worker"
+name = "dataz-sqlite-worker"
 version = "0.1.1"
 dependencies = [
  "serde",
@@ -1717,13 +1702,30 @@ dependencies = [
 ]
 
 [[package]]
-name = "dbx-types"
+name = "dataz-types"
 version = "0.1.0"
 dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
  "serde_yaml_ng",
+]
+
+[[package]]
+name = "dbx-duckdb-driver"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "dataz-core",
+ "duckdb",
+ "log",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+ "tokio-util",
+ "uuid",
 ]
 
 [[package]]
@@ -3502,6 +3504,12 @@ dependencies = [
  "memo-map",
  "serde",
 ]
+
+[[package]]
+name = "minisign-verify"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22f9645cb765ea72b8111f36c522475d2daa0d22c957a9826437e97534bc4e9e"
 
 [[package]]
 name = "miniz_oxide"

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('DBX_TUNNEL_FUNCTIONS_ONLY', true);
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'dbx_tunnel.php';
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'dataz_tunnel.php';
 
 assert_same('fastcgi', select_worker_start_method(true, false), 'PHP-FPM can keep the request worker alive');
 assert_same('popen', select_worker_start_method(false, true), 'PHP CLI can be spawned when PHP-FPM is unavailable');
@@ -41,7 +41,7 @@ try {
         assert_http_open_waits_for_target($baseDir, $server, $port);
     }
 
-    $script = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'dbx_tunnel.php';
+    $script = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'dataz_tunnel.php';
     $command = escapeshellarg(PHP_BINARY)
         . ' ' . escapeshellarg($script)
         . ' --dbx-worker ' . escapeshellarg($sessionDir)
@@ -168,7 +168,7 @@ function assert_http_open_waits_for_target(string $baseDir, $target, int $target
                 'ignore_errors' => true,
                 'timeout' => 4,
             ]]);
-            $script = 'http://' . $address . '/dbx_tunnel.php?';
+            $script = 'http://' . $address . '/dataz_tunnel.php?';
             $open = 'dbx_action=open&dbx_target_host=127.0.0.1&dbx_connect_timeout=1&dbx_target_port=';
             $body = file_get_contents($script . $open . $closedPort . '&dbx_session=closed123', false, $context);
             assert_same(true, str_contains($http_response_header[0] ?? '', ' 502 '), 'open reports a refused target');

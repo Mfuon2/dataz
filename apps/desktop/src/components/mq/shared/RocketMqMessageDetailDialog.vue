@@ -195,7 +195,7 @@ const { t } = useI18n();
   display: flex;
   flex-direction: column;
   background: var(--color-background);
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 }
@@ -211,12 +211,12 @@ const { t } = useI18n();
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-footer {
   border-bottom: none;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
   justify-content: flex-end;
 }
 

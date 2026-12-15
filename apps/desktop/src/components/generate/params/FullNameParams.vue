@@ -19,9 +19,9 @@ const nameFormats = computed<Array<{ value: "full" | "last" | "first"; label: st
 const languageOptions = [
   { value: "en", label: "English" },
   { value: "zh_pinyin", label: "Chinese (Pinyin)" },
-  { value: "zh_hans", label: "Chinese (简体中文)" },
+  { value: "zh_hans", label: "Simplified Chinese" },
   { value: "zh_eng", label: "Chinese (Eng)" },
-  { value: "zh_hant", label: "Chinese (繁体中文)" },
+  { value: "zh_hant", label: "Traditional Chinese" },
   { value: "ja_romaji", label: "Japanese (Romaji)" },
   { value: "ja", label: "Japanese (日本語)" },
 ];

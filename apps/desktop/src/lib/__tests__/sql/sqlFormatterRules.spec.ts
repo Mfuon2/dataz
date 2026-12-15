@@ -313,7 +313,7 @@ describe("configurable SQL formatting rules (issue #8570)", () => {
     expect(await formatSqlText(result, "oracle", options)).toBe(result);
   });
 
-  it("keeps DBX placeholders and an indivisible long literal intact at a narrow width", async () => {
+  it("keeps Dataz placeholders and an indivisible long literal intact at a narrow width", async () => {
     const literal = "'a comma, AND a very long literal that must not be split'";
     const sql = "select ${like} as x, #{Id} as y, " + literal + " as z from t;";
     const options = rules({ expressionWidth: 20, selectListLayout: "wrap", selectCommaPosition: "before", functionCase: "lower" });

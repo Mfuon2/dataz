@@ -122,7 +122,7 @@ export function editorTabBinding(tab: Pick<QueryTab, "connectionId" | "database"
  * Binding an external trigger coming from `tab` must use, or `null` when the tab
  * cannot name a target.
  *
- * A tab outlives its connection — DBX keeps the SQL editor open and records the
+ * A tab outlives its connection — Dataz keeps the SQL editor open and records the
  * old name in `detachedConnectionName` — and `connectionStore.getConfig` is the
  * only thing that can tell. Returns `null` rather than a half-filled binding so
  * the caller is forced to surface the degraded state instead of sending the

@@ -3,7 +3,7 @@ order: 452
 dbType: gbase8s
 compareModes: [schema, data]
 rustVariant: Gbase8s
-label: 南大通用 GBase 8s
+label: GBase 8s
 dialect: Informix
 runtimeMode: agent
 mcpMode: bridge

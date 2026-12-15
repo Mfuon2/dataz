@@ -595,8 +595,8 @@ export const AI_PROVIDER_PARTNER_PRESETS: readonly AiPartnerProviderPreset[] = [
     apiStyle: "completions",
     authMethod: "bearer",
     requiresApiKey: true,
-    websiteUrl: "https://dbx.hualong.online/",
-    apiKeyUrl: "https://dbx.hualong.online/",
+    websiteUrl: "https://hualong.online/",
+    apiKeyUrl: "https://hualong.online/",
     descriptionKey: "ai.hualongDescription",
     badgeKey: "ai.hualongSponsored",
   },
@@ -611,8 +611,8 @@ export const AI_PROVIDER_PARTNER_PRESETS: readonly AiPartnerProviderPreset[] = [
     apiStyle: "completions",
     authMethod: "bearer",
     requiresApiKey: true,
-    websiteUrl: "https://console.x6.ai/register?code=EKNZzDPn",
-    apiKeyUrl: "https://console.x6.ai/register?code=EKNZzDPn",
+    websiteUrl: "https://console.x6.ai/",
+    apiKeyUrl: "https://console.x6.ai/",
     descriptionKey: "ai.x6aiDescription",
     badgeKey: "ai.x6aiSponsored",
   },
@@ -627,7 +627,7 @@ export const AI_PROVIDER_PARTNER_PRESETS: readonly AiPartnerProviderPreset[] = [
     apiStyle: "completions",
     authMethod: "bearer",
     requiresApiKey: true,
-    websiteUrl: "https://www.ucloud.cn/site/active/astraflow-credit?ytag=geo_waituo_dbx",
+    websiteUrl: "https://console.ucloud.cn/modelverse/",
     apiKeyUrl: "https://console.ucloud.cn/modelverse/experience/api-keys",
     descriptionKey: "ai.astraflowDescription",
     badgeKey: "ai.astraflowSponsored",
@@ -911,7 +911,7 @@ const CLICK_TABLE_NAVIGATION_TARGETS = ["data", "ddl", "sidebar"] as const;
 export type ClickTableNavigationTarget = (typeof CLICK_TABLE_NAVIGATION_TARGETS)[number];
 
 /**
- * 通过连接深链（`dbx://connection/new`）打开连接时，哪些情况跳过确认直接保存。
+ * 通过连接深链（`dataz://connection/new`）打开连接时，哪些情况跳过确认直接保存。
  *
  * - `always`：新建与更新都要在弹窗里确认（默认）
  * - `create`：仅新建连接免确认；带 `id` 的更新链接仍要确认（更新会改动已保存的配置）
@@ -1015,11 +1015,26 @@ export interface CustomTheme {
   ddlColors: CustomThemeDdlColors;
 }
 
+export const XCODE_THEME_COLORS: CustomThemeColors = {
+  keyword: "#ad3da4",
+  field: "#5c2699",
+  function: "#3d1c77",
+  string: "#d12f1b",
+  number: "#272ad8",
+  comment: "#9ba2aa",
+  table: "#d12f1b",
+  operator: "#000000",
+  type: "#234d97",
+  builtin: "#3d1c77",
+  background: "#ffffff",
+  foreground: "#000000",
+};
+
 export const DEFAULT_CUSTOM_THEMES: CustomTheme[] = [
   {
     id: "default",
     name: "Custom",
-    colors: { ...DEFAULT_CUSTOM_THEME_COLORS },
+    colors: { ...XCODE_THEME_COLORS },
     ddlColors: { ...DEFAULT_CUSTOM_THEME_DDL_COLORS },
   },
 ];
@@ -1059,7 +1074,7 @@ export interface EditorSettings {
   executeMode: "all" | "current";
   executeModeDefaultVersion: number;
   executeAllOnBlankLine: boolean;
-  /** Whether DBX blocks Redis commands classified as high risk. */
+  /** Whether Dataz blocks Redis commands classified as high risk. */
   blockDangerousRedisCommands: boolean;
   globalConnectTimeoutSecs: number;
   connectTimeoutInheritConnectionIds: string[];
@@ -1184,7 +1199,7 @@ export interface EditorSettings {
   /**
    * Dameng client bin directory (the directory that contains dexp/dimp).
    * Shared by every Dameng connection's native .dmp export/import; the tools
-   * ship with the DM client install and are not bundled with DBX.
+   * ship with the DM client install and are not bundled with Dataz.
    */
   damengClientBinDir: string;
   /**
@@ -1306,7 +1321,7 @@ export interface EditorSettings {
   /** 已记住的「连接名 → { 数据库名, 数据库类型 }」映射，用于新建同名连接时自动选中数据库。 */
   rememberedConnectionDatabases: Record<string, RememberedConnectionDatabase>;
   /**
-   * 通过连接深链（`dbx://connection/new`，含带 `id` 的更新链接）打开连接时，
+   * 通过连接深链（`dataz://connection/new`，含带 `id` 的更新链接）打开连接时，
    * 哪些情况跳过确认直接保存。见 {@link DeepLinkConnectionConfirmMode}。
    */
   deepLinkConnectionConfirmMode: DeepLinkConnectionConfirmMode;
@@ -1330,6 +1345,7 @@ export interface EditorSettings {
   sidebarCopyTableNameSeparator: ColumnNameCopySeparator;
   sidebarCopyTableNameIncludeSchema: boolean;
   sidebarObjectInfoMode: SidebarObjectInfoMode;
+  sidebarSizeDefaultVersion?: number;
   sidebarShowConnectionNotes: boolean;
   sidebarShowConnectionEndpoints: boolean;
   sidebarShowGroupConnectionCounts: boolean;
@@ -1451,15 +1467,15 @@ export const DEFAULT_TOOLBAR_ITEMS: ToolbarItems = {
   immediateSync: false,
   dataTransfer: true,
   driverManager: true,
-  pluginCenter: true,
+  pluginCenter: false,
   sqlFile: true,
   schemaDiff: true,
   dataCompare: true,
   checkUpdates: true,
-  sqlLibrary: true,
+  sqlLibrary: false,
   sqlFileTree: true,
   history: true,
-  ai: true,
+  ai: false,
   theme: true,
   github: true,
   alwaysOnTop: false,
@@ -1535,14 +1551,14 @@ const LEGACY_DEFAULT_COMPLETION_AUTO_ACTIVATION_DELAY_MS = 500;
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   fontFamily: DEFAULT_MONO_FONT_FAMILY,
-  fontSize: 13,
+  fontSize: 15,
   sqlLineHeight: DEFAULT_SQL_EDITOR_LINE_HEIGHT,
   uiFontFamily: DEFAULT_UI_FONT_FAMILY,
   aiFontFamily: AI_CONVERSATION_FONT_FAMILY_DEFAULT,
   aiFontSize: AI_CONVERSATION_FONT_SIZE_DEFAULT,
-  uiScale: 1,
-  fontSmoothing: false,
-  theme: "app",
+  uiScale: 0.95,
+  fontSmoothing: true,
+  theme: "xcode",
   backgroundImage: defaultBackgroundImageSettings(),
   customThemeColors: { ...DEFAULT_CUSTOM_THEME_COLORS },
   customThemes: [...DEFAULT_CUSTOM_THEMES],
@@ -1621,10 +1637,10 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   tabGroupCustomizations: {},
   tabGroupOrders: {},
   tabSortMode: "manual",
-  tabMaxWidth: 0,
+  tabMaxWidth: 160,
   tabDoubleClickAction: "default",
   tabGroupRows: "single",
-  appLayout: "classic",
+  appLayout: "separated",
   webLogoPosition: "left",
   pageSize: 100,
   tableOpenPageSize: 100,
@@ -1675,7 +1691,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   dataGridKeepFilterEditorExpanded: false,
   dataGridTextFilterPanelHeight: DATA_GRID_TEXT_FILTER_PANEL_HEIGHT_DEFAULT,
   dataGridOrderByVisible: true,
-  dataGridWhereRatio: 0.5,
+  dataGridWhereRatio: 0.51,
   localFilterPopoverWidth: 360,
   dataGridRenderMode: "canvas",
   dataGridSearchMode: "filter",
@@ -1715,11 +1731,11 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   tableFontFamily: DEFAULT_DATA_GRID_FONT_FAMILY,
   tableFontSize: TABLE_FONT_SIZE_DEFAULT,
   structureEditorDensity: "compact",
-  tableInfoActiveTab: "ddl",
+  tableInfoActiveTab: "triggers",
   tableInfoDrawerPinned: false,
-  tableInfoDrawerWidth: 320,
+  tableInfoDrawerWidth: 900,
   goToColumnPanelPinned: false,
-  cellDetailDrawerWidth: 380,
+  cellDetailDrawerWidth: 269,
   cellDetailPanelLayout: "bottom",
   cellDetailJsonFormatted: false,
   cellDetailMetadataCollapsed: false,
@@ -1740,7 +1756,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   routineSourceOpenMode: "query-tab",
   sidebarTableSearchEnabled: false,
   sidebarTableSearchLocal: true,
-  sidebarGlobalSearchLocal: false,
+  sidebarGlobalSearchLocal: true,
   sidebarSearchOpenedDatabasesOnly: true,
   autoSelectActiveSidebarNode: false,
   sidebarPinDefaultDatabase: true,
@@ -1773,7 +1789,8 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   sidebarHiddenTablePrefixes: [],
   sidebarCopyTableNameSeparator: "comma",
   sidebarCopyTableNameIncludeSchema: false,
-  sidebarObjectInfoMode: "comment-inline",
+  sidebarObjectInfoMode: "comment-and-size",
+  sidebarSizeDefaultVersion: 1,
   sidebarShowConnectionNotes: false,
   sidebarShowConnectionEndpoints: false,
   sidebarShowGroupConnectionCounts: false,
@@ -1784,7 +1801,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   sidebarIndent: SIDEBAR_INDENT_DEFAULT,
   sidebarFontSize: SIDEBAR_FONT_SIZE_DEFAULT,
   sidebarDensity: "default",
-  sidebarConnectionIconStyle: "classic",
+  sidebarConnectionIconStyle: "badge",
   columnFormatters: {},
   customColumnFormatters: {},
   globalNumberGrouping: false,
@@ -2342,7 +2359,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
   })();
   // Preserve the explicit intent behind the legacy update controls. Disabling
   // update reminders was a full opt-out; disabling automatic downloads only
-  // opted out of downloading the DBX package itself.
+  // opted out of downloading the Dataz package itself.
   const legacyUpdateOptOut = settings.updateNotificationsEnabled === false;
   const legacyAutoDownload = typeof settings.autoDownloadUpdates === "boolean" ? settings.autoDownloadUpdates : undefined;
   const autoUpdateApp = typeof settings.autoUpdateApp === "boolean" ? settings.autoUpdateApp : legacyUpdateOptOut ? false : (legacyAutoDownload ?? DEFAULT_EDITOR_SETTINGS.autoUpdateApp);
@@ -2392,7 +2409,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     aiFontFamily: normalizeAiConversationFontFamily(settings.aiFontFamily),
     aiFontSize: normalizeAiConversationFontSize(settings.aiFontSize),
     uiScale: normalizeUiScale(settings.uiScale),
-    fontSmoothing: settings.fontSmoothing === true,
+    fontSmoothing: typeof settings.fontSmoothing === "boolean" ? settings.fontSmoothing : DEFAULT_EDITOR_SETTINGS.fontSmoothing,
     theme: settings.theme && EDITOR_THEME_VALUES.has(settings.theme) ? settings.theme : DEFAULT_EDITOR_SETTINGS.theme,
     customThemeColors: {
       ...DEFAULT_CUSTOM_THEME_COLORS,
@@ -2666,6 +2683,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     sidebarHiddenTablePrefixes: normalizeSidebarHiddenTablePrefixes(settings.sidebarHiddenTablePrefixes),
     sidebarCopyTableNameSeparator: normalizeSidebarCopyTableNameSeparator(settings.sidebarCopyTableNameSeparator),
     sidebarCopyTableNameIncludeSchema: settings.sidebarCopyTableNameIncludeSchema === true,
+    sidebarSizeDefaultVersion: 1,
     sidebarObjectInfoMode: normalizeSidebarObjectInfoMode(
       settings.sidebarObjectInfoMode,
       (
@@ -2816,7 +2834,7 @@ async function emitSharedSettingsChanged(event: "dbx:editor-settings-changed" | 
     await emit(event, snapshot);
   } catch (error) {
     // A notification cannot undo a durable settings write.
-    console.warn("[DBX][settings:notify]", error);
+    console.warn("[Dataz][settings:notify]", error);
   }
 }
 
@@ -2983,6 +3001,9 @@ export const useSettingsStore = defineStore("settings", () => {
         if (saved && typeof saved === "object" && !Array.isArray(saved)) {
           const savedSettings = saved as Partial<EditorSettings>;
           const normalized = normalizeEditorSettings(savedSettings);
+          // Upgrade the previous default once. Subsequent user choices take precedence.
+          const needsSidebarSizeMigration = !savedSettings.sidebarSizeDefaultVersion && savedSettings.sidebarObjectInfoMode === "comment-inline";
+          if (needsSidebarSizeMigration) normalized.sidebarObjectInfoMode = "comment-and-size";
           const needsSidebarBrowseObjectsMigration = typeof savedSettings.sidebarBrowseObjectsOnDatabaseActivationMigrationVersion !== "number" || savedSettings.sidebarBrowseObjectsOnDatabaseActivationMigrationVersion < SIDEBAR_BROWSE_OBJECTS_MIGRATION_VERSION;
           if (needsSidebarBrowseObjectsMigration) {
             // Before this migration, a false value still preserved double-click browsing.
@@ -3021,6 +3042,7 @@ export const useSettingsStore = defineStore("settings", () => {
             needsCompactTabTitleDefaultMigration ||
             needsCompletionDelayDefaultMigration ||
             needsTabNavigationShortcutMigration ||
+            needsSidebarSizeMigration ||
             needsSidebarBrowseObjectsMigration ||
             needsDataGridExtractorOptionsMigration ||
             needsDataGridVisibleCopyExtractorsMigration

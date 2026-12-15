@@ -394,7 +394,7 @@ defineExpose({
     </PopoverTrigger>
     <PopoverContent :align="SEARCHABLE_SELECT_HELP_PANEL_ALIGN" :class="cn('w-auto max-w-[calc(100vw-1rem)] border-0 bg-transparent p-0 shadow-none ring-0', contentClass)" :style="contentStyle" @close-auto-focus="handleCloseAutoFocus">
       <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start">
-        <div ref="listCard" :class="cn('shrink-0 rounded-md border bg-popover p-1.5 shadow-md', listClass)">
+        <div ref="listCard" :class="cn('shrink-0 rounded-lg border bg-popover p-1.5 shadow-md', listClass)">
           <div class="relative rounded-md border bg-background">
             <Search class="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
             <span v-if="!searchText" class="pointer-events-none absolute left-[25px] top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{{ searchPlaceholder }}</span>
@@ -505,7 +505,7 @@ defineExpose({
 }
 
 .dbx-searchable-select-list::-webkit-scrollbar-thumb {
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   border-radius: 999px;
   background: color-mix(in oklch, var(--foreground) 30%, transparent);
   background-clip: padding-box;

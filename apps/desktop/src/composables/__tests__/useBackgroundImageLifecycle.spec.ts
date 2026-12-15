@@ -229,7 +229,7 @@ describe("background image theme and scope lifecycle", () => {
   it("updates opacity and layout without reloading or tinting text", async () => {
     const { bg, settings } = mount({ filePath: "/wall.png" });
     await settle();
-    expect(token("--background")).toBe("rgb(255 255 255 / 0.8)");
+    expect(token("--background")).toBe("rgb(255 255 255 / 0.65)");
     settings.editorSettings.backgroundImage.opacity = 1;
     settings.editorSettings.backgroundImage.displayMode = "tile";
     settings.editorSettings.backgroundImage.blur = 4;
@@ -312,7 +312,7 @@ describe("background image theme and scope lifecycle", () => {
     last.resolve("aGVsbG8=");
     await settle();
     expect(bg.backgroundObjectUrl.value).toBe("blob:bg-1");
-    expect(token("--background")).toBe("rgb(10 10 10 / 0.8)");
+    expect(token("--background")).toBe("rgb(10 10 10 / 0.65)");
     expect(token("--background-solid")).toBe("rgb(10 10 10)");
     expect(createObjectURL).toHaveBeenCalledTimes(1);
   });
@@ -425,7 +425,7 @@ describe("background image theme and scope lifecycle", () => {
     await settle();
     expect(previous.bg.backgroundObjectUrl.value).toBeNull();
     expect(current.bg.backgroundObjectUrl.value).toBe("blob:bg-1");
-    expect(token("--background")).toBe("rgb(255 255 255 / 0.8)");
+    expect(token("--background")).toBe("rgb(255 255 255 / 0.65)");
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).not.toHaveBeenCalled();
   });

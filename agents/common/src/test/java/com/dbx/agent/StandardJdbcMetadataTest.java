@@ -812,7 +812,7 @@ class StandardJdbcMetadataTest {
 
     @ParameterizedTest
     @CsvSource(value = {
-        "/|DBX_I7539_1001|DBX/_I7539/_1001%",
+        "/|DATAZ_I7539_1001|DATAZ/_I7539/_1001%",
         "/|A/B_%|A//B/_/%%",
         "\\|A\\B_%|A\\\\B\\_\\%%",
         "''|A_%|A_%%",

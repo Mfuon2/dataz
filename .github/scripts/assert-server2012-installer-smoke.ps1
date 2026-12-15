@@ -32,7 +32,7 @@ try {
     throw "Server 2012 R2 test installer failed with exit code $($installer.ExitCode)."
   }
 
-  $appPath = Join-Path $resolvedTestRoot "dbx.exe"
+  $appPath = Join-Path $resolvedTestRoot "dataz.exe"
   $runtimePath = Join-Path $resolvedTestRoot "webview2-fixed-runtime\msedgewebview2.exe"
   foreach ($requiredPath in @($appPath, $runtimePath)) {
     if (!(Test-Path -LiteralPath $requiredPath -PathType Leaf)) {

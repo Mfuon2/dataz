@@ -54,7 +54,7 @@ const STRUCTURED_BACKEND_ERROR_KEYS = [
   "backendErrors.unknown",
 ] as const;
 
-// Reproduces the exact string crates/dbx-driver-agent/src/agent_service.rs builds on
+// Reproduces the exact string crates/dataz-driver-agent/src/agent_service.rs builds on
 // Windows: `\` line continuations strip the newline plus the following indent.
 const WINDOWS_JRE_REMOVE_ERROR = [
   "Failed to remove the old JRE directory: C:\\dbx\\jre21",
@@ -96,17 +96,17 @@ const CASES: { name: string; message: string; key: string; params?: Record<strin
     key: "pluginPlatform.updateDowngradeRejected",
   },
   {
-    name: "plugin version needs a newer DBX",
-    // Literal emitted by crates/dbx-plugin-runtime/src/plugins/manifest.rs validate_engine_requirement.
-    message: "Plugin 'io.dbx.example' is incompatible: Plugin requires DBX >=0.7.0, but 0.6.60 is installed",
+    name: "plugin version needs a newer Dataz",
+    // Literal emitted by crates/dataz-plugin-runtime/src/plugins/manifest.rs validate_engine_requirement.
+    message: "Plugin 'io.dbx.example' is incompatible: Plugin requires Dataz >=0.7.0, but 0.6.60 is installed",
     key: "pluginPlatform.updateBlockedByNewerDbx",
-    params: { requirement: "DBX >=0.7.0", current: "0.6.60" },
+    params: { requirement: "Dataz >=0.7.0", current: "0.6.60" },
   },
   {
     name: "plugin version needs a newer host API",
-    message: "Plugin 'io.dbx.example' is incompatible: Plugin requires DBX Host API ^2.0, but 1.4.0 is installed",
+    message: "Plugin 'io.dbx.example' is incompatible: Plugin requires Dataz Host API ^2.0, but 1.4.0 is installed",
     key: "pluginPlatform.updateBlockedByNewerDbx",
-    params: { requirement: "DBX Host API ^2.0", current: "1.4.0" },
+    params: { requirement: "Dataz Host API ^2.0", current: "1.4.0" },
   },
   {
     name: "connection admission waits for plugin update",
@@ -193,7 +193,7 @@ const CASES: { name: string; message: string; key: string; params?: Record<strin
     key: "mongo.import.legacyInsertUnsupported",
   },
   {
-    // crates/dbx-core/src/data/mongodb_import_export.rs attributes a batch-level failure to a row.
+    // crates/dataz-core/src/data/mongodb_import_export.rs attributes a batch-level failure to a row.
     name: "MongoDB Legacy insertMany unsupported on a located row",
     message: "row 1: MongoDB Legacy Agent does not support insertMany; upgrade or reinstall the MongoDB Legacy driver",
     key: "mongo.import.legacyInsertUnsupported",
@@ -717,21 +717,21 @@ describe("backend error wording is pinned to the Rust sources", () => {
   const rust = (path: string) => readFileSync(new URL(`../../../../../${path}`, import.meta.url), "utf8");
 
   test.each([
-    ["crates/dbx-core/src/data/query_result_export.rs", "Streaming export cannot page through this query. Export a single SELECT statement, or load the full result first and export the loaded rows."],
-    ["crates/dbx-core/src/data/query_result_export.rs", "A manual transaction cannot use a result cursor, and this query cannot be split into pages. Commit or roll back the transaction, then export again."],
-    ["crates/dbx-sql-data/src/query_result_sql.rs", "This query requires an Agent result session for offset pagination"],
-    ["crates/dbx-core/src/data/query_result_export.rs", "Streaming export needs a result-set session, but this driver returned no session_id."],
-    ["crates/dbx-core/src/data/mongodb_import_export.rs", "MongoDB Legacy Agent does not support insertMany; upgrade or reinstall the MongoDB Legacy driver"],
-    ["crates/dbx-core/src/data/mongodb_import_export.rs", "MongoDB Legacy Agent returned an invalid find cursor"],
-    ["crates/dbx-core/src/query/mongo_ops.rs", "MongoDB Legacy Agent rejected "],
-    ["crates/dbx-driver-agent/src/agent_service.rs", "Failed to remove the old JRE directory: "],
-    ["crates/dbx-driver-agent/src/agent_service.rs", "is in use by drivers: "],
-    ["crates/dbx-driver-agent/src/agent_service.rs", "agent-registry.json not found in the ZIP; not a valid offline driver package."],
-    ["crates/dbx-core/src/admin/mq/adapters/kafka.rs", "Kafka does not support unloading topics"],
-    ["crates/dbx-plugin-runtime/src/plugins/installer.rs", "Plugin update source change requires confirmation:"],
-    ["crates/dbx-plugin-runtime/src/plugins/installer.rs", "Plugin downgrade to version "],
-    ["crates/dbx-web/src/auth.rs", "Please try again in {remaining}s"],
-    ["crates/dbx-web/src/routes/agents.rs", "Close these database connections before updating drivers: "],
+    ["crates/dataz-core/src/data/query_result_export.rs", "Streaming export cannot page through this query. Export a single SELECT statement, or load the full result first and export the loaded rows."],
+    ["crates/dataz-core/src/data/query_result_export.rs", "A manual transaction cannot use a result cursor, and this query cannot be split into pages. Commit or roll back the transaction, then export again."],
+    ["crates/dataz-sql-data/src/query_result_sql.rs", "This query requires an Agent result session for offset pagination"],
+    ["crates/dataz-core/src/data/query_result_export.rs", "Streaming export needs a result-set session, but this driver returned no session_id."],
+    ["crates/dataz-core/src/data/mongodb_import_export.rs", "MongoDB Legacy Agent does not support insertMany; upgrade or reinstall the MongoDB Legacy driver"],
+    ["crates/dataz-core/src/data/mongodb_import_export.rs", "MongoDB Legacy Agent returned an invalid find cursor"],
+    ["crates/dataz-core/src/query/mongo_ops.rs", "MongoDB Legacy Agent rejected "],
+    ["crates/dataz-driver-agent/src/agent_service.rs", "Failed to remove the old JRE directory: "],
+    ["crates/dataz-driver-agent/src/agent_service.rs", "is in use by drivers: "],
+    ["crates/dataz-driver-agent/src/agent_service.rs", "agent-registry.json not found in the ZIP; not a valid offline driver package."],
+    ["crates/dataz-core/src/admin/mq/adapters/kafka.rs", "Kafka does not support unloading topics"],
+    ["crates/dataz-plugin-runtime/src/plugins/installer.rs", "Plugin update source change requires confirmation:"],
+    ["crates/dataz-plugin-runtime/src/plugins/installer.rs", "Plugin downgrade to version "],
+    ["crates/dataz-web/src/auth.rs", "Please try again in {remaining}s"],
+    ["crates/dataz-web/src/routes/agents.rs", "Close these database connections before updating drivers: "],
     ["src-tauri/src/commands/agents.rs", "Close these database connections before updating drivers: "],
     ["src-tauri/src/commands/fs_open.rs", "file does not exist: "],
   ])("%s still emits %j", (path, fragment) => {

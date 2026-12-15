@@ -1160,7 +1160,7 @@ async function closeElasticsearchCursor(cursor?: string) {
   try {
     await api.closeQuerySession(props.connectionId, props.database, cursor);
   } catch (error) {
-    console.warn("[DBX] failed to close Elasticsearch cursor", error);
+    console.warn("[Dataz] failed to close Elasticsearch cursor", error);
   }
 }
 
@@ -1895,7 +1895,7 @@ function buildElasticsearchPartialUpdateDocument(changes: Map<number, MongoInput
 
 function formatDynamoDbOperationPreview(action: "insert" | "put" | "delete", id: unknown, document?: Record<string, unknown>): string {
   const operation = action === "insert" ? "INSERT ITEM" : action === "put" ? "PUT ITEM" : "DELETE ITEM";
-  const lines = [`DBX DYNAMODB ${operation}`, `table: ${JSON.stringify(props.collection)}`];
+  const lines = [`DATAZ DYNAMODB ${operation}`, `table: ${JSON.stringify(props.collection)}`];
   if (id !== undefined) lines.push("key:", stringifyDocumentStoreValue(id, "dynamodb", 2));
   if (document) lines.push("item:", stringifyDocumentStoreValue(document, "dynamodb", 2));
   return lines.join("\n");
@@ -2948,7 +2948,7 @@ onMounted(async () => {
     // the only round trip left on the switch.
     await connectionStore.ensureConnected(props.connectionId, { ...(restoredDocumentData ? { verifyHealth: false, passive: true } : {}), skipIfClosedByUser: true });
   } catch (e) {
-    console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+    console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
   }
   await loadDynamoDbTableDescription();
   // Schema metadata enriches the filter builder, but it must not delay the
@@ -3815,7 +3815,7 @@ defineExpose({ focusSearch });
   width: 100%;
   min-height: 0;
   resize: none;
-  border: 1px solid var(--border);
+  border: var(--hairline, 1px) solid var(--border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--background);
   color: var(--foreground);

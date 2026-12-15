@@ -2,7 +2,7 @@ import type { PluginHostObservationEvent } from "@/types/pluginObservation";
 
 /**
  * Frontend mirror of the Rust observation permission mapping
- * (`dbx_types::models::observability`). Keep both sides in sync: the Rust map
+ * (`dataz_types::models::observability`). Keep both sides in sync: the Rust map
  * gates sidecar delivery, this one gates the plugin UI bridge.
  */
 export const PLUGIN_OBSERVATION_PERMISSIONS = {
@@ -18,7 +18,7 @@ export type PluginObservationCategory = keyof typeof PLUGIN_OBSERVATION_PERMISSI
 /**
  * Registered event kinds and the category (and thus permission) that gates
  * each one. Mirrors `OBSERVATION_KINDS` in
- * `dbx_types::models::observability`, which is the source of truth: delivery
+ * `dataz_types::models::observability`, which is the source of truth: delivery
  * looks kinds up by exact name, so a kind that is emitted without a
  * registration here is dropped rather than inheriting its prefix's permission.
  */

@@ -145,6 +145,8 @@ import { agentProtocolQueryResultMaxRows, effectiveQueryResultMaxRows, limitQuer
 import { elasticsearchRestRequestRanges, executableStatementRanges, splitSqlStatementRanges, sqlStatementParameterOptionsForCompatibility, stripMysqlClientDisplayCommand, type MysqlDelimiterCommand } from "@/lib/sql/sqlStatementRanges";
 import type { SqlParameterOptions } from "@/lib/sql/sqlParameters";
 import { replaceSqlServerLeadingUseQuery, sqlServerLeadingUseScript, switchesDatabaseWithUseStatement, useDatabaseFromStatement } from "@/lib/sql/sqlCompletionLookupTarget";
+import { assessProductionSql, type ProductionApproval } from "@/lib/database/productionSafety";
+import { useProductionSafetyStore } from "@/stores/productionSafetyStore";
 import { classifySqlRisk } from "@/lib/sql/sqlRisk";
 import { externalSqlFileDisplayTitles, normalizeExternalSqlPath, relocateExternalSqlPathWithinFolder } from "@/lib/sql/sqlFileOpen";
 import { clearDataGridPendingSnapshot, clearDataGridPendingSnapshotsForTab } from "@/composables/useDataGridEditor";
@@ -220,7 +222,7 @@ const DB2_DEFERRED_LOB_TYPES = new Set<string>(["CLOB", "DBCLOB", "BLOB"]);
 const GROUPED_DISPLAY_METADATA_CONCURRENCY = 2;
 const GROUPED_DISPLAY_LIMITER_SCOPE_PREFIX = "query-column-comments:";
 const groupedDisplayMetadataLimiter = new MetadataTaskLimiter(GROUPED_DISPLAY_METADATA_CONCURRENCY, (event) => {
-  console.debug("[DBX][metadata-load:grouped-display-limiter]", event);
+  console.debug("[Dataz][metadata-load:grouped-display-limiter]", event);
 });
 const UPPERCASE_FOLDED_METADATA_TYPES = new Set<string>([...ORACLE_LIKE_METADATA_TYPES, "saphana", "db2"]);
 // Engines whose SQL takes dbx's appended hidden primary-key projection. The rewrite
@@ -1931,7 +1933,7 @@ export const useQueryStore = defineStore("query", () => {
   const MAX_CACHED_RESULT_BYTES = 128 * 1024 * 1024;
 
   function queryExecutionLog(level: "debug" | "info" | "warn" | "error", event: string, details: Record<string, unknown>) {
-    appendDebugLog(level, `[DBX][executeTabSql:${event}]`, details);
+    appendDebugLog(level, `[Dataz][executeTabSql:${event}]`, details);
   }
 
   /**
@@ -2094,7 +2096,7 @@ export const useQueryStore = defineStore("query", () => {
       else if (location.catalog) await api.closeQuerySession(location.connectionId, location.database, sessionId, clientSessionId, location.catalog);
       else await api.closeQuerySession(location.connectionId, location.database, sessionId, clientSessionId);
     } catch (error) {
-      console.warn("[DBX][query-session:close:error]", { tabId: tab.id, sessionId, error });
+      console.warn("[Dataz][query-session:close:error]", { tabId: tab.id, sessionId, error });
       if (throwOnError) throw error;
     } finally {
       // Different transactions can generate the same cursor ID. Do not clear
@@ -2121,7 +2123,7 @@ export const useQueryStore = defineStore("query", () => {
       else if (catalog) await api.closeClientConnectionSession(connectionId, database, clientSessionId, catalog);
       else await api.closeClientConnectionSession(connectionId, database, clientSessionId);
     } catch (error) {
-      console.warn("[DBX][client-session:close:error]", { ...logContext, clientSessionId, error });
+      console.warn("[Dataz][client-session:close:error]", { ...logContext, clientSessionId, error });
       if (throwOnError) throw error;
     }
   }
@@ -2587,7 +2589,7 @@ export const useQueryStore = defineStore("query", () => {
         try {
           await api.releaseLargeValue({ ...context, valueRef });
         } catch (error) {
-          console.warn("[DBX][large-value:release:error]", error);
+          console.warn("[Dataz][large-value:release:error]", error);
         }
       }
     }
@@ -3114,7 +3116,7 @@ export const useQueryStore = defineStore("query", () => {
         await adoptDetachedTab(handoff);
         await api.deleteDetachedTabHandoff(handoff.tabId);
       } catch (error) {
-        console.warn("[DBX][detached-tab:restore:error]", error);
+        console.warn("[Dataz][detached-tab:restore:error]", error);
       }
     }
   }
@@ -3122,7 +3124,7 @@ export const useQueryStore = defineStore("query", () => {
   function scheduleResultCacheMaintenance() {
     const maintain = () => {
       const liveKeys = tabs.value.flatMap((tab) => [tab.resultCacheKey, ...(tab.resultRuns?.map((run) => run.resultCacheKey) ?? [])]).filter((key): key is string => !!key);
-      void pruneTabResultSnapshots(liveKeys).catch((error) => console.warn("[DBX][result-cache:maintenance:error]", error));
+      void pruneTabResultSnapshots(liveKeys).catch((error) => console.warn("[Dataz][result-cache:maintenance:error]", error));
     };
     if (isTauriRuntime()) {
       void listWorkspaceWindows()
@@ -3147,7 +3149,7 @@ export const useQueryStore = defineStore("query", () => {
     try {
       useToast().toast(t("tabs.sqlTruncatedOnRestore", { count: truncated.length, detail }), 15000);
     } catch (error) {
-      console.warn("[DBX][open-tabs:restore:truncated]", truncated.length, paths, error);
+      console.warn("[Dataz][open-tabs:restore:truncated]", truncated.length, paths, error);
     }
   }
 
@@ -3163,7 +3165,7 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   async function reconcileDocumentBookmarks(restoredTabs: QueryTab[]): Promise<void> {
-    await Promise.all(restoredTabs.map((tab) => restoreSqlDocumentBookmarks(tab, () => true, true).catch((error) => console.warn("[DBX][bookmarks:restore]", error))));
+    await Promise.all(restoredTabs.map((tab) => restoreSqlDocumentBookmarks(tab, () => true, true).catch((error) => console.warn("[Dataz][bookmarks:restore]", error))));
   }
 
   async function initOpenTabs(options: { validConnectionIds?: Iterable<string>; skipRestore?: boolean } = {}) {
@@ -5142,7 +5144,7 @@ export const useQueryStore = defineStore("query", () => {
         // active connection already chosen by restoreActiveConnectionContext().
         await connectionStore.ensureConnected(connectionId, { activate: false });
       } catch (error) {
-        console.warn("[DBX][plugin-tab-restore:reconnect]", connectionId, error);
+        console.warn("[Dataz][plugin-tab-restore:reconnect]", connectionId, error);
       }
     }
   }
@@ -5697,7 +5699,7 @@ export const useQueryStore = defineStore("query", () => {
           // 这个插件页签时连不上。
           await connectionStore.disconnect(connectionId, { markClosedByUser: false });
         } catch (error) {
-          console.warn("[DBX][plugin-tab-close:disconnect]", connectionId, error);
+          console.warn("[Dataz][plugin-tab-close:disconnect]", connectionId, error);
         } finally {
           pluginReleaseInFlight.delete(connectionId);
         }
@@ -7226,7 +7228,7 @@ export const useQueryStore = defineStore("query", () => {
     const tab = tabs.value.find((candidate) => candidate.id === id);
     if (!tab) return;
     void restoreSqlDocumentBookmarks(tab, () => tabs.value.includes(tab)).catch((error) => {
-      console.warn("[DBX][bookmarks:restore]", error);
+      console.warn("[Dataz][bookmarks:restore]", error);
     });
   }
 
@@ -7389,7 +7391,7 @@ export const useQueryStore = defineStore("query", () => {
         schema: tab.schema,
       })
       .catch((error) => {
-        console.warn("[DBX][saved-sql:target:error]", error);
+        console.warn("[Dataz][saved-sql:target:error]", error);
         // A failed older request must not undo a newer target selection.
         if (!savedSqlTargetPersistenceActive || savedSqlTargetRequests.get(tab) !== revision || tab.savedSqlId !== savedSqlId || !tabs.value.includes(tab)) return;
         const saved = savedSqlStore.getFile(savedSqlId);
@@ -7608,7 +7610,7 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   function toErrorResult(e: any): NonNullable<QueryTab["result"]> {
-    // Single funnel for every query execution failure, so backend messages DBX
+    // Single funnel for every query execution failure, so backend messages Dataz
     // knows about are shown in the active locale rather than as raw English.
     const error = normalizeBackendError(e) ?? undefined;
     const message = translateBackendError(i18n.global.t, e, e instanceof Error ? e.message : undefined);
@@ -7678,7 +7680,10 @@ export const useQueryStore = defineStore("query", () => {
     await executeCurrentSql(tab.sql);
   }
 
-  async function executeCurrentSql(sql: string, options?: { tabId?: string; skipRedisSafetyCheck?: boolean; sourceOffset?: number; openInNewResultTab?: boolean; syntaxDialect?: SqlParameterOptions["syntaxDialect"]; onExecutionStarted?: () => void; timeoutSecsOverride?: number }) {
+  async function executeCurrentSql(
+    sql: string,
+    options?: { tabId?: string; productionApproval?: ProductionApproval; skipRedisSafetyCheck?: boolean; sourceOffset?: number; openInNewResultTab?: boolean; syntaxDialect?: SqlParameterOptions["syntaxDialect"]; onExecutionStarted?: () => void; timeoutSecsOverride?: number },
+  ) {
     // Execution targets the requesting tab; only fall back to the global
     // active tab when the caller did not (or could not) capture one.
     const executionTabId = options?.tabId ?? activeTabId.value;
@@ -8984,6 +8989,7 @@ export const useQueryStore = defineStore("query", () => {
       preserveActiveResultIndex?: boolean;
       replaceActiveResultInGroup?: boolean;
       retainDisplayedResult?: boolean;
+      productionApproval?: ProductionApproval;
       skipRedisSafetyCheck?: boolean;
       sourceOffset?: number;
       syntaxDialect?: SqlParameterOptions["syntaxDialect"];
@@ -9007,6 +9013,36 @@ export const useQueryStore = defineStore("query", () => {
     assertUpdateAllowsInteraction();
     const tab = findExecutionTab(id);
     if (!tab || !sql.trim()) return;
+    // Replays, file actions and direct store callers may not pass through the editor.
+    const externalTarget = options?.batchResume?.batch.executionTarget ?? options?.executionTarget;
+    const connectionId = externalTarget?.connectionId ?? tab.connectionId;
+    const connection = useConnectionStore().getConfig(connectionId);
+    if (connection?.is_production || connection?.production_databases?.length) {
+      const context = options?.batchResume?.batch.executionTarget ? undefined : options?.targetContext;
+      const scoped = context?.scope === "catalog" || context?.scope === "database" ? context : undefined;
+      const target = {
+        connectionId,
+        database: context?.scope === "connection" ? "" : (scoped?.database ?? externalTarget?.database ?? tab.database),
+        schema: context?.scope === "connection" ? undefined : (scoped?.schema ?? externalTarget?.schema ?? tab.schema),
+        catalog: context ? (context.scope === "catalog" ? context.catalog : undefined) : (externalTarget?.catalog ?? tab.catalog),
+      };
+      if (options?.productionApproval) {
+        if (!options.productionApproval(sql, target)) return false;
+      } else {
+        const assessment = assessProductionSql(sql, connection, target.database);
+        if (assessment.active && assessment.isMutation) {
+          const confirmed = await useProductionSafetyStore().requestConfirmation({
+            sql,
+            dialect: connection.db_type,
+            connectionName: connection.name,
+            database: target.database,
+            productionDatabases: assessment.databases,
+            source: t("production.sourceSqlEditor"),
+          });
+          if (!confirmed || findExecutionTab(id) !== tab || (!externalTarget && !context && (tab.connectionId !== connectionId || tab.database !== target.database || tab.schema !== target.schema || tab.catalog !== target.catalog))) return false;
+        }
+      }
+    }
     if (tab.objectSource?.objectType === "TRIGGER" && oracleTriggerReadOptions(effectiveDatabaseTypeForConnection(useConnectionStore().getConfig(tab.connectionId)))) {
       if (options?.executionTarget || options?.targetContext) throw new Error(t("oracleTrigger.runFullDefinition"));
       await runOracleTriggerSourceAction(id, "replace", sql);
@@ -9461,7 +9497,7 @@ export const useQueryStore = defineStore("query", () => {
           };
           try {
             // The frontend parser remains responsible for editor ranges, while
-            // dbx-core is authoritative for command semantics at execution time.
+            // dataz-core is authoritative for command semantics at execution time.
             mongoCommand = await api.mongoParseShellCommand(sourceStatement);
             // The authoritative parse keeps the `db.getSiblingDB("x").` wrapper;
             // re-apply the same one-command database override before dispatch.
@@ -9890,7 +9926,7 @@ export const useQueryStore = defineStore("query", () => {
 
       const elasticsearchRequests = elasticsearchRestRequestRanges(sqlToExecute, effectiveDbType);
       if (elasticsearchRequests.length > 0) {
-        console.info("[DBX][executeTabSql:elasticsearch-rest-batch:start]", {
+        console.info("[Dataz][executeTabSql:elasticsearch-rest-batch:start]", {
           traceId,
           requestCount: elasticsearchRequests.length,
           sql,
@@ -9916,7 +9952,7 @@ export const useQueryStore = defineStore("query", () => {
           }
         }
 
-        console.info("[DBX][executeTabSql:elasticsearch-rest-batch:done]", {
+        console.info("[Dataz][executeTabSql:elasticsearch-rest-batch:done]", {
           traceId,
           requestCount: elasticsearchRequests.length,
           resultCount: allResults.length,
@@ -10556,7 +10592,7 @@ export const useQueryStore = defineStore("query", () => {
           });
           resolvedSapHanaSchema = sapHanaCurrentSchemaFromResult(schemaResult);
         } catch (error) {
-          console.warn("[DBX] Failed to resolve SAP HANA CURRENT_SCHEMA", error);
+          console.warn("[Dataz] Failed to resolve SAP HANA CURRENT_SCHEMA", error);
         }
       }
       const current = findExecutionTab(id);
@@ -10829,7 +10865,7 @@ export const useQueryStore = defineStore("query", () => {
       useConnectionStore().recordConnectionLostError(executionConnectionId ?? tab.connectionId, e);
       if (findExecutionTab(id) !== tab || tab.executionId !== executionId || manualTransactionTargetEpoch(tab) !== executionTargetEpoch) return false;
       // The backend throws single-statement errors rather than returning an error result.
-      // Retry only an explicit rejection of a locator DBX added to this auto-commit SELECT.
+      // Retry only an explicit rejection of a locator Dataz added to this auto-commit SELECT.
       const pendingLocatorRetry = pendingQueryLocatorRetries.get(executionId);
       if (
         executionDispatched &&
@@ -11351,7 +11387,7 @@ export const useQueryStore = defineStore("query", () => {
               executionMode: "simple",
             });
           } catch (error) {
-            console.warn("[DBX][sqlserver-explain:cleanup:error]", { tabId: tab.id, error });
+            console.warn("[Dataz][sqlserver-explain:cleanup:error]", { tabId: tab.id, error });
           }
         }
         const current = tabs.value.find((t) => t.id === id);

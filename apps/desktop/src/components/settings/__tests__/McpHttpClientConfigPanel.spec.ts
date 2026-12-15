@@ -89,7 +89,7 @@ describe("McpHttpClientConfigPanel", () => {
   it("renders a placeholder token and guidance when deployment-managed HTTP does not expose accessToken", async () => {
     const { root } = mountPanel({
       tab: "antigravity",
-      endpoint: "https://dbx.example.com/mcp",
+      endpoint: "https://dataz.example.com/mcp",
       accessToken: null,
     });
     await nextTick();

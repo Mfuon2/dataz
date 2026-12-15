@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use dbx_core::cloud_sync::{
+use dataz_core::cloud_sync::{
     apply_file_sync_snapshot, apply_sync_snapshot_with_selection, build_file_sync_snapshot,
     build_sync_snapshot_with_selection, describe_file_sync_snapshot, describe_local_sync_state, describe_sync_snapshot,
     finalize_snippet_migration, forget_s3_secret, forget_snippet_passphrase, forget_snippet_token,
@@ -16,13 +16,13 @@ use dbx_core::cloud_sync::{
     SnippetSyncConfig, SnippetSyncSettings, SnippetSyncSummary, SnippetTokenStatus, SyncExportOptions, SyncSelection,
     SyncSnapshotCatalog, WebDavClient, WebDavConfig, WebDavPasswordStatus, WebDavSyncSecretsStatus, WebDavSyncSummary,
 };
-use dbx_core::storage::DesktopSettings;
-use dbx_core::storage::{CredentialResetFailure, CredentialResetPreparation, CredentialResetReport};
-use dbx_core::storage::{MigrationPreflight, MigrationReport};
+use dataz_core::storage::DesktopSettings;
+use dataz_core::storage::{CredentialResetFailure, CredentialResetPreparation, CredentialResetReport};
+use dataz_core::storage::{MigrationPreflight, MigrationReport};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use dbx_core::connection::AppState;
+use dataz_core::connection::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -504,7 +504,7 @@ pub async fn snippet_sync_inspect(
 mod tests {
     use std::sync::Arc;
 
-    use dbx_core::cloud_sync::SnippetProvider;
+    use dataz_core::cloud_sync::SnippetProvider;
     use tauri::Manager;
 
     use super::AppState;
@@ -514,11 +514,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("dbx-tauri-snippet-cleanup-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("storage.db");
-        let storage = dbx_core::persistence::test_storage::open(&db).await.unwrap();
+        let storage = dataz_core::persistence::test_storage::open(&db).await.unwrap();
         storage.save_snippet_migration_state("github", "replacement-id", "legacy-id", "content-hash").await.unwrap();
         drop(storage);
 
-        let storage = dbx_core::persistence::test_storage::open(&db).await.unwrap();
+        let storage = dataz_core::persistence::test_storage::open(&db).await.unwrap();
         let app_state = Arc::new(AppState::new_with_plugin_dir(storage, dir.join("plugins")));
         let app = tauri::test::mock_app();
         app.manage(app_state);

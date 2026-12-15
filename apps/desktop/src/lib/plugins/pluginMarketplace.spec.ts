@@ -21,17 +21,17 @@ import {
 import type { InstalledPlugin, PluginMarketplacePlugin, PluginRepositoryCatalogResult } from "@/types/database";
 
 const result: PluginRepositoryCatalogResult = {
-  repository: { id: "dbx-official", name: "DBX Marketplace", kind: "official", enabled: true, managed: true },
+  repository: { id: "dataz-official", name: "Dataz Marketplace", kind: "official", enabled: true, managed: true },
   target: "darwin-arm64",
   catalog: {
     catalogVersion: 1,
-    repository: { id: "dbx-official", name: "DBX Marketplace" },
+    repository: { id: "dataz-official", name: "Dataz Marketplace" },
     plugins: [
       {
         id: "example.hello",
         name: "Hello",
         description: "Greets the user",
-        publisher: "DBX",
+        publisher: "Dataz",
         verified: true,
         tags: ["sample"],
         permissions: [],
@@ -39,7 +39,7 @@ const result: PluginRepositoryCatalogResult = {
         versions: [
           {
             version: "1.1.0",
-            artifacts: [{ target: "darwin-arm64", url: "https://plugins.example.com/hello.dbxp", sha256: "a".repeat(64), signingKeyId: "dbx.release" }],
+            artifacts: [{ target: "darwin-arm64", url: "https://plugins.example.com/hello.datazp", sha256: "a".repeat(64), signingKeyId: "dbx.release" }],
           },
         ],
         localizations: { "zh-CN": { name: "你好工作台", description: "用于验证插件工作台" } },
@@ -55,7 +55,7 @@ function installed(version: string): InstalledPlugin {
       id: "example.hello",
       name: "Hello",
       version,
-      publisher: "DBX",
+      publisher: "Dataz",
       description: "",
       engines: { dbx: "", host_api: "" },
       permissions: [],
@@ -102,7 +102,7 @@ describe("plugin marketplace listings", () => {
     const listings = buildMarketplacePluginListings([result], [installed("1.0.0")], "zh-CN");
 
     expect(listings[0]).toMatchObject({ name: "你好工作台", status: "update", target: "darwin-arm64" });
-    expect(filterMarketplacePluginListings(listings, "验证", "dbx-official")).toHaveLength(1);
+    expect(filterMarketplacePluginListings(listings, "验证", "dataz-official")).toHaveLength(1);
   });
 
   it("marks a plugin unsupported when the current target has no artifact", () => {
@@ -125,15 +125,15 @@ describe("plugin marketplace listings", () => {
   it("uses a universal artifact when the current target has no exact artifact", () => {
     const universal = structuredClone(result);
     universal.target = "linux-x64";
-    universal.catalog!.plugins[0].versions[0].artifacts = [{ target: "universal", url: "https://plugins.example.com/hello-universal.dbxp", sha256: "b".repeat(64), signingKeyId: "dbx.release" }];
+    universal.catalog!.plugins[0].versions[0].artifacts = [{ target: "universal", url: "https://plugins.example.com/hello-universal.datazp", sha256: "b".repeat(64), signingKeyId: "dbx.release" }];
 
     expect(buildMarketplacePluginListings([universal], [], "en")[0]).toMatchObject({ status: "install", artifact: { target: "universal" } });
   });
 
   it("prefers an exact artifact over the universal fallback", () => {
     const artifacts = [
-      { target: "universal", url: "https://plugins.example.com/hello-universal.dbxp", sha256: "a".repeat(64), signingKeyId: "dbx.release" },
-      { target: "darwin-arm64", url: "https://plugins.example.com/hello-darwin.dbxp", sha256: "b".repeat(64), signingKeyId: "dbx.release" },
+      { target: "universal", url: "https://plugins.example.com/hello-universal.datazp", sha256: "a".repeat(64), signingKeyId: "dbx.release" },
+      { target: "darwin-arm64", url: "https://plugins.example.com/hello-darwin.datazp", sha256: "b".repeat(64), signingKeyId: "dbx.release" },
     ];
 
     expect(selectMarketplaceArtifact(artifacts, "darwin-arm64")?.target).toBe("darwin-arm64");
@@ -166,7 +166,7 @@ describe("plugin marketplace listings", () => {
     upperBound.catalog!.plugins[0].versions[0].compatibility = { compatible: false, dbx: "<0.7.0", blockedBy: "dbx", upgradeRequired: false };
     const listings = buildMarketplacePluginListings([upperBound], [installed("1.0.0")], "en");
 
-    // A newer DBX is satisfied by *older* hosts, so upgrading cannot help and the UI must not
+    // A newer Dataz is satisfied by *older* hosts, so upgrading cannot help and the UI must not
     // advertise the upgrade entry.
     expect(listings[0]).toMatchObject({ status: "incompatible", requiredEngine: "<0.7.0" });
     expect(listings.filter((listing) => listing.status === "update")).toHaveLength(0);
@@ -181,18 +181,18 @@ describe("plugin marketplace listings", () => {
 
   it("blocks only the rejected version after a failed install and offers the next release", () => {
     resetPluginRequiresNewerDbxMarks();
-    markPluginRequiresNewerDbx("dbx-official", "example.hello", "1.1.0", { requirement: ">=0.7.0", hostApi: false, upgradeRequired: true });
+    markPluginRequiresNewerDbx("dataz-official", "example.hello", "1.1.0", { requirement: ">=0.7.0", hostApi: false, upgradeRequired: true });
 
     expect(buildMarketplacePluginListings([result], [installed("1.0.0")], "en")[0]).toMatchObject({ status: "requires-newer-dbx", requiredEngine: ">=0.7.0" });
     // A catalog release that moves past the rejected version must be offered again.
-    const nextRelease = repositoryResult("dbx-official", "DBX Marketplace", "1.2.0");
+    const nextRelease = repositoryResult("dataz-official", "Dataz Marketplace", "1.2.0");
     expect(buildMarketplacePluginListings([nextRelease], [installed("1.0.0")], "en")[0].status).toBe("update");
     resetPluginRequiresNewerDbxMarks();
   });
 
   it("scopes the failed-install mark to the offering repository", () => {
     resetPluginRequiresNewerDbxMarks();
-    markPluginRequiresNewerDbx("dbx-official", "example.hello", "1.1.0", { requirement: ">=0.7.0", hostApi: false, upgradeRequired: true });
+    markPluginRequiresNewerDbx("dataz-official", "example.hello", "1.1.0", { requirement: ">=0.7.0", hostApi: false, upgradeRequired: true });
 
     expect(buildMarketplacePluginListings([result], [installed("1.0.0")], "en")[0].status).toBe("requires-newer-dbx");
 
@@ -272,7 +272,7 @@ describe("plugin marketplace listings", () => {
 describe("buildInstalledUpdateIndex", () => {
   it("indexes only update-bearing listings by plugin id", () => {
     const index = buildInstalledUpdateIndex(buildMarketplacePluginListings([result], [installed("1.0.0")], "en"));
-    expect(index.get("example.hello")).toMatchObject({ repositoryName: "DBX Marketplace" });
+    expect(index.get("example.hello")).toMatchObject({ repositoryName: "Dataz Marketplace" });
     expect(index.get("example.hello")?.listing.plugin.latestVersion).toBe("1.1.0");
 
     // Already up to date (or not installed) → no entry.
@@ -281,12 +281,12 @@ describe("buildInstalledUpdateIndex", () => {
   });
 
   it("resolves duplicate plugin ids to one source: verifiable repository first, then the higher version", () => {
-    const official = repositoryResult("dbx-official", "DBX Marketplace", "1.1.0", true);
+    const official = repositoryResult("dataz-official", "Dataz Marketplace", "1.1.0", true);
     const custom = repositoryResult("acme", "Acme Repo", "1.3.0", false);
     // The unverified custom repository advertises a higher version, but the verifiable official
     // repository wins so the installed tab cannot silently steer users to an unverified source.
     const index = buildInstalledUpdateIndex(buildMarketplacePluginListings([custom, official], [installed("1.0.0")], "en"));
-    expect(index.get("example.hello")?.listing.repository.id).toBe("dbx-official");
+    expect(index.get("example.hello")?.listing.repository.id).toBe("dataz-official");
 
     const customA = repositoryResult("acme-a", "Acme A", "1.2.0", false);
     const customB = repositoryResult("acme-b", "Acme B", "1.3.0", false);
@@ -301,29 +301,29 @@ describe("pluginSourceChange", () => {
     expect(pluginSourceChange(noProvenance)).toBeNull();
 
     const withProvenance = installed("1.0.0");
-    withProvenance.provenance = { repositoryId: "dbx-official", publisher: "DBX", signingKeyId: "dbx.release", source: "marketplace" };
+    withProvenance.provenance = { repositoryId: "dataz-official", publisher: "Dataz", signingKeyId: "dbx.release", source: "marketplace" };
     const same = buildMarketplacePluginListings([result], [withProvenance], "en")[0];
     expect(pluginSourceChange(same)).toBeNull();
   });
 
   it("flags repository, publisher, and signing-key changes individually", () => {
     const moved = installed("1.0.0");
-    moved.provenance = { repositoryId: "other-repo", publisher: "DBX", signingKeyId: "dbx.release", source: "marketplace" };
+    moved.provenance = { repositoryId: "other-repo", publisher: "Dataz", signingKeyId: "dbx.release", source: "marketplace" };
     expect(pluginSourceChange(buildMarketplacePluginListings([result], [moved], "en")[0])).toEqual({ repositoryChanged: true, publisherChanged: false, signingKeyChanged: false });
 
     const renamed = installed("1.0.0");
-    renamed.provenance = { repositoryId: "dbx-official", publisher: "Other", signingKeyId: "dbx.release", source: "marketplace" };
+    renamed.provenance = { repositoryId: "dataz-official", publisher: "Other", signingKeyId: "dbx.release", source: "marketplace" };
     expect(pluginSourceChange(buildMarketplacePluginListings([result], [renamed], "en")[0])).toEqual({ repositoryChanged: false, publisherChanged: true, signingKeyChanged: false });
 
     const rekeyed = installed("1.0.0");
-    rekeyed.provenance = { repositoryId: "dbx-official", publisher: "DBX", signingKeyId: "dbx.release-2023", source: "marketplace" };
+    rekeyed.provenance = { repositoryId: "dataz-official", publisher: "Dataz", signingKeyId: "dbx.release-2023", source: "marketplace" };
     expect(pluginSourceChange(buildMarketplacePluginListings([result], [rekeyed], "en")[0])).toEqual({ repositoryChanged: false, publisherChanged: false, signingKeyChanged: true });
   });
 });
 
 describe("parsePluginIncompatibility", () => {
   it("extracts the engine requirement from the installer rejection", () => {
-    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires DBX >=0.7.0, but 0.6.60 is installed")).toEqual({
+    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires Dataz >=0.7.0, but 0.6.60 is installed")).toEqual({
       requirement: ">=0.7.0",
       current: "0.6.60",
       hostApi: false,
@@ -331,9 +331,9 @@ describe("parsePluginIncompatibility", () => {
     });
   });
 
-  it("marks an upper-bound DBX requirement as unfixable by upgrading", () => {
-    // `<0.7.0` is satisfied by *older* hosts, so the "Upgrade DBX" entry would be a dead end.
-    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires DBX <0.7.0, but 0.7.0 is installed")).toMatchObject({
+  it("marks an upper-bound Dataz requirement as unfixable by upgrading", () => {
+    // `<0.7.0` is satisfied by *older* hosts, so the "Upgrade Dataz" entry would be a dead end.
+    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires Dataz <0.7.0, but 0.7.0 is installed")).toMatchObject({
       requirement: "<0.7.0",
       hostApi: false,
       upgradeRequired: false,
@@ -341,7 +341,7 @@ describe("parsePluginIncompatibility", () => {
   });
 
   it("recognizes the host API variant", () => {
-    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires DBX Host API ^2.0, but 1.4.0 is installed")).toMatchObject({
+    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires Dataz Host API ^2.0, but 1.4.0 is installed")).toMatchObject({
       requirement: "^2.0",
       hostApi: true,
       upgradeRequired: true,
@@ -351,7 +351,7 @@ describe("parsePluginIncompatibility", () => {
   it("marks a host API upper bound as unfixable by upgrading", () => {
     // Host API failures are not automatically forward-fixable: `<1.0.0` excludes this host and
     // every newer one, so the generic "incompatible" state is the honest answer.
-    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires DBX Host API <1.0.0, but 1.4.0 is installed")).toMatchObject({
+    expect(parsePluginIncompatibility("Plugin 'example.hello' is incompatible: Plugin requires Dataz Host API <1.0.0, but 1.4.0 is installed")).toMatchObject({
       requirement: "<1.0.0",
       hostApi: true,
       upgradeRequired: false,
@@ -400,7 +400,7 @@ describe("sortMarketplacePluginListings", () => {
       id: spec.id,
       name: spec.name,
       description: "",
-      publisher: "DBX",
+      publisher: "Dataz",
       verified: true,
       tags: [],
       permissions: [],
@@ -408,16 +408,16 @@ describe("sortMarketplacePluginListings", () => {
       versions: spec.versions.map((version) => ({
         version: version.version,
         ...(version.releasedAt ? { releasedAt: version.releasedAt } : {}),
-        artifacts: [{ target: "darwin-arm64", url: `https://plugins.example.com/${spec.id}.dbxp`, sha256: "a".repeat(64), signingKeyId: "dbx.release" }],
+        artifacts: [{ target: "darwin-arm64", url: `https://plugins.example.com/${spec.id}.datazp`, sha256: "a".repeat(64), signingKeyId: "dbx.release" }],
       })),
     };
   }
 
   function datedCatalog(plugins: DatedPluginSpec[]): PluginRepositoryCatalogResult {
     return {
-      repository: { id: "dbx-official", name: "DBX Marketplace", kind: "official", enabled: true, managed: true },
+      repository: { id: "dataz-official", name: "Dataz Marketplace", kind: "official", enabled: true, managed: true },
       target: "darwin-arm64",
-      catalog: { catalogVersion: 1, repository: { id: "dbx-official", name: "DBX Marketplace" }, plugins: plugins.map(datedPlugin) },
+      catalog: { catalogVersion: 1, repository: { id: "dataz-official", name: "Dataz Marketplace" }, plugins: plugins.map(datedPlugin) },
     };
   }
 
@@ -561,9 +561,11 @@ describe("sortMarketplacePluginListings", () => {
 });
 
 describe("fetchPluginInstallCounts", () => {
+  afterEach(() => vi.unstubAllEnvs());
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps positive finite counts for valid plugin ids", async () => {
+    vi.stubEnv("VITE_DATAZ_PLUGIN_STATS_URL", "https://example.com/stats");
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -576,6 +578,7 @@ describe("fetchPluginInstallCounts", () => {
   });
 
   it("returns null when the endpoint fails or the payload is malformed", async () => {
+    vi.stubEnv("VITE_DATAZ_PLUGIN_STATS_URL", "https://example.com/stats");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
     await expect(fetchPluginInstallCounts()).resolves.toBeNull();
 

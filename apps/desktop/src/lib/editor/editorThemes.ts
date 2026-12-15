@@ -17,7 +17,7 @@ export const SQL_BUILTIN_HIGHLIGHT_TAG = tags.standard(tags.name);
 // @codemirror/lang-sql tags quoted identifiers (e.g. `col`, "col", [col]) as
 // special(string) by default. In SQL, quoted identifiers represent columns, tables,
 // and database objects — not string literals (#12122). Both the SQL dialect parser
-// configuration and DBX theme highlight styles map this token to identifier/variable
+// configuration and Dataz theme highlight styles map this token to identifier/variable
 // color instead of string literal color.
 export const SQL_QUOTED_IDENTIFIER_HIGHLIGHT_TAG = tags.special(tags.string);
 
@@ -183,7 +183,7 @@ function buildCustomTheme(EditorView: CodeMirrorViewConstructor, colors: CustomT
       ".cm-gutters": {
         backgroundColor: c.gutterBackground,
         color: c.lineNumber,
-        borderRight: "1px solid #313244",
+        borderRight: "var(--hairline, 1px) solid #313244",
       },
       ".cm-activeLineGutter": {
         backgroundColor: c.activeLine,
@@ -599,7 +599,7 @@ function buildIdeEditorTheme(EditorView: CodeMirrorViewConstructor, c: IdeEditor
       },
       ".cm-gutters": {
         backgroundColor: c.gutterBackground,
-        borderRight: `1px solid ${c.gutterBorder}`,
+        borderRight: `var(--hairline, 1px) solid ${c.gutterBorder}`,
         color: c.gutterForeground,
       },
       ".cm-activeLineGutter": {
@@ -966,7 +966,7 @@ export function buildEditorFontThemeRules(opts?: { fixedHeight?: boolean; scroll
     ".cm-run-statement-marker": {
       alignItems: "center",
       background: "transparent",
-      border: "1px solid transparent",
+      border: "var(--hairline, 1px) solid transparent",
       borderRadius: "var(--dbx-radius-fixed-6)",
       boxSizing: "border-box",
       color: "transparent",
@@ -1056,7 +1056,7 @@ export function buildSqlCompletionThemeRules(): CodeMirrorStyleSpec {
     ".cm-tooltip.cm-tooltip-autocomplete": {
       background: "var(--popover)",
       backgroundClip: "padding-box",
-      border: colorMixValue("1px solid var(--border)", "1px solid color-mix(in oklch, var(--border) 82%, var(--foreground) 18%)"),
+      border: colorMixValue("var(--hairline, 1px) solid var(--border)", "var(--hairline, 1px) solid color-mix(in oklch, var(--border) 82%, var(--foreground) 18%)"),
       borderRadius: "var(--dbx-radius-md)",
       boxShadow: "0 8px 18px rgb(0 0 0 / 0.14)",
       color: "var(--popover-foreground)",
@@ -1109,7 +1109,7 @@ export function buildSqlCompletionThemeRules(): CodeMirrorStyleSpec {
     ".cm-tooltip.cm-tooltip-autocomplete > ul > li.cm-batch-column-selection-action": {
       background: "var(--popover)",
       borderRadius: "0",
-      borderTop: colorMixValue("1px solid var(--border)", "1px solid color-mix(in oklch, var(--border) 82%, var(--foreground) 18%)"),
+      borderTop: colorMixValue("var(--hairline, 1px) solid var(--border)", "var(--hairline, 1px) solid color-mix(in oklch, var(--border) 82%, var(--foreground) 18%)"),
       bottom: "0",
       boxShadow: "0 -6px 12px rgb(0 0 0 / 0.06)",
       position: "sticky",

@@ -2866,7 +2866,7 @@ watch(
     try {
       await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
     } catch (e) {
-      console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+      console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
     }
     await loadInfo();
     await Promise.all([loadConfigsWithRetry(1), loadServicesWithRetry(1)]);
@@ -2878,7 +2878,7 @@ onMounted(async () => {
   try {
     await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
   } catch (e) {
-    console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+    console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
   }
   await loadInfo();
   await Promise.all([loadConfigsWithRetry(configPageNo.value), loadServicesWithRetry(servicePageNo.value)]);
@@ -4178,7 +4178,7 @@ useUpdateBlocker(() =>
 
 .nacos-admin-splitpanes :deep(.splitpanes--vertical > .splitpanes__splitter) {
   width: 4px !important;
-  border-left: 1px solid var(--border);
+  border-left: var(--hairline, 1px) solid var(--border);
   background: transparent;
   cursor: col-resize;
 }

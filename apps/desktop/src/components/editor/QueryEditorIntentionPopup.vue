@@ -50,8 +50,8 @@ function getIntentionActionLabel(kind: string): string {
   min-width: 220px;
   max-width: 360px;
   background: var(--popover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: var(--hairline, 1px) solid var(--border);
+  border-radius: var(--dbx-radius-lg);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
   padding: 4px 0;
   overflow: hidden;

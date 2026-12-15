@@ -1,142 +1,27 @@
 ---
 title: Getting Started
-description: Install DBX, create your first connection, and understand the desktop, Docker, and source workflows.
+description: Install dataz, create your first connection, and understand the desktop, Docker, and source workflows.
 ---
 
 This guide gets you through three things:
 
-1. Install DBX or start the Docker version
+1. Install dataz or start the Docker version
 2. Create and test your first database connection
-3. Run DBX from source when you want to contribute or debug locally
+3. Run dataz from source when you want to contribute or debug locally
 
-## Choose An Install Method
+## Desktop releases
 
-<Tabs groupId="platform" items={['macOS', 'Windows', 'Linux', 'Docker']}>
-  <Tab value="macOS">
-    Install with Homebrew:
+Download the package for your platform from [dataz Releases](https://github.com/Mfuon2/dataz/releases). macOS releases use DMG images, Windows releases use MSI or EXE installers, and Linux releases offer AppImage and distribution-specific packages.
 
-    ```bash
-    brew install --cask dbx
-    ```
+## Docker
 
-    Update later with:
+From the [dataz repository](https://github.com/Mfuon2/dataz), build the current checkout and start the web app.
 
-    ```bash
-    brew upgrade --cask dbx
-    ```
+```sh
+docker compose -f deploy/docker-compose.yml up -d --build
+```
 
-    You can also download a `.dmg` installer from [GitHub Releases](https://github.com/t8y2/dbx/releases).
-
-  </Tab>
-  <Tab value="Windows">
-    Install with Scoop:
-
-    ```bash
-    scoop bucket add dbx https://github.com/t8y2/scoop-bucket
-    scoop install dbx
-    ```
-
-    Update later with:
-
-    ```bash
-    scoop update dbx
-    ```
-
-    You can also download a `.msi` installer from [GitHub Releases](https://github.com/t8y2/dbx/releases).
-
-  </Tab>
-  <Tab value="Linux">
-    Install with Flatpak from [FlatPark](https://flatpark.org/apps/com.dbxio.dbx/) (works on any distribution):
-
-    ```bash
-    flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo
-    flatpak install flatpark com.dbxio.dbx
-    ```
-
-    Update later with:
-
-    ```bash
-    flatpak update com.dbxio.dbx
-    ```
-
-    On Kylin V10, UnionTech UOS, and similar Chinese desktop distributions, install from the [Spark App Store](https://spk-resolv.spark-app.store/?spk=spk://store/development/dbx) and choose the **APM build**. AmberPM provides a compatible runtime that reduces install/startup failures caused by distro dependency drift; updates are also available from the Spark App Store client.
-
-    <Callout type="warn">
-      The APM build runs DBX inside that compatibility runtime. If you select the host Java for Agent/JDBC drivers, prefix the path with `/host` — enter `/host/usr/bin/java` instead of `/usr/bin/java`.
-    </Callout>
-
-    You can also download a package from [GitHub Releases](https://github.com/t8y2/dbx/releases):
-
-    | Format | Use Case |
-    |---|---|
-    | `.deb` | Debian, Ubuntu, and compatible distributions |
-    | `.rpm` | Fedora, CentOS, SUSE and compatible distributions |
-    | `.AppImage` | Portable Linux desktop usage |
-
-    For `.AppImage`, make the file executable before first run:
-
-    ```bash
-    chmod +x DBX*.AppImage
-    ```
-
-  </Tab>
-  <Tab value="Docker">
-    Docker is for self-hosting DBX on a server and opening it from a browser:
-
-    ```bash
-    docker run -d \
-      --pull=always \
-      --name dbx \
-      -p 4224:4224 \
-      -v dbx-data:/app/data \
-      t8y2/dbx:latest
-    ```
-
-    The `latest` tag pulls the current release. This uses the cross-platform `dbx-data` named volume. For faster pulls in China, use `docker.cnb.cool/dbxio.com/dbx:latest` instead.
-
-    ### Environment Variables
-
-    The Docker image supports the following startup variables. Set one with `-e NAME=value`; for example, production deployments should add `-e DBX_PASSWORD=your-password`:
-
-    | Variable | Default | Purpose |
-    | --- | --- | --- |
-    | `DBX_PASSWORD` | Not set | Web login password; recommended for production |
-    | `DBX_DISABLE_PASSWORD` | `false` | Set to `true` or `1` to disable login protection |
-    | `DBX_DISABLE_PASSWORD_VIEWER` | `false` | Set to `true` or `1` to keep saved connection credentials on the server and disable password viewing, password-inclusive copying, and secret sync exports |
-    | `DBX_WEB_CAPTCHA` | Not set (`auto` in the UI) | Pins the login captcha and greys out 设置 → 安全: `always` (every login), `auto` (default, only after a failed attempt), `off` (trusted networks; the failure lockout still applies). Unset it to manage the policy from the UI |
-    | `DBX_DATA_DIR` | `/app/data` | Persistent data directory |
-    | `DBX_PORT` | `4224` | Container listen port |
-    | `DBX_PUBLIC_BASE_PATH` | `/` | Deploy below a subpath, such as `/dbx` |
-
-    With password viewing disabled, existing connections continue to use credentials stored on the server. Password fields show a fixed placeholder; leaving them unchanged preserves the saved value, and entering a new value replaces it. Changing a connection target while reusing hidden credentials is rejected; enter replacement credentials instead. Restart the server and reload the browser after changing this variable.
-
-    Then open `http://localhost:4224`.
-
-    `deploy/docker-compose.yml` builds the current checkout. To deploy a published image, use `deploy/docker-compose.release.yml`:
-
-    ```bash
-    docker compose -f deploy/docker-compose.release.yml up -d
-    ```
-
-    ```yaml
-    services:
-      dbx:
-        image: t8y2/dbx:latest
-        # For faster pulls in China, use the CNB image instead:
-        # image: docker.cnb.cool/dbxio.com/dbx:latest
-        pull_policy: always
-        ports:
-          - "4224:4224"
-        volumes:
-          - dbx-data:/app/data
-        restart: unless-stopped
-
-    volumes:
-      dbx-data:
-    ```
-
-  </Tab>
-</Tabs>
+Open [http://localhost:4224](http://localhost:4224). Set a production login password in the Compose configuration before exposing the service. The `/app/data` volume stores the profile and its managed encryption key. Configure `DATAZ_RELEASE_IMAGE` with the published image and its digest when using `deploy/docker-compose.release.yml`. See the [Web API guide](/en/docs/web-api) for deployment and authentication details.
 
 ## Desktop Or Docker
 
@@ -147,7 +32,7 @@ This guide gets you through three things:
 
 Desktop and Web share most database workflows and the Rust core, but their local integrations are not identical. For SQLite, DuckDB, Access, external SQL files, or local directories, verify which machine owns the file; Docker normally requires mounting the directory into the container.
 
-<Callout type="info">MCP tools that open a table or display results in the desktop UI require DBX Desktop to be running. Query-only MCP tools can read the local DBX data directory directly or connect to a DBX Web/Docker backend.</Callout>
+<Callout type="info">MCP tools that open a table or display results in the desktop UI require dataz Desktop to be running. Query-only MCP tools can read the local dataz data directory directly or connect to a dataz Web/Docker backend.</Callout>
 
 ## Create Your First Connection
 
@@ -173,7 +58,7 @@ Desktop and Web share most database workflows and the Rust core, but their local
   <Step>
     ### Paste A URL When Available
 
-    DBX can parse common connection URLs for engines such as MySQL, PostgreSQL, Redis, MongoDB, ClickHouse, SQL Server, Oracle, Elasticsearch, Easysearch, Meilisearch, CouchDB, DM, GaussDB, openGauss, TDengine, and Access. Review the parsed fields before saving.
+    dataz can parse common connection URLs for engines such as MySQL, PostgreSQL, Redis, MongoDB, ClickHouse, SQL Server, Oracle, Elasticsearch, Easysearch, Meilisearch, CouchDB, DM, GaussDB, openGauss, TDengine, and Access. Review the parsed fields before saving.
 
   </Step>
   <Step>
@@ -190,13 +75,13 @@ Desktop and Web share most database workflows and the Rust core, but their local
   </Step>
 </Steps>
 
-<Callout type="info">Connection passwords, SSH passwords, SSH key passphrases, and connection strings are stored separately from the regular connection JSON in DBX's local storage. Use [Config Export/Import](/en/docs/config-export) when you need to migrate encrypted connection settings.</Callout>
+<Callout type="info">Connection passwords, SSH passwords, SSH key passphrases, and connection strings are stored separately from the regular connection JSON in dataz's local storage. Use [Config Export/Import](/en/docs/config-export) when you need to migrate encrypted connection settings.</Callout>
 
 ## Reduce Production Mistakes
 
 - Give production connections a distinct name such as `prod-orders`, and use colors, groups, and notes to describe their purpose.
-- For query-only access, combine a database read-only account with DBX **Read-only connection**.
-- Enable **Production protection** for the whole connection or selected databases; DBX requires a fresh explicit confirmation for writes.
+- For query-only access, combine a database read-only account with dataz **Read-only connection**.
+- Enable **Production protection** for the whole connection or selected databases; dataz requires a fresh explicit confirmation for writes.
 - When one server contains many databases or schemas, show only the objects you currently need.
 - Review generated SQL before applying edits, imports, transfers, SQL files, or schema sync operations.
 - Put MCP connections behind an allowlist and prefer Read only or Data read/write instead of enabling Full access by default.
@@ -229,7 +114,7 @@ See [Production and Write Safety](/en/docs/production-safety) for complete behav
 
 ## Run From Source
 
-Use source mode when contributing or debugging DBX locally.
+Use source mode when contributing or debugging dataz locally.
 
 <Callout type="info">
   First-time contributors should follow [Build From Source and Contribute](/en/docs/contributing) for complete platform setup, forking, issue claiming, testing, and pull request steps.
@@ -254,7 +139,7 @@ Use source mode when contributing or debugging DBX locally.
     winget install StrawberryPerl.StrawberryPerl
     ```
 
-    DBX enables the `sqlite-sqlcipher` feature by default, which compiles SQLCipher and OpenSSL from source. Windows needs Perl to run the OpenSSL `Configure` script. Reopen your terminal after installing so `perl` is available on `PATH`.
+    dataz enables the `sqlite-sqlcipher` feature by default, which compiles SQLCipher and OpenSSL from source. Windows needs Perl to run the OpenSSL `Configure` script. Reopen your terminal after installing so `perl` is available on `PATH`.
 
   </Tab>
 </Tabs>
@@ -262,8 +147,8 @@ Use source mode when contributing or debugging DBX locally.
 ### Start Development
 
 ```bash
-git clone https://github.com/t8y2/dbx.git
-cd dbx
+git clone https://github.com/Mfuon2/dataz.git
+cd dataz
 make
 ```
 

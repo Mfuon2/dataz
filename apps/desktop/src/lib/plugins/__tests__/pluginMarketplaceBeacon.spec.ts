@@ -9,12 +9,13 @@ function lastBeaconBody(): Record<string, unknown> {
 }
 
 function storedInstallationId(): string {
-  return localStorage.getItem("dbx-installation-id") ?? "";
+  return localStorage.getItem("dataz-installation-id") ?? "";
 }
 
 describe("beaconPluginInstall", () => {
   const backing = new Map<string, string>();
   beforeEach(() => {
+    vi.stubEnv("VITE_DATAZ_PLUGIN_INSTALL_URL", "https://example.com/install");
     backing.clear();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => backing.get(key) ?? null,
@@ -24,6 +25,7 @@ describe("beaconPluginInstall", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(undefined));
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
@@ -48,7 +50,7 @@ describe("beaconPluginInstall", () => {
   });
 
   it("regenerates a malformed stored installation id instead of sending it", () => {
-    backing.set("dbx-installation-id", "not-a-uuid");
+    backing.set("dataz-installation-id", "not-a-uuid");
     beaconPluginInstall("io.dbx.ssh", "1.2.3");
     const clientId = String(lastBeaconBody().clientId);
     expect(clientId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
@@ -68,4 +70,14 @@ describe("beaconPluginInstall", () => {
     beaconPluginInstall("io.dbx.ssh", "1.2.3");
     expect(lastBeaconBody().clientId).toBe("");
   });
+});
+
+it("does not send plugin installations by default", () => {
+  vi.stubGlobal("fetch", vi.fn());
+  try {
+    beaconPluginInstall("sample", "1.0.0");
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

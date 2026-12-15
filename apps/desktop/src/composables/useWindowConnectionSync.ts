@@ -29,7 +29,7 @@ export function useWindowConnectionSync() {
         { immediate: true },
       );
     } catch (error) {
-      console.warn("[DBX][connection:state-subscribe]", error);
+      console.warn("[Dataz][connection:state-subscribe]", error);
     }
   });
   onUnmounted(() => {

@@ -7034,7 +7034,7 @@ function buildAliasItems(context: SqlCompletionContext, matchMode: SqlCompletion
  *
  * `AS` is not valid for table aliases on every engine: Oracle, and the Oracle-compatible profiles
  * (OceanBase Oracle, Kingbase in Oracle mode, ...), reject `FROM orders AS o`. The implicit form is
- * accepted by every dialect DBX supports, so generated SQL stays portable across
+ * accepted by every dialect Dataz supports, so generated SQL stays portable across
  * PostgreSQL / Oracle / Kingbase (issue #9525).
  */
 function formatTableAliasApply(tableName: string, alias: string): string {

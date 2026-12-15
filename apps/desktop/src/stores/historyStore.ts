@@ -75,7 +75,7 @@ export const useHistoryStore = defineStore("history", () => {
         if (historyChangedListenerDisposed) unlisten();
         else removeHistoryChangedListener = unlisten;
       })
-      .catch((error) => console.warn("[DBX][history:sync-listen:error]", error));
+      .catch((error) => console.warn("[Dataz][history:sync-listen:error]", error));
   }
 
   onScopeDispose(() => {

@@ -5,7 +5,7 @@ export interface McpLaunchConfig {
 }
 
 const DEFAULT_MCP_LAUNCH_CONFIG: McpLaunchConfig = {
-  command: "dbx-mcp-server",
+  command: "dataz-mcp-server",
 };
 
 export function preferMcpNativeLaunch(config?: McpLaunchConfig, nativeBinPath?: string | null): McpLaunchConfig | undefined {
@@ -16,16 +16,16 @@ function launchConfig(config?: McpLaunchConfig): McpLaunchConfig {
   return config ?? DEFAULT_MCP_LAUNCH_CONFIG;
 }
 
-function withLaunchConfig(dbx: Record<string, unknown>, config?: McpLaunchConfig): Record<string, unknown> {
+function withLaunchConfig(dataz: Record<string, unknown>, config?: McpLaunchConfig): Record<string, unknown> {
   const launch = launchConfig(config);
-  dbx.command = launch.command;
+  dataz.command = launch.command;
   if (launch.args && launch.args.length > 0) {
-    dbx.args = [...launch.args];
+    dataz.args = [...launch.args];
   }
   if (launch.env && Object.keys(launch.env).length > 0) {
-    dbx.env = { ...launch.env };
+    dataz.env = { ...launch.env };
   }
-  return dbx;
+  return dataz;
 }
 
 function quotedStringArray(values: readonly string[]): string {
@@ -37,11 +37,11 @@ export function mcpWebBackendUrl(origin: string, apiPath: string): string {
 }
 
 export function buildMcpJsonConfig(config?: McpLaunchConfig): string {
-  const dbx: Record<string, unknown> = {
+  const dataz: Record<string, unknown> = {
     ...withLaunchConfig({}, config),
   };
 
-  return JSON.stringify({ mcpServers: { dbx } }, null, 2);
+  return JSON.stringify({ mcpServers: { dataz } }, null, 2);
 }
 
 export function buildMcpTraeConfig(config?: McpLaunchConfig, nativeBinPath?: string): string {
@@ -53,18 +53,18 @@ export function buildMcpQoderConfig(config?: McpLaunchConfig, nativeBinPath?: st
 }
 
 export function buildMcpVsCodeConfig(config?: McpLaunchConfig): string {
-  const dbx: Record<string, unknown> = {
+  const dataz: Record<string, unknown> = {
     type: "stdio",
     ...withLaunchConfig({}, config),
   };
 
-  return JSON.stringify({ servers: { dbx } }, null, 2);
+  return JSON.stringify({ servers: { dataz } }, null, 2);
 }
 
 export function buildMcpCherryStudioConfig(config?: McpLaunchConfig): string {
   const launch = launchConfig(config);
-  const dbx: Record<string, unknown> = {
-    name: "dbx",
+  const dataz: Record<string, unknown> = {
+    name: "dataz",
     description: "",
     baseUrl: "",
     command: launch.command,
@@ -74,18 +74,18 @@ export function buildMcpCherryStudioConfig(config?: McpLaunchConfig): string {
     type: "stdio",
   };
 
-  return JSON.stringify({ mcpServers: { dbx } }, null, 2);
+  return JSON.stringify({ mcpServers: { dataz } }, null, 2);
 }
 
 export function buildMcpCodexConfig(config?: McpLaunchConfig): string {
   const launch = launchConfig(config);
-  const lines = ["[mcp_servers.dbx]", `command = ${JSON.stringify(launch.command)}`];
+  const lines = ["[mcp_servers.dataz]", `command = ${JSON.stringify(launch.command)}`];
 
   if (launch.args && launch.args.length > 0) {
     lines.push(`args = ${quotedStringArray(launch.args)}`);
   }
   if (launch.env && Object.keys(launch.env).length > 0) {
-    lines.push("", "[mcp_servers.dbx.env]");
+    lines.push("", "[mcp_servers.dataz.env]");
     for (const [key, value] of Object.entries(launch.env)) {
       lines.push(`${key} = ${JSON.stringify(value)}`);
     }
@@ -96,7 +96,7 @@ export function buildMcpCodexConfig(config?: McpLaunchConfig): string {
 
 export function buildMcpDeepSeekHarnessConfig(config?: McpLaunchConfig): string {
   const launch = launchConfig(config);
-  const lines = ["- insert:", "    - id: mcp-dbx", "      name: '@deepseek-ai/dsh-mcp-client'", "      config:", "        serverName: dbx", "        transport: stdio", `        command: ${JSON.stringify(launch.command)}`];
+  const lines = ["- insert:", "    - id: mcp-dataz", "      name: '@deepseek-ai/dsh-mcp-client'", "      config:", "        serverName: dataz", "        transport: stdio", `        command: ${JSON.stringify(launch.command)}`];
 
   if (launch.args && launch.args.length > 0) {
     lines.push(`        args: ${quotedStringArray(launch.args)}`);
@@ -113,15 +113,15 @@ export function buildMcpDeepSeekHarnessConfig(config?: McpLaunchConfig): string 
 
 export function buildMcpOpenCodeConfig(config?: McpLaunchConfig): string {
   const launch = launchConfig(config);
-  const dbx: Record<string, unknown> = {
+  const dataz: Record<string, unknown> = {
     type: "local",
     command: [launch.command, ...(launch.args ?? [])],
   };
   if (launch.env && Object.keys(launch.env).length > 0) {
-    dbx.environment = { ...launch.env };
+    dataz.environment = { ...launch.env };
   }
 
-  return JSON.stringify({ mcp: { dbx } }, null, 2);
+  return JSON.stringify({ mcp: { dataz } }, null, 2);
 }
 
 export function buildMcpPiConfig(config?: McpLaunchConfig): string {
@@ -136,9 +136,9 @@ export function buildMcpAntigravityConfig(config?: McpLaunchConfig): string {
   return buildMcpJsonConfig(config);
 }
 
-export const MCP_HTTP_TOKEN_ENV_VAR = "DBX_MCP_TOKEN";
-export const MCP_HTTP_TOKEN_PLACEHOLDER = "<YOUR_DBX_MCP_TOKEN>";
-export const MCP_HTTP_VSCODE_TOKEN_INPUT_ID = "dbx-mcp-token";
+export const MCP_HTTP_TOKEN_ENV_VAR = "DATAZ_MCP_TOKEN";
+export const MCP_HTTP_TOKEN_PLACEHOLDER = "<YOUR_DATAZ_MCP_TOKEN>";
+export const MCP_HTTP_VSCODE_TOKEN_INPUT_ID = "dataz-mcp-token";
 
 export interface McpHttpConfig {
   endpoint: string;
@@ -193,7 +193,7 @@ export function buildMcpHttpClaudeConfig(config: McpHttpConfig): string {
   return JSON.stringify(
     {
       mcpServers: {
-        dbx: {
+        dataz: {
           type: "http",
           url: config.endpoint,
           headers: httpAuthHeaders(`\${${MCP_HTTP_TOKEN_ENV_VAR}}`),
@@ -209,7 +209,7 @@ export function buildMcpHttpCursorConfig(config: McpHttpConfig): string {
   return JSON.stringify(
     {
       mcpServers: {
-        dbx: {
+        dataz: {
           url: config.endpoint,
           headers: httpAuthHeaders(`\${env:${MCP_HTTP_TOKEN_ENV_VAR}}`),
         },
@@ -227,12 +227,12 @@ export function buildMcpHttpVsCodeConfig(config: McpHttpConfig): string {
         {
           type: "promptString",
           id: MCP_HTTP_VSCODE_TOKEN_INPUT_ID,
-          description: "DBX MCP Bearer Token",
+          description: "dataz MCP Bearer Token",
           password: true,
         },
       ],
       servers: {
-        dbx: {
+        dataz: {
           type: "http",
           url: config.endpoint,
           headers: httpAuthHeaders(`\${input:${MCP_HTTP_VSCODE_TOKEN_INPUT_ID}}`),
@@ -248,7 +248,7 @@ export function buildMcpHttpAntigravityConfig(config: McpHttpConfig): string {
   return JSON.stringify(
     {
       mcpServers: {
-        dbx: {
+        dataz: {
           serverUrl: config.endpoint,
           headers: httpAuthHeaders(resolvedHttpBearerToken(config.accessToken)),
         },
@@ -263,7 +263,7 @@ export function buildMcpHttpWindsurfConfig(config: McpHttpConfig): string {
   return JSON.stringify(
     {
       mcpServers: {
-        dbx: {
+        dataz: {
           serverUrl: config.endpoint,
           headers: httpAuthHeaders(`\${env:${MCP_HTTP_TOKEN_ENV_VAR}}`),
         },
@@ -278,7 +278,7 @@ export function buildMcpHttpOpenCodeConfig(config: McpHttpConfig): string {
   return JSON.stringify(
     {
       mcp: {
-        dbx: {
+        dataz: {
           type: "remote",
           url: config.endpoint,
           headers: httpAuthHeaders(`{env:${MCP_HTTP_TOKEN_ENV_VAR}}`),

@@ -62,7 +62,7 @@ onMounted(async () => {
       await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
       nodes.value = await api.redisClusterMasterNodes(props.connectionId);
     } catch (e) {
-      console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+      console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
     }
   }
 });

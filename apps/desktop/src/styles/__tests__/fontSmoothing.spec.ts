@@ -6,11 +6,11 @@ import { useSettingsStore } from "@/stores/settingsStore";
 const globalsCss = readFileSync(new URL("../globals.css", import.meta.url), "utf8");
 
 describe("font smoothing setting (#13359)", () => {
-  it("defaults to off and round-trips through the settings store", () => {
+  it("defaults to on and round-trips through the settings store", () => {
     const pinia = createPinia();
     setActivePinia(pinia);
     const settings = useSettingsStore();
-    expect(settings.editorSettings.fontSmoothing).toBe(false);
+    expect(settings.editorSettings.fontSmoothing).toBe(true);
 
     settings.updateEditorSettings({ fontSmoothing: true });
     expect(settings.editorSettings.fontSmoothing).toBe(true);
@@ -18,7 +18,7 @@ describe("font smoothing setting (#13359)", () => {
     expect(settings.editorSettings.fontSmoothing).toBe(false);
   });
 
-  it("only applies smoothing under the opt-in class", () => {
+  it("only applies smoothing when the smoothing class is active", () => {
     // The base body rule keeps the platform default; smoothing lives behind
     // html.dbx-font-smoothing so the off state is byte-identical to pre-#13359.
     expect(globalsCss).toContain("html.dbx-font-smoothing body");

@@ -698,7 +698,7 @@ describe("useDataGridConditionEditor", () => {
     expect(supportsConditionRegexp(undefined)).toBe(true);
     expect(supportsConditionRegexp("mysql")).toBe(true);
     expect(supportsConditionRegexp("doris")).toBe(true);
-    // SQLite parses REGEXP but needs a driver-registered regexp() function DBX does not provide
+    // SQLite parses REGEXP but needs a driver-registered regexp() function Dataz does not provide
     expect(supportsConditionRegexp("sqlite")).toBe(false);
     expect(supportsConditionRegexp("turso")).toBe(false);
     expect(supportsConditionRegexp("hive")).toBe(true);

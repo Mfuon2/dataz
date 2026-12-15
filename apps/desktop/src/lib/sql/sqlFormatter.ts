@@ -89,7 +89,7 @@ function resolveOracleExtendedDialect(sqlFormatter: SqlFormatterModule): SqlForm
 }
 
 // sql-formatter 15's PostgreSQL grammar predates PostgreSQL 15's MERGE
-// statement: MERGE / MATCHED are plain identifiers to it, so the DBX layout
+// statement: MERGE / MATCHED are plain identifiers to it, so the Dataz layout
 // printer — which splits a statement at its clauses — receives a flat child
 // list it cannot recognise and puts every token on its own line. Register
 // PostgreSQL's MERGE clauses (and the bare `INSERT` action, which has no
@@ -181,7 +181,7 @@ export function sqlFormatDialectForDbType(dbType: string | null | undefined): Sq
       return "dameng";
     case "duckdb":
       return "duckdb";
-    // TDengine keeps its own dialect so DBX's text passes keep its comment rules (`--` needs no trailing whitespace, `#` is not a comment)
+    // TDengine keeps its own dialect so Dataz's text passes keep its comment rules (`--` needs no trailing whitespace, `#` is not a comment)
     // while formatting with the MySQL grammar, whose `allowFirstCharNumber` identifiers tokenize durations like `INTERVAL(1m)` that
     // the generic grammar rejects: its NUMBER rule ends in `(?![\w\p{Alphabetic}])` and its identifiers cannot start with a digit.
     case "tdengine":
@@ -245,9 +245,9 @@ interface EmptyLineProtection {
 /**
  * Replaces blank source lines with unique line comments while the third-party
  * formatter runs. sql-formatter intentionally normalizes whitespace, whereas
- * the optional DBX setting needs to retain visual paragraph boundaries such as
+ * the optional Dataz setting needs to retain visual paragraph boundaries such as
  * the blank line between a heading comment and a query. Line comments are
- * valid at every SQL code boundary and are restored only after all DBX layout
+ * valid at every SQL code boundary and are restored only after all Dataz layout
  * post-processing is complete.
  */
 function protectEmptyLines(sql: string, originalSql = sql): EmptyLineProtection {
@@ -430,7 +430,7 @@ function protectDuckDbPrefixAliasSeparators(sql: string): { sql: string; marker:
     if (prefixAlias) {
       // sql-formatter tokenizes a compact DuckDB prefix alias as a named
       // parameter and inserts a space before `:`. Keeping an opaque separator
-      // through formatting preserves the boundary used by DBX's parameter scan.
+      // through formatting preserves the boundary used by Dataz's parameter scan.
       protectedSql += marker;
       replaced = true;
       index += 1;
@@ -820,7 +820,7 @@ export async function formatSqlText(sql: string, dialect: SqlFormatDialect = "ge
     return commentProtection.markers.size ? restored.replace(/\/\*[+!]?__DBX_PRESERVE_BLOCK_COMMENT_\d+_\d+__\*\//g, (marker) => commentProtection.markers.get(marker) ?? marker) : restored;
   };
 
-  // DBX's own layout printer produces the default `dbx` style. It needs the AST
+  // Dataz's own layout printer produces the default `dbx` style. It needs the AST
   // and sql-formatter's internal layout machinery, so it can decline an input —
   // an unparseable statement, an internal shape that moved. `null` means "use
   // the public formatter", which is also what the `classic` layout style asks

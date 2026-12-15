@@ -6,17 +6,17 @@ use std::{
     sync::Arc,
 };
 
-use dbx_core::cloud_sync::{
+use dataz_core::cloud_sync::{
     apply_sync_snapshot_with_selection, build_sync_snapshot_with_selection, describe_sync_snapshot,
     ApplySnapshotOptions, ApplySnapshotSummary, SyncExportOptions, SyncSelection, SyncSnapshot, SyncSnapshotCatalog,
 };
-use dbx_core::connection::AppState;
-use dbx_core::storage::DesktopSettings;
+use dataz_core::connection::AppState;
+use dataz_core::storage::DesktopSettings;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
-const LOCAL_BACKUP_FORMAT: &str = "dbx-local-backup";
+const LOCAL_BACKUP_FORMAT: &str = "dataz-local-backup";
 const LOCAL_BACKUP_FORMAT_VERSION: u32 = 1;
 const MANIFEST_ENTRY: &str = "manifest.json";
 const SNAPSHOT_ENTRY: &str = "snapshot.json";
@@ -190,28 +190,30 @@ fn replace_backup_file(temporary_path: &Path, path: &Path) -> io::Result<()> {
 
 fn read_local_backup(path: &Path) -> Result<SyncSnapshot, String> {
     let file = File::open(path).map_err(|error| format!("Cannot open local backup: {error}"))?;
-    let mut archive = ZipArchive::new(file).map_err(|error| format!("Invalid DBX backup ZIP: {error}"))?;
+    let mut archive = ZipArchive::new(file).map_err(|error| format!("Invalid dataz backup ZIP: {error}"))?;
     if archive.len() != 2 {
-        return Err("Invalid DBX backup ZIP: expected exactly two entries.".to_string());
+        return Err("Invalid dataz backup ZIP: expected exactly two entries.".to_string());
     }
 
     let mut names = HashSet::new();
     for index in 0..archive.len() {
         let name = archive.by_index(index).map_err(|error| error.to_string())?.name().to_string();
         if !matches!(name.as_str(), MANIFEST_ENTRY | SNAPSHOT_ENTRY) || !names.insert(name) {
-            return Err("Invalid DBX backup ZIP: unexpected or duplicate entry.".to_string());
+            return Err("Invalid dataz backup ZIP: unexpected or duplicate entry.".to_string());
         }
     }
 
     let manifest_bytes = read_bounded_entry(&mut archive, MANIFEST_ENTRY, 1024 * 1024)?;
     let manifest: LocalBackupManifest =
-        serde_json::from_slice(&manifest_bytes).map_err(|error| format!("Invalid DBX backup manifest: {error}"))?;
-    if manifest.format != LOCAL_BACKUP_FORMAT || manifest.format_version != LOCAL_BACKUP_FORMAT_VERSION {
-        return Err("Unsupported DBX local backup format.".to_string());
+        serde_json::from_slice(&manifest_bytes).map_err(|error| format!("Invalid dataz backup manifest: {error}"))?;
+    if !matches!(manifest.format.as_str(), LOCAL_BACKUP_FORMAT | "dbx-local-backup")
+        || manifest.format_version != LOCAL_BACKUP_FORMAT_VERSION
+    {
+        return Err("Unsupported dataz local backup format.".to_string());
     }
 
     let snapshot_bytes = read_bounded_entry(&mut archive, SNAPSHOT_ENTRY, MAX_SNAPSHOT_BYTES)?;
-    serde_json::from_slice(&snapshot_bytes).map_err(|error| format!("Invalid DBX backup snapshot: {error}"))
+    serde_json::from_slice(&snapshot_bytes).map_err(|error| format!("Invalid dataz backup snapshot: {error}"))
 }
 
 fn read_bounded_entry<R: Read + std::io::Seek>(
@@ -221,12 +223,12 @@ fn read_bounded_entry<R: Read + std::io::Seek>(
 ) -> Result<Vec<u8>, String> {
     let mut entry = archive.by_name(name).map_err(|error| error.to_string())?;
     if entry.size() > max_bytes {
-        return Err(format!("DBX backup entry '{name}' exceeds its size limit."));
+        return Err(format!("dataz backup entry '{name}' exceeds its size limit."));
     }
     let mut bytes = Vec::with_capacity(entry.size() as usize);
     entry.by_ref().take(max_bytes + 1).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
     if bytes.len() as u64 > max_bytes {
-        return Err(format!("DBX backup entry '{name}' exceeds its size limit."));
+        return Err(format!("dataz backup entry '{name}' exceeds its size limit."));
     }
     Ok(bytes)
 }

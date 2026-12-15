@@ -1,5 +1,5 @@
-use dbx_core::data_grid_extractors::DataGridTransposedMarkdownLabels;
-use dbx_core::text_export::{
+use dataz_core::data_grid_extractors::DataGridTransposedMarkdownLabels;
+use dataz_core::text_export::{
     format_html, format_json, format_markdown, format_transposed_markdown_with_comments, MarkdownColumnComments,
     QueryResultTextExportData,
 };

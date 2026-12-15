@@ -1,0 +1,28 @@
+name: Start Dataz release
+run-name: Start Dataz ${{ github.ref_name }} from ${{ github.sha }}
+
+on:
+  push:
+    branches: [beta, stable]
+
+permissions: {}
+
+concurrency:
+  group: start-dataz-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  start:
+    if: github.repository == 'Mfuon2/dataz' && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Calculate version, tag the release branch and start the signed build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/start-release.mjs

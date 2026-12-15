@@ -38,10 +38,10 @@ mod windows_appcompat_state;
 mod workspace_session;
 
 use commands::connection::AppState;
-use dbx_core::persistence::secret_codec::SecretKeyPolicy;
-use dbx_core::sql_dialect::dialect_loader::{register_core_dialects, DialectPluginLoader, DialectRegistry};
-use dbx_core::sql_dialect::hot_reload::DialectHotReload;
-use dbx_core::storage::{maybe_import_user_data_db, DesktopIconTheme, DesktopSettings, Storage};
+use dataz_core::persistence::secret_codec::SecretKeyPolicy;
+use dataz_core::sql_dialect::dialect_loader::{register_core_dialects, DialectPluginLoader, DialectRegistry};
+use dataz_core::sql_dialect::hot_reload::DialectHotReload;
+use dataz_core::storage::{maybe_import_user_data_db, DesktopIconTheme, DesktopSettings, Storage};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -160,7 +160,7 @@ impl CloseBehaviorState {
 }
 
 /// UI language pushed from the frontend i18n layer; native menus follow it and
-/// fall back to the OS locale until the first `set_app_locale` call arrives.
+/// use English until the first `set_app_locale` call arrives.
 pub struct AppLocaleState {
     locale: std::sync::Mutex<Option<String>>,
 }
@@ -175,11 +175,7 @@ impl AppLocaleState {
     }
 
     fn get(&self) -> String {
-        self.locale
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
-            .unwrap_or_else(|| sys_locale::get_locale().unwrap_or_default())
+        self.locale.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone().unwrap_or_else(|| "en".to_string())
     }
 }
 #[cfg(target_os = "macos")]
@@ -1031,8 +1027,6 @@ enum LocaleFamily {
     Azerbaijani,
     English,
     Thai,
-    SimplifiedChinese,
-    TraditionalChinese,
     Japanese,
     Korean,
     Spanish,
@@ -1045,22 +1039,11 @@ enum LocaleFamily {
     Turkish,
 }
 
-// Mirrors the frontend language mapping in apps/desktop/src/i18n/index.ts
-// (localeFromLanguageTag) so native menus agree with the UI language.
+// Use the frontend locale tags to select the language for native menus.
 fn locale_family(locale: &str) -> LocaleFamily {
     let normalized = locale.replace('_', "-").to_ascii_lowercase();
     let is_language = |language: &str| normalized == language || normalized.starts_with(&format!("{language}-"));
-    if is_language("zh") {
-        if normalized.contains("hant")
-            || normalized.starts_with("zh-tw")
-            || normalized.starts_with("zh-hk")
-            || normalized.starts_with("zh-mo")
-        {
-            LocaleFamily::TraditionalChinese
-        } else {
-            LocaleFamily::SimplifiedChinese
-        }
-    } else if is_language("ja") {
+    if is_language("ja") {
         LocaleFamily::Japanese
     } else if is_language("th") {
         LocaleFamily::Thai
@@ -1091,21 +1074,19 @@ fn locale_family(locale: &str) -> LocaleFamily {
 
 fn tray_menu_labels_for_locale(locale: &str) -> (&'static str, &'static str) {
     match locale_family(locale) {
-        LocaleFamily::SimplifiedChinese => ("显示 DBX", "退出 DBX"),
-        LocaleFamily::TraditionalChinese => ("顯示 DBX", "退出 DBX"),
-        LocaleFamily::Thai => ("แสดง DBX", "ออกจาก DBX"),
-        LocaleFamily::Japanese => ("DBXを表示", "DBXを終了"),
-        LocaleFamily::Korean => ("DBX 표시", "DBX 종료"),
-        LocaleFamily::Azerbaijani => ("DBX-i göstər", "DBX-dən çıx"),
-        LocaleFamily::Spanish => ("Mostrar DBX", "Salir de DBX"),
-        LocaleFamily::Indonesian => ("Tampilkan DBX", "Keluar dari DBX"),
-        LocaleFamily::Italian => ("Mostra DBX", "Esci da DBX"),
-        LocaleFamily::French => ("Afficher DBX", "Quitter DBX"),
-        LocaleFamily::Turkish => ("DBX'i Göster", "DBX'ten Çık"),
-        LocaleFamily::Portuguese => ("Mostrar DBX", "Sair do DBX"),
-        LocaleFamily::Russian => ("Показать DBX", "Выйти из DBX"),
-        LocaleFamily::Polish => ("Pokaż DBX", "Zakończ DBX"),
-        LocaleFamily::English => ("Show DBX", "Quit DBX"),
+        LocaleFamily::Thai => ("แสดง dataz", "ออกจาก dataz"),
+        LocaleFamily::Japanese => ("datazを表示", "datazを終了"),
+        LocaleFamily::Korean => ("dataz 표시", "dataz 종료"),
+        LocaleFamily::Azerbaijani => ("dataz-i göstər", "dataz-dən çıx"),
+        LocaleFamily::Spanish => ("Mostrar dataz", "Salir de dataz"),
+        LocaleFamily::Indonesian => ("Tampilkan dataz", "Keluar dari dataz"),
+        LocaleFamily::Italian => ("Mostra dataz", "Esci da dataz"),
+        LocaleFamily::French => ("Afficher dataz", "Quitter dataz"),
+        LocaleFamily::Turkish => ("dataz'i Göster", "dataz'ten Çık"),
+        LocaleFamily::Portuguese => ("Mostrar dataz", "Sair do dataz"),
+        LocaleFamily::Russian => ("Показать dataz", "Выйти из dataz"),
+        LocaleFamily::Polish => ("Pokaż dataz", "Zakończ dataz"),
+        LocaleFamily::English => ("Show dataz", "Quit dataz"),
     }
 }
 
@@ -1113,8 +1094,6 @@ fn tray_menu_labels_for_locale(locale: &str) -> (&'static str, &'static str) {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn app_menu_copy_support_info_label(locale: &str) -> &'static str {
     match locale_family(locale) {
-        LocaleFamily::SimplifiedChinese => "复制支持信息",
-        LocaleFamily::TraditionalChinese => "複製支援資訊",
         LocaleFamily::Thai => "คัดลอกข้อมูลสำหรับขอความช่วยเหลือ",
         LocaleFamily::Japanese => "サポート情報をコピー",
         LocaleFamily::Korean => "지원 정보 복사",
@@ -1134,8 +1113,6 @@ fn app_menu_copy_support_info_label(locale: &str) -> &'static str {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn app_menu_close_tab_label(locale: &str) -> &'static str {
     match locale_family(locale) {
-        LocaleFamily::SimplifiedChinese => "关闭标签页",
-        LocaleFamily::TraditionalChinese => "關閉分頁",
         LocaleFamily::Thai => "ปิดแท็บ",
         LocaleFamily::Japanese => "タブを閉じる",
         LocaleFamily::Korean => "탭 닫기",
@@ -1155,7 +1132,6 @@ fn app_menu_close_tab_label(locale: &str) -> &'static str {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn app_menu_quit_label(locale: &str, app_name: &str) -> String {
     match locale_family(locale) {
-        LocaleFamily::SimplifiedChinese | LocaleFamily::TraditionalChinese => format!("退出 {app_name}"),
         LocaleFamily::Thai => format!("ออกจาก {app_name}"),
         LocaleFamily::Japanese => format!("{app_name}を終了"),
         LocaleFamily::Korean => format!("{app_name} 종료"),
@@ -1175,7 +1151,7 @@ fn app_menu_quit_label(locale: &str, app_name: &str) -> String {
 fn current_app_locale<R: tauri::Runtime, M: Manager<R>>(manager: &M) -> String {
     match manager.try_state::<AppLocaleState>() {
         Some(state) => state.get(),
-        None => sys_locale::get_locale().unwrap_or_default(),
+        None => "en".to_string(),
     }
 }
 
@@ -1204,7 +1180,7 @@ fn setup_desktop_tray<R: tauri::Runtime, M: Manager<R>>(
 ) -> tauri::Result<()> {
     let menu = build_tray_menu(manager)?;
     let mut tray =
-        TrayIconBuilder::<R>::with_id(DESKTOP_TRAY_ID).tooltip("DBX").menu(&menu).show_menu_on_left_click(false);
+        TrayIconBuilder::<R>::with_id(DESKTOP_TRAY_ID).tooltip("dataz").menu(&menu).show_menu_on_left_click(false);
     #[cfg(target_os = "macos")]
     {
         tray = tray.icon(MACOS_TRAY_ICON).icon_as_template(true);
@@ -1268,7 +1244,7 @@ fn apply_macos_app_icon_theme(
         let app_bundle_path = NSBundle::mainBundle().bundlePath();
         let data = NSData::with_bytes(icon_bytes);
         if let Some(icon) = NSImage::initWithData(NSImage::alloc(), &data) {
-            // Persist the selection for Finder and the Dock after DBX exits.
+            // Persist the selection for Finder and the Dock after Dataz exits.
             // A nil image removes the custom icon from the app bundle.
             let restored_bundle_default = if persist_bundle_icon
                 && app_bundle_path.hasSuffix(&NSString::from_str(".app"))
@@ -1415,7 +1391,7 @@ pub(crate) fn cleanup_before_updater_forced_exit(app_handle: &tauri::AppHandle) 
     if let Err(error) = run_shutdown_on_dedicated_thread(move || {
         tauri::async_runtime::block_on(shutdown_runtime_resources(&shutdown_app));
     }) {
-        log::warn!("Failed to shut down DBX runtime resources before updater exit: {error}");
+        log::warn!("Failed to shut down Dataz runtime resources before updater exit: {error}");
     }
     app_handle.cleanup_before_exit();
 }
@@ -1467,8 +1443,8 @@ mod tests {
         app.listen("dbx-open-connection-links", move |event| {
             observed.lock().unwrap().push(serde_json::from_str(event.payload()).unwrap());
         });
-        let first = "dbx://connection/new?type=mysql&one_time=true".to_string();
-        let second = "dbx://connection/new?type=postgres&one_time=false".to_string();
+        let first = "dataz://connection/new?type=mysql&one_time=true".to_string();
+        let second = "dataz://connection/new?type=postgres&one_time=false".to_string();
         super::open_connection_deep_links(app.handle(), vec![first.clone()]);
         super::open_connection_deep_links(app.handle(), vec![first.clone(), second.clone()]);
         assert!(emitted.lock().unwrap().is_empty());
@@ -1482,7 +1458,7 @@ mod tests {
         assert_eq!(pending_open_connection_links(app.state()), vec![first, second]);
         assert!(pending_open_connection_links(app.state()).is_empty());
 
-        let warm = "dbx://connection/new?type=mysql&host=localhost".to_string();
+        let warm = "dataz://connection/new?type=mysql&host=localhost".to_string();
         super::open_connection_deep_links(app.handle(), vec![warm.clone()]);
         assert_eq!(*emitted.lock().unwrap(), vec![vec![warm]]);
         assert!(pending_open_connection_links(app.state()).is_empty());
@@ -1653,50 +1629,50 @@ mod tests {
 
     #[test]
     fn tray_menu_labels_follow_locale() {
-        assert_eq!(tray_menu_labels_for_locale("zh-CN"), ("显示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("zh_CN"), ("显示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("zh-Hans-CN"), ("显示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("zh"), ("显示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("zh-TW"), ("顯示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("zh-Hant-HK"), ("顯示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("zh-MO"), ("顯示 DBX", "退出 DBX"));
-        assert_eq!(tray_menu_labels_for_locale("ja-JP"), ("DBXを表示", "DBXを終了"));
-        assert_eq!(tray_menu_labels_for_locale("th-TH"), ("แสดง DBX", "ออกจาก DBX"));
-        assert_eq!(tray_menu_labels_for_locale("th_TH"), ("แสดง DBX", "ออกจาก DBX"));
-        assert_eq!(tray_menu_labels_for_locale("ko-KR"), ("DBX 표시", "DBX 종료"));
-        assert_eq!(tray_menu_labels_for_locale("az-AZ"), ("DBX-i göstər", "DBX-dən çıx"));
-        assert_eq!(tray_menu_labels_for_locale("es-ES"), ("Mostrar DBX", "Salir de DBX"));
-        assert_eq!(tray_menu_labels_for_locale("id-ID"), ("Tampilkan DBX", "Keluar dari DBX"));
-        assert_eq!(tray_menu_labels_for_locale("it-IT"), ("Mostra DBX", "Esci da DBX"));
-        assert_eq!(tray_menu_labels_for_locale("fr-FR"), ("Afficher DBX", "Quitter DBX"));
-        assert_eq!(tray_menu_labels_for_locale("pt-BR"), ("Mostrar DBX", "Sair do DBX"));
-        assert_eq!(tray_menu_labels_for_locale("tr-TR"), ("DBX'i Göster", "DBX'ten Çık"));
-        assert_eq!(tray_menu_labels_for_locale("ru-RU"), ("Показать DBX", "Выйти из DBX"));
-        assert_eq!(tray_menu_labels_for_locale("pl-PL"), ("Pokaż DBX", "Zakończ DBX"));
-        assert_eq!(tray_menu_labels_for_locale("pl_PL"), ("Pokaż DBX", "Zakończ DBX"));
-        assert_eq!(tray_menu_labels_for_locale("en-US"), ("Show DBX", "Quit DBX"));
+        assert_eq!(tray_menu_labels_for_locale("zh-CN"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("zh_CN"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("zh-Hans-CN"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("zh"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("zh-TW"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("zh-Hant-HK"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("zh-MO"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale("ja-JP"), ("datazを表示", "datazを終了"));
+        assert_eq!(tray_menu_labels_for_locale("th-TH"), ("แสดง dataz", "ออกจาก dataz"));
+        assert_eq!(tray_menu_labels_for_locale("th_TH"), ("แสดง dataz", "ออกจาก dataz"));
+        assert_eq!(tray_menu_labels_for_locale("ko-KR"), ("dataz 표시", "dataz 종료"));
+        assert_eq!(tray_menu_labels_for_locale("az-AZ"), ("dataz-i göstər", "dataz-dən çıx"));
+        assert_eq!(tray_menu_labels_for_locale("es-ES"), ("Mostrar dataz", "Salir de dataz"));
+        assert_eq!(tray_menu_labels_for_locale("id-ID"), ("Tampilkan dataz", "Keluar dari dataz"));
+        assert_eq!(tray_menu_labels_for_locale("it-IT"), ("Mostra dataz", "Esci da dataz"));
+        assert_eq!(tray_menu_labels_for_locale("fr-FR"), ("Afficher dataz", "Quitter dataz"));
+        assert_eq!(tray_menu_labels_for_locale("pt-BR"), ("Mostrar dataz", "Sair do dataz"));
+        assert_eq!(tray_menu_labels_for_locale("tr-TR"), ("dataz'i Göster", "dataz'ten Çık"));
+        assert_eq!(tray_menu_labels_for_locale("ru-RU"), ("Показать dataz", "Выйти из dataz"));
+        assert_eq!(tray_menu_labels_for_locale("pl-PL"), ("Pokaż dataz", "Zakończ dataz"));
+        assert_eq!(tray_menu_labels_for_locale("pl_PL"), ("Pokaż dataz", "Zakończ dataz"));
+        assert_eq!(tray_menu_labels_for_locale("en-US"), ("Show dataz", "Quit dataz"));
         // Unknown and empty locales fall back to English; "ita" must not match "it".
-        assert_eq!(tray_menu_labels_for_locale("ita"), ("Show DBX", "Quit DBX"));
-        assert_eq!(tray_menu_labels_for_locale(""), ("Show DBX", "Quit DBX"));
+        assert_eq!(tray_menu_labels_for_locale("ita"), ("Show dataz", "Quit dataz"));
+        assert_eq!(tray_menu_labels_for_locale(""), ("Show dataz", "Quit dataz"));
     }
 
     #[test]
     fn app_menu_labels_follow_locale() {
-        assert_eq!(app_menu_quit_label("zh-CN", "DBX"), "退出 DBX");
-        assert_eq!(app_menu_quit_label("zh-TW", "DBX"), "退出 DBX");
-        assert_eq!(app_menu_quit_label("ja-JP", "DBX"), "DBXを終了");
-        assert_eq!(app_menu_quit_label("th-TH", "DBX"), "ออกจาก DBX");
-        assert_eq!(app_menu_quit_label("th_TH", "DBX"), "ออกจาก DBX");
-        assert_eq!(app_menu_quit_label("ko-KR", "DBX"), "DBX 종료");
-        assert_eq!(app_menu_quit_label("tr-TR", "DBX"), "DBX Uygulamasından Çık");
-        assert_eq!(app_menu_quit_label("ru-RU", "DBX"), "Выйти из DBX");
-        assert_eq!(app_menu_quit_label("fr-FR", "DBX"), "Quitter DBX");
-        assert_eq!(app_menu_quit_label("az-AZ", "DBX"), "DBX-dən çıx");
-        assert_eq!(app_menu_quit_label("id-ID", "DBX"), "Keluar dari DBX");
-        assert_eq!(app_menu_quit_label("en-US", "DBX"), "Quit DBX");
-        assert_eq!(app_menu_quit_label("", "DBX"), "Quit DBX");
-        assert_eq!(app_menu_copy_support_info_label("zh-CN"), "复制支持信息");
-        assert_eq!(app_menu_copy_support_info_label("zh-TW"), "複製支援資訊");
+        assert_eq!(app_menu_quit_label("zh-CN", "dataz"), "Quit dataz");
+        assert_eq!(app_menu_quit_label("zh-TW", "dataz"), "Quit dataz");
+        assert_eq!(app_menu_quit_label("ja-JP", "dataz"), "datazを終了");
+        assert_eq!(app_menu_quit_label("th-TH", "dataz"), "ออกจาก dataz");
+        assert_eq!(app_menu_quit_label("th_TH", "dataz"), "ออกจาก dataz");
+        assert_eq!(app_menu_quit_label("ko-KR", "dataz"), "dataz 종료");
+        assert_eq!(app_menu_quit_label("tr-TR", "dataz"), "dataz Uygulamasından Çık");
+        assert_eq!(app_menu_quit_label("ru-RU", "dataz"), "Выйти из dataz");
+        assert_eq!(app_menu_quit_label("fr-FR", "dataz"), "Quitter dataz");
+        assert_eq!(app_menu_quit_label("az-AZ", "dataz"), "dataz-dən çıx");
+        assert_eq!(app_menu_quit_label("id-ID", "dataz"), "Keluar dari dataz");
+        assert_eq!(app_menu_quit_label("en-US", "dataz"), "Quit dataz");
+        assert_eq!(app_menu_quit_label("", "dataz"), "Quit dataz");
+        assert_eq!(app_menu_copy_support_info_label("zh-CN"), "Copy Support Info");
+        assert_eq!(app_menu_copy_support_info_label("zh-TW"), "Copy Support Info");
         assert_eq!(app_menu_copy_support_info_label("th-TH"), "คัดลอกข้อมูลสำหรับขอความช่วยเหลือ");
         assert_eq!(app_menu_copy_support_info_label("ko-KR"), "지원 정보 복사");
         assert_eq!(app_menu_copy_support_info_label("tr-TR"), "Destek bilgilerini kopyala");
@@ -1705,8 +1681,8 @@ mod tests {
         assert_eq!(app_menu_copy_support_info_label("az-AZ"), "Dəstək məlumatlarını kopyala");
         assert_eq!(app_menu_copy_support_info_label("id-ID"), "Salin Info Dukungan");
         assert_eq!(app_menu_copy_support_info_label("en-US"), "Copy Support Info");
-        assert_eq!(app_menu_close_tab_label("zh-CN"), "关闭标签页");
-        assert_eq!(app_menu_close_tab_label("zh-TW"), "關閉分頁");
+        assert_eq!(app_menu_close_tab_label("zh-CN"), "Close Tab");
+        assert_eq!(app_menu_close_tab_label("zh-TW"), "Close Tab");
         assert_eq!(app_menu_close_tab_label("ja-JP"), "タブを閉じる");
         assert_eq!(app_menu_close_tab_label("fr-FR"), "Fermer l’onglet");
         assert_eq!(app_menu_close_tab_label("th-TH"), "ปิดแท็บ");
@@ -2011,7 +1987,7 @@ mod tests {
 
     #[test]
     fn enables_appimage_dmabuf_workaround_only_for_real_appimage_values() {
-        assert!(linux_appimage_requires_dmabuf_workaround(Some(OsStr::new("/opt/DBX.AppImage"))));
+        assert!(linux_appimage_requires_dmabuf_workaround(Some(OsStr::new("/opt/Dataz.AppImage"))));
         assert!(!linux_appimage_requires_dmabuf_workaround(Some(OsStr::new(""))));
         assert!(!linux_appimage_requires_dmabuf_workaround(None));
     }
@@ -2126,9 +2102,9 @@ mod tests {
         assert!(!is_silenced_debug_log_target("sqlparser::parser", Warn));
         assert!(!is_silenced_debug_log_target("sqlparser::parser", Error));
 
-        // DBX's own import diagnostics stay at debug level, and prefix matching must not
+        // Dataz's own import diagnostics stay at debug level, and prefix matching must not
         // swallow unrelated crates whose names merely start with the same letters.
-        assert!(!is_silenced_debug_log_target("dbx_core::data::table_import", Debug));
+        assert!(!is_silenced_debug_log_target("dataz_core::data::table_import", Debug));
         assert!(!is_silenced_debug_log_target("sqlparser_extras::parser", Debug));
         assert!(!is_silenced_debug_log_target("tauri::app", Debug));
     }
@@ -2137,7 +2113,7 @@ mod tests {
 fn route_external_commands(
     main_handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
-    dbx_tauri_consul::route(dbx_tauri_schema::route(main_handler))
+    dataz_tauri_consul::route(dataz_tauri_schema::route(main_handler))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -2161,7 +2137,7 @@ pub fn run() {
     // exhaust tokio's default 2 MiB worker stack, which aborts the process with
     // STATUS_STACK_OVERFLOW. Share the roomier stack the backup worker and Web
     // server runtimes use as well.
-    let runtime = dbx_core::scheduled_backup::worker_runtime().expect("Failed to build tokio runtime");
+    let runtime = dataz_core::scheduled_backup::worker_runtime().expect("Failed to build tokio runtime");
     let runtime_handle = runtime.handle().clone();
     let _runtime = Box::leak(Box::new(runtime));
     tauri::async_runtime::set(runtime_handle);
@@ -2398,7 +2374,7 @@ pub fn run() {
                 Ok(result) => eprintln!("[STARTUP] data db fallback import: {result:?}"),
                 Err(err) => eprintln!("[STARTUP] data db fallback import failed: {err}"),
             }
-            let db_path = data_dir.join("dbx.db");
+            let db_path = data_dir.join("dataz.db");
 
             // Failure logs from previous runs are kept only within their retention
             // limits; prune once at startup so a killed process cannot leave the
@@ -2406,7 +2382,7 @@ pub fn run() {
             commands::sql_file::prune_desktop_sql_file_failure_logs(&data_dir);
 
             let t = Instant::now();
-            append_startup_probe(format!("opening storage file=dbx.db data_dir_mode={data_dir_mode}"));
+            append_startup_probe(format!("opening storage file=dataz.db data_dir_mode={data_dir_mode}"));
             let storage = tauri::async_runtime::block_on(async {
                 let mut s = Storage::open_unmigrated(&db_path)
                     .await
@@ -2473,7 +2449,7 @@ pub fn run() {
                         ));
                     })
                     .level(log::LevelFilter::Debug)
-                    // Keeps 调试日志 useful for DBX itself: a parser that logs one line per
+                    // Keeps 调试日志 useful for Dataz itself: a parser that logs one line per
                     // value turns any sizeable import into minutes of log formatting instead of
                     // parsing. See `is_silenced_debug_log_target`.
                     .filter(|metadata| !is_silenced_debug_log_target(metadata.target(), metadata.level()))
@@ -2531,7 +2507,7 @@ pub fn run() {
                 AppState::new_with_plugin_dir_and_app_version(storage, plugin_dir, env!("CARGO_PKG_VERSION"))
             };
             state.set_desktop_process_identity_authentication_enabled(true);
-            dbx_core::db::sqlite_worker::enable_sqlite_ssh_runtime(env!("CARGO_PKG_VERSION"));
+            dataz_core::db::sqlite_worker::enable_sqlite_ssh_runtime(env!("CARGO_PKG_VERSION"));
             state.set_duckdb_worker_process_isolation_enabled(desktop_settings.duckdb_worker_process_isolation);
             state.set_duckdb_worker_max_processes(desktop_settings.duckdb_worker_max_processes);
             state.set_honor_fixed_ssh_local_ports(true);

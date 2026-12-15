@@ -35,7 +35,7 @@ export interface SqlErrorOffsetOptions {
  * `localStorage.setItem("dbx:debug:sql-error-position", "1")` once (then reload)
  * to also inspect the drift/offset details.
  */
-const LOG_TAG = "[DBX][sql-error-position]";
+const LOG_TAG = "[Dataz][sql-error-position]";
 const DEBUG_FLAG_KEY = "dbx:debug:sql-error-position";
 
 export function isSqlErrorPositionDebugEnabled(): boolean {
@@ -102,7 +102,7 @@ export function sqlErrorMessageText(result: QueryResult | undefined | null): str
 }
 
 /**
- * Whether an error message names a position DBX can resolve.
+ * Whether an error message names a position Dataz can resolve.
  *
  * Used to decide whether a synthesized single-statement error result is worth
  * annotating with its source range: engines that report no typed position
@@ -117,7 +117,7 @@ export function sqlErrorHasMessagePosition(message: string): boolean {
  * current editor document.
  *
  * The backend reports the position against the statement text it actually sent.
- * DBX frequently rewrites the user's statement before execution (pagination
+ * Dataz frequently rewrites the user's statement before execution (pagination
  * wrappers, appended LIMIT/OFFSET, injected hidden key columns), so the position
  * is first resolved inside `executedStatement` and then projected back onto the
  * user's `sourceStatement` before it is placed in the editor.
@@ -208,7 +208,7 @@ function resolveSqlErrorOffset(options: SqlErrorOffsetOptions): (EditorErrorPosi
   const editorOffset = Math.max(range.from, Math.min(range.from + sourceOffset, range.to));
   // Report the row/column of the *source* statement, so the label always points
   // at the same character the caret lands on (the position itself is relative to
-  // the executed statement, which DBX may have rewritten).
+  // the executed statement, which Dataz may have rewritten).
   const display = utf16OffsetToScalarPosition(range.sql, clamp(sourceOffset, 0, range.sql.length));
   if (isSqlErrorPositionDebugEnabled()) {
     logDiagnostics("resolved", options, {

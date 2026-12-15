@@ -738,7 +738,7 @@ describe("AiAssistant mount", () => {
     expect(modelTrigger?.getAttribute("title")).toBe("deepseek-chat");
   });
 
-  // Skill capability belongs to DBX's built-in AI only (prd 09-30 Req 15a). A CLI
+  // Skill capability belongs to Dataz's built-in AI only (prd 09-30 Req 15a). A CLI
   // user can still hold a selection, so the narrowed capability has to be stated:
   // a disabled control with no reason would read as a bug rather than a boundary.
   it("disables the skill selector with a reason under a CLI provider", async () => {

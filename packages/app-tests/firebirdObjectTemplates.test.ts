@@ -68,7 +68,7 @@ END;`,
   );
 });
 
-test("DBX parses every Firebird template as one executable statement", () => {
+test("Dataz parses every Firebird template as one executable statement", () => {
   for (const kind of ["procedure", "function"] as const) {
     const ranges = executableStatementRanges(buildFirebirdObjectTemplate(kind).sql, "firebird");
     assert.equal(ranges.length, 1, kind);

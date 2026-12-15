@@ -413,7 +413,7 @@ watch(normalizedClusterOptions, (clusters) => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .panel-toolbar h3 {
@@ -457,7 +457,7 @@ th {
   font-weight: 600;
   font-size: 13px;
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 tbody tr {
@@ -475,7 +475,7 @@ tbody tr.selected {
 
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
 }
 
 .tenant-name {
@@ -551,7 +551,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -579,7 +579,7 @@ button:disabled {
 .form-group input[type="text"] {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 14px;
   box-sizing: border-box;
@@ -608,7 +608,7 @@ button:disabled {
   justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   color: var(--color-text);
@@ -647,7 +647,7 @@ button:disabled {
   z-index: 20;
   max-height: 180px;
   overflow-y: auto;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
@@ -661,7 +661,7 @@ button:disabled {
   gap: 8px;
   padding: 10px 12px;
   border: none;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
   background: transparent;
   color: var(--color-text);
   cursor: pointer;
@@ -718,6 +718,6 @@ button:disabled {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 </style>

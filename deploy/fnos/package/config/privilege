@@ -2,6 +2,6 @@
   "defaults": {
     "run-as": "package"
   },
-  "username": "dbx",
-  "groupname": "dbx"
+  "username": "dataz",
+  "groupname": "dataz"
 }

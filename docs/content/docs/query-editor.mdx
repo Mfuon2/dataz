@@ -1,22 +1,22 @@
 ---
 title: Query Editor
-description: Write, understand, parameterize, execute, analyze, and reuse SQL in DBX.
+description: Write, understand, parameterize, execute, analyze, and reuse SQL in dataz.
 ---
 
-The query editor is the SQL workspace in DBX. It combines dialect-aware highlighting and completion, semantic diagnostics, parameter input, execution progress, multiple results, execution plans, query history, the SQL library, and AI assistance in one tab.
+The query editor is the SQL workspace in dataz. It combines dialect-aware highlighting and completion, semantic diagnostics, parameter input, execution progress, multiple results, execution plans, query history, the SQL library, and AI assistance in one tab.
 
 ## Global file search preview
 
 In the desktop app, global file content search previews the selected file below the results. Use the up and down arrow keys or hover to select a result. The preview shows its path and line numbers and scrolls to the highlighted match. Drag to select text in the preview and press `Mod+C` to copy it. Use `Mod+A` to select the whole file, or Shift+arrow keys to extend a selection. Click a result or press Enter to open the file. While focused in the read-only preview, the arrow keys still navigate results, Enter opens the selected result, and Escape closes the search dialog. Filename-only matches preview the beginning of the file. Empty files and read failures show an appropriate message.
 
-Use the preview toolbar edit button to change the file in place, including empty files. While editing, Enter and arrow keys edit text, and undo and redo are available. Click Save or press `Mod+S` to write the file; Cancel discards the current edits. The preview stays on the same file until you save or cancel, with searching, opening other results, and closing the dialog temporarily unavailable. Saving preserves the detected encoding and line endings. If another program has modified or deleted the file, or saving fails, DBX keeps your draft and shows an error without automatically overwriting external changes.
+Use the preview toolbar edit button to change the file in place, including empty files. While editing, Enter and arrow keys edit text, and undo and redo are available. Click Save or press `Mod+S` to write the file; Cancel discards the current edits. The preview stays on the same file until you save or cancel, with searching, opening other results, and closing the dialog temporarily unavailable. Saving preserves the detected encoding and line endings. If another program has modified or deleted the file, or saving fails, dataz keeps your draft and shows an error without automatically overwriting external changes.
 
 ## Vim configuration
 
-In the desktop app, enable Vim mode in **Editor Settings** to load commands from `~/.dbx/vimrc`. Create the file if needed, then restart DBX after editing it. Blank lines and lines beginning with `"` are ignored. Commands supported by CodeMirror Vim, such as these mappings, apply to every SQL editor tab:
+In the desktop app, enable Vim mode in **Editor Settings** to load commands from `~/.dbx/vimrc`. Create the file if needed, then restart dataz after editing it. Blank lines and lines beginning with `"` are ignored. Commands supported by CodeMirror Vim, such as these mappings, apply to every SQL editor tab:
 
 ```vim
-" DBX Vim mappings
+" dataz Vim mappings
 imap jj <Esc>
 nmap Y y$
 set clipboard=unnamedplus
@@ -24,9 +24,9 @@ set clipboard=unnamedplus
 
 With `set clipboard=unnamedplus`, Vim yanks and deletes write to the system clipboard, and normal-mode `p` and `P` read from it. Unsupported commands do not prevent the editor from starting.
 
-### Run DBX actions from Vim
+### Run dataz actions from Vim
 
-Type `:dbx <action>` in the Vim command line to run a DBX action. Action names match the shortcut action IDs and are case-insensitive, so `:dbx formatsql` also works. An unknown name shows a notice instead of running anything.
+Type `:dbx <action>` in the Vim command line to run a dataz action. Action names match the shortcut action IDs and are case-insensitive, so `:dbx formatsql` also works. An unknown name shows a notice instead of running anything.
 
 | Scope | Actions |
 | --- | --- |
@@ -120,7 +120,7 @@ This is word selection, so adjacent letters and digits remain one word. Switch b
 | Execute in a new result | `Cmd+\` | `Ctrl+\` |
 | Stop execution | Click the execution button after it changes to Stop | Click the execution button after it changes to Stop |
 
-When text is selected, DBX prioritizes the selection. Otherwise, the current-statement and execution-target settings determine the scope. Shortcuts can be changed under [Keyboard Shortcuts](/en/docs/keyboard-shortcuts).
+When text is selected, dataz prioritizes the selection. Otherwise, the current-statement and execution-target settings determine the scope. Shortcuts can be changed under [Keyboard Shortcuts](/en/docs/keyboard-shortcuts).
 
 Normal execution updates the active result. **Execute in a new result** preserves older results for comparison. Results can use horizontal tabs or a list view, and repeated executions can retain run history or pin important results.
 
@@ -130,13 +130,13 @@ For multi-statement execution, the result area shows the current statement, tota
 
 ### Preview DML changes before executing
 
-For an `UPDATE`, `INSERT`, or `DELETE` statement, the toolbar shows a **Preview changes** button (also available in the editor context menu). DBX rewrites the statement into an equivalent read-only `SELECT` and opens it in a new result tab. The preview re-evaluates the expressions being written, so expressions with side effects (advancing a sequence, volatile functions) still take effect during the preview, and values shown for non-deterministic functions (`uuid()`, `rand()`, `now()`) may differ from the actual execution:
+For an `UPDATE`, `INSERT`, or `DELETE` statement, the toolbar shows a **Preview changes** button (also available in the editor context menu). dataz rewrites the statement into an equivalent read-only `SELECT` and opens it in a new result tab. The preview re-evaluates the expressions being written, so expressions with side effects (advancing a sequence, volatile functions) still take effect during the preview, and values shown for non-deterministic functions (`uuid()`, `rand()`, `now()`) may differ from the actual execution:
 
 - `UPDATE` — the grid shows the affected rows plus one **`column (new)`** column per assigned column (expressions are evaluated, so `SET a = a + 1` shows the actual new value);
 - `INSERT` — the grid shows the rows that would be inserted (column names from the target columns, `VALUES` expanded);
 - `DELETE` — the grid shows the rows that would be removed.
 
-Statements DBX cannot rewrite safely (for example some dialect-specific forms, or `UPDATE ... FROM`) are reported as **Preview is not supported** and can still be executed normally.
+Statements dataz cannot rewrite safely (for example some dialect-specific forms, or `UPDATE ... FROM`) are reported as **Preview is not supported** and can still be executed normally.
 
 ## Execution Scope and Target Picker
 
@@ -167,9 +167,9 @@ This local overlay is intentionally smaller than a database catalog. It supports
 
 Semantic diagnostics flag selected unresolved tables, columns, aliases, and SQL structures. They help catch mistakes early but do not guarantee that vendor extensions will be accepted or rejected; the server result remains authoritative.
 
-For PostgreSQL, MySQL, and SQLite, DBX also runs dialect-aware syntax diagnostics before execution. Errors include expected/found details and map to the offending source range, including errors in later statements. Syntax checks are separate from metadata-based semantic diagnostics and server execution errors; an unavailable backend is not itself reported as invalid SQL.
+For PostgreSQL, MySQL, and SQLite, dataz also runs dialect-aware syntax diagnostics before execution. Errors include expected/found details and map to the offending source range, including errors in later statements. Syntax checks are separate from metadata-based semantic diagnostics and server execution errors; an unavailable backend is not itself reported as invalid SQL.
 
-<Callout type="info">Refresh connection metadata after creating or changing objects. DBX caches and lazy-loads table structure to reduce repeated requests in large schemas.</Callout>
+<Callout type="info">Refresh connection metadata after creating or changing objects. dataz caches and lazy-loads table structure to reduce repeated requests in large schemas.</Callout>
 
 ## Table and Object Navigation
 
@@ -188,7 +188,7 @@ Click the bookmark gutter beside a line number to add or remove a bookmark. The 
 
 ## SQL Parameters and Variables
 
-Before execution, DBX can recognize common placeholders and open a parameter-input dialog:
+Before execution, dataz can recognize common placeholders and open a parameter-input dialog:
 
 | Syntax | Example |
 | --- | --- |
@@ -252,7 +252,7 @@ Diagnostics freezes the session and SQL identity captured when opened. Refresh r
 
 ## Query History
 
-In **Settings → Data → Query history retention**, choose **200**, **1000** (default), **5000**, **10000**, or **Unlimited**. The limit is shared by all connections and execution sources, including MCP. A lower limit takes effect the next time a history entry is recorded: older entries beyond the limit are deleted. Raising the limit does not recover deleted entries. History page sizes remain unchanged.
+Under **Settings → Data**, query history and MCP call history each default to **Unlimited**. Each limit applies across all connections. To bound disk usage, choose **200**, **1000**, **5000**, or **10000** entries for either history. Lowering a limit removes older entries on the next write to that history. Raising it cannot recover deleted entries. Page sizes stay the same.
 
 Query history stores executed SQL per connection with time and context. You can:
 
@@ -268,7 +268,7 @@ Query history stores executed SQL per connection with time and context. You can:
 
 | Method | Best for | Platform boundary |
 | --- | --- | --- |
-| SQL Library | Saving and searching reusable queries in folders inside DBX | Full local SQL Library management is available on Desktop; cloud-sync scope depends on settings |
+| SQL Library | Saving and searching reusable queries in folders inside dataz | Full local SQL Library management is available on Desktop; cloud-sync scope depends on settings |
 | External SQL Files | Sharing `.sql` files with a repository, script directory, or editor | Local file open/save and the file tree are Desktop capabilities |
 | Query tabs | Temporary analysis and unfinished drafts | Settings can restore all tabs, pinned tabs only, or none |
 

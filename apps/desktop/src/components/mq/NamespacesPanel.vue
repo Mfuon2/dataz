@@ -239,7 +239,7 @@ watch(
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .panel-toolbar h3 {
@@ -283,7 +283,7 @@ th {
   font-weight: 600;
   font-size: 13px;
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 tbody tr {
@@ -301,7 +301,7 @@ tbody tr.selected {
 
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
 }
 
 .namespace-name {
@@ -378,7 +378,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -407,7 +407,7 @@ button:disabled {
 .form-group input[type="number"] {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 14px;
   box-sizing: border-box;
@@ -447,6 +447,6 @@ button:disabled {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 </style>

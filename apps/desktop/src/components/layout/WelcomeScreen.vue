@@ -136,7 +136,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
         </div>
 
         <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-[10px] text-muted-foreground/60 @2xl:mt-6 @2xl:gap-3 @2xl:text-[11px]">
-          <span>DBX {{ appVersion ? "v" + displayAppVersion(appVersion) : "" }}</span
+          <span>dataz {{ appVersion ? "v" + displayAppVersion(appVersion) : "" }}</span
           ><span>·</span>
           <a href="#" class="hover:text-foreground" @click.prevent="emit('open-github')">GitHub</a>
           <span>·</span><button type="button" class="hover:text-foreground" @click="emit('open-website')">{{ t("welcome.mcpLearnMore") }}</button>
@@ -146,19 +146,19 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
 
     <div v-else class="welcome-content mx-auto flex min-h-full w-full min-w-0 max-w-5xl flex-col justify-center gap-6 px-8 py-10">
       <div class="welcome-stats-grid grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
-        <div class="min-w-0 overflow-hidden rounded-lg border bg-muted/20 px-4 py-3">
+        <div class="min-w-0 overflow-hidden rounded-xl border bg-muted/20 px-4 py-3">
           <div class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <Database class="h-3.5 w-3.5 shrink-0" /> <span class="min-w-0 truncate">{{ t("welcome.connections") }}</span>
           </div>
           <div class="mt-2 text-2xl font-semibold">{{ connectionStats.total }}</div>
         </div>
-        <div class="min-w-0 overflow-hidden rounded-lg border bg-muted/20 px-4 py-3">
+        <div class="min-w-0 overflow-hidden rounded-xl border bg-muted/20 px-4 py-3">
           <div class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck class="h-3.5 w-3.5 shrink-0" /> <span class="min-w-0 truncate">{{ t("welcome.connected") }}</span>
           </div>
           <div class="mt-2 text-2xl font-semibold">{{ connectionStats.connected }}</div>
         </div>
-        <div class="min-w-0 overflow-hidden rounded-lg border bg-muted/20 px-4 py-3">
+        <div class="min-w-0 overflow-hidden rounded-xl border bg-muted/20 px-4 py-3">
           <div class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <Sparkles class="h-3.5 w-3.5 shrink-0" /> <span class="min-w-0 truncate">{{ t("welcome.databaseTypes") }}</span>
           </div>
@@ -167,7 +167,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
       </div>
 
       <div class="welcome-main-grid grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-        <div class="min-w-0 overflow-hidden rounded-lg border">
+        <div class="min-w-0 overflow-hidden rounded-xl border">
           <div class="flex items-center justify-between border-b px-4 py-3">
             <div class="text-sm font-medium">{{ t("welcome.quickConnections") }}</div>
           </div>
@@ -187,7 +187,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
           </div>
         </div>
 
-        <div class="min-w-0 overflow-hidden rounded-lg border">
+        <div class="min-w-0 overflow-hidden rounded-xl border">
           <div class="border-b px-4 py-3">
             <div class="text-sm font-medium">{{ t("welcome.shortcuts") }}</div>
           </div>
@@ -212,7 +212,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
         </div>
       </div>
 
-      <div class="min-w-0 overflow-hidden rounded-lg border">
+      <div class="min-w-0 overflow-hidden rounded-xl border">
         <div class="flex items-center justify-between border-b px-4 py-3">
           <div class="flex min-w-0 items-center gap-2 text-sm font-medium">
             <History class="h-4 w-4 shrink-0" /> <span class="min-w-0 truncate">{{ t("welcome.sqlHistory") }}</span>
@@ -239,7 +239,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
       </div>
 
       <!-- MCP Integration Hint -->
-      <div class="min-w-0 overflow-hidden rounded-lg border bg-muted/10 px-5 py-4">
+      <div class="min-w-0 overflow-hidden rounded-xl border bg-muted/10 px-5 py-4">
         <div class="flex min-w-0 items-start gap-3">
           <Sparkles class="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
           <div class="min-w-0 flex-1">
@@ -248,7 +248,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
               {{ t("welcome.mcpDescription") }}
             </p>
             <div class="mt-2 flex flex-wrap items-center gap-2">
-              <code class="max-w-full break-all rounded bg-muted px-2 py-0.5 text-[11px] select-all">npx @dbx-app/mcp-server</code>
+              <code class="max-w-full break-all rounded bg-muted px-2 py-0.5 text-[11px] select-all">npx @dataz-app/mcp-server</code>
               <a href="#" class="text-xs text-primary hover:underline" @click.prevent="emit('open-mcp-guide')">{{ t("welcome.mcpLearnMore") }}</a>
             </div>
           </div>
@@ -257,7 +257,7 @@ function welcomeConnectionSubtitle(connection: ConnectionConfig): string {
 
       <!-- Project Info -->
       <div class="mt-2 flex items-center justify-center gap-3 text-[11px] text-muted-foreground/60">
-        <span>DBX {{ appVersion ? "v" + displayAppVersion(appVersion) : "" }}</span>
+        <span>dataz {{ appVersion ? "v" + displayAppVersion(appVersion) : "" }}</span>
         <span>·</span>
         <a href="#" class="hover:text-foreground transition-colors" @click.prevent="emit('open-github')">GitHub</a>
       </div>

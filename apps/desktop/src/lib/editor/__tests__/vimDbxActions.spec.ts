@@ -32,17 +32,17 @@ afterEach(() => {
   unknown.length = 0;
 });
 
-describe(":dbx", () => {
+describe(":dataz", () => {
   it("dispatches the action from an Ex command, case-insensitively", () => {
     const { cm, events } = editor();
-    Vim.handleEx(cm, "dbx FORMATSQL extra");
+    Vim.handleEx(cm, "dataz FORMATSQL extra");
     expect(events.map((e) => e.detail)).toEqual([{ action: "formatSql", args: ["extra"] }]);
   });
 
   it("reports unknown actions without dispatching", () => {
     const { cm, events } = editor();
-    Vim.handleEx(cm, "dbx nope");
-    Vim.handleEx(cm, "dbx");
+    Vim.handleEx(cm, "dataz nope");
+    Vim.handleEx(cm, "dataz");
     expect(events).toEqual([]);
     expect(unknown).toEqual(["nope", ""]);
   });
@@ -56,7 +56,7 @@ describe(":dbx", () => {
 
   it("documents why a spaced rhs does not work in :map", () => {
     const { cm, events, keys } = editor();
-    Vim.handleEx(cm, "nnoremap Qx :dbx formatSql<CR>");
+    Vim.handleEx(cm, "nnoremap Qx :dataz formatSql<CR>");
     keys("Q", "x");
     expect(events).toEqual([]);
   });
@@ -79,14 +79,14 @@ describe(":dbx", () => {
   it("keeps a linewise visual selection for the action", () => {
     const { cm, events, keys } = editor(sample.indexOf("SELECT 2"));
     keys("V", "G");
-    Vim.handleEx(cm, "'<,'>dbx executeSql");
+    Vim.handleEx(cm, "'<,'>dataz executeSql");
     expect(events.map((e) => e.selection)).toEqual(["SELECT 2;\nSELECT 3;"]);
   });
 
-  it("does not reuse an old visual selection for a plain :dbx", () => {
+  it("does not reuse an old visual selection for a plain :dataz", () => {
     const { cm, events, keys } = editor(0);
     keys("v", "e", "<Esc>");
-    Vim.handleEx(cm, "dbx executeSql");
+    Vim.handleEx(cm, "dataz executeSql");
     expect(events.map((e) => e.selection)).toEqual([""]);
   });
 });

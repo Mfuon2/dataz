@@ -22,7 +22,7 @@ describe("Vim config", () => {
   });
 
   it.each(["\n", "\r\n"])("parses commands, comments and blank lines with %j endings", (ending) => {
-    expect(parseVimConfig(['" DBX Vim config', "", "  imap jj <Esc>  ", "  nmap Y y$", '  " another comment'].join(ending))).toEqual(["imap jj <Esc>", "nmap Y y$"]);
+    expect(parseVimConfig(['" Dataz Vim config', "", "  imap jj <Esc>  ", "  nmap Y y$", '  " another comment'].join(ending))).toEqual(["imap jj <Esc>", "nmap Y y$"]);
   });
 
   it("loads the file once and reuses its commands for later editors", async () => {

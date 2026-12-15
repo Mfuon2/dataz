@@ -84,7 +84,7 @@ async function mountUpdateSettings(props: AppUpdateProps = {}) {
   return { store };
 }
 
-/** The DBX tile in the update-status grid (its first row is the client label). */
+/** The Dataz tile in the update-status grid (its first row is the client label). */
 function dbxTileText(): string {
   const label = i18n.global.t("settings.updateClient");
   const tile = Array.from(host.querySelectorAll<HTMLElement>("button")).find((button) => button.querySelector(".font-medium")?.textContent?.trim() === label);
@@ -92,7 +92,7 @@ function dbxTileText(): string {
   return tile!.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 
-describe("DBX update status tile (#16630)", () => {
+describe("Dataz update status tile (#16630)", () => {
   it("does not claim up to date before any check result exists", async () => {
     // 报者场景：更新日志已经列出 0.6.78，但这一次检查没有任何结果。
     // 旧实现把“没有结果”直接渲染成“已是最新”。

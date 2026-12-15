@@ -76,7 +76,7 @@ describe("settings shared between workspaces", () => {
     await expect(store.updateEditorSettingsAndPersist({ fontSize: 24 })).resolves.toBeUndefined();
     expect(store.editorSettings.fontSize).toBe(24);
     expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ fontSize: 24 }), { fontSize: 24 });
-    expect(log).toHaveBeenCalledWith("[DBX][settings:notify]", error);
+    expect(log).toHaveBeenCalledWith("[Dataz][settings:notify]", error);
   });
 
   it("keeps committed desktop settings when notification delivery fails", async () => {

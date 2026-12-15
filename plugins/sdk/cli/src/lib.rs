@@ -332,7 +332,7 @@ where
         Some("dev") => dev::run(arguments.collect()),
         Some("keygen") => run_keygen(arguments.collect()),
         Some("--version" | "-V" | "version") => {
-            println!("{} {}", styled_stdout("dbx-plugin", ANSI_ACCENT), styled_stdout(CLI_VERSION, ANSI_MUTED));
+            println!("{} {}", styled_stdout("dataz-plugin", ANSI_ACCENT), styled_stdout(CLI_VERSION, ANSI_MUTED));
             Ok(())
         }
         Some("--help" | "-h" | "help") | None => {
@@ -409,7 +409,7 @@ fn run_package(arguments: Vec<String>) -> Result<(), String> {
             "--artifact-url" => artifact_url = Some(value_after(&arguments, &mut index)?.to_string()),
             "--key-id" => {
                 return Err(
-                    "--key-id is no longer supported by dbx-plugin package; build an unsigned candidate, then let the repository operator sign it after review"
+                    "--key-id is no longer supported by dataz-plugin package; build an unsigned candidate, then let the repository operator sign it after review"
                         .to_string(),
                 );
             }
@@ -653,7 +653,7 @@ fn prompt_project_directory<R: BufRead, W: Write>(
     writer: &mut W,
 ) -> Result<PathBuf, String> {
     loop {
-        let value = prompt_line("Project directory", "my-dbx-plugin", reader, writer)?;
+        let value = prompt_line("Project directory", "my-dataz-plugin", reader, writer)?;
         let directory = PathBuf::from(value);
         match validate_project_directory(&directory, force) {
             Ok(()) => return Ok(directory),
@@ -860,7 +860,7 @@ pub fn create_project(options: &CreateOptions) -> Result<(), String> {
     println!(
         "{} {}",
         styled_stdout("Next:", ANSI_PROMPT),
-        styled_stdout(format!("cd {} && dbx-plugin package .", options.directory.display()), ANSI_MUTED)
+        styled_stdout(format!("cd {} && dataz-plugin package .", options.directory.display()), ANSI_MUTED)
     );
     Ok(())
 }
@@ -882,8 +882,8 @@ pub fn package_project(options: &PackageOptions) -> Result<(PathBuf, PathBuf), S
     }
     for include in &config.package.include {
         validate_relative_path(include, "package include")?;
-        if include.components().any(|part| part.as_os_str() == ".dbx-dev") {
-            return Err("Package input cannot contain .dbx-dev development data".to_owned());
+        if include.components().any(|part| part.as_os_str() == ".dataz-dev") {
+            return Err("Package input cannot contain .dataz-dev development data".to_owned());
         }
     }
     let manifest_path = project.join("manifest.json");
@@ -895,7 +895,7 @@ pub fn package_project(options: &PackageOptions) -> Result<(PathBuf, PathBuf), S
         .map_err(|error| format!("Invalid manifest.json identity: {error}"))?;
     if manifest.manifest_version != 1 {
         return Err(format!(
-            "Unsupported manifest.json version {}; dbx-plugin packages require version 1",
+            "Unsupported manifest.json version {}; dataz-plugin packages require version 1",
             manifest.manifest_version
         ));
     }
@@ -953,9 +953,9 @@ pub fn package_project(options: &PackageOptions) -> Result<(PathBuf, PathBuf), S
         copy_path(&source, &stage.path().join(include))?;
     }
 
-    let package_name = format!("{}-{}-{target}.dbxp", manifest.id, manifest.version);
+    let package_name = format!("{}-{}-{target}.datazp", manifest.id, manifest.version);
     let package_path = output_directory.join(&package_name);
-    let metadata_path = output_directory.join(package_name.replace(".dbxp", ".artifact.json"));
+    let metadata_path = output_directory.join(package_name.replace(".datazp", ".artifact.json"));
     let artifact_url = options.artifact_url.clone().unwrap_or(package_name);
     for warning in native_dialog_warnings(stage.path()) {
         println!("{} {warning}", styled_stdout("Warning:", ANSI_WARNING));
@@ -1239,8 +1239,8 @@ fn run_command(command: &mut Command, label: &str) -> Result<(), String> {
 }
 
 fn copy_path(source: &Path, destination: &Path) -> Result<(), String> {
-    if source.file_name().is_some_and(|name| name == ".dbx-dev") {
-        return Err("Package input cannot contain .dbx-dev development data".to_owned());
+    if source.file_name().is_some_and(|name| name == ".dataz-dev") {
+        return Err("Package input cannot contain .dataz-dev development data".to_owned());
     }
     let metadata = fs::symlink_metadata(source).map_err(|error| error.to_string())?;
     if metadata.file_type().is_symlink() {
@@ -1559,9 +1559,9 @@ fn template_values(
         (
             "PACKAGE_COMMAND",
             if options.template == ProjectTemplate::Svelte {
-                "npm ci && npm run build && dbx-plugin package ."
+                "npm ci && npm run build && dataz-plugin package ."
             } else {
-                "dbx-plugin package ."
+                "dataz-plugin package ."
             }
             .to_string(),
         ),
@@ -1631,7 +1631,7 @@ fn canonical_directory(path: &Path) -> Result<PathBuf, String> {
 }
 
 fn sdk_root_from_environment() -> Result<Option<PathBuf>, String> {
-    std::env::var_os("DBX_PLUGIN_SDK_ROOT")
+    std::env::var_os("DATAZ_PLUGIN_SDK_ROOT")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .map(|path| canonical_directory(&path))
@@ -1812,17 +1812,17 @@ fn escape_toml_path(path: &Path) -> String {
 fn print_usage() {
     println!(
         "{} {}",
-        styled_stdout("dbx-plugin", ANSI_ACCENT),
+        styled_stdout("dataz-plugin", ANSI_ACCENT),
         styled_stdout("Create, sign, and package DBX plugins", ANSI_MUTED)
     );
     println!("\n{}", styled_stdout("Usage:", ANSI_PROMPT));
-    println!("  dbx-plugin <command> [options]");
+    println!("  dataz-plugin <command> [options]");
     println!("\n{}", styled_stdout("Commands:", ANSI_PROMPT));
     println!(
         "  {}     Create a frontend-only, Svelte, Rust, or Go plugin project",
         styled_stdout("create", ANSI_SUCCESS)
     );
-    println!("  {}    Build a .dbxp package and artifact metadata", styled_stdout("package", ANSI_SUCCESS));
+    println!("  {}    Build a .datazp package and artifact metadata", styled_stdout("package", ANSI_SUCCESS));
     println!(
         "  {}        Run a plugin in the local browser development host (Node.js 22+)",
         styled_stdout("dev", ANSI_SUCCESS)
@@ -1830,11 +1830,11 @@ fn print_usage() {
     println!("  {}     Generate an Ed25519 repository signing key", styled_stdout("keygen", ANSI_SUCCESS));
     println!("  {}    Print the CLI version", styled_stdout("version", ANSI_SUCCESS));
     println!("\n{}", styled_stdout("Examples:", ANSI_PROMPT));
-    println!("  dbx-plugin create");
-    println!("  dbx-plugin create my-plugin --template frontend --yes");
-    println!("  dbx-plugin keygen example.release");
-    println!("  dbx-plugin package .");
-    println!("\nRun dbx-plugin <command> --help for command options.");
+    println!("  dataz-plugin create");
+    println!("  dataz-plugin create my-plugin --template frontend --yes");
+    println!("  dataz-plugin keygen example.release");
+    println!("  dataz-plugin package .");
+    println!("\nRun dataz-plugin <command> --help for command options.");
 }
 
 fn print_create_help() {
@@ -1893,19 +1893,19 @@ fn print_keygen_help() {
 }
 
 fn usage() -> String {
-    format!("{}\n{}\n{}\nRun 'dbx-plugin --help' for details.", create_usage(), package_usage(), keygen_usage())
+    format!("{}\n{}\n{}\nRun 'dataz-plugin --help' for details.", create_usage(), package_usage(), keygen_usage())
 }
 
 fn create_usage() -> String {
-    "dbx-plugin create [directory] [--template frontend|rust|go] [options]".to_string()
+    "dataz-plugin create [directory] [--template frontend|rust|go] [options]".to_string()
 }
 
 fn package_usage() -> String {
-    "dbx-plugin package [project] [--target TARGET] [--output-dir DIR] [--artifact-url URL]".to_string()
+    "dataz-plugin package [project] [--target TARGET] [--output-dir DIR] [--artifact-url URL]".to_string()
 }
 
 fn keygen_usage() -> String {
-    "dbx-plugin keygen [KEY_ID] [--output FILE] [--force]".to_string()
+    "dataz-plugin keygen [KEY_ID] [--output FILE] [--force]".to_string()
 }
 
 #[cfg(test)]
@@ -1958,11 +1958,11 @@ mod tests {
     fn rejects_development_data_in_package_inputs() {
         let root = tempfile::tempdir().unwrap();
         let input = root.path().join("ui");
-        std::fs::create_dir_all(input.join(".dbx-dev")).unwrap();
-        std::fs::write(input.join(".dbx-dev/connections.json"), "private").unwrap();
+        std::fs::create_dir_all(input.join(".dataz-dev")).unwrap();
+        std::fs::write(input.join(".dataz-dev/connections.json"), "private").unwrap();
         let output = root.path().join("stage");
-        assert!(super::copy_path(&input, &output).unwrap_err().contains(".dbx-dev"));
-        assert!(!output.join(".dbx-dev/connections.json").exists());
+        assert!(super::copy_path(&input, &output).unwrap_err().contains(".dataz-dev"));
+        assert!(!output.join(".dataz-dev/connections.json").exists());
     }
 
     #[test]
@@ -2368,7 +2368,7 @@ mod tests {
                     assert!(workflow.contains("\"target\":\"universal\""));
                 }
                 ProjectTemplate::Svelte => {
-                    assert!(workflow.contains("package-command: npm ci && npm run build && dbx-plugin package ."));
+                    assert!(workflow.contains("package-command: npm ci && npm run build && dataz-plugin package ."));
                     assert!(manifest["entrypoints"].get("backend").is_none());
                     assert!(config.get("backend").is_none());
                     assert!(directory.join("src/App.svelte").is_file());
@@ -2415,7 +2415,7 @@ mod tests {
             artifact_url: None,
         })
         .unwrap();
-        assert_eq!(package.file_name().unwrap(), "com.example.frontend-package-1.2.3-universal.dbxp");
+        assert_eq!(package.file_name().unwrap(), "com.example.frontend-package-1.2.3-universal.datazp");
         assert!(package.is_file());
         assert!(metadata.is_file());
         let artifact: serde_json::Value = serde_json::from_slice(&std::fs::read(metadata).unwrap()).unwrap();

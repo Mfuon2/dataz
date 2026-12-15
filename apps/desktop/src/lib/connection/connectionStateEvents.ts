@@ -13,7 +13,7 @@ export async function notifyConnectionStateChanged(change: SharedConnectionState
     const [{ emit }, { getCurrentWindow }] = await Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/window")]);
     await emit(CONNECTION_STATE_CHANGED_EVENT, { ...change, sourceWindow: getCurrentWindow().label });
   } catch (error) {
-    console.warn("[DBX][connection:state-notify]", error);
+    console.warn("[Dataz][connection:state-notify]", error);
   }
 }
 
@@ -23,6 +23,6 @@ export async function subscribeConnectionStateChanges(refresh: (change: SharedCo
   const label = getCurrentWindow().label;
   return listen<SharedConnectionStateChange & { sourceWindow: string }>(CONNECTION_STATE_CHANGED_EVENT, ({ payload }) => {
     if (!payload?.connectionId || payload.sourceWindow === label) return;
-    void refresh(payload).catch((error) => console.warn("[DBX][connection:state-sync]", error));
+    void refresh(payload).catch((error) => console.warn("[Dataz][connection:state-sync]", error));
   });
 }

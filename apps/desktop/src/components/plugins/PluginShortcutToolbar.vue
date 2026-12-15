@@ -220,7 +220,7 @@ onScopeDispose(() => {
 
 <style scoped>
 .shortcut-toolbar-button {
-  border: 1px solid transparent;
+  border: var(--hairline, 1px) solid transparent;
   color: var(--muted-foreground);
 }
 .shortcut-toolbar-button:hover,

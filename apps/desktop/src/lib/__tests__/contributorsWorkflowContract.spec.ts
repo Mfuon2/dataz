@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const UPSTREAM_REPOSITORY = "t8y2/dbx";
+const UPSTREAM_REPOSITORY = "Mfuon2/dataz";
 // Normalize CRLF so line-based matching is checkout-independent.
 const workflow = readFileSync(resolve(process.cwd(), ".github/workflows/contributors.yml"), "utf8").replace(/\r\n/g, "\n");
 
@@ -43,7 +43,7 @@ describe("contributors workflow contract", () => {
   it("verifies the push token before checkout", () => {
     const block = updateJobLines(workflow);
     const verifyIndex = stepIndex(block, "Verify push token");
-    const checkoutIndex = stepIndex(block, "actions/checkout@v7");
+    const checkoutIndex = block.findIndex((line) => /^\s*- uses: actions\/checkout@[a-f0-9]{40}\b/.test(line));
     expect(verifyIndex, "the push token check is a step").toBeGreaterThanOrEqual(0);
     expect(checkoutIndex, "the checkout step is a step").toBeGreaterThanOrEqual(0);
     // Checkout consumes the same token, so a missing token must be reported by

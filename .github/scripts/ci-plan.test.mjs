@@ -12,40 +12,40 @@ import { assertCoverage, parseCoverage } from "./ci-rust-coverage.mjs";
 
 const root = "/fixture";
 const graph = {
-  "dbx-types": [],
-  "dbx-platform": [],
-  "dbx-formats": [],
-  "dbx-sql-core": ["dbx-types"],
-  "dbx-sql-dialect": ["dbx-types"],
-  "dbx-sql-data": ["dbx-sql-core", "dbx-sql-dialect", "dbx-types"],
-  "dbx-sql-schema": ["dbx-sql-core", "dbx-sql-dialect", "dbx-types"],
-  "dbx-sql": ["dbx-sql-core", "dbx-sql-data", "dbx-sql-dialect", "dbx-sql-schema", "dbx-types"],
-  "dbx-ai-provider": ["dbx-platform"],
-  "dbx-plugin-runtime": ["dbx-platform", "dbx-types"],
-  "dbx-driver-support": ["dbx-platform", "dbx-types"],
-  "dbx-driver-agent": ["dbx-platform", "dbx-sql-core", "dbx-types"],
-  "dbx-driver-elasticsearch": ["dbx-driver-support", "dbx-types"],
-  "dbx-driver-mongodb": ["dbx-driver-support", "dbx-types"],
-  "dbx-driver-mysql": ["dbx-driver-support", "dbx-sql-core", "dbx-sql-dialect", "dbx-types"],
-  "dbx-driver-postgres": ["dbx-driver-support", "dbx-sql-core", "dbx-types"],
-  "dbx-driver-redis": ["dbx-driver-support", "dbx-types"],
-  "dbx-driver-sqlserver": ["dbx-driver-support", "dbx-sql-core", "dbx-sql-data", "dbx-types"],
-  "dbx-sqlite-worker": [],
-  "dbx-drivers": ["dbx-driver-agent", "dbx-driver-elasticsearch", "dbx-driver-mongodb", "dbx-driver-mysql", "dbx-driver-postgres", "dbx-driver-redis", "dbx-driver-sqlserver", "dbx-driver-support", "dbx-platform", "dbx-sql-core", "dbx-sql-data", "dbx-sql-dialect", "dbx-types", "dbx-sqlite-worker"],
-  "dbx-core": ["dbx-drivers", "dbx-sql", "dbx-types", "dbx-platform", "dbx-ai-provider", "dbx-plugin-runtime", "dbx-formats"],
-  "dbx-mcp": ["dbx-core"],
-  "dbx-cli": ["dbx-core", "dbx-mcp"],
-  "dbx-web": ["dbx-core", "dbx-mcp"],
-  dbx: ["dbx-core", "dbx-mcp", "dbx-tauri-consul", "dbx-tauri-schema"],
-  "dbx-tauri-consul": ["dbx-core"],
-  "dbx-tauri-schema": ["dbx-core"],
+  "dataz-types": [],
+  "dataz-platform": [],
+  "dataz-formats": [],
+  "dataz-sql-core": ["dataz-types"],
+  "dataz-sql-dialect": ["dataz-types"],
+  "dataz-sql-data": ["dataz-sql-core", "dataz-sql-dialect", "dataz-types"],
+  "dataz-sql-schema": ["dataz-sql-core", "dataz-sql-dialect", "dataz-types"],
+  "dataz-sql": ["dataz-sql-core", "dataz-sql-data", "dataz-sql-dialect", "dataz-sql-schema", "dataz-types"],
+  "dataz-ai-provider": ["dataz-platform"],
+  "dataz-plugin-runtime": ["dataz-platform", "dataz-types"],
+  "dataz-driver-support": ["dataz-platform", "dataz-types"],
+  "dataz-driver-agent": ["dataz-platform", "dataz-sql-core", "dataz-types"],
+  "dataz-driver-elasticsearch": ["dataz-driver-support", "dataz-types"],
+  "dataz-driver-mongodb": ["dataz-driver-support", "dataz-types"],
+  "dataz-driver-mysql": ["dataz-driver-support", "dataz-sql-core", "dataz-sql-dialect", "dataz-types"],
+  "dataz-driver-postgres": ["dataz-driver-support", "dataz-sql-core", "dataz-types"],
+  "dataz-driver-redis": ["dataz-driver-support", "dataz-types"],
+  "dataz-driver-sqlserver": ["dataz-driver-support", "dataz-sql-core", "dataz-sql-data", "dataz-types"],
+  "dataz-sqlite-worker": [],
+  "dataz-drivers": ["dataz-driver-agent", "dataz-driver-elasticsearch", "dataz-driver-mongodb", "dataz-driver-mysql", "dataz-driver-postgres", "dataz-driver-redis", "dataz-driver-sqlserver", "dataz-driver-support", "dataz-platform", "dataz-sql-core", "dataz-sql-data", "dataz-sql-dialect", "dataz-types", "dataz-sqlite-worker"],
+  "dataz-core": ["dataz-drivers", "dataz-sql", "dataz-types", "dataz-platform", "dataz-ai-provider", "dataz-plugin-runtime", "dataz-formats"],
+  "dataz-mcp": ["dataz-core"],
+  "dataz-cli": ["dataz-core", "dataz-mcp"],
+  "dataz-web": ["dataz-core", "dataz-mcp"],
+  dataz: ["dataz-core", "dataz-mcp", "dataz-tauri-consul", "dataz-tauri-schema"],
+  "dataz-tauri-consul": ["dataz-core"],
+  "dataz-tauri-schema": ["dataz-core"],
 };
 const metadata = {
   workspace_members: Object.keys(graph),
   packages: Object.entries(graph).map(([name, dependencies]) => ({
     id: name,
     name,
-    manifest_path: `${root}/${name === "dbx" ? "src-tauri" : `crates/${name}`}/Cargo.toml`,
+    manifest_path: `${root}/${name === "dataz" ? "src-tauri" : `crates/${name}`}/Cargo.toml`,
     dependencies: dependencies.map((dependency) => ({ name: dependency })),
   })),
 };
@@ -85,9 +85,9 @@ test("only an exact contributor snapshot diff skips desktop frontend validation"
 });
 
 test("foundation changes select transitive consumers and standalone DuckDB", () => {
-  const result = plan(["crates/dbx-types/src/lib.rs"]);
+  const result = plan(["crates/dataz-types/src/lib.rs"]);
   assert.deepEqual(groups(result), ["foundation", "drivers", "application"]);
-  for (const name of ["dbx-types", "dbx-sql", "dbx-drivers", "dbx-core", "dbx-web", "dbx-cli", "dbx-mcp", "dbx"]) {
+  for (const name of ["dataz-types", "dataz-sql", "dataz-drivers", "dataz-core", "dataz-web", "dataz-cli", "dataz-mcp", "dataz"]) {
     assert.ok(result.affected_packages.includes(name), name);
   }
   assert.deepEqual(result.agent_rust.include, [{ driver: "duckdb" }]);
@@ -98,35 +98,35 @@ test("foundation changes select transitive consumers and standalone DuckDB", () 
 });
 
 test("core and consumer changes do not pull unrelated foundation test groups", () => {
-  assert.deepEqual(groups(plan(["crates/dbx-core/src/query/mod.rs"])), ["application"]);
-  const cli = plan(["crates/dbx-cli/src/main.rs"]);
+  assert.deepEqual(groups(plan(["crates/dataz-core/src/query/mod.rs"])), ["application"]);
+  const cli = plan(["crates/dataz-cli/src/main.rs"]);
   assert.deepEqual(groups(cli), ["application"]);
   assert.equal(cli.agents, false);
-  assert.deepEqual(groups(plan(["crates/dbx-driver-postgres/src/postgres.rs"])), ["drivers", "application"]);
+  assert.deepEqual(groups(plan(["crates/dataz-driver-postgres/src/postgres.rs"])), ["drivers", "application"]);
 });
 
 test("Win7 candidate follows the desktop package dependency graph", () => {
-  assert.equal(plan(["crates/dbx-core/src/query/mod.rs"]).windows_win7_candidate, true);
-  assert.equal(plan(["crates/dbx-drivers/src/lib.rs"]).windows_win7_candidate, true);
-  assert.equal(plan(["crates/dbx-cli/src/main.rs"]).windows_win7_candidate, false);
+  assert.equal(plan(["crates/dataz-core/src/query/mod.rs"]).windows_win7_candidate, true);
+  assert.equal(plan(["crates/dataz-drivers/src/lib.rs"]).windows_win7_candidate, true);
+  assert.equal(plan(["crates/dataz-cli/src/main.rs"]).windows_win7_candidate, false);
 });
 
 test("ordinary desktop Rust changes keep Windows compilation without full Win7 packaging", () => {
   for (const file of [
-    "crates/dbx-core/src/query/mod.rs",
-    "crates/dbx-core/tests/runtime_diagnostic_history.rs",
-    "crates/dbx-drivers/src/lib.rs",
-    "crates/dbx-driver-postgres/src/postgres.rs",
-    "crates/dbx-driver-mysql/tests/query.rs",
+    "crates/dataz-core/src/query/mod.rs",
+    "crates/dataz-core/tests/runtime_diagnostic_history.rs",
+    "crates/dataz-drivers/src/lib.rs",
+    "crates/dataz-driver-postgres/src/postgres.rs",
+    "crates/dataz-driver-mysql/tests/query.rs",
     "src-tauri/src/commands/query.rs",
-    "crates/dbx-tauri-consul/src/lib.rs",
-    "crates/dbx-tauri-schema/src/lib.rs",
+    "crates/dataz-tauri-consul/src/lib.rs",
+    "crates/dataz-tauri-schema/src/lib.rs",
   ]) {
     const result = plan([file]);
     assert.equal(result.windows_standard, true, file);
     assert.equal(result.windows_win7_bundle, false, file);
   }
-  for (const file of ["crates/dbx-cli/src/main.rs", "crates/dbx-web/src/routes/transfer.rs", "docs/README.md"]) {
+  for (const file of ["crates/dataz-cli/src/main.rs", "crates/dataz-web/src/routes/transfer.rs", "docs/README.md"]) {
     const result = plan([file]);
     assert.equal(result.windows_standard, false, file);
     assert.equal(result.windows_win7_bundle, false, file);
@@ -134,7 +134,7 @@ test("ordinary desktop Rust changes keep Windows compilation without full Win7 p
 });
 
 test("old Win7 Rust paths remain candidates through the dependency graph", () => {
-  for (const file of ["src-tauri/src/commands/update.rs", "crates/dbx-core/src/host/update.rs", "crates/dbx-driver-postgres/src/postgres.rs", "crates/dbx-platform/src/lib.rs"]) {
+  for (const file of ["src-tauri/src/commands/update.rs", "crates/dataz-core/src/host/update.rs", "crates/dataz-driver-postgres/src/postgres.rs", "crates/dataz-platform/src/lib.rs"]) {
     assert.equal(plan([file]).windows_win7_candidate, true, file);
   }
 });
@@ -164,8 +164,8 @@ test("Win7 infrastructure changes remain candidates outside the Cargo graph", ()
     "src-tauri/tauri.conf.json",
     "src-tauri/tauri.windows.conf.json",
     "src-tauri/src/commands/update.rs",
-    "crates/dbx-core/src/host/update.rs",
-    "crates/dbx-platform/src/lib.rs",
+    "crates/dataz-core/src/host/update.rs",
+    "crates/dataz-platform/src/lib.rs",
   ]) {
     const result = plan([file]);
     assert.equal(result.windows_win7_candidate, true, file);
@@ -183,7 +183,7 @@ test("Windows stack test changes run the standard Windows checks", () => {
 });
 
 test("Win7 dependency inputs fail open", () => {
-  for (const file of ["Cargo.toml", "Cargo.lock", "src-tauri/Cargo.toml", "crates/dbx-cli/Cargo.toml"]) {
+  for (const file of ["Cargo.toml", "Cargo.lock", "src-tauri/Cargo.toml", "crates/dataz-cli/Cargo.toml"]) {
     assert.equal(plan([file]).windows_win7_candidate, true, file);
     assert.equal(plan([file]).windows_standard, true, file);
     assert.equal(plan([file]).windows_win7_bundle, true, file);
@@ -200,7 +200,7 @@ test("unknown Rust changes and unknown diffs remain Win7 candidates", () => {
   const fixture = structuredClone(metadata);
   fixture.workspace_members.push("new-engine");
   fixture.packages.push({ id: "new-engine", name: "new-engine", manifest_path: `${root}/crates/new-engine/Cargo.toml`, dependencies: [] });
-  const result = plan(["crates/dbx-web/src/lib.rs"], { metadata: fixture });
+  const result = plan(["crates/dataz-web/src/lib.rs"], { metadata: fixture });
   assert.equal(result.windows_standard, true);
   assert.equal(result.windows_win7_bundle, true);
   assert.equal(result.windows_win7_reasons.unknown_member, true);
@@ -215,16 +215,16 @@ test("unrelated CI inputs do not become Win7 candidates through full Rust covera
 
 test("Win7 affected packages stay independent from full Rust coverage", () => {
   const result = plan([".github/scripts/ci-gate.mjs"]);
-  assert.ok(result.affected_packages.includes("dbx"));
+  assert.ok(result.affected_packages.includes("dataz"));
   assert.deepEqual(result.windows_win7_affected_packages, []);
 });
 
 test("Win7 candidate reports each routing reason", () => {
   assert.equal(plan([".github/scripts/assert-win7-pe-compat.ps1"]).windows_win7_reasons.infrastructure, true);
   assert.equal(plan(["Cargo.lock"]).windows_win7_reasons.dependency_input, true);
-  assert.equal(plan(["crates/dbx-core/src/lib.rs"]).windows_win7_reasons.desktop_dependency, true);
+  assert.equal(plan(["crates/dataz-core/src/lib.rs"]).windows_win7_reasons.desktop_dependency, true);
   assert.equal(plan(["crates/new-engine/src/lib.rs"]).windows_win7_reasons.unknown_rust, true);
-  assert.deepEqual(plan(["crates/dbx-cli/src/main.rs"]).windows_win7_reasons, {
+  assert.deepEqual(plan(["crates/dataz-cli/src/main.rs"]).windows_win7_reasons, {
     infrastructure: false,
     dependency_input: false,
     desktop_dependency: false,
@@ -237,8 +237,8 @@ test("code generation and test-only dependencies participate in impact analysis"
   assert.deepEqual(groups(plan(["plugins/connection-types/postgres.yaml"])), ["foundation", "drivers", "application"]);
   assert.deepEqual(groups(plan(["plugins/dialects/postgres.yaml"])), ["foundation", "drivers", "application"]);
   const fixture = structuredClone(metadata);
-  fixture.packages.find((pkg) => pkg.name === "dbx-types").dependencies.push({ name: "dbx-formats", kind: "dev" });
-  assert.ok(plan(["crates/dbx-formats/src/lib.rs"], { metadata: fixture }).affected_packages.includes("dbx-types"));
+  fixture.packages.find((pkg) => pkg.name === "dataz-types").dependencies.push({ name: "dataz-formats", kind: "dev" });
+  assert.ok(plan(["crates/dataz-formats/src/lib.rs"], { metadata: fixture }).affected_packages.includes("dataz-types"));
 });
 
 for (const file of [
@@ -247,7 +247,7 @@ for (const file of [
   ".cargo/config.toml",
   "rust-toolchain.toml",
   "vendor/wry/src/lib.rs",
-  "crates/dbx-sql/Cargo.toml",
+  "crates/dataz-sql/Cargo.toml",
   ".github/workflows/ci.yml",
   ".github/scripts/ci-plan.mjs",
   ".github/scripts/ci-gate.test.mjs",
@@ -269,14 +269,14 @@ for (const file of [
 }
 
 test("main and unknown graph changes fail open to full test coverage", () => {
-  assert.deepEqual(groups(plan(["crates/dbx-core/src/lib.rs"], { eventName: "push" })), ["workspace"]);
+  assert.deepEqual(groups(plan(["crates/dataz-core/src/lib.rs"], { eventName: "push" })), ["workspace"]);
   assert.deepEqual(groups(plan(["crates/new-engine/src/lib.rs"])), ["workspace"]);
   assert.deepEqual(groups(plan(null)), ["workspace"]);
   const fixture = structuredClone(metadata);
   fixture.packages.push({ name: "new-member", id: "new-member", manifest_path: `${root}/crates/new-member/Cargo.toml`, dependencies: [] });
   fixture.workspace_members.push("new-member");
-  assert.deepEqual(groups(plan(["crates/dbx-core/src/lib.rs"], { metadata: fixture })), ["workspace"]);
-  assert.equal(plan(["crates/dbx-core/src/lib.rs"], { metadata: fixture }).rust_groups_known, false);
+  assert.deepEqual(groups(plan(["crates/dataz-core/src/lib.rs"], { metadata: fixture })), ["workspace"]);
+  assert.equal(plan(["crates/dataz-core/src/lib.rs"], { metadata: fixture }).rust_groups_known, false);
   assert.deepEqual(groups(plan(["scripts/core-architecture.test.mjs"])), ["workspace"]);
 });
 
@@ -314,7 +314,7 @@ test("known JDBC driver changes only select Java agent tests", () => {
 });
 
 test("shared Agent inputs and unknown native modules never silently lose coverage", () => {
-  for (const file of ["agents/common/src/main/java/Protocol.java", "agents/scripts/validate_agents.py", "agents/build.gradle", "agents/drivers/new-driver/main.go", "crates/dbx-driver-agent/assets/agent-protocol-v2.json", ".github/workflows/agents-release.yml"]) {
+  for (const file of ["agents/common/src/main/java/Protocol.java", "agents/scripts/validate_agents.py", "agents/build.gradle", "agents/drivers/new-driver/main.go", "crates/dataz-driver-agent/assets/agent-protocol-v2.json", ".github/workflows/agents-release.yml"]) {
     const result = plan([file]);
     assert.equal(result.agent_go.include.length, goAgents.length, file);
     assert.equal(result.agent_integration.include.length, 16, file);
@@ -366,7 +366,7 @@ test("Rust groups cover the actual workspace metadata, including extracted Tauri
   const actual = cargoMetadata(repository);
   const members = actual.packages.filter((pkg) => actual.workspace_members.includes(pkg.id)).map((pkg) => pkg.name);
   assert.deepEqual(Object.values(rustGroups).flat().toSorted(), members.toSorted());
-  const result = planCi({ files: ["crates/dbx-core/tests/runtime_diagnostic_history.rs", "crates/dbx-web/src/routes/transfer.rs"], metadata: actual, root: repository });
+  const result = planCi({ files: ["crates/dataz-core/tests/runtime_diagnostic_history.rs", "crates/dataz-web/src/routes/transfer.rs"], metadata: actual, root: repository });
   assert.equal(result.rust_groups_known, true);
   assert.equal(result.rust_full, false);
   assert.deepEqual(groups(result), ["application"]);
@@ -383,7 +383,7 @@ test("workspace Cargo flags preserve full versus fast coverage and strict clippy
     const features = command.at(-1).split(",");
     assert.ok(command.includes("--workspace"));
     assert.ok(command.includes("--locked"));
-    for (const pkg of ["dbx", "dbx-core", "dbx-web"]) {
+    for (const pkg of ["dataz", "dataz-core", "dataz-web"]) {
       for (const feature of ["duckdb-sidecar", "dynamodb", "mq-admin", "sqlite-sqlcipher"]) assert.ok(features.includes(`${pkg}/${feature}`));
       assert.equal(features.includes(`${pkg}/system-fonts`), mode === "full");
     }
@@ -529,8 +529,8 @@ test("the final gate requires both Windows jobs when the bundle routing is selec
 });
 
 test("the final gate independently requires standard Windows compilation without Win7 packaging", () => {
-  const needs = results(["crates/dbx-core/src/query/mod.rs"]);
-  const selected = plan(["crates/dbx-core/src/query/mod.rs"]);
+  const needs = results(["crates/dataz-core/src/query/mod.rs"]);
+  const selected = plan(["crates/dataz-core/src/query/mod.rs"]);
   needs.rust = needs.agents = { result: "success" };
   for (const [job, output] of Object.entries(routedJobs)) {
     needs.changes.outputs[output] = String(selected[output] ?? false);
@@ -552,13 +552,13 @@ test("coverage audit rejects lost features, omitted packages, and overlapping gr
   const coverage = { workspace: Object.fromEntries(Object.keys(graph).map((name) => [name, ["fixture"]])), ...Object.fromEntries(Object.entries(rustGroups).map(([group, packages]) => [group, Object.fromEntries(packages.map((name) => [name, ["fixture"]]))])) };
   assertCoverage(coverage);
   const lost = structuredClone(coverage);
-  lost.foundation["dbx-types"] = [];
+  lost.foundation["dataz-types"] = [];
   assert.throws(() => assertCoverage(lost), /lost workspace features/);
   const missing = structuredClone(coverage);
-  delete missing.drivers["dbx-drivers"];
+  delete missing.drivers["dataz-drivers"];
   assert.throws(() => assertCoverage(missing), /wrong packages/);
   const overlap = structuredClone(coverage);
-  overlap.foundation["dbx-core"] = ["fixture"];
+  overlap.foundation["dataz-core"] = ["fixture"];
   assert.throws(() => assertCoverage(overlap), /wrong packages/);
-  assert.deepEqual(parseCoverage("dbx-core v0.1.0 (/fixture)|default,openapi\n"), { "dbx-core": ["default", "openapi"] });
+  assert.deepEqual(parseCoverage("dataz-core v0.1.0 (/fixture)|default,openapi\n"), { "dataz-core": ["default", "openapi"] });
 });

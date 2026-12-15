@@ -751,7 +751,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .panel-toolbar h3 {
@@ -764,13 +764,13 @@ watch(
   padding: 10px 16px;
   font-size: 13px;
   color: var(--color-text-secondary);
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
   background: var(--color-background-secondary);
 }
 
 .topic-picker {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-light);
+  border-bottom: var(--hairline, 1px) solid var(--color-border-light);
   background: var(--color-background-secondary);
 }
 
@@ -792,7 +792,7 @@ watch(
   max-width: 420px;
   flex: 1;
   height: 32px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   color: var(--color-text);
@@ -848,7 +848,7 @@ watch(
   align-items: center;
   min-height: 24px;
   padding: 2px 8px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background-secondary);
   color: var(--color-text-secondary);
@@ -868,7 +868,7 @@ watch(
   min-width: 180px;
   max-width: 320px;
   height: 30px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   background: var(--color-background);
   color: var(--color-text);
@@ -878,14 +878,14 @@ watch(
 .runtime-table {
   width: 100%;
   border-collapse: collapse;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   font-size: 13px;
 }
 
 .runtime-table th,
 .runtime-table td {
   padding: 9px 10px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   text-align: left;
   vertical-align: top;
 }

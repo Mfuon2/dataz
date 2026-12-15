@@ -170,7 +170,7 @@ export async function loadPersistedExportTasks(): Promise<ExportTask[]> {
     const stored = await loadBrowserAppState(APP_STATE_KEY);
     return deserializeExportTasks(stored);
   } catch (error) {
-    console.warn("[DBX][export-tasks:restore:error]", error);
+    console.warn("[Dataz][export-tasks:restore:error]", error);
     return [];
   }
 }
@@ -179,6 +179,6 @@ export async function savePersistedExportTasks(tasks: readonly ExportTask[]): Pr
   try {
     await saveBrowserAppState(APP_STATE_KEY, serializeExportTasks(tasks));
   } catch (error) {
-    console.warn("[DBX][export-tasks:persist:error]", error);
+    console.warn("[Dataz][export-tasks:persist:error]", error);
   }
 }

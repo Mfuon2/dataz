@@ -7,7 +7,7 @@
 ## 测试环境
 
 - 客户端：Windows 11 64 位，Intel Core i7-13620H（10 核、16 个逻辑处理器），31.7 GiB 内存。
-- 工具链：Rust 1.96.0，使用 release profile，`dbx-core` 通过 `--no-default-features` 构建。
+- 工具链：Rust 1.96.0，使用 release profile，`dataz-core` 通过 `--no-default-features` 构建。
 - SQL Server：SQL Server 2022 `16.0.4265.3`，运行于本地 Docker 容器。
 - PostgreSQL：PostgreSQL `16.14`，远程可写测试实例；未隔离网络波动及服务器负载。
 - MySQL：MySQL `8.4.6`，远程可写测试实例，`max_allowed_packet = 64 MiB`；未隔离网络波动及服务器负载。
@@ -72,7 +72,7 @@ MySQL 使用 10,000 行解析批次，使拆批前的候选 INSERT 约为 2 MiB�
 宽字段场景可使用以下附加参数复现：
 
 ```powershell
-cargo run -p dbx-core --no-default-features --release `
+cargo run -p dataz-core --no-default-features --release `
   --example table_import_live_bench -- `
   --database=sqlserver --format=csv --rows=6000 --columns=2 `
   --batch-size=5000 --text-bytes=30000
@@ -90,7 +90,7 @@ $env:DBX_BENCH_PASSWORD = '<password>'
 $env:DBX_BENCH_DATABASE = '<database>'
 $env:DBX_BENCH_SCHEMA = '<schema>'
 
-cargo run -p dbx-core --no-default-features --release `
+cargo run -p dataz-core --no-default-features --release `
   --example table_import_live_bench -- `
   --database=postgres --format=csv --rows=200000 --columns=12 --batch-size=500
 ```

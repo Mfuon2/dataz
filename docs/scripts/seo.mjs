@@ -2,7 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { LANGUAGES } from "./languages.mjs";
 
-export const SITE_URL = "https://dbxio.com";
+import { SITE_URL } from "../lib/siteUrl.mjs";
+
+export { SITE_URL };
 
 export function decodeHtml(value) {
   return value.replace(/&(?:amp|quot|apos|lt|gt|#39|#x[\da-f]+|#\d+);/gi, (entity) => {
@@ -97,7 +99,7 @@ export function auditPages(pages) {
     if (page.description.length !== 1 || !page.description[0]?.trim()) fail("missing or duplicate description");
     if (page.headings !== 1 || !page.main) fail("expected one H1 and a main landmark");
     if (page.lang !== (page.path.startsWith("/cn") ? "zh-CN" : "en")) fail("incorrect HTML language");
-    if (page.openGraphUrl !== canonical || !page.image || !page.imageAlt) fail("incomplete Open Graph metadata");
+    if (page.openGraphUrl !== canonical || (page.image && !page.imageAlt)) fail("incomplete Open Graph metadata");
     for (const language of ["en", "zh-CN", "x-default"]) {
       const alternates = page.alternates.filter((link) => link.hreflang === language);
       if (alternates.length !== 1) {

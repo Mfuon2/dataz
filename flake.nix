@@ -1,5 +1,5 @@
 {
-  description = "DBX - Open-source database management tool (Tauri 2 + Vue 3 + Rust)";
+  description = "dataz - Open-source database management tool (Tauri 2 + Vue 3 + Rust)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -109,7 +109,7 @@
         # or `pnpm dev:web` + `pnpm dev:backend` for the web variant.         #
         # ------------------------------------------------------------------ #
         devShells.default = pkgs.mkShell {
-          name = "dbx-dev";
+          name = "dataz-dev";
 
           buildInputs =
             [ rustToolchain ]
@@ -151,7 +151,7 @@
 
           shellHook = ''
             echo "╔══════════════════════════════════════════════════════════════╗"
-            echo "║  DBX development environment                                 ║"
+            echo "║  dataz development environment                                 ║"
             echo "║                                                              ║"
             echo "║  Desktop (Tauri):   pnpm install && pnpm dev:tauri           ║"
             echo "║  Web frontend:      pnpm dev:web                             ║"
@@ -164,32 +164,32 @@
         };
 
         # Convenience alias
-        packages.default = self.packages.${system}.dbx-desktop;
+        packages.default = self.packages.${system}.dataz-desktop;
 
         # Fast fixed-output target used by CI to validate pnpm dependency hashes
         # without compiling the frontend and Rust desktop application.
-        packages.dbx-pnpm-deps = self.packages.${system}.dbx-desktop.pnpmDeps;
+        packages.dataz-pnpm-deps = self.packages.${system}.dataz-desktop.pnpmDeps;
 
         # Fast dependency target used by CI to validate Cargo vendoring without
         # compiling the frontend and Rust desktop application.
-        packages.dbx-cargo-deps = self.packages.${system}.dbx-desktop.cargoVendorDir;
+        packages.dataz-cargo-deps = self.packages.${system}.dataz-desktop.cargoVendorDir;
 
         # ------------------------------------------------------------------ #
-        # packages.dbx-desktop — Tauri desktop application                    #
-        # Build with: nix build .#dbx-desktop                                 #
+        # packages.dataz-desktop — Tauri desktop application                    #
+        # Build with: nix build .#dataz-desktop                                 #
         #                                                                      #
         # Two-phase build strategy:                                            #
         #   1. pnpm.fetchDeps  → vendor all npm/pnpm deps offline             #
         #   2. Crane vendoring → vendor all Cargo deps offline                #
         #   3. pnpm build      → compile Vue/TypeScript frontend               #
-        #   4. cargo build -p dbx → compile Tauri Rust backend                 #
+        #   4. cargo build -p dataz → compile Tauri Rust backend                 #
         #                                                                      #
         # The pnpmDeps hash is verified by the nix-packaging CI job.           #
         # When dependency inputs change, use the hash reported by the failed  #
         # Nix build and rerun the job before merging.                          #
         # ------------------------------------------------------------------ #
-        packages.dbx-desktop = pkgs.stdenv.mkDerivation (finalAttrs: {
-          pname = "dbx-desktop";
+        packages.dataz-desktop = pkgs.stdenv.mkDerivation (finalAttrs: {
+          pname = "dataz-desktop";
           version = "0.6.62";
 
           src = pkgs.lib.cleanSource ./.;
@@ -202,8 +202,8 @@
             pnpm = pnpmTool;
             fetcherVersion = 4;
             # Update with the hash reported by a failed fixed-output build:
-            #   nix build .#dbx-pnpm-deps 2>&1 | grep 'got:'
-            hash = "sha256-hQyJQvIhZ7XsX4kOWvfbLbNJ0GM5IwMs338WRO6H1LM=";
+            #   nix build .#dataz-pnpm-deps 2>&1 | grep 'got:'
+            hash = "sha256-1vjalPD5hp+i7ml3ZkqLL0uSKGcVkdl1ievuMPsx8e8=";
           };
 
           # ── Step 2: vendor Cargo dependencies ───────────────────────────── #
@@ -249,14 +249,14 @@
 
           # ── Desktop entry (freedesktop .desktop file) ────────────────────── #
           # Built with `makeDesktopItem` so it is validated against the spec
-          # at build time. Icon name "dbx" resolves via the hicolor theme
+          # at build time. Icon name "dataz" resolves via the hicolor theme
           # (the installPhase copies PNGs into share/icons/hicolor/<size>/apps).
           desktopItem = pkgs.makeDesktopItem {
-            name = "dbx";
+            name = "dataz";
             type = "Application";
-            exec = "dbx %u";
-            icon = "dbx";
-            desktopName = "DBX";
+            exec = "dataz %u";
+            icon = "dataz";
+            desktopName = "dataz";
             genericName = "Database Management Tool";
             comment = "Open-source database management tool for 100+ databases";
             categories = [ "Development" "Database" ];
@@ -269,9 +269,9 @@
               "mongodb"
               "redis"
             ];
-            startupWMClass = "DBX";
+            startupWMClass = "dataz";
             terminal = false;
-            mimeTypes = [ "application/sql" "x-scheme-handler/dbx" ];
+            mimeTypes = [ "application/sql" "x-scheme-handler/dataz" ];
           };
 
           # ── Linked libraries (present at both build and runtime) ─────────── #
@@ -344,7 +344,7 @@
             #   - Properly initialises the Tauri IPC layer inside the binary
             #   - Skips platform-specific installer/bundle creation (AppImage, deb, …)
             #
-            # DO NOT replace this with a bare `cargo build -p dbx`.
+            # DO NOT replace this with a bare `cargo build -p dataz`.
             # A raw cargo build skips Tauri's asset-embedding pipeline, so the
             # WebView has no bundled frontend to load → __TAURI_INTERNALS__ is
             # never injected → isTauriRuntime() returns false → the UI falls back
@@ -358,8 +358,8 @@
             runHook preInstall
 
             mkdir -p $out/bin
-            # tauri build --no-bundle puts the binary at target/release/dbx
-            cp target/release/dbx $out/bin/dbx
+            # tauri build --no-bundle puts the binary at target/release/dataz
+            cp target/release/dataz $out/bin/dataz
 
             # Install icon files into the hicolor theme tree so that all
             # desktop environments (GNOME Shell, KDE Plasma, XFCE, etc.) can
@@ -370,7 +370,7 @@
                 if [ -f "src-tauri/icons/''${size}x''${size}.png" ]; then
                   mkdir -p "$out/share/icons/hicolor/''${size}x''${size}/apps"
                   cp "src-tauri/icons/''${size}x''${size}.png" \
-                    "$out/share/icons/hicolor/''${size}x''${size}/apps/dbx.png"
+                    "$out/share/icons/hicolor/''${size}x''${size}/apps/dataz.png"
                 fi
               done
 
@@ -378,7 +378,7 @@
               if [ -f "src-tauri/icons/128x128@2x.png" ]; then
                 mkdir -p "$out/share/icons/hicolor/256x256/apps"
                 cp "src-tauri/icons/128x128@2x.png" \
-                  "$out/share/icons/hicolor/256x256/apps/dbx.png"
+                  "$out/share/icons/hicolor/256x256/apps/dataz.png"
               fi
 
               # Generate missing common sizes so hicolor directory metadata
@@ -393,7 +393,7 @@
                   continue
                 fi
                 magick "$src" -resize "''${size}x''${size}" \
-                  "$out/share/icons/hicolor/''${size}x''${size}/apps/dbx.png"
+                  "$out/share/icons/hicolor/''${size}x''${size}/apps/dataz.png"
               done
 
               # Install the full-size icon.png as the scalable fallback so that
@@ -401,38 +401,38 @@
               if [ -f "src-tauri/icons/icon.png" ]; then
                 mkdir -p "$out/share/icons/hicolor/512x512/apps"
                 cp "src-tauri/icons/icon.png" \
-                  "$out/share/icons/hicolor/512x512/apps/dbx.png"
+                  "$out/share/icons/hicolor/512x512/apps/dataz.png"
               fi
             fi
 
             # Register the freedesktop .desktop file so app launchers (GNOME
             # Shell, KDE Plasma, etc.) can discover the application.
             mkdir -p $out/share/applications
-            cp ${finalAttrs.desktopItem}/share/applications/dbx.desktop \
-              $out/share/applications/dbx.desktop
+            cp ${finalAttrs.desktopItem}/share/applications/dataz.desktop \
+              $out/share/applications/dataz.desktop
             ${pkgs.desktop-file-utils}/bin/desktop-file-validate \
-              $out/share/applications/dbx.desktop
+              $out/share/applications/dataz.desktop
 
             runHook postInstall
           '';
 
           # ── Metadata ────────────────────────────────────────────────────── #
           meta = with pkgs.lib; {
-            description = "DBX desktop — open-source database management tool (Tauri 2)";
+            description = "dataz desktop — open-source database management tool (Tauri 2)";
             longDescription = ''
-              DBX is a lightweight (~15 MB) database management tool supporting 100+
+              dataz is a lightweight (~15 MB) database management tool supporting 100+
               databases. Built with Tauri 2, Vue 3, and Rust. No Java, no Chromium.
             '';
             license = licenses.asl20;
-            homepage = "https://github.com/t8y2/dbx";
+            homepage = "https://github.com/Mfuon2/dataz";
             maintainers = [ ];
             platforms = platforms.linux; # macOS/Windows need platform-specific adjustments
-            mainProgram = "dbx";
+            mainProgram = "dataz";
           } // {
             # Non-lib meta: absolute path to the installed .desktop file so
             # `nix profile install`/home-manager can register it with the
             # user's desktop environment.
-            desktopFile = "${placeholder "out"}/share/applications/dbx.desktop";
+            desktopFile = "${placeholder "out"}/share/applications/dataz.desktop";
           };
         });
       }

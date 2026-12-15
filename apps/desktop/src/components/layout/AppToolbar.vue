@@ -655,7 +655,7 @@ async function syncTrafficLightsToToolbar() {
     measuredTrafficLightInset.value = Math.ceil(layout.reserved_inset / settingsStore.editorSettings.uiScale);
   } catch (error) {
     lastTrafficLightPosition = "";
-    console.warn("[DBX] Failed to sync macOS traffic light position", { targetCenterY, error });
+    console.warn("[Dataz] Failed to sync macOS traffic light position", { targetCenterY, error });
   }
 }
 
@@ -929,15 +929,15 @@ function setSqlLibraryMorphToBookmarkRef(el: unknown): void {
   <div ref="toolbarEl" class="app-toolbar h-10 flex items-center gap-1 px-2 border-b bg-muted/30 shrink-0 overflow-hidden" :style="toolbarStyle" :data-right-toolbar-labels="effectiveRightToolbarLabels" data-tauri-drag-region @dblclick="onToolbarDblClick">
     <a
       v-if="!isDesktop && webLogoPosition === 'left'"
-      href="https://dbxio.com"
+      href="https://github.com/Mfuon2/dataz"
       target="_blank"
       rel="noopener noreferrer"
       class="flex items-center gap-1.5 h-8 px-2 rounded-md hover:bg-muted/60 transition-colors shrink-0 select-none mr-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      title="DBX"
+      title="dataz"
       data-testid="web-brand-logo"
     >
       <AppLogo class="h-5 w-5 rounded shrink-0 pointer-events-none" />
-      <span class="font-bold text-xs tracking-tight text-foreground/90 translate-y-px max-[760px]:sr-only">DBX</span>
+      <span class="font-bold text-xs tracking-tight text-foreground/90 translate-y-px max-[760px]:sr-only">dataz</span>
     </a>
     <Tooltip v-if="showSidebarExpand">
       <TooltipTrigger as-child>
@@ -1258,15 +1258,15 @@ function setSqlLibraryMorphToBookmarkRef(el: unknown): void {
 
     <a
       v-if="!isDesktop && webLogoPosition === 'right'"
-      href="https://dbxio.com"
+      href="https://github.com/Mfuon2/dataz"
       target="_blank"
       rel="noopener noreferrer"
       class="flex items-center gap-1.5 h-8 px-2 rounded-md hover:bg-muted/60 transition-colors shrink-0 select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      title="DBX"
+      title="dataz"
       data-testid="web-brand-logo"
     >
       <AppLogo class="h-5 w-5 rounded shrink-0 pointer-events-none" />
-      <span class="font-bold text-xs tracking-tight text-foreground/90 translate-y-px max-[760px]:sr-only">DBX</span>
+      <span class="font-bold text-xs tracking-tight text-foreground/90 translate-y-px max-[760px]:sr-only">dataz</span>
     </a>
 
     <template v-for="toolbarKey in orderedToolbarKeys.controls" :key="toolbarKey"

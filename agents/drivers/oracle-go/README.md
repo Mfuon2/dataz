@@ -1,6 +1,6 @@
-# DBX Oracle Go Agent
+# Dataz Oracle Go Agent
 
-Experimental native Oracle agent for DBX using `github.com/sijms/go-ora/v2`.
+Experimental native Oracle agent for Dataz using `github.com/sijms/go-ora/v2`.
 
 ## Build
 
@@ -16,9 +16,9 @@ CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o db
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dbx-agent-oracle-windows-x64.exe .
 ```
 
-## Local DBX Test
+## Local Dataz Test
 
-Build the binary, then copy it into DBX's installed Oracle driver directory:
+Build the binary, then copy it into Dataz's installed Oracle driver directory:
 
 ```bash
 mkdir -p ~/.dbx/agents/drivers/oracle
@@ -26,7 +26,7 @@ cp agent ~/.dbx/agents/drivers/oracle/agent
 chmod +x ~/.dbx/agents/drivers/oracle/agent
 ```
 
-DBX prefers `agent` over `agent.jar`, so Oracle connections will use this Go
+Dataz prefers `agent` over `agent.jar`, so Oracle connections will use this Go
 agent until the file is removed.
 
 To restore the Java agent:
@@ -64,10 +64,10 @@ the `oci` build tag, which swaps the pure-Go `go-ora` driver for
   and a thin binary asked for OCI fails with an explicit "install the
   oracle-oci driver" error instead of a driver-not-found surprise.
 - The agent builds a logfmt DSN with `connectString`, `user`, and `password`. Service
-  name / SID / descriptor / TNS alias all come from the connection string DBX
+  name / SID / descriptor / TNS alias all come from the connection string Dataz
   sends; `buildOCIDSN` in `oci_dsn.go` covers those rules and is unit tested
   without the build tag, so the regular CI test run covers them.
-- Process-scoped client settings come from DBX's launch environment: the
+- Process-scoped client settings come from Dataz's launch environment: the
   Instant Client directory is prepended to `PATH`, `TNS_ADMIN` points at
   `tnsnames.ora`. `NLS_LANG` supplies OCI locale settings, but godror explicitly
   transfers string data as UTF-8, independently of its charset component.
@@ -93,7 +93,7 @@ At runtime only `oci.dll` is needed, located through `PATH`.
 ## Legacy Chinese bytes in US7ASCII databases
 
 Some old databases advertise `US7ASCII` while ordinary character columns contain
-unconverted GBK, GB18030, Big5 or UTF-8 bytes. Changing `NLS_LANG` cannot tell DBX
+unconverted GBK, GB18030, Big5 or UTF-8 bytes. Changing `NLS_LANG` cannot tell Dataz
 how to interpret those bytes. Select the **Thin** driver, open **Advanced**, and
 set **Legacy encoding compatibility** to the historical encoding verified from
 the stored bytes. Ordinary connections keep **Default (recommended)**. The same

@@ -117,7 +117,7 @@ export function parseConnectionDeepLinkUpdate(value: string): ConnectionDeepLink
   } catch {
     return null;
   }
-  if (url.protocol !== "dbx:" || normalizePath(url) !== CONNECTION_DEEP_LINK_TARGET || !url.searchParams.has("id")) return null;
+  if (url.protocol !== "dataz:" || normalizePath(url) !== CONNECTION_DEEP_LINK_TARGET || !url.searchParams.has("id")) return null;
   if (value.length > CONNECTION_UPDATE_MAX_URL_LENGTH) throw new Error("Connection update URL is too long");
   if (url.username || url.password || url.port || url.hash) throw new Error("Invalid connection update URL");
 
@@ -380,7 +380,7 @@ export function parseConnectionDeepLink(value: string, options: ConnectionDeepLi
     return null;
   }
 
-  if (url.protocol !== "dbx:") return null;
+  if (url.protocol !== "dataz:") return null;
   if (normalizePath(url) !== CONNECTION_DEEP_LINK_TARGET) return null;
 
   const params = url.searchParams;
@@ -493,7 +493,7 @@ export function parseServiceConnectionUrl(value: string): ConnectionDeepLinkDraf
   const serviceType = normalizeServiceType(url.protocol.replace(/:$/, ""));
   if (!serviceType) return null;
 
-  const deepLink = new URL("dbx://connection/new");
+  const deepLink = new URL("dataz://connection/new");
   deepLink.searchParams.set("type", serviceType);
   deepLink.searchParams.set("url", value);
   return parseConnectionDeepLink(deepLink.toString());

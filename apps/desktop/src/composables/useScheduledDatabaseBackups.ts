@@ -77,7 +77,7 @@ export function useScheduledDatabaseBackups(_options: { scheduler?: boolean } = 
         error.value = "";
       } catch (reason) {
         error.value = reason instanceof Error ? reason.message : String(reason);
-        appendDebugLog("error", "[DBX][database-backup:refresh]", reason);
+        appendDebugLog("error", "[Dataz][database-backup:refresh]", reason);
         throw reason;
       }
     })().finally(() => {
@@ -115,7 +115,7 @@ export function useScheduledDatabaseBackups(_options: { scheduler?: boolean } = 
     await refreshAfterMutation();
   }
 
-  /** Adds backup files created outside DBX to the history; returns the new runs. */
+  /** Adds backup files created outside Dataz to the history; returns the new runs. */
   async function importBackupFiles(files: readonly string[]) {
     const imported = await api.databaseBackupCommand<DatabaseBackupRun[]>({ action: "import", files: [...files] });
     await refreshAfterMutation();

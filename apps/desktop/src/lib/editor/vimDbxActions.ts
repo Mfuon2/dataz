@@ -5,19 +5,19 @@ type VimApi = typeof import("@replit/codemirror-vim").Vim;
 type GetVimEditor = typeof import("@replit/codemirror-vim").getCM;
 type VimCm = NonNullable<ReturnType<GetVimEditor>>;
 
-/** DOM event the `:dbx` Ex command dispatches; bubbles from the editor's contentDOM. */
+/** DOM event the `:dataz` Ex command dispatches; bubbles from the editor's contentDOM. */
 export const DBX_VIM_ACTION_EVENT = "dbx-vim-action";
 
 export interface DbxVimActionDetail {
   action: ShortcutActionId;
-  /** Extra words after the action name, e.g. `:dbx formatSql foo` → ["foo"]. */
+  /** Extra words after the action name, e.g. `:dataz formatSql foo` → ["foo"]. */
   args: string[];
 }
 
 export type DbxVimActionEvent = CustomEvent<DbxVimActionDetail>;
 
 /**
- * Actions `:dbx` accepts. Names reuse ShortcutActionId so the vimrc and the
+ * Actions `:dataz` accepts. Names reuse ShortcutActionId so the vimrc and the
  * shortcut settings speak the same vocabulary. Matching is case-insensitive.
  */
 export const DBX_VIM_ACTIONS = [
@@ -54,7 +54,7 @@ export function resolveDbxVimAction(name: string | undefined): ShortcutActionId 
 }
 
 /**
- * `:'<,'>dbx ...` runs after codemirror-vim has already left visual mode and
+ * `:'<,'>dataz ...` runs after codemirror-vim has already left visual mode and
  * collapsed the selection. Rebuild it from `vim.lastSelection` so actions like
  * executeSql / formatSql keep their "selection first" behaviour.
  */
@@ -104,16 +104,16 @@ function dispatchDbxAction(cm: VimCm, params: { input: string }, action: Shortcu
 }
 
 /**
- * Register the Vim side of DBX actions. Safe to call once per app session.
+ * Register the Vim side of Dataz actions. Safe to call once per app session.
  *
- * - `:dbx <action> [args...]` for typing interactively.
+ * - `:dataz <action> [args...]` for typing interactively.
  * - `:DbxExecuteSql`, `:DbxFormatSql`, … one per action, for vimrc mappings.
  *   codemirror-vim's `:map` splits its arguments on whitespace, so
- *   `nnoremap Qr :dbx executeSql<CR>` would map only `:dbx`; the space-free
+ *   `nnoremap Qr :dataz executeSql<CR>` would map only `:dataz`; the space-free
  *   names avoid that.
  */
 export function configureVimDbxActions(vimApi: VimApi, options: { onUnknownAction?: (name: string) => void } = {}): void {
-  vimApi.defineEx("dbx", "dbx", (cm, params) => {
+  vimApi.defineEx("dataz", "dataz", (cm, params) => {
     const [name, ...args] = params.args ?? (params.argString ?? "").trim().split(/\s+/).filter(Boolean);
     const action = resolveDbxVimAction(name);
     if (!action) {

@@ -199,7 +199,7 @@ export interface SchemaDiffCompareOptions {
   /**
    * Drop the persisted object metadata cache for both endpoints before loading
    * table details, so the compare reads the live structure. Turn off to reuse
-   * cached metadata (faster, but may hide changes made outside DBX).
+   * cached metadata (faster, but may hide changes made outside Dataz).
    */
   refreshMetadata: boolean;
   tableIncludePattern: string;

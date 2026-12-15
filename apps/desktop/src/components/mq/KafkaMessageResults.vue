@@ -190,7 +190,7 @@ function preview(text?: string): string {
 .kafka-results {
   flex: 1;
   min-height: 340px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-6);
   overflow: hidden;
   background: var(--color-background);
@@ -233,7 +233,7 @@ function preview(text?: string): string {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .results-table th {
@@ -308,7 +308,7 @@ function preview(text?: string): string {
 .detail-toolbar {
   justify-content: space-between;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   flex-wrap: wrap;
 }
 
@@ -331,7 +331,7 @@ function preview(text?: string): string {
   min-width: 16px;
   margin-inline-start: 4px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--dbx-radius-lg);
   background: var(--color-background-secondary);
   color: var(--color-text-secondary);
   font-size: 10px;

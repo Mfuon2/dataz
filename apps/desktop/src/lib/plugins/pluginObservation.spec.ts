@@ -28,7 +28,7 @@ describe("pluginObservation", () => {
   });
 
   it("fails closed for unregistered kinds even under a known prefix", () => {
-    // Mirrors `OBSERVATION_KINDS` in dbx-types: only reviewed registrations
+    // Mirrors `OBSERVATION_KINDS` in dataz-types: only reviewed registrations
     // are delivered, so a new `connection.credentials`-style event cannot
     // inherit the connection permission by reusing its prefix.
     expect(pluginObservationPermission("query.internal_data")).toBeUndefined();

@@ -5,7 +5,7 @@ import { i18n } from "@/lib/i18n";
 import { docs } from "@/.source/server";
 
 const pageIcons: Record<string, keyof typeof icons> = {
-  "what-is-dbx": "BookOpen",
+  "what-is-dataz": "BookOpen",
   changelog: "History",
   "getting-started": "Rocket",
   "1panel": "PanelsTopLeft",

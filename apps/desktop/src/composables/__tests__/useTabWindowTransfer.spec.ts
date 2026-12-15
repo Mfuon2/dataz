@@ -218,7 +218,7 @@ describe("group window transfer acknowledgement", () => {
   it("refreshes the window menu on creation and closure notifications without dragging", async () => {
     await vi.waitFor(() => expect(mocks.windowChange).toBeTypeOf("function"));
     await vi.waitFor(() => expect(mocks.announce).toHaveBeenCalledWith("dbx-tab-source"));
-    mocks.listWindows.mockResolvedValue([{ label: "dbx-tab-new", title: "DBX" }]);
+    mocks.listWindows.mockResolvedValue([{ label: "dbx-tab-new", title: "Dataz" }]);
     mocks.windowChange!();
     await vi.waitFor(() => expect(transfer.otherTabWindows.value.map((window) => window.label)).toEqual(["dbx-tab-new"]));
     mocks.listWindows.mockResolvedValue([]);
@@ -236,7 +236,7 @@ describe("group window transfer acknowledgement", () => {
         }),
     );
     mocks.windowChange!();
-    mocks.listWindows.mockResolvedValue([{ label: "dbx-tab-new", title: "DBX" }]);
+    mocks.listWindows.mockResolvedValue([{ label: "dbx-tab-new", title: "Dataz" }]);
     mocks.windowChange!();
     await vi.waitFor(() => expect(transfer.otherTabWindows.value.map((window) => window.label)).toEqual(["dbx-tab-new"]));
     resolveOlder([]);

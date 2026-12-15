@@ -1022,7 +1022,7 @@ async function runMetadataBackfill(candidates: readonly string[], options: { rep
     }
   } catch (error) {
     if (options.onFailure) options.onFailure(error);
-    else console.warn("[DBX] Redis key metadata backfill failed", error);
+    else console.warn("[Dataz] Redis key metadata backfill failed", error);
   } finally {
     metadataBackfillRunning.value = false;
     if (options.reportProgress) metadataBackfillProgress.value = null;
@@ -3887,7 +3887,7 @@ onMounted(async () => {
   try {
     await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
   } catch (e) {
-    console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+    console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
   }
   void loadKeys();
 });
@@ -3901,7 +3901,7 @@ onActivated(async () => {
   try {
     await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true });
   } catch (e) {
-    console.warn("[DBX] ensureConnected failed for", props.connectionId, e);
+    console.warn("[Dataz] ensureConnected failed for", props.connectionId, e);
   }
   // loadKeys resets the cursor before requesting its first page. A nonzero
   // retained cursor therefore distinguishes an applied empty page from a
@@ -3942,7 +3942,7 @@ watch(
     try {
       await connectionStore.ensureConnected(connectionId, { skipIfClosedByUser: true });
     } catch (error) {
-      console.warn("[DBX] ensureConnected failed for", connectionId, error);
+      console.warn("[Dataz] ensureConnected failed for", connectionId, error);
     }
     if (connectionId !== props.connectionId || db !== props.db) return;
     void loadKeys();

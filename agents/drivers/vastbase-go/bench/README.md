@@ -1,8 +1,8 @@
 # Vastbase Agent benchmark
 
-This benchmark compares the same DBX JSON-RPC workload through:
+This benchmark compares the same Dataz JSON-RPC workload through:
 
-- Vastbase JDBC `2.11v` (current DBX baseline)
+- Vastbase JDBC `2.11v` (current Dataz baseline)
 - Vastbase JDBC `2.15v`
 - openGauss Go connector `v1.0.8`
 
@@ -31,7 +31,7 @@ Agent JSON-RPC path. It pins one physical connection per worker and runs the sam
 ```bash
 go build -o /tmp/dbx-vastbase-bench/vastbase-direct ./drivers/vastbase-go/bench/direct
 
-DBX_TEST_PASSWORD='secret' \
+DATAZ_TEST_PASSWORD='secret' \
 VASTBASE_HOST=127.0.0.1 \
 VASTBASE_PORT=5432 \
 VASTBASE_DATABASE=postgres \

@@ -4,11 +4,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use dbx_core::db::duckdb_worker_process::DuckDbWorkerClient;
-use dbx_core::db::duckdb_worker_protocol::{
+use dataz_core::db::duckdb_worker_process::DuckDbWorkerClient;
+use dataz_core::db::duckdb_worker_protocol::{
     DuckDbWorkerConnectParams, DuckDbWorkerExecuteParams, DuckDbWorkerMethod, DuckDbWorkerRequest, DuckDbWorkerResponse,
 };
-use dbx_core::query_cancel::{RunningQueries, RunningTaskMetadata};
+use dataz_core::query_cancel::{RunningQueries, RunningTaskMetadata};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 static TEMP_DB_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-#[path = "../../../../crates/dbx-core/tests/support/duckdb_export.rs"]
+#[path = "../../../../crates/dataz-core/tests/support/duckdb_export.rs"]
 mod export_regressions;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -64,7 +64,7 @@ async fn worker_process_reads_view_source() {
             "main".to_string(),
             "main".to_string(),
             "active_orders".to_string(),
-            dbx_core::db::ObjectSourceKind::View,
+            dataz_core::db::ObjectSourceKind::View,
         )
         .await
         .expect("get view source");
@@ -139,7 +139,7 @@ async fn worker_process_recovers_immediately_after_cancelled_long_query() {
     let cancelled = tokio::time::timeout(Duration::from_secs(5), &mut long_query)
         .await
         .expect("cancelled query should return promptly");
-    assert_eq!(cancelled.expect_err("long query should be cancelled"), dbx_core::query::canceled_error());
+    assert_eq!(cancelled.expect_err("long query should be cancelled"), dataz_core::query::canceled_error());
 
     let probe = tokio::time::timeout(
         Duration::from_secs(5),
@@ -212,7 +212,7 @@ async fn worker_process_recovers_after_registered_cancel_interrupt() {
     let cancelled = tokio::time::timeout(Duration::from_secs(5), &mut long_query)
         .await
         .expect("cancelled query should return promptly");
-    assert_eq!(cancelled.expect_err("long query should be cancelled"), dbx_core::query::canceled_error());
+    assert_eq!(cancelled.expect_err("long query should be cancelled"), dataz_core::query::canceled_error());
     drop(registered);
 
     let probe = tokio::time::timeout(
@@ -754,7 +754,7 @@ async fn worker_process_syncs_schema_through_dbx_core_execute_multi_and_respects
     let _guard = duckdb_worker_process_test_guard().await;
     let executable = PathBuf::from(env!("CARGO_BIN_EXE_dbx-duckdb-driver"));
     // Linux CI test threads default to a 2 MiB stack, while debug-mode
-    // `dbx_core::query::execute_multi_*` futures have a large state machine.
+    // `dataz_core::query::execute_multi_*` futures have a large state machine.
     // Match `export_regressions::run_with_stack` by polling on a 16 MiB thread
     // and boxing each `execute_multi` call onto the heap.
     run_on_large_stack(move || run_dbx_core_execute_multi_schema_sync(executable));
@@ -776,10 +776,10 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let db_path = dir.join("1.duckdb");
 
-    let storage = dbx_core::persistence::test_storage::open(&dir.join("storage.db")).await.expect("open storage");
-    let state = dbx_core::connection::AppState::new(storage);
+    let storage = dataz_core::persistence::test_storage::open(&dir.join("storage.db")).await.expect("open storage");
+    let state = dataz_core::connection::AppState::new(storage);
     let conn_id = "duckdb-schema-sync".to_string();
-    let config: dbx_core::models::connection::ConnectionConfig = serde_json::from_value(serde_json::json!({
+    let config: dataz_core::models::connection::ConnectionConfig = serde_json::from_value(serde_json::json!({
         "id": conn_id,
         "name": "1.duckdb",
         "db_type": "duckdb",
@@ -817,14 +817,14 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
 
     state.configs.write().await.insert(conn_id.clone(), config.clone());
     state
-        .insert_connection_pool(conn_id.clone(), dbx_core::connection::PoolKind::DuckDbWorker(client.clone()), &config)
+        .insert_connection_pool(conn_id.clone(), dataz_core::connection::PoolKind::DuckDbWorker(client.clone()), &config)
         .await
         .expect("insert duckdb pool");
 
     // Editor single-statement execution with page_size (default desktop editor path).
     let paged_options =
-        dbx_core::query::QueryExecutionOptions { max_rows: Some(1000), page_size: Some(100), ..Default::default() };
-    let single = Box::pin(dbx_core::query::execute_multi_core_with_options_for_client_typed(
+        dataz_core::query::QueryExecutionOptions { max_rows: Some(1000), page_size: Some(100), ..Default::default() };
+    let single = Box::pin(dataz_core::query::execute_multi_core_with_options_for_client_typed(
         &state,
         &conn_id,
         "main",
@@ -837,7 +837,7 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
     .expect("execute single statement in schema a");
     assert_eq!(single[0].result.rows, vec![vec![serde_json::json!("1"), serde_json::json!("a")]]);
 
-    let unqualified = Box::pin(dbx_core::query::execute_multi_core_with_options_for_client_typed(
+    let unqualified = Box::pin(dataz_core::query::execute_multi_core_with_options_for_client_typed(
         &state,
         &conn_id,
         "main",
@@ -851,14 +851,14 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
     assert_eq!(unqualified[0].result.rows, vec![vec![serde_json::json!(1), serde_json::json!("order-a")]]);
 
     // Multi-statement DDL + DML + SELECT resolves inside schema `a`.
-    let batch = Box::pin(dbx_core::query::execute_multi_core_with_options_for_client_typed(
+    let batch = Box::pin(dataz_core::query::execute_multi_core_with_options_for_client_typed(
         &state,
         &conn_id,
         "main",
         "CREATE TABLE notes (body VARCHAR); INSERT INTO notes VALUES ('in-a'); SELECT current_schema(), body FROM notes;",
         Some("a"),
         None,
-        dbx_core::query::QueryExecutionOptions::default(),
+        dataz_core::query::QueryExecutionOptions::default(),
     ))
     .await
     .expect("execute multi-statement batch in schema a");
@@ -866,14 +866,14 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
     assert_eq!(batch[2].result.rows, vec![vec![serde_json::json!("a"), serde_json::json!("in-a")]]);
 
     // Explicit `USE b;` inside a multi-statement batch overrides schema for the remainder of that batch.
-    let explicit_use = Box::pin(dbx_core::query::execute_multi_core_with_options_for_client_typed(
+    let explicit_use = Box::pin(dataz_core::query::execute_multi_core_with_options_for_client_typed(
         &state,
         &conn_id,
         "main",
         "USE b; SELECT current_schema(), label FROM orders;",
         Some("a"),
         None,
-        dbx_core::query::QueryExecutionOptions::default(),
+        dataz_core::query::QueryExecutionOptions::default(),
     ))
     .await
     .expect("execute multi-statement batch with explicit USE");
@@ -881,14 +881,14 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
     assert_eq!(explicit_use[1].result.rows, vec![vec![serde_json::json!("b"), serde_json::json!("order-b")]]);
 
     // Explicit `SET schema = 'b';` inside a multi-statement batch also works.
-    let explicit_set = Box::pin(dbx_core::query::execute_multi_core_with_options_for_client_typed(
+    let explicit_set = Box::pin(dataz_core::query::execute_multi_core_with_options_for_client_typed(
         &state,
         &conn_id,
         "main",
         "SET schema = 'b'; SELECT current_schema(), label FROM orders;",
         Some("a"),
         None,
-        dbx_core::query::QueryExecutionOptions::default(),
+        dataz_core::query::QueryExecutionOptions::default(),
     ))
     .await
     .expect("execute multi-statement batch with explicit SET schema");
@@ -896,7 +896,7 @@ async fn run_dbx_core_execute_multi_schema_sync(executable: PathBuf) {
     assert_eq!(explicit_set[1].result.rows, vec![vec![serde_json::json!("b"), serde_json::json!("order-b")]]);
 
     // Next separate editor execution still respects the toolbar's selected schema (`a`).
-    let back_to_toolbar = Box::pin(dbx_core::query::execute_multi_core_with_options_for_client_typed(
+    let back_to_toolbar = Box::pin(dataz_core::query::execute_multi_core_with_options_for_client_typed(
         &state,
         &conn_id,
         "main",

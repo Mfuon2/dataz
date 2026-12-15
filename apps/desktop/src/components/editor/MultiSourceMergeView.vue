@@ -191,7 +191,7 @@ function summaryCellTitle(columnIndex: number): string | undefined {
 
 function exportFileName(scope: "page" | "all"): string {
   const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  return ["dbx-merged-result", scope === "page" ? "page" : "all", timestamp].join("_") + ".xlsx";
+  return ["dataz-merged-result", scope === "page" ? "page" : "all", timestamp].join("_") + ".xlsx";
 }
 
 /** SQL + timing worksheet: mirrors the grid export's "include SQL sheet" pattern. */

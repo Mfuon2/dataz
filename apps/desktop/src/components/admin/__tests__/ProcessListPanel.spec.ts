@@ -207,7 +207,7 @@ const oceanbaseConnection: ConnectionConfig = {
 let oracleTerminated = false;
 let oracleTerminateError = "";
 function oracleListResult() {
-  const rows: unknown[][] = [["5", "30", "1", "3", "APP", "ACTIVE", "localhost", "DBX", "selfsql", null, null, null, "500", "2026-10-20 09:00:00"]];
+  const rows: unknown[][] = [["5", "30", "1", "3", "APP", "ACTIVE", "localhost", "Dataz", "selfsql", null, null, null, "500", "2026-10-20 09:00:00"]];
   if (!oracleTerminated) rows.push(["21", "42", "2", "3", "OTHER", "INACTIVE", "apphost", "worker", "0123456789abc", "SQL*Net message from client", null, null, "700", "2026-10-20 08:00:00"]);
   return { columns: [], rows };
 }
@@ -1080,7 +1080,7 @@ describe("ProcessListPanel batch terminate", () => {
   });
 
   it("does not query or offer termination if an old Xugu tab belongs to a non-SYSDBA login", async () => {
-    app = createApp(ProcessListPanel, { connection: { ...xuguConnection, username: "DBX_7102_DBA" } });
+    app = createApp(ProcessListPanel, { connection: { ...xuguConnection, username: "dataz_7102_DBA" } });
     app.mount(root!);
     await nextTick();
     expect(root?.textContent).toContain("processList.transactionRequiresSysdba");

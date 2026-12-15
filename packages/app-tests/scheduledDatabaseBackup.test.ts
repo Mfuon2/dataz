@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
+  normalizeDatabaseBackupFileNamePattern,
+  normalizeDatabaseBackupRunDirectoryPattern,
   DatabaseBackupConnectionQueue,
   databaseBackupAggregateExportStatus,
   databaseBackupFilePath,
@@ -132,7 +134,7 @@ test("due check respects enabled state and next run", () => {
 test("backup file names are unique and safe for schema-aware exports", () => {
   const path = databaseBackupFilePath("C:\\backups", "Nightly: prod", "app/private", new Date(2026, 6, 16, 2, 3, 4), "12345678-abcd");
 
-  assert.equal(path, "C:\\backups\\dbx-backup__Nightly_ prod__20260716-020304__app_private__12345678.sql");
+  assert.equal(path, "C:\\backups\\dataz-backup__Nightly_ prod__20260716-020304__app_private__12345678.sql");
 });
 
 test("backup file names retain the target suffix without an implicit run suffix", () => {
@@ -361,4 +363,12 @@ test("retention never selects failed backup runs", () => {
     databaseBackupRunsToPrune([failed, ...successful], "schedule-1", 1).map((item) => item.id),
     ["old"],
   );
+});
+
+test("saved default backup templates follow the current brand without rewriting custom names", () => {
+  const directory = "dbx-backup__{schedule}__{timestamp}__{runId}";
+  const file = "dbx-backup__{schedule}__{timestamp}__{database}__{runId}";
+  assert.equal(normalizeDatabaseBackupRunDirectoryPattern(directory), "dataz-backup__{schedule}__{timestamp}__{runId}");
+  assert.equal(normalizeDatabaseBackupFileNamePattern(file), "dataz-backup__{schedule}__{timestamp}__{database}__{runId}");
+  assert.equal(normalizeDatabaseBackupFileNamePattern("nightly_{database}"), "nightly_{database}");
 });

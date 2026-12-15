@@ -1,4 +1,4 @@
-/** Opt-in compatibility check against an existing encrypted DBX export. No credentials are written or printed. */
+/** Opt-in compatibility check against an existing encrypted Dataz export. No credentials are written or printed. */
 import { readFileSync } from "node:fs";
 import { createDecipheriv, pbkdf2Sync } from "node:crypto";
 import { describe, it } from "vitest";
@@ -7,7 +7,7 @@ import { parseConnectionParameters, writeConnectionParameters } from "../connect
 
 const exportPath = process.env.DBX_PARAMETER_EXPORT_FILE;
 const passphrase = process.env.DBX_PARAMETER_EXPORT_PASSPHRASE;
-describe.skipIf(!exportPath || !passphrase)("existing encrypted DBX connection export", () => {
+describe.skipIf(!exportPath || !passphrase)("existing encrypted Dataz connection export", () => {
   it("preserves all original parameter bytes for every exported connection", () => {
     const payload = JSON.parse(readFileSync(exportPath!, "utf8"));
     const key = pbkdf2Sync(passphrase!, Buffer.from(payload.salt, "base64"), 100000, 32, "sha256");

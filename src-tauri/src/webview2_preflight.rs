@@ -7,7 +7,7 @@
 //! Tauri main window never becomes visible. The leading theory is that the
 //! security product intercepts (scans, sandboxes or blocks) the
 //! `msedgewebview2.exe` child processes that WebView2 spawns on environment
-//! creation, so the ready callback never arrives or arrives far too late. DBX
+//! creation, so the ready callback never arrives or arrives far too late. Dataz
 //! therefore needs two independent capabilities:
 //!
 //! 1. **Diagnostics** ([`collect_diagnostics`] / [`format_diagnostics`]): capture
@@ -24,7 +24,7 @@
 //!    crashing the app.
 //!
 //! 3. **Child-process warm-up** ([`spawn_preflight_child`] /
-//!    [`run_child_if_requested`]): spawn a copy of the DBX executable in a
+//!    [`run_child_if_requested`]): spawn a copy of the Dataz executable in a
 //!    diagnostics-only mode *before* the real Tauri window exists. On affected
 //!    machines the first WebView2 start is the slow one; letting a disposable child
 //!    absorb that cost makes the AV/EDR product scan and trust `msedgewebview2.exe`
@@ -219,7 +219,7 @@ fn fixed_runtime_folder() -> Option<std::path::PathBuf> {
 /// as available (WebView2 updater keeps the previous version around).
 pub(crate) fn runtime_health() -> WebView2RuntimeHealth {
     // Escape hatch: if the detection ever produces a false positive on a machine
-    // where DBX still works (unusual WebView2 deployment), this flag bypasses it.
+    // where Dataz still works (unusual WebView2 deployment), this flag bypasses it.
     if std::env::var_os("DBX_SKIP_WEBVIEW2_RUNTIME_CHECK").is_some_and(|value| value == "1") {
         return WebView2RuntimeHealth::Available;
     }
@@ -431,7 +431,7 @@ fn classify_path_with_roots(
     }
 }
 
-/// Count live `msedgewebview2.exe` processes. A non-zero count before DBX creates
+/// Count live `msedgewebview2.exe` processes. A non-zero count before Dataz creates
 /// its window means a previous/other WebView2 host is resident (which both changes
 /// the blocking behavior and proves the runtime itself can start).
 fn webview2_process_count() -> u32 {
@@ -526,7 +526,7 @@ fn scan_uninstall_key(base: HKEY, found: &mut BTreeSet<String>) {
 }
 
 /// Whether a Mark of the Web (`Zone.Identifier` alternate data stream) is attached
-/// to the running executable. A downloaded-and-extracted DBX carries MOTW, which
+/// to the running executable. A downloaded-and-extracted Dataz carries MOTW, which
 /// makes SmartScreen/AV treat the whole process tree (including the WebView2
 /// children) as untrusted — a common reason environment creation is stalled.
 fn exe_has_zone_identifier() -> bool {
@@ -900,7 +900,7 @@ pub(crate) struct PreflightChildOutcome {
 /// Called at the very top of `run()`: when the preflight child environment flag is
 /// set, perform the probe with the inherited `WEBVIEW2_*` overrides, write an
 /// ASCII `key=value` result file and exit before Tauri starts. Returns `false`
-/// (and does nothing) for a normal DBX launch.
+/// (and does nothing) for a normal Dataz launch.
 pub(crate) fn run_child_if_requested() -> bool {
     if !env_flag(PREFLIGHT_CHILD_ENV) {
         return false;
@@ -1039,13 +1039,13 @@ fn preflight_result_path() -> PathBuf {
 }
 
 /// Startup log directory resolution, mirroring `startup_recovery.rs`:
-/// explicit override, then `%APPDATA%\com.dbx.app`, then the temp directory.
+/// explicit override, then `%APPDATA%\com.dataz.app`, then the temp directory.
 fn startup_log_dir() -> PathBuf {
     if let Some(dir) = env_non_empty_os(STARTUP_LOG_DIR_ENV) {
         return PathBuf::from(dir);
     }
     if let Some(appdata) = env_non_empty_os("APPDATA") {
-        return PathBuf::from(appdata).join("com.dbx.app");
+        return PathBuf::from(appdata).join("com.dataz.app");
     }
     std::env::temp_dir()
 }
@@ -1311,7 +1311,7 @@ mod tests {
         let temp = r"C:\Users\alice\AppData\Local\Temp";
         assert_eq!(
             classify_path_with_roots(
-                r"C:\Users\alice\AppData\Local\DBX\EBWebView",
+                r"C:\Users\alice\AppData\Local\Dataz\EBWebView",
                 Some(local),
                 Some(roaming),
                 Some(temp)
@@ -1319,7 +1319,7 @@ mod tests {
             "local_appdata"
         );
         assert_eq!(
-            classify_path_with_roots(r"C:\Users\alice\AppData\Roaming\DBX", Some(local), Some(roaming), Some(temp)),
+            classify_path_with_roots(r"C:\Users\alice\AppData\Roaming\Dataz", Some(local), Some(roaming), Some(temp)),
             "appdata"
         );
         // Temp wins over local_appdata because %TEMP% lives below %LOCALAPPDATA%.
@@ -1327,7 +1327,7 @@ mod tests {
             classify_path_with_roots(r"C:\Users\alice\AppData\Local\Temp\dbx", Some(local), Some(roaming), Some(temp)),
             "temp"
         );
-        assert_eq!(classify_path_with_roots(r"D:\Diagnostics\DBX", Some(local), Some(roaming), Some(temp)), "custom");
+        assert_eq!(classify_path_with_roots(r"D:\Diagnostics\Dataz", Some(local), Some(roaming), Some(temp)), "custom");
         // Windows paths are case-insensitive.
         assert_eq!(
             classify_path_with_roots(
@@ -1446,9 +1446,9 @@ mod tests {
 
     #[test]
     fn scrubs_profile_roots_case_insensitively() {
-        let text = r"--user-data-dir=C:\Users\Alice\AppData\Local\DBX\EBWebView";
+        let text = r"--user-data-dir=C:\Users\Alice\AppData\Local\Dataz\EBWebView";
         let scrubbed = replace_ci(text, r"C:\USERS\Alice\AppData\Local", "local_appdata");
-        assert_eq!(scrubbed, r"--user-data-dir=local_appdata\DBX\EBWebView");
+        assert_eq!(scrubbed, r"--user-data-dir=local_appdata\Dataz\EBWebView");
         assert_eq!(replace_ci("abc", "", "x"), "abc");
         assert_eq!(replace_ci("abc ABC", "abc", "z"), "z z");
     }

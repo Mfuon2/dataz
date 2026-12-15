@@ -1,9 +1,10 @@
+use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 use std::time::{Duration, Instant};
 
-const HOMEBREW_FORMULA: &str = "t8y2/tap/dbx-mcp";
+const HOMEBREW_FORMULA: &str = "Mfuon2/tap/dataz-mcp";
 #[cfg(not(windows))]
 const INSTALLER_SCRIPT: &str = include_str!("../../../docs/public/install-mcp.sh");
 #[cfg(windows)]
@@ -38,7 +39,7 @@ pub(super) fn resolve() -> Option<NativeInstallation> {
     if let Some(path) = std::env::var_os("PATH") {
         directories.extend(std::env::split_paths(&path));
     }
-    directories.into_iter().find_map(|directory| discover_homebrew(&directory.join("dbx-mcp")))
+    directories.into_iter().find_map(|directory| discover_homebrew(&directory.join("dataz-mcp")))
 }
 
 fn home_directory() -> Option<PathBuf> {
@@ -46,7 +47,7 @@ fn home_directory() -> Option<PathBuf> {
 }
 
 fn standalone_bin_directory(home: &Path) -> PathBuf {
-    home.join(".dbx").join("bin")
+    home.join(".dataz").join("bin")
 }
 
 fn discover_standalone() -> Option<NativeInstallation> {
@@ -54,14 +55,14 @@ fn discover_standalone() -> Option<NativeInstallation> {
 }
 
 fn parse_version(value: &str) -> Option<String> {
-    let value = value.trim().strip_prefix("dbx-mcp ").unwrap_or(value.trim());
+    let value = value.trim().strip_prefix("dataz-mcp ").unwrap_or(value.trim());
     let parts: Vec<_> = value.split('.').collect();
     (parts.len() == 3 && parts.iter().all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())))
         .then(|| value.to_string())
 }
 
 fn binary_version(binary: &Path) -> Option<String> {
-    let mut child = dbx_core::process::new_std_command(binary)
+    let mut child = dataz_core::process::new_std_command(binary)
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -89,12 +90,12 @@ fn binary_version(binary: &Path) -> Option<String> {
 }
 
 fn discover(directory: &Path) -> Option<NativeInstallation> {
-    let binary = directory.join(if cfg!(windows) { "dbx-mcp.exe" } else { "dbx-mcp" });
+    let binary = directory.join(if cfg!(windows) { "dataz-mcp.exe" } else { "dataz-mcp" });
     let version = None;
     let mut installation = discover_binary(binary, version, NativeInstallationKind::Installer)?;
     if installation.version.is_none() {
         installation.version =
-            std::fs::read_to_string(directory.join(".dbx-mcp-version")).ok().and_then(|value| parse_version(&value));
+            std::fs::read_to_string(directory.join(".dataz-mcp-version")).ok().and_then(|value| parse_version(&value));
     }
     Some(installation)
 }
@@ -105,7 +106,7 @@ fn discover_homebrew(binary: &Path) -> Option<NativeInstallation> {
     let version_directory = bin_directory.parent()?;
     let formula_directory = version_directory.parent()?;
     if bin_directory.file_name()? != "bin"
-        || formula_directory.file_name()? != "dbx-mcp"
+        || formula_directory.file_name()? != "dataz-mcp"
         || formula_directory.parent()?.file_name()? != "Cellar"
     {
         return None;
@@ -133,18 +134,18 @@ fn discover_binary(
     Some(NativeInstallation { binary, version, kind })
 }
 
-/// Result of probing whether a background `dbx-mcp` launch can read the DBX
+/// Result of probing whether a background `dataz-mcp` launch can read the Dataz
 /// encryption key from the OS credential store without user interaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KeychainAccess {
     Authorized,
     NeedsAuthorization,
-    /// No DBX key exists yet; Desktop's data-security setup must run first.
+    /// No Dataz key exists yet; Desktop's data-security setup must run first.
     KeyMissing,
     /// The probe could not be interpreted, e.g. a binary predating the probe flag.
     Unknown,
-    /// Not macOS, or no native `dbx-mcp` is installed: nothing to authorize.
+    /// Not macOS, or no native `dataz-mcp` is installed: nothing to authorize.
     NotApplicable,
 }
 
@@ -167,7 +168,7 @@ fn classify_keychain_probe(success: bool, stderr: &str) -> KeychainAccess {
 }
 
 fn run_with_timeout(binary: &Path, argument: &str, timeout: Duration) -> Result<Output, String> {
-    let mut child = dbx_core::process::new_std_command(binary)
+    let mut child = dataz_core::process::new_std_command(binary)
         .arg(argument)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -193,11 +194,16 @@ fn run_with_timeout(binary: &Path, argument: &str, timeout: Duration) -> Result<
     }
 }
 
-pub(super) fn install_command() -> &'static str {
+pub(super) fn install_command() -> String {
+    let checksum = format!("{:x}", Sha256::digest(INSTALLER_SCRIPT.as_bytes()));
     if cfg!(windows) {
-        "powershell -NoProfile -Command \"irm https://dbxio.com/install-mcp.ps1 | iex\""
+        format!(
+            r#"$file = [IO.Path]::GetTempFileName(); try {{ Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.ps1 -OutFile $file; if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne '{checksum}') {{ throw 'Installer differs from this dataz release. Use the in-app installer.' }}; & ([scriptblock]::Create((Get-Content -Raw -LiteralPath $file))) }} finally {{ Remove-Item -LiteralPath $file }}"#
+        )
     } else {
-        "curl -fsSL https://dbxio.com/install-mcp | sh"
+        format!(
+            r#"sh -c 'file=$(mktemp) || exit 1; trap "rm -f -- \"$file\"" EXIT; curl -qfsSL --proto "=https" --proto-redir "=https" https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.sh -o "$file" || exit 1; hash=$(openssl dgst -sha256 -r "$file") || exit 1; if [ "${{hash%% *}}" != "{checksum}" ]; then echo "Installer differs from this dataz release. Use the in-app installer." >&2; exit 1; fi; sh "$file"'"#
+        )
     }
 }
 
@@ -230,29 +236,29 @@ impl NativeInstallation {
         }
         let output = run_with_timeout(&self.binary, AUTHORIZE_KEYCHAIN_ARGUMENT, AUTHORIZE_KEYCHAIN_TIMEOUT)?;
         let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        require_success(output, "dbx-mcp --authorize-keychain")?;
+        require_success(output, "dataz-mcp --authorize-keychain")?;
         Ok(stdout)
     }
 
-    pub fn install_command(&self) -> &'static str {
+    pub fn install_command(&self) -> String {
         match self.kind {
             NativeInstallationKind::Installer => install_command(),
-            NativeInstallationKind::Homebrew => "brew install t8y2/tap/dbx-mcp",
+            NativeInstallationKind::Homebrew => "brew install Mfuon2/tap/dataz-mcp".to_owned(),
         }
     }
 
-    pub fn update_command(&self) -> &'static str {
+    pub fn update_command(&self) -> String {
         match self.kind {
             NativeInstallationKind::Installer => install_command(),
-            NativeInstallationKind::Homebrew => "brew upgrade t8y2/tap/dbx-mcp",
+            NativeInstallationKind::Homebrew => "brew upgrade Mfuon2/tap/dataz-mcp".to_owned(),
         }
     }
 
     pub fn uninstall_command(&self) -> String {
         if self.kind == NativeInstallationKind::Homebrew {
-            return "brew uninstall t8y2/tap/dbx-mcp".to_string();
+            return "brew uninstall Mfuon2/tap/dataz-mcp".to_string();
         }
-        let marker = self.binary.with_file_name(".dbx-mcp-version");
+        let marker = self.binary.with_file_name(".dataz-mcp-version");
         #[cfg(windows)]
         {
             format!(
@@ -280,20 +286,20 @@ impl NativeInstallation {
 
     fn uninstall_standalone(&self) -> Result<String, String> {
         let expected = home_directory()
-            .map(|home| standalone_bin_directory(&home).join(if cfg!(windows) { "dbx-mcp.exe" } else { "dbx-mcp" }))
+            .map(|home| standalone_bin_directory(&home).join(if cfg!(windows) { "dataz-mcp.exe" } else { "dataz-mcp" }))
             .ok_or_else(|| "Unable to resolve the user home directory.".to_string())?;
         if self.binary != expected {
             return Err(format!("Refusing to remove unexpected native MCP path: {}", self.binary.display()));
         }
         std::fs::remove_file(&self.binary)
             .map_err(|error| format!("Failed to remove {}: {error}", self.binary.display()))?;
-        let marker = self.binary.with_file_name(".dbx-mcp-version");
+        let marker = self.binary.with_file_name(".dataz-mcp-version");
         if marker.exists() {
             std::fs::remove_file(&marker).map_err(|error| {
                 format!("Removed the MCP binary, but failed to remove {}: {error}", marker.display())
             })?;
         }
-        Ok(format!("Uninstalled native DBX MCP from {}", self.binary.display()))
+        Ok(format!("Uninstalled native dataz MCP from {}", self.binary.display()))
     }
 
     fn run_homebrew(&self, action: &str) -> Result<String, String> {
@@ -308,7 +314,7 @@ impl NativeInstallation {
                     "Homebrew manages this installation, but brew was not found. Run: brew {action} {HOMEBREW_FORMULA}"
                 )
             })?;
-        let output = dbx_core::process::new_std_command(&brew)
+        let output = dataz_core::process::new_std_command(&brew)
             .args([action, HOMEBREW_FORMULA])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -318,14 +324,14 @@ impl NativeInstallation {
         require_success(output, &format!("brew {action}"))?;
         if action == "uninstall" {
             if discover_homebrew(&self.binary).is_some() {
-                return Err("Homebrew completed, but dbx-mcp is still installed.".to_string());
+                return Err("Homebrew completed, but dataz-mcp is still installed.".to_string());
             }
-            return Ok("Uninstalled Homebrew DBX MCP".to_string());
+            return Ok("Uninstalled Homebrew dataz MCP".to_string());
         }
         let installation = discover_homebrew(&self.binary)
-            .ok_or_else(|| "Homebrew completed, but the DBX MCP installation could not be validated.".to_string())?;
+            .ok_or_else(|| "Homebrew completed, but the Dataz MCP installation could not be validated.".to_string())?;
         Ok(format!(
-            "Updated Homebrew DBX MCP{}",
+            "Updated Homebrew dataz MCP{}",
             installation.version.as_deref().map(|version| format!(" to {version}")).unwrap_or_default()
         ))
     }
@@ -337,11 +343,12 @@ pub(super) fn install_or_update(existing: Option<&NativeInstallation>, npm_insta
     }
 
     run_embedded_installer()?;
-    let installation = discover_standalone()
-        .ok_or_else(|| "The native installer completed, but ~/.dbx/bin/dbx-mcp could not be validated.".to_string())?;
+    let installation = discover_standalone().ok_or_else(|| {
+        "The native installer completed, but ~/.dataz/bin/dataz-mcp could not be validated.".to_string()
+    })?;
     let action = if existing.is_some() { "Updated" } else { "Installed" };
     let mut message = format!(
-        "{action} native DBX MCP{} at {}",
+        "{action} native dataz MCP{} at {}",
         installation.version.as_deref().map(|version| format!(" {version}")).unwrap_or_default(),
         installation.binary.display()
     );
@@ -358,13 +365,13 @@ fn run_embedded_installer() -> Result<(), String> {
     #[cfg(not(windows))]
     let (program, arguments): (&str, &[&str]) = ("sh", &["-s"]);
 
-    let mut command = dbx_core::process::new_std_command(program);
+    let mut command = dataz_core::process::new_std_command(program);
     command.args(arguments).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     if ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]
         .into_iter()
         .all(|name| std::env::var_os(name).is_none())
     {
-        if let Some(proxy) = dbx_core::update::system_proxy_url() {
+        if let Some(proxy) = dataz_core::update::system_proxy_url() {
             command.env("HTTPS_PROXY", &proxy).env("HTTP_PROXY", &proxy).env("ALL_PROXY", proxy);
         }
     }
@@ -402,7 +409,7 @@ mod tests {
     #[test]
     fn standalone_bin_directory_uses_separate_path_components() {
         let home = Path::new("/home/example");
-        assert_eq!(standalone_bin_directory(home), home.join(".dbx").join("bin"));
+        assert_eq!(standalone_bin_directory(home), home.join(".dataz").join("bin"));
     }
 
     #[cfg(windows)]
@@ -410,7 +417,7 @@ mod tests {
     fn standalone_bin_directory_uses_windows_separators() {
         assert_eq!(
             standalone_bin_directory(Path::new(r"C:\Users\86139")).to_string_lossy(),
-            r"C:\Users\86139\.dbx\bin"
+            r"C:\Users\86139\.dataz\bin"
         );
     }
 
@@ -420,17 +427,17 @@ mod tests {
         assert_eq!(
             classify_keychain_probe(
                 false,
-                "Error: \"KEYRING_ACCESS_FAILED: existing DBX Keychain key cannot be authorized\""
+                "Error: \"KEYRING_ACCESS_FAILED: existing Dataz Keychain key cannot be authorized\""
             ),
             KeychainAccess::NeedsAuthorization
         );
         assert_eq!(
-            classify_keychain_probe(false, "Error: \"SECRET_KEY_UNAVAILABLE: no existing DBX Keychain key\""),
+            classify_keychain_probe(false, "Error: \"SECRET_KEY_UNAVAILABLE: no existing Dataz Keychain key\""),
             KeychainAccess::KeyMissing
         );
         // A binary that predates the probe flag rejects it as an unknown argument.
         assert_eq!(
-            classify_keychain_probe(false, "Error: \"unknown DBX MCP argument: --verify-keychain-access\""),
+            classify_keychain_probe(false, "Error: \"unknown Dataz MCP argument: --verify-keychain-access\""),
             KeychainAccess::Unknown
         );
     }
@@ -460,9 +467,9 @@ mod tests {
 
     #[test]
     fn parses_version_output_and_rejects_marker_commands() {
-        assert_eq!(parse_version("dbx-mcp 0.4.96\n").as_deref(), Some("0.4.96"));
+        assert_eq!(parse_version("dataz-mcp 0.4.96\n").as_deref(), Some("0.4.96"));
         assert_eq!(parse_version("0.4.95\n").as_deref(), Some("0.4.95"));
-        for invalid in ["", "0.4", "0.4.1; rm", "0.4.1\n0.4.2", "dbx-mcp unknown"] {
+        for invalid in ["", "0.4", "0.4.1; rm", "0.4.1\n0.4.2", "dataz-mcp unknown"] {
             assert!(parse_version(invalid).is_none());
         }
     }
@@ -470,7 +477,7 @@ mod tests {
     #[test]
     fn marker_alone_is_not_an_installation() {
         let directory = tempfile::tempdir().unwrap();
-        std::fs::write(directory.path().join(".dbx-mcp-version"), "0.4.96\n").unwrap();
+        std::fs::write(directory.path().join(".dataz-mcp-version"), "0.4.96\n").unwrap();
         assert!(discover(directory.path()).is_none());
     }
 
@@ -479,17 +486,17 @@ mod tests {
     fn native_version_precedes_marker_and_legacy_binary_uses_marker() {
         use std::os::unix::fs::PermissionsExt;
         let directory = tempfile::tempdir().unwrap();
-        let binary = directory.path().join("dbx-mcp");
-        std::fs::write(&binary, "#!/bin/sh\nprintf 'dbx-mcp 0.4.96\\n'\n").unwrap();
+        let binary = directory.path().join("dataz-mcp");
+        std::fs::write(&binary, "#!/bin/sh\nprintf 'dataz-mcp 0.4.96\\n'\n").unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-        std::fs::write(directory.path().join(".dbx-mcp-version"), "0.4.95\n").unwrap();
+        std::fs::write(directory.path().join(".dataz-mcp-version"), "0.4.95\n").unwrap();
         let installation = discover(directory.path()).unwrap();
         assert_eq!(installation.binary, binary);
         assert_eq!(installation.version.as_deref(), Some("0.4.96"));
         assert_eq!(installation.source(), "native");
         std::fs::write(&binary, "#!/bin/sh\nexit 1\n").unwrap();
         assert_eq!(discover(directory.path()).unwrap().version.as_deref(), Some("0.4.95"));
-        std::fs::remove_file(directory.path().join(".dbx-mcp-version")).unwrap();
+        std::fs::remove_file(directory.path().join(".dataz-mcp-version")).unwrap();
         assert!(discover(directory.path()).unwrap().version.is_none());
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o644)).unwrap();
         assert!(discover(directory.path()).is_none());
@@ -500,10 +507,10 @@ mod tests {
     fn stalled_version_probe_times_out_and_uses_marker() {
         use std::os::unix::fs::PermissionsExt;
         let directory = tempfile::tempdir().unwrap();
-        let binary = directory.path().join("dbx-mcp");
+        let binary = directory.path().join("dataz-mcp");
         std::fs::write(&binary, "#!/bin/sh\nexec sleep 30\n").unwrap();
         std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-        std::fs::write(directory.path().join(".dbx-mcp-version"), "0.4.95\n").unwrap();
+        std::fs::write(directory.path().join(".dataz-mcp-version"), "0.4.95\n").unwrap();
         let started = Instant::now();
         assert_eq!(discover(directory.path()).unwrap().version.as_deref(), Some("0.4.95"));
         assert!(started.elapsed() < Duration::from_secs(5));
@@ -514,19 +521,19 @@ mod tests {
     fn homebrew_keeps_a_stable_path_and_its_own_management_commands() {
         use std::os::unix::fs::{symlink, PermissionsExt};
         let directory = tempfile::tempdir().unwrap();
-        let cellar_binary = directory.path().join("Cellar/dbx-mcp/0.4.96/bin/dbx-mcp");
+        let cellar_binary = directory.path().join("Cellar/dataz-mcp/0.4.96/bin/dataz-mcp");
         std::fs::create_dir_all(cellar_binary.parent().unwrap()).unwrap();
         std::fs::write(&cellar_binary, "#!/bin/sh\nexit 1\n").unwrap();
         std::fs::set_permissions(&cellar_binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let link = directory.path().join("dbx-mcp");
+        let link = directory.path().join("dataz-mcp");
         symlink(&cellar_binary, &link).unwrap();
         let installation = discover_homebrew(&link).unwrap();
         assert_eq!(installation.binary, link);
         assert_eq!(installation.version.as_deref(), Some("0.4.96"));
         assert_eq!(installation.source(), "homebrew");
-        assert_eq!(installation.install_command(), "brew install t8y2/tap/dbx-mcp");
-        assert_eq!(installation.update_command(), "brew upgrade t8y2/tap/dbx-mcp");
-        assert_eq!(installation.uninstall_command(), "brew uninstall t8y2/tap/dbx-mcp");
+        assert_eq!(installation.install_command(), "brew install Mfuon2/tap/dataz-mcp");
+        assert_eq!(installation.update_command(), "brew upgrade Mfuon2/tap/dataz-mcp");
+        assert_eq!(installation.uninstall_command(), "brew uninstall Mfuon2/tap/dataz-mcp");
         assert!(discover_homebrew(Path::new("/bin/sh")).is_none());
     }
 }

@@ -243,7 +243,7 @@ function utcDate(isoTimestamp) {
 }
 
 function parseArgs(argv) {
-  const args = { repo: process.env.GITHUB_REPOSITORY || "t8y2/dbx", ai: false };
+  const args = { repo: process.env.GITHUB_REPOSITORY || "Mfuon2/dataz", ai: false };
   for (let index = 0; index < argv.length; index += 1) {
     const name = argv[index];
     if (name === "--tag") args.tag = argv[++index];

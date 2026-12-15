@@ -543,7 +543,7 @@ watch(
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
 }
 
 .dialog-header h3 {
@@ -583,7 +583,7 @@ watch(
 .data-table th,
 .data-table td {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: var(--hairline, 1px) solid var(--color-border);
   text-align: left;
 }
 
@@ -613,7 +613,7 @@ watch(
 .config-key,
 .config-value {
   padding: 7px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   font-size: 13px;
 }
@@ -640,7 +640,7 @@ watch(
 .form-group input {
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--color-border);
+  border: var(--hairline, 1px) solid var(--color-border);
   border-radius: var(--dbx-radius-fixed-4);
   box-sizing: border-box;
   background: var(--color-background);
@@ -680,7 +680,7 @@ watch(
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px;
-  border-top: 1px solid var(--color-border);
+  border-top: var(--hairline, 1px) solid var(--color-border);
 }
 
 button:disabled,

@@ -84,7 +84,7 @@ export interface SqlFormatterCustomParameter {
   regex: string;
 }
 
-// DBX substitutes `${name}`/`#{name}` placeholders client-side (see sqlVariableSyntax.ts),
+// Dataz substitutes `${name}`/`#{name}` placeholders client-side (see sqlVariableSyntax.ts),
 // but no sql-formatter dialect tokenizes them, so raw SQL containing them would fail to
 // format with a parse error. Always registering them as custom params keeps formatting working.
 const DBX_CUSTOM_PARAM_TYPES: SqlFormatterCustomParameter[] = [{ regex: String.raw`\$\{[^}]+\}` }, { regex: String.raw`#\{[^}]+\}` }];
@@ -157,7 +157,7 @@ export const DEFAULT_SQL_FORMATTER_SETTINGS: SqlFormatterSettings = {
 // A new key is not done when it is added here: an older settings export
 // legitimately lacks it, so it must also be registered in
 // `SQL_FORMATTER_KEYS_ADDED_AFTER_TRANSFER_FORMAT`
-// (lib/settings/settingsTransfer.ts) or every pre-existing `dbx-settings-*.json`
+// (lib/settings/settingsTransfer.ts) or every pre-existing `dataz-settings-*.json`
 // stops importing wholesale, and given a row in the `expectedControls` list of
 // lib/settings/__tests__/settingsSearch.spec.ts so its search entry stays pinned.
 const SQL_FORMATTER_OPTION_KEYS = new Set<keyof SqlFormatterOptionSettings>([
@@ -403,7 +403,7 @@ export function sqlFormatterOptions(settings: unknown) {
     functionCase: normalized.functionCase,
     identifierCase: normalized.identifierCase,
     // sql-formatter itself only supports standard/tabularLeft/tabularRight.
-    // The custom "tabularRightFirstKeyword" mode is formatted by DBX's
+    // The custom "tabularRightFirstKeyword" mode is formatted by Dataz's
     // first-keyword tabular formatter (falling back to tabularRight if needed).
     indentStyle: normalized.indentStyle === "tabularRightFirstKeyword" ? "tabularRight" : normalized.indentStyle,
     useTabs: normalized.useTabs,

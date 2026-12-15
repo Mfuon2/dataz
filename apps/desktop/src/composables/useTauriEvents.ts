@@ -55,7 +55,7 @@ export function useTauriEvents(deps: {
               }
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] mcp-open-table error:", e);
+              console.error("[Dataz] mcp-open-table error:", e);
             }
           }),
         );
@@ -75,7 +75,7 @@ export function useTauriEvents(deps: {
               // the OS focus interrupted whatever the user was doing.
               await queryStore.openPluginConnection(connection_id);
             } catch (e) {
-              console.error("[DBX] mcp-open-connection-workbench error:", e);
+              console.error("[Dataz] mcp-open-connection-workbench error:", e);
             }
           }),
         );
@@ -94,7 +94,7 @@ export function useTauriEvents(deps: {
               if (!connectionStore.getConfig(connectionId)) return;
               connectionStore.markConnectionOffline(connectionId);
             } catch (e) {
-              console.error("[DBX] dbx-plugin-event (ssh/session/state) error:", e);
+              console.error("[Dataz] dbx-plugin-event (ssh/session/state) error:", e);
             }
           }),
         );
@@ -104,7 +104,7 @@ export function useTauriEvents(deps: {
             try {
               await connectionStore.reloadFromDisk();
             } catch (e) {
-              console.error("[DBX] mcp-reload-connections error:", e);
+              console.error("[Dataz] mcp-reload-connections error:", e);
             }
           }),
         );
@@ -125,7 +125,7 @@ export function useTauriEvents(deps: {
               queryStore.showExecutedQueryResults(connection_id, database, sql, results);
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] mcp-execute-query error:", e);
+              console.error("[Dataz] mcp-execute-query error:", e);
             }
           }),
         );
@@ -138,7 +138,7 @@ export function useTauriEvents(deps: {
               }
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] dbx-open-sql-files error:", e);
+              console.error("[Dataz] dbx-open-sql-files error:", e);
             }
           }),
         );
@@ -151,7 +151,7 @@ export function useTauriEvents(deps: {
               }
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] dbx-open-db-files error:", e);
+              console.error("[Dataz] dbx-open-db-files error:", e);
             }
           }),
         );
@@ -164,7 +164,7 @@ export function useTauriEvents(deps: {
               }
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] dbx-open-connection-links error:", e);
+              console.error("[Dataz] dbx-open-connection-links error:", e);
             }
           }),
         );
@@ -177,7 +177,7 @@ export function useTauriEvents(deps: {
               }
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] dbx-open-ai-config-links error:", e);
+              console.error("[Dataz] dbx-open-ai-config-links error:", e);
             }
           }),
         );
@@ -190,7 +190,7 @@ export function useTauriEvents(deps: {
               }
               focusCurrentWindow();
             } catch (e) {
-              console.error("[DBX] dbx-open-plugin-install-links error:", e);
+              console.error("[Dataz] dbx-open-plugin-install-links error:", e);
             }
           }),
         );

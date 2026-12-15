@@ -22,9 +22,9 @@ permissions:
   contents: write
 
 env:
-  APP_NAME: dbx
-  PRODUCT_NAME: DBX
-  REPO_OWNER: t8y2
+  APP_NAME: dataz
+  PRODUCT_NAME: dataz
+  REPO_OWNER: ${{ github.repository_owner }}
 
 jobs:
   validate-candidate:
@@ -47,7 +47,7 @@ jobs:
       source_sha: ${{ steps.release.outputs.source_sha }}
       is_beta: ${{ steps.version.outputs.is_beta }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Extract and validate beta tag
         id: version
@@ -163,9 +163,12 @@ jobs:
     needs: [publish-stable-alias, validate-candidate]
     if: ${{ !cancelled() && needs.publish-stable-alias.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      attestations: read
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Extract version from tag
         id: version
@@ -233,6 +236,7 @@ jobs:
 
       - name: Publish Homebrew Cask
         env:
+          MCP_RELEASE_BRANCH: ${{ github.event.repository.default_branch }}
           TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -241,10 +245,12 @@ jobs:
           SHA_ARM64="${{ steps.hashes.outputs.sha_dmg_arm64 }}"
           SHA_X64="${{ steps.hashes.outputs.sha_dmg_x64 }}"
 
-          MCP_VERSION="$(curl -fsSL https://registry.npmjs.org/@dbx-app/mcp-server/latest | jq -er '.version')"
+          MCP_VERSION="$(curl -fsSL https://registry.npmjs.org/@dataz-app/mcp-server/latest | jq -er '.version')"
           [[ "$MCP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           gh release download "packages-v${MCP_VERSION}" --repo "${GITHUB_REPOSITORY}" \
             --pattern SHA256SUMS --dir artifacts --clobber
+          gh attestation verify artifacts/SHA256SUMS --repo "$GITHUB_REPOSITORY" --deny-self-hosted-runners \
+            --cert-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/mcp-release.yml@refs/heads/$MCP_RELEASE_BRANCH"
 
           git clone --depth 1 \
             "https://x-access-token:${TAP_GITHUB_TOKEN}@github.com/${REPO_OWNER}/homebrew-tap.git" \
@@ -252,8 +258,8 @@ jobs:
           cd homebrew-tap
           mkdir -p Casks
 
-          cat > Casks/dbx.rb <<'RUBY_EOF'
-          cask "dbx" do
+          cat > Casks/dataz.rb <<'RUBY_EOF'
+          cask "dataz" do
             arch arm: "arm64", intel: "x64"
 
             version "__VERSION__"
@@ -261,45 +267,45 @@ jobs:
                    intel: "__SHA_X64__"
 
             url "https://github.com/__OWNER__/__APP__/releases/download/__TAG__/__PRODUCT___#{version}_#{arch}.dmg"
-            name "DBX"
+            name "dataz"
             desc "Database management tool"
-            homepage "https://dbxio.com/"
+            homepage "https://github.com/Mfuon2/dataz"
 
             depends_on macos: :big_sur
 
-            app "DBX.app"
+            app "dataz.app"
 
             zap trash: [
-              "~/Library/Application Support/com.dbx.app",
-              "~/Library/Caches/com.dbx.app",
-              "~/Library/Logs/com.dbx.app",
-              "~/Library/Preferences/com.dbx.app.plist",
+              "~/Library/Application Support/com.dataz.app",
+              "~/Library/Caches/com.dataz.app",
+              "~/Library/Logs/com.dataz.app",
+              "~/Library/Preferences/com.dataz.app.plist",
             ]
           end
           RUBY_EOF
 
-          sed -i 's/^          //' Casks/dbx.rb
+          sed -i 's/^          //' Casks/dataz.rb
 
-          sed -i "s/__VERSION__/${VERSION}/g" Casks/dbx.rb
-          sed -i "s/__TAG__/${TAG}/g" Casks/dbx.rb
-          sed -i "s/__OWNER__/${REPO_OWNER}/g" Casks/dbx.rb
-          sed -i "s/__APP__/${APP_NAME}/g" Casks/dbx.rb
-          sed -i "s/__PRODUCT__/${PRODUCT_NAME}/g" Casks/dbx.rb
-          sed -i "s/__SHA_ARM64__/${SHA_ARM64}/g" Casks/dbx.rb
-          sed -i "s/__SHA_X64__/${SHA_X64}/g" Casks/dbx.rb
+          sed -i "s/__VERSION__/${VERSION}/g" Casks/dataz.rb
+          sed -i "s/__TAG__/${TAG}/g" Casks/dataz.rb
+          sed -i "s/__OWNER__/${REPO_OWNER}/g" Casks/dataz.rb
+          sed -i "s/__APP__/${APP_NAME}/g" Casks/dataz.rb
+          sed -i "s/__PRODUCT__/${PRODUCT_NAME}/g" Casks/dataz.rb
+          sed -i "s/__SHA_ARM64__/${SHA_ARM64}/g" Casks/dataz.rb
+          sed -i "s/__SHA_X64__/${SHA_X64}/g" Casks/dataz.rb
 
           mkdir -p Formula
           node "$GITHUB_WORKSPACE/.github/scripts/render-mcp-formula.mjs" \
-            "${MCP_VERSION}" "$GITHUB_WORKSPACE/artifacts/SHA256SUMS" Formula/dbx-mcp.rb
+            "${MCP_VERSION}" "$GITHUB_WORKSPACE/artifacts/SHA256SUMS" Formula/dataz-mcp.rb
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Casks/dbx.rb Formula/dbx-mcp.rb
+          git add Casks/dataz.rb Formula/dataz-mcp.rb
 
           if git diff --cached --quiet; then
             echo "Homebrew Cask is already up to date."
           else
-            git commit -m "dbx ${VERSION}"
+            git commit -m "dataz ${VERSION}"
             git push
             echo "::notice::Homebrew Cask updated to ${VERSION}"
           fi
@@ -367,7 +373,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Scoop manifest is already up to date."
           else
-            git commit -m "dbx ${VERSION}"
+            git commit -m "dataz ${VERSION}"
             git push
             echo "::notice::Scoop manifest updated to ${VERSION}"
           fi
@@ -385,7 +391,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Resolve release tags
         id: version
@@ -446,8 +452,8 @@ jobs:
           jq --arg tag "$TAG" --arg source "$SOURCE_TAG" '
             (.platforms[]?.url?) |= (
               sub("\\?.*$"; "")
-              | if startswith("https://github.com/t8y2/dbx/releases/download/" + $source + "/")
-                then sub("https://github\\.com/t8y2/dbx/releases/download/" + $source + "/"; "https://dl.dbxio.com/releases/stable/" + $tag + "/")
+              | if startswith("https://github.com/Mfuon2/dataz/releases/download/" + $source + "/")
+                then sub("https://github\\.com/Mfuon2/dataz/releases/download/" + $source + "/"; "https://dl.dbxio.com/releases/stable/" + $tag + "/")
                 else .
                 end
               + "?v=" + $tag
@@ -501,7 +507,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Promote prerelease to release
         env:
@@ -521,7 +527,7 @@ jobs:
             edit_args+=(--notes-file "$notes_file")
           fi
           if [[ "${{ needs.validate-candidate.outputs.is_beta }}" == "true" ]]; then
-            edit_args+=(--title "DBX v${{ needs.validate-candidate.outputs.version }}")
+            edit_args+=(--title "dataz v${{ needs.validate-candidate.outputs.version }}")
           fi
           if [[ "$SOURCE_TAG" != "$STABLE_TAG" ]]; then
             # Move the promoted beta Release (and every asset on it) to the plain
@@ -561,7 +567,7 @@ jobs:
             stable "$TAG" true "$PUBLISHED_AT"
           # The package URLs still name the beta tag the Release was built under.
           jq --arg tag "$TAG" '
-            (.platforms[]?.url?) |= sub("^https://github\\.com/t8y2/dbx/releases/download/[^/]+/"; "https://github.com/t8y2/dbx/releases/download/" + $tag + "/")
+            (.platforms[]?.url?) |= sub("^https://github\\.com/Mfuon2/dataz/releases/download/[^/]+/"; "https://github.com/Mfuon2/dataz/releases/download/" + $tag + "/")
           ' "$manifest_dir/latest.json" > "$manifest_dir/latest.json.tmp"
           mv "$manifest_dir/latest.json.tmp" "$manifest_dir/latest.json"
           jq -e --arg tag "$TAG" '
@@ -607,7 +613,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Sync promoted release to CNB
         env:
@@ -639,20 +645,20 @@ jobs:
     needs: [validate-candidate, promote-release]
     runs-on: ubuntu-latest
     env:
-      CNB_REPOSITORY: "dbxio.com/dbx"
+      CNB_REPOSITORY: ${{ vars.DATAZ_CNB_REPOSITORY }}
       CNB_REGISTRY: "docker.cnb.cool"
     steps:
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Login to CNB Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.CNB_REGISTRY }}
           username: cnb
@@ -662,7 +668,7 @@ jobs:
         env:
           TAG: ${{ needs.validate-candidate.outputs.tag }}
           STABLE_VERSION: ${{ needs.validate-candidate.outputs.version }}
-          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/dbx
+          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/dataz
           CNB_IMAGE: ${{ env.CNB_REGISTRY }}/${{ env.CNB_REPOSITORY }}
         run: |
           set -euo pipefail
@@ -682,7 +688,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           # A push to main needs the release token that can bypass the branch ruleset.
@@ -703,7 +709,7 @@ jobs:
           node .github/scripts/set-release-version.mjs "v${VERSION}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml crates/dbx-web/Cargo.toml Cargo.lock
+          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml crates/dataz-web/Cargo.toml Cargo.lock
           git commit -m "chore(release): sync source version to ${VERSION} [skip ci]"
           for attempt in 1 2 3; do
             if git push origin HEAD:main; then
@@ -891,7 +897,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Send release card to Feishu
         continue-on-error: true

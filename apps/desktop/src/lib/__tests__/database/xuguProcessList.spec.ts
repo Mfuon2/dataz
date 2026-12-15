@@ -70,7 +70,7 @@ describe("Xugu active transaction management", () => {
     for (const username of ["SYSDBA", " sysdba "]) {
       expect(connectionSupportsProcessList({ id: "x", db_type: "xugu", username, database: "SHOP_DEMO" } as any)).toBe(true);
     }
-    for (const username of ["APP_TEST", "DBX_7102_DBA", "", undefined]) {
+    for (const username of ["APP_TEST", "dataz_7102_DBA", "", undefined]) {
       const connection = { id: "x", db_type: "xugu", username, database: "SYSTEM" } as any;
       expect(resolveProcessListDriverForConnection(connection)).toBeNull();
       expect(connectionSupportsProcessList(connection)).toBe(false);

@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="manifest" href="%BASE_URL%dbx.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%branding/icon-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="%BASE_URL%dataz.webmanifest" />
     <link rel="stylesheet" href="/connection-dialog-legacy.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DBX</title>
+    <title>dataz</title>
     <style>
       html,
       body,
@@ -113,13 +114,13 @@
         let mode = null;
         let cornerStyle = null;
 
-        // localStorage can throw when WebView storage is unavailable; keep the existing light fallback.
+        // localStorage can throw when WebView storage is unavailable; use the same initial preferences as appTheme.ts.
         try {
           mode = localStorage.getItem("dbx-theme");
           cornerStyle = localStorage.getItem("dbx-corner-style");
         } catch {}
 
-        const followsSystem = mode === "system" || mode === "soft-system";
+        const followsSystem = mode === null || mode === "system" || mode === "soft-system";
         let dark = mode === "dark" || mode === "soft-dark";
 
         if (followsSystem) {
@@ -131,7 +132,7 @@
         }
 
         root.classList.toggle("dark", dark);
-        root.dataset.cornerStyle = cornerStyle === "none" || cornerStyle === "small" ? cornerStyle : "large";
+        root.dataset.cornerStyle = cornerStyle === null ? "small" : cornerStyle === "none" || cornerStyle === "small" ? cornerStyle : "large";
         root.style.colorScheme = dark ? "dark" : "light";
       })();
     </script>
@@ -158,7 +159,7 @@
   <body>
     <div id="root">
       <div id="startup-loading" role="status" aria-live="polite" aria-busy="true">
-        <span class="startup-brand" aria-hidden="true">DBX</span>
+        <span class="startup-brand" aria-hidden="true">dataz</span>
         <span class="startup-spinner" aria-hidden="true"></span>
         <span>Loading…</span>
       </div>
@@ -201,85 +202,29 @@
         };
 
         const TEXT = {
-          "zh-CN": {
-            listSeparator: "、",
-            macTitle: "当前系统的 WebKit 版本过旧，DBX 界面无法正常显示",
-            macBody: "DBX 的界面由 macOS 内置的 WebKit 渲染，而这台 Mac 上的 WebKit 版本过旧，缺少 DBX 需要的 CSS 特性，界面会显示异常。",
-            macSteps: [
-              "打开「系统设置 → 通用 → 软件更新」，把 macOS 升级到 Monterey 的最新版本（12.7.6）。",
-              "在同一页面把 Safari 升级到最新版（Monterey 最高支持 Safari 17.6）。",
-              "完全退出 DBX，然后重新打开。",
-            ],
-            macNote: "升级 Safari 会同时更新系统 WebKit，DBX 不需要重新安装。",
-            webTitle: "当前浏览器版本过旧，DBX 界面无法正常显示",
-            webBody: "检测到 {engine}，该版本过旧，缺少 DBX 需要的 CSS 特性，界面会显示异常。",
-            webSteps: [
-              "请把浏览器升级到最新版本（Chrome、Edge、Firefox、Safari 均可）。",
-              "升级完成后重新打开 DBX。",
-            ],
-            desktopSteps: [
-              "请把操作系统升级到最新版本，以便同步更新系统内置的 WebView。",
-              "完全退出 DBX，然后重新打开。",
-            ],
-            webNote: "如果浏览器由公司统一分发、无法自行升级，请联系 IT 部门。",
-            macBanner: "检测到 {engine}，部分样式可能显示异常。请在「系统设置 → 通用 → 软件更新」把 Safari 升级到最新版，再重新打开 DBX。",
-            desktopBanner: "检测到 {engine}，部分样式可能显示异常。建议升级操作系统以更新系统内置的 WebView，再重新打开 DBX。",
-            webBanner: "检测到 {engine}，部分样式可能显示异常。建议把浏览器升级到最新版本，再重新打开。",
-            continue: "仍然继续（界面会显示异常）",
-            dismiss: "知道了",
-            detected: "检测结果",
-          },
-          "zh-TW": {
-            listSeparator: "、",
-            macTitle: "目前系統的 WebKit 版本過舊，DBX 介面無法正常顯示",
-            macBody: "DBX 的介面由 macOS 內建的 WebKit 算繪，而這台 Mac 上的 WebKit 版本過舊，缺少 DBX 需要的 CSS 特性，介面會顯示異常。",
-            macSteps: [
-              "打開「系統設定 → 一般 → 軟體更新」，把 macOS 更新到 Monterey 的最新版本（12.7.6）。",
-              "在同一頁面把 Safari 更新到最新版（Monterey 最高支援 Safari 17.6）。",
-              "完整結束 DBX，然後重新打開。",
-            ],
-            macNote: "更新 Safari 會同時更新系統 WebKit，DBX 不需要重新安裝。",
-            webTitle: "目前瀏覽器版本過舊，DBX 介面無法正常顯示",
-            webBody: "偵測到 {engine}，該版本過舊，缺少 DBX 需要的 CSS 特性，介面會顯示異常。",
-            webSteps: [
-              "請把瀏覽器更新到最新版本（Chrome、Edge、Firefox、Safari 皆可）。",
-              "更新完成後重新打開 DBX。",
-            ],
-            desktopSteps: [
-              "請把作業系統更新到最新版本，以便同步更新系統內建的 WebView。",
-              "完整結束 DBX，然後重新打開。",
-            ],
-            webNote: "如果瀏覽器由公司統一派送、無法自行更新，請聯絡 IT 部門。",
-            macBanner: "偵測到 {engine}，部分樣式可能顯示異常。請在「系統設定 → 一般 → 軟體更新」把 Safari 更新到最新版，再重新打開 DBX。",
-            desktopBanner: "偵測到 {engine}，部分樣式可能顯示異常。建議更新作業系統以更新系統內建的 WebView，再重新打開 DBX。",
-            webBanner: "偵測到 {engine}，部分樣式可能顯示異常。建議把瀏覽器更新到最新版本，再重新打開。",
-            continue: "仍然繼續（介面會顯示異常）",
-            dismiss: "知道了",
-            detected: "偵測結果",
-          },
           en: {
             listSeparator: ", ",
-            macTitle: "This Mac's WebKit is too old for DBX to render correctly",
-            macBody: "DBX renders its UI with the WebKit built into macOS, and the WebKit on this Mac is too old: it is missing CSS features DBX relies on, so the UI renders incorrectly.",
+            macTitle: "This Mac's WebKit is too old for dataz to render correctly",
+            macBody: "dataz renders its UI with the WebKit built into macOS, and the WebKit on this Mac is too old: it is missing CSS features dataz relies on, so the UI renders incorrectly.",
             macSteps: [
               "Open System Settings → General → Software Update and update macOS to the latest Monterey release (12.7.6).",
               "Update Safari to the latest version from the same panel (Monterey supports up to Safari 17.6).",
-              "Quit DBX completely, then open it again.",
+              "Quit dataz completely, then open it again.",
             ],
-            macNote: "Updating Safari also updates the system WebKit, so DBX does not need to be reinstalled.",
-            webTitle: "This browser is too old for DBX to render correctly",
-            webBody: "Detected {engine}, which is too old: it is missing CSS features DBX relies on, so the UI renders incorrectly.",
+            macNote: "Updating Safari also updates the system WebKit, so dataz does not need to be reinstalled.",
+            webTitle: "This browser is too old for dataz to render correctly",
+            webBody: "Detected {engine}, which is too old: it is missing CSS features dataz relies on, so the UI renders incorrectly.",
             webSteps: [
               "Update your browser to the latest version (any modern Chrome, Edge, Firefox or Safari works).",
-              "Reopen DBX once the update is done.",
+              "Reopen dataz once the update is done.",
             ],
             desktopSteps: [
               "Update your operating system to the latest version so the built-in WebView is updated too.",
-              "Quit DBX completely, then open it again.",
+              "Quit dataz completely, then open it again.",
             ],
             webNote: "If your browser is managed by your company and cannot be updated, please contact IT.",
-            macBanner: "Detected {engine}. Some styles may render incorrectly - update Safari from System Settings > General > Software Update, then reopen DBX.",
-            desktopBanner: "Detected {engine}. Some styles may render incorrectly - update your operating system so its built-in WebView is updated, then reopen DBX.",
+            macBanner: "Detected {engine}. Some styles may render incorrectly - update Safari from System Settings > General > Software Update, then reopen dataz.",
+            desktopBanner: "Detected {engine}. Some styles may render incorrectly - update your operating system so its built-in WebView is updated, then reopen dataz.",
             webBanner: "Detected {engine}. Some styles may render incorrectly - update your browser to the latest version, then reopen.",
             continue: "Continue anyway (the UI will look wrong)",
             dismiss: "Got it",
@@ -287,27 +232,27 @@
           },
           fr: {
             listSeparator: ", ",
-            macTitle: "La version de WebKit de ce Mac est trop ancienne pour que DBX s'affiche correctement",
-            macBody: "DBX affiche son interface avec le WebKit intégré à macOS, et le WebKit de ce Mac est trop ancien : il lui manque des fonctionnalités CSS utilisées par DBX, l'interface s'affiche donc incorrectement.",
+            macTitle: "La version de WebKit de ce Mac est trop ancienne pour que dataz s'affiche correctement",
+            macBody: "dataz affiche son interface avec le WebKit intégré à macOS, et le WebKit de ce Mac est trop ancien : il lui manque des fonctionnalités CSS utilisées par dataz, l'interface s'affiche donc incorrectement.",
             macSteps: [
               "Ouvrez Réglages Système → Général → Mise à jour de logiciels et mettez à jour macOS vers la dernière version de Monterey (12.7.6).",
               "Mettez Safari à jour vers la dernière version depuis le même panneau (Monterey prend en charge Safari jusqu'à la version 17.6).",
-              "Quittez complètement DBX, puis rouvrez-le.",
+              "Quittez complètement dataz, puis rouvrez-le.",
             ],
-            macNote: "La mise à jour de Safari met aussi à jour le WebKit du système ; DBX n'a pas besoin d'être réinstallé.",
-            webTitle: "Ce navigateur est trop ancien pour que DBX s'affiche correctement",
-            webBody: "{engine} a été détecté, mais cette version est trop ancienne : il lui manque des fonctionnalités CSS utilisées par DBX, l'interface s'affiche donc incorrectement.",
+            macNote: "La mise à jour de Safari met aussi à jour le WebKit du système ; dataz n'a pas besoin d'être réinstallé.",
+            webTitle: "Ce navigateur est trop ancien pour que dataz s'affiche correctement",
+            webBody: "{engine} a été détecté, mais cette version est trop ancienne : il lui manque des fonctionnalités CSS utilisées par dataz, l'interface s'affiche donc incorrectement.",
             webSteps: [
               "Mettez votre navigateur à jour vers la dernière version (tout Chrome, Edge, Firefox ou Safari récent convient).",
-              "Rouvrez DBX une fois la mise à jour terminée.",
+              "Rouvrez dataz une fois la mise à jour terminée.",
             ],
             desktopSteps: [
               "Mettez votre système d'exploitation à jour vers la dernière version afin que le WebView intégré soit également mis à jour.",
-              "Quittez complètement DBX, puis rouvrez-le.",
+              "Quittez complètement dataz, puis rouvrez-le.",
             ],
             webNote: "Si votre navigateur est géré par votre entreprise et ne peut pas être mis à jour, contactez le service informatique.",
-            macBanner: "{engine} a été détecté. Certains styles peuvent s'afficher incorrectement — mettez Safari à jour depuis Réglages Système > Général > Mise à jour de logiciels, puis rouvrez DBX.",
-            desktopBanner: "{engine} a été détecté. Certains styles peuvent s'afficher incorrectement — mettez votre système d'exploitation à jour afin que son WebView intégré soit actualisé, puis rouvrez DBX.",
+            macBanner: "{engine} a été détecté. Certains styles peuvent s'afficher incorrectement — mettez Safari à jour depuis Réglages Système > Général > Mise à jour de logiciels, puis rouvrez dataz.",
+            desktopBanner: "{engine} a été détecté. Certains styles peuvent s'afficher incorrectement — mettez votre système d'exploitation à jour afin que son WebView intégré soit actualisé, puis rouvrez dataz.",
             webBanner: "{engine} a été détecté. Certains styles peuvent s'afficher incorrectement — mettez votre navigateur à jour vers la dernière version, puis rouvrez.",
             continue: "Continuer quand même (l'interface sera incorrecte)",
             dismiss: "Compris",
@@ -409,7 +354,6 @@
           const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
           for (const language of languages) {
             const tag = String(language).toLowerCase();
-            if (tag.indexOf("zh") === 0) return /hant|tw|hk|mo/.test(tag) ? "zh-TW" : "zh-CN";
             if (tag.indexOf("fr") === 0) return "fr";
             if (tag.indexOf("en") === 0) return "en";
           }
@@ -444,7 +388,7 @@
           const values = { engine: engine, features: featureList(names, copy.listSeparator) };
           const steps = mac ? copy.macSteps : report.desktop ? copy.desktopSteps : copy.webSteps;
           // The degraded banner names the exact thing to upgrade, so "update it" can never be
-          // read as "update DBX" or "update macOS".
+          // read as "update dataz" or "update macOS".
           const bannerText = mac ? copy.macBanner : report.desktop ? copy.desktopBanner : copy.webBanner;
           const detail = copy.detected + ": " + (engine || "-") + (names.length ? " / " + values.features : "");
 
@@ -476,7 +420,7 @@
 
           if (!banner) {
             card.appendChild(
-              el("div", "font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:" + color.subtle + ";margin-bottom:10px;", "DBX"),
+              el("div", "font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:" + color.subtle + ";margin-bottom:10px;", "dataz"),
             );
             card.appendChild(el("h1", "margin:0 0 10px;font-size:17px;font-weight:600;line-height:1.4;", mac ? copy.macTitle : copy.webTitle));
           }

@@ -549,7 +549,7 @@ describe("EditorGroupTabBar behavior", () => {
     host.remove();
   });
 
-  it("shows a concise DBX tooltip for a connectionless plugin tab", async () => {
+  it("shows a concise Dataz tooltip for a connectionless plugin tab", async () => {
     const store = useQueryStore();
     const tabId = store.openPluginWorkbench("com.example.toolbox", "toolbox");
     const mainGroup = store.groups[0];
@@ -590,7 +590,7 @@ describe("EditorGroupTabBar behavior", () => {
     host.remove();
   });
 
-  it("uses the DBX tooltip for the Plugin Center tab", async () => {
+  it("uses the Dataz tooltip for the Plugin Center tab", async () => {
     const store = useQueryStore();
     const mainGroup = store.groups[0];
     const specialPageTabs = { settingsOpen: false, settingsActive: false, driverStoreOpen: false, driverStoreActive: false, pluginCenterOpen: true, pluginCenterActive: true, driverUpdateCount: 0 };

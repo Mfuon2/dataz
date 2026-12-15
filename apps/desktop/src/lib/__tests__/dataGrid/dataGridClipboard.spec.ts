@@ -188,7 +188,7 @@ describe("parseDataGridClipboard", () => {
     expect(result).toBeNull();
   });
 
-  it("restores null values copied from the DBX grid", () => {
+  it("restores null values copied from the Dataz grid", () => {
     rememberDataGridClipboardCopy("NULL\tNULL", [[null, "NULL"]]);
 
     expect(parseDataGridClipboard("NULL\tNULL")).toEqual([[null, "NULL"]]);

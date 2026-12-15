@@ -212,7 +212,7 @@ async function runSchemaDiffSession(session: SchemaDiffSession, dependencies: Sc
 
       // Column/index/foreign-key reads are served from the persisted object
       // metadata cache, which has no TTL on the backend. A compare must see the
-      // live structure on both sides, otherwise changes made outside DBX are
+      // live structure on both sides, otherwise changes made outside Dataz are
       // hidden behind a stale snapshot. Best effort: a failed deletion only
       // means the compare falls back to whatever the cache returns. Users can
       // opt out via `refreshMetadata` to reuse the cache for faster compares.

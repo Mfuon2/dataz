@@ -22,7 +22,7 @@ const endpointFields = [fieldDefinitions.host, fieldDefinitions.port];
 const authenticationFields = [fieldDefinitions.username, fieldDefinitions.password];
 const networkFields = [...endpointFields, fieldDefinitions.database, ...authenticationFields];
 
-// These DBX forms use a single host and port plus the standard database/login fields.
+// These Dataz forms use a single host and port plus the standard database/login fields.
 // Drivers with different endpoint representations opt in through their own form rules.
 const standardNetworkTypes = new Set<DatabaseType>(["mysql", "postgres", "sqlserver", "redshift", "clickhouse"]);
 

@@ -16,13 +16,13 @@ export function previewAppUpdateInfo(currentVersion: string): UpdateInfo {
     update_available: showAppUpdate,
     portable_mode: false,
     manual_update_only: false,
-    release_name: showAppUpdate ? "DBX v0.6.16 Preview" : `DBX v${current}`,
-    release_url: "https://github.com/t8y2/dbx/releases",
+    release_name: showAppUpdate ? "Dataz v0.6.16 Preview" : `Dataz v${current}`,
+    release_url: "https://github.com/Mfuon2/dataz/releases",
     release_notes: showAppUpdate
       ? `## 更新预览
 
 ### 新功能
-- 更新中心集中展示 DBX、驱动、JDBC、MCP 与插件更新
+- 更新中心集中展示 Dataz、驱动、JDBC、MCP 与插件更新
 - 支持按更新类别查看版本信息和更新内容
 
 ### 修复
@@ -43,7 +43,7 @@ export function previewDriverUpdates(): AgentDriverInfo[] {
     ["oracle", "Oracle", "23.4.0", "23.5.0", 42_600_000],
     ["sqlserver", "SQL Server", "12.8.1", "13.0.2", 21_300_000],
     ["mariadb", "MariaDB", "3.3.7", "3.4.1", 12_900_000],
-    ["dameng", "达梦 DM8", "8.1.3.100", "8.1.3.140", 26_700_000],
+    ["dameng", "DM8", "8.1.3.100", "8.1.3.140", 26_700_000],
     ["kingbase", "KingbaseES", "9.1.0", "9.2.0", 24_500_000],
     ["tdengine", "TDengine", "3.3.5", "3.3.7", 31_200_000],
     ["clickhouse", "ClickHouse", "0.8.5", "0.8.6", 17_600_000],
@@ -89,13 +89,13 @@ export function previewMcpUpdate(): McpServerStatus {
     current_version: "0.4.88",
     latest_version: "0.4.89",
     update_available: true,
-    bin_path: "/preview/bin/dbx-mcp",
+    bin_path: "/preview/bin/dataz-mcp",
     native_bin_path: null,
-    script_path: "/preview/lib/dbx-mcp/index.js",
+    script_path: "/preview/lib/dataz-mcp/index.js",
     data_dir: "/preview/data/mcp",
-    install_command: "npm install -g @dbx-app/mcp-server",
-    update_command: "npm update -g @dbx-app/mcp-server",
-    uninstall_command: "npm uninstall -g @dbx-app/mcp-server",
+    install_command: "npm install -g @dataz-app/mcp-server",
+    update_command: "npm update -g @dataz-app/mcp-server",
+    uninstall_command: "npm uninstall -g @dataz-app/mcp-server",
     error: null,
   };
 }
@@ -104,12 +104,12 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
   return [
     {
       key: "official:io.dbx.ssh",
-      repository: { id: "official", name: "DBX Official", kind: "official", enabled: true, managed: true },
+      repository: { id: "official", name: "dataz Official", kind: "official", enabled: true, managed: true },
       plugin: {
         id: "io.dbx.ssh",
         name: "SSH Tunnel",
         description: "通过 SSH 隧道安全访问数据库。",
-        publisher: "DBX",
+        publisher: "Dataz",
         verified: true,
         tags: ["ssh", "tunnel"],
         permissions: ["network"],
@@ -119,19 +119,19 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
       name: "SSH Tunnel",
       description: "通过 SSH 隧道安全访问数据库。",
       target: "universal",
-      artifact: { target: "universal", url: "https://example.invalid/ssh.dbxp", sha256: "preview", signingKeyId: "preview" },
+      artifact: { target: "universal", url: "https://example.invalid/ssh.datazp", sha256: "preview", signingKeyId: "preview" },
       installed: { manifest: { id: "io.dbx.ssh", name: "SSH Tunnel", version: "0.4.77", drivers: [] }, compatibility: { compatible: true } },
       verified: true,
       status: "update",
     },
     {
       key: "official:io.dbx.data-tools",
-      repository: { id: "official", name: "DBX Official", kind: "official", enabled: true, managed: true },
+      repository: { id: "official", name: "dataz Official", kind: "official", enabled: true, managed: true },
       plugin: {
         id: "io.dbx.data-tools",
         name: "Data Tools",
         description: "数据生成、转换和校验工具集。",
-        publisher: "DBX",
+        publisher: "Dataz",
         verified: true,
         tags: ["data", "tools"],
         permissions: ["database"],
@@ -141,7 +141,7 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
       name: "Data Tools",
       description: "数据生成、转换和校验工具集。",
       target: "universal",
-      artifact: { target: "universal", url: "https://example.invalid/data-tools.dbxp", sha256: "preview", signingKeyId: "preview" },
+      artifact: { target: "universal", url: "https://example.invalid/data-tools.datazp", sha256: "preview", signingKeyId: "preview" },
       installed: { manifest: { id: "io.dbx.data-tools", name: "Data Tools", version: "3.2.0", drivers: [] }, compatibility: { compatible: true } },
       verified: true,
       status: "update",

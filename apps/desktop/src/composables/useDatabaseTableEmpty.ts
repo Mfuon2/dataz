@@ -170,13 +170,13 @@ export function useDatabaseTableEmpty(openDialog: (request: SidebarDangerDialogR
             success: result.failed.length === 0 && cancelledCount === 0 && skippedCount === 0,
             error: historyError || undefined,
             target: historyTarget,
-          }).catch((error) => console.warn("[DBX] failed to record database empty history", error));
+          }).catch((error) => console.warn("[Dataz] failed to record database empty history", error));
           const complete = result.failed.length === 0 && cancelledCount === 0 && skippedCount === 0;
           if (result.succeeded.length) {
             const schema = connectionObjectTreeNodeSchema(connections.getConfig(connectionId), database, database);
             for (const table of result.succeeded) {
               if (operation === "drop") queries.closeDroppedTableObjectTabs({ connectionId, database, schema, schemaCandidates: [database, schema], name: table.name, objectType: "TABLE" });
-              if (operation === "empty") await queries.refreshDataTabsForTable({ connectionId, database, schema, schemaCandidates: [database, schema], catalog: target.catalog, name: table.name }).catch((error) => console.warn("[DBX] failed to refresh emptied table", error));
+              if (operation === "empty") await queries.refreshDataTabsForTable({ connectionId, database, schema, schemaCandidates: [database, schema], catalog: target.catalog, name: table.name }).catch((error) => console.warn("[Dataz] failed to refresh emptied table", error));
             }
             await connections.refreshObjectListTreeNode(connectionId, database, undefined, target.catalog).catch((error) => {
               details.value += `\n${t("databaseEmpty.refreshFailed", { message: translateBackendError(t, error) })}`;

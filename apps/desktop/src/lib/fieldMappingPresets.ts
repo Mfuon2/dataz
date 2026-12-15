@@ -11,7 +11,7 @@ export interface FieldMappingPreset {
 export const FIELD_MAPPING_PRESETS: FieldMappingPreset[] = [
   {
     id: "mysql-to-dameng",
-    label: "MySQL → 达梦 (DM)",
+    label: "MySQL → Dameng (DM)",
     sourceDialect: "mysql",
     targetDialect: "dameng",
     mappings: [

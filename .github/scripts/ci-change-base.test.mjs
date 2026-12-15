@@ -27,15 +27,15 @@ function mergeFixture(context) {
   git("init", "--initial-branch=main");
   git("config", "user.email", "fixture@example.invalid");
   git("config", "user.name", "CI Fixture");
-  write("crates/dbx-core/tests/old.rs", "original source\n");
-  write("crates/dbx-core/tests/deleted.rs", "removed source\n");
-  write("crates/dbx-web/src/routes/transfer.rs", "original route\n");
+  write("crates/dataz-core/tests/old.rs", "original source\n");
+  write("crates/dataz-core/tests/deleted.rs", "removed source\n");
+  write("crates/dataz-web/src/routes/transfer.rs", "original route\n");
   const staleBase = commit("baseline");
   git("checkout", "-b", "pull-request");
-  git("mv", "crates/dbx-core/tests/old.rs", "crates/dbx-core/tests/renamed\nfile.rs");
-  git("rm", "crates/dbx-core/tests/deleted.rs");
-  write("crates/dbx-core/tests/runtime_diagnostic_history.rs", "diagnostic test\n");
-  write("crates/dbx-web/src/routes/transfer.rs", "updated route\n");
+  git("mv", "crates/dataz-core/tests/old.rs", "crates/dataz-core/tests/renamed\nfile.rs");
+  git("rm", "crates/dataz-core/tests/deleted.rs");
+  write("crates/dataz-core/tests/runtime_diagnostic_history.rs", "diagnostic test\n");
+  write("crates/dataz-web/src/routes/transfer.rs", "updated route\n");
   const pullRequestHead = commit("PR diagnostic changes");
   git("checkout", "main");
   write(".github/workflows/ci.yml", "main CI changes\n");
@@ -52,13 +52,13 @@ test("PR routing uses the exact test merge first parent, excluding unrelated mai
   assert.equal(base, fixture.actualBase);
   assert.notEqual(base, fixture.pullRequestHead);
   const files = changedPaths(base, fixture.root);
-  assert.deepEqual(files.toSorted(), ["crates/dbx-core/tests/old.rs", "crates/dbx-core/tests/deleted.rs", "crates/dbx-core/tests/renamed\nfile.rs", "crates/dbx-core/tests/runtime_diagnostic_history.rs", "crates/dbx-web/src/routes/transfer.rs"].toSorted());
+  assert.deepEqual(files.toSorted(), ["crates/dataz-core/tests/old.rs", "crates/dataz-core/tests/deleted.rs", "crates/dataz-core/tests/renamed\nfile.rs", "crates/dataz-core/tests/runtime_diagnostic_history.rs", "crates/dataz-web/src/routes/transfer.rs"].toSorted());
   const metadata = {
-    workspace_members: ["dbx-core", "dbx-web", "dbx"],
+    workspace_members: ["dataz-core", "dataz-web", "dataz"],
     packages: [
-      { id: "dbx-core", name: "dbx-core", manifest_path: path.join(fixture.root, "crates/dbx-core/Cargo.toml"), dependencies: [] },
-      { id: "dbx-web", name: "dbx-web", manifest_path: path.join(fixture.root, "crates/dbx-web/Cargo.toml"), dependencies: [{ name: "dbx-core" }] },
-      { id: "dbx", name: "dbx", manifest_path: path.join(fixture.root, "src-tauri/Cargo.toml"), dependencies: [{ name: "dbx-core" }] },
+      { id: "dataz-core", name: "dataz-core", manifest_path: path.join(fixture.root, "crates/dataz-core/Cargo.toml"), dependencies: [] },
+      { id: "dataz-web", name: "dataz-web", manifest_path: path.join(fixture.root, "crates/dataz-web/Cargo.toml"), dependencies: [{ name: "dataz-core" }] },
+      { id: "dataz", name: "dataz", manifest_path: path.join(fixture.root, "src-tauri/Cargo.toml"), dependencies: [{ name: "dataz-core" }] },
     ],
   };
   const corrected = planCi({ files, metadata, root: fixture.root });

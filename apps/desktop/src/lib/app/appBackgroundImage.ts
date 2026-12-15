@@ -4,9 +4,9 @@ export const BACKGROUND_IMAGE_MIN_OPACITY = 0.05;
 export const BACKGROUND_IMAGE_MAX_OPACITY = 1;
 // Surface opacity: how opaque the app surfaces render over the wallpaper.
 // 1 = solid surfaces (no image visible), 0.05 = strongest wallpaper.
-export const BACKGROUND_IMAGE_DEFAULT_OPACITY = 0.8;
+export const BACKGROUND_IMAGE_DEFAULT_OPACITY = 0.65;
 export const BACKGROUND_IMAGE_MAX_BLUR_PX = 20;
-export const BACKGROUND_IMAGE_DEFAULT_BLUR_PX = 0;
+export const BACKGROUND_IMAGE_DEFAULT_BLUR_PX = 15;
 
 export const BACKGROUND_IMAGE_FILE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "bmp", "gif"] as const;
 

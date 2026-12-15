@@ -37,7 +37,7 @@ describe("WebDAV auto-upload interval", () => {
 });
 
 describe("WebDAV last successful sync", () => {
-  const target = { endpoint: "https://example.com/dav", username: " user ", remotePath: " DBX/sync/snapshot.json " };
+  const target = { endpoint: "https://example.com/dav", username: " user ", remotePath: " dataz/sync/snapshot.json " };
   const values = new Map<string, string>();
 
   beforeEach(() => {
@@ -56,8 +56,8 @@ describe("WebDAV last successful sync", () => {
     const completedAt = "2026-10-13T09:30:00.000Z";
     recordWebDavSyncSuccess(target, completedAt);
 
-    expect(readWebDavLastSuccessfulSync({ ...target, username: "user", remotePath: "DBX/sync/snapshot.json" })).toBe(completedAt);
-    expect(readWebDavLastSuccessfulSync({ ...target, remotePath: "DBX/other/snapshot.json" })).toBeNull();
+    expect(readWebDavLastSuccessfulSync({ ...target, username: "user", remotePath: "dataz/sync/snapshot.json" })).toBe(completedAt);
+    expect(readWebDavLastSuccessfulSync({ ...target, remotePath: "Dataz/other/snapshot.json" })).toBeNull();
   });
 
   it("ignores malformed saved status", () => {
@@ -131,7 +131,7 @@ describe("WebDAV last upload timestamp storage", () => {
   it("does not leak last upload timestamp when WebDAV endpoint changes", () => {
     const initialConfig = {
       endpoint: "https://dav.one.example.com",
-      remotePath: "DBX/sync/snapshot.json",
+      remotePath: "dataz/sync/snapshot.json",
     };
     writeWebDavAutoUploadFields(initialConfig, { enabled: true, intervalMinutes: 60 });
     writeWebDavLastUploadAt(initialConfig, 1_700_000_000_000, false);

@@ -108,10 +108,10 @@ Options:
   --json                                 Print JSON only
 
 Before running this benchmark, start DBX Web with the same data dir, for example:
-  DBX_DATA_DIR=/tmp/dbx-bench DBX_DISABLE_PASSWORD=1 cargo run -p dbx-web
+  DATAZ_DATA_DIR=/tmp/dbx-bench DATAZ_DISABLE_PASSWORD=1 cargo run -p dataz-web
 
 The benchmark saves one temporary connection into that DBX data dir, so use an
-isolated DBX_DATA_DIR instead of your normal desktop profile.
+isolated DATAZ_DATA_DIR instead of your normal desktop profile.
 `);
 }
 

@@ -1,6 +1,6 @@
 /**
  * Index metadata shape needed to decide whether a column is uniquely
- * constrained on its own. Mirrors the fields DBX returns from `listIndexes`.
+ * constrained on its own. Mirrors the fields Dataz returns from `listIndexes`.
  */
 export interface UniqueConstraintIndex {
   columns: string[];

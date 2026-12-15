@@ -58,15 +58,15 @@ describe("startup theme", () => {
     expect(matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
   });
 
-  it("uses the current light default when no preference exists", () => {
-    const { root, toggle } = runStartupTheme();
+  it("follows the system when no preference exists", () => {
+    const { root, toggle } = runStartupTheme({ prefersDark: true });
 
-    expect(toggle).toHaveBeenCalledWith("dark", false);
-    expect(root.style.colorScheme).toBe("light");
+    expect(toggle).toHaveBeenCalledWith("dark", true);
+    expect(root.style.colorScheme).toBe("dark");
   });
 
   it.each([
-    [null, "large"],
+    [null, "small"],
     ["invalid", "large"],
     ["none", "none"],
     ["small", "small"],
@@ -77,12 +77,12 @@ describe("startup theme", () => {
     expect(root.dataset.cornerStyle).toBe(expected);
   });
 
-  it("falls back to light when localStorage is unavailable", () => {
+  it("follows the system when localStorage is unavailable", () => {
     const { root, toggle } = runStartupTheme({ storageError: true, prefersDark: true });
 
-    expect(toggle).toHaveBeenCalledWith("dark", false);
-    expect(root.style.colorScheme).toBe("light");
-    expect(root.dataset.cornerStyle).toBe("large");
+    expect(toggle).toHaveBeenCalledWith("dark", true);
+    expect(root.style.colorScheme).toBe("dark");
+    expect(root.dataset.cornerStyle).toBe("small");
   });
 
   it("falls back to light for an invalid persisted mode", () => {

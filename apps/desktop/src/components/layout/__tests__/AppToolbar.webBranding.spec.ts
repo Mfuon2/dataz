@@ -134,21 +134,21 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
     document.body.innerHTML = "";
   });
 
-  it("renders the DBX brand logo and title on web mode on the left by default", async () => {
+  it("renders the dataz brand logo and title on web mode on the left by default", async () => {
     mockIsTauriRuntime = false;
     const { host, unmount } = mount();
     await nextTick();
 
     const brandEl = host.querySelector('[data-testid="web-brand-logo"]');
     expect(brandEl).not.toBeNull();
-    expect(brandEl?.getAttribute("href")).toBe("https://dbxio.com");
+    expect(brandEl?.getAttribute("href")).toBe("https://github.com/Mfuon2/dataz");
     expect(brandEl?.getAttribute("target")).toBe("_blank");
     expect(brandEl?.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(brandEl?.textContent).toContain("DBX");
+    expect(brandEl?.textContent).toContain("dataz");
 
     const logoImg = brandEl?.querySelector("img");
     expect(logoImg).not.toBeNull();
-    expect(logoImg?.getAttribute("alt")).toBe("DBX");
+    expect(logoImg?.getAttribute("alt")).toBe("dataz");
 
     // Located at the very start of toolbar (left position)
     const toolbar = host.querySelector(".app-toolbar");
@@ -157,7 +157,7 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
     unmount();
   });
 
-  it("renders the DBX brand logo on the right when configured (#11053)", async () => {
+  it("renders the dataz brand logo on the right when configured (#11053)", async () => {
     mockIsTauriRuntime = false;
     const settingsStore = useSettingsStore();
     settingsStore.updateEditorSettings({ webLogoPosition: "right" });
@@ -167,7 +167,7 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
 
     const brandEl = host.querySelector('[data-testid="web-brand-logo"]');
     expect(brandEl).not.toBeNull();
-    expect(brandEl?.textContent).toContain("DBX");
+    expect(brandEl?.textContent).toContain("dataz");
 
     const toolbar = host.querySelector(".app-toolbar");
     const children = Array.from(toolbar?.children ?? []);
@@ -197,7 +197,7 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
     unmount();
   });
 
-  it("does not render the web DBX brand logo in desktop mode regardless of setting", async () => {
+  it("does not render the web dataz brand logo in desktop mode regardless of setting", async () => {
     mockIsTauriRuntime = true;
     const settingsStore = useSettingsStore();
     settingsStore.updateEditorSettings({ webLogoPosition: "right" });
@@ -215,7 +215,7 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
     mockIsTauriRuntime = true;
     const settings = useSettingsStore();
     settings.editorSettings.crossWindowTabDragPreviewEnabled = true;
-    const { host, unmount } = mount({ workspaceWindowLabel: "main", workspaceWindowTargets: [{ label: "dbx-tab-child", title: "DBX" }] });
+    const { host, unmount } = mount({ workspaceWindowLabel: "main", workspaceWindowTargets: [{ label: "dbx-tab-child", title: "dataz" }] });
     await nextTick();
     expect(host.querySelector("[data-workspace-window-identity]")).not.toBeNull();
     settings.editorSettings.crossWindowTabDragPreviewEnabled = false;
@@ -234,13 +234,14 @@ describe("AppToolbar web branding (#8703, #11053)", () => {
 
   it("shows the window menu for an independent window", async () => {
     mockIsTauriRuntime = true;
-    const { host, unmount } = mount({ workspaceWindowLabel: "dbx-tab-child", workspaceWindowTargets: [{ label: "main", title: "DBX" }] });
+    const { host, unmount } = mount({ workspaceWindowLabel: "dbx-tab-child", workspaceWindowTargets: [{ label: "main", title: "dataz" }] });
     await nextTick();
     expect(host.querySelector("[data-workspace-window-identity]")).not.toBeNull();
     unmount();
   });
 
   it("folds and restores labels progressively without changing the user's preference", async () => {
+    Object.assign(useSettingsStore().editorSettings.toolbarItems, { ai: true, sqlLibrary: true, pluginCenter: true });
     localStorage.setItem("dbx-right-toolbar-labels", "true");
     const { host, unmount } = mount();
     const toolbar = host.querySelector<HTMLElement>(".app-toolbar")!;
