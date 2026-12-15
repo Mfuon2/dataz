@@ -154,8 +154,12 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
 
   it("keeps Win7 in CI and gates Windows releases on signing", () => {
     expect(releaseWorkflow).not.toContain("x86_64-win7-windows-msvc");
-    expect(releaseWorkflow).toContain("build-windows:\n    if: vars.DATAZ_WINDOWS_SIGNING == 'true'");
-    expect(releaseWorkflow).toContain("environment: release-signing");
+    expect(releaseWorkflow).toContain("build-windows:\n    needs: release-ready");
+    expect(releaseWorkflow).toContain("vars.DATAZ_WINDOWS_SIGNING == 'true' && 'release-signing' || 'windows-preview'");
+    expect(releaseWorkflow).toContain("vars.DATAZ_WINDOWS_SIGNING == 'true' && 'updater' || 'unsigned-test-only'");
+    expect(releaseWorkflow).toContain("pattern: updater-*");
+    expect(releaseWorkflow).toContain("needs.build-windows.result == 'success' || vars.DATAZ_WINDOWS_SIGNING != 'true'");
+    expect(releaseWorkflow).toContain("Verify installer signatures before public staging\n        if: vars.DATAZ_WINDOWS_SIGNING == 'true'");
     expect(releaseWorkflow).toContain("./.github/scripts/assert-windows-stack-reserve.ps1");
   });
 

@@ -269,9 +269,8 @@ jobs:
         run: ${SCCACHE_PATH} --show-stats
 
   build-windows:
-    if: vars.DATAZ_WINDOWS_SIGNING == 'true'
     needs: release-ready
-    environment: release-signing
+    environment: ${{ vars.DATAZ_WINDOWS_SIGNING == 'true' && 'release-signing' || 'windows-preview' }}
     strategy:
       fail-fast: false
       matrix:
@@ -385,6 +384,7 @@ jobs:
           cache-on-failure: true
 
       - name: Setup TrustAsia VSign
+        if: vars.DATAZ_WINDOWS_SIGNING == 'true'
         shell: pwsh
         env:
           VSIGN_OPERATOR_PFX_B64: ${{ secrets.VSIGN_OPERATOR_PFX_B64 }}
@@ -395,14 +395,14 @@ jobs:
         shell: pwsh
         run: node .github/scripts/prepare-msi-config.mjs "${env:RELEASE_TAG}" src-tauri/tauri.msi-version.conf.json
 
-      - name: Build and sign Tauri app
+      - name: Build Windows installers
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SSIGNCODE_OPERATOR_PWD: ${{ secrets.VSIGN_OPERATOR_PWD }}
           VSIGN_KEY_PIN: ${{ secrets.VSIGN_KEY_PIN }}
         with:
-          args: --target ${{ matrix.target }} --config src-tauri/tauri.unsigned-updater.conf.json --config src-tauri/tauri.vsign.conf.json --config src-tauri/tauri.msi-version.conf.json
+          args: --target ${{ matrix.target }} --config src-tauri/tauri.unsigned-updater.conf.json --config src-tauri/tauri.msi-version.conf.json${{ vars.DATAZ_WINDOWS_SIGNING == 'true' && ' --config src-tauri/tauri.vsign.conf.json' || '' }}
 
       - name: Verify Windows executable stack reserve
         shell: pwsh
@@ -424,6 +424,13 @@ jobs:
           if ($msiInstallers.Count -eq 0) {
             throw "No MSI installer was produced for ${{ matrix.target }}"
           }
+      - name: Verify installer signatures before public staging
+        if: vars.DATAZ_WINDOWS_SIGNING == 'true'
+        shell: pwsh
+        run: |
+          $bundleRoot = "target/${{ matrix.target }}/release/bundle"
+          $nsisInstallers = Get-ChildItem (Join-Path $bundleRoot "nsis") -Filter "*.exe" -File
+          $msiInstallers = Get-ChildItem (Join-Path $bundleRoot "msi") -Filter "*.msi" -File
           ./.github/scripts/assert-authenticode.ps1 -Path @(
             $nsisInstallers.FullName
             $msiInstallers.FullName
@@ -438,7 +445,7 @@ jobs:
         # non-x64 arch to the x86 build (windows/util.rs), so an arm64 "offline"
         # package would ship a ~190 MB x86 runtime that arm64 Dataz cannot load.
         # Windows on ARM already includes WebView2, so publish x64 only.
-        if: matrix.arch == 'x64'
+        if: vars.DATAZ_WINDOWS_SIGNING == 'true' && matrix.arch == 'x64'
         shell: pwsh
         env:
           SSIGNCODE_OPERATOR_PWD: ${{ secrets.VSIGN_OPERATOR_PWD }}
@@ -473,6 +480,7 @@ jobs:
           Copy-Item $installer.FullName (Join-Path "updater" $offlineName) -Force
 
       - name: Stage Windows portable ZIP
+        if: vars.DATAZ_WINDOWS_SIGNING == 'true'
         timeout-minutes: 20
         shell: pwsh
         env:
@@ -520,7 +528,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: updater-${{ matrix.target }}
+          name: ${{ vars.DATAZ_WINDOWS_SIGNING == 'true' && 'updater' || 'unsigned-test-only' }}-${{ matrix.target }}
           path: updater/
           if-no-files-found: error
 
@@ -565,7 +573,7 @@ jobs:
     needs: [build, build-windows, jdbc-plugin]
     if: >-
       always() && !cancelled() && needs.build.result == 'success' && needs.jdbc-plugin.result == 'success' &&
-      (needs.build-windows.result == 'success' || (vars.DATAZ_WINDOWS_SIGNING != 'true' && needs.build-windows.result == 'skipped'))
+      (needs.build-windows.result == 'success' || vars.DATAZ_WINDOWS_SIGNING != 'true')
     runs-on: ubuntu-22.04
     environment: dataz-updater
     permissions:
@@ -637,3 +645,65 @@ jobs:
           flags=(--prerelease=false)
           if [[ "$RELEASE_TAG" == *-beta.* ]]; then flags=(--prerelease --latest=false); fi
           gh release edit "$RELEASE_TAG" "${args[@]}" --draft=false "${flags[@]}"
+
+  web-package:
+    needs: publish
+    if: always() && !cancelled() && needs.publish.result == 'success' && github.repository == 'Mfuon2/dataz'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: dataz-web-${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
+      cancel-in-progress: false
+    env:
+      IMAGE: ghcr.io/mfuon2/dataz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Match the published desktop version
+        run: node .github/scripts/set-release-version.mjs "$RELEASE_TAG"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish versioned Dataz Web image
+        id: image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.RELEASE_TAG }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/Mfuon2/dataz
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+      - name: Verify both platforms and advance the matching channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          ref="$IMAGE@$DIGEST"
+          docker buildx imagetools inspect --raw "$ref" | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture] |
+            contains(["amd64", "arm64"])'
+          for arch in amd64 arm64; do
+            docker run --rm --platform "linux/$arch" "$ref" dataz-web --help | grep -F DATAZ_PORT
+          done
+          branch=stable
+          tags=(-t "$IMAGE:stable" -t "$IMAGE:latest")
+          if [[ "$RELEASE_TAG" == *-beta.* ]]; then
+            branch=beta
+            tags=(-t "$IMAGE:beta")
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
+          docker buildx imagetools create "${tags[@]}" "$ref"

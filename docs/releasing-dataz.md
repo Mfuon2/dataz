@@ -11,7 +11,31 @@ The default branch is **stable**. Day-to-day development starts on **dev**. If y
 
 The branch selects the channel. No repository variable, manual version bump, hand-created tag, workflow button or release draft is required. The release workflow builds Apple Silicon and Intel Mac packages, Linux x64 and ARM64 packages and JDBC. It verifies Apple signing and notarization, signs updater assets and publishes release notes and files to [Dataz releases](https://github.com/Mfuon2/dataz/releases).
 
-Both channels are **public**. Beta is marked as a prerelease. Stable is a regular release that can reach existing users. Windows requires separate signing credentials and DATAZ_WINDOWS_SIGNING. This workflow does not publish to the Mac App Store, npm, the plugin marketplace or the agent registry.
+Both channels are **public**. Beta is marked as a prerelease. Stable is a regular release that can reach existing users. Windows publication requires separate signing credentials. This workflow does not publish to the Mac App Store, npm, the plugin marketplace or the agent registry.
+
+## Where users download Dataz
+
+The [Releases page](https://github.com/Mfuon2/dataz/releases) lists installers after the build, signing and upload jobs finish. A tag can appear several hours earlier. Choose the release matching your channel and processor.
+
+| Platform | Download |
+| --- | --- |
+| Apple Silicon or Intel Mac | arm64 or x64 DMG |
+| Linux ARM64 or x86-64 | AppImage, DEB or RPM for the matching architecture |
+| Windows ARM64 or x64 with trusted signing enabled | MSI, setup EXE or portable ZIP. Offline WebView2 setup is x64 only. |
+
+Windows 7 stays in compatibility CI. With signing off, **Actions → Release → Artifacts** contains unsigned test installers for both Windows architectures. The public updater accepts only the separate release artifacts. To enable public Windows builds, configure the **release-signing** environment with your own reviewed VSign setup. Use secrets `VSIGN_OPERATOR_PFX_B64`, `VSIGN_OPERATOR_PWD` and `VSIGN_KEY_PIN`, and variables `VSIGN_CERT_HASH`, `VSIGN_OPERATOR_SHA1`, `VSIGN_SERVER` and `VSIGN_TOOL_SHA256`. Verify the signing tool source and digest independently before trusting it. Set the repository variable `DATAZ_WINDOWS_SIGNING` to `true` last. Signing or verification failure then blocks release.
+
+## Run Dataz Web from GitHub Packages
+
+After desktop publication the same workflow builds `ghcr.io/mfuon2/dataz` for Linux amd64 and arm64. It publishes the exact version tag, checks both architectures, then updates `beta` for prereleases or `stable` and `latest` for production. For the first publication, open the package settings and verify public visibility before sharing the pull command. A private package requires an owner to change visibility.
+
+To run the stable image locally, set a strong login password in your shell's `DATAZ_PASSWORD` environment variable and run the following command.
+
+```sh
+docker run --rm -p 127.0.0.1:4224:4224 -e DATAZ_PASSWORD -v dataz-data:/app/data ghcr.io/mfuon2/dataz:stable
+```
+
+Open [Dataz Web](http://127.0.0.1:4224). Use a separate volume when testing beta. If the web job fails after desktop publication, rerun the failed job to retry only the package.
 
 ## 1. Check your Mac and accounts
 
