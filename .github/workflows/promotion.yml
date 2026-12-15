@@ -1,0 +1,27 @@
+name: Dataz branch policy
+on:
+  pull_request:
+    branches: [beta, stable]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  promotion:
+    name: Dataz promotion
+    runs-on: ubuntu-latest
+    env:
+      SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+    steps:
+      - name: Check repository and branch order
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_REPO" != "$GITHUB_REPOSITORY" ]]; then
+            echo "::error::Promote branches from this repository only."
+            exit 1
+          fi
+          case "$GITHUB_HEAD_REF:$GITHUB_BASE_REF" in
+            dev:beta|beta:stable) echo "Promotion allowed" ;;
+            *) echo "::error::Merge dev into beta, then beta into stable."; exit 1 ;;
+          esac
