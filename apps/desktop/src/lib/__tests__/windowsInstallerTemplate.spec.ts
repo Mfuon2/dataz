@@ -152,14 +152,15 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(ciWorkflow).toContain("./.github/scripts/assert-webview2-win7-loader.ps1");
   });
 
-  it("keeps Win7 in CI and gates Windows releases on signing", () => {
+  it("keeps Win7 in CI and routes Windows releases through Store certification", () => {
     expect(releaseWorkflow).not.toContain("x86_64-win7-windows-msvc");
     expect(releaseWorkflow).toContain("build-windows:\n    needs: release-ready");
-    expect(releaseWorkflow).toContain("vars.DATAZ_WINDOWS_SIGNING == 'true' && 'release-signing' || 'windows-preview'");
-    expect(releaseWorkflow).toContain("vars.DATAZ_WINDOWS_SIGNING == 'true' && 'updater' || 'unsigned-test-only'");
+    expect(releaseWorkflow).toContain("make-store-package.ps1 -Arch bundle");
+    expect(releaseWorkflow).toContain("vars.STORE_SUBMIT == 'true'");
+    expect(releaseWorkflow).toContain("!contains(github.ref_name, '-beta.')");
+    expect(releaseWorkflow).toContain("msstore publish ./dataz.msixbundle");
     expect(releaseWorkflow).toContain("pattern: updater-*");
-    expect(releaseWorkflow).toContain("needs.build-windows.result == 'success' || vars.DATAZ_WINDOWS_SIGNING != 'true'");
-    expect(releaseWorkflow).toContain("Verify installer signatures before public staging\n        if: vars.DATAZ_WINDOWS_SIGNING == 'true'");
+    expect(releaseWorkflow).not.toContain("tauri.vsign.conf.json");
     expect(releaseWorkflow).toContain("./.github/scripts/assert-windows-stack-reserve.ps1");
   });
 

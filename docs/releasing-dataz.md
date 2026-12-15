@@ -11,7 +11,7 @@ The default branch is **stable**. Day-to-day development starts on **dev**. If y
 
 The branch selects the channel. No repository variable, manual version bump, hand-created tag, workflow button or release draft is required. The release workflow builds Apple Silicon and Intel Mac packages, Linux x64 and ARM64 packages and JDBC. It verifies Apple signing and notarization, signs updater assets and publishes release notes and files to [Dataz releases](https://github.com/Mfuon2/dataz/releases).
 
-Both channels are **public**. Beta is marked as a prerelease. Stable is a regular release that can reach existing users. Windows publication requires separate signing credentials. This workflow does not publish to the Mac App Store, npm, the plugin marketplace or the agent registry.
+Both channels are **public**. Beta is marked as a prerelease. Stable is a regular release that can reach existing users. Microsoft handles Windows signing after Store certification. This workflow does not publish to the Mac App Store, npm, the plugin marketplace or the agent registry.
 
 ## Where users download Dataz
 
@@ -21,9 +21,23 @@ The [Releases page](https://github.com/Mfuon2/dataz/releases) lists installers a
 | --- | --- |
 | Apple Silicon or Intel Mac | arm64 or x64 DMG |
 | Linux ARM64 or x86-64 | AppImage, DEB or RPM for the matching architecture |
-| Windows ARM64 or x64 with trusted signing enabled | MSI, setup EXE or portable ZIP. Offline WebView2 setup is x64 only. |
+| Windows 10 (build 19041+) and 11 on ARM64 or x64 | Microsoft Store after certification. Requires WebView2. |
 
-Windows 7 stays in compatibility CI. With signing off, **Actions → Release → Artifacts** contains unsigned test installers for both Windows architectures. The public updater accepts only the separate release artifacts. To enable public Windows builds, configure the **release-signing** environment with your own reviewed VSign setup. Use secrets `VSIGN_OPERATOR_PFX_B64`, `VSIGN_OPERATOR_PWD` and `VSIGN_KEY_PIN`, and variables `VSIGN_CERT_HASH`, `VSIGN_OPERATOR_SHA1`, `VSIGN_SERVER` and `VSIGN_TOOL_SHA256`. Verify the signing tool source and digest independently before trusting it. Set the repository variable `DATAZ_WINDOWS_SIGNING` to `true` last. Signing or verification failure then blocks release.
+Linux compatibility depends on the processor, libc, WebKitGTK and distribution. Use DEB on compatible Debian-based systems, RPM on compatible RPM systems, or try AppImage with FUSE. Dataz Web in Docker is another option on hosts with a compatible container engine. Windows 7 remains a separate compatibility check.
+
+## Set up Microsoft Store distribution
+
+1. Start at [Microsoft Store developer registration](https://storedeveloper.microsoft.com/). Choose the free individual flow if eligible, sign in and complete identity verification privately.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), create an MSIX app, reserve **Dataz** and open **Product identity**.
+3. Open [Actions variables](https://github.com/Mfuon2/dataz/settings/variables/actions) and create four repository variables. Copy the exact identity name into `STORE_NAME`, the complete publisher string including `CN=` into `STORE_PUBLISHER`, the publisher display name into `STORE_DISPLAY` and the Store ID into `STORE_PRODUCT_ID`. Leave `STORE_SUBMIT` unset.
+4. After the workflow reaches stable, open **Actions → Release → the stable run → Artifacts → dataz-store-submission**. Extract `dataz.msixbundle`. The build combines x64 and ARM64. Store versions add one to the major number and reserve the fourth component for Microsoft, so 0.6.79 maps to 1.6.79.0. Beta bundles are for validation only.
+5. In Partner Center start the first submission. Upload the stable bundle, complete the listing, screenshots, pricing, availability, privacy and age ratings. Explain that the full-trust desktop IDE accesses local files and connects to user-selected database servers. Submit for certification. Distribute the certified app through its Store page. Store builds disable Dataz self-updates.
+6. Once the first publication succeeds, [configure the submission API](https://learn.microsoft.com/en-us/windows/uwp/monetize/create-and-manage-submissions-using-windows-store-services) with an authorized Microsoft Entra application. Create the GitHub environment `dataz-store` and add `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_SELLER_ID`, `PARTNER_CENTER_CLIENT_ID` and `PARTNER_CENTER_CLIENT_SECRET` as environment secrets. Set repository variable `STORE_SUBMIT` to `true`. Future stable releases submit automatically for Microsoft review. Monitor certification in Partner Center.
+
+## Configure Docker Hub and Homebrew
+
+1. Create the public Docker Hub repository `mfuon2/dataz`. Save a read/write Docker Hub access token in [Actions secrets](https://github.com/Mfuon2/dataz/settings/secrets/actions) as `DOCKERHUB_TOKEN`. The Docker Hub job mirrors the verified GHCR digest, including both architectures, to the version and channel tags. Missing credentials skip mirroring with a warning.
+2. Each stable release includes `dataz.rb` with SHA-256 hashes for both Mac DMGs. For automated tap updates, initialize the public repository `Mfuon2/homebrew-dataz`. Create a fine-grained token restricted to that repository with Contents read/write, save it as `HOMEBREW_TAP_TOKEN` and set repository variable `HOMEBREW_TAP_ENABLED` to `true`. After the first tap update run `brew install --cask mfuon2/dataz/dataz`.
 
 ## Run Dataz Web from GitHub Packages
 

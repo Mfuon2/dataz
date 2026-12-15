@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { manifest, storeVersion } from "./store-package.mjs";
+
+test("Store maps pre-1.0 releases monotonically and reserves the last component", () => {
+  assert.equal(storeVersion("v0.6.79"), "1.6.79.0");
+  assert.equal(storeVersion("v1.0.0"), "2.0.0.0");
+  assert.equal(storeVersion("v0.6.79-beta.20261215.2"), "1.6.79.0");
+  for (const version of ["dev", "v65535.0.0", "v0.65536.0", "v0.1.65536"]) assert.throws(() => storeVersion(version));
+});
+
+test("Store packages validate identity and escape publisher values", () => {
+  const env = { STORE_NAME: "Example.Dataz", STORE_PUBLISHER: "CN=A&B", STORE_DISPLAY: "A <B>", RELEASE_TAG: "v0.6.79" };
+  for (const arch of ["arm64", "x64"]) {
+    const xml = manifest(env, arch);
+    assert.ok(xml.includes(`ProcessorArchitecture="${arch}"`));
+    assert.match(xml, /CN=A&amp;B/);
+    assert.match(xml, /A &lt;B&gt;/);
+  }
+  assert.throws(() => manifest({}, "x64"));
+  assert.throws(() => manifest(env, "x86"));
+});
+
+test("stable cask pins both disk images and rejects missing assets and beta tags", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dataz-cask-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = (tag) => execFileSync(process.execPath, [fileURLToPath(new URL("./homebrew-cask.mjs", import.meta.url)), tag, dir], { stdio: "pipe" });
+  assert.throws(() => run("v1.0.0"));
+  for (const arch of ["arm64", "x64"]) writeFileSync(join(dir, `dataz_1.0.0_${arch}.dmg`), arch);
+  run("v1.0.0");
+  const cask = readFileSync(join(dir, "dataz.rb"), "utf8");
+  for (const arch of ["arm64", "x64"]) assert.ok(cask.includes(createHash("sha256").update(arch).digest("hex")));
+  assert.throws(() => run("v1.0.0-beta.20261215.2"));
+});
+
+test("release channels isolate production destinations", () => {
+  const workflow = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8");
+  for (const job of ["store-submit", "homebrew"]) {
+    const block = workflow.split(`\n  ${job}:\n`)[1].split("runs-on:")[0];
+    assert.ok(block.includes("!contains(github.ref_name, '-beta.')"));
+  }
+  assert.ok(workflow.includes('channels=(beta)'));
+  assert.ok(workflow.includes('channels=(stable latest)'));
+  assert.ok(workflow.includes("skopeo copy --all --preserve-digests"));
+});

@@ -270,7 +270,7 @@ jobs:
 
   build-windows:
     needs: release-ready
-    environment: ${{ vars.DATAZ_WINDOWS_SIGNING == 'true' && 'release-signing' || 'windows-preview' }}
+    if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -286,10 +286,6 @@ jobs:
       RUSTFLAGS: -C link-arg=/STACK:8388608
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}
-      VSIGN_CERT_HASH: ${{ vars.VSIGN_CERT_HASH }}
-      VSIGN_OPERATOR_SHA1: ${{ vars.VSIGN_OPERATOR_SHA1 }}
-      VSIGN_SERVER: ${{ vars.VSIGN_SERVER }}
-      VSIGN_TOOL_SHA256: ${{ vars.VSIGN_TOOL_SHA256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -383,173 +379,82 @@ jobs:
           cache-targets: false
           cache-on-failure: true
 
-      - name: Setup TrustAsia VSign
-        if: vars.DATAZ_WINDOWS_SIGNING == 'true'
+      - name: Build Store-managed desktop app
         shell: pwsh
         env:
-          VSIGN_OPERATOR_PFX_B64: ${{ secrets.VSIGN_OPERATOR_PFX_B64 }}
-          VSIGN_OPERATOR_PWD: ${{ secrets.VSIGN_OPERATOR_PWD }}
-        run: ./.github/scripts/setup-vsign.ps1
-
-      - name: Prepare MSI version
-        shell: pwsh
-        run: node .github/scripts/prepare-msi-config.mjs "${env:RELEASE_TAG}" src-tauri/tauri.msi-version.conf.json
-
-      - name: Build Windows installers
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SSIGNCODE_OPERATOR_PWD: ${{ secrets.VSIGN_OPERATOR_PWD }}
-          VSIGN_KEY_PIN: ${{ secrets.VSIGN_KEY_PIN }}
-        with:
-          args: --target ${{ matrix.target }} --config src-tauri/tauri.unsigned-updater.conf.json --config src-tauri/tauri.msi-version.conf.json${{ vars.DATAZ_WINDOWS_SIGNING == 'true' && ' --config src-tauri/tauri.vsign.conf.json' || '' }}
+          DATAZ_STORE_BUILD: "1"
+          VITE_DATAZ_STORE_BUILD: "1"
+          VITE_DATAZ_STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+        run: pnpm tauri build --no-bundle --target ${{ matrix.target }}
 
       - name: Verify Windows executable stack reserve
         shell: pwsh
         run: ./.github/scripts/assert-windows-stack-reserve.ps1 -BinaryPath "target/${{ matrix.target }}/release/dataz.exe"
 
-      - name: Verify Windows bundles
-        shell: pwsh
-        run: |
-          $bundleRoot = "target/${{ matrix.target }}/release/bundle"
-          $nsisInstallers = @(
-            Get-ChildItem (Join-Path $bundleRoot "nsis") -Filter "*.exe" -File -ErrorAction SilentlyContinue
-          )
-          $msiInstallers = @(
-            Get-ChildItem (Join-Path $bundleRoot "msi") -Filter "*.msi" -File -ErrorAction SilentlyContinue
-          )
-          if ($nsisInstallers.Count -eq 0) {
-            throw "No NSIS installer was produced for ${{ matrix.target }}"
-          }
-          if ($msiInstallers.Count -eq 0) {
-            throw "No MSI installer was produced for ${{ matrix.target }}"
-          }
-      - name: Verify installer signatures before public staging
-        if: vars.DATAZ_WINDOWS_SIGNING == 'true'
-        shell: pwsh
-        run: |
-          $bundleRoot = "target/${{ matrix.target }}/release/bundle"
-          $nsisInstallers = Get-ChildItem (Join-Path $bundleRoot "nsis") -Filter "*.exe" -File
-          $msiInstallers = Get-ChildItem (Join-Path $bundleRoot "msi") -Filter "*.msi" -File
-          ./.github/scripts/assert-authenticode.ps1 -Path @(
-            $nsisInstallers.FullName
-            $msiInstallers.FullName
-          )
-
-      - name: Stage standard Windows updater packages
-        shell: pwsh
-        run: node .github/scripts/release-updater-assets.mjs stage "${env:RELEASE_TAG}" updater "${{ matrix.target }}"
-
-      - name: Stage Windows WebView2 offline installer
-        # Tauri resolves the WebView2 standalone (offline) installer for every
-        # non-x64 arch to the x86 build (windows/util.rs), so an arm64 "offline"
-        # package would ship a ~190 MB x86 runtime that arm64 Dataz cannot load.
-        # Windows on ARM already includes WebView2, so publish x64 only.
-        if: vars.DATAZ_WINDOWS_SIGNING == 'true' && matrix.arch == 'x64'
+      - name: Package Windows MSIX
         shell: pwsh
         env:
-          SSIGNCODE_OPERATOR_PWD: ${{ secrets.VSIGN_OPERATOR_PWD }}
-          VSIGN_KEY_PIN: ${{ secrets.VSIGN_KEY_PIN }}
-        run: |
-          $tagVersion = "${env:RELEASE_TAG}".TrimStart("v")
-          $version = $tagVersion -replace '-beta\..*$', ''
-          $arch = "${{ matrix.arch }}"
-          $bundleDir = "target/${{ matrix.target }}/release/bundle/nsis"
-          $offlineName = "dataz_${version}_${arch}-offline-setup.exe"
-          $before = @{}
-
-          if (Test-Path $bundleDir) {
-            Get-ChildItem $bundleDir -Filter "*.exe" | ForEach-Object { $before[$_.FullName] = $_.LastWriteTimeUtc }
-          }
-
-          pnpm tauri bundle --bundles nsis --target ${{ matrix.target }} `
-            --config src-tauri/tauri.unsigned-updater.conf.json `
-            --config src-tauri/tauri.webview2-offline.conf.json `
-            --config src-tauri/tauri.vsign.conf.json
-
-          $installer = Get-ChildItem $bundleDir -Filter "*.exe" |
-            Where-Object { !$before.ContainsKey($_.FullName) -or $_.LastWriteTimeUtc -gt $before[$_.FullName] } |
-            Sort-Object LastWriteTimeUtc -Descending |
-            Select-Object -First 1
-
-          if (!$installer) {
-            throw "Missing WebView2 offline installer in ${bundleDir}"
-          }
-
-          ./.github/scripts/assert-authenticode.ps1 -Path $installer.FullName
-          Copy-Item $installer.FullName (Join-Path "updater" $offlineName) -Force
-
-      - name: Stage Windows portable ZIP
-        if: vars.DATAZ_WINDOWS_SIGNING == 'true'
-        timeout-minutes: 20
-        shell: pwsh
-        env:
-          SSIGNCODE_OPERATOR_PWD: ${{ secrets.VSIGN_OPERATOR_PWD }}
-          VSIGN_KEY_PIN: ${{ secrets.VSIGN_KEY_PIN }}
-        run: |
-          $tagVersion = "${env:RELEASE_TAG}".TrimStart("v")
-          $version = $tagVersion -replace '-beta\..*$', ''
-          $arch = "${{ matrix.arch }}"
-          $portableRoot = "portable"
-          $portableDir = Join-Path $portableRoot "dataz_${version}_${arch}"
-          $zipName = "dataz_${version}_${arch}-portable.zip"
-          $exePath = "target/${{ matrix.target }}/release/dataz.exe"
-          $cargoMetadata = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
-          $appVersion = ($cargoMetadata.packages | Where-Object { $_.name -eq "dataz" } | Select-Object -First 1).version
-
-          if (!(Test-Path $exePath)) {
-            throw "Missing Windows executable: $exePath"
-          }
-          if (!$appVersion -or ($appVersion -ne $version -and $appVersion -ne $tagVersion)) {
-            throw "Release tag version $tagVersion or base version $version does not match the built Dataz package version $appVersion"
-          }
-
-          ./.github/scripts/vsign-sign.ps1 -FilePath $exePath
-          ./.github/scripts/assert-authenticode.ps1 -Path $exePath
-
-          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
-          Copy-Item $exePath (Join-Path $portableDir "dataz.exe") -Force
-          Copy-Item "LICENSE" (Join-Path $portableDir "LICENSE") -Force
-          Copy-Item "NOTICE" (Join-Path $portableDir "NOTICE") -Force
-          Copy-Item "README.md" (Join-Path $portableDir "README.md") -Force
-          Set-Content -Path (Join-Path $portableDir "portable.dataz") -Value "" -NoNewline
-
-          $portableExe = Join-Path $portableDir "dataz.exe"
-          $manifest = [ordered]@{
-            schema_version = 1
-            version = $appVersion
-            arch = $arch
-            executable = "dataz.exe"
-            executable_sha256 = (Get-FileHash -LiteralPath $portableExe -Algorithm SHA256).Hash.ToLowerInvariant()
-          } | ConvertTo-Json
-          Set-Content -Path (Join-Path $portableDir "portable-update.json") -Value $manifest -Encoding utf8NoBOM
-
-          Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath (Join-Path "updater" $zipName) -Force
-
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_DISPLAY: ${{ vars.STORE_DISPLAY }}
+        run: ./.github/scripts/make-store-package.ps1 -Arch ${{ matrix.arch }} -Target ${{ matrix.target }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ${{ vars.DATAZ_WINDOWS_SIGNING == 'true' && 'updater' || 'unsigned-test-only' }}-${{ matrix.target }}
-          path: updater/
+          name: msix-${{ matrix.arch }}
+          path: dataz-${{ matrix.arch }}.msix
           if-no-files-found: error
 
-      - name: Show sccache stats
-        if: always()
-        continue-on-error: true
-        shell: bash
-        run: ${SCCACHE_PATH} --show-stats
+  store-bundle:
+    needs: build-windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: msix-*
+          path: packages
+          merge-multiple: true
+      - shell: pwsh
+        run: ./.github/scripts/make-store-package.ps1 -Arch bundle
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dataz-store-submission
+          path: dataz.msixbundle
+          if-no-files-found: error
 
-      - name: Remove temporary VSign files
-        if: always()
+  store-submit:
+    needs: [publish, store-bundle]
+    if: >-
+      github.repository == 'Mfuon2/dataz' && vars.STORE_SUBMIT == 'true' &&
+      !contains(github.ref_name, '-beta.')
+    runs-on: windows-2022
+    environment: dataz-store
+    concurrency: dataz-store-submit
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dataz-store-submission
+      - uses: microsoft/setup-msstore-cli@c24887784bbe66540af0bc4b8f5a808587df15d2
+        with:
+          version: v0.4.5
+      - name: Submit stable update for certification
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+          TENANT: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          SELLER: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          CLIENT: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
         run: |
-          $workDir = if ([string]::IsNullOrWhiteSpace($env:VSIGN_WORK_DIR)) {
-            Join-Path $env:RUNNER_TEMP "vsign-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          } else {
-            $env:VSIGN_WORK_DIR
-          }
-          if (Test-Path -LiteralPath $workDir) {
-            Remove-Item -LiteralPath $workDir -Recurse -Force
-          }
+          $stable = gh api "repos/$env:GITHUB_REPOSITORY/commits/stable" --jq .sha
+          if ($LASTEXITCODE -or $stable -ne $env:GITHUB_SHA) { throw "Cannot verify current stable release" }
+          if (!$env:PRODUCT) { throw "Missing Store product ID" }
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
+          if ($LASTEXITCODE) { throw "Partner Center authentication failed" }
+          msstore publish ./dataz.msixbundle --appId $env:PRODUCT
 
   jdbc-plugin:
     needs: release-ready
@@ -570,10 +475,7 @@ jobs:
           if-no-files-found: error
 
   sign-updater:
-    needs: [build, build-windows, jdbc-plugin]
-    if: >-
-      always() && !cancelled() && needs.build.result == 'success' && needs.jdbc-plugin.result == 'success' &&
-      (needs.build-windows.result == 'success' || vars.DATAZ_WINDOWS_SIGNING != 'true')
+    needs: [build, jdbc-plugin]
     runs-on: ubuntu-22.04
     environment: dataz-updater
     permissions:
@@ -596,10 +498,12 @@ jobs:
           merge-multiple: true
       - name: Sign updater packages
         env:
-          DATAZ_WINDOWS_SIGNING: ${{ vars.DATAZ_WINDOWS_SIGNING }}
           UPDATER_SIGNING_KEY_BASE64: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_BASE64 }}
           UPDATER_SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: node .github/scripts/release-updater-assets.mjs sign "${RELEASE_TAG}" "$RUNNER_TEMP/updater"
+      - name: Generate Homebrew cask from signed disk images
+        if: "!contains(github.ref_name, '-beta.')"
+        run: node .github/scripts/homebrew-cask.mjs "$RELEASE_TAG" "$RUNNER_TEMP/updater"
       - name: Stage verified release
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -653,6 +557,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     concurrency:
       group: dataz-web-${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
       cancel-in-progress: false
@@ -707,3 +613,75 @@ jobs:
           fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
           docker buildx imagetools create "${tags[@]}" "$ref"
+
+  docker-hub:
+    needs: web-package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    concurrency: docker-hub-${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
+    env:
+      HUB: docker.io/mfuon2/dataz
+      DIGEST: ${{ needs.web-package.outputs.digest }}
+    steps:
+      - name: Authenticate to Docker Hub and GHCR
+        id: login
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TOKEN" ]]; then
+            echo "::warning::Set DOCKERHUB_TOKEN to enable Docker Hub publication."
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends skopeo
+          printf '%s' "$TOKEN" | skopeo login docker.io -u mfuon2 --password-stdin
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Mirror the verified multi-platform image
+        if: steps.login.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          source="docker://ghcr.io/mfuon2/dataz@$DIGEST"
+          skopeo copy --all --preserve-digests "$source" "docker://$HUB:$RELEASE_TAG"
+          branch=stable
+          channels=(stable latest)
+          if [[ "$RELEASE_TAG" == *-beta.* ]]; then
+            branch=beta
+            channels=(beta)
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
+          for channel in "${channels[@]}"; do
+            skopeo copy --all --preserve-digests "$source" "docker://$HUB:$channel"
+          done
+
+  homebrew:
+    needs: publish
+    if: github.repository == 'Mfuon2/dataz' && !contains(github.ref_name, '-beta.') && vars.HOMEBREW_TAP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency: dataz-homebrew
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Mfuon2/homebrew-dataz
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - name: Update the stable Dataz cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/stable" --jq .sha)" == "$GITHUB_SHA" ]] || exit 0
+          mkdir -p Casks
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -p dataz.rb -D Casks --clobber
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/dataz.rb
+          git diff --cached --quiet && exit 0
+          git commit -m "Update Dataz to $RELEASE_TAG"
+          git push origin HEAD

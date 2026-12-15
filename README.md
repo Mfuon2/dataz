@@ -14,13 +14,19 @@
 
 ## Get started
 
-Choose a desktop build for macOS, Windows, or Linux from [dataz Releases](https://github.com/Mfuon2/dataz/releases), or [build from source](#develop-and-build). Start with a local SQLite file or an existing database connection. Open the query editor, run a query, then inspect the results and schema in the workspace.
+Download a macOS DMG or Linux AppImage, DEB or RPM from [Dataz Releases](https://github.com/Mfuon2/dataz/releases), or [build from source](#develop-and-build). Windows distribution uses the Microsoft Store after certification. See the [distribution guide](docs/releasing-dataz.md) for Homebrew and supported architectures. Start with a local SQLite file or an existing database connection. Open the query editor, run a query, then inspect the results and schema in the workspace.
 
 The interface opens in English on first launch. Change your language in Settings.
 
 ### Run in a browser
 
-Build the self-hosted web app with Docker Compose.
+Once the [Docker Hub image](https://hub.docker.com/r/mfuon2/dataz) is published, set a strong `DATAZ_PASSWORD` in your shell and run the stable image.
+
+```sh
+docker run --rm -p 127.0.0.1:4224:4224 -e DATAZ_PASSWORD -v dataz-data:/app/data mfuon2/dataz:stable
+```
+
+You can also build the self-hosted web app with Docker Compose.
 
 ```sh
 docker compose -f deploy/docker-compose.yml up -d --build

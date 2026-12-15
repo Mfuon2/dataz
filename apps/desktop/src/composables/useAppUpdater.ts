@@ -203,7 +203,8 @@ export async function resolveUpdaterProxy(): Promise<string | undefined> {
 export function useAppUpdater(options: UseAppUpdaterOptions = {}) {
   const { t } = useI18n();
   const settingsStore = useSettingsStore();
-  const updaterDisabled = import.meta.env.VITE_DBX_DISABLE_UPDATER === "1";
+  const storeBuild = import.meta.env.VITE_DATAZ_STORE_BUILD === "1";
+  const updaterDisabled = storeBuild || import.meta.env.VITE_DBX_DISABLE_UPDATER === "1";
   type Phase = "idle" | "checking" | "downloading" | "ready" | "preparing" | "installing" | "restart";
   const phase = ref<Phase>("idle");
   const downloaded = ref<api.DownloadedUpdate | null>(null);
@@ -228,7 +229,7 @@ export function useAppUpdater(options: UseAppUpdaterOptions = {}) {
   // Hiding the toolbar update entry opts the app out of background update
   // nagging (#11041): silent startup/hourly/retry checks stop, while the
   // explicit "Check for updates" action in settings keeps working.
-  const updateEntryVisible = computed(() => settingsStore.editorSettings.toolbarItems?.checkUpdates !== false);
+  const updateEntryVisible = computed(() => !storeBuild && settingsStore.editorSettings.toolbarItems?.checkUpdates !== false);
   const hasUpdateAvailable = computed(() => isDownloadingUpdate.value || ((updateDownloaded.value || updateReady.value || updateInfo.value?.update_available === true) && !isUpdateIgnored(updateInfo.value, settingsStore.editorSettings.ignoredUpdateVersion)));
   /** What the update dialog renders: an ignored release stops offering itself. */
   const visibleUpdateInfo = computed(() => effectiveUpdateInfo(updateInfo.value, settingsStore.editorSettings.ignoredUpdateVersion, updateDownloaded.value || updateReady.value));
@@ -351,6 +352,11 @@ export function useAppUpdater(options: UseAppUpdaterOptions = {}) {
     }
   }
   async function checkUpdates(checkOptions: CheckUpdatesOptions = {}) {
+    if (storeBuild) {
+      const productId = import.meta.env.VITE_DATAZ_STORE_PRODUCT_ID;
+      if (!checkOptions.silent) openUrl(productId ? `https://apps.microsoft.com/detail/${encodeURIComponent(productId)}` : "https://apps.microsoft.com/");
+      return;
+    }
     if (updaterDisabled || disposed || isIgnoringUpdate.value) return;
     if (checkOptions.silent && !updateEntryVisible.value) return;
     if (shouldOpenUpdateDialog(checkOptions)) showUpdateDialog.value = true;

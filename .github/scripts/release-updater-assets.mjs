@@ -8,7 +8,6 @@ if (!["stage", "sign"].includes(command) || !/^v\d+\.\d+\.\d+(?:-beta\.\d{8}\.\d
   throw new Error("Usage: release-updater-assets.mjs <stage|sign> <release tag> <asset directory> [target]");
 }
 const version = tag.slice(1);
-const baseVersion = version.split("-")[0];
 const assets = resolve(directory);
 
 const updaterAssets = {
@@ -24,21 +23,12 @@ const updaterAssets = {
     deb: `dataz_${version}_arm64.deb`,
     rpm: `dataz_${version}_arm64.rpm`,
   },
-  "windows-x86_64": { msi: `dataz_${version}_x64_en-US.msi`, nsis: `dataz_${version}_x64-setup.exe` },
-  "windows-aarch64": { msi: `dataz_${version}_arm64_en-US.msi`, nsis: `dataz_${version}_arm64-setup.exe` },
 };
 
 const config = JSON.parse(readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
 const productName = config.productName;
 const macInstallers = { "darwin-x86_64": `dataz_${version}_x64.dmg`, "darwin-aarch64": `dataz_${version}_arm64.dmg` };
-const windows = command === "stage" || process.env.DATAZ_WINDOWS_SIGNING === "true";
-if (!windows) {
-  delete updaterAssets["windows-x86_64"];
-  delete updaterAssets["windows-aarch64"];
-}
-const portableAssets = windows ? ["x64", "arm64"].map((arch) => `dataz_${baseVersion}_${arch}-portable.zip`) : [];
-const offlineAssets = windows ? [`dataz_${baseVersion}_x64-offline-setup.exe`] : [];
-const signedAssets = [...Object.values(updaterAssets).flatMap(Object.values), ...portableAssets, ...offlineAssets];
+const signedAssets = Object.values(updaterAssets).flatMap(Object.values);
 const jdbcAsset = "dataz-jdbc-plugin-latest.zip";
 const expectedAssets = [...signedAssets, ...Object.values(macInstallers), jdbcAsset];
 
@@ -48,8 +38,6 @@ if (command === "stage") {
     "aarch64-apple-darwin": "darwin-aarch64",
     "x86_64-unknown-linux-gnu": "linux-x86_64",
     "aarch64-unknown-linux-gnu": "linux-aarch64",
-    "x86_64-pc-windows-msvc": "windows-x86_64",
-    "aarch64-pc-windows-msvc": "windows-aarch64",
   };
   const platform = targets[target];
   if (!platform) throw new Error(`Unsupported updater target: ${target}`);
