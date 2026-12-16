@@ -7,37 +7,9 @@ description: Use the native dataz CLI to read connections, schemas, query result
 
 ## Install
 
-### npm
+Check availability for your platform in the [CLI installation guide](https://github.com/Mfuon2/dataz/blob/stable/packages/cli/README.md). After installing, run `dataz --help` and `dataz doctor --json` before setting up automation.
 
-```bash
-npm install -g @dataz-app/cli
-```
-
-### Homebrew
-
-```bash
-brew install Mfuon2/tap/dataz-cli
-```
-
-Node.js 18.18.0 or newer is required for the npm launcher. The CLI itself does not depend on `better-sqlite3` or a Node.js native-module ABI. Homebrew users do not need to manage Node.js separately.
-
-### Standalone native binary
-
-The `packages-v*` GitHub Release provides native CLI archives for macOS, Linux, and Windows. Download the archive matching your platform, verify it with `CLI-SHA256SUMS`, extract it, and run `dataz` directly. Standalone binaries do not require Node.js.
-
-```bash
-tar -xzf dataz-cli-linux-x64-gnu.tar.gz
-chmod +x dataz
-./dataz --version
-```
-
-Set `DATAZ_DATA_DIR` when using a custom or portable dataz data directory.
-
-Check the installed version:
-
-```bash
-dataz --version
-```
+Set `DATAZ_DATA_DIR` when using a custom Dataz profile directory.
 
 ## Official Agent Skill
 
@@ -105,7 +77,7 @@ By default, CLI reads the same `dataz.db` connection store used by Desktop and M
 - Direct-query types can run while Desktop is closed
 - Bridge types require Desktop to be running and discoverable through the bridge port file in the data directory
 - Agent/JDBC, DuckDB, and other external-driver paths still require matching components installed through dataz
-- `dataz open` is always a Desktop UI operation and returns `DBX_NOT_RUNNING` when the app is unavailable
+- `dataz open` is always a Desktop UI operation and returns `DATAZ_NOT_RUNNING` when the app is unavailable
 
 ### dataz Web and Docker
 
@@ -179,7 +151,7 @@ CLI JSON errors use stable codes:
 | `CONNECTION_STORE_ERROR` | dataz connection storage exists but could not be read |
 | `CONNECTION_NOT_FOUND`   | No dataz connection matched the requested name        |
 | `SQL_BLOCKED`            | SQL safety rules blocked execution                  |
-| `DBX_NOT_RUNNING`        | dataz Desktop bridge is unavailable                   |
+| `DATAZ_NOT_RUNNING`        | dataz Desktop bridge is unavailable                   |
 | `HOME_NOT_FOUND`         | The default user skills directory cannot be resolved |
 | `SKILL_MODIFIED`         | An unmanaged or locally edited dataz Skill was found  |
 | `SKILL_PATH_UNSAFE`      | A managed Skill path is a symbolic link             |
@@ -275,7 +247,7 @@ open 'dataz://connection/new?type=ssh&host=10.0.0.9&port=22&user=root&name=prod-
 Built-in database types win first. When nothing matches, dataz falls back to the `database_type` a plugin registered (for example `ssh`). If several plugins register the same type, qualify it with `<plugin ID>/<provider ID>`:
 
 ```bash
-open 'dataz://connection/new?type=io.dbx.ssh/io.dbx.ssh.connection&host=10.0.0.9&user=root'
+open 'dataz://connection/new?type=io.dataz.ssh/io.dataz.ssh.connection&host=10.0.0.9&user=root'
 ```
 
 Plugin connections accept only the generic fields (`name`, `host`, `port`, `user`, `password`, `one_time`); provider-specific fields such as a private key path or SSH agent live in dataz's saved connection. `url` applies to built-in database types only and is rejected for plugin connections. Without the plugin installed, the link fails as an unsupported connection type.

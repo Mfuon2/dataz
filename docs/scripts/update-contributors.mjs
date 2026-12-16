@@ -1,17 +1,17 @@
 import { resolve } from "node:path";
 import { writeContributorSnapshot, writeStarsSnapshot } from "./contributor-snapshot.mjs";
 
-const repository = process.env.DBX_GITHUB_REPOSITORY || "Mfuon2/dataz";
+const repository = process.env.DATAZ_GITHUB_REPOSITORY || "Mfuon2/dataz";
 const token = process.env.GITHUB_TOKEN;
 const apiBase = "https://api.github.com";
 const outputPath = resolve(import.meta.dirname, "../data/contributors.json");
-// 导航栏星标 pill 只需要数字，单独存一个极小的快照，避免把 155K 的 contributors.json 打进客户端包。
+
 const starsOutputPath = resolve(import.meta.dirname, "../data/stars.json");
 
 const headers = {
   Accept: "application/vnd.github+json",
   "X-GitHub-Api-Version": "2022-11-28",
-  "User-Agent": "dbx-contributor-sync",
+  "User-Agent": "dataz-contributor-sync",
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
 };
 

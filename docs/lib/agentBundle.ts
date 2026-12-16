@@ -163,7 +163,7 @@ export function computeBundlePlan(registry: AgentRegistry, platform: string, sel
     requiresJre,
     includeJre: effectiveIncludeJre,
     totalDownloadBytes,
-    filename: `dbx-agents-offline-custom-${platform}.zip`,
+    filename: `dataz-agents-offline-custom-${platform}.zip`,
   };
 }
 
@@ -588,10 +588,6 @@ export async function assembleCustomBundle(
   return { blob, filename: plan.filename };
 }
 
-/** CNB mirror URL for a GitHub agents-release asset (CORS-enabled). */
-export function cnbMirrorUrl(githubUrl: string): string {
-  return githubUrl.replace("https://github.com/t8y2/dbx/releases/download/", "https://cnb.cool/dbxio.com/dbx/-/releases/download/");
-}
 
 /** Same-origin worker proxy URL for GitHub agents-release assets (no CORS on GitHub). */
 export function proxyUrl(origin: string, githubUrl: string): string {

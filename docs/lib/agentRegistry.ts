@@ -5,7 +5,7 @@ export interface ArtifactInfo {
   size: number;
 }
 
-export type DownloadSource = "github" | "cnb" | "official";
+export type DownloadSource = "github" | "official";
 
 export interface DownloadLink {
   source: DownloadSource;
@@ -93,9 +93,10 @@ export interface AgentDownloadCatalog {
   nativeAgents: NativeAgentDisplayEntry[];
 }
 
-const JDBC_PLUGIN_DOWNLOAD_URL = "https://dl.dbxio.com/releases/latest/dbx-jdbc-plugin-latest.zip";
-const GITHUB_RELEASE_DOWNLOAD_PREFIX = "https://github.com/t8y2/dbx/releases/download/";
-const CNB_RELEASE_DOWNLOAD_PREFIX = "https://cnb.cool/dbxio.com/dbx/-/releases/download/";
+const JDBC_PLUGIN_DOWNLOAD_URL = "https://github.com/Mfuon2/dataz/releases/latest/download/dataz-jdbc-plugin-latest.zip";
+const GITHUB_RELEASE_DOWNLOAD_PREFIX = "https://github.com/Mfuon2/dataz/releases/download/";
+// Agent archive filenames are still part of the installed driver protocol.
+const AGENT_ASSET_PREFIX = /^(?:dataz|dbx)-/;
 const MIN_APP_VERSION = "0.6.0";
 const driverVersionMap = driverVersions as Record<string, string>;
 
@@ -148,10 +149,10 @@ const driverLabels: Record<string, string> = {
   tdengine: "TDengine",
   teradata: "Teradata",
   trino: "Trino",
-  uxdb: "优炫 UXDB",
+  uxdb: "UXDB",
   vastbase: "Vastbase",
   vertica: "Vertica",
-  xugu: "虚谷 XuguDB",
+  xugu: "XuguDB",
   yashandb: "YashanDB",
   zookeeper: "Apache ZooKeeper",
 };
@@ -206,20 +207,21 @@ function registryReleaseAssets(registry: AgentRegistry): GitHubReleaseAsset[] {
 
   for (const [jreKey, jre] of Object.entries(registry.jres ?? {})) {
     for (const [platformKey, artifact] of Object.entries(jre.platforms ?? {})) {
-      addArtifact(artifact, `dbx-jre-${jreKey}-${platformKey}.tar.zst`);
+      addArtifact(artifact, `dataz-jre-${jreKey}-${platformKey}.tar.zst`);
     }
   }
 
   for (const [driverKey, driver] of Object.entries(registry.drivers ?? {})) {
-    addArtifact(driver.jar, `dbx-agent-${driverKey}-${driver.version ?? "latest"}.tar.zst`);
+    addArtifact(driver.jar, `dataz-agent-${driverKey}-${driver.version ?? "latest"}.tar.zst`);
     for (const [platformKey, artifact] of Object.entries(driver.native ?? {})) {
-      addArtifact(artifact, `dbx-agent-${driverKey}-${driver.version ?? "latest"}-${platformKey}.tar.zst`);
+      addArtifact(artifact, `dataz-agent-${driverKey}-${driver.version ?? "latest"}-${platformKey}.tar.zst`);
     }
   }
 
   if (releaseAssetUrl) {
     for (const platformKey of Object.keys(registry.jres?.["21"]?.platforms ?? {})) {
-      const name = `dbx-agents-offline-${platformKey}.zip`;
+      const prefix = releaseAssetName(releaseAssetUrl, "").split("-", 1)[0];
+      const name = `${prefix}-agents-offline-${platformKey}.zip`;
       assets.set(name, {
         name,
         size: 0,
@@ -237,12 +239,11 @@ export function downloadLinksFor(url: string): DownloadLink[] {
 
   return [
     { source: "github", url },
-    { source: "cnb", url: `${CNB_RELEASE_DOWNLOAD_PREFIX}${releasePath}` },
   ];
 }
 
 function assetMap(assets: GitHubReleaseAsset[]): Map<string, GitHubReleaseAsset> {
-  return new Map(assets.map((asset) => [asset.name, asset]));
+  return new Map(assets.map((asset) => [asset.name.replace(AGENT_ASSET_PREFIX, "dataz-"), asset]));
 }
 
 export function buildAgentDownloadCatalogFromRegistry(registry: AgentRegistry): AgentDownloadCatalog {
@@ -269,7 +270,7 @@ export function buildAgentDownloadCatalog(assets: GitHubReleaseAsset[]): AgentDo
 export function buildJdbcPluginDownloadEntry(): JdbcPluginDownloadEntry {
   return {
     label: "JDBC Plugin",
-    filename: "dbx-jdbc-plugin-latest.zip",
+    filename: "dataz-jdbc-plugin-latest.zip",
     url: JDBC_PLUGIN_DOWNLOAD_URL,
   };
 }
@@ -277,7 +278,7 @@ export function buildJdbcPluginDownloadEntry(): JdbcPluginDownloadEntry {
 export function buildJreEntries(assets: GitHubReleaseAsset[]): JreDisplayEntry[] {
   return assets
     .map((asset) => {
-      const match = /^dbx-jre-(\d+)-(.+)\.tar\.(?:zst|gz)$/.exec(asset.name);
+      const match = /^dataz-jre-(\d+)-(.+)\.tar\.(?:zst|gz)$/.exec(asset.name.replace(AGENT_ASSET_PREFIX, "dataz-"));
       if (!match) return null;
 
       const [, jreKey, platformKey] = match;
@@ -301,7 +302,7 @@ export function buildDriverEntries(assets: GitHubReleaseAsset[]): DriverDisplayE
   return currentDriverKeys
     .map((key) => {
       const version = driverVersionMap[key] ?? "";
-      const asset = byName.get(`dbx-agent-${key}-${version}.tar.zst`) ?? byName.get(`dbx-agent-${key}-${version}.zip`) ?? byName.get(`dbx-agent-${key}-${version}.jar`) ?? byName.get(`dbx-agent-${key}.jar`);
+      const asset = byName.get(`dataz-agent-${key}-${version}.tar.zst`) ?? byName.get(`dataz-agent-${key}-${version}.zip`) ?? byName.get(`dataz-agent-${key}-${version}.jar`) ?? byName.get(`dataz-agent-${key}.jar`);
       if (!asset) return null;
 
       return {
@@ -340,9 +341,9 @@ export function buildNativeAgentEntries(assets: GitHubReleaseAsset[]): NativeAge
   const platforms = "macos-aarch64|macos-x64|linux-aarch64|linux-x64|windows-aarch64|windows-x64";
 
   for (const asset of assets) {
-    const packageMatch = new RegExp(`^dbx-agent-(${currentDriverKeyPattern})-(.+)-(${platforms})\\.(?:tar\\.zst|zip)$`).exec(asset.name);
-    const versionedMatch = new RegExp(`^dbx-agent-(${currentDriverKeyPattern})-(.+)-(${platforms})(?:\\.exe)?$`).exec(asset.name);
-    const legacyMatch = new RegExp(`^dbx-agent-(${currentDriverKeyPattern})-(${platforms})(?:\\.exe)?$`).exec(asset.name);
+    const packageMatch = new RegExp(`^dataz-agent-(${currentDriverKeyPattern})-(.+)-(${platforms})\\.(?:tar\\.zst|zip)$`).exec(asset.name.replace(AGENT_ASSET_PREFIX, "dataz-"));
+    const versionedMatch = new RegExp(`^dataz-agent-(${currentDriverKeyPattern})-(.+)-(${platforms})(?:\\.exe)?$`).exec(asset.name.replace(AGENT_ASSET_PREFIX, "dataz-"));
+    const legacyMatch = new RegExp(`^dataz-agent-(${currentDriverKeyPattern})-(${platforms})(?:\\.exe)?$`).exec(asset.name.replace(AGENT_ASSET_PREFIX, "dataz-"));
     const match = packageMatch ?? versionedMatch ?? legacyMatch;
     if (!match) continue;
 
@@ -373,7 +374,7 @@ export function buildNativeAgentEntries(assets: GitHubReleaseAsset[]): NativeAge
 export function buildOfflineBundleEntries(assets: GitHubReleaseAsset[]): OfflineBundleEntry[] {
   return assets
     .map((asset) => {
-      const match = /^dbx-agents-offline-(.+)\.zip$/.exec(asset.name);
+      const match = /^dataz-agents-offline-(.+)\.zip$/.exec(asset.name.replace(AGENT_ASSET_PREFIX, "dataz-"));
       if (!match) return null;
       const platformKey = match[1];
       return {

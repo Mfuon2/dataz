@@ -234,7 +234,7 @@ Connection-scoped sessions hide connection-mutating and desktop UI tools.
 
 dataz plugins whose sidecar implements the `mcp/tools` bridge can be served by the `dataz` MCP server and merged into `tools/list` — no per-plugin `--mcp` process configuration in your client. Exposure is author opt-in: a plugin's tools appear only when its manifest declares an `mcp` contribution with `external_tools: true` (SSH, Files, Kafka, LDAP, ... any plugin can do it):
 
-- Tools are exposed as `dataz_<prefix>__<tool>`, with the prefix derived from the plugin id's last segment: `io.dbx.ssh` → `dataz_ssh__sftp_list_dir`, `io.dbx.kafka` → `dataz_kafka__kafka_topics_list`.
+- Tools are exposed as `dataz_<prefix>__<tool>`, with the prefix derived from the plugin id's last segment: `io.dataz.ssh` → `dataz_ssh__sftp_list_dir`, `io.dataz.kafka` → `dataz_kafka__kafka_topics_list`.
 - Connections stay host-bound: the plugin schema's `connectionId` / `connectionName` are removed and replaced by an optional `dataz_connection` argument that selects among the plugin's **saved connections allowed by the dataz MCP settings**. With exactly one allowed connection you can omit it. The host generates the lifecycle payload (credentials, runtime endpoint) from the saved connection — credentials never reach the model or client.
 - Scoped sessions (`DATAZ_MCP_SCOPE_*`), the global tool allowlist, and the connection allowlist constrain plugin tools exactly like the `dataz_*` tools.
 - The tool allowlist supports exact names and plugin wildcards: `dataz_<prefix>__<tool>` allows one tool, `dataz_<prefix>__*` one plugin, and `dataz_*__*` every plugin.
@@ -435,7 +435,7 @@ ports:
   - "4225:4224"
 ```
 
-Clients must supply `Authorization: Bearer <DATAZ_WEB_MCP_TOKEN>`. Browser-based clients additionally require `DATAZ_WEB_MCP_ALLOWED_ORIGINS` with their exact origin, such as `https://mcp.example.com`; native clients normally do not send an `Origin` header. When a reverse proxy adds a public path prefix, set `DATAZ_PUBLIC_BASE_PATH=/dbx`; the native endpoint then becomes `/dbx/mcp`. Native HTTP and the existing `DATAZ_WEB_URL` stdio adapter can coexist: they share dataz connections and MCP policy, while the adapter remains useful for clients that support only stdio.
+Clients must supply `Authorization: Bearer <DATAZ_WEB_MCP_TOKEN>`. Browser-based clients additionally require `DATAZ_WEB_MCP_ALLOWED_ORIGINS` with their exact origin, such as `https://mcp.example.com`; native clients normally do not send an `Origin` header. When a reverse proxy adds a public path prefix, set `DATAZ_PUBLIC_BASE_PATH=/dataz`; the native endpoint then becomes `/dataz/mcp`. Native HTTP and the existing `DATAZ_WEB_URL` stdio adapter can coexist: they share dataz connections and MCP policy, while the adapter remains useful for clients that support only stdio.
 
 ### Desktop UI tools
 

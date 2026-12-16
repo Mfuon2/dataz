@@ -5,8 +5,6 @@ import { Github, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { DocsLang } from "@/lib/i18n";
 
-const LANG_CYCLE = ["en", "cn"] as const satisfies readonly DocsLang[];
-const LANG_BUTTON_LABEL: Record<DocsLang, string> = { en: "EN", cn: "中" };
 
 const i18n = {
   en: {
@@ -17,23 +15,9 @@ const i18n = {
     community: "Community",
     contributors: "Contributors",
     drivers: "Offline Drivers",
-    langLabel: "Switch language",
     menu: "Open navigation",
     closeMenu: "Close navigation",
     navLabel: "Primary navigation",
-  },
-  cn: {
-    home: "首页",
-    docs: "文档",
-    plugins: "插件",
-    changelog: "更新日志",
-    community: "交流群",
-    contributors: "贡献者",
-    drivers: "离线驱动",
-    langLabel: "切换语言",
-    menu: "打开导航",
-    closeMenu: "关闭导航",
-    navLabel: "主导航",
   },
 };
 
@@ -41,18 +25,6 @@ export function LandingNav({ lang, active }: { lang: DocsLang; active?: "home" |
   const ref = useRef<HTMLElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const t = i18n[lang];
-  const otherLang = LANG_CYCLE[(LANG_CYCLE.indexOf(lang) + 1) % LANG_CYCLE.length];
-  const langHrefMap: Record<string, string> = {
-    databases: `/${otherLang}/databases`,
-    plugins: `/${otherLang}/plugins`,
-    changelog: `/${otherLang}/changelog`,
-    community: `/${otherLang}/community`,
-    issue: `/${otherLang}/issue`,
-    contributors: `/${otherLang}/contributors`,
-    drivers: `/${otherLang}/drivers`,
-    privacy: `/${otherLang}/privacy`,
-  };
-  const langHref = langHrefMap[active ?? ""] ?? `/${otherLang}`;
   const navItems = [
     { id: "home", href: `/${lang}`, label: t.home, tabletHidden: false },
     { id: "docs", href: `/${lang}/docs/what-is-dataz`, label: t.docs, tabletHidden: false },
@@ -119,9 +91,6 @@ export function LandingNav({ lang, active }: { lang: DocsLang; active?: "home" |
           ))}
           <Link href="https://github.com/Mfuon2/dataz" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub" className="landing-star-pill max-[760px]:hidden">
             <Github size={15} strokeWidth={2} aria-hidden="true" />
-          </Link>
-          <Link href={langHref} prefetch={false} aria-label={t.langLabel} title={t.langLabel} className="landing-nav-link ml-1.5 inline-flex h-9 items-center justify-center rounded-[7px] border border-landing-line px-3 text-[13px] font-[650] tracking-tight text-landing-muted" onClick={() => setMenuOpen(false)}>
-            {LANG_BUTTON_LABEL[otherLang]}
           </Link>
           <button
             type="button"

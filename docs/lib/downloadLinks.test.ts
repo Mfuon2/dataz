@@ -4,7 +4,7 @@ import { test } from "vitest";
 import { createInstallOptions } from "./downloadLinks";
 
 test("Windows downloads include standard, offline, and Windows 7 installers", () => {
-  const windowsOptions = createInstallOptions("cn", "0.5.82").filter((option) => option.id.startsWith("windows"));
+  const windowsOptions = createInstallOptions("en", "0.5.82").filter((option) => option.id.startsWith("windows"));
 
   assert.deepEqual(
     windowsOptions.map(({ id, iconId, label, description, driverLinkLabel, descriptionSuffix, badge, href }) => ({
@@ -22,30 +22,30 @@ test("Windows downloads include standard, offline, and Windows 7 installers", ()
         id: "windows",
         iconId: "windows",
         label: "Windows 10/11 (x64)",
-        description: "标准在线安装包",
+        description: "Standard online installer",
         driverLinkLabel: undefined,
         descriptionSuffix: undefined,
-        badge: "推荐",
+        badge: "Recommended",
         href: "https://github.com/Mfuon2/dataz/releases/download/v0.5.82/dataz_0.5.82_x64-setup.exe?v=0.5.82",
       },
       {
         id: "windows-offline",
         iconId: "windows",
-        label: "Windows10内网环境安装包",
-        description: "内置 WebView2 离线运行库 · 不含",
-        driverLinkLabel: "数据库离线驱动",
+        label: "Windows 10 intranet environment installer",
+        description: "Includes WebView2 offline runtime · Does not include",
+        driverLinkLabel: "offline database drivers",
         descriptionSuffix: undefined,
-        badge: "内网",
+        badge: "Intranet",
         href: "https://github.com/Mfuon2/dataz/releases/download/v0.5.82/dataz_0.5.82_x64-offline-setup.exe?v=0.5.82",
       },
       {
         id: "windows-7-offline",
         iconId: "windows-legacy",
-        label: "Windows 7 / Server\u00a02008\u00a0R2 及以上",
-        description: "内置 WebView2 离线运行库 · 不含",
-        driverLinkLabel: "数据库离线驱动",
+        label: "Windows 7 / Server\u00a02008\u00a0R2+",
+        description: "Includes WebView2 offline runtime · Does not include",
+        driverLinkLabel: "offline database drivers",
         descriptionSuffix: undefined,
-        badge: "旧系统",
+        badge: "Legacy",
         href: "https://github.com/Mfuon2/dataz/releases/download/v0.5.82/dataz_0.5.82_x64-win7-server2008r2-offline-setup.exe?v=0.5.82",
       },
     ],
@@ -61,7 +61,7 @@ test("all downloads use immutable versioned release paths", () => {
 });
 
 test("browser static package opens one guide with both architecture downloads", () => {
-  const options = createInstallOptions("cn", "0.6.0").filter((option) => option.action === "instructions");
+  const options = createInstallOptions("en", "0.6.0").filter((option) => option.action === "instructions");
 
   assert.deepEqual(
     options.map(({ id, iconId, label, href, browserStaticDownloads }) => ({ id, iconId, label, href, browserStaticDownloads })),
@@ -69,7 +69,7 @@ test("browser static package opens one guide with both architecture downloads", 
       {
         id: "linux-browser",
         iconId: "linux",
-        label: "Linux 浏览器版",
+        label: "Linux browser package",
         href: "https://github.com/Mfuon2/dataz/releases/download/v0.6.0/dataz_0.6.0_x64-browser-static.tar.gz?v=0.6.0",
         browserStaticDownloads: [
           {

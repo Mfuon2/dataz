@@ -88,10 +88,10 @@ A classic token also works, but grant only the `gist` scope.
   </Step>
 </Steps>
 
-DBX stores an encrypted `dbx-sync.json` file in the Gist. The snippet encryption password protects the complete snapshot, so the URL does not expose connection details, SQL, or settings. Existing plain-text snippets can still be downloaded once for migration.
+DATAZ stores an encrypted `dataz-sync.json` file in the Gist. The snippet encryption password protects the complete snapshot, so the URL does not expose connection details, SQL, or settings. Existing plain-text snippets can still be downloaded once for migration.
 
 <Callout type="warn">
-Plain-text snippets created by older versions cannot be safely migrated in place: updating the same Gist does not remove its revision history. Use **Migrate legacy snippet** instead. DBX encrypts the existing remote snapshot into a new snippet first, stores the new ID locally, and then rereads the old snippet before deleting it. If another device changed the old content, DBX stops automatic cleanup and tells you which old snippet must be deleted manually. If the old snapshot contains encrypted credentials, enter its original credentials password so DBX can verify them before cleanup. Rotate any credentials the old snippet may have exposed.
+Plain-text snippets created by older versions cannot be safely migrated in place: updating the same Gist does not remove its revision history. Use **Migrate legacy snippet** instead. DATAZ encrypts the existing remote snapshot into a new snippet first, stores the new ID locally, and then rereads the old snippet before deleting it. If another device changed the old content, DATAZ stops automatic cleanup and tells you which old snippet must be deleted manually. If the old snapshot contains encrypted credentials, enter its original credentials password so DATAZ can verify them before cleanup. Rotate any credentials the old snippet may have exposed.
 </Callout>
 
 ### Restore on Another Device
@@ -136,15 +136,15 @@ Plain-text snippets created by older versions cannot be safely migrated in place
 2. Enter the personal access token. Leave the snippet ID empty on the first upload; dataz creates a private snippet and stores its ID.
 3. To restore elsewhere, enter the same snippet ID and select **Download**.
 
-Gitee snippets also use a `dbx-sync.json` file.
+Gitee snippets also use a `dataz-sync.json` file.
 
 ## GitLab Snippets (including self-managed instances)
 
 1. Create a personal access token in GitLab under **User Settings → Access Tokens** with `api` scope. Do not put the token in the instance URL.
 2. In Desktop, open **Settings → Sync → Snippets**, select **GitLab Snippets**, and enter the root URL of your GitLab instance (for example, `https://gitlab.example.com` or `http://gitlab.internal` on an internal network; the default is `https://gitlab.com`). URLs with credentials, queries, or fragments are rejected. Leaving the field or pressing Enter applies a changed instance.
-3. Enter the token and a snippet encryption password. Leave the ID empty for the first upload: dataz creates a private personal Snippet. Later uploads update `dbx-sync.json` in that Snippet. To restore on another device, provide the same instance, token, ID, and encryption password, then manually download.
+3. Enter the token and a snippet encryption password. Leave the ID empty for the first upload: dataz creates a private personal Snippet. Later uploads update `dataz-sync.json` in that Snippet. To restore on another device, provide the same instance, token, ID, and encryption password, then manually download.
 
-GitLab Snippets are **not** GitLab repository file sync. Each instance keeps its own local token, ID, and pending migration cleanup. Uploads and downloads do not merge automatically. A legacy plaintext DBX snapshot must use **Migrate legacy snippet**: DBX first creates an encrypted replacement, then rereads and deletes the old Snippet only if unchanged. If the old content has changed or cleanup fails, delete the old Snippet manually.
+GitLab Snippets are **not** GitLab repository file sync. Each instance keeps its own local token, ID, and pending migration cleanup. Uploads and downloads do not merge automatically. A legacy plaintext DATAZ snapshot must use **Migrate legacy snippet**: DATAZ first creates an encrypted replacement, then rereads and deletes the old Snippet only if unchanged. If the old content has changed or cleanup fails, delete the old Snippet manually.
 
 <Callout type="warn">HTTP transmits the GitLab access token in cleartext even though the snapshot is encrypted. Use HTTP only on a trusted internal network; prefer HTTPS for self-managed GitLab.</Callout>
 
@@ -159,7 +159,7 @@ Snapshots exclude credentials by default. To restore passwords on another device
 3. Upload the snapshot.
 4. On another device, enable **Restore encrypted credentials when downloading** and enter the same credentials password. Leave it off to keep local passwords unchanged.
 
-dataz derives the encryption key with **Argon2id** and uses **AES-256-GCM** encryption. Provider access tokens are encrypted with a device-local key and are never written to `dbx-sync.json`.
+dataz derives the encryption key with **Argon2id** and uses **AES-256-GCM** encryption. Provider access tokens are encrypted with a device-local key and are never written to `dataz-sync.json`.
 
 <Callout type="warn">
 Neither password can be recovered. An encrypted snippet cannot be restored without its snippet encryption password. For WebDAV, a snapshot without encrypted secrets can still be restored without a passphrase.
@@ -167,9 +167,9 @@ Neither password can be recovered. An encrypted snippet cannot be restored witho
 
 ## WebDAV
 
-Enter the WebDAV endpoint, username, application password, and remote snapshot path. The default path is `DBX/sync/snapshot.json`.
+Enter the WebDAV endpoint, username, application password, and remote snapshot path. The default path is `DATAZ/sync/snapshot.json`.
 
-Set the remote snapshot path to `DBX/sync/snapshot.zip` to enable ZIP snapshots. dataz compresses the same JSON snapshot into a ZIP containing only `snapshot.json` and uploads it as `application/zip`. Other paths still upload JSON. Downloads detect JSON or ZIP from the content, including JSON snapshots that older versions stored at a `.zip` path. Both the ZIP archive and its uncompressed JSON are limited to 100 MiB, and no files are extracted to disk. Compression is not encryption; existing sensitive-data encryption settings still apply.
+Set the remote snapshot path to `DATAZ/sync/snapshot.zip` to enable ZIP snapshots. dataz compresses the same JSON snapshot into a ZIP containing only `snapshot.json` and uploads it as `application/zip`. Other paths still upload JSON. Downloads detect JSON or ZIP from the content, including JSON snapshots that older versions stored at a `.zip` path. Both the ZIP archive and its uncompressed JSON are limited to 100 MiB, and no files are extracted to disk. Compression is not encryption; existing sensitive-data encryption settings still apply.
 
 Some WebDAV services, including CSTCloud Capsule, restrict both client applications and upload file types. For a client restriction, set User-Agent to an identifier accepted by the service (for example `Zotero/10.0.0`). It stays empty by default, which sends no User-Agent. Zotero-specific endpoints may also accept only `.zip` / `.prop` uploads, so changing User-Agent alone does not make JSON uploads compatible; try a ZIP snapshot in this case. For upload errors 403, 405 or 415, also check account write permissions and server policies. ZIP support does not bypass permission checks.
 
@@ -191,7 +191,7 @@ The snippet ID is incorrect, or the current token cannot access the private snip
 
 ### Where is the ID after the first upload?
 
-DBX stores it automatically. You can also find it in the URL of the GitHub Gist or Gitee snippet page.
+DATAZ stores it automatically. You can also find it in the URL of the GitHub Gist or Gitee snippet page.
 
 ### Can multiple devices synchronize automatically?
 

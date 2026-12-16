@@ -19,12 +19,7 @@ export function StaticSearchDialog(props: SharedProps) {
     tag,
     delayMs: 100,
     initOrama: (dbLocale) => {
-      if (dbLocale === "cn") {
-        return create({
-          schema: { _: "string" },
-          components: { tokenizer: createCjkSearchTokenizer() },
-        });
-      }
+
 
       return create({
         schema: { _: "string" },

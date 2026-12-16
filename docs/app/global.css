@@ -2,7 +2,7 @@
 @import "fumadocs-ui/css/ocean.css";
 @import "fumadocs-ui/css/preset.css";
 
-/* 路由跳转进度条（nprogress 风格），挂在语言布局 body 顶部 */
+
 
 .route-progress-bar {
   position: fixed;
@@ -52,17 +52,16 @@
   --color-fd-accent: #f0f0f0;
   --color-fd-accent-foreground: #171717;
   --color-fd-ring: #a3a3a3;
-  --dbx-surface: #fefefe;
-  --dbx-surface-soft: #f7f7f7;
-  --dbx-line: var(--color-fd-border);
-  --dbx-blue: #171717;
-  --dbx-sky: #737373;
-  --dbx-green: #525252;
-  --dbx-code-bg: #0a0a0a;
+  --dataz-surface: #fefefe;
+  --dataz-surface-soft: #f7f7f7;
+  --dataz-line: var(--color-fd-border);
+  --dataz-blue: #171717;
+  --dataz-sky: #737373;
+  --dataz-green: #525252;
+  --dataz-code-bg: #0a0a0a;
 }
 
-/* 深色版整体比亮色版抬一档：底色对齐 landing 的 --color-landing-bg，
-   其余灰阶按同样的 +17 平移，保持 fumadocs 原有的层级关系。 */
+
 .dark {
   --color-fd-background: #161616;
   --color-fd-foreground: #fafafa;
@@ -80,14 +79,14 @@
   --color-fd-accent: #373737;
   --color-fd-accent-foreground: #fff;
   --color-fd-ring: #595959;
-  --dbx-surface: #1b1b1b;
-  --dbx-surface-soft: #252525;
-  --dbx-line: var(--color-fd-border);
-  --dbx-blue: #fafafa;
-  --dbx-sky: #999;
-  --dbx-green: #d4d4d4;
-  /* 代码块比底色高一档（原来是 #050505 上的 #0a0a0a），跟着一起抬 */
-  --dbx-code-bg: #1b1b1b;
+  --dataz-surface: #1b1b1b;
+  --dataz-surface-soft: #252525;
+  --dataz-line: var(--color-fd-border);
+  --dataz-blue: #fafafa;
+  --dataz-sky: #999;
+  --dataz-green: #d4d4d4;
+
+  --dataz-code-bg: #1b1b1b;
 }
 
 html {
@@ -123,9 +122,7 @@ button {
   background: var(--color-fd-background);
 }
 
-/* landing 页面（根容器带 .landing 或 bg-landing-bg）要连 html 画布一起变深，
-   否则移动端上拉/橡皮筋回弹会露出亮色主题的 #fafafa。
-   /docs 走 fumadocs 自己的主题，页面里没有这两个容器，不受影响。 */
+
 html:has(:is(.landing, .bg-landing-bg)),
 body:has(:is(.landing, .bg-landing-bg)) {
   background: var(--color-landing-bg);
@@ -151,7 +148,7 @@ article h1 {
 }
 
 article h2 {
-  border-top: 1px solid var(--dbx-line);
+  border-top: 1px solid var(--dataz-line);
   margin-top: 2.35rem;
   padding-top: 1.35rem;
   letter-spacing: 0;
@@ -171,18 +168,18 @@ article p {
 }
 
 article a:not([class]) {
-  color: var(--dbx-blue);
+  color: var(--dataz-blue);
   font-weight: 560;
   text-decoration-color: color-mix(in srgb, var(--color-fd-primary) 32%, transparent);
   text-underline-offset: 3px;
 }
 
 article a:not([class]):hover {
-  text-decoration-color: var(--dbx-blue);
+  text-decoration-color: var(--dataz-blue);
 }
 
 article img {
-  border: 1px solid var(--dbx-line);
+  border: 1px solid var(--dataz-line);
   border-radius: 10px;
   box-shadow: 0 18px 54px color-mix(in srgb, black 12%, transparent);
 }
@@ -190,16 +187,16 @@ article img {
 article table {
   width: 100%;
   overflow: hidden;
-  border: 1px solid var(--dbx-line);
+  border: 1px solid var(--dataz-line);
   border-radius: 9px;
   border-collapse: separate;
   border-spacing: 0;
-  background: var(--dbx-surface);
+  background: var(--dataz-surface);
   font-size: 0.925rem;
 }
 
 article thead {
-  background: var(--dbx-surface-soft);
+  background: var(--dataz-surface-soft);
 }
 
 article th {
@@ -209,7 +206,7 @@ article th {
 
 article th,
 article td {
-  border-bottom: 1px solid var(--dbx-line);
+  border-bottom: 1px solid var(--dataz-line);
   padding: 0.78rem 0.92rem;
 }
 
@@ -220,7 +217,7 @@ article tr:last-child td {
 article pre {
   border: 1px solid color-mix(in srgb, var(--color-fd-border) 70%, transparent);
   border-radius: 10px;
-  background: var(--dbx-code-bg) !important;
+  background: var(--dataz-code-bg) !important;
   margin: 1rem 0 1.35rem;
   padding: 0.9rem 0;
   overflow-x: auto;
@@ -250,7 +247,7 @@ article pre .line {
 article figure.shiki {
   border-color: color-mix(in srgb, var(--color-fd-border) 74%, transparent);
   border-radius: 9px;
-  background: var(--dbx-code-bg) !important;
+  background: var(--dataz-code-bg) !important;
   margin: 0.85rem 0 1.05rem;
   box-shadow: 0 12px 28px color-mix(in srgb, black 12%, transparent);
 }
@@ -278,32 +275,32 @@ article figure.shiki button:hover {
 }
 
 article :not(pre) > code {
-  border: 1px solid var(--dbx-line);
+  border: 1px solid var(--dataz-line);
   border-radius: 6px;
   padding: 0.12rem 0.34rem;
   background: color-mix(in srgb, var(--color-fd-muted) 72%, transparent);
-  color: color-mix(in srgb, var(--color-fd-foreground) 88%, var(--dbx-blue));
+  color: color-mix(in srgb, var(--color-fd-foreground) 88%, var(--dataz-blue));
   font-size: 0.88em;
 }
 
 article a.block.rounded-xl,
 article a.flex.rounded-lg {
-  border-color: var(--dbx-line);
+  border-color: var(--dataz-line);
   border-radius: 9px;
-  background: var(--dbx-surface);
+  background: var(--dataz-surface);
   box-shadow: 0 1px 2px color-mix(in srgb, black 4%, transparent);
 }
 
 article a.block.rounded-xl:hover,
 article a.flex.rounded-lg:hover {
-  border-color: color-mix(in srgb, var(--color-fd-primary) 28%, var(--dbx-line));
-  background: color-mix(in srgb, var(--color-fd-accent) 58%, var(--dbx-surface));
+  border-color: color-mix(in srgb, var(--color-fd-primary) 28%, var(--dataz-line));
+  background: color-mix(in srgb, var(--color-fd-accent) 58%, var(--dataz-surface));
   box-shadow: 0 10px 28px color-mix(in srgb, black 7%, transparent);
 }
 
 article [role="tablist"].not-prose {
   border: 0;
-  border-bottom: 1px solid var(--dbx-line);
+  border-bottom: 1px solid var(--dataz-line);
   border-radius: 0;
   background: transparent;
   padding: 0 1rem;
@@ -320,11 +317,11 @@ article [role="tablist"].not-prose [role="tab"][data-state="active"] {
 }
 
 article [role="tabpanel"] {
-  border-color: var(--dbx-line);
+  border-color: var(--dataz-line);
 }
 
 article div[class*="border"] {
-  border-color: var(--dbx-line);
+  border-color: var(--dataz-line);
 }
 
 aside a[href*="/docs/"][class*="rounded-lg"][data-active="true"],
@@ -339,7 +336,7 @@ aside a[href*="/docs/"][class*="rounded-lg"][aria-current="page"] {
 }
 
 #nd-sidebar .dataz-docs-sidebar-footer {
-  border-top: 1px solid var(--dbx-line);
+  border-top: 1px solid var(--dataz-line);
   margin-inline: -1rem;
   padding: 0.8rem 1rem 0;
 }
@@ -410,8 +407,7 @@ a {
   background: var(--color-landing-bg);
   overflow: hidden;
   position: relative;
-  /* 建立层叠上下文，使 position:fixed 的负 z-index 星空层被约束在本页背景之上
-     （而非穿透到 body 之后消失），同时把 nav 等正 z-index 子元素限制在页面内 */
+
   isolation: isolate;
 }
 
@@ -430,22 +426,21 @@ a {
   text-decoration: none;
 }
 
-/* Starfield —— 预渲染的深空图层：基准星图 + 分层闪烁，靠合成层做缓慢漂移。 */
+
 
 .landing-starfield {
   overflow: hidden;
   pointer-events: none;
 }
 
-/* 固定铺满整个着陆页，沉到内容与 .landing::after 噪点层之下，仅在 .landing 背景之上。
-   fixed 层不随滚动；动画只作用于合成层，不触发整屏重绘。 */
+
 .landing-starfield--page {
   position: fixed;
   inset: 0;
   z-index: -1;
 }
 
-/* 200% 高的无缝星图轨道：向上平移一个视口高度后图案完全重合，循环无跳变。 */
+
 .landing-starfield-drift {
   position: absolute;
   top: 0;
@@ -595,7 +590,7 @@ a {
   color: var(--color-landing-ink);
 }
 
-/* GitHub 星标胶囊：导航栏右侧，替代原来的纯图标链接 */
+
 .landing-star-pill {
   display: inline-flex;
   align-items: center;

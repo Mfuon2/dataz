@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const DEFAULT_INPUT = "docs/content/docs";
-const DEFAULT_OUTPUT = "outputs/knowledge-base/DBX_knowledge_base_cn.md";
-const DEFAULT_LANG = "cn";
+const DEFAULT_OUTPUT = "outputs/knowledge-base/dataz-knowledge-base.md";
+const DEFAULT_LANG = "";
 
 await main();
 
@@ -89,7 +89,7 @@ function printHelp() {
 Options:
   --input <dir>      MDX docs directory. Default: ${DEFAULT_INPUT}
   --output <file>    Output Markdown path. Default: ${DEFAULT_OUTPUT}
-  --lang <suffix>    File language suffix, e.g. cn for *.cn.mdx. Default: ${DEFAULT_LANG}
+  --lang <suffix>    File language suffix, e.g. en for *.en.mdx. Default: unsuffixed MDX
 `);
 }
 
@@ -114,7 +114,7 @@ function parseFrontmatter(source) {
 
 function splitSections(body) {
   const sections = [];
-  let current = { heading: "概览", lines: [] };
+  let current = { heading: "Overview", lines: [] };
 
   for (const line of body.split("\n")) {
     const heading = line.match(/^(#{2,3})\s+(.+?)\s*$/);
@@ -135,7 +135,7 @@ function normalizeMdx(text) {
     .replace(/<Card\s+([^>]*)>([\s\S]*?)<\/Card>/g, (_, attrs, inner) => {
       const title = attrs.match(/title=["']([^"']+)["']/)?.[1] ?? "";
       const href = attrs.match(/href=["']([^"']+)["']/)?.[1] ?? "";
-      return [title && `**${title}**`, normalizeMdx(inner), href && `参考链接：${href}`].filter(Boolean).join("\n\n");
+      return [title && `**${title}**`, normalizeMdx(inner), href && `Reference ${href}`].filter(Boolean).join("\n\n");
     })
     .replace(/<Callout[^>]*>([\s\S]*?)<\/Callout>/g, (_, inner) => normalizeMdx(inner))
     .replace(/<Tab[^>]*>([\s\S]*?)<\/Tab>/g, (_, inner) => normalizeMdx(inner))
@@ -177,24 +177,14 @@ function chunkText(text, maxLength = 2200) {
   });
 }
 
-function questionFor(category, heading, text) {
-  if (heading === "概览") return `DBX 的${category}是什么？`;
-  if (/安装|配置|导入|导出|创建|连接|使用流程|快速开始|启动|构建|下载|打开|执行|添加|删除|更新/.test(heading)) {
-    return `DBX 中如何${heading.replace(/^(第一步|第二步|第三步|第四步|第五步)：/, "")}？`;
-  }
-  if (/常见|问题|故障|错误|诊断|冲突|无法/.test(heading) || /失败|报错|检查/.test(text)) {
-    return `DBX ${heading}时应该检查什么？`;
-  }
-  if (/支持|覆盖|矩阵|类型|数据库|文件|供应商|快捷键|命令|端口/.test(heading)) {
-    return `DBX ${heading}支持哪些内容？`;
-  }
-  return `DBX 的${heading}是什么？`;
+function questionFor(category, heading) {
+  return heading === "Overview" ? `What should I know about ${category}?` : `What does Dataz document about ${heading}?`;
 }
 
 function keywordsFor(category, heading, description, text) {
   const pool = `${category} ${heading} ${description} ${text}`;
   const candidates = [
-    "DBX",
+    "Dataz",
     "AI",
     "SQL",
     "MCP",
@@ -213,29 +203,29 @@ function keywordsFor(category, heading, description, text) {
     "SQL Server",
     "Schema",
     "ER",
-    "导入",
-    "导出",
-    "连接",
-    "表",
-    "字段",
-    "查询",
-    "快捷键",
-    "插件",
-    "驱动",
-    "配置",
-    "安全",
-    "数据传输",
-    "格式化",
-    "代码片段",
-    "隧道",
-    "生产环境",
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   ];
   const found = candidates.filter((word) => pool.includes(word));
   return [...new Set([category, heading, ...found])].slice(0, 14).join(", ");
 }
 
 function renderMarkdown(documents) {
-  const lines = ["# DBX 中文知识库", "", "> 从 `docs/content/docs/*.cn.mdx` 生成的纯 Markdown 知识库内容。", "", "## 来源索引", "", "| 来源文件 | 标题 | 描述 | 知识条数 |", "| --- | --- | --- | ---: |"];
+  const lines = ["# Dataz knowledge base", "", "> Generated from the Dataz MDX guides.", "", "## Source index", "", "| Source | Title | Description | Sections |", "| --- | --- | --- | ---: |"];
 
   for (const document of documents) {
     lines.push(`| ${escapeTableCell(document.source)} | ${escapeTableCell(document.title)} | ${escapeTableCell(document.description)} | ${document.sections.length} |`);
@@ -244,13 +234,13 @@ function renderMarkdown(documents) {
   for (const document of documents) {
     lines.push("", `## ${document.title}`, "");
     if (document.description) lines.push(document.description, "");
-    lines.push(`来源：\`${document.source}\``, "");
+    lines.push(`Source \`${document.source}\``, "");
 
     for (const section of document.sections) {
       lines.push(`### ${section.heading}`, "");
-      lines.push(`问题：${section.question}`, "");
-      lines.push(`关键词：${section.keywords}`, "");
-      lines.push("答案：", "");
+      lines.push(`Question ${section.question}`, "");
+      lines.push(`Keywords ${section.keywords}`, "");
+      lines.push("Answer", "");
       lines.push(section.answer, "");
       lines.push("---", "");
     }

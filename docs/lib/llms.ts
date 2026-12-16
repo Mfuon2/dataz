@@ -7,7 +7,7 @@ export interface LlmPage {
 
 export function markdownPath(url: string): string {
   const normalized = url.replace(/\/+$/, "");
-  return normalized.replace(/^(\/(?:en|cn))\/docs(?=\/|$)/, "$1/markdown") + (/^\/(en|cn)\/docs$/.test(normalized) ? "/index.md" : ".md");
+  return normalized.replace(/^(\/(?:en))\/docs(?=\/|$)/, "$1/markdown") + (/^\/(en)\/docs$/.test(normalized) ? "/index.md" : ".md");
 }
 
 export async function documentMarkdown(page: LlmPage): Promise<string> {
@@ -29,12 +29,11 @@ export function llmsIndex(pages: LlmPage[]): string {
       "The built-in AI assistant uses the provider you configure. MCP exposes selected dataz connections under access policies. Do not assume all features work with every database or that AI requests stay on the device.",
       "## Official sources",
       `- [English website](${SITE_URL}/en)`,
-      `- [中文官网](${SITE_URL}/cn)`,
       "- [Source code and license](https://github.com/Mfuon2/dataz)",
       `- [Release notes](${SITE_URL}/en/changelog): verify versions and downloads here rather than treating this file as live release metadata.`,
       `- [Supported databases](${SITE_URL}/en/databases)`,
-      `- [Complete documentation text](${SITE_URL}/llms-full.txt): both languages, with source URLs for each document.`,
-      ...["en", "cn"].flatMap((lang) => [lang === "en" ? "## English documentation" : "## 中文文档", ...sortedPages.filter((page) => page.url.startsWith(`/${lang}/`)).map((page) => `- [${page.data.title}](${SITE_URL}${markdownPath(page.url)}): ${page.data.description ?? ""}`)]),
+      `- [Complete documentation text](${SITE_URL}/llms-full.txt): with source URLs for each document.`,
+      ...["en"].flatMap((lang) => ["## English documentation", ...sortedPages.filter((page) => page.url.startsWith(`/${lang}/`)).map((page) => `- [${page.data.title}](${SITE_URL}${markdownPath(page.url)}): ${page.data.description ?? ""}`)]),
     ].join("\n\n") + "\n"
   );
 }

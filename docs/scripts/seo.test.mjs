@@ -6,15 +6,14 @@ import { test } from "node:test";
 import { attributes, auditPages, decodeHtml, generateSitemap, parseHtml, readHtmlPages, SITE_URL } from "./seo.mjs";
 
 function fixture(lang, suffix = "/docs") {
-  const htmlLang = lang === "cn" ? "zh-CN" : "en";
+  const htmlLang = "en";
   const path = `/${lang}${suffix}`;
   return {
     path,
     ...parseHtml(`<html lang="${htmlLang}"><head>
-    <title>${lang} Documentation</title><meta name="description" content="DBX &amp; databases">
+    <title>${lang} Documentation</title><meta name="description" content="DATAZ &amp; databases">
     <link rel="canonical" href="${SITE_URL}${path}">
     <link rel="alternate" hreflang="en" href="${SITE_URL}/en${suffix}">
-    <link rel="alternate" hreflang="zh-CN" href="${SITE_URL}/cn${suffix}">
     <link rel="alternate" hreflang="x-default" href="${SITE_URL}/en${suffix}">
     <meta property="og:url" content="${SITE_URL}${path}">
     <meta property="og:image" content="${SITE_URL}/logo.png"><meta property="og:image:alt" content="dataz">
@@ -24,24 +23,26 @@ function fixture(lang, suffix = "/docs") {
 
 test("extracts real head tags, decodes entities, and supports quoted attributes", () => {
   assert.deepEqual(attributes(`<link rel='canonical' href='https://example.com/?a=1&amp;b=2'>`), { rel: "canonical", href: "https://example.com/?a=1&b=2" });
-  assert.equal(decodeHtml("&#x4e2d;&#25991; &quot;DBX&quot;"), '中文 "DBX"');
-  assert.equal(decodeHtml("&AMP;&#X4E2D;&#99999999;"), "&中\uFFFD");
-  assert.deepEqual(fixture("en").description, ["DBX & databases"]);
+  assert.equal(decodeHtml("&#x41;&#66; &quot;DATAZ&quot;"), 'AB "DATAZ"');
+  assert.equal(decodeHtml("&AMP;&#X41;&#99999999;"), "&A\uFFFD");
+  assert.deepEqual(fixture("en").description, ["DATAZ & databases"]);
   assert.equal(parseHtml("<head><title>Real</title></head><body><title>Fake</title></body>").title, "Real");
 });
 
 test("accepts reciprocal, canonical, localized pages", () => {
-  assert.deepEqual(auditPages([fixture("en"), fixture("cn")]), []);
+  assert.deepEqual(auditPages([fixture("en")]), []);
 });
 
 test("rejects nonexistent translation targets", () => {
-  assert.match(auditPages([fixture("en")]).join("\n"), /alternate is missing/);
+  const page = fixture("en");
+  page.alternates[0].href += "/missing";
+  assert.match(auditPages([page]).join("\n"), /alternate is missing/);
 });
 
 test("rejects nonreciprocal translations", () => {
-  const chinese = fixture("cn");
-  chinese.alternates = chinese.alternates.filter((link) => link.hreflang !== "en");
-  assert.match(auditPages([fixture("en"), chinese]).join("\n"), /not reciprocal/);
+  const page = fixture("en");
+  page.alternates = page.alternates.filter((link) => link.hreflang !== "en");
+  assert.match(auditPages([page]).join("\n"), /not reciprocal/);
 });
 
 test("rejects missing breadcrumb targets and mismatched article identity", () => {
@@ -50,7 +51,7 @@ test("rejects missing breadcrumb targets and mismatched article identity", () =>
     { "@type": "BreadcrumbList", itemListElement: [{ item: `${SITE_URL}/missing` }] },
     { "@type": "TechArticle", url: `${SITE_URL}/wrong` },
   ];
-  const errors = auditPages([english, fixture("cn")]).join("\n");
+  const errors = auditPages([english]).join("\n");
   assert.match(errors, /breadcrumb points to a missing/);
   assert.match(errors, /article identity/);
 });
@@ -59,7 +60,7 @@ test("rejects duplicate canonicals and multiple H1s", () => {
   const english = fixture("en");
   english.canonicals.push(english.canonicals[0]);
   english.headings = 2;
-  assert.match(auditPages([english, fixture("cn")]).join("\n"), /invalid canonical/);
+  assert.match(auditPages([english]).join("\n"), /invalid canonical/);
   assert.throws(() => generateSitemap([english]), /single self-referencing canonical/);
 });
 
@@ -75,7 +76,7 @@ test("sitemap uses HTML alternates and never invents lastmod", () => {
   assert.doesNotMatch(generateSitemap([english]), /lastmod/);
   english.lastModified = "2026-09-22T08:00:00.000Z";
   const sitemap = generateSitemap([english]);
-  assert.match(sitemap, /hreflang="zh-CN"/);
+  assert.match(sitemap, /hreflang="en"/);
   assert.match(sitemap, /<lastmod>2026-09-22T08:00:00.000Z<\/lastmod>/);
 });
 
@@ -86,7 +87,7 @@ test("sitemap XML escapes URLs", () => {
 });
 
 test("reads nested index exports while excluding root redirects, 404, and text routes", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "dbx-seo-"));
+  const directory = await mkdtemp(join(tmpdir(), "dataz-seo-"));
   try {
     await mkdir(join(directory, "en/docs"), { recursive: true });
     await writeFile(join(directory, "en/docs/index.html"), '<html lang="en"><head></head></html>');

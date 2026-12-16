@@ -5,7 +5,6 @@ import {
   buildCustomBundleOptions,
   buildSqliteWorkerOptions,
   buildStoredZipParts,
-  cnbMirrorUrl,
   computeBundlePlan,
   crc32,
   extractDriverPackage,
@@ -22,11 +21,11 @@ import type { AgentRegistry } from "./agentRegistry";
 // single drivers/<raw artifact> entry whose sha256/size live in the package
 // registry.
 const H2_PACKAGE_B64 =
-  "KLUv/WQAJ+UIANLPMR5Abx4MRfRiaicr9JyLFkQ+oPd7okg66hWu3jEMvzJUQUDQQoJggC69cU2gMs45/RfsImTnS3ntYEKoNtdhe9Y+T5zT+oxSygeSgxkvdPhYaO8377m7rfHb6Qi9MqZeLOCMQMXePMm10eunqEJO3894EvlMaVSl/JLK92rnq5uGRdYoBFKphB292g/R2xr16sYac+209MDO6PwUnG+vDMbp6XOjMao1latkmqgGUFJC55RrrzX1XmxKekwNZsmSCS8+ByTSL2ogIKBI5OZiDvEB4gGBM0YluJsxQKawR+ruyWIPqAuBfwjWTQIMguX/ukuazBE4rMCIDSoGgHXg1Ns/gAgRNscABWE+lARNsumy9UL2QQWYRssdLqm+fQ==";
+  "KLUv/QRYrQkA5lI8JCCJqg4AeW6o4hsGZhtQGJowzPDKySDkgO2TVG4JKgwEBGSKAjEALwAxALfka7Mj6ufssuQrt3RrkZ5VbSALgLSNrS2CvFV2dxUl7u4i1KJKyUJXNUpwGyqKEzPdNNOkmisFPntzl+eWzv5eEpNtGIzZUBHC2R3B5Semczr7Jpu0y1OLqDY7bsk7RUx8oIMOhfThpyjOOTojXz5CNxX17D2lxOAUhses5nP5qRu35HtKZ1ynCck/3FEjgQPNAaKgETBADDzoXtuAel3X1Zo8P6J69hYhyvCyPPTAQGi+h4mLg6tQ6jiRYahj4rIsDrQcAhYA+yDHA3tBmTpjQCUAwQESj2g8CvYWIObC4kAKHyRzyeyhuWYSTBLDyIRSW0CACuINqQEgOfAAVg1wrFxGo4AJ0CJhGg==";
 const WORKER_X64_PACKAGE_B64 =
-  "KLUv/WQAJ8UJANaQOBUg33aNNeLmwGRzcMD4KmOEEQQQxJAyADIAMgAu3N8/m6/YhRx/Ovzfs+OAYQDvF8MyYATAYvjjSBTDABTFG8DKwidhvzFskv8d4vWTX7MZf2sX+oEI3UgI77Xt562m2gUukDQt+LFZYVr6wS/tQvfEQRj96Strvh99WXr4sZkGywebD0TGBFkQ0DfjqIiHgTTJT3zogAbIKIwSNk1/ul+Qr4S7MAxDDYqvrPh6qOXVTH+A5ym+87rNmirPmiAvi6js4pgE8R4xCiBHkKf/22SaDzJJMvpECQ/FGZMvdBrvQyUgIIBmAkXcHM0D8m1MlbhuZICcgByVu8cNsNLFxssT9tBZEXR7j3YCKBmiERgujoFLQ5ARlKwcyUM6QnBhUaEAQZgzJQEn2fX6G1zINqgA06i7A1oXEpU=";
+  "KLUv/QRYbQoAxlNBJgDLOgegYBY0UZ57lnjFzLB2kJnEZWmrxSKL7fZlnv/mqqqqqoACNQA1ADUA2IJ2Tl6rfaE1cqfj5LWuk3Pb1LlplmYPjbQMQds0DOPuboy8u9tkFG2CaKibRiVdny1ryQzOoXf5rpM7X4hgqlKZVEYV7jwOAw7HoTe6MHBcHutqYnfOCAixl88oVKt9OSdfO6FSGJ7eaC96FU/XFSPQvgk2ZCtRbSVFKVrTdHmO3kTQ7jzPk5nbjFweq5Zz8pExD8aSUeycfF/oNrMHFBUZQkEOGIoFxVAEUA0BgkbBI+KI3wJ0Xdd178l3hmp3Lk1dSRBeDKMFxcQFp5WYmK0YdTXN6l0wGAC2IecBzVfUxoBKAIIDJB4Y/AnkFt79yoIBhQ1Cu6ixukKw9iLmhBIlBpgVR0eqwSBAWfGG1ACQHHgAqwY4Vi6jUcAEnadCnw==";
 const WORKER_ARM_PACKAGE_B64 =
-  "KLUv/WQAJ/0JAMYQOSAQlR5qET7YNofHkpdFP5XGZR5I2104afgPlBQBAADgMi4AMAAuAB2u839wvj2VSIPmPmOa9Nxfth3neQ541CmE0v1JSf1tGw5TiXLHYctnqtveYgNaZ7eeGsapXVBRjMOx2IY1PUkACAgE8B1eOCDaZ1brqWkFK+9BbxucP5M3IOo7rAWxTgj9wphN/ylnlNS6pL0yt65bQbzZV65I6Yz2wvVEUVQou9kj6YWSraVCng0HT1KE4UEgYJMII7HAGIkC9jgoHg0JlF5d4IFXknHQP8I/45XZvG6t9StWfHtZkVKrDCIggGYCrNockQfkx5hqdt34AIkCbmTuHjewShcbAw+sowlEzFIMLdyknUBKQzwFBvESBBqABRBkBSWbI+khHSH4sOhQgCDMj5KAkyx4fW8NyDJoANOougOGR+RC";
+  "KLUv/QRYhQoAFhRCJgDLOgfAcRS/OXHs3LEyIzA7K66BbVle7DSaTEYme6RhrqqqqgooNQA2ADYAW80W7rn5aztTLXan4+Zv28o5bizdLqZhRMNPvsdNI2NkZo5RMjM3muVWIAe73Tpp+2xaT2gb1e78wc+3rdw5R5C0LhdqaVXhDgSheDwQvVWGwePzWV80u3MJPYg/r1nqtZ05N287wVoYng4PXhK3FCUYJVVFWl1MYUwjiF0tqaD8vJQgpdw7z/M80I1in88s5tx8lJSIpfRpwGg1OzffmRoKAUciYSEcNBYMq7EIsBwDBI4CyCSjiSMG6Lqu6yKc74d677wliMVLqrBpmlpCwaYVBSPTFOEkvcdYGAC2IecBzVfUxoBKQDcDJA78GIFuZO6eukGAwgbhXZTRKgVhwlXMCWlKDDArjo5Ug0GAsuINqQEgOfAAVg1wrFxGo4AJSi9Quw==";
 
 const H2_JAR_BYTES = new TextEncoder().encode("FAKE_JAR_00");
 const WORKER_X64_BYTES = new TextEncoder().encode("WORKER_BIN_LINUX_X64__");
@@ -43,7 +42,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-const RELEASE = "https://github.com/t8y2/dbx/releases/download/agents-v9.9.9";
+const RELEASE = "https://github.com/Mfuon2/dataz/releases/download/agents-v9.9.9";
 
 const h2Package = decodeB64(H2_PACKAGE_B64);
 const workerX64Package = decodeB64(WORKER_X64_PACKAGE_B64);
@@ -54,8 +53,8 @@ const testRegistry: AgentRegistry = {
     "21": {
       version: "21",
       platforms: {
-        "windows-x64": { url: `${RELEASE}/dbx-jre-21-windows-x64.tar.zst`, sha256: JRE_SHA256, size: JRE_BYTES.length, format: "tar_zstd" },
-        "macos-aarch64": { url: `${RELEASE}/dbx-jre-21-macos-aarch64.tar.zst`, sha256: "0".repeat(64), size: 5, format: "tar_zstd" },
+        "windows-x64": { url: `${RELEASE}/dataz-jre-21-windows-x64.tar.zst`, sha256: JRE_SHA256, size: JRE_BYTES.length, format: "tar_zstd" },
+        "macos-aarch64": { url: `${RELEASE}/dataz-jre-21-macos-aarch64.tar.zst`, sha256: "0".repeat(64), size: 5, format: "tar_zstd" },
       },
     },
   },
@@ -65,7 +64,7 @@ const testRegistry: AgentRegistry = {
       label: "H2",
       min_app_version: "0.6.33",
       jre: "21",
-      jar: { url: `${RELEASE}/dbx-agent-h2-1.0.0.tar.zst`, sha256: await sha256Hex(h2Package), size: h2Package.length, format: "tar_zstd" },
+      jar: { url: `${RELEASE}/dataz-agent-h2-1.0.0.tar.zst`, sha256: await sha256Hex(h2Package), size: h2Package.length, format: "tar_zstd" },
     },
     duckdb: {
       version: "0.1.29",
@@ -73,8 +72,8 @@ const testRegistry: AgentRegistry = {
       min_app_version: "0.6.33",
       jre: "21",
       native: {
-        "windows-x64": { url: `${RELEASE}/dbx-agent-duckdb-0.1.29-windows-x64.tar.zst`, sha256: "1".repeat(64), size: 100, format: "tar_zstd" },
-        "macos-aarch64": { url: `${RELEASE}/dbx-agent-duckdb-0.1.29-macos-aarch64.tar.zst`, sha256: "2".repeat(64), size: 90, format: "tar_zstd" },
+        "windows-x64": { url: `${RELEASE}/dataz-agent-duckdb-0.1.29-windows-x64.tar.zst`, sha256: "1".repeat(64), size: 100, format: "tar_zstd" },
+        "macos-aarch64": { url: `${RELEASE}/dataz-agent-duckdb-0.1.29-macos-aarch64.tar.zst`, sha256: "2".repeat(64), size: 90, format: "tar_zstd" },
       },
     },
     "sqlite-worker": {
@@ -83,8 +82,8 @@ const testRegistry: AgentRegistry = {
       min_app_version: "0.6.30",
       jre: "21",
       native: {
-        "linux-x64": { url: `${RELEASE}/dbx-agent-sqlite-worker-0.1.6-linux-x64.tar.zst`, sha256: await sha256Hex(workerX64Package), size: workerX64Package.length, format: "tar_zstd" },
-        "linux-aarch64": { url: `${RELEASE}/dbx-agent-sqlite-worker-0.1.6-linux-aarch64.tar.zst`, sha256: await sha256Hex(workerArmPackage), size: workerArmPackage.length, format: "tar_zstd" },
+        "linux-x64": { url: `${RELEASE}/dataz-agent-sqlite-worker-0.1.6-linux-x64.tar.zst`, sha256: await sha256Hex(workerX64Package), size: workerX64Package.length, format: "tar_zstd" },
+        "linux-aarch64": { url: `${RELEASE}/dataz-agent-sqlite-worker-0.1.6-linux-aarch64.tar.zst`, sha256: await sha256Hex(workerArmPackage), size: workerArmPackage.length, format: "tar_zstd" },
       },
     },
   },
@@ -184,15 +183,15 @@ test("stored zip parts assemble a valid zip32 archive", async () => {
   const second = new Uint8Array(1000).fill(9);
   const result = buildStoredZipParts([
     { name: "agent-registry.json", data: first },
-    { name: "drivers/dbx-agent.bin", data: second },
+    { name: "drivers/dataz-agent.bin", data: second },
   ], new Date(2026, 9, 4, 12, 30, 22));
 
-  assert.equal(result.totalSize, (30 + 19) + 27 + (30 + 21) + 1000 + (46 + 19) + (46 + 21) + 22);
+  assert.equal(result.totalSize, (30 + 19) + 27 + (30 + 23) + 1000 + (46 + 19) + (46 + 23) + 22);
   const blob = new Blob(result.parts);
   const entries = readStoredZip(new Uint8Array(await blob.arrayBuffer()));
   assert.deepEqual(
     entries.map((entry) => entry.name),
-    ["agent-registry.json", "drivers/dbx-agent.bin"],
+    ["agent-registry.json", "drivers/dataz-agent.bin"],
   );
   assert.ok(entries.every((entry) => entry.method === 0));
   assert.deepEqual([...entries[0]!.data], [...first]);
@@ -206,20 +205,20 @@ test("stored zip parts assemble a valid zip32 archive", async () => {
 test("driver packages unpack their raw artifact and offline registry entry", () => {
   const extracted = extractDriverPackage(h2Package, "h2");
   assert.equal(extracted.artifactKind, "jar");
-  assert.equal(extracted.filename, "dbx-agent-h2-1.0.0.jar");
+  assert.equal(extracted.filename, "dataz-agent-h2-1.0.0.jar");
   assert.deepEqual([...extracted.bytes], [...H2_JAR_BYTES]);
   assert.equal(extracted.entry.label, "H2");
   assert.equal(extracted.entry.min_app_version, "0.6.33");
-  assert.equal(extracted.entry.jar?.url, "offline://dbx-agent-h2-1.0.0.jar");
+  assert.equal(extracted.entry.jar?.url, "offline://dataz-agent-h2-1.0.0.jar");
   assert.equal(extracted.entry.jar?.size, H2_JAR_BYTES.length);
   assert.ok(extracted.entry.jar?.sha256);
 
   const worker = extractDriverPackage(workerX64Package, "sqlite-worker");
   assert.equal(worker.artifactKind, "native");
   assert.deepEqual(worker.nativePlatforms, ["linux-x64"]);
-  assert.equal(worker.filename, "dbx-agent-sqlite-worker-0.1.6-linux-x64");
+  assert.equal(worker.filename, "dataz-agent-sqlite-worker-0.1.6-linux-x64");
   assert.deepEqual([...worker.bytes], [...WORKER_X64_BYTES]);
-  assert.equal(worker.entry.native?.["linux-x64"]?.url, "offline://dbx-agent-sqlite-worker-0.1.6-linux-x64");
+  assert.equal(worker.entry.native?.["linux-x64"]?.url, "offline://dataz-agent-sqlite-worker-0.1.6-linux-x64");
 
   assert.throws(() => extractDriverPackage(h2Package, "duckdb"), /exactly the "duckdb"/);
 });
@@ -236,11 +235,11 @@ test("bundle options follow native-over-jar and platform availability", () => {
   assert.equal(workers.length, 2);
   assert.deepEqual(
     workers.map((worker) => worker.packageUrl.split("/").pop()),
-    ["dbx-agent-sqlite-worker-0.1.6-linux-x64.tar.zst", "dbx-agent-sqlite-worker-0.1.6-linux-aarch64.tar.zst"],
+    ["dataz-agent-sqlite-worker-0.1.6-linux-x64.tar.zst", "dataz-agent-sqlite-worker-0.1.6-linux-aarch64.tar.zst"],
   );
 
   const jre = resolveBundleJre(testRegistry, "windows-x64");
-  assert.equal(jre?.filename, "dbx-jre-21-windows-x64.tar.zst");
+  assert.equal(jre?.filename, "dataz-jre-21-windows-x64.tar.zst");
   assert.equal(jre?.sha256, JRE_SHA256);
 });
 
@@ -255,7 +254,7 @@ test("bundle plans force the JRE for Java agents and always bundle SSH workers",
   );
   assert.equal(jarPlan.workers.length, 2);
   assert.equal(jarPlan.totalDownloadBytes, h2Package.length + workerX64Package.length + workerArmPackage.length + JRE_BYTES.length);
-  assert.equal(jarPlan.filename, "dbx-agents-offline-custom-windows-x64.zip");
+  assert.equal(jarPlan.filename, "dataz-agents-offline-custom-windows-x64.zip");
 
   const nativePlan = computeBundlePlan(testRegistry, "windows-x64", new Set(["duckdb"]), true);
   assert.equal(nativePlan.requiresJre, false);
@@ -273,10 +272,10 @@ test("assemble builds a driver-manager compatible offline ZIP end to end", async
   const fetched: string[] = [];
   const fetchPackage: BundleFetch = async (url) => {
     fetched.push(url);
-    if (url.endsWith("dbx-agent-h2-1.0.0.tar.zst")) return h2Package;
-    if (url.endsWith("dbx-agent-sqlite-worker-0.1.6-linux-x64.tar.zst")) return workerX64Package;
-    if (url.endsWith("dbx-agent-sqlite-worker-0.1.6-linux-aarch64.tar.zst")) return workerArmPackage;
-    if (url.endsWith("dbx-jre-21-windows-x64.tar.zst")) return JRE_BYTES;
+    if (url.endsWith("dataz-agent-h2-1.0.0.tar.zst")) return h2Package;
+    if (url.endsWith("dataz-agent-sqlite-worker-0.1.6-linux-x64.tar.zst")) return workerX64Package;
+    if (url.endsWith("dataz-agent-sqlite-worker-0.1.6-linux-aarch64.tar.zst")) return workerArmPackage;
+    if (url.endsWith("dataz-jre-21-windows-x64.tar.zst")) return JRE_BYTES;
     throw new Error(`unexpected url ${url}`);
   };
   const progress: BundleProgress[] = [];
@@ -284,7 +283,7 @@ test("assemble builds a driver-manager compatible offline ZIP end to end", async
 
   const assembled = await assembleCustomBundle(plan, fetchPackage, (event) => progress.push(event), signal);
 
-  assert.equal(assembled.filename, "dbx-agents-offline-custom-windows-x64.zip");
+  assert.equal(assembled.filename, "dataz-agents-offline-custom-windows-x64.zip");
   const downloads = progress.filter((event): event is Extract<BundleProgress, { phase: "download" }> => event.phase === "download");
   assert.ok(downloads.some((event) => event.completed === 4), "all four jobs must report completion");
   assert.equal(downloads.at(-1)?.receivedBytes, h2Package.length + workerX64Package.length + workerArmPackage.length + JRE_BYTES.length);
@@ -295,7 +294,7 @@ test("assemble builds a driver-manager compatible offline ZIP end to end", async
   const entries = readStoredZip(bytes);
   assert.deepEqual(
     entries.map((entry) => entry.name),
-    ["agent-registry.json", "drivers/dbx-agent-h2-1.0.0.jar", "drivers/dbx-agent-sqlite-worker-0.1.6-linux-x64", "drivers/dbx-agent-sqlite-worker-0.1.6-linux-aarch64", "jre/dbx-jre-21-windows-x64.tar.zst"],
+    ["agent-registry.json", "drivers/dataz-agent-h2-1.0.0.jar", "drivers/dataz-agent-sqlite-worker-0.1.6-linux-x64", "drivers/dataz-agent-sqlite-worker-0.1.6-linux-aarch64", "jre/dataz-jre-21-windows-x64.tar.zst"],
   );
   assert.deepEqual([...entries[1]!.data], [...H2_JAR_BYTES]);
   assert.deepEqual([...entries[2]!.data], [...WORKER_X64_BYTES]);
@@ -307,11 +306,11 @@ test("assemble builds a driver-manager compatible offline ZIP end to end", async
   };
   assert.deepEqual(Object.keys(registry.jres), ["21"]);
   const jreEntry = registry.jres["21"]!.platforms["windows-x64"]!;
-  assert.equal(jreEntry.url, "offline://dbx-jre-21-windows-x64.tar.zst");
+  assert.equal(jreEntry.url, "offline://dataz-jre-21-windows-x64.tar.zst");
   assert.equal(jreEntry.sha256, JRE_SHA256);
   assert.equal(jreEntry.size, JRE_BYTES.length);
   assert.equal(jreEntry.format, "tar_zstd");
-  assert.equal(registry.drivers.h2!.jar!.url, "offline://dbx-agent-h2-1.0.0.jar");
+  assert.equal(registry.drivers.h2!.jar!.url, "offline://dataz-agent-h2-1.0.0.jar");
   assert.equal(registry.drivers.h2!.min_app_version, "0.6.33");
   assert.equal(registry.drivers.h2!.label, "H2");
   assert.deepEqual(Object.keys(registry.drivers["sqlite-worker"]!.native!), ["linux-x64", "linux-aarch64"]);
@@ -328,7 +327,7 @@ test("bundle downloads run in parallel under the concurrency limit", async () =>
     maxInFlight = Math.max(maxInFlight, inFlight);
     await new Promise((resolve) => setTimeout(resolve, 15));
     inFlight -= 1;
-    if (url.endsWith("dbx-agent-h2-1.0.0.tar.zst")) return h2Package;
+    if (url.endsWith("dataz-agent-h2-1.0.0.tar.zst")) return h2Package;
     if (url.endsWith("linux-x64.tar.zst")) return workerX64Package;
     if (url.endsWith("linux-aarch64.tar.zst")) return workerArmPackage;
     return JRE_BYTES;
@@ -349,9 +348,8 @@ test("assembly rejects packages whose checksum does not match the registry", asy
 });
 
 test("mirror and proxy URLs map GitHub assets to their alternates", () => {
-  assert.equal(cnbMirrorUrl(`${RELEASE}/dbx-agent-h2-1.0.0.tar.zst`), `https://cnb.cool/dbxio.com/dbx/-/releases/download/agents-v9.9.9/dbx-agent-h2-1.0.0.tar.zst`);
   assert.equal(
-    proxyUrl("https://dbxio.com", `${RELEASE}/dbx-agent-h2-1.0.0.tar.zst`),
-    `https://dbxio.com/api/agent-asset?url=${encodeURIComponent(`${RELEASE}/dbx-agent-h2-1.0.0.tar.zst`)}`,
+    proxyUrl("https://docs.example.org", `${RELEASE}/dataz-agent-h2-1.0.0.tar.zst`),
+    `https://docs.example.org/api/agent-asset?url=${encodeURIComponent(`${RELEASE}/dataz-agent-h2-1.0.0.tar.zst`)}`,
   );
 });

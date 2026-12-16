@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const description = (page.data.description as string) || undefined;
 
   return buildMetadata({
-    title: `${title} · ${lang === "cn" ? "使用文档" : "Documentation"}`,
+    title: `${title} · ${"Documentation"}`,
     description: description ?? "",
     path: slug?.length ? `/${lang}/docs/${slug.join("/")}` : `/${lang}/docs`,
     lang,

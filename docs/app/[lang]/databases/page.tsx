@@ -20,15 +20,6 @@ const i18n = {
     footer: "Want to learn more about what works with each engine?",
     footerLink: "Read the feature matrix",
   },
-  cn: {
-    title: "支持的数据库",
-    desc: "dataz 支持 100+ 种数据库引擎。涵盖 Rust 原生驱动、MySQL/PostgreSQL 兼容类型和 JDBC 扩展。",
-    ctaTitle: "没看到你用的数据库？",
-    ctaDesc: "在 GitHub Discussions 中发起讨论，申请支持新的数据库引擎。厂商和社区用户都可以参与。",
-    ctaLink: "在 GitHub 上申请",
-    footer: "想了解每种引擎具体支持哪些功能？",
-    footerLink: "查看功能矩阵",
-  },
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {

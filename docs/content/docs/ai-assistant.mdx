@@ -34,7 +34,7 @@ Desktop can also invoke locally installed and authenticated:
 - Codex CLI
 - Pi Coding Agent
 
-You can configure the executable path and additional environment variables. CLI Agents run on the Desktop computer and access the active database through DBX-scoped MCP tools. Docker/Web hides these local CLI providers because the server cannot assume the browser computer has the commands installed.
+You can configure the executable path and additional environment variables. CLI Agents run on the Desktop computer and access the active database through DATAZ-scoped MCP tools. Docker/Web hides these local CLI providers because the server cannot assume the browser computer has the commands installed.
 
 ## Add a Configuration
 
@@ -54,7 +54,7 @@ You can configure the executable path and additional environment variables. CLI 
   <Step>
     ### Configure Authentication and Reasoning
 
-    API modes accept an API key, auth method, endpoint, proxy, and custom HTTP headers. Use headers for gateway authentication or tenant routing, for example `X-GoModel-User-Path: /dbx-assistant`; they are sent for model discovery, connection tests, chat, and Agent requests. Supported models expose effort, reasoning, or thinking controls based on provider capabilities rather than one universal setting.
+    API modes accept an API key, auth method, endpoint, proxy, and custom HTTP headers. Use headers for gateway authentication or tenant routing, for example `X-GoModel-User-Path: /dataz-assistant`; they are sent for model discovery, connection tests, chat, and Agent requests. Supported models expose effort, reasoning, or thinking controls based on provider capabilities rather than one universal setting.
 
   </Step>
   <Step>

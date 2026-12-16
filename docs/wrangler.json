@@ -1,5 +1,5 @@
 {
-  "name": "dbx",
+  "name": "dataz",
   "compatibility_date": "2026-05-07",
   "main": "./worker.ts",
   "assets": {
@@ -10,7 +10,6 @@
       "/install-mcp",
       "/install-mcp.ps1",
       "/api/*",
-      "/cn/plugins/*",
       "/en/plugins/*",
       "/tr",
       "/tr/*",
@@ -18,8 +17,6 @@
       "/issue/",
       "/issues",
       "/issues/",
-      "/cn/issues",
-      "/cn/issues/",
       "/en/issues",
       "/en/issues/"
     ]
@@ -27,7 +24,7 @@
   "r2_buckets": [
     {
       "binding": "ISSUE_IMAGES",
-      "bucket_name": "dbx"
+      "bucket_name": "dataz"
     }
   ],
   "durable_objects": {
@@ -41,7 +38,9 @@
   "migrations": [
     {
       "tag": "v1",
-      "new_sqlite_classes": ["IssueSubmissionLimiter"]
+      "new_sqlite_classes": [
+        "IssueSubmissionLimiter"
+      ]
     }
   ]
 }
