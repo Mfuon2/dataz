@@ -23,5 +23,6 @@ writeFileSync(join(assets, "dataz.rb"), `cask "dataz" do
   homepage "https://github.com/Mfuon2/dataz"
 
   app "dataz.app"
+  command_wrapper "dataz", executable: "/usr/bin/open", args: ["-a", "#{appdir}/dataz.app"]
 end
 `);

@@ -36,6 +36,7 @@ test("stable cask pins both disk images and rejects missing assets and beta tags
   run("v1.0.0");
   const cask = readFileSync(join(dir, "dataz.rb"), "utf8");
   for (const arch of ["arm64", "x64"]) assert.ok(cask.includes(createHash("sha256").update(arch).digest("hex")));
+  assert.ok(cask.includes('command_wrapper "dataz", executable: "/usr/bin/open", args: ["-a", "#{appdir}/dataz.app"]'));
   assert.throws(() => run("v1.0.0-beta.20261215.2"));
 });
 
