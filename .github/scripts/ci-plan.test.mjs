@@ -258,7 +258,7 @@ for (const file of [
 ]) {
   test(`shared input ${file} retains full workspace and Agent coverage`, () => {
     const result = plan([file]);
-    assert.deepEqual(groups(result), ["workspace"]);
+    assert.deepEqual(groups(result), Object.keys(rustGroups));
     assert.equal(result.rust_full, true);
     assert.equal(result.agent_go.include.length, goAgents.length);
     assert.equal(result.agent_rust.include.length, rustAgents.length);
@@ -269,15 +269,15 @@ for (const file of [
 }
 
 test("main and unknown graph changes fail open to full test coverage", () => {
-  assert.deepEqual(groups(plan(["crates/dataz-core/src/lib.rs"], { eventName: "push" })), ["workspace"]);
-  assert.deepEqual(groups(plan(["crates/new-engine/src/lib.rs"])), ["workspace"]);
-  assert.deepEqual(groups(plan(null)), ["workspace"]);
+  assert.deepEqual(groups(plan(["crates/dataz-core/src/lib.rs"], { eventName: "push" })), Object.keys(rustGroups));
+  assert.deepEqual(groups(plan(["crates/new-engine/src/lib.rs"])), Object.keys(rustGroups));
+  assert.deepEqual(groups(plan(null)), Object.keys(rustGroups));
   const fixture = structuredClone(metadata);
   fixture.packages.push({ name: "new-member", id: "new-member", manifest_path: `${root}/crates/new-member/Cargo.toml`, dependencies: [] });
   fixture.workspace_members.push("new-member");
   assert.deepEqual(groups(plan(["crates/dataz-core/src/lib.rs"], { metadata: fixture })), ["workspace"]);
   assert.equal(plan(["crates/dataz-core/src/lib.rs"], { metadata: fixture }).rust_groups_known, false);
-  assert.deepEqual(groups(plan(["scripts/core-architecture.test.mjs"])), ["workspace"]);
+  assert.deepEqual(groups(plan(["scripts/core-architecture.test.mjs"])), Object.keys(rustGroups));
 });
 
 test("unrelated docs skip Rust and Agents without inventing a matrix row", () => {
@@ -364,6 +364,9 @@ test("test groups partition every current workspace package exactly once", () =>
 test("Rust groups cover the actual workspace metadata, including extracted Tauri crates", () => {
   const repository = path.resolve(import.meta.dirname, "../..");
   const actual = cargoMetadata(repository);
+  const full = planCi({ files: ["Cargo.lock"], metadata: actual, root: repository, eventName: "push" });
+  assert.equal(full.rust_full, true);
+  assert.deepEqual(groups(full), Object.keys(rustGroups));
   const members = actual.packages.filter((pkg) => actual.workspace_members.includes(pkg.id)).map((pkg) => pkg.name);
   assert.deepEqual(Object.values(rustGroups).flat().toSorted(), members.toSorted());
   const result = planCi({ files: ["crates/dataz-core/tests/runtime_diagnostic_history.rs", "crates/dataz-web/src/routes/transfer.rs"], metadata: actual, root: repository });
