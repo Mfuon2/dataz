@@ -57,6 +57,10 @@ brew install --cask dataz
 brew upgrade --cask dataz
 ```
 
+Run `dataz` to open the IDE from the same terminal or `dataz ./query.sql` to open a file. The launcher returns immediately. If the app was installed before the launcher was added, run `brew update` and then `brew reinstall --cask mf/tap/dataz` once. Substitute `mf/tap/dataz@beta` for the beta channel.
+
+The standalone database CLI also uses the command `dataz`. To preserve an existing CLI command, install the cask with `--no-binaries` and launch the IDE with `open -a dataz`.
+
 See [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) for how Homebrew resolves third-party names.
 
 ## Run Dataz Web from GitHub Packages
