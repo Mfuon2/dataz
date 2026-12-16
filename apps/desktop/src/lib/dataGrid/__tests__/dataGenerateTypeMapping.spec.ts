@@ -199,3 +199,14 @@ describe("the full generate pipeline emits writable bit literals (#13014)", () =
     expect(rows[1]).toMatch(/^b'[01]{8}'$/);
   });
 });
+
+describe("native UUID generators", () => {
+  it.each(["uuid", "pg_catalog.uuid", "uniqueidentifier", "GUID"])("uses a UUID even when a saved configuration selects an enum for %s", (type) => {
+    expect(findGeneratorKey("channel", type)).toBe("uuid");
+    expect(generateValue("channel", type, "enum", 0, { uuidHyphens: false })).toMatch(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+  });
+
+  it("keeps a state timestamp on the datetime generator", () => {
+    expect(findGeneratorKey("state_changed_at", "timestamp with time zone")).toBe("datetime");
+  });
+});

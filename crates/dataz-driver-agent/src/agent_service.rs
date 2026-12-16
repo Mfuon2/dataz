@@ -721,7 +721,8 @@ async fn fetch_registry_from_urls(
             Err(error) => errors.push(format!("{url}: {error}")),
         }
     }
-    Err(format!("Failed to fetch a verified agent registry: {}", errors.join("; ")))
+    log::warn!("Dataz driver registry unavailable: {}", errors.join("; "));
+    Err("The signed Dataz driver catalog is unavailable. Retry later or import a trusted offline driver package in Driver Manager.".to_string())
 }
 
 async fn fetch_verified_registry(

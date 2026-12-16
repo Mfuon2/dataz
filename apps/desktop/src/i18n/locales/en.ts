@@ -1390,6 +1390,7 @@ export default {
     cancelDownload: "Cancel Download",
     activeTasksBlockUpdate: "{count} task(s) are still running. Wait for them to finish before updating dataz.",
     portableAutomaticUpdate: "dataz will download the signed portable ZIP, replace only dataz.exe after exit, and restart automatically. portable.dataz and data will be kept.",
+    manualDownloadUpdate: "Open the release page and select the package for your operating system and processor.",
     windows7ManualUpdate: "Windows 7 requires the dedicated WebView2 109 offline installer. Open the release page and download the Windows 7 package to update.",
     downloading: "Downloading {progress}%",
     downloadFailed: "Update download failed: {error}",

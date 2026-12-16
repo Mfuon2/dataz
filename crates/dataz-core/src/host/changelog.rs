@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-const CHANGELOG_INDEX_R2_PREFIX: &str = "changelog/index-";
-const CHANGELOG_RELEASES_R2_PREFIX: &str = "changelog/releases-";
+const RELEASES_API: &str = "https://api.github.com/repos/Mfuon2/dataz/releases";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,69 +107,104 @@ fn is_app_release_tag(tag: &str) -> bool {
             && suffix[1..].bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-'))
 }
 
-fn changelog_feed_url(lang: &str) -> String {
-    format!("{}{CHANGELOG_RELEASES_R2_PREFIX}{lang}.json", crate::R2_CDN_BASE)
+#[derive(Deserialize)]
+struct GithubRelease {
+    tag_name: String,
+    name: Option<String>,
+    published_at: Option<String>,
+    body: Option<String>,
+    draft: bool,
 }
 
-fn changelog_index_url(lang: &str) -> String {
-    format!("{}{CHANGELOG_INDEX_R2_PREFIX}{lang}.json", crate::R2_CDN_BASE)
+impl GithubRelease {
+    fn app_release(&self) -> bool {
+        !self.draft && is_app_release_tag(&self.tag_name)
+    }
+
+    fn summary(&self) -> ChangelogReleaseSummary {
+        ChangelogReleaseSummary {
+            tag: self.tag_name.clone(),
+            name: self.name.as_ref().filter(|name| !name.is_empty()).cloned().unwrap_or_else(|| self.tag_name.clone()),
+            date: self.published_at.as_deref().unwrap_or("").split('T').next().unwrap_or("").to_string(),
+        }
+    }
+
+    fn into_changelog(self) -> ChangelogRelease {
+        let summary = self.summary();
+        let items: Vec<_> = self
+            .body
+            .as_deref()
+            .unwrap_or("")
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(|line| ChangelogItem {
+                title: line.trim_start_matches(['#', '-', '*', ' ']).trim().to_string(),
+                desc: String::new(),
+            })
+            .filter(|item| !item.title.is_empty())
+            .collect();
+        ChangelogRelease {
+            tag: summary.tag,
+            name: summary.name,
+            date: summary.date,
+            sections: if items.is_empty() {
+                Vec::new()
+            } else {
+                vec![ChangelogSection { r#type: "changed".into(), title: "Release notes".into(), items }]
+            },
+        }
+    }
 }
 
-fn changelog_release_url(lang: &str, tag: &str) -> String {
-    format!("{}{CHANGELOG_RELEASES_R2_PREFIX}{lang}/{tag}.json", crate::R2_CDN_BASE)
-}
-
-async fn fetch_changelog_json<T: serde::de::DeserializeOwned>(url: &str) -> Result<T, String> {
-    let client = build_changelog_http_client()?;
-    let resp = client
+async fn fetch_github_json<T: serde::de::DeserializeOwned>(url: &str) -> Result<T, String> {
+    build_changelog_http_client()?
         .get(url)
-        .header(reqwest::header::USER_AGENT, "dbx-changelog")
         .send()
         .await
-        .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("Failed to fetch changelog: {e}"))?;
-
-    resp.json().await.map_err(|e| format!("Failed to parse changelog: {e}"))
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| format!("Failed to load Dataz releases from GitHub: {e}"))?
+        .json::<T>()
+        .await
+        .map_err(|e| format!("Failed to read Dataz releases: {e}"))
 }
 
-/// Version list without release bodies (`changelog/index-<lang>.json`). The
-/// update center and the rollback list only need tag/name/date, so they stay on
-/// this payload instead of the full feed.
-pub async fn fetch_changelog_index(lang: &str) -> Result<ChangelogIndex, String> {
-    let lang = normalize_changelog_lang(lang);
-    let mut index: ChangelogIndex = fetch_changelog_json(&changelog_index_url(lang)).await?;
-    // Treat R2 as untrusted cached data so auxiliary release streams never leak into the app UI.
-    index.releases.retain(|release| is_app_release_tag(release.tag.trim()));
-    Ok(index)
+async fn fetch_app_releases() -> Result<Vec<GithubRelease>, String> {
+    let releases: Vec<GithubRelease> = fetch_github_json(&format!("{RELEASES_API}?per_page=100")).await?;
+    Ok(releases.into_iter().filter(GithubRelease::app_release).collect())
 }
 
-/// One release body (`changelog/releases-<lang>/<tag>.json`), fetched when the
-/// user actually expands that version. The tag is validated before it becomes a
-/// URL path segment, so a crafted tag cannot escape the release directory.
-pub async fn fetch_changelog_release(lang: &str, tag: &str) -> Result<ChangelogRelease, String> {
-    let lang = normalize_changelog_lang(lang);
+pub async fn fetch_changelog_index(_lang: &str) -> Result<ChangelogIndex, String> {
+    let releases = fetch_app_releases().await?;
+    Ok(ChangelogIndex {
+        updated_at: releases.first().and_then(|release| release.published_at.clone()).unwrap_or_default(),
+        releases: releases.iter().map(GithubRelease::summary).collect(),
+    })
+}
+
+pub async fn fetch_changelog_release(_lang: &str, tag: &str) -> Result<ChangelogRelease, String> {
     let tag = tag.trim();
     if !is_app_release_tag(tag) {
         return Err(format!("Invalid changelog release tag: {tag}"));
     }
-
-    fetch_changelog_json(&changelog_release_url(lang, tag)).await
+    let release: GithubRelease = fetch_github_json(&format!("{RELEASES_API}/tags/{tag}")).await?;
+    if !release.app_release() || release.tag_name != tag {
+        return Err(format!("GitHub did not return the requested app release {tag}"));
+    }
+    Ok(release.into_changelog())
 }
 
-/// Full feed (`changelog/releases-<lang>.json`). The desktop UI reads the index
-/// plus per-release files instead; this stays as the single-request feed for
-/// clients that want every release at once.
-pub async fn fetch_changelog(lang: &str) -> Result<ChangelogData, String> {
-    let lang = normalize_changelog_lang(lang);
-    let mut data: ChangelogData = fetch_changelog_json(&changelog_feed_url(lang)).await?;
-    // Treat R2 as untrusted cached data so auxiliary release streams never leak into the app UI.
-    data.releases.retain(|release| is_app_release_tag(release.tag.trim()));
-    Ok(data)
+pub async fn fetch_changelog(_lang: &str) -> Result<ChangelogData, String> {
+    let releases = fetch_app_releases().await?;
+    Ok(ChangelogData {
+        updated_at: releases.first().and_then(|release| release.published_at.clone()).unwrap_or_default(),
+        releases: releases.into_iter().map(GithubRelease::into_changelog).collect(),
+    })
 }
 
 fn build_changelog_http_client() -> Result<reqwest::Client, String> {
     let mut builder =
-        reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).user_agent("dbx-changelog");
+        reqwest::Client::builder().timeout(std::time::Duration::from_secs(15)).user_agent("dataz-changelog");
 
     if let Some(proxy_url) = crate::update::system_proxy_url() {
         let proxy = reqwest::Proxy::all(&proxy_url).map_err(|e| format!("Invalid system proxy URL: {e}"))?;
@@ -182,7 +216,7 @@ fn build_changelog_http_client() -> Result<reqwest::Client, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{changelog_index_url, changelog_release_url, is_app_release_tag, normalize_changelog_lang};
+    use super::{is_app_release_tag, normalize_changelog_lang, GithubRelease};
 
     #[test]
     fn normalizes_changelog_lang() {
@@ -204,12 +238,20 @@ mod tests {
     }
 
     #[test]
-    fn builds_index_and_per_release_urls() {
-        assert_eq!(changelog_index_url("cn"), format!("{}changelog/index-cn.json", crate::R2_CDN_BASE));
-        assert_eq!(
-            changelog_release_url("en", "v0.6.62"),
-            format!("{}changelog/releases-en/v0.6.62.json", crate::R2_CDN_BASE)
-        );
+    fn parses_published_github_release_notes() {
+        let release: GithubRelease = serde_json::from_value(serde_json::json!({
+            "tag_name": "v0.6.79",
+            "name": null,
+            "published_at": "2026-12-15T20:50:17Z",
+            "body": "- Fixed driver installation",
+            "draft": false
+        }))
+        .unwrap();
+        assert!(release.app_release());
+        let release = release.into_changelog();
+        assert_eq!(release.name, "v0.6.79");
+        assert_eq!(release.date, "2026-12-15");
+        assert_eq!(release.sections[0].items[0].title, "Fixed driver installation");
     }
 
     #[test]

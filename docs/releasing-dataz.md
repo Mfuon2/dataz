@@ -193,3 +193,12 @@ All three branches block deletion and force pushes. Beta and stable require same
 - **Draft contains files** — inspect the draft before changing it. The workflow refuses to overwrite an existing publication or partially uploaded draft.
 
 Official references include [Apple certificate requests](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/), [Developer ID](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/), [app-specific passwords](https://support.apple.com/en-us/102654), [Tauri macOS signing](https://v2.tauri.app/distribute/sign/macos/), [updater signing](https://v2.tauri.app/plugin/updater/) and [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+
+## Driver catalog release
+
+Desktop releases and driver releases run separately. The Driver Manager reads the signed catalog from the `agents-latest` release and downloads each package from the referenced versioned release.
+
+1. Promote the reviewed Agents Release workflow to `stable`. Choose an unused tag such as `agents-v0.6.79`.
+2. In **Settings → Environments → dataz-updater**, permit that exact tag under the deployment tag policies. The agent workflow uses the signing key already configured for the desktop updater. Restrict who can create driver release tags before adding a wildcard policy.
+3. Tag the reviewed commit on `stable` with the new tag and push it. The workflow publishes packages to GitHub Releases, checks each catalog artifact's size and SHA-256, then signs and publishes the catalog.
+4. Check the Agents Release workflow result and confirm that `agents-latest` contains `agent-registry.signed.json`. In a clean Dataz profile, install Oracle and check a Java-backed driver and a managed JRE download for your platform.

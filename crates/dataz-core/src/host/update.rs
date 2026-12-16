@@ -56,6 +56,7 @@ pub struct UpdateInfo {
     pub update_available: bool,
     pub portable_mode: bool,
     pub manual_update_only: bool,
+    pub manifest_unavailable: bool,
     pub release_name: String,
     pub release_url: String,
     pub release_notes: String,
@@ -90,6 +91,7 @@ pub async fn fetch_latest_release_for_channel(
     let endpoint = beta_tag.as_ref().map(|tag| format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json"));
     let response = client
         .get(endpoint.as_deref().unwrap_or(STABLE_UPDATE_ENDPOINT))
+        .timeout(std::time::Duration::from_secs(10))
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
@@ -105,6 +107,68 @@ pub async fn fetch_latest_release_for_channel(
         release.github = Some(github);
     }
     Ok(release)
+}
+
+/// The GitHub release listing can report a stable version when the updater
+/// manifest is temporarily unavailable. Only the manifest authorizes an update
+/// through the in-app installer.
+pub async fn check_update_info(
+    locale: &str,
+    source: crate::DownloadSource,
+    channel: UpdateChannel,
+    current_version: &str,
+) -> Result<UpdateInfo, String> {
+    let manifest_error = match fetch_latest_release_for_channel(locale, source, channel).await {
+        Ok(release) => return Ok(build_update_info(release, current_version)),
+        Err(error) if channel == UpdateChannel::Stable => error,
+        Err(error) => return Err(error),
+    };
+
+    let result = fetch_manual_stable_update_info(current_version).await;
+    result.map_err(|error| format!("{manifest_error}. GitHub release lookup also failed: {error}"))
+}
+
+async fn fetch_manual_stable_update_info(current_version: &str) -> Result<UpdateInfo, String> {
+    #[derive(Deserialize)]
+    struct StableRelease {
+        tag_name: String,
+        draft: bool,
+        prerelease: bool,
+        name: Option<String>,
+        body: Option<String>,
+    }
+
+    let release: StableRelease = build_update_http_client()?
+        .get(format!("{GITHUB_RELEASES_API}/latest"))
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|error| error.to_string())?
+        .json()
+        .await
+        .map_err(|error| error.to_string())?;
+    let stable_tag = regex::Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+$").unwrap();
+    if release.draft || release.prerelease || !stable_tag.is_match(&release.tag_name) {
+        return Err("GitHub did not return a stable Dataz version".to_string());
+    }
+
+    let version = normalize_version(&release.tag_name);
+    Ok(UpdateInfo {
+        current_version: current_version.to_string(),
+        update_available: is_channel_update_available(UpdateChannel::Stable, &version, current_version),
+        latest_version: version,
+        portable_mode: false,
+        manual_update_only: true,
+        manifest_unavailable: true,
+        release_name: release.name.unwrap_or_else(|| release.tag_name.clone()),
+        release_url: format!("https://github.com/Mfuon2/dataz/releases/tag/{}", release.tag_name),
+        release_notes: release.body.unwrap_or_default(),
+        channel: UpdateChannel::Stable,
+        release_tag: release.tag_name,
+        is_promoted: true,
+        promoted_from: None,
+    })
 }
 
 #[derive(Deserialize)]
@@ -161,6 +225,7 @@ async fn fetch_github_release_metadata(
     client
         .get(url)
         .header(reqwest::header::USER_AGENT, "dataz-update-checker")
+        .timeout(std::time::Duration::from_secs(3))
         .send()
         .await
         .and_then(|r| r.error_for_status())
@@ -193,6 +258,7 @@ pub fn build_update_info(release: TauriRelease, current_version: &str) -> Update
         update_available,
         portable_mode: false,
         manual_update_only: false,
+        manifest_unavailable: false,
         current_version: current_version.to_string(),
         release_name,
         release_url,
