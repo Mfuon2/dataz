@@ -577,18 +577,25 @@ echo "$*" >> calls
 if [ "$MODE" = permanent ]; then echo 'Checksum mismatch'; exit 1; fi
 if [ "$MODE" = outage ] || [ "$(wc -l < calls)" -lt 2 ]; then echo 'HTTP 429'; exit 1; fi
 `, { mode: 0o755 });
-  for (const [mode, count, status] of [["retry", 2, 0], ["outage", 3, 1], ["permanent", 1, 1]]) {
+  const settings = path.join(path.dirname(script), "ci-settings.xml");
+  const xml = readFileSync(settings, "utf8");
+  assert.ok(xml.includes("<mirrorOf>central</mirrorOf>"));
+  assert.ok(xml.includes("<url>https://maven-central.storage-download.googleapis.com/maven2</url>"));
+  for (const [mode, count, status] of [["retry", 2, 0], ["outage", 3, 1], ["permanent", 1, 1], ["local", 2, 0]]) {
     const calls = path.join(directory, "calls");
     writeFileSync(calls, "");
     const run = spawnSync("bash", [script, directory], {
       cwd: directory,
-      env: { ...process.env, PATH: directory + path.delimiter + process.env.PATH, MAVEN: "mvn", MODE: mode },
+      env: { ...process.env, PATH: directory + path.delimiter + process.env.PATH, MAVEN: "mvn", MODE: mode, GITHUB_ACTIONS: String(mode !== "local") },
     });
     assert.equal(run.status, status, run.stderr.toString());
     const attempts = readFileSync(calls, "utf8").trim().split("\n");
     assert.equal(attempts.length, count);
     for (const [index, args] of attempts.entries()) {
       assert.match(args, /org.apache.maven.plugins:maven-dependency-plugin:\d+\.\d+\.\d+:copy-dependencies/);
+      assert.ok(args.includes(" -C "));
+      assert.equal(args.includes(" --settings "), mode !== "local" && index < 2);
+      if (args.includes(" --settings ")) assert.ok(args.includes(` --settings ${settings} `));
       assert.equal(args.includes(" -U "), index > 0);
     }
   }
