@@ -600,3 +600,22 @@ if [ "$MODE" = outage ] || [ "$(wc -l < calls)" -lt 2 ]; then echo 'HTTP 429'; e
     }
   }
 });
+
+test("release caches reuse dependency layers without sharing beta and stable outputs", () => {
+  const release = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  for (const name of ["build", "build-windows", "sign-updater"]) {
+    assert.match(job(name, release), /cache: pnpm\s+cache-dependency-path: pnpm-lock.yaml/);
+  }
+  for (const name of ["build", "build-windows"]) {
+    const build = job(name, release);
+    assert.match(build, /hashFiles\('Cargo.lock'/);
+    assert.ok(build.indexOf("Record checked-in Rust dependency fingerprint") < build.indexOf("Set release version"));
+  }
+  const web = job("web-package", release);
+  assert.match(web, /CACHE_CHANNEL:.*'beta' \|\| 'stable'/);
+  assert.match(web, /cache-from: type=registry,ref=.*:build-cache-v1-\$\{\{ env.CACHE_CHANNEL \}\}/);
+  assert.match(web, /cache-to: type=registry,ref=.*:build-cache-v1-\$\{\{ env.CACHE_CHANNEL \}\},mode=max/);
+  const dockerfile = readFileSync(new URL("../../deploy/Dockerfile", import.meta.url), "utf8");
+  assert.ok(dockerfile.indexOf("pnpm install --frozen-lockfile") < dockerfile.indexOf("COPY --from=release_metadata /package.json"));
+  assert.ok(dockerfile.indexOf("cargo zigbuild --locked") < dockerfile.indexOf("COPY --from=release_metadata /Cargo.lock"));
+});

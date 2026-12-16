@@ -601,11 +601,18 @@ class DriverDeltaPatchTest(unittest.TestCase):
             self.assertEqual(removed, [raw])
             self.assertTrue(delta.is_file())
 
-    def test_release_uploads_delta_files_to_r2(self) -> None:
+    def test_release_uploads_and_verifies_delta_files_on_github(self) -> None:
         workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/agents-release.yml").read_text(
             encoding="utf-8"
         )
-        self.assertIn('--include "dbx-agent-*.tar.zst.delta"', workflow)
+        self.assertIn('for f in release/*; do', workflow)
+        self.assertIn('gh release upload "$TAG_NAME" "${missing[@]:$i:$batch_size}"', workflow)
+        self.assertIn('published-assets.json', workflow)
+        signer = (Path(__file__).resolve().parents[2] / ".github/scripts/sign-agent-registry.mjs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("artifact.delta ? [artifact.delta] : []", signer)
+        self.assertIn("asset.digest", signer)
 
 
 if __name__ == "__main__":

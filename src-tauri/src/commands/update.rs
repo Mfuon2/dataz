@@ -463,12 +463,11 @@ pub async fn check_for_updates(
     }
     let locale = locale.unwrap_or_else(|| "en".to_string());
     let channel = channel.unwrap_or_default();
-    let release =
-        dataz_core::update::fetch_latest_release_for_channel(&locale, source.unwrap_or_default(), channel).await?;
-    let current_version = env!("CARGO_PKG_VERSION");
-    let mut info = dataz_core::update::build_update_info(release, current_version);
+    let mut info =
+        dataz_core::update::check_update_info(&locale, source.unwrap_or_default(), channel, env!("CARGO_PKG_VERSION"))
+            .await?;
     info.portable_mode = crate::data_dir::is_portable_mode();
-    info.manual_update_only = requires_manual_update(IS_WINDOWS_7_TARGET);
+    info.manual_update_only |= requires_manual_update(IS_WINDOWS_7_TARGET);
     Ok(info)
 }
 
