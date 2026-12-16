@@ -39,22 +39,20 @@ export type ChangelogIndex = {
 export type ChangelogBootstrap = {
   index: ChangelogIndexEntry[];
   initialRelease: ChangelogRelease | null;
-  // index-cn.json 与 releases-cn/ 尚未发布到 R2 时，退回全量 releases JSON，
-  // 并把全量数据交给客户端按需取用，避免逐版本请求 404。
+
+
   fallbackReleases: ChangelogRelease[] | null;
 };
 
-const DEFAULT_BASE_URL = "https://dl.dbxio.com/changelog";
+const DEFAULT_BASE_URL = "/changelog";
 
 /**
- * Release notes are published to R2 as `releases-en.json` / `releases-cn.json`
- * only, so locales without their own feed read the English one while the page
- * chrome around them stays localized.
+ * The documentation uses the English release feed.
  */
-export type ChangelogLang = "en" | "cn";
+export type ChangelogLang = "en";
 
 export function changelogDataLang(lang: DocsLang): ChangelogLang {
-  return lang === "cn" ? "cn" : "en";
+  return "en";
 }
 
 function changelogBaseUrl() {
@@ -74,15 +72,15 @@ export function changelogReleaseUrl(lang: ChangelogLang, tag: string) {
 }
 
 export async function fetchChangelog(lang: ChangelogLang): Promise<ChangelogData> {
-  return requestJson<ChangelogData>(changelogUrl(lang), { cache: "force-cache" });
+  return requestJson<ChangelogData>(changelogUrl(lang), { cache: "force-cache", signal: AbortSignal.timeout(5000) });
 }
 
 export async function fetchChangelogIndex(lang: ChangelogLang): Promise<ChangelogIndex> {
-  return requestJson<ChangelogIndex>(changelogIndexUrl(lang), { cache: "force-cache" });
+  return requestJson<ChangelogIndex>(changelogIndexUrl(lang), { cache: "force-cache", signal: AbortSignal.timeout(5000) });
 }
 
 export async function fetchChangelogRelease(lang: ChangelogLang, tag: string): Promise<ChangelogRelease> {
-  return requestJson<ChangelogRelease>(changelogReleaseUrl(lang, tag), { cache: "force-cache" });
+  return requestJson<ChangelogRelease>(changelogReleaseUrl(lang, tag), { cache: "force-cache", signal: AbortSignal.timeout(5000) });
 }
 
 export async function loadChangelogBootstrap(lang: ChangelogLang): Promise<ChangelogBootstrap> {

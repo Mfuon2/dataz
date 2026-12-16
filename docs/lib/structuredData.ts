@@ -3,7 +3,6 @@ import type { DocsLang } from "./i18n";
 
 const localizedDescription = {
   en: DEFAULT_DESCRIPTION,
-  cn: "dataz 是免费开源的数据库管理工具，支持 MySQL、PostgreSQL、SQLite、Redis 等 100+ 种数据系统，提供 SQL 编辑、AI 助手与 Docker 自托管。",
 } as const;
 
 const localizedFeatureList = {
@@ -15,7 +14,6 @@ const localizedFeatureList = {
     "MCP Server integration for AI coding agents",
     "Schema browsing, schema diff, data editing, import, and export",
   ],
-  cn: ["统一管理 100+ 种 SQL、NoSQL、向量、时序、嵌入式数据库与消息队列", "提供 Windows、macOS 与 Linux 桌面端", "支持 Docker 自托管与浏览器访问", "支持 AI 生成、解释、优化与修复 SQL", "通过 MCP Server 连接 AI 编程智能体", "提供结构浏览、结构对比、数据编辑、导入与导出"],
 } as const;
 
 export function buildSiteStructuredData() {
@@ -28,7 +26,7 @@ export function buildSiteStructuredData() {
       url: SITE_URL,
       description: DEFAULT_DESCRIPTION,
       publisher: { "@id": `${SITE_URL}/#organization` },
-      inLanguage: ["en", "zh-CN"],
+      inLanguage: ["en"],
     },
     {
       "@context": "https://schema.org",
@@ -50,7 +48,7 @@ export function serializeStructuredData(value: unknown): string {
 export function buildDocStructuredData(lang: DocsLang, title: string, description: string, path: string) {
   const url = `${SITE_URL}${path}`;
   const docsUrl = `${SITE_URL}/${lang}/docs/what-is-dataz`;
-  const labels = lang === "cn" ? ["首页", "文档"] : ["Home", "Documentation"];
+  const labels = ["Home", "Documentation"];
 
   return [
     {
@@ -95,7 +93,7 @@ export function buildSoftwareApplicationStructuredData(lang: DocsLang, version: 
     codeRepository: "https://github.com/Mfuon2/dataz",
     downloadUrl: "https://github.com/Mfuon2/dataz/releases/latest",
     releaseNotes: `${SITE_URL}/${lang}/changelog`,
-    license: "https://github.com/Mfuon2/dataz/blob/main/LICENSE",
+    license: "https://github.com/Mfuon2/dataz/blob/stable/LICENSE",
     featureList: [...localizedFeatureList[lang]],
     offers: {
       "@type": "Offer",

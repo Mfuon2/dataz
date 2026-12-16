@@ -8,12 +8,10 @@ export const DEFAULT_DESCRIPTION = "dataz is an open-source database IDE for wri
 
 const LOCALE_MAP: Record<string, string> = {
   en: "en_US",
-  cn: "zh_CN",
 };
 
 const HTML_LANG_MAP: Record<string, string> = {
   en: "en",
-  cn: "zh-CN",
 };
 
 export function getHtmlLang(lang: string): string {
@@ -21,7 +19,7 @@ export function getHtmlLang(lang: string): string {
 }
 
 function swapLang(path: string, to: string): string {
-  return path.replace(/^\/(en|cn)(?=\/|$)/, `/${to}`);
+  return path.replace(/^\/(en)(?=\/|$)/, `/${to}`);
 }
 
 interface BuildMetadataParams {
@@ -47,7 +45,6 @@ export function buildMetadata({ title, description, path, lang, ogType = "websit
       canonical,
       languages: {
         en: `${SITE_URL}${swapLang(normalizedPath, "en")}`,
-        "zh-CN": `${SITE_URL}${swapLang(normalizedPath, "cn")}`,
         "x-default": `${SITE_URL}${swapLang(normalizedPath, "en")}`,
       },
       ...(markdownPath ? { types: { "text/markdown": `${SITE_URL}${markdownPath}` } } : {}),

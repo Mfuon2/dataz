@@ -33,17 +33,17 @@ export default function NotFound() {
       <style dangerouslySetInnerHTML={{ __html: "html,body{margin:0;padding:0;background:#161616}" }} />
       <div>
         <p style={{ margin: 0, fontSize: "clamp(72px, 14vw, 140px)", fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em" }}>404</p>
-        <h1 style={{ margin: "18px 0 8px", fontSize: 21, fontWeight: 720 }}>页面不存在</h1>
-        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: "#9c9ea3" }}>Page not found — 这个链接指向的页面不存在或已被移动。</p>
+        <h1 style={{ margin: "18px 0 8px", fontSize: 21, fontWeight: 720 }}>Page not found</h1>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: "#9c9ea3" }}>This address is no longer available.</p>
         <div style={{ marginTop: 28, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 12 }}>
-          <a href="/cn" style={{ ...button, background: "#f0f1f4", color: "#0a0b0e" }}>
-            返回首页
+          <a href="/en" style={{ ...button, background: "#f0f1f4", color: "#0a0b0e" }}>
+            Home
           </a>
-          <a href="/cn/plugins" style={{ ...button, border: "1px solid rgba(173,176,182,0.3)", color: "#9c9ea3" }}>
-            插件中心
+          <a href="/en/plugins" style={{ ...button, border: "1px solid rgba(173,176,182,0.3)", color: "#9c9ea3" }}>
+            Plugins
           </a>
-          <a href="/cn/docs/what-is-dataz" style={{ ...button, border: "1px solid rgba(173,176,182,0.3)", color: "#9c9ea3" }}>
-            文档
+          <a href="/en/docs/what-is-dataz" style={{ ...button, border: "1px solid rgba(173,176,182,0.3)", color: "#9c9ea3" }}>
+            Documentation
           </a>
         </div>
       </div>

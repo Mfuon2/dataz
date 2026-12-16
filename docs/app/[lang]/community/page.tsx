@@ -11,12 +11,6 @@ const copy = {
     issues: "Report a bug or request a feature",
     contribute: "Read the contribution guide",
   },
-  cn: {
-    title: "dataz 社区",
-    description: "在 GitHub 上反馈问题、提出功能建议，或参与 dataz 数据库 IDE 的开发。",
-    issues: "报告问题或提出功能建议",
-    contribute: "阅读贡献指南",
-  },
 };
 
 type PageProps = { params: Promise<{ lang: string }> };

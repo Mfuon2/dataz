@@ -18,10 +18,6 @@ const text = {
     empty: "No releases found.",
     loadError: "Failed to load this release. Please retry or check GitHub Releases.",
   },
-  cn: {
-    empty: "暂无版本记录。",
-    loadError: "该版本加载失败，请稍后重试或前往 GitHub Releases 查看。",
-  },
 };
 
 export function ChangelogRuntime({ lang, index, initialRelease, fallbackReleases = null }: ChangelogRuntimeProps) {
@@ -29,7 +25,7 @@ export function ChangelogRuntime({ lang, index, initialRelease, fallbackReleases
   const [release, setRelease] = useState<ChangelogRelease | null>(initialRelease);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>();
-  // tag -> 已加载的版本详情；SSR 注入的首个版本与全量兜底数据都放进同一缓存。
+
   const releaseCacheRef = useRef<Map<string, ChangelogRelease>>(new Map());
   const cache = releaseCacheRef.current;
 
@@ -79,8 +75,7 @@ export function ChangelogRuntime({ lang, index, initialRelease, fallbackReleases
     return <p className="text-landing-muted py-12">{text[lang].empty}</p>;
   }
 
-  // 切换版本后把视口拉回该版本内容顶部；否则会停留在上一个版本的滚动位置，
-  // 右侧目录锚点看起来就像没有对上。
+
   const selectRelease = useCallback(
     (tag: string) => {
       setSelectedTag(tag);

@@ -7,7 +7,7 @@ import { LandingNav } from "@/components/landing/LandingNav";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import type { DocsLang } from "@/lib/i18n";
 import {
-  DBX_STORE_CONTRIBUTING_URL,
+  DATAZ_STORE_CONTRIBUTING_URL,
   fetchPluginCatalog,
   formatPluginDate,
   latestPluginVersion,
@@ -33,22 +33,6 @@ const i18n = {
     submitDocs: "Plugin development docs",
     emptyTitle: "No plugins yet",
     emptyDesc: "The marketplace catalog is empty or unreachable right now. Try again in a moment.",
-  },
-  cn: {
-    title: "插件中心",
-    viewPlugin: "查看插件",
-    refreshError: "目录刷新失败，当前展示构建时的快照。",
-    installCount: (count: number) => `${formatPluginInstalls(count, "cn")} 次安装`,
-    listedOn: (iso: string) => `${formatPluginDate(iso, "cn")}上架`,
-    verified: "已认证",
-    newSection: "最新上架",
-    allSection: "全部插件",
-    submitTitle: "为 dataz 开发了插件？",
-    submitDesc: "将插件打包后提交至上游插件市场审核，审核通过后将显示在插件中心。",
-    submitAction: "提交到插件市场",
-    submitDocs: "插件开发文档",
-    emptyTitle: "暂无插件",
-    emptyDesc: "商店目录暂时为空或无法访问，请稍后再试。",
   },
 };
 
@@ -223,7 +207,7 @@ export function PluginsClient({
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <a
-                href={DBX_STORE_CONTRIBUTING_URL}
+                href={DATAZ_STORE_CONTRIBUTING_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-10 items-center rounded-lg bg-[#f0f1f4] px-4 text-[13px] font-[720] text-[#0a0b0e] transition hover:bg-white"

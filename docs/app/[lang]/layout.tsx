@@ -12,11 +12,6 @@ const LOCALE_MAP: Record<string, { locale: string; title: string; description: s
     title: "dataz — Open-source database IDE",
     description: DEFAULT_DESCRIPTION,
   },
-  cn: {
-    locale: "zh_CN",
-    title: "dataz — 开源数据库 IDE",
-    description: "dataz 是免费开源的数据库管理工具，支持 MySQL、PostgreSQL、SQLite、Redis 等 100+ 种数据系统，提供 SQL 编辑、AI 助手、MCP 与 Docker 自托管。",
-  },
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {

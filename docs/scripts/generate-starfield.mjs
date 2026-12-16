@@ -1,6 +1,6 @@
-// 生成 landing 星空图层：一张基准星图 + 两组高亮星点，供 CSS 做缓慢漂移与分层闪烁。
-// 运行时没有 canvas 或 requestAnimationFrame，动画全部由合成层完成。
-// 用法：node scripts/generate-starfield.mjs（可用 CHROME_PATH 指定 Chrome）。
+
+
+
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ const logicalWidth = 1920;
 const logicalHeight = 1200;
 const STAR_DENSITY = 0.0013;
 const MAX_STARS = 2600;
-// 取一个固定的闪烁相位快照，让亮星保留原动画中的明暗差异。
+
 const twinkleTimeSeconds = 3.7;
 const ratios = [
   { suffix: "1920", pixelRatio: 1 },
@@ -33,7 +33,7 @@ const chromeCandidates = [
 ].filter(Boolean);
 const chromePath = chromeCandidates.find((candidate) => existsSync(candidate));
 if (!chromePath) {
-  throw new Error("未找到 Chrome，请通过 CHROME_PATH 指定可执行文件");
+  throw new Error("Set CHROME_PATH to the Chrome executable.");
 }
 
 function renderStarfieldInPage({ width, height, pixelRatio, timeSeconds, layer, alphaScale, starDensity, maxStars }) {
@@ -110,7 +110,6 @@ function renderStarfieldInPage({ width, height, pixelRatio, timeSeconds, layer, 
     if (alpha < 0.01) return;
     context.globalAlpha = alpha;
 
-    // 四边复制星点，让图片可无缝纵向平铺；横向复制避免边缘星点被裁断。
     for (const offsetX of offsets) {
       for (const offsetY of offsets) {
         context.drawImage(
@@ -129,7 +128,7 @@ function renderStarfieldInPage({ width, height, pixelRatio, timeSeconds, layer, 
   return canvas.toDataURL("image/webp", 0.9);
 }
 
-const profileDirectory = mkdtempSync(join(tmpdir(), "dbx-starfield-"));
+const profileDirectory = mkdtempSync(join(tmpdir(), "dataz-starfield-"));
 const chrome = spawn(
   chromePath,
   [
@@ -158,7 +157,7 @@ async function waitForDevToolsPort() {
     }
     await sleep(200);
   }
-  throw new Error("Chrome DevTools 端口未就绪");
+  throw new Error("Chrome DevTools port unavailable");
 }
 
 try {
@@ -169,13 +168,13 @@ try {
       targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       if (targets.some((target) => target.type === "page")) break;
     } catch {
-      // Chrome 还在启动
+
     }
     await sleep(200);
   }
 
   const page = targets?.find((target) => target.type === "page");
-  if (!page) throw new Error("未找到 Chrome 页面目标");
+  if (!page) throw new Error("Chrome page unavailable");
 
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {

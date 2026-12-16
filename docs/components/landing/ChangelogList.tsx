@@ -6,11 +6,11 @@ import { Tag } from "lucide-react";
 import type { DocsLang } from "@/lib/i18n";
 
 const sectionLabels: Record<string, Record<string, string>> = {
-  added: { en: "New Features", cn: "新功能" },
-  improved: { en: "Improvements", cn: "改进" },
-  fixed: { en: "Bug Fixes", cn: "问题修复" },
-  changed: { en: "Changes", cn: "变更" },
-  removed: { en: "Removed", cn: "移除" },
+  added: { en: "New Features", },
+  improved: { en: "Improvements", },
+  fixed: { en: "Bug Fixes", },
+  changed: { en: "Changes", },
+  removed: { en: "Removed", },
 };
 
 const listText: Record<DocsLang, { publishedOn: string; download: string; seeGitHub: string; loading: string; releaseList: string; versions: string; content: string; tocTitle: (tag: string) => string; tocSubtitle: string; currentContents: string }> = {
@@ -26,42 +26,22 @@ const listText: Record<DocsLang, { publishedOn: string; download: string; seeGit
     tocSubtitle: "Release contents",
     currentContents: "Current release contents",
   },
-  cn: {
-    publishedOn: "发布于",
-    download: "下载",
-    seeGitHub: "查看 GitHub Release 获取详情",
-    loading: "正在加载版本…",
-    releaseList: "版本列表",
-    versions: "版本列表",
-    content: "更新日志内容",
-    tocTitle: (tag) => `在 ${tag} 中`,
-    tocSubtitle: "更新内容",
-    currentContents: "当前版本目录",
-  },
 };
 
-// 与 .github/scripts/sync-changelog.mjs 的 SECTION_MAP 保持一致，
-// TOC 文案优先用本地化标签，未知标题原样展示。
+
 const sectionTypeByTitle: Record<string, string> = {
-  新功能: "added",
   Added: "added",
-  改进: "improved",
   Improved: "improved",
-  修复: "fixed",
   Fixed: "fixed",
-  变更: "changed",
   Changed: "changed",
-  移除: "removed",
   Removed: "removed",
 };
 
-const DATE_LOCALE: Record<DocsLang, string> = { en: "en-US", cn: "zh-CN" };
+const DATE_LOCALE: Record<DocsLang, string> = { en: "en-US", };
 
 function formatDate(dateStr: string, lang: DocsLang) {
   const date = new Date(dateStr);
-  if (lang === "cn") {
-    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
-  }
+
   return date.toLocaleDateString(DATE_LOCALE[lang], { year: "numeric", month: "long", day: "numeric" });
 }
 
@@ -82,10 +62,9 @@ function releaseToMarkdown(release: ChangelogRelease) {
     .join("\n\n");
 }
 
-// 官网展示用：剥掉条目行尾的贡献/来源标注括号段，让页面更纯净，
-// 如 “(contributed by @user) (PR [#123](…)) (commit [sha](…)) (closes #456)”。
-// 括号段内可能嵌套 markdown 链接，需按配对括号从行尾向前定位段首；
-// 普通内容括号（如 “(默认关闭)”）不含这些特征词，不会被误伤。
+
+
+
 const ATTRIBUTION_HINT = /contributed by|\b(?:PR|closes|refs|fixes)\b|^commit\b|@[\w.-]+|^#\d/i;
 
 function stripTrailingAttribution(line: string) {
@@ -104,7 +83,7 @@ function stripTrailingAttribution(line: string) {
     if (start < 1 || !ATTRIBUTION_HINT.test(out.slice(start + 1, -1))) break;
     out = out.slice(0, start).trimEnd();
   }
-  // 整条 desc 都是标注时避免留下悬空的破折号；横线分隔线不受影响
+
   return out.replace(/[ \t]*[—–]$/, "");
 }
 
@@ -133,8 +112,7 @@ function renderMarkdown(release: ChangelogRelease) {
   return marked.parse(releaseDisplayMarkdown(release), { gfm: true, renderer }) as string;
 }
 
-// TOC 必须与 renderMarkdown 数的是同一批 h3（跳过代码围栏里的 "### "），
-// 否则 parseBody 过滤掉无条目小节后，锚点序号会整体错位。
+
 function buildTocEntries(release: ChangelogRelease, lang: DocsLang) {
   const markdown = releaseDisplayMarkdown(release);
   const titles: string[] = [];
@@ -171,8 +149,8 @@ function ReleaseCard({ release, lang, isLoading, errorMessage }: { release: Chan
   }
 
   return (
-    // 用 section 而非 article：docs 的 article 排版规则是浅色主题，
-    // 会把这里的链接/行内代码染黑。
+
+
     <section id={releaseId(release.tag)} className="changelog-release">
       <div className="changelog-release-body py-12 max-[760px]:py-8">
         <div className="flex items-center justify-between gap-4 mb-8 max-[760px]:items-start max-[760px]:flex-wrap max-[760px]:mb-6">

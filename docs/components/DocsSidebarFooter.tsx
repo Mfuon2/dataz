@@ -8,10 +8,8 @@ import type { DocsLang } from "@/lib/i18n";
 
 const iconButton = "inline-flex size-8 items-center justify-center rounded-md text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground";
 
-// 文案与 LandingNav 保持一致；文档区没有横向主导航，这里补回站内入口。
 const i18n: Record<DocsLang, { navLabel: string; home: string; plugins: string; changelog: string; drivers: string }> = {
   en: { navLabel: "Site navigation", home: "Home", plugins: "Plugins", changelog: "Changelog", drivers: "Offline Drivers" },
-  cn: { navLabel: "站内导航", home: "首页", plugins: "插件", changelog: "更新日志", drivers: "离线驱动" },
 };
 
 function GithubIcon() {

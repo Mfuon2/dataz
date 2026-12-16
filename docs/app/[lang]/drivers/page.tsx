@@ -9,10 +9,6 @@ const pageMeta = {
     title: "Offline Driver Downloads",
     description: "Download dataz offline driver bundles, database drivers, and JRE packages for air-gapped environments across macOS, Linux, and Windows.",
   },
-  cn: {
-    title: "离线驱动下载",
-    description: "下载 dataz 离线驱动整包、数据库驱动和 JRE 离线包，覆盖 macOS、Linux、Windows 平台。",
-  },
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
@@ -31,6 +27,13 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
 
 export default async function DriversPage() {
   const source = await fetchAgentDownloadCatalogWithRegistry();
-  if (!source) throw new Error("Unable to generate the static driver catalog from R2 or CNB");
+  if (!source) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-16">
+        <h1 className="text-3xl font-semibold">Offline Driver Downloads</h1>
+        <p className="mt-4">The driver catalog is currently unavailable. Check <a className="underline" href="https://github.com/Mfuon2/dataz/releases">Dataz Releases</a> for driver packages.</p>
+      </main>
+    );
+  }
   return <DriversClient initialCatalog={source.catalog} initialRegistry={source.registry} />;
 }

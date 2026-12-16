@@ -18,7 +18,7 @@ function macNavigator(architecture?: string): NavigatorLike {
 
 test("detects an Intel Mac from Chromium architecture hints", async () => {
   const platformId = await detectPlatformId(macNavigator("x86"));
-  const download = createInstallOptions("cn", "0.5.85").find((option) => option.id === platformId);
+  const download = createInstallOptions("en", "0.5.85").find((option) => option.id === platformId);
 
   assert.equal(platformId, "macos-intel");
   assert.match(download?.href ?? "", /_x64\.dmg/);

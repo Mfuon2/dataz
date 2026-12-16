@@ -4,12 +4,10 @@ import { Spotlight } from "@/components/aceternity/Spotlight";
 import { Starfield } from "@/components/landing/Starfield";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { LandingFooter } from "@/components/landing/LandingFooter";
-import { InstallTabs } from "@/components/landing/InstallTabs";
 import { RevealSection } from "@/components/landing/RevealSection";
 import { DatabasePillMarquee } from "@/components/landing/DatabasePillMarquee";
 import { databaseSupport } from "@/data/databaseSupport";
 import { getAppVersion } from "@/lib/appVersion";
-import { fetchLatestReleaseInfo } from "@/lib/latestRelease";
 import { buildMetadata, getHtmlLang } from "@/lib/metadata";
 import { buildSoftwareApplicationStructuredData, serializeStructuredData } from "@/lib/structuredData";
 import { ArrowRight, Bot, Database, FileCode, GitCompare, Network, Search, Shield, Table, Terminal, Zap } from "lucide-react";
@@ -42,32 +40,6 @@ const workflows = {
       href: "/en/docs/schema-diff",
     },
   ],
-  cn: [
-    {
-      icon: Terminal,
-      title: "编写与执行 SQL",
-      desc: "CodeMirror 6 编辑器，支持元数据补全、格式化、查询历史和选中 SQL 执行。",
-      href: "/cn/docs/query-editor",
-    },
-    {
-      icon: Table,
-      title: "浏览与编辑数据",
-      desc: "虚拟滚动表格、行内编辑、WHERE/ORDER BY 控制、SQL 预览和导出工具。",
-      href: "/cn/docs/data-grid",
-    },
-    {
-      icon: Search,
-      title: "浏览数据库结构",
-      desc: "在侧边栏中查看数据库、Schema、表、字段、索引、外键和触发器。",
-      href: "/cn/docs/schema-browser",
-    },
-    {
-      icon: GitCompare,
-      title: "对比与迁移",
-      desc: "Schema 对比、表导入、数据库导出、SQL 文件执行和跨引擎数据传输。",
-      href: "/cn/docs/schema-diff",
-    },
-  ],
 };
 
 const capabilities = {
@@ -78,14 +50,6 @@ const capabilities = {
     { icon: Network, label: "ER diagrams, schema diff, and field lineage for deeper analysis" },
     { icon: FileCode, label: "CSV, Excel, SQL files, full exports, and cross-engine transfer" },
     { icon: Zap, label: "Desktop app and self-hosted web deployment from the same project" },
-  ],
-  cn: [
-    { icon: Database, label: "Rust 原生驱动，不依赖 JDBC 运行时" },
-    { icon: Shield, label: "SSH 隧道、加密配置导出、危险操作确认" },
-    { icon: Bot, label: "内置 AI 助手，以及面向 Claude Code、Cursor 的 MCP Server" },
-    { icon: Network, label: "ER 图、Schema 对比、字段血缘，覆盖更深层分析场景" },
-    { icon: FileCode, label: "CSV、Excel、SQL 文件、完整导出和跨引擎传输" },
-    { icon: Zap, label: "桌面应用与自托管 Web 部署来自同一个项目" },
   ],
 };
 
@@ -109,35 +73,12 @@ const i18nText = {
     release: "Latest release",
     docker: "Docker setup",
   },
-  cn: {
-    heroTitle: "dataz 数据库 IDE",
-    heroSubtitle: "dataz 将连接管理、SQL 编辑、数据表格、结构工具、AI 助手和自托管访问放进一个轻量产品里。",
-    download: "下载 dataz",
-    downloadName: "下载 dataz",
-    readDocs: "查看文档",
-    docsStart: "从这里开始",
-    docsStartDesc: "安装 dataz、创建第一个连接，并了解主要工作流。",
-    workflowsTitle: "核心工作流",
-    workflowsDesc: "文档围绕数据库客户端里的真实任务组织，而不是堆功能清单。",
-    supportTitle: "支持100+种数据库",
-    supportDesc: "统一连接和管理 SQL、NoSQL、向量、时序、嵌入式数据库、消息队列及兼容引擎。",
-    supportLink: "查看全部",
-    capabilitiesTitle: "面向真实数据库工作的能力",
-    footerTitle: "准备试试 dataz？",
-    footerDesc: "本地工作使用桌面版，需要浏览器访问时部署 Docker 版。",
-    release: "最新版本",
-    docker: "Docker 部署",
-  },
 };
 
 const landingMeta = {
   en: {
     title: "dataz — Open-source database IDE",
     description: "Manage MySQL, PostgreSQL, SQLite, Redis and 100+ data systems with dataz, a free open-source database client. Desktop, Docker self-hosting, optional AI and MCP.",
-  },
-  cn: {
-    title: "dataz — 开源数据库 IDE",
-    description: "dataz 是免费开源的数据库管理工具，支持 MySQL、PostgreSQL、SQLite、Redis 等 100+ 种数据系统，提供 SQL 编辑、可选 AI 助手、MCP 和 Docker 自托管，覆盖 Windows、macOS 与 Linux。",
   },
 };
 
@@ -162,13 +103,11 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
   const workflowItems = workflows[l];
   const capabilityItems = capabilities[l];
   const appVersion = getAppVersion();
-  const initialLatestRelease = await fetchLatestReleaseInfo();
-  const initialDownloadVersion = initialLatestRelease?.version ?? appVersion;
-  const softwareStructuredData = buildSoftwareApplicationStructuredData(l, initialDownloadVersion);
+  const softwareStructuredData = buildSoftwareApplicationStructuredData(l, appVersion);
   return (
     <main className="landing" lang={getHtmlLang(l)}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(softwareStructuredData) }} />
-      {/* 漫游星空背景层：铺满整个深色着陆页，克制不抢焦点 */}
+
       <Starfield />
       {/* Nav */}
       <LandingNav lang={l} active="home" />
@@ -183,7 +122,10 @@ export default async function LandingPage({ params }: { params: Promise<{ lang: 
             </h1>
             <p className="landing-hero-subtitle min-w-0 mt-5 mx-auto text-[17px] font-[460] leading-[1.8] whitespace-nowrap max-[900px]:max-w-[680px] max-[900px]:whitespace-normal max-[760px]:max-w-[320px] max-[760px]:text-[15px] max-[760px]:leading-[1.68]">{t.heroSubtitle}</p>
             <div className="w-full max-w-[520px] mt-10 mb-14 max-[760px]:mt-7 max-[760px]:mb-9">
-              <InstallTabs lang={l} version={initialDownloadVersion} releaseTag={initialLatestRelease?.release_tag} />
+              <div className="flex flex-wrap justify-center gap-3">
+                <a className="landing-nav-link rounded-lg bg-landing-blue px-5 py-3 font-semibold text-white" href="https://github.com/Mfuon2/dataz/releases/latest">Download Dataz</a>
+                <Link className="landing-nav-link rounded-lg border border-landing-line px-5 py-3 font-semibold text-landing-ink" href={`/${l}/docs/getting-started`}>Installation guide</Link>
+              </div>
             </div>
           </div>
         </div>

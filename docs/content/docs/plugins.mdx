@@ -28,7 +28,7 @@ Use JDBC when:
 
 | Item                   |         Required | Notes                                                                                  |
 | ---------------------- | ---------------: | -------------------------------------------------------------------------------------- |
-| DBX JDBC plugin        |              Yes | Installed from DBX settings; lets DBX call JDBC                                        |
+| DATAZ JDBC plugin        |              Yes | Installed from DATAZ settings; lets DATAZ call JDBC                                        |
 | Java Runtime           |              Yes | The local machine must be able to run `java`; Java 17 or newer is recommended          |
 | Vendor JDBC driver JAR |              Yes | For example PostgreSQL, MySQL, Dameng DM, Oracle, H2, SQLite, or another vendor driver |
 | JDBC URL               |              Yes | The URL usually contains host, port, database name, and parameters                     |
@@ -110,7 +110,7 @@ Common examples:
 | Dameng DM  | `com.dameng:DmJdbcDriver8`             | `dm.jdbc.driver.DmDriver`                      | `jdbc:dm://localhost:5236`                                        |
 | SQL Server | `com.microsoft.sqlserver:mssql-jdbc`   | `com.microsoft.sqlserver.jdbc.SQLServerDriver` | `jdbc:sqlserver://localhost:1433;databaseName=master`             |
 | Oracle     | `com.oracle.database.jdbc:ojdbc11`     | `oracle.jdbc.OracleDriver`                     | `jdbc:oracle:thin:@//localhost:1521/ORCLPDB1`                     |
-| H2         | `com.h2database:h2`                    | `org.h2.Driver`                                | `jdbc:h2:/tmp/dbx-h2-test`                                        |
+| H2         | `com.h2database:h2`                    | `org.h2.Driver`                                | `jdbc:h2:/tmp/dataz-h2-test`                                        |
 | SQLite     | `org.xerial:sqlite-jdbc`               | `org.sqlite.JDBC`                              | `jdbc:sqlite:/Users/me/test.db`                                   |
 | ClickHouse | `com.clickhouse:clickhouse-jdbc`       | `com.clickhouse.jdbc.ClickHouseDriver`         | `jdbc:clickhouse://localhost:8123/default`                        |
 | DB2        | `com.ibm.db2:jcc`                      | `com.ibm.db2.jcc.DB2Driver`                    | `jdbc:db2://localhost:50000/SAMPLE`                               |
@@ -182,7 +182,7 @@ H2 is a good way to verify the JDBC workflow.
 
 | Field                   | Value                      |
 | ----------------------- | -------------------------- |
-| JDBC URL                | `jdbc:h2:/tmp/dbx-h2-demo` |
+| JDBC URL                | `jdbc:h2:/tmp/dataz-h2-demo` |
 | Username                | `sa`                       |
 | Password                | Leave empty                |
 | Driver Class (optional) | `org.h2.Driver`            |
@@ -287,7 +287,7 @@ The plugin directory must include `manifest.json`:
   "version": "0.1.0",
   "protocol_version": 1,
   "description": "Adds JDBC driver support.",
-  "executable": "bin/dbx-jdbc-plugin",
+  "executable": "bin/dataz-jdbc-plugin",
   "drivers": [
     {
       "id": "jdbc",

@@ -14,7 +14,7 @@ import { Readable } from "node:stream";
 
 const ROOT = resolve(import.meta.dirname, "../out");
 const PORT = Number(process.argv[2] ?? 3000);
-const AGENT_ASSET_URL_PATTERN = /^https:\/\/github\.com\/t8y2\/dbx\/releases\/download\/(agents-v[0-9][A-Za-z0-9._-]*|agents-latest)\/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:tar\.zst|zip|jar|exe|json))$/;
+const AGENT_ASSET_URL_PATTERN = /^https:\/\/github\.com\/Mfuon2\/dataz\/releases\/download\/(agents-v[0-9][A-Za-z0-9._-]*|agents-latest)\/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:tar\.zst|zip|jar|exe|json))$/;
 const types = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",

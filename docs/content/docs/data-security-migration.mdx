@@ -1,11 +1,11 @@
 ---
 title: Data Security Upgrade and Migration
-description: A complete guide to upgrading existing DBX data to the encrypted Secret Store.
+description: A complete guide to upgrading existing DATAZ data to the encrypted Secret Store.
 ---
 
-<Callout type="warn">If the installation already contains connections, saved passwords, plugin credentials, AI provider keys, tunnel credentials, or sync credentials, complete this upgrade before using DBX. Back up the complete data directory and keep the existing encryption key.</Callout>
+<Callout type="warn">If the installation already contains connections, saved passwords, plugin credentials, AI provider keys, tunnel credentials, or sync credentials, complete this upgrade before using DATAZ. Back up the complete data directory and keep the existing encryption key.</Callout>
 
-This release moves sensitive values out of legacy plaintext fields and JSON configuration into DBX's encrypted Secret Store. The upgrade runs once for each data directory. The wizard shows what will be migrated, creates a rollback backup, migrates and verifies the data, and keeps the backup until you explicitly remove it.
+This release moves sensitive values out of legacy plaintext fields and JSON configuration into DATAZ's encrypted Secret Store. The upgrade runs once for each data directory. The wizard shows what will be migrated, creates a rollback backup, migrates and verifies the data, and keeps the backup until you explicitly remove it.
 
 ## What changes during the upgrade
 
@@ -27,16 +27,16 @@ The migration uses the fixed ID `secret-store-v1` and records one of these state
 | `pending`      | Data needs migration or the environment needs attention | Review the wizard and fix any key or file issue                         |
 | `running`      | Backup or migration is in progress                      | Wait for the operation to finish; do not replace the data directory     |
 | `failed`       | A check, write, or verification step failed             | Read the redacted error, fix the cause, then choose **Retry migration** |
-| `succeeded`    | Migration and verification completed                    | Test DBX, then optionally delete the migration backup                   |
-| `not_required` | No legacy data needs conversion                         | Continue to DBX                                                         |
+| `succeeded`    | Migration and verification completed                    | Test DATAZ, then optionally delete the migration backup                   |
+| `not_required` | No legacy data needs conversion                         | Continue to DATAZ                                                         |
 
 ## Before you upgrade
 
-1. Stop DBX and make a copy of the complete data directory, including `dataz.db`, any WAL files, JSON configuration files, and the `.dbx` directory.
+1. Stop DATAZ and make a copy of the complete data directory, including `dataz.db`, any WAL files, JSON configuration files, and the `.dataz` directory.
 2. Identify the key source used by the deployment. Never rotate, delete, or replace a key while encrypted values exist.
-3. Make sure the account running DBX can read and write the data directory and can access its platform credential store or configured external key.
+3. Make sure the account running DATAZ can read and write the data directory and can access its platform credential store or configured external key.
 4. If the data directory is on a mounted volume, make the volume persistent before restarting the new version.
-5. Do not copy only `dataz.db` to another operating system. Use DBX encrypted export/import for cross-device moves.
+5. Do not copy only `dataz.db` to another operating system. Use DATAZ encrypted export/import for cross-device moves.
 
 The migration backup is an additional rollback copy. It does not replace your normal backup policy.
 
@@ -54,21 +54,21 @@ The desktop build uses the operating system credential store:
 
 Upgrade procedure:
 
-1. Install the new DBX version without deleting the existing profile.
-2. Start DBX and allow Keychain, Credential Manager, or Secret Service access when prompted.
+1. Install the new DATAZ version without deleting the existing profile.
+2. Start DATAZ and allow Keychain, Credential Manager, or Secret Service access when prompted.
 3. Review the counts and the list of legacy files in **Data Security Upgrade**.
-4. Select **Start migration**. Keep DBX open while the backup, migration, and verification run.
+4. Select **Start migration**. Keep DATAZ open while the backup, migration, and verification run.
 5. On the completion page, open representative connections and verify plugins, AI providers, tunnels, and sync features.
 6. Keep the backup until those checks pass. Use **Delete migration backups** only when you no longer need rollback.
 
-During this process the main DBX window and normal business commands remain blocked. Status, start, retry, diagnostics, and backup cleanup remain available so the wizard can recover from an incomplete upgrade.
+During this process the main DATAZ window and normal business commands remain blocked. Status, start, retry, diagnostics, and backup cleanup remain available so the wizard can recover from an incomplete upgrade.
 
 ### Docker and `dataz-web`
 
 Use one persistent data volume for the database, legacy files, and managed key. The default managed key is:
 
 ```text
-${DATAZ_DATA_DIR}/.dbx/secret.key
+${DATAZ_DATA_DIR}/.dataz/secret.key
 ```
 
 For Docker:
@@ -79,33 +79,33 @@ For Docker:
 
 ```yaml
 services:
-  dbx:
-    image: t8y2/dbx:latest
+  dataz:
+    image: mfuon2/dataz:stable
     environment:
       DATAZ_DATA_DIR: /app/data
-      DATAZ_SECRET_KEY_FILE: /run/secrets/dbx_secret_key
+      DATAZ_SECRET_KEY_FILE: /run/secrets/dataz_secret_key
     secrets:
-      - dbx_secret_key
+      - dataz_secret_key
     volumes:
-      - dbx-data:/app/data
+      - dataz-data:/app/data
 
 secrets:
-  dbx_secret_key:
-    file: ./dbx_secret_key
+  dataz_secret_key:
+    file: ./dataz_secret_key
 ```
 
 4. Start the new container and open the Web UI. The migration wizard is served before normal business APIs are enabled.
 5. Start the migration, wait for the success page, and verify representative connections through the Web UI.
 6. Keep the volume and key together. Remove migration backups only after verification.
 
-`DATAZ_SECRET_KEY` can be supplied by a secret manager instead of `DATAZ_SECRET_KEY_FILE`. Explicit key configuration takes precedence over the managed data-directory key. If an explicit key is unreadable or invalid, DBX does not silently fall back to another key.
+`DATAZ_SECRET_KEY` can be supplied by a secret manager instead of `DATAZ_SECRET_KEY_FILE`. Explicit key configuration takes precedence over the managed data-directory key. If an explicit key is unreadable or invalid, DATAZ does not silently fall back to another key.
 
 The Web API allows only migration status, start, retry, ping, authentication, and backup cleanup before migration is ready. Other API calls, MCP routes, and business operations return `423 DATA_MIGRATION_REQUIRED`.
 
 ### Standalone binary or systemd service
 
 1. Stop the service and back up the directory named by `DATAZ_DATA_DIR`.
-2. Confirm that the service account can preserve `${DATAZ_DATA_DIR}/.dbx/secret.key`, or provide a stable `DATAZ_SECRET_KEY_FILE`/`DATAZ_SECRET_KEY`.
+2. Confirm that the service account can preserve `${DATAZ_DATA_DIR}/.dataz/secret.key`, or provide a stable `DATAZ_SECRET_KEY_FILE`/`DATAZ_SECRET_KEY`.
 3. Upgrade the binary and restart the service.
 4. Open the Web UI exposed by `dataz-web` and complete the wizard.
 5. For systemd, place the key environment in the service's protected environment or credentials mechanism. Do not put a production key in a world-readable unit file.
@@ -117,7 +117,7 @@ CLI and standalone MCP commands inspect migration state and existing key materia
 
 ## Key management rules
 
-DBX has two separate key boundaries:
+DATAZ has two separate key boundaries:
 
 | Key                    | Used for                                                | Where it lives                                                               | Can it be copied through sync?                         |
 | ---------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -141,7 +141,7 @@ start_data_migration()/retry_data_migration()
   -> create backup, migrate, verify, and record the final state
 ```
 
-Before writing data, DBX creates a restricted `dbx-secret-migration-<uuid>/` directory containing a consistent SQLite backup and existing legacy JSON files. SQLite backup APIs preserve WAL state. If backup creation fails, migration does not proceed.
+Before writing data, DATAZ creates a restricted `dataz-secret-migration-<uuid>/` directory containing a consistent SQLite backup and existing legacy JSON files. SQLite backup APIs preserve WAL state. If backup creation fails, migration does not proceed.
 
 Migration writes secret fields to the local Secret Store, leaves only non-sensitive configuration in public JSON, and verifies that old plaintext columns are empty and all encrypted values can be decrypted. Legacy JSON files are imported and verified before they are renamed to `.bak`; parse or verification failures leave the original source file available for repair and retry. Later failures restore the SQLite backup before reporting `failed`.
 
@@ -151,7 +151,7 @@ The preflight response contains counts, states, non-sensitive provider names, an
 
 1. Test at least one connection from every database family you use.
 2. Test plugin connections, AI providers, SSH/tunnel profiles, and sync operations that contain credentials.
-3. Restart DBX or the container and confirm that the next start goes directly to the application.
+3. Restart DATAZ or the container and confirm that the next start goes directly to the application.
 4. Keep the migration backup until these checks pass.
 5. Use **Delete migration backups** to remove the rollback copy. Cleanup is allowed through the startup gate, but the storage layer still refuses cleanup unless the recorded migration state is `succeeded`.
 
@@ -164,7 +164,7 @@ Keeping the backup does not block future starts. Deleting it is irreversible; re
 The original data and migration backup are retained. Read the error shown in the wizard, fix the environment, and choose **Retry migration**. Typical causes include:
 
 - a denied Keychain, Credential Manager, or Secret Service request;
-- a missing or unreadable `.dbx/secret.key`;
+- a missing or unreadable `.dataz/secret.key`;
 - a changed `DATAZ_SECRET_KEY_FILE` or `DATAZ_SECRET_KEY`;
 - malformed legacy JSON;
 - insufficient permission or disk space for the backup;
@@ -209,4 +209,4 @@ Wrong passphrases, ID conflicts, or field-level failures do not commit a partial
 - [ ] The migration backup is retained or deliberately deleted after verification.
 - [ ] Cross-device moves use encrypted export/import rather than database copying.
 
-For the state machine, storage implementation, and developer test matrix, see [DBX Data Security Upgrade and Migration reference](https://github.com/Mfuon2/dataz/blob/main/docs/data-security-migration.md).
+For the state machine, storage implementation, and developer test matrix, see [DATAZ Data Security Upgrade and Migration reference](https://github.com/Mfuon2/dataz/blob/main/docs/data-security-migration.md).

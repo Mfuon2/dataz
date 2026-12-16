@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { LandingNav } from "@/components/landing/LandingNav";
 import { LandingSelect } from "@/components/landing/LandingSelect";
 import { downloadLinksFor, formatSize, platformLabels, selectNativeAgentPlatform, type AgentDownloadCatalog, type AgentRegistry, type DownloadSource, type JreDisplayEntry, type NativeAgentDisplayEntry, type OfflineBundleEntry } from "@/lib/agentRegistry";
-import { assembleCustomBundle, buildCustomBundleOptions, cnbMirrorUrl, computeBundlePlan, CUSTOM_BUNDLE_PLATFORMS, proxyUrl, resolveBundleJre, type BundleProgress } from "@/lib/agentBundle";
+import { assembleCustomBundle, buildCustomBundleOptions, computeBundlePlan, CUSTOM_BUNDLE_PLATFORMS, proxyUrl, resolveBundleJre, type BundleProgress } from "@/lib/agentBundle";
 import { Archive, Cpu, Database, Download, ListChecks, Plug, Search, Terminal, X } from "lucide-react";
 import { resolveLang, type DocsLang } from "@/lib/i18n";
 
@@ -38,11 +38,9 @@ const i18n = {
     showing: "Showing",
     of: "of",
     clearSearch: "Clear search",
-    mirrorHint: "The CNB mirror is available for GitHub release assets on mainland China networks.",
     downloadSources: "Download source",
     sources: {
       github: "GitHub",
-      cnb: "CNB",
       official: "Official",
     },
     downloadHint: "For air-gapped environments: download the bundle for your platform on an internet-connected machine, then transfer it to the offline machine and import it in dataz from Settings > Driver Manager. Use the driver and JRE tabs only when you need individual artifacts.",
@@ -68,69 +66,10 @@ const i18n = {
     customNativeBadge: "Native",
     customJavaBadge: "Java",
   },
-  cn: {
-    title: "离线驱动下载",
-    subtitle: "下载数据库驱动和 JRE 离线包。搜索内网环境需要的资源，在有网机器下载后传输。",
-    jdbcPlugin: "JDBC 插件",
-    jdbcPluginDesc: "使用自定义 JDBC 连接前先安装这个 dataz 可选插件。数据库厂商的 JDBC Driver JAR 仍需单独导入。",
-    jdbcPluginFile: "插件包",
-    jdbcPluginInstallHint: "在 dataz 的“设置 > 驱动管理 > JDBC 驱动 > 本地安装”中导入这个 ZIP。",
-    bundles: "整包下载",
-    bundlesDesc: "按平台提供的 ZIP 离线包，包含 Agent registry、数据库驱动、原生 Agent 和匹配的 JRE。",
-    currentPlatform: "当前平台",
-    drivers: "数据库驱动",
-    driversDesc: "Java Agent 的单驱动 .tar.zst 包；目标机器尚未安装 JRE 时需要另外安装一次对应 JRE。",
-    nativeAgents: "原生 Agent",
-    nativeAgentsDesc: "DuckDB、Oracle、金仓KingbaseES、虚谷和 RabbitMQ 的按平台 .tar.zst 单驱动包，可直接在驱动管理中导入。",
-    jre: "Java 运行时 (JRE)",
-    jreDesc: "Java Agent 驱动所需的 JRE 环境，例如 SQL Server、达梦等连接会使用。",
-    download: "下载",
-    installMethod: "安装方式",
-    version: "版本",
-    size: "大小",
-    requiresJre: "依赖 JRE",
-    platform: "平台",
-    filename: "文件",
-    search: "搜索驱动、平台、版本...",
-    noResults: "没有匹配的下载项。",
-    showing: "显示",
-    of: "/",
-    clearSearch: "清空搜索",
-    mirrorHint: "中国大陆网络可选择 CNB 镜像下载，GitHub Release 资源保持同步。",
-    downloadSources: "下载来源",
-    sources: {
-      github: "GitHub",
-      cnb: "CNB",
-      official: "官方下载",
-    },
-    downloadHint: "内网环境使用说明：在有网的电脑上下载对应平台的整包，然后传输到内网机器，在 dataz 的“设置 > 驱动管理”中导入。只有需要单个产物时再使用驱动和 JRE 标签页。",
-    custom: "自定义离线包",
-    customDesc: "只勾选需要的驱动，本页会在浏览器里合成一个离线 ZIP，在 dataz 的“设置 > 驱动管理”中离线导入即可。",
-    customPlatform: "目标平台",
-    customIncludeJre: "包含 JRE 21",
-    customIncludeJreForced: "已自动包含——Java 驱动必须搭配 JRE",
-    customSource: "下载源",
-    customDownload: "下载离线包",
-    customEstimate: "预计下载量",
-    customSelected: "已选",
-    customSelectAll: "全选",
-    customClear: "清空",
-    customWorkersNote: "SQLite SSH Worker 的 Linux 包会自动包含——它们在远端 SSH 主机上执行。",
-    customNoDrivers: "没有匹配该平台或搜索词的驱动。",
-    customPhaseDownload: "正在下载",
-    customPhaseAssemble: "正在打包",
-    customPhaseDone: "自定义离线包已下载（{size}）。在 dataz 的“设置 > 驱动管理”中离线导入即可。",
-    customErrorTitle: "打包失败",
-    customCancel: "取消",
-    customRetryHint: "请检查网络或切换下载源后重试。",
-    customNativeBadge: "原生",
-    customJavaBadge: "Java",
-  },
 };
 
 type ActiveTab = "bundles" | "custom" | "drivers" | "native" | "jre" | "jdbcPlugin";
 
-type BundleSource = "cnb" | "github";
 
 function detectBundlePlatform(): string {
   if (typeof navigator === "undefined") return "windows-x64";
@@ -184,7 +123,6 @@ type NativeAgentGroup = {
 
 const OFFLINE_HEADING: Record<DocsLang, string> = {
   en: "Offline Usage",
-  cn: "离线使用说明",
 };
 
 type DriverTranslations = (typeof i18n)["en"];
@@ -197,7 +135,7 @@ function DownloadLinks({ url, t }: { url: string; t: DriverTranslations }) {
           key={link.source}
           href={link.url}
           download
-          className={`landing-nav-link inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium transition-colors hover:border-landing-blue ${link.source === "cnb" ? "border-landing-blue/45 bg-landing-blue/10 text-landing-sky" : "border-landing-line"}`}
+          className={`landing-nav-link inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 text-xs font-medium transition-colors hover:border-landing-blue border-landing-line`}
           aria-label={`${t.download}: ${t.sources[link.source as DownloadSource]}`}
         >
           <Download size={13} />
@@ -229,7 +167,6 @@ export function DriversClient({ initialCatalog, initialRegistry }: { initialCata
   const [detectedPlatform, setDetectedPlatform] = useState<string | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [includeJre, setIncludeJre] = useState(false);
-  const [bundleSource, setBundleSource] = useState<BundleSource>("cnb");
   const [bundleBusy, setBundleBusy] = useState(false);
   const [bundleProgress, setBundleProgress] = useState<BundleProgress | null>(null);
   const [bundleError, setBundleError] = useState<string | null>(null);
@@ -341,17 +278,7 @@ export function DriversClient({ initialCatalog, initialRegistry }: { initialCata
   };
 
   const fetchBundlePackage = async (url: string, onProgress: (received: number) => void, signal: AbortSignal): Promise<Uint8Array> => {
-    // The selected source is tried first; the other is a silent fallback.
-    const attempts: Array<{ label: string; url: string }> =
-      bundleSource === "cnb"
-        ? [
-            { label: "CNB", url: cnbMirrorUrl(url) },
-            { label: "GitHub", url: proxyUrl(window.location.origin, url) },
-          ]
-        : [
-            { label: "GitHub", url: proxyUrl(window.location.origin, url) },
-            { label: "CNB", url: cnbMirrorUrl(url) },
-          ];
+    const attempts = [{ label: "GitHub", url: proxyUrl(window.location.origin, url) }];
     const errors: string[] = [];
     for (const attempt of attempts) {
       try {
@@ -454,7 +381,6 @@ export function DriversClient({ initialCatalog, initialRegistry }: { initialCata
           <>
             <div className="mb-3 flex items-center gap-2 rounded-[7px] border border-landing-blue/30 bg-landing-blue/10 px-3 py-2 text-xs leading-[1.55] text-landing-sky">
               <Download size={14} className="shrink-0" />
-              <span>{t.mirrorHint}</span>
             </div>
             <div className="landing-glass-card mb-12 overflow-hidden rounded-[10px]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-landing-line bg-landing-panel/70 p-3">
@@ -615,19 +541,6 @@ export function DriversClient({ initialCatalog, initialRegistry }: { initialCata
                       {t.customIncludeJre}
                       {bundleJre ? ` (${formatSize(bundleJre.size)})` : ""}
                     </label>
-                    <div className="flex items-center gap-2 text-xs text-landing-muted">
-                      <span className="shrink-0">{t.customSource}</span>
-                      <LandingSelect<BundleSource>
-                        value={bundleSource}
-                        options={[
-                          { value: "cnb", label: "CNB" },
-                          { value: "github", label: "GitHub" },
-                        ]}
-                        onChange={setBundleSource}
-                        disabled={bundleBusy}
-                        ariaLabel={t.customSource}
-                      />
-                    </div>
                     <div className="relative min-w-[200px] flex-1 max-[760px]:min-w-full">
                       <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-landing-muted" />
                       <input

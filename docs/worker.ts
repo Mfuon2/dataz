@@ -95,9 +95,9 @@ type DurableClaimResult =
   | { state: "busy" };
 
 const encoder = new TextEncoder();
-const STATE_COOKIE = "dbx_oauth_state";
-const SESSION_COOKIE = "dbx_contributor_session";
-const ISSUE_SESSION_COOKIE = "dbx_issue_session";
+const STATE_COOKIE = "dataz_oauth_state";
+const SESSION_COOKIE = "dataz_contributor_session";
+const ISSUE_SESSION_COOKIE = "dataz_issue_session";
 const ISSUE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const IMMUTABLE_ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const IMAGE_ASSET_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
@@ -109,12 +109,12 @@ export function staticAssetCacheControl(pathname: string): string | null {
 }
 
 // Plugin detail pages are statically exported only for catalog ids known at build
-// time (for SEO). dbx-store merges do not rebuild the site, so plugin pages the
+// time (for SEO). dataz-store merges do not rebuild the site, so plugin pages the
 // snapshot missed fall back to the /plugins/detail shell, which renders the plugin
 // client-side from the live catalog. The pretty URL is preserved.
 export function pluginDetailShellRequest(url: URL, request: Request): Request | null {
   if (request.method !== "GET") return null;
-  const match = url.pathname.match(/^\/(en|cn)\/plugins\/([^/]+)\/?$/);
+  const match = url.pathname.match(/^\/(en)\/plugins\/([^/]+)\/?$/);
   if (!match || match[2] === "detail") return null;
   return new Request(`${url.origin}/${match[1]}/plugins/detail?id=${encodeURIComponent(match[2])}`, { method: "GET" });
 }
@@ -243,14 +243,14 @@ async function finishOAuth(request: Request, env: Env): Promise<Response> {
   const callbackUrl = env.GITHUB_OAUTH_CALLBACK_URL || `${url.origin}/api/auth/github/callback`;
   const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "dbx-contributors" },
+    headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "dataz-contributors" },
     body: JSON.stringify({ client_id: config.clientId, client_secret: config.clientSecret, code, redirect_uri: callbackUrl, code_verifier: storedState.verifier }),
   });
   const tokenData = (await tokenResponse.json()) as { access_token?: string; error?: string };
   if (!tokenResponse.ok || !tokenData.access_token) return json({ error: tokenData.error || "GitHub token exchange failed" }, 502);
 
   const userResponse = await fetch("https://api.github.com/user", {
-    headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tokenData.access_token}`, "User-Agent": "dbx-contributors", "X-GitHub-Api-Version": "2022-11-28" },
+    headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tokenData.access_token}`, "User-Agent": "dataz-contributors", "X-GitHub-Api-Version": "2022-11-28" },
   });
   const githubUser = (await userResponse.json()) as { login?: string; avatar_url?: string; html_url?: string };
   if (!userResponse.ok || !githubUser.login) return json({ error: "Unable to read GitHub identity" }, 502);
@@ -301,7 +301,7 @@ async function contributorAvatar(request: Request): Promise<Response> {
   });
 }
 
-const AGENT_ASSET_URL_PATTERN = /^https:\/\/github\.com\/t8y2\/dbx\/releases\/download\/(agents-v[0-9][A-Za-z0-9._-]*|agents-latest)\/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:tar\.zst|zip|jar|exe|json))$/;
+const AGENT_ASSET_URL_PATTERN = /^https:\/\/github\.com\/Mfuon2\/dataz\/releases\/download\/(agents-v[0-9][A-Za-z0-9._-]*|agents-latest)\/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:tar\.zst|zip|jar|exe|json))$/;
 
 /**
  * Streams GitHub agents-release assets through the site because GitHub release
@@ -404,8 +404,8 @@ function publicImageUrl(baseUrl: string, key: string): string {
 
 async function uploadIssueImages(env: Env, draftId: string, images: Awaited<ReturnType<typeof readIssueImages>>): Promise<{ keys: string[]; urls: string[] }> {
   if (images.length === 0) return { keys: [], urls: [] };
-  if (!env.ISSUE_IMAGES) throw new IssueSubmissionError("ISSUE_IMAGE_STORAGE_NOT_CONFIGURED", 503);
-  const baseUrl = env.ISSUE_IMAGE_PUBLIC_BASE_URL || "https://dl.dbxio.com";
+  if (!env.ISSUE_IMAGES || !env.ISSUE_IMAGE_PUBLIC_BASE_URL) throw new IssueSubmissionError("ISSUE_IMAGE_STORAGE_NOT_CONFIGURED", 503);
+  const baseUrl = env.ISSUE_IMAGE_PUBLIC_BASE_URL;
   const keys: string[] = [];
   const urls: string[] = [];
   for (const [index, image] of images.entries()) {
@@ -551,7 +551,7 @@ async function handleIssueSubmit(request: Request, env: Env): Promise<Response> 
 
 export function issueRedirectPath(pathname: string): string | null {
   if (pathname === "/issue" || pathname === "/issue/" || pathname === "/issues" || pathname === "/issues/") return "/en/issue";
-  const localized = pathname.match(/^\/(cn|en)\/issues\/?$/);
+  const localized = pathname.match(/^\/(en)\/issues\/?$/);
   return localized ? `/${localized[1]}/issue` : null;
 }
 

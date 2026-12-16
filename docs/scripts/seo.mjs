@@ -98,9 +98,9 @@ export function auditPages(pages) {
     titles.add(titleKey);
     if (page.description.length !== 1 || !page.description[0]?.trim()) fail("missing or duplicate description");
     if (page.headings !== 1 || !page.main) fail("expected one H1 and a main landmark");
-    if (page.lang !== (page.path.startsWith("/cn") ? "zh-CN" : "en")) fail("incorrect HTML language");
+    if (page.lang !== "en") fail("incorrect HTML language");
     if (page.openGraphUrl !== canonical || (page.image && !page.imageAlt)) fail("incomplete Open Graph metadata");
-    for (const language of ["en", "zh-CN", "x-default"]) {
+    for (const language of ["en", "x-default"]) {
       const alternates = page.alternates.filter((link) => link.hreflang === language);
       if (alternates.length !== 1) {
         fail(`expected one ${language} alternate`);

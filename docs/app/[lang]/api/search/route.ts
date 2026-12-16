@@ -6,7 +6,6 @@ import { i18n } from "@/lib/i18n";
 export const revalidate = false;
 export const { staticGET: GET } = createFromSource(source, {
   localeMap: {
-    cn: { components: { tokenizer: createCjkSearchTokenizer() } },
   },
 });
 

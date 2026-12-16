@@ -7,11 +7,6 @@ const i18n = {
     privacy: "Privacy",
     copyright: `© ${new Date().getFullYear()} dataz. All rights reserved.`,
   },
-  cn: {
-    tagline: "开源数据库 IDE。",
-    privacy: "隐私政策",
-    copyright: `© ${new Date().getFullYear()} dataz.`,
-  },
 };
 
 function GithubIcon() {

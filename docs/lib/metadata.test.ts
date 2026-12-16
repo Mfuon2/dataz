@@ -4,20 +4,20 @@ import { test } from "vitest";
 import { buildMetadata, SITE_URL } from "./metadata";
 
 test("metadata normalizes canonicals and uses matching BCP 47 alternates", () => {
-  const metadata = buildMetadata({ title: "文档", description: "说明", path: "/cn/docs/?ref=test#intro", lang: "cn", markdownPath: "/cn/markdown/index.md" });
-  assert.equal(metadata.alternates?.canonical, `${SITE_URL}/cn/docs`);
-  assert.deepEqual(metadata.alternates?.languages, { en: `${SITE_URL}/en/docs`, "zh-CN": `${SITE_URL}/cn/docs`, "x-default": `${SITE_URL}/en/docs` });
-  assert.deepEqual(metadata.alternates?.types, { "text/markdown": `${SITE_URL}/cn/markdown/index.md` });
+  const metadata = buildMetadata({ title: "Documentation", description: "Description", path: "/en/docs/?ref=test#intro", lang: "en", markdownPath: "/en/markdown/index.md" });
+  assert.equal(metadata.alternates?.canonical, `${SITE_URL}/en/docs`);
+  assert.deepEqual(metadata.alternates?.languages, { en: `${SITE_URL}/en/docs`, "x-default": `${SITE_URL}/en/docs` });
+  assert.deepEqual(metadata.alternates?.types, { "text/markdown": `${SITE_URL}/en/markdown/index.md` });
   assert.equal(metadata.openGraph?.url, metadata.alternates?.canonical);
 });
 
 test("locale replacement respects complete route segments", () => {
   const metadata = buildMetadata({ title: "English", description: "Description", path: "/english", lang: "en" });
-  assert.equal(metadata.alternates?.languages?.["zh-CN"], `${SITE_URL}/english`);
+  assert.equal(metadata.alternates?.languages?.["en"], `${SITE_URL}/english`);
 });
 
 test("project READMEs and default social cards omit images", () => {
-  for (const file of ["README.md", "README.zh-CN.md", "README.pl-PL.md", "README-NIX.md"]) {
+  for (const file of ["README.md", "README.pl-PL.md", "README-NIX.md"]) {
     const readme = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(readme, /!\[|<(img|picture|source)\b/i);
   }

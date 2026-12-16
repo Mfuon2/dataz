@@ -1,6 +1,6 @@
 import { buildAgentDownloadCatalogFromRegistry, type AgentDownloadCatalog, type AgentRegistry } from "./agentRegistry";
 
-const AGENT_REGISTRY_URLS = ["https://dl.dbxio.com/agents/agent-registry.json", "https://cnb.cool/dbxio.com/dbx/-/releases/download/agents-latest/agent-registry.json"] as const;
+const AGENT_REGISTRY_URLS = ["https://github.com/Mfuon2/dataz/releases/download/agents-latest/agent-registry.json"] as const;
 
 function hasDownloadAssets(catalog: AgentDownloadCatalog): boolean {
   return catalog.bundles.length > 0 || catalog.drivers.length > 0 || catalog.jres.length > 0 || catalog.nativeAgents.length > 0;
@@ -9,6 +9,7 @@ function hasDownloadAssets(catalog: AgentDownloadCatalog): boolean {
 async function fetchRegistry(url: string): Promise<AgentRegistry> {
   const response = await fetch(url, {
     cache: "force-cache",
+    signal: AbortSignal.timeout(5000),
     headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error(`Download catalog request failed with ${response.status}`);
@@ -27,7 +28,7 @@ export async function fetchAgentDownloadCatalogWithRegistry(): Promise<{ catalog
       const catalog = buildAgentDownloadCatalogFromRegistry(registry);
       if (hasDownloadAssets(catalog)) return { catalog, registry };
     } catch {
-      // Both sources contain the same generated registry; try the synchronized mirror next.
+      // Leave downloads unavailable if the registry is absent.
     }
   }
 
