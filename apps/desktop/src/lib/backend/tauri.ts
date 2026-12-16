@@ -3883,6 +3883,7 @@ export interface UpdateInfo {
   update_available: boolean;
   portable_mode: boolean;
   manual_update_only: boolean;
+  manifest_unavailable?: boolean;
   release_name: string;
   release_url: string;
   release_notes: string;
