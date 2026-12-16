@@ -112,6 +112,7 @@ class InstallerTests(unittest.TestCase):
                         "libssl-dev", "xdg-utils", "lld"],
             "node-release": ["libfontconfig1-dev", "libsecret-1-dev"],
             "fontconfig": ["libfontconfig1-dev"],
+            "docker-hub": ["skopeo"],
             "preview": ["ffmpeg", "fonts-noto-cjk", "fonts-noto-color-emoji"],
         }
         for group, packages in expected.items():
@@ -152,7 +153,7 @@ class InstallerTests(unittest.TestCase):
     def test_release_workflows_use_bounded_installer_from_their_checkout(self):
         workflows = SCRIPT.parent.parent / "workflows"
         expected = {
-            "release.yml": {"release": 1},
+            "release.yml": {"release": 1, "docker-hub": 1},
             "agents-release.yml": {"packaging": 3},
             "mcp-release.yml": {"node-release": 1, "fontconfig": 2},
             "ui-preview.yml": {"preview": 1},
@@ -163,6 +164,11 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotIn("sudo apt-get", content)
                 for group, count in groups.items():
                     self.assertEqual(content.count("ci-install-system-deps.py --group " + group + "\n"), count)
+        release = (workflows / "release.yml").read_text(encoding="utf-8")
+        hub = release.split("\n  docker-hub:", 1)[1]
+        install = hub.index("ci-install-system-deps.py --group docker-hub")
+        self.assertLess(hub.index("uses: actions/checkout@"), install)
+        self.assertLess(install, hub.index("secrets.DOCKERHUB_TOKEN"))
         agents = (workflows / "agents-release.yml").read_text(encoding="utf-8")
         jre = agents.split("\n  build-jre:", 1)[1].split("\n  reuse-previous-assets:", 1)[0]
         self.assertLess(jre.index("uses: actions/checkout@"), jre.index("ci-install-system-deps.py"))

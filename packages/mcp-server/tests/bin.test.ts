@@ -40,7 +40,8 @@ test("hides the native server console window on Windows", async () => {
   assert.match(launcher, /windowsHide:\s*true/);
 });
 
-test("answers server discovery and still serves the legacy initialize flow through an npm-style symlink", async () => {
+// Allow a cold native launch plus two subsequent requests and cleanup.
+test("answers server discovery and still serves the legacy initialize flow through an npm-style symlink", { timeout: 30_000 }, async () => {
   const bin = await symlinkedMcpServer();
   let child: ChildProcessWithoutNullStreams | undefined;
   try {
@@ -49,6 +50,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
       env: {
         ...process.env,
         DATAZ_MCP_BINARY: rustBinary,
+        DATAZ_MCP_TRANSPORT: "stdio",
         DATAZ_DATA_DIR: bin.dir,
       },
     });
@@ -56,7 +58,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
     // A client that probes discovery without the `_meta` the final spec made
     // mandatory must still see the pre-upgrade `-32601`, which is the signal it
     // treats as "legacy server, use initialize" and falls back on.
-    const bareProbePromise = readJsonRpcResponse<ErrorResponse>(child, 5000);
+    const bareProbePromise = readJsonRpcResponse<ErrorResponse>(child, "initial discovery probe", 15_000);
     child.stdin.write(
       encodeMessage({
         jsonrpc: "2.0",
@@ -73,7 +75,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
     // real discovery result rather than the legacy `-32601` rejection. Per the
     // 2026-07-28 spec every request carries its protocol version and client
     // capabilities in `_meta`.
-    const discoveryPromise = readJsonRpcResponse<DiscoverResponse>(child, 5000);
+    const discoveryPromise = readJsonRpcResponse<DiscoverResponse>(child, "server/discover", 5_000);
     child.stdin.write(
       encodeMessage({
         jsonrpc: "2.0",
@@ -99,7 +101,7 @@ test("answers server discovery and still serves the legacy initialize flow throu
     );
 
     // Legacy agents keep using the initialize handshake, unchanged.
-    const responsePromise = readJsonRpcResponse<InitializeResponse>(child, 5000);
+    const responsePromise = readJsonRpcResponse<InitializeResponse>(child, "initialize", 5_000);
     child.stdin.write(
       encodeMessage({
         jsonrpc: "2.0",
@@ -134,14 +136,14 @@ function encodeMessage(payload: unknown): string {
   return `${JSON.stringify(payload)}\n`;
 }
 
-function readJsonRpcResponse<T>(child: ChildProcessWithoutNullStreams, timeoutMs: number): Promise<T> {
+function readJsonRpcResponse<T>(child: ChildProcessWithoutNullStreams, phase: string, timeoutMs: number): Promise<T> {
   return new Promise((resolve, reject) => {
     let stdout = "";
     let stderr = "";
 
     const timeout = setTimeout(() => {
       cleanup();
-      reject(new Error(`Timed out waiting for initialize response. stderr: ${stderr}`));
+      reject(new Error(`Timed out waiting for ${phase} response after ${timeoutMs}ms. stderr: ${stderr}`));
     }, timeoutMs);
 
     const cleanup = () => {
@@ -166,7 +168,7 @@ function readJsonRpcResponse<T>(child: ChildProcessWithoutNullStreams, timeoutMs
 
     const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
       cleanup();
-      reject(new Error(`MCP server exited before initialize response. code=${code} signal=${signal} stderr: ${stderr}`));
+      reject(new Error(`MCP server exited before ${phase} response. code=${code} signal=${signal} stderr: ${stderr}`));
     };
 
     const onError = (error: Error) => {

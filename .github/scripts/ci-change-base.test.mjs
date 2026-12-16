@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { rustGroups } from "./ci-config.mjs";
 import { changeBase } from "./ci-change-base.mjs";
 import { changedPaths, planCi } from "./ci-plan.mjs";
 
@@ -53,13 +54,16 @@ test("PR routing uses the exact test merge first parent, excluding unrelated mai
   assert.notEqual(base, fixture.pullRequestHead);
   const files = changedPaths(base, fixture.root);
   assert.deepEqual(files.toSorted(), ["crates/dataz-core/tests/old.rs", "crates/dataz-core/tests/deleted.rs", "crates/dataz-core/tests/renamed\nfile.rs", "crates/dataz-core/tests/runtime_diagnostic_history.rs", "crates/dataz-web/src/routes/transfer.rs"].toSorted());
+  // Model the full workspace so the unknown-membership fallback cannot mask routing.
+  const names = Object.values(rustGroups).flat();
   const metadata = {
-    workspace_members: ["dataz-core", "dataz-web", "dataz"],
-    packages: [
-      { id: "dataz-core", name: "dataz-core", manifest_path: path.join(fixture.root, "crates/dataz-core/Cargo.toml"), dependencies: [] },
-      { id: "dataz-web", name: "dataz-web", manifest_path: path.join(fixture.root, "crates/dataz-web/Cargo.toml"), dependencies: [{ name: "dataz-core" }] },
-      { id: "dataz", name: "dataz", manifest_path: path.join(fixture.root, "src-tauri/Cargo.toml"), dependencies: [{ name: "dataz-core" }] },
-    ],
+    workspace_members: names,
+    packages: names.map((name) => ({
+      id: name,
+      name,
+      manifest_path: path.join(fixture.root, name === "dataz" ? "src-tauri" : `crates/${name}`, "Cargo.toml"),
+      dependencies: ["dataz-web", "dataz"].includes(name) ? [{ name: "dataz-core" }] : [],
+    })),
   };
   const corrected = planCi({ files, metadata, root: fixture.root });
   assert.equal(corrected.rust_full, false);

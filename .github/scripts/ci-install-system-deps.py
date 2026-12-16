@@ -26,6 +26,7 @@ PACKAGE_GROUPS = {"gtk": PACKAGES, "packaging": ["zstd"],
                               "libgtk-3-dev", "libappindicator3-dev", "librsvg2-dev", "patchelf",
                               "libssl-dev", "xdg-utils", "lld"],
                   "node-release": ["libfontconfig1-dev", "libsecret-1-dev"],
+                  "docker-hub": ["skopeo"],
                   "fontconfig": ["libfontconfig1-dev"],
                   "preview": ["ffmpeg", "fonts-noto-cjk", "fonts-noto-color-emoji"]}
 ACQUIRE_OPTIONS = ["-o", "Acquire::Retries=0", "-o", "Acquire::http::Timeout=30",

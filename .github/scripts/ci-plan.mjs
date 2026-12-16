@@ -84,7 +84,7 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
     if (file.startsWith("plugins/dialects/")) affected.add("dataz-sql-dialect");
   }
   const knownGroups = new Set(Object.values(rustGroups).flat());
-  const unknownMember = packages.some((pkg) => !knownGroups.has(pkg.name));
+  const unknownMember = packages.length !== knownGroups.size || packages.some((pkg) => !knownGroups.has(pkg.name));
   const rust = rustChanged || sharedRust || unknownRust || affected.size > 0 || files.includes("scripts/core-architecture.test.mjs");
   const full = rust && (eventName !== "pull_request" || sharedRust || unknownRust || unknownMember || affected.size === 0);
   const win7Affected = new Set(affected);
@@ -103,10 +103,11 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
   const windowsWin7Candidate = Object.values(windowsWin7Reasons).some(Boolean);
   const rustMatrix = !rust
     ? []
-    : full
+    : unknownMember
       ? [{ group: "workspace" }]
       : Object.entries(rustGroups)
-          .filter(([, names]) => names.some((name) => affected.has(name)))
+          // Full builds use all three runners so each links only its own test binaries.
+          .filter(([, names]) => full || names.some((name) => affected.has(name)))
           .map(([group]) => ({ group }));
   const nativeDrivers = [...goAgents.map((agent) => agent.driver), ...rustAgents];
   const jdbcDrivers = javaDrivers ?? knownJavaDrivers(root, nativeDrivers);
