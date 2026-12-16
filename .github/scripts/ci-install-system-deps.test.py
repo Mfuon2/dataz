@@ -209,9 +209,26 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(deps.LAST_RESORT, self.calls[5][2])
         self.assertEqual(self.calls[6][0][0], "--no-download")
 
+    def test_duckdb_package_download_switches_after_transport_handshake_failure(self):
+        download_failure = (
+            100,
+            "E: Failed to fetch https://mirrors.edge.kernel.org/ubuntu/dbus_all.deb  "
+            "Could not handshake: Error in the pull function. [IP: 142.0.200.124 443]\n"
+            "E: Failed to fetch https://mirrors.edge.kernel.org/ubuntu/libdbus-1-dev_amd64.deb  "
+            "Cannot initiate the connection (101: Network is unreachable)\n"
+            "E: Some files failed to download\n",
+            False,
+        )
+        self.execute([OK, TIMEOUT, OK, download_failure, OK, OK, OK])
+        self.assertIn(deps.LAST_RESORT, self.calls[4][2])
+        self.assertEqual(self.calls[-1][0][0], "--no-download")
+
+    def test_download_summary_alone_does_not_retry(self):
+        self.assertFalse(deps.is_retryable_acquisition_failure("E: Some files failed to download\n", False))
+
     def test_deterministic_and_unknown_errors_never_switch(self):
         for output in ["E: Unable to locate package missing", "W: GPG error: invalid signatures",
-                       "E: Failed to fetch https://archive.ubuntu.com/a.deb Certificate verification failed",
+                       "E: Failed to fetch https://archive.ubuntu.com/a.deb Could not handshake: Certificate verification failed",
                        "E: Failed to fetch http://azure.archive.ubuntu.com/a.deb 404 Not Found",
                        "E: Failed to fetch http://azure.archive.ubuntu.com/a.deb Hash Sum mismatch",
                        "E: Could not get lock /var/lib/dpkg/lock", "E: No space left on device",
