@@ -1270,9 +1270,15 @@ function isSerialType(dataType: string): boolean {
   return SERIAL_TYPE_RE.test(normalizeColumnDataType(dataType));
 }
 
+function isUuidColumnType(type: string): boolean {
+  return /^(?:pg_catalog\.)?(?:uuid|guid|uniqueidentifier)$/.test(type);
+}
+
 export function findGeneratorKey(columnName: string, dataType: string, isAutoIncrement?: boolean): string {
   if (isAutoIncrement) return "sequence";
   const type = normalizeColumnDataType(dataType);
+  // A native UUID column takes precedence over semantic column names.
+  if (isUuidColumnType(type)) return "uuid";
   // `serial` / `bigserial` increment by definition, so they stay on the sequence
   // generator even when the driver does not report a default for them.
   if (isSerialType(dataType)) return "sequence";
@@ -1289,7 +1295,7 @@ export function findGeneratorKey(columnName: string, dataType: string, isAutoInc
   if (bitShape && (bitShape.varying || bitShape.width > 1)) return "bitmask";
   if (isNumeric || isDateTime || isBinary) {
     if (isBoolType || /^bit\b/.test(type) || (isNumeric && isBoolName)) return "enum";
-    if (/status|state/i.test(columnName)) return "enum";
+    if (isNumeric && /status|state/i.test(columnName)) return "enum";
     if (isNumeric) return "number";
     // `time`, `time(6)` and `time without time zone` must not fall through to the
     // datetime generator: a full timestamp is not a valid value for a TIME column.
@@ -1301,7 +1307,6 @@ export function findGeneratorKey(columnName: string, dataType: string, isAutoInc
     if (pattern.test(columnName)) return generatorKey;
   }
   if (type.includes("char") || type.includes("text") || type.includes("varchar") || type === "clob") return "text";
-  if (type.includes("uuid") || type.includes("guid")) return "uuid";
   return "text";
 }
 
@@ -1866,7 +1871,7 @@ export function generateValue(columnName: string, dataType: string, generatorKey
     if (includeDefault && defaultPercent > 0 && Math.random() * 100 < defaultPercent) return defaultValue;
   }
 
-  const key = generatorKey ?? findGeneratorKey(columnName, dataType);
+  const key = isUuidColumnType(normalizeColumnDataType(dataType)) ? "uuid" : (generatorKey ?? findGeneratorKey(columnName, dataType));
   if ((key === "date" || key === "datetime") && rowIndex === 0) {
     console.log("[dbx:gen] col=%s key=%s start=%j end=%j allDay=%j", columnName, key, params?.start, params?.end, params?.allDay);
   }
@@ -1993,7 +1998,7 @@ export function generateValue(columnName: string, dataType: string, generatorKey
     const hex = "0123456789abcdef";
     const parts = [8, 4, 4, 4, 12];
     const uuid = parts.map((length) => Array.from({ length }, () => hex[Math.floor(Math.random() * 16)]).join(""));
-    return params?.uuidHyphens !== false ? uuid.join("-") : uuid.join("");
+    return isUuidColumnType(normalizeColumnDataType(dataType)) || params?.uuidHyphens !== false ? uuid.join("-") : uuid.join("");
   }
   if (key === "foreign_key") {
     return randInt(numericInputValueAsNumber(params?.min, 1), numericInputValueAsNumber(params?.max, 500));

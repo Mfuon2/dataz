@@ -1037,10 +1037,9 @@ jobs:
     env:
       # sccache cannot reuse Cargo incremental artifacts, so avoid generating them in CI.
       CARGO_INCREMENTAL: "0"
-      # Test binaries default to full debug info; the workspace-wide test build
-      # then fills the runner disk during linking (mold: failed to write).
-      # Backtraces stay usable via the minimal line tables.
-      CARGO_PROFILE_TEST_DEBUG: "line-tables-only"
+      # Keep test assertions, but omit debug sections from the many linked binaries.
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      SCCACHE_CACHE_SIZE: "512M"
       # Deep async export tests exceed the Rust test harness's default thread stack on Linux.
       RUST_MIN_STACK: 8388608
       RUSTC_WRAPPER: sccache
@@ -1128,7 +1127,7 @@ jobs:
         with:
           prefix-key: v1-rust-complete
           workspaces: "./ -> target"
-          shared-key: ci-rust-test-v2-x86_64-unknown-linux-gnu
+          shared-key: ci-rust-test-v3-${{ matrix.group }}-x86_64-unknown-linux-gnu
           # Test linking dominates this job and sccache cannot cache those crate types.
           cache-workspace-crates: true
           cache-on-failure: false
@@ -1149,12 +1148,10 @@ jobs:
           elif [[ "$RUST_TEST_GROUP" == "application" ]]; then
             export CARGO_BUILD_JOBS=3
           fi
-          if [[ "$RUST_TEST_GROUP" == "workspace" || "$RUST_TEST_GROUP" == "application" ]]; then
-            echo "Cargo build jobs: $CARGO_BUILD_JOBS"
-            python3 -u .github/scripts/ci-runner-resources.py "$$" &
-            monitor_pid=$!
-            trap 'kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true' EXIT
-          fi
+          echo "Cargo build jobs: ${CARGO_BUILD_JOBS:-auto}"
+          python3 -u .github/scripts/ci-runner-resources.py "$$" &
+          monitor_pid=$!
+          trap 'kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true' EXIT
           mold -run node .github/scripts/ci-rust.mjs test "$RUST_TEST_GROUP" "$RUST_FEATURE_MODE"
 
       - name: Rust doc tests
@@ -1244,7 +1241,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/dataz-offline-jdbc-maven
-          key: offline-jdbc-${{ hashFiles('apps/desktop/src/lib/database/managedJdbcAssets.json') }}
+          key: offline-jdbc-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/src/lib/database/managedJdbcAssets.json', 'plugins/jdbc/build.gradle', 'plugins/jdbc/settings.gradle', 'plugins/jdbc/gradle/wrapper/gradle-wrapper.properties', 'plugins/jdbc/gradle.lockfile') }}
 
       - name: Build real managed JDBC payload
         env:
@@ -1503,7 +1500,7 @@ jobs:
         run: node .github/scripts/ci-lockfiles.mjs
       - name: Check grouped Rust feature coverage
         if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.rust_groups_known == 'true'
-        run: node .github/scripts/ci-rust-coverage.mjs
+        run: node .github/scripts/ci-rust-coverage.mjs ${{ needs.changes.outputs.rust_full == 'true' && 'full' || 'fast' }}
   agent-checks:
     needs: changes
     if: needs.changes.outputs.agents == 'true'
@@ -1621,6 +1618,8 @@ jobs:
           workspaces: agents/drivers/${{ matrix.driver }} -> target
           # A failed bundled native build can leave link-compatible but invalid artifacts.
           shared-key: ci-agent-rust-v2-${{ matrix.driver }}
+          # Keep the linked driver and test binaries when the checkout and Cargo fingerprints match.
+          cache-workspace-crates: true
           cache-on-failure: false
           save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
       - name: Install nextest
@@ -1741,6 +1740,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: maven
+          cache-dependency-path: |
+            agents/drivers/rocketmq/scripts/run-integration.sh
+            agents/drivers/rocketmq/scripts/copy-dependencies.sh
+            agents/drivers/rocketmq/scripts/ci-settings.xml
+            .github/scripts/ci-config.mjs
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:

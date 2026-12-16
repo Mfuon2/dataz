@@ -468,7 +468,7 @@ watch(
                 {{ t("updates.portableAutomaticUpdate") }}
               </p>
               <p v-if="isDesktop && updateInfo?.update_available && updateInfo.manual_update_only" class="text-xs text-muted-foreground">
-                {{ t("updates.windows7ManualUpdate") }}
+                {{ t(updateInfo.manifest_unavailable ? "updates.manualDownloadUpdate" : "updates.windows7ManualUpdate") }}
               </p>
               <div v-if="canDownloadAndInstallUpdate(updateInfo, isDesktop) && activeTaskCount > 0" role="alert" class="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                 <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />

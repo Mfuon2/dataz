@@ -12,10 +12,6 @@ const pageMetadata = {
     title: "dataz Contributors",
     description: "Explore the people building dataz and download a certificate generated from public GitHub activity.",
   },
-  cn: {
-    title: "dataz 贡献者",
-    description: "查看共同建设 dataz 的开源贡献者，并根据公开 GitHub 活动生成贡献证书。",
-  },
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {

@@ -26,6 +26,7 @@ PACKAGE_GROUPS = {"gtk": PACKAGES, "packaging": ["zstd"],
                               "libgtk-3-dev", "libappindicator3-dev", "librsvg2-dev", "patchelf",
                               "libssl-dev", "xdg-utils", "lld"],
                   "node-release": ["libfontconfig1-dev", "libsecret-1-dev"],
+                  "docker-hub": ["skopeo"],
                   "fontconfig": ["libfontconfig1-dev"],
                   "preview": ["ffmpeg", "fonts-noto-cjk", "fonts-noto-color-emoji"]}
 ACQUIRE_OPTIONS = ["-o", "Acquire::Retries=0", "-o", "Acquire::http::Timeout=30",
@@ -89,6 +90,8 @@ def is_retryable_acquisition_failure(output, timed_out):
         fetch = re.match(r"[EW]: Failed to fetch \S+\s+(.+)", line)
         if fetch:
             reasons.append(fetch[1])
+        elif line.rstrip(". ") == "E: Some files failed to download":
+            continue
         elif line.startswith("E:") and not line.startswith((
             "E: Unable to fetch some archives,", "E: Some index files failed to download."
         )):
@@ -96,6 +99,7 @@ def is_retryable_acquisition_failure(output, timed_out):
     network = re.compile(r"Temporary failure resolving|Could not resolve|Could not connect|"
                          r"Connection (?:failed|timed out|reset)|Network is unreachable|"
                          r"Error reading from server|Remote end closed|"
+                         r"Could not handshake: Error in the pull function|"
                          r"(?:^|\s)(?:429|500|502|503|504)(?:\s|$)", re.I)
     if any(not network.search(reason) for reason in reasons):
         return False

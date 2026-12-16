@@ -39,37 +39,9 @@ const copy = {
     mergedLabel: "MERGED PULL REQUESTS",
     verified: "GITHUB IDENTITY VERIFIED",
   },
-  cn: {
-    title: "项目贡献者",
-    intro: "使用 GitHub 验证身份，领取一张属于你的贡献者证书，记录在下方所示仓库中合并的 Pull Request。",
-    signIn: "使用 GitHub 验证身份",
-    signingIn: "正在检查 GitHub 登录状态…",
-    contributors: "位贡献者",
-    merged: "个已合并 PR",
-    commits: "次仓库 Commit",
-    stars: "个 GitHub Star",
-    directory: "完整贡献者名单",
-    search: "搜索 GitHub 用户名",
-    showAll: "展开全部贡献者",
-    showLess: "收起贡献者名单",
-    noResults: "没有匹配的贡献者。",
-    signedInAs: "已验证身份",
-    claim: "打开我的证书",
-    notEligible: "这个 GitHub 账号暂时还没有在此仓库中合并的 Pull Request。",
-    contributionCallout: "提交一个专注、可合并的 PR，加入这面贡献者墙。",
-    viewGuide: "查看贡献指南",
-    signOut: "退出验证",
-    certificate: "开源项目贡献者",
-    awardedTo: "授予",
-    certificateBody: "感谢你的代码被项目接受并合并，让每个人都能使用更好的数据库工具。",
-    download: "下载贡献者证书",
-    close: "关闭",
-    mergedLabel: "已合并 PULL REQUEST",
-    verified: "GITHUB 身份已验证",
-  },
 } as const;
 
-const NUMBER_LOCALE: Record<Language, string> = { en: "en-US", cn: "zh-CN" };
+const NUMBER_LOCALE: Record<Language, string> = { en: "en-US", };
 
 function formatNumber(value: number, lang: Language) {
   return new Intl.NumberFormat(NUMBER_LOCALE[lang]).format(value);

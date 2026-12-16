@@ -1,77 +1,56 @@
-# dataz
+# Install Dataz
 
-**An open-source database IDE for writing SQL, exploring schemas, and working with data.**
+Dataz is a database IDE for exploring schemas, running SQL and editing results. Choose one installation method.
 
-[Releases](https://github.com/Mfuon2/dataz/releases) · [Getting started](docs/content/docs/getting-started.mdx) · [Issues](https://github.com/Mfuon2/dataz/issues) · [简体中文](README.zh-CN.md) · [Polski](README.pl-PL.md)
-
-## What you can do
-
-- **Write and run queries** with database-aware completion, formatting, execution of selected SQL, and query history.
-- **Explore and change schemas** by inspecting tables, views, indexes, and relationships, drawing ER diagrams, and comparing schemas before a migration.
-- **Work with data** in an editable grid with filters, sorting, SQL previews for edits, and import and export tools.
-- **Manage connections** across PostgreSQL, MySQL, SQLite, SQL Server, Oracle, MongoDB, Redis, and other [supported systems](docs/content/docs/databases.mdx). Driver requirements vary by system.
-- **Automate database tasks** with the [CLI](docs/content/docs/cli.mdx) or connect an AI client through [MCP](docs/content/docs/mcp.mdx) with permissions managed in dataz.
-
-## Get started
-
-Choose a desktop build for macOS, Windows, or Linux from [dataz Releases](https://github.com/Mfuon2/dataz/releases), or [build from source](#develop-and-build). Start with a local SQLite file or an existing database connection. Open the query editor, run a query, then inspect the results and schema in the workspace.
-
-The interface opens in English on first launch. Change your language in Settings.
-
-### Run in a browser
-
-Build the self-hosted web app with Docker Compose.
-
-```sh
-docker compose -f deploy/docker-compose.yml up -d --build
-```
-
-Open <http://localhost:4224>. Before exposing the service, set your own login password in the Compose configuration. Keep the `/app/data` volume when replacing the container. It holds the profile database and its managed encryption key. See the [web deployment guide](docs/content/docs/web-api.mdx) for authentication, configuration, and API access.
-
-### Use the CLI or MCP
-
-Once the CLI is installed, run these commands against your configured dataz profile.
-
-```sh
-dataz doctor --json
-dataz connections list --json
-```
-
-For MCP, use **Settings → MCP** to generate the client configuration and choose which connections and operations it can access. See the [MCP setup guide](docs/content/docs/mcp.mdx) for desktop and self-hosted configurations.
-
-## Develop and build
-
-Use Node.js 22, pnpm 10.34.7, and Rust 1.88 or newer. Install the platform prerequisites in the [contributor guide](docs/content/docs/contributing.mdx), or use the [Nix development shell](README-NIX.md).
-
-```sh
-git clone https://github.com/Mfuon2/dataz.git
-cd dataz
-pnpm install --frozen-lockfile
-pnpm dev:tauri
-```
-
-Run `pnpm tauri build` to package the desktop app. Cargo puts desktop bundles under `target/release/bundle/` by default. For browser development, run `pnpm dev:backend` and `pnpm dev:web` in separate terminals.
-
-| Area | Source |
+| Platform | Where to start |
 | --- | --- |
-| Desktop and web interface | [apps/desktop](apps/desktop/) |
-| Tauri desktop application | [src-tauri](src-tauri/) |
-| Rust backend, CLI, web server, and MCP | [crates](crates/) |
-| Driver agents and plugin SDK | [agents](agents/) and [plugins](plugins/) |
-| Documentation, examples, and test databases | [docs](docs/content/docs/), [examples](examples/), and [deploy/database](deploy/database/) |
+| macOS | [Homebrew](#homebrew) or [disk image](#macos-disk-image) |
+| Linux | [AppImage, DEB or RPM](#linux) |
+| Windows | [Check availability](#windows) |
+| Browser | [Connect to a server or use Docker](#docker) |
+| Terminal | [Dataz CLI](#command-line) |
 
-See [Signing and publishing Dataz](docs/releasing-dataz.md) for desktop releases.
+[Latest stable release](https://github.com/Mfuon2/dataz/releases/latest) · [First connection](docs/content/docs/getting-started.mdx) · [Troubleshooting](docs/content/docs/faq.mdx)
 
-## Migrating from a previous installation
+## Homebrew
 
-Export a local backup from the previous installation, then import it in dataz under **Settings → Backups**. Re-enter credentials omitted from the backup. Regenerate any MCP client configurations from **Settings → MCP**.
+On a Mac with Homebrew, register the [Dataz tap](https://github.com/Mfuon2/homebrew-tap) once. The local tap name is `mf/tap`.
 
-dataz uses the app ID `com.dataz.app`, profile database `dataz.db`, and URL scheme `dataz://`. New backups, query archives, and plugin packages use `.datazbackup`, `.datazresults`, and `.datazp`. The importers accept the previous extensions.
+```sh
+brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
+brew install --cask dataz
+dataz
+```
 
-## Contributing and license
+The `dataz` command opens the desktop app. If your shell cannot find it, run `open -a dataz` and check that `$(brew --prefix)/bin` is on your PATH. To update, run `brew upgrade --cask dataz`.
 
-To publish the documentation on a custom domain, set `DATAZ_DOCS_URL` to its origin when building the docs.
+## macOS disk image
 
-Use the [contribution guide](CONTRIBUTING.md) to get started, [GitHub Issues](https://github.com/Mfuon2/dataz/issues) for bugs and feature requests, and the [security policy](SECURITY.md) for vulnerability reports.
+1. Open **Apple menu → About This Mac**. For an Apple chip, choose the file ending in `arm64.dmg`. For Intel, choose `x64.dmg`.
+2. Download that file from [Releases](https://github.com/Mfuon2/dataz/releases/latest). Files ending in `.sig` are signatures.
+3. Open the disk image, drag **dataz** into **Applications**, then eject the image.
+4. Open **Applications → dataz**.
 
-dataz is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for upstream and third-party attribution.
+## Linux
+
+Download the package for your processor from [Releases](https://github.com/Mfuon2/dataz/releases/latest). Run `uname -m` to check. Choose amd64 or x86_64 for Intel and AMD, or arm64 for aarch64.
+
+- **Debian or Ubuntu** — open the DEB in your software installer.
+- **Fedora** — open the RPM in Software.
+- **AppImage** — enable **Allow executing file as program** in the file properties, then open the file.
+
+## Windows
+
+Version 0.6.79 has no Windows installer. Check [release assets](https://github.com/Mfuon2/dataz/releases/latest) for a newer Windows package. If your team hosts Dataz Web, open its URL in Edge or Chrome and sign in. No desktop installation is required.
+
+## Docker
+
+For a self-hosted browser workspace, follow the [Docker installation guide](deploy/dockerhub/README.md). It includes an image availability check, a persistent volume and a local-only port mapping.
+
+## Command line
+
+The [CLI installation guide](packages/cli/README.md) explains how to check package availability and verify your installation. The Homebrew desktop launcher opens a window and does not run CLI queries.
+
+## First connection
+
+Select **New Connection**, choose the database engine and enter the connection details. Select **Test** before **Save & Connect**. For a first SQL query, open a query tab and run `SELECT 1;` on SQLite, PostgreSQL or MySQL.

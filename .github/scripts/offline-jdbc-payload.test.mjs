@@ -24,7 +24,7 @@ function run(command, args, options = {}) {
   return result;
 }
 
-test("retries a Maven rate limit and verifies all platform ZIPs from the managed JDBC asset manifest", () => {
+test("switches from the Google mirror to Central on HTTP 429 and verifies all platform ZIPs from the managed JDBC asset manifest", () => {
   const root = mkdtempSync(join(tmpdir(), "dbx-offline-jdbc-builder-test-"));
   try {
     const releaseDir = join(root, "release");
@@ -75,12 +75,15 @@ test("retries a Maven rate limit and verifies all platform ZIPs from the managed
 import fs from "node:fs";
 import path from "node:path";
 const cache = process.argv[process.argv.indexOf("--local-repo") + 1];
-const marker = path.join(cache, "rate-limited");
+const repo = process.argv[process.argv.indexOf("--repo") + 1];
+const marker = path.join(cache, process.argv[process.argv.indexOf("--coordinate") + 1].replaceAll(":", "-"));
 if (!fs.existsSync(marker)) {
+  if (repo !== "https://maven-central.storage-download.googleapis.com/maven2/") process.exit(3);
   fs.writeFileSync(marker, "");
   console.error(JSON.stringify({ error: "HTTP Status: 429" }));
   process.exit(1);
 }
+if (repo !== "https://repo.maven.apache.org/maven2/") process.exit(4);
 const bundles = ${JSON.stringify(resolverBundles)};
 const coordinate = process.argv[process.argv.indexOf("--coordinate") + 1];
 if (!bundles[coordinate]) process.exit(2);
@@ -90,7 +93,7 @@ process.stdout.write(JSON.stringify(bundles[coordinate]));
     chmodSync(resolver, 0o755);
 
     run(process.execPath, [BUILDER, releaseDir, pluginZip, resolver, testManifestPath], {
-      env: { ...process.env, DATAZ_OFFLINE_JDBC_MAVEN_CACHE: join(root, "cache") },
+      env: { ...process.env, DATAZ_OFFLINE_JDBC_MAVEN_REPOSITORY: "", DATAZ_OFFLINE_JDBC_MAVEN_CACHE: join(root, "cache") },
     });
 
     const payloadDir = join(releaseDir, "offline-jdbc/jdbc");

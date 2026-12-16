@@ -11,10 +11,6 @@ const i18n = {
     title: "Changelog",
     desc: "Track every release — features, improvements, and fixes.",
   },
-  cn: {
-    title: "更新日志",
-    desc: "追踪每次发布 — 新功能、改进和修复。",
-  },
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
@@ -34,17 +30,21 @@ export default async function ChangelogPage({ params }: { params: Promise<{ lang
   const { lang } = await params;
   const l = resolveLang(lang);
   const t = i18n[l];
-  const initialData = await loadChangelogBootstrap(changelogDataLang(l));
+  const feed = process.env.NEXT_PUBLIC_CHANGELOG_BASE_URL || process.env.CHANGELOG_BASE_URL;
+  const initialData = feed ? await loadChangelogBootstrap(changelogDataLang(l)).catch(() => null) : null;
 
   return (
     <main className="min-h-screen bg-landing-bg text-landing-ink">
       <LandingNav lang={l} active="changelog" />
 
-      {/* 视觉隐藏：页面不再展示大标题，但保留语义 landmark 与 SEO */}
       <h1 className="sr-only">{t.title}</h1>
 
       <div className="max-w-[1400px] mx-auto px-7 pt-28 pb-24 max-[760px]:px-[18px] max-[760px]:pt-24">
-        <ChangelogRuntime lang={l} index={initialData.index} initialRelease={initialData.initialRelease} fallbackReleases={initialData.fallbackReleases} />
+        {initialData ? (
+          <ChangelogRuntime lang={l} index={initialData.index} initialRelease={initialData.initialRelease} fallbackReleases={initialData.fallbackReleases} />
+        ) : (
+          <a className="underline" href="https://github.com/Mfuon2/dataz/releases">Read the release notes on GitHub</a>
+        )}
       </div>
 
       <LandingFooter lang={l} />

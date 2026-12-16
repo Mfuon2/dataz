@@ -45,7 +45,6 @@ Parquet import uses the selected DuckDB connection's native Parquet reader. The 
 
 When Table Import is opened from a database (not from a table) on a MySQL or PostgreSQL connection, the source step also offers **Navicat backup**. Choose the card, or pick a `.nb3` file with **Select File**, and dataz opens [SQL File Execution](/en/docs/sql-file) with the same connection, database, and archive already filled in, so the backup restores straight into the database you started from.
 
-![Navicat backup format in the Import Data dialog](/screenshots/table-import-navicat-nb3.png)
 
 The archive is restored as a whole database script rather than through the column-mapping wizard: it drops and recreates the archived tables, views, and routines, loads their rows, then adds indexes, constraints, and triggers. Restore into an empty or disposable database first, and keep a backup of the target. Encrypted Navicat archives are not supported. The same archives can also be restored from [Database Backup](/en/docs/database-backup) with **Restore from file**.
 

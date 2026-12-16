@@ -3,7 +3,7 @@ import type { DocsLang } from "@/lib/i18n";
 // Display counters for marketplace cards. Absolute URL so local dev/preview
 // also hits the live endpoint (it answers with permissive CORS); only the
 // public installs number is exposed — dl/updt and unique counts stay internal.
-export const PLUGIN_STATS_URL = "https://dbxio.com/api/plugins/stats";
+export const PLUGIN_STATS_URL = "/api/plugins/stats";
 
 const PLUGIN_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -33,5 +33,5 @@ export async function fetchPluginInstalls(init?: RequestInit): Promise<PluginIns
 }
 
 export function formatPluginInstalls(count: number, lang: DocsLang): string {
-  return new Intl.NumberFormat(lang === "cn" ? "zh-CN" : "en-US").format(count);
+  return new Intl.NumberFormat("en-US").format(count);
 }

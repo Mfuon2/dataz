@@ -14,7 +14,7 @@ export const MAX_ISSUE_BODY_LENGTH = 12000;
 export const ISSUE_TYPES = ["bug", "feature", "question", "compatibility"] as const;
 
 export type IssueType = (typeof ISSUE_TYPES)[number];
-export type IssueLanguage = "cn" | "en";
+export type IssueLanguage = "en";
 
 export type IssuePreview = {
   type: IssueType;
@@ -150,7 +150,7 @@ function loadGitHubPrivateKey(config: GitHubIssueConfig): Uint8Array {
  * other site language (Turkish included) drafts in English.
  */
 export function normalizeIssueLanguage(value: FormDataEntryValue | null): IssueLanguage {
-  return value === "cn" ? "cn" : "en";
+  return "en";
 }
 
 export function normalizeIssueType(value: unknown): IssueType {
@@ -248,8 +248,7 @@ export function issueAiRequestTimeoutMs(imageCount: number): number {
 }
 
 function issuePrompt(language: IssueLanguage): string {
-  if (language === "en") {
-    return [
+  return [
       "You turn a short dataz user report and optional screenshots into a GitHub Issue draft.",
       "Return one JSON object only, without a Markdown fence.",
       'Schema: {"type":"bug|feature|question|compatibility","title":"...","summary":"...","body":"..."}.',
@@ -258,16 +257,6 @@ function issuePrompt(language: IssueLanguage): string {
       "Mark missing but important information as Not provided. Remove credentials or tokens if visible.",
       "Do not put the [Bug], [Feature], [Question], or [Compatibility] prefix in title.",
     ].join("\n");
-  }
-  return [
-    "你负责把 dataz 用户的简短描述和可选截图整理成 GitHub Issue 草稿。",
-    "只返回一个 JSON 对象，不要使用 Markdown 代码块。",
-    '结构：{"type":"bug|feature|question|compatibility","title":"...","summary":"...","body":"..."}。',
-    "body 使用可编辑的 Markdown 和清晰的小标题。",
-    "只能保留描述或截图里能确认的事实，不得编造版本、日志、复现步骤、期望行为或数据库信息。",
-    "重要信息缺失时明确写“未提供”。如果截图里出现密码、Token 或连接串，必须脱敏。",
-    "title 不要包含 [Bug]、[Feature]、[Question] 或 [Compatibility] 前缀。",
-  ].join("\n");
 }
 
 function extractAiContent(data: unknown): string {
@@ -451,13 +440,11 @@ export async function createPublicGitHubIssue(
 export function buildGitHubIssueBody(body: string, imageUrls: string[], language: IssueLanguage): string {
   const sections = [cleanText(body)];
   if (imageUrls.length > 0) {
-    const heading = language === "cn" ? "## 附件" : "## Attachments";
+    const heading = "## Attachments";
     const images = imageUrls.map((url, index) => `![dataz issue image ${index + 1}](${url})`).join("\n\n");
     sections.push(`${heading}\n\n${images}`);
   }
-  const source = language === "cn"
-    ? "此 Issue 通过 dataz 官网匿名反馈入口提交，发布前已由提交者确认。"
-    : "This Issue was submitted through the anonymous Dataz website form and confirmed before publication.";
+  const source = "This Issue was submitted through the anonymous Dataz website form and confirmed before publication.";
   sections.push(`---\n\n_${source}_`);
   return sections.join("\n\n");
 }

@@ -11,7 +11,69 @@ The default branch is **stable**. Day-to-day development starts on **dev**. If y
 
 The branch selects the channel. No repository variable, manual version bump, hand-created tag, workflow button or release draft is required. The release workflow builds Apple Silicon and Intel Mac packages, Linux x64 and ARM64 packages and JDBC. It verifies Apple signing and notarization, signs updater assets and publishes release notes and files to [Dataz releases](https://github.com/Mfuon2/dataz/releases).
 
-Both channels are **public**. Beta is marked as a prerelease. Stable is a regular release that can reach existing users. Windows requires separate signing credentials and DATAZ_WINDOWS_SIGNING. This workflow does not publish to the Mac App Store, npm, the plugin marketplace or the agent registry.
+Both channels are **public**. Beta is marked as a prerelease. Stable is a regular release that can reach existing users. Microsoft handles Windows signing after Store certification. This workflow does not publish to the Mac App Store, npm, the plugin marketplace or the agent registry.
+
+## Where users download Dataz
+
+The [Releases page](https://github.com/Mfuon2/dataz/releases) lists installers after the build, signing and upload jobs finish. A tag can appear several hours earlier. Choose the release matching your channel and processor.
+
+| Platform | Download |
+| --- | --- |
+| Apple Silicon or Intel Mac | arm64 or x64 DMG |
+| Linux ARM64 or x86-64 | AppImage, DEB or RPM for the matching architecture |
+| Windows 10 (build 19041+) and 11 on ARM64 or x64 | Microsoft Store after certification. Requires WebView2. |
+
+Linux compatibility depends on the processor, libc, WebKitGTK and distribution. Use DEB on compatible Debian-based systems, RPM on compatible RPM systems, or try AppImage with FUSE. Dataz Web in Docker is another option on hosts with a compatible container engine. Windows 7 remains a separate compatibility check.
+
+## Set up Microsoft Store distribution
+
+1. Start at [Microsoft Store developer registration](https://storedeveloper.microsoft.com/). Choose the free individual flow if eligible, sign in and complete identity verification privately.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), create an MSIX app, reserve **Dataz** and open **Product identity**.
+3. Open [Actions variables](https://github.com/Mfuon2/dataz/settings/variables/actions) and create four repository variables. Copy the exact identity name into `STORE_NAME`, the complete publisher string including `CN=` into `STORE_PUBLISHER`, the publisher display name into `STORE_DISPLAY` and the Store ID into `STORE_PRODUCT_ID`. Leave `STORE_SUBMIT` unset.
+4. After the workflow reaches stable, open **Actions → Release → the stable run → Artifacts → dataz-store-submission**. Extract `dataz.msixbundle`. The build combines x64 and ARM64. Store versions add one to the major number and reserve the fourth component for Microsoft, so 0.6.79 maps to 1.6.79.0. Beta bundles are for validation only.
+5. In Partner Center start the first submission. Upload the stable bundle, complete the listing, screenshots, pricing, availability, privacy and age ratings. Explain that the full-trust desktop IDE accesses local files and connects to user-selected database servers. Submit for certification. Distribute the certified app through its Store page. Store builds disable Dataz self-updates.
+6. Once the first publication succeeds, [configure the submission API](https://learn.microsoft.com/en-us/windows/uwp/monetize/create-and-manage-submissions-using-windows-store-services) with an authorized Microsoft Entra application. Create the GitHub environment `dataz-store` and add `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_SELLER_ID`, `PARTNER_CENTER_CLIENT_ID` and `PARTNER_CENTER_CLIENT_SECRET` as environment secrets. Set repository variable `STORE_SUBMIT` to `true`. Future stable releases submit automatically for Microsoft review. Monitor certification in Partner Center.
+
+## Configure Docker Hub and Homebrew
+
+1. Create the public [Docker Hub repository](https://hub.docker.com/repository/create) named `dataz` under `mfuon2`. GitHub and Docker Hub have separate visibility settings.
+2. Create a [Docker Hub personal access token](https://app.docker.com/settings/personal-access-tokens) with Read & Write access. From the Dataz checkout, run `python3 scripts/setup-dockerhub.py` in Terminal. Paste the token at the hidden prompt. Run the same command to rotate it.
+3. The helper checks the GitHub account and tag restrictions, sets the repository variable `DOCKERHUB_USERNAME` to `mfuon2` and writes `DOCKERHUB_TOKEN` to the `dataz-dockerhub` environment. Only release tags matching `v*` can use this environment. The Docker Hub job mirrors the verified GHCR digest for both architectures. Without a token, the job warns and skips mirroring.
+4. The [Homebrew tap](https://github.com/Mfuon2/homebrew-tap) checks public Dataz releases twice an hour. Its own workflow verifies both Mac disk images and updates the stable and beta casks separately. No cross-repository token is needed.
+
+### Install Dataz with Homebrew
+
+Register the tap once per Mac. Use the explicit URL to associate the local name `mf/tap` with the Dataz owner's repository.
+
+```sh
+brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
+```
+
+For beta releases use `brew install --cask mf/tap/dataz@beta`. After the first stable release, install with `brew install --cask mf/tap/dataz`. To use the short name, trust the stable cask once.
+
+```sh
+brew trust --cask mf/tap/dataz
+brew install --cask dataz
+brew upgrade --cask dataz
+```
+
+Run `dataz` to open the IDE from the same terminal or `dataz ./query.sql` to open a file. The launcher returns immediately. If the app was installed before the launcher was added, run `brew update` and then `brew reinstall --cask mf/tap/dataz` once. Substitute `mf/tap/dataz@beta` for the beta channel.
+
+The standalone database CLI also uses the command `dataz`. To preserve an existing CLI command, install the cask with `--no-binaries` and launch the IDE with `open -a dataz`.
+
+See [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) for how Homebrew resolves third-party names.
+
+## Run Dataz Web from GitHub Packages
+
+After desktop publication the same workflow builds `ghcr.io/mfuon2/dataz` for Linux amd64 and arm64. It publishes the exact version tag, checks both architectures, then updates `beta` for prereleases or `stable` and `latest` for production. For the first publication, open the package settings and verify public visibility before sharing the pull command. A private package requires an owner to change visibility.
+
+To run the stable image locally, set a strong login password in your shell's `DATAZ_PASSWORD` environment variable and run the following command.
+
+```sh
+docker run --rm -p 127.0.0.1:4224:4224 -e DATAZ_PASSWORD -v dataz-data:/app/data ghcr.io/mfuon2/dataz:stable
+```
+
+Open [Dataz Web](http://127.0.0.1:4224). Use a separate volume when testing beta. If the web job fails after desktop publication, rerun the failed job to retry only the package.
 
 ## 1. Check your Mac and accounts
 
@@ -131,3 +193,21 @@ All three branches block deletion and force pushes. Beta and stable require same
 - **Draft contains files** — inspect the draft before changing it. The workflow refuses to overwrite an existing publication or partially uploaded draft.
 
 Official references include [Apple certificate requests](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/), [Developer ID](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/), [app-specific passwords](https://support.apple.com/en-us/102654), [Tauri macOS signing](https://v2.tauri.app/distribute/sign/macos/), [updater signing](https://v2.tauri.app/plugin/updater/) and [GitHub workflow triggers](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+
+## Driver catalog release
+
+Desktop releases and driver releases run separately. The Driver Manager reads the signed catalog from the `agents-latest` release and downloads each package from the referenced versioned release.
+
+1. Promote the reviewed Agents Release workflow to `stable`. Choose an unused tag such as `agents-v0.6.79`.
+2. In **Settings → Environments → dataz-updater**, permit that exact tag under the deployment tag policies. The agent workflow uses the signing key already configured for the desktop updater. Restrict who can create driver release tags before adding a wildcard policy.
+3. Tag the reviewed commit on `stable` with the new tag and push it. The workflow publishes packages to GitHub Releases, checks each catalog artifact's size and SHA-256, then signs and publishes the catalog.
+4. Check the Agents Release workflow result and confirm that `agents-latest` contains `agent-registry.signed.json`. In a clean Dataz profile, install Oracle and check a Java-backed driver and a managed JRE download for your platform.
+
+
+## Build cache reuse
+
+GitHub Actions keys the pnpm store on `pnpm-lock.yaml` and the Rust cache on the toolchain, target, and Cargo dependency files. Cargo and sccache validate build inputs when restoring compiled work. Standalone agent packages have their own Cargo locks, and the JDBC cache includes the approved artifact manifest and Gradle build inputs.
+
+Release Docker builds store BuildKit layers in GHCR under separate beta and stable cache tags. BuildKit can reuse the toolchain and dependency layers across version tags. The version metadata enters after dependency preparation, so it does not invalidate those layers on every release.
+
+The runner still verifies current inputs and runs its tests. Each version has its own signing and publication steps. GitHub restricts cache access across branches and tags, so a desktop tag may start cold unless the shared sccache backend is configured.

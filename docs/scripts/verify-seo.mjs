@@ -19,7 +19,7 @@ for (const page of pages.filter((entry) => entry.indexable)) {
       errors.push(`${page.path}: missing social image ${image.pathname}`);
     }
   }
-  if (!/^\/(en|cn)\/docs(?:\/|$)/.test(page.path)) continue;
+  if (!/^\/(en)\/docs(?:\/|$)/.test(page.path)) continue;
   const canonical = `${SITE_URL}${page.path}`;
   if (!page.markdown || !page.markdown.startsWith(`${SITE_URL}/`)) {
     errors.push(`${page.path}: missing Markdown alternate`);
@@ -35,7 +35,7 @@ for (const page of pages.filter((entry) => entry.indexable)) {
   }
   for (const href of page.hrefs) {
     const target = new URL(href, canonical);
-    if (target.origin !== SITE_URL || !/^\/(en|cn)\/docs(?:\/|$)/.test(target.pathname)) continue;
+    if (target.origin !== SITE_URL || !/^\/(en)\/docs(?:\/|$)/.test(target.pathname)) continue;
     if (!pages.some((candidate) => candidate.path === target.pathname.replace(/\/+$/, ""))) errors.push(`${page.path}: broken documentation link ${href}`);
   }
 }

@@ -72,7 +72,7 @@ Documentation degrades visibly rather than silently. The viewer shows a banner w
 ## DBML Export
 
 ```bash
-dbx dbml <connection> [--out path] [--notes path] [--schema name] [--database name] [--tables a,b]
+dataz dbml <connection> [--out path] [--notes path] [--schema name] [--database name] [--tables a,b]
 ```
 
 Without `--out` the DBML goes to stdout, so it pipes. Notes and groups are merged only when `--notes` names a file; the flag is explicit, so a typo in the path fails instead of silently producing note-free output.
@@ -82,7 +82,7 @@ Output includes `Table`, `Ref` with inferred cardinality, `Enum`, and `TableGrou
 Commit the result and let CI fail on unreviewed schema drift:
 
 ```yaml
-- run: dbx dbml prod --notes docs/dataz-docs.json --out docs/schema.dbml
+- run: dataz dbml prod --notes docs/dataz-docs.json --out docs/schema.dbml
 - run: git diff --exit-code docs/schema.dbml
 ```
 
@@ -93,7 +93,7 @@ Commit the result and let CI fail on unreviewed schema drift:
 The CLI produces the same file headlessly:
 
 ```bash
-dbx docs <connection> [--out path] [--notes path] [--lang code] [--schema name] [--database name] [--tables a,b]
+dataz docs <connection> [--out path] [--notes path] [--lang code] [--schema name] [--database name] [--tables a,b]
 ```
 
 Without `--out` the HTML goes to stdout. `--lang` defaults to `en`; the supported values are `en`, `es`, `it`, `ja`, `ko`, `pt-BR`, `zh-CN`, and `zh-TW`. Notes are merged only when `--notes` names a file, and snapshot warnings are printed to stderr.

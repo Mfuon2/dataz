@@ -112,6 +112,7 @@ class InstallerTests(unittest.TestCase):
                         "libssl-dev", "xdg-utils", "lld"],
             "node-release": ["libfontconfig1-dev", "libsecret-1-dev"],
             "fontconfig": ["libfontconfig1-dev"],
+            "docker-hub": ["skopeo"],
             "preview": ["ffmpeg", "fonts-noto-cjk", "fonts-noto-color-emoji"],
         }
         for group, packages in expected.items():
@@ -152,7 +153,7 @@ class InstallerTests(unittest.TestCase):
     def test_release_workflows_use_bounded_installer_from_their_checkout(self):
         workflows = SCRIPT.parent.parent / "workflows"
         expected = {
-            "release.yml": {"release": 1},
+            "release.yml": {"release": 1, "docker-hub": 1},
             "agents-release.yml": {"packaging": 3},
             "mcp-release.yml": {"node-release": 1, "fontconfig": 2},
             "ui-preview.yml": {"preview": 1},
@@ -163,6 +164,11 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotIn("sudo apt-get", content)
                 for group, count in groups.items():
                     self.assertEqual(content.count("ci-install-system-deps.py --group " + group + "\n"), count)
+        release = (workflows / "release.yml").read_text(encoding="utf-8")
+        hub = release.split("\n  docker-hub:", 1)[1]
+        install = hub.index("ci-install-system-deps.py --group docker-hub")
+        self.assertLess(hub.index("uses: actions/checkout@"), install)
+        self.assertLess(install, hub.index("secrets.DOCKERHUB_TOKEN"))
         agents = (workflows / "agents-release.yml").read_text(encoding="utf-8")
         jre = agents.split("\n  build-jre:", 1)[1].split("\n  reuse-previous-assets:", 1)[0]
         self.assertLess(jre.index("uses: actions/checkout@"), jre.index("ci-install-system-deps.py"))
@@ -203,9 +209,26 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(deps.LAST_RESORT, self.calls[5][2])
         self.assertEqual(self.calls[6][0][0], "--no-download")
 
+    def test_duckdb_package_download_switches_after_transport_handshake_failure(self):
+        download_failure = (
+            100,
+            "E: Failed to fetch https://mirrors.edge.kernel.org/ubuntu/dbus_all.deb  "
+            "Could not handshake: Error in the pull function. [IP: 142.0.200.124 443]\n"
+            "E: Failed to fetch https://mirrors.edge.kernel.org/ubuntu/libdbus-1-dev_amd64.deb  "
+            "Cannot initiate the connection (101: Network is unreachable)\n"
+            "E: Some files failed to download\n",
+            False,
+        )
+        self.execute([OK, TIMEOUT, OK, download_failure, OK, OK, OK])
+        self.assertIn(deps.LAST_RESORT, self.calls[4][2])
+        self.assertEqual(self.calls[-1][0][0], "--no-download")
+
+    def test_download_summary_alone_does_not_retry(self):
+        self.assertFalse(deps.is_retryable_acquisition_failure("E: Some files failed to download\n", False))
+
     def test_deterministic_and_unknown_errors_never_switch(self):
         for output in ["E: Unable to locate package missing", "W: GPG error: invalid signatures",
-                       "E: Failed to fetch https://archive.ubuntu.com/a.deb Certificate verification failed",
+                       "E: Failed to fetch https://archive.ubuntu.com/a.deb Could not handshake: Certificate verification failed",
                        "E: Failed to fetch http://azure.archive.ubuntu.com/a.deb 404 Not Found",
                        "E: Failed to fetch http://azure.archive.ubuntu.com/a.deb Hash Sum mismatch",
                        "E: Could not get lock /var/lib/dpkg/lock", "E: No space left on device",

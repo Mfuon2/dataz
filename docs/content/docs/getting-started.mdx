@@ -1,170 +1,41 @@
 ---
-title: Getting Started
-description: Install dataz, create your first connection, and understand the desktop, Docker, and source workflows.
+title: "Install and connect"
+description: "From a fresh installation to a verified SQL result."
 ---
 
-This guide gets you through three things:
+## Install Dataz
 
-1. Install dataz or start the Docker version
-2. Create and test your first database connection
-3. Run dataz from source when you want to contribute or debug locally
+- **macOS** — download the [latest DMG](https://github.com/Mfuon2/dataz/releases/latest) for Apple Silicon (arm64) or Intel (x64). Drag Dataz into Applications.
+- **Linux** — choose the DEB, RPM or AppImage for your processor. Make the AppImage executable before opening it.
+- **Windows** — check [Releases](https://github.com/Mfuon2/dataz/releases/latest) for a Windows installer. Version 0.6.79 has none. You can also sign in to an existing Dataz Web server in your browser.
 
-## Desktop releases
-
-Download the package for your platform from [dataz Releases](https://github.com/Mfuon2/dataz/releases). macOS releases use DMG images, Windows releases use MSI or EXE installers, and Linux releases offer AppImage and distribution-specific packages.
-
-## Docker
-
-From the [dataz repository](https://github.com/Mfuon2/dataz), build the current checkout and start the web app.
+### Homebrew on macOS
 
 ```sh
-docker compose -f deploy/docker-compose.yml up -d --build
+brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
+brew install --cask dataz
+dataz
 ```
 
-Open [http://localhost:4224](http://localhost:4224). Set a production login password in the Compose configuration before exposing the service. The `/app/data` volume stores the profile and its managed encryption key. Configure `DATAZ_RELEASE_IMAGE` with the published image and its digest when using `deploy/docker-compose.release.yml`. See the [Web API guide](/en/docs/web-api) for deployment and authentication details.
+## Create a connection
 
-## Desktop Or Docker
+1. Select **New Connection** and choose a [database engine](/en/docs/databases).
+2. Paste a connection URL or enter the host, port and database. For SQLite, choose a database file instead.
+3. Check the connection name and user. Configure TLS if the server requires it. For a live system, enable [production protection](/en/docs/production-safety).
+4. Select **Test**. Once it succeeds, select **Save & Connect**.
 
-| Mode | Best For | Storage | Important Boundary |
-| --- | --- | --- | --- |
-| Desktop | Daily local work, local database files, the complete workbench | Local app data directory | Supports the local SQL file tree/library, desktop deep links, and OS file integration |
-| Docker / Web | Self-hosting on a server and remote browser access | Docker volume or server data directory | Paths belong to the server; some local-file and desktop integrations are unavailable |
+![The Dataz database picker in a fresh Web profile](/screenshots/new-connection.png)
 
-Desktop and Web share most database workflows and the Rust core, but their local integrations are not identical. For SQLite, DuckDB, Access, external SQL files, or local directories, verify which machine owns the file; Docker normally requires mounting the directory into the container.
+For a temporary SQLite connection, choose **Lightweight → SQLite** and enter `:memory:` as the file path. Data is discarded when the connection closes.
 
-<Callout type="info">MCP tools that open a table or display results in the desktop UI require dataz Desktop to be running. Query-only MCP tools can read the local dataz data directory directly or connect to a dataz Web/Docker backend.</Callout>
+![SQLite connection fields in Dataz Web](/screenshots/sqlite-connection.png)
 
-## Create Your First Connection
+## Run your first query
 
-<Steps>
-  <Step>
-    ### Open New Connection
+Open a query tab for PostgreSQL, MySQL or SQLite. Run the following statement.
 
-    Click **New Connection** from the sidebar or toolbar.
-
-  </Step>
-  <Step>
-    ### Pick A Database Type
-
-    Choose a built-in profile such as MySQL, PostgreSQL, SQLite, Redis, MongoDB, DuckDB, ClickHouse, SQL Server, Oracle, or one of the compatibility and Agent/JDBC profiles listed in [Database Support](/en/docs/databases).
-
-  </Step>
-  <Step>
-    ### Fill Connection Details
-
-    For network databases, enter host, port, username, password, and default database when needed. For SQLite, DuckDB, and Access, select a local database file instead of host and port.
-
-  </Step>
-  <Step>
-    ### Paste A URL When Available
-
-    dataz can parse common connection URLs for engines such as MySQL, PostgreSQL, Redis, MongoDB, ClickHouse, SQL Server, Oracle, Elasticsearch, Easysearch, Meilisearch, CouchDB, DM, GaussDB, openGauss, TDengine, and Access. Review the parsed fields before saving.
-
-  </Step>
-  <Step>
-    ### Add Network Options
-
-    Use [Tunnel / Proxy](/en/docs/ssh-tunnel) for databases behind private networks, bastion hosts, web-only gateways, or SOCKS5/HTTP proxy environments.
-
-  </Step>
-  <Step>
-    ### Test And Save
-
-    Click **Test** to verify credentials, network access, and permissions. After the test passes, save the connection and open it from the sidebar.
-
-  </Step>
-</Steps>
-
-<Callout type="info">Connection passwords, SSH passwords, SSH key passphrases, and connection strings are stored separately from the regular connection JSON in dataz's local storage. Use [Config Export/Import](/en/docs/config-export) when you need to migrate encrypted connection settings.</Callout>
-
-## Reduce Production Mistakes
-
-- Give production connections a distinct name such as `prod-orders`, and use colors, groups, and notes to describe their purpose.
-- For query-only access, combine a database read-only account with dataz **Read-only connection**.
-- Enable **Production protection** for the whole connection or selected databases; dataz requires a fresh explicit confirmation for writes.
-- When one server contains many databases or schemas, show only the objects you currently need.
-- Review generated SQL before applying edits, imports, transfers, SQL files, or schema sync operations.
-- Put MCP connections behind an allowlist and prefer Read only or Data read/write instead of enabling Full access by default.
-
-See [Production and Write Safety](/en/docs/production-safety) for complete behavior and recommended configurations.
-
-## What To Try Next
-
-<Cards>
-  <Card title="Write SQL" href="/en/docs/query-editor">
-    Use completion, formatting, selected execution, cancellation, and history.
-  </Card>
-  <Card title="Browse Data" href="/en/docs/data-grid">
-    Inspect results, edit rows when safe, preview SQL, and export data.
-  </Card>
-  <Card title="Explore Schema" href="/en/docs/schema-browser">
-    Browse databases, schemas, tables, columns, Redis keys, and MongoDB collections.
-  </Card>
-</Cards>
-
-## Common Connection Problems
-
-| Symptom                      | Check                                                                                          |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| Timeout                      | Host, port, firewall, security group, VPN, Docker host reachability, or private network access |
-| Authentication failed        | Username, password, auth mode, SSL requirement, remote login permission                        |
-| Connected but no tables      | Default database, schema, permissions, metadata read access, visible database filter           |
-| File database cannot open    | File path, file permissions, mounted Docker volume, or unsupported file extension              |
-| Private database unreachable | Configure tunnel / proxy, VPN, or run Docker on a machine that can reach the database          |
-
-## Run From Source
-
-Use source mode when contributing or debugging dataz locally.
-
-<Callout type="info">
-  First-time contributors should follow [Build From Source and Contribute](/en/docs/contributing) for complete platform setup, forking, issue claiming, testing, and pull request steps.
-</Callout>
-
-### Requirements
-
-- [Node.js](https://nodejs.org/) >= 22.13.0
-- [pnpm](https://pnpm.io/) 10.34.7
-- Make (required on macOS and Linux; optional on Windows)
-- [Rust](https://www.rust-lang.org/tools/install) >= 1.88
-
-### System Dependencies
-
-<Tabs groupId="dev-platform" items={["macOS", "Linux", "Windows"]}>
-  <Tab value="macOS">```bash brew install unixodbc ```</Tab>
-  <Tab value="Linux">```bash sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev unixodbc-dev ```</Tab>
-  <Tab value="Windows">
-    Install [Strawberry Perl](https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases), required to build the bundled OpenSSL:
-
-    ```powershell
-    winget install StrawberryPerl.StrawberryPerl
-    ```
-
-    dataz enables the `sqlite-sqlcipher` feature by default, which compiles SQLCipher and OpenSSL from source. Windows needs Perl to run the OpenSSL `Configure` script. Reopen your terminal after installing so `perl` is available on `PATH`.
-
-  </Tab>
-</Tabs>
-
-### Start Development
-
-```bash
-git clone https://github.com/Mfuon2/dataz.git
-cd dataz
-make
+```sql
+SELECT 1 AS connected;
 ```
 
-`make` installs root dependencies when needed and starts the local Tauri desktop development environment.
-
-For the web version:
-
-```bash
-make dev-web
-make dev-backend
-```
-
-### Build Desktop Packages
-
-```bash
-make package
-```
-
-Desktop installers are written to `target/release/bundle/`.
+A single row with the value `1` confirms that the editor can reach the server. If it fails, [check the connection](/en/docs/faq).

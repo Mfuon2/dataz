@@ -5,9 +5,8 @@ import { useEffect, useRef } from "react";
 
 type ProgressApi = { start: () => void; done: () => void };
 
-// nprogress 风格的路由跳转进度条：捕获站内链接点击或前进/后退时开始，
-// App Router 的 pathname 变化（导航完成）时冲到 100% 并淡出。
-// 全程命令式操作 DOM，不触发 React 渲染。
+
+
 export function RouteProgress() {
   const pathname = usePathname();
   const barRef = useRef<HTMLDivElement>(null);
@@ -35,11 +34,11 @@ export function RouteProgress() {
       render();
       window.clearInterval(trickleTimer);
       trickleTimer = window.setInterval(() => {
-        // 越接近 90% 走得越慢，nprogress 的经典节奏
+
         progress += (0.9 - progress) * 0.14;
         render();
       }, 120);
-      // 导航异常（目标不可达等）时兜底收尾，避免进度条卡在 90%
+
       window.clearTimeout(hideTimer);
       hideTimer = window.setTimeout(done, 6000);
     };
@@ -76,7 +75,7 @@ export function RouteProgress() {
       const anchor = (event.target as Element | null)?.closest?.("a[href]");
       if (!anchor) return;
       const href = anchor.getAttribute("href");
-      // 只处理站内路径跳转；纯 hash 锚点和外链不触发
+
       if (!href || !href.startsWith("/") || href.startsWith("//")) return;
       if (!isInternalNavigation(href)) return;
       start();

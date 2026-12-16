@@ -63,7 +63,7 @@ test("image drafts allow more time than text-only drafts", () => {
 });
 
 test("published bodies append public attachments and an anonymous-source marker", () => {
-  const body = buildGitHubIssueBody("## Description\n\nLoading never finishes.", ["https://dl.dbxio.com/issue/image.png"], "en");
+  const body = buildGitHubIssueBody("## Description\n\nLoading never finishes.", ["https://github.com/Mfuon2/dataz/releases/download/agents-latest/issue/image.png"], "en");
   assert.match(body, /## Attachments/);
   assert.match(body, /anonymous Dataz website form/);
 });

@@ -133,7 +133,7 @@ export function evaluateAgentVersionBump({ versions, prevVersions = versions, ch
   }
 
   if (skipBump) {
-    logs.push("Skipping automatic module version bump for migrated first release; versions.json was carried over from dbx-agents.");
+    logs.push("Skipping automatic module version bump for the first release; using checked-in versions.");
     for (const { moduleName, module } of resolvedModules) {
       changedModules.push(moduleName);
       if (module.javaBuild) javaModules.push(moduleName);
@@ -253,6 +253,7 @@ function parseArgs(argv) {
     migratedFirstRelease: false,
     prevTag: "",
     prevVersionsFile: "",
+    prevRegistry: "",
     skipBump: false,
     write: false,
   };
@@ -267,6 +268,8 @@ function parseArgs(argv) {
       options.prevTag = argv[++index] ?? "";
     } else if (arg === "--prev-versions-file") {
       options.prevVersionsFile = argv[++index] ?? "";
+    } else if (arg === "--prev-registry") {
+      options.prevRegistry = argv[++index] ?? "";
     } else if (arg === "--migrated-first-release") {
       options.migratedFirstRelease = (argv[++index] ?? "") === "true";
     } else {
@@ -318,7 +321,17 @@ function main() {
     : resolveAgentReleaseBaseline({ prevTag: options.prevTag });
   const changedFiles = options.skipBump ? [] : baseline.changedFiles;
   const manualVersionsChanged = changedFiles.includes(VERSIONS_PATH);
-  const prevVersions = baseline.versions;
+  const prevVersions = { ...baseline.versions };
+  if (options.prevRegistry) {
+    const { drivers } = JSON.parse(readFileSync(options.prevRegistry, "utf8"));
+    for (const [moduleName, driver] of Object.entries(drivers)) {
+      if (!Object.hasOwn(versions, moduleName) || typeof driver.version !== "string") continue;
+      // Continue versioning from the last released driver. Keep a version
+      // changed explicitly in the source checkout.
+      if (versions[moduleName] === baseline.versions[moduleName]) versions[moduleName] = driver.version;
+      prevVersions[moduleName] = driver.version;
+    }
+  }
 
   const result = evaluateAgentVersionBump({
     versions,

@@ -99,6 +99,7 @@ def acquisition_failure(output, timed_out=False):
                          r"Received status code (?:403|429|500|502|503|504)\b", re.I)
     context = re.compile(r"^(?:A problem occurred configuring |Could not resolve |"
                          r"Could not get resource |Could not (?:GET|HEAD) '|"
+                         r"Repository (?:Gradle Central Plugin Repository|MavenRepo) is disabled due to earlier error below:$|"
                          r"There (?:is|are) \d+ more failure)")
     details = re.findall(r"^\s*>\s*(.+)$", section, re.M)
     if not details or any(not context.search(line) and not network.search(line) for line in details):

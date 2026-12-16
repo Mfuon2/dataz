@@ -40,7 +40,7 @@ if (violations.length > 0) {
 console.log(`Static export verified: ${files.length} files contain no GitHub API endpoints.`);
 
 // `<html lang>` uses BCP 47, which is not always the route segment.
-const HTML_LANG = { en: "en", cn: "zh-CN" };
+const HTML_LANG = { en: "en", };
 
 const requiredContent = [
   ...LANGUAGES.map((language) => ({

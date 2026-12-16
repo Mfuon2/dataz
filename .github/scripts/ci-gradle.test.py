@@ -76,6 +76,19 @@ class AcquisitionTests(unittest.TestCase):
                          ["primary", "primary", "backup", "backup"])
         self.assertEqual(self.sleeps, [])
 
+    def test_disabled_plugin_repository_preserves_underlying_rate_limit(self):
+        _, output, _ = failure(429)
+        output = output.replace("Forbidden", "Too Many Requests").replace(
+            "   > Could not resolve example:a:1.",
+            "   > Repository Gradle Central Plugin Repository is disabled due to earlier error below:\n"
+            "      > Could not resolve example:a:1.",
+        )
+        self.assertEqual(gradle.acquisition_failure(output), "transient")
+        self.assertIsNone(gradle.acquisition_failure(output.replace("429", "401")))
+        self.assertIsNone(gradle.acquisition_failure(output.replace("repo.maven.apache.org", "private.invalid")))
+        self.assertEqual(self.execute([OK, (1, output, False), (1, output, False), OK, OK]), 0)
+        self.assertEqual(self.calls[-1][1]["DBX_CI_GRADLE_SOURCE"], "backup")
+
     def test_transient_retries_once_before_backup(self):
         self.assertEqual(self.execute([OK, failure(503), failure(503), OK, OK]), 0)
         self.assertEqual(self.sleeps, [2])

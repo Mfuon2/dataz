@@ -13,12 +13,11 @@ type InstallTabsProps = {
   releaseTag?: string;
 };
 
-const downloadLabel = { en: "Download dataz", cn: "下载 dataz" };
-const selectDownloadLabel = { en: "Choose a version", cn: "选择下载版本" };
-const selectMacLabel = { en: "Choose a macOS version", cn: "选择 macOS 版本" };
+const downloadLabel = { en: "Download dataz", };
+const selectDownloadLabel = { en: "Choose a version", };
+const selectMacLabel = { en: "Choose a macOS version", };
 const offlineHint = {
   en: "Installing offline or using legacy Windows? View the matching installer",
-  cn: "需要离线安装或使用旧版 Windows？查看对应安装包",
 };
 
 const browserStaticText = {
@@ -41,21 +40,6 @@ const browserStaticText = {
     copy: "Copy command",
     copied: "Copied",
   },
-  cn: {
-    eyebrow: "Linux 浏览器版",
-    intro: "适用于麒麟、统信 UOS 等 Linux 发行版。dataz 在本机运行，通过浏览器访问。",
-    extract: "解压并进入安装目录",
-    start: "启动 dataz",
-    open: "在本机浏览器打开",
-    port: "需要修改默认端口？",
-    portHint: "将 8080 替换为其他可用端口即可。",
-    browserStyle: "网页样式显示异常？",
-    browserStyleHint: ["部分信创或内网环境使用的浏览器内核版本较旧，可能无法完整支持 dataz 使用的现代 Web 标准，从而出现布局错位、样式缺失等问题。", "例如，基于 Chromium 90 内核的旧版奇安信浏览器可能出现此类情况。", "请优先升级当前浏览器；环境允许时，也可以改用新版 Chrome、Edge 或 Firefox。"],
-    download: "下载",
-    close: "关闭安装说明",
-    copy: "复制命令",
-    copied: "已复制",
-  },
 };
 
 const INSTALL_ARIA: Record<DocsLang, { moreOptions: string; options: string; guide: (label: string) => string; download: (label: string) => string }> = {
@@ -64,12 +48,6 @@ const INSTALL_ARIA: Record<DocsLang, { moreOptions: string; options: string; gui
     options: "Download options",
     guide: (label) => `View installation guide for ${label}`,
     download: (label) => `Download ${label}`,
-  },
-  cn: {
-    moreOptions: "显示其他下载选项",
-    options: "下载选项",
-    guide: (label) => `查看 ${label} 安装说明`,
-    download: (label) => `下载 ${label}`,
   },
 };
 
@@ -349,7 +327,7 @@ export function InstallTabs({ lang, version, releaseTag }: InstallTabsProps) {
                     {item.description}
                     {item.driverLinkLabel ? (
                       <>
-                        {lang === "en" ? " " : null}
+                        {" "}
                         <a className="landing-install-driver-link pointer-events-auto relative z-10 underline underline-offset-2" href={`/${lang}/drivers`}>
                           {item.driverLinkLabel}
                         </a>

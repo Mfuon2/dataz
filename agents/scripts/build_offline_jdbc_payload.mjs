@@ -8,6 +8,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+const CENTRAL = "https://repo.maven.apache.org/maven2/";
+const GOOGLE_MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DEFAULT_ASSET_MANIFEST = join(REPO_ROOT, "apps/desktop/src/lib/database/managedJdbcAssets.json");
 
@@ -43,11 +45,11 @@ function loadAssetManifest(path) {
 async function resolveBundle(resolver, coordinate, localRepository, repositories) {
   const javaToolOptions = [process.env.JAVA_TOOL_OPTIONS, "-Djava.net.preferIPv4Stack=true", "-Daether.connector.connectTimeout=30000", "-Daether.connector.requestTimeout=300000"].filter(Boolean).join(" ");
   const args = ["resolve", "--coordinate", coordinate, "--local-repo", localRepository];
-  for (const repository of repositories) args.push("--repo", repository);
+  let repository = repositories[0];
   const retryDelays = [5000, 15000, 45000];
   let result;
   for (let attempt = 0; ; attempt++) {
-    result = spawnSync(resolver, args, {
+    result = spawnSync(resolver, [...args, "--repo", repository], {
       encoding: "utf8",
       maxBuffer: 128 * 1024 * 1024,
       env: { ...process.env, JAVA_TOOL_OPTIONS: javaToolOptions },
@@ -55,8 +57,14 @@ async function resolveBundle(resolver, coordinate, localRepository, repositories
     if (result.error) fail(`Failed to start JDBC Maven resolver for ${coordinate}: ${result.error.message}`);
     if (result.status === 0) break;
     const details = [result.stderr, result.stdout].filter(Boolean).join("\n").trim();
-    if (attempt >= retryDelays.length || !/HTTP Status:\s*429\b/i.test(details)) fail(`Failed to resolve ${coordinate}: ${details}`);
-    console.warn(`Maven rate limited ${coordinate}. Retrying in ${retryDelays[attempt] / 1000}s.`);
+    const transient = /HTTP Status:\s*(?:429|50[0234])\b|timed out|connection reset/i.test(details);
+    if (!transient || attempt >= retryDelays.length) fail(`Failed to resolve ${coordinate}: ${details}`);
+    if (attempt === 0 && repositories.length > 1) {
+      repository = repositories[1];
+      console.warn(`Google mirror unavailable for ${coordinate}. Switching to Maven Central.`);
+      continue;
+    }
+    console.warn(`Temporary Maven failure for ${coordinate}. Retrying in ${retryDelays[attempt] / 1000}s.`);
     await delay(retryDelays[attempt]);
   }
   try {
@@ -161,7 +169,12 @@ async function main() {
   copyFileSync(pluginZip, join(payloadDir, "plugin.zip"));
 
   const externalCache = process.env.DATAZ_OFFLINE_JDBC_MAVEN_CACHE?.trim();
-  const resolverRepository = process.env.DATAZ_OFFLINE_JDBC_MAVEN_REPOSITORY?.trim() || assetManifest.repository;
+  // The standalone resolver does not inherit Gradle or Maven CLI mirror settings.
+  // Keep custom repositories exclusive, including private registries.
+  const override = process.env.DATAZ_OFFLINE_JDBC_MAVEN_REPOSITORY?.trim();
+  const repositories = !override && assetManifest.repository === CENTRAL
+    ? [GOOGLE_MIRROR, CENTRAL]
+    : [override || assetManifest.repository];
   const workDir = externalCache ? null : mkdtempSync(join(tmpdir(), "dataz-offline-jdbc-"));
   const localRepository = externalCache ? resolve(externalCache) : join(workDir, "maven-cache");
   mkdirSync(localRepository, { recursive: true });
@@ -170,7 +183,7 @@ async function main() {
   try {
     for (const bundle of bundles) {
       console.log(`Resolving offline JDBC bundle ${bundle.coordinate}`);
-      const resolved = await resolveBundle(resolver, bundle.coordinate, localRepository, [resolverRepository]);
+      const resolved = await resolveBundle(resolver, bundle.coordinate, localRepository, repositories);
       const artifact = await validateAndCopyBundle(bundle, resolved, mavenDir);
       manifestBundles.push({ id: bundle.id, coordinate: bundle.coordinate });
       notices.push({ id: bundle.id, coordinate: bundle.coordinate, artifact, redistribution: bundle.redistribution });

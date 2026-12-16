@@ -458,14 +458,16 @@ pub async fn check_for_updates(
     source: Option<dataz_core::DownloadSource>,
     channel: Option<UpdateChannel>,
 ) -> Result<UpdateInfo, String> {
+    if option_env!("DATAZ_STORE_BUILD") == Some("1") {
+        return Err("Microsoft Store manages updates for this installation.".to_string());
+    }
     let locale = locale.unwrap_or_else(|| "en".to_string());
     let channel = channel.unwrap_or_default();
-    let release =
-        dataz_core::update::fetch_latest_release_for_channel(&locale, source.unwrap_or_default(), channel).await?;
-    let current_version = env!("CARGO_PKG_VERSION");
-    let mut info = dataz_core::update::build_update_info(release, current_version);
+    let mut info =
+        dataz_core::update::check_update_info(&locale, source.unwrap_or_default(), channel, env!("CARGO_PKG_VERSION"))
+            .await?;
     info.portable_mode = crate::data_dir::is_portable_mode();
-    info.manual_update_only = requires_manual_update(IS_WINDOWS_7_TARGET);
+    info.manual_update_only |= requires_manual_update(IS_WINDOWS_7_TARGET);
     Ok(info)
 }
 
@@ -613,6 +615,9 @@ pub async fn download_update(
     release_notes: Option<String>,
     release_tag: Option<String>,
 ) -> Result<DownloadedUpdate, String> {
+    if option_env!("DATAZ_STORE_BUILD") == Some("1") {
+        return Err("Microsoft Store manages updates for this installation.".to_string());
+    }
     let portable_mode = crate::data_dir::is_portable_mode();
     if requires_manual_update(IS_WINDOWS_7_TARGET) {
         return Err("Windows 7 builds must be updated with the dedicated Windows 7 offline installer.".to_string());
@@ -997,6 +1002,9 @@ pub fn install_downloaded_update(
     cache_id: String,
     expected_version: String,
 ) -> Result<(), String> {
+    if option_env!("DATAZ_STORE_BUILD") == Some("1") {
+        return Err("Microsoft Store manages updates for this installation.".to_string());
+    }
     let cached = state.take_ready(&cache_id, &expected_version)?;
     // Read and reverify disk bytes immediately before installation; never trust memory alone.
     let refreshed = match restore_cached(&app) {
