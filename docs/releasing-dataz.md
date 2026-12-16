@@ -202,3 +202,12 @@ Desktop releases and driver releases run separately. The Driver Manager reads th
 2. In **Settings → Environments → dataz-updater**, permit that exact tag under the deployment tag policies. The agent workflow uses the signing key already configured for the desktop updater. Restrict who can create driver release tags before adding a wildcard policy.
 3. Tag the reviewed commit on `stable` with the new tag and push it. The workflow publishes packages to GitHub Releases, checks each catalog artifact's size and SHA-256, then signs and publishes the catalog.
 4. Check the Agents Release workflow result and confirm that `agents-latest` contains `agent-registry.signed.json`. In a clean Dataz profile, install Oracle and check a Java-backed driver and a managed JRE download for your platform.
+
+
+## Build cache reuse
+
+GitHub Actions keys the pnpm store on `pnpm-lock.yaml` and the Rust cache on the toolchain, target, and Cargo dependency files. Cargo and sccache validate build inputs when restoring compiled work. Standalone agent packages have their own Cargo locks, and the JDBC cache includes the approved artifact manifest and Gradle build inputs.
+
+Release Docker builds store BuildKit layers in GHCR under separate beta and stable cache tags. BuildKit can reuse the toolchain and dependency layers across version tags. The version metadata enters after dependency preparation, so it does not invalidate those layers on every release.
+
+The runner still verifies current inputs and runs its tests. Each version has its own signing and publication steps. GitHub restricts cache access across branches and tags, so a desktop tag may start cold unless the shared sccache backend is configured.

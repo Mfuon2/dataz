@@ -1241,7 +1241,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/dataz-offline-jdbc-maven
-          key: offline-jdbc-${{ hashFiles('apps/desktop/src/lib/database/managedJdbcAssets.json') }}
+          key: offline-jdbc-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/src/lib/database/managedJdbcAssets.json', 'plugins/jdbc/build.gradle', 'plugins/jdbc/settings.gradle', 'plugins/jdbc/gradle/wrapper/gradle-wrapper.properties', 'plugins/jdbc/gradle.lockfile') }}
 
       - name: Build real managed JDBC payload
         env:
@@ -1618,6 +1618,8 @@ jobs:
           workspaces: agents/drivers/${{ matrix.driver }} -> target
           # A failed bundled native build can leave link-compatible but invalid artifacts.
           shared-key: ci-agent-rust-v2-${{ matrix.driver }}
+          # Keep the linked driver and test binaries when the checkout and Cargo fingerprints match.
+          cache-workspace-crates: true
           cache-on-failure: false
           save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
       - name: Install nextest

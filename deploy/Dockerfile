@@ -1,5 +1,12 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
+# Release builds can override this context with the stamped version files.
+# Local and development builds use the checked-in metadata.
+FROM scratch AS release_metadata
+COPY package.json Cargo.lock /
+COPY crates/dataz-web/Cargo.toml /crates/dataz-web/
+COPY src-tauri/Cargo.toml src-tauri/tauri.conf.json /src-tauri/
+
 # Stage 1: Build frontend (native, no emulation)
 FROM --platform=$BUILDPLATFORM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend
 WORKDIR /app
@@ -19,6 +26,7 @@ COPY apps/desktop/ apps/desktop/
 COPY scripts/ scripts/
 COPY plugins/ plugins/
 COPY crates/dataz-core/assets/database-drivers.manifest.json crates/dataz-core/assets/database-drivers.manifest.json
+COPY --from=release_metadata /package.json ./package.json
 RUN pnpm build
 
 # Stage 2: Cross-compile Rust backend for the requested platform (native, no emulation)
@@ -36,7 +44,7 @@ RUN dpkg --add-architecture arm64 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy dependency manifests only and create dummy sources to pre-compile dependencies.
-# This layer is cached by GHA as long as Cargo.toml/Cargo.lock don't change.
+# BuildKit keys this layer on the checked-in dependency files and target.
 COPY Cargo.toml Cargo.lock ./
 COPY crates/dataz-core/Cargo.toml crates/dataz-core/
 COPY crates/dataz-platform/Cargo.toml crates/dataz-platform/
@@ -102,6 +110,10 @@ COPY crates/ crates/
 # either directory missing makes the build script panic.
 COPY plugins/dialects/ plugins/dialects/
 COPY plugins/connection-types/ plugins/connection-types/
+COPY --from=release_metadata /Cargo.lock ./Cargo.lock
+COPY --from=release_metadata /crates/dataz-web/Cargo.toml crates/dataz-web/Cargo.toml
+COPY --from=release_metadata /src-tauri/Cargo.toml src-tauri/Cargo.toml
+COPY --from=release_metadata /src-tauri/tauri.conf.json src-tauri/tauri.conf.json
 
 # Docker COPY preserves original file timestamps, which may be older than the
 # dummy-source binary compiled above. Touch all .rs files so cargo detects the

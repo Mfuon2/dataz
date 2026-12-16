@@ -67,16 +67,25 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Set release version
-        run: node .github/scripts/set-release-version.mjs "${RELEASE_TAG}"
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Record checked-in Rust dependency fingerprint
+        id: deps-hash
+        shell: bash
+        env:
+          DEPENDENCY_HASH: ${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src-tauri/Cargo.toml', 'vendor/**/Cargo.toml', '.cargo/config.toml') }}
+        run: echo "hash=$DEPENDENCY_HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Set release version
+        run: node .github/scripts/set-release-version.mjs "${RELEASE_TAG}"
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -130,20 +139,6 @@ jobs:
             esac
           } >> "$GITHUB_ENV"
 
-      - name: Compute Rust dependency hash
-        id: deps-hash
-        shell: bash
-        run: |
-          {
-            find . -name Cargo.toml -not -path './target/*' -print0 \
-              | sort -z \
-              | xargs -0 sed -E '/^version = /d'
-            grep -v '^version = ' Cargo.lock
-          } | sha256sum | cut -d' ' -f1 | {
-            read -r hash
-            echo "hash=${hash:0:20}" >> "$GITHUB_OUTPUT"
-          }
-
       - name: Rust cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -152,7 +147,7 @@ jobs:
           add-rust-environment-hash-key: false
           # Release tags cannot reuse target caches across refs; sccache handles compiler outputs.
           cache-targets: false
-          cache-on-failure: true
+          cache-on-failure: false
 
       - name: Require Apple distribution credentials
         if: startsWith(matrix.platform, 'macos')
@@ -292,17 +287,26 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Set release version
-        shell: pwsh
-        run: node .github/scripts/set-release-version.mjs "${env:RELEASE_TAG}"
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Record checked-in Rust dependency fingerprint
+        id: deps-hash
+        shell: bash
+        env:
+          DEPENDENCY_HASH: ${{ hashFiles('Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'src-tauri/Cargo.toml', 'vendor/**/Cargo.toml', '.cargo/config.toml') }}
+        run: echo "hash=$DEPENDENCY_HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Set release version
+        shell: pwsh
+        run: node .github/scripts/set-release-version.mjs "${env:RELEASE_TAG}"
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -356,20 +360,6 @@ jobs:
             esac
           } >> "$GITHUB_ENV"
 
-      - name: Compute Rust dependency hash
-        id: deps-hash
-        shell: bash
-        run: |
-          {
-            find . -name Cargo.toml -not -path './target/*' -print0 \
-              | sort -z \
-              | xargs -0 sed -E '/^version = /d'
-            grep -v '^version = ' Cargo.lock
-          } | sha256sum | cut -d' ' -f1 | {
-            read -r hash
-            echo "hash=${hash:0:20}" >> "$GITHUB_OUTPUT"
-          }
-
       - name: Rust cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -377,7 +367,7 @@ jobs:
           shared-key: release-${{ matrix.target }}-${{ steps.deps-hash.outputs.hash }}
           add-rust-environment-hash-key: false
           cache-targets: false
-          cache-on-failure: true
+          cache-on-failure: false
 
       - name: Build Store-managed desktop app
         shell: pwsh
@@ -467,7 +457,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - run: ./plugins/jdbc/package.sh
+          cache: gradle
+          cache-dependency-path: |
+            plugins/jdbc/build.gradle
+            plugins/jdbc/settings.gradle
+            plugins/jdbc/gradle.lockfile
+            plugins/jdbc/gradle/wrapper/gradle-wrapper.properties
+            plugins/jdbc/gradle/verification-metadata.xml
+      - run: python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: updater-jdbc
@@ -489,6 +486,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
       - name: Install the locked Tauri signer
         run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -564,12 +563,21 @@ jobs:
       cancel-in-progress: false
     env:
       IMAGE: ghcr.io/mfuon2/dataz
+      CACHE_CHANNEL: ${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Match the published desktop version
-        run: node .github/scripts/set-release-version.mjs "$RELEASE_TAG"
+      - name: Prepare version metadata separately from dependencies
+        id: web-metadata
+        run: |
+          set -euo pipefail
+          metadata="$RUNNER_TEMP/dataz-release-metadata"
+          for file in package.json Cargo.lock crates/dataz-web/Cargo.toml src-tauri/Cargo.toml src-tauri/tauri.conf.json; do
+            install -D "$file" "$metadata/$file"
+          done
+          node .github/scripts/set-release-version.mjs "$RELEASE_TAG" "$metadata"
+          echo "path=$metadata" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
         with:
           platforms: arm64
@@ -588,6 +596,10 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:${{ env.RELEASE_TAG }}
+          build-contexts: |
+            release_metadata=${{ steps.web-metadata.outputs.path }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:build-cache-v1-${{ env.CACHE_CHANNEL }}
+          cache-to: type=registry,ref=${{ env.IMAGE }}:build-cache-v1-${{ env.CACHE_CHANNEL }},mode=max,ignore-error=true
           labels: |
             org.opencontainers.image.source=https://github.com/Mfuon2/dataz
             org.opencontainers.image.revision=${{ github.sha }}
