@@ -32,6 +32,10 @@ RUN pnpm build
 # Stage 2: Cross-compile Rust backend for the requested platform (native, no emulation)
 FROM --platform=$BUILDPLATFORM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS backend
 ARG TARGETARCH
+ARG CARGO_BUILD_JOBS
+# Use a lower-memory release profile for the container's Rust build.
+ENV CARGO_PROFILE_RELEASE_LTO=off \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 WORKDIR /app
 COPY deploy/ziglang.requirements.txt /tmp/ziglang.requirements.txt
 RUN dpkg --add-architecture arm64 \

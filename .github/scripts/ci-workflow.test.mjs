@@ -611,11 +611,23 @@ test("release caches reuse dependency layers without sharing beta and stable out
     assert.match(build, /hashFiles\('Cargo.lock'/);
     assert.ok(build.indexOf("Record checked-in Rust dependency fingerprint") < build.indexOf("Set release version"));
   }
-  const web = job("web-package", release);
+  const web = job("web-platform", release);
   assert.match(web, /CACHE_CHANNEL:.*'beta' \|\| 'stable'/);
-  assert.match(web, /cache-from: type=registry,ref=.*:build-cache-v1-\$\{\{ env.CACHE_CHANNEL \}\}/);
-  assert.match(web, /cache-to: type=registry,ref=.*:build-cache-v1-\$\{\{ env.CACHE_CHANNEL \}\},mode=max/);
+  assert.match(web, /cache-from: type=registry,ref=.*:build-cache-v2-\$\{\{ env.CACHE_CHANNEL \}\}-\$\{\{ matrix.arch \}\}/);
+  assert.match(web, /cache-to: type=registry,ref=.*:build-cache-v2-\$\{\{ env.CACHE_CHANNEL \}\}-\$\{\{ matrix.arch \}\},mode=max/);
+  assert.match(web, /arch: \[amd64, arm64\]/);
+  assert.match(web, /build-args: CARGO_BUILD_JOBS=2/);
+  assert.match(job("web-package", release), /needs: web-platform/);
   const dockerfile = readFileSync(new URL("../../deploy/Dockerfile", import.meta.url), "utf8");
   assert.ok(dockerfile.indexOf("pnpm install --frozen-lockfile") < dockerfile.indexOf("COPY --from=release_metadata /package.json"));
   assert.ok(dockerfile.indexOf("cargo zigbuild --locked") < dockerfile.indexOf("COPY --from=release_metadata /Cargo.lock"));
+});
+
+
+test("agent registry signing follows publication even when optional reuse was skipped", () => {
+  const workflow = readFileSync(new URL("../workflows/agents-release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const signer = job("sign-agent-registry", workflow);
+  assert.match(signer, /needs: release/);
+  assert.match(signer, /always\(\) && !cancelled\(\) && needs.release.result == 'success'/);
+  assert.match(signer, /--paginate --slurp/);
 });
