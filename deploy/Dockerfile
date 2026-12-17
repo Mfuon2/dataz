@@ -8,7 +8,7 @@ COPY crates/dataz-web/Cargo.toml /crates/dataz-web/
 COPY src-tauri/Cargo.toml src-tauri/tauri.conf.json /src-tauri/
 
 # Stage 1: Build frontend (native, no emulation)
-FROM --platform=$BUILDPLATFORM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend
+FROM --platform=$BUILDPLATFORM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend_dependencies
 WORKDIR /app
 ADD --checksum=sha256:c729f6538e005d234889910466fd1c4c44affb0b28ea86d93fcf88aa1aefa694 https://registry.npmjs.org/pnpm/-/pnpm-10.34.7.tgz /tmp/pnpm.tgz
 RUN npm i -g --ignore-scripts /tmp/pnpm.tgz && rm /tmp/pnpm.tgz
@@ -19,6 +19,7 @@ COPY patches/ patches/
 COPY packages/mongo-shell/ packages/mongo-shell/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
+FROM frontend_dependencies AS frontend
 COPY apps/desktop/ apps/desktop/
 # The vite connection-types plugin runs scripts/sync-connection-types.mjs during
 # `pnpm build`, which reads plugins/connection-types + plugins/dialects and
@@ -30,8 +31,12 @@ COPY --from=release_metadata /package.json ./package.json
 RUN pnpm build
 
 # Stage 2: Cross-compile Rust backend for the requested platform (native, no emulation)
-FROM --platform=$BUILDPLATFORM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS backend
+FROM --platform=$BUILDPLATFORM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS backend_dependencies
 ARG TARGETARCH
+ARG CARGO_BUILD_JOBS
+# Use a lower-memory release profile for the container's Rust build.
+ENV CARGO_PROFILE_RELEASE_LTO=off \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 WORKDIR /app
 COPY deploy/ziglang.requirements.txt /tmp/ziglang.requirements.txt
 RUN dpkg --add-architecture arm64 \
@@ -101,8 +106,9 @@ RUN case "$TARGETARCH" in \
     PKG_CONFIG_PATH="/usr/lib/$lib_arch/pkgconfig" \
     PKG_CONFIG_SYSROOT_DIR="/" \
     RUSTFLAGS="-L native=/usr/lib/$lib_arch" \
-    cargo zigbuild --locked --release -p dataz-web --target "$rust_target" || true
+    cargo zigbuild --locked --release -p dataz-web --target "$rust_target"
 
+FROM backend_dependencies AS backend
 # Copy real sources and rebuild (only application code recompiles)
 COPY crates/ crates/
 # dataz-sql-dialect/build.rs embeds plugins/dialects; dataz-types/build.rs embeds
