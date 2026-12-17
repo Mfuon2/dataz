@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { goAgents, integrationCases, rustAgents, rustGroups } from "./ci-config.mjs";
-import { cargoMetadata, changedPaths, planCi } from "./ci-plan.mjs";
+import { cargoMetadata, changedPaths, planCi, selectChecks } from "./ci-plan.mjs";
 import { rustCommand } from "./ci-rust.mjs";
 import { gateFailures } from "./ci-gate.mjs";
 import { assertCoverage, parseCoverage } from "./ci-rust-coverage.mjs";
@@ -68,7 +68,6 @@ const routedJobs = {
   packages: "packages",
   "github-scripts": "github_scripts",
   "windows-standard-check": "windows_standard",
-  "windows-win7-bundle": "windows_win7_bundle",
   "duckdb-windows-driver": "duckdb_windows",
   jdbc: "jdbc",
   "offline-jdbc-release": "offline_jdbc",
@@ -511,24 +510,15 @@ test("the final gate rejects absent routing outputs and skipped selected jobs", 
   assert.ok(gateFailures(needs, "all").length);
 });
 
-test("the final gate requires both Windows jobs when the bundle routing is selected", () => {
-  const needs = results(["docs/README.md"]);
-  needs.rust = needs.agents = { result: "success" };
-  for (const [job, output] of Object.entries(routedJobs)) {
-    needs[job] = { result: "skipped" };
-    needs.changes.outputs[output] = "false";
+test("PR validation keeps fast checks while dev owns compilation and integration", () => {
+  const affected = plan([".github/workflows/ci.yml"]);
+  const pr = selectChecks(affected, "pull_request");
+  const dev = selectChecks(affected, "push");
+  assert.ok(pr.fast && pr.rust && pr.agents);
+  for (const key of ["rust_build", "agent_java", "agent_go_changed", "agent_rust_changed", "agent_integration_changed"]) {
+    assert.equal(pr[key], false, key);
+    assert.equal(dev[key], true, key);
   }
-  needs.changes.outputs.windows_win7_bundle = "true";
-  needs.changes.outputs.windows_standard = "true";
-  needs["windows-standard-check"].result = "success";
-  needs["windows-win7-bundle"].result = "success";
-  assert.deepEqual(gateFailures(needs, "all"), []);
-
-  needs["windows-standard-check"].result = "skipped";
-  assert.ok(gateFailures(needs, "all").length);
-  needs["windows-standard-check"].result = "success";
-  needs["windows-win7-bundle"].result = "skipped";
-  assert.ok(gateFailures(needs, "all").length);
 });
 
 test("the final gate independently requires standard Windows compilation without Win7 packaging", () => {
@@ -540,7 +530,7 @@ test("the final gate independently requires standard Windows compilation without
     needs[job] = { result: selected[output] ? "success" : "skipped" };
   }
   assert.equal(needs.changes.outputs.windows_standard, "true");
-  assert.equal(needs.changes.outputs.windows_win7_bundle, "false");
+  assert.equal(selected.windows_win7_bundle, false);
   assert.deepEqual(gateFailures(needs, "all"), []);
   for (const result of ["failure", "skipped", "cancelled"]) {
     needs["windows-standard-check"].result = result;

@@ -4,7 +4,9 @@ on:
     branches: [beta, stable]
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
-permissions: {}
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   promotion:
@@ -25,3 +27,18 @@ jobs:
             dev:beta|beta:stable) echo "Promotion allowed" ;;
             *) echo "::error::Merge dev into beta, then beta into stable."; exit 1 ;;
           esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify tested source and proposed merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$SOURCE_SHA" HEAD; then
+            echo "::error::The proposed merge changes the tested source tree. Sync the source branch and rerun validation."
+            exit 1
+          fi
+          node .github/scripts/validate-release-ci.mjs "$GITHUB_REPOSITORY" "$SOURCE_SHA" "$GITHUB_HEAD_REF"

@@ -37,3 +37,15 @@ test("unrelated dispatches cannot satisfy or block the source CI gate", () => {
   assert.equal(validateReleaseCi([{ workflow_runs: [dispatch, success] }], sha), success);
   assert.throws(() => validateReleaseCi([{ workflow_runs: [{ ...dispatch, status: "completed", conclusion: "success" }] }], sha), /no CI run/);
 });
+
+test("promotion requires the trusted workflow for the exact source commit", () => {
+  const dev = { ...success, head_branch: "dev" };
+  const beta = { ...success, event: "workflow_dispatch", head_branch: "v0.6.81-beta.20261217.1" };
+  const check = (run, source) => validateReleaseCi([{ workflow_runs: [run] }], sha, source);
+  assert.equal(check(dev, "dev"), dev);
+  assert.equal(check(beta, "beta"), beta);
+  assert.throws(() => check({ ...dev, event: "pull_request" }, "dev"));
+  assert.throws(() => check(dev, "beta"));
+  assert.throws(() => check({ ...beta, head_branch: "v0.6.81" }, "beta"));
+  assert.throws(() => check({ ...beta, conclusion: "failure" }, "beta"));
+});

@@ -6,7 +6,8 @@ import path from "node:path";
 import test from "node:test";
 
 const workflow = readFileSync(new URL("../workflows/ci.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-function job(name, content = workflow) {
+const legacy = readFileSync(new URL("../workflows/windows-7.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+function job(name, content = name === "windows-win7-bundle" ? legacy : workflow) {
   const jobs = content.slice(content.indexOf("\njobs:\n") + 7);
   const pattern = /^  ([\w-]+):\s*$/gm;
   const definitions = [...jobs.matchAll(pattern)];
@@ -122,7 +123,7 @@ test("stable Rust, Agent and overall gates always inspect selected upstream resu
     ["rust", "rust", ["fast-checks", "rust-fmt-clippy", "rust-test"]],
     ["agents", "agents", ["fast-checks", "agent-checks", "agent-rust", "agent-go", "agent-integration", "agent-java"]],
     ["frontend", "frontend", ["frontend-checks", "frontend-typecheck", "frontend-test"]],
-    ["ci", "all", ["rust", "agents", "frontend", "packages", "windows-standard-check", "windows-win7-bundle", "duckdb-windows-driver", "nix-packaging"]],
+    ["ci", "all", ["rust", "agents", "frontend", "packages", "windows-standard-check", "duckdb-windows-driver", "nix-packaging"]],
   ]) {
     const content = job(name);
     // A superseded run must not leave a failing gate behind: when the workflow is
@@ -461,7 +462,11 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(standard.includes("sccache --show-stats"));
 
   const win7 = job("windows-win7-bundle");
-  assert.ok(win7.includes("needs.changes.outputs.windows_win7_bundle == 'true'"));
+  assert.doesNotMatch(workflow, /windows-win7-bundle/);
+  assert.doesNotMatch(legacy, /pull_request:/);
+  assert.match(legacy, /branches: \[dev\]/);
+  assert.match(legacy, /workflow_dispatch:/);
+  assert.match(legacy, /schedule:/);
   assert.doesNotMatch(win7, /x86_64-pc-windows-msvc|Setup Rust for standard Windows/);
   for (const setting of ["RUSTC_WRAPPER: sccache", "SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}", "SCCACHE_GHA_VERSION: win7-webview2-1.0.902.49-v1", 'SCCACHE_IDLE_TIMEOUT: "0"', 'CARGO_PROFILE_RELEASE_LTO: "off"', 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"'])
     assert.ok(win7.includes(setting));

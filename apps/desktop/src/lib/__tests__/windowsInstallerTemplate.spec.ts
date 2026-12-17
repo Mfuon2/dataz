@@ -14,7 +14,7 @@ const appCargoToml = readFileSync(resolve(process.cwd(), "src-tauri/Cargo.toml")
 const workspaceCargoToml = readFileSync(resolve(process.cwd(), "Cargo.toml"), "utf8");
 const appBuildScript = readFileSync(resolve(process.cwd(), "src-tauri/build.rs"), "utf8");
 const wryWebView2Source = readFileSync(resolve(process.cwd(), "vendor/wry/src/webview2/mod.rs"), "utf8");
-const ciWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+const ciWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/windows-7.yml"), "utf8");
 const releaseWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/release.yml"), "utf8");
 const fixedRuntimeConfig = JSON.parse(readFileSync(resolve(process.cwd(), "src-tauri/tauri.webview2-win7-fixed.conf.json"), "utf8"));
 const clientConfig = JSON.parse(readFileSync(resolve(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"));
@@ -173,7 +173,7 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
   });
 
   it("caches Win7 Rust compilation without wrapping C or C++ compilers", () => {
-    const ciWin7Job = ciWorkflow.slice(ciWorkflow.indexOf("  windows-win7-bundle:"), ciWorkflow.indexOf("  duckdb-windows-driver:"));
+    const ciWin7Job = ciWorkflow.slice(ciWorkflow.indexOf("  windows-win7-bundle:"));
 
     for (const line of [
       "RUSTC_WRAPPER: sccache",
