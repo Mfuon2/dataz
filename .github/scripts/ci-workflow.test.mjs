@@ -7,7 +7,7 @@ import test from "node:test";
 
 const workflow = readFileSync(new URL("../workflows/ci.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const legacy = readFileSync(new URL("../workflows/windows-7.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-function job(name, content = name === "windows-win7-bundle" ? legacy : workflow) {
+function job(name, content = ["windows-win7-bundle", "duckdb-windows-driver"].includes(name) ? legacy : workflow) {
   const jobs = content.slice(content.indexOf("\njobs:\n") + 7);
   const pattern = /^  ([\w-]+):\s*$/gm;
   const definitions = [...jobs.matchAll(pattern)];
@@ -123,7 +123,7 @@ test("stable Rust, Agent and overall gates always inspect selected upstream resu
     ["rust", "rust", ["fast-checks", "rust-fmt-clippy", "rust-test"]],
     ["agents", "agents", ["fast-checks", "agent-checks", "agent-rust", "agent-go", "agent-integration", "agent-java"]],
     ["frontend", "frontend", ["frontend-checks", "frontend-typecheck", "frontend-test"]],
-    ["ci", "all", ["rust", "agents", "frontend", "packages", "windows-standard-check", "duckdb-windows-driver", "nix-packaging"]],
+    ["ci", "all", ["rust", "agents", "frontend", "packages", "windows-standard-check", "nix-packaging"]],
   ]) {
     const content = job(name);
     // A superseded run must not leave a failing gate behind: when the workflow is
@@ -462,7 +462,7 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(standard.includes("sccache --show-stats"));
 
   const win7 = job("windows-win7-bundle");
-  assert.doesNotMatch(workflow, /windows-win7-bundle/);
+  assert.doesNotMatch(workflow, /windows-win7-bundle|duckdb-windows-driver|x86_64-win7-windows-msvc/);
   assert.doesNotMatch(legacy, /pull_request:/);
   assert.match(legacy, /branches: \[dev\]/);
   assert.match(legacy, /workflow_dispatch:/);

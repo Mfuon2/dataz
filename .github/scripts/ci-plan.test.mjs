@@ -68,7 +68,6 @@ const routedJobs = {
   packages: "packages",
   "github-scripts": "github_scripts",
   "windows-standard-check": "windows_standard",
-  "duckdb-windows-driver": "duckdb_windows",
   jdbc: "jdbc",
   "offline-jdbc-release": "offline_jdbc",
   "nix-packaging": "nix",
