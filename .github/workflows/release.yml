@@ -701,11 +701,15 @@ jobs:
         run: |
           set -euo pipefail
           ref="$IMAGE@$DIGEST"
-          docker buildx imagetools inspect --raw "$ref" | jq -e '
-            [.manifests[].platform | select(.os == "linux") | .architecture] |
-            contains(["amd64", "arm64"])'
+          # A classic Docker image store cannot bind both platforms to the same index digest.
+          index=$(docker buildx imagetools inspect --raw "$ref")
           for arch in amd64 arm64; do
-            docker run --rm --platform "linux/$arch" "$ref" dataz-web --help | grep -F DATAZ_PORT
+            digest=$(jq -er --arg arch "$arch" '
+              [.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest]
+              | if length == 1 then .[0] else error("Expected one Linux manifest for " + $arch) end
+            ' <<< "$index")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker run --rm --platform "linux/$arch" "$IMAGE@$digest" dataz-web --help | grep -F DATAZ_PORT
           done
           branch=stable
           tags=(-t "$IMAGE:stable" -t "$IMAGE:latest")

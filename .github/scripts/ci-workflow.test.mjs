@@ -624,7 +624,11 @@ test("release caches reuse dependency layers without sharing beta and stable out
   assert.match(web, /build-args: CARGO_BUILD_JOBS=2/);
   assert.match(web, /build-cache-v2-dev-frontend/);
   assert.match(web, /needs: release-ready/);
-  assert.match(job("web-package", release), /needs: \[web-platform, publish\]/);
+  const webPackage = job("web-package", release);
+  assert.ok(webPackage.includes('select(.platform.os == "linux" and .platform.architecture == $arch)'));
+  assert.ok(webPackage.includes('docker run --rm --platform "linux/$arch" "$IMAGE@$digest" dataz-web --help'));
+  assert.ok(webPackage.includes('docker buildx imagetools create "${tags[@]}" "$ref"'));
+  assert.match(webPackage, /needs: \[web-platform, publish\]/);
   const dockerfile = readFileSync(new URL("../../deploy/Dockerfile", import.meta.url), "utf8");
   assert.ok(dockerfile.indexOf("pnpm install --frozen-lockfile") < dockerfile.indexOf("COPY --from=release_metadata /package.json"));
   assert.ok(dockerfile.indexOf("cargo zigbuild --locked") < dockerfile.indexOf("COPY --from=release_metadata /Cargo.lock"));
