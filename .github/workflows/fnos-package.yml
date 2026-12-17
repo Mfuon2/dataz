@@ -2,6 +2,15 @@ name: fnOS Package
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - "deploy/fnos/**"
+      - "crates/dataz-web/Cargo.toml"
+      - "docs/logo.png"
+      - "docs/public/logo-64.png"
+      - ".github/workflows/fnos-package.yml"
+      - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "deploy/fnos/**"
@@ -20,10 +29,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Check fnOS build script
+        run: bash -n deploy/fnos/build.sh
+
       - name: Build fnOS package
+        if: github.event_name != 'pull_request'
         run: ./deploy/fnos/build.sh
 
       - name: Upload fnOS package
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dbx-fnos
