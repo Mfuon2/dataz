@@ -32,10 +32,14 @@ test("stable cask pins both disk images and rejects missing assets and beta tags
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const run = (tag) => execFileSync(process.execPath, [fileURLToPath(new URL("./homebrew-cask.mjs", import.meta.url)), tag, dir], { stdio: "pipe" });
   assert.throws(() => run("v1.0.0"));
-  for (const arch of ["arm64", "x64"]) writeFileSync(join(dir, `dataz_1.0.0_${arch}.dmg`), arch);
+  writeFileSync(join(dir, "dataz_1.0.0_arm64-macOS-apple-silicon.dmg"), "arm64");
+  writeFileSync(join(dir, "dataz_1.0.0_x64-macOS-intel.dmg"), "x64");
   run("v1.0.0");
   const cask = readFileSync(join(dir, "dataz.rb"), "utf8");
-  for (const arch of ["arm64", "x64"]) assert.ok(cask.includes(createHash("sha256").update(arch).digest("hex")));
+  assert.ok(cask.includes('arch arm: "arm64-macOS-apple-silicon", intel: "x64-macOS-intel"'));
+  assert.ok(cask.includes("dataz_#{version}_#{arch}.dmg"));
+  assert.ok(cask.includes(`arm:   "${createHash("sha256").update("arm64").digest("hex")}"`));
+  assert.ok(cask.includes(`intel: "${createHash("sha256").update("x64").digest("hex")}"`));
   assert.ok(cask.includes('command_wrapper "dataz", executable: "/usr/bin/open", args: ["-a", "#{appdir}/dataz.app"]'));
   assert.throws(() => run("v1.0.0-beta.20261215.2"));
 });
