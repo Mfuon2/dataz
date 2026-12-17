@@ -31,6 +31,20 @@ export function stableAliasPairs(tag) {
   if (!match) return [];
   const [, baseVersion, betaSuffix] = match;
   const betaVersion = `${baseVersion}${betaSuffix}`;
+  const [major, minor, patch] = baseVersion.split(".").map(Number);
+  if (major > 0 || minor > 6 || (minor === 6 && patch >= 81)) {
+    const suffixes = [
+      "arm64-macOS-apple-silicon.dmg", "x64-macOS-intel.dmg",
+      "x64-windows-setup.exe", "arm64-windows-setup.exe",
+      "amd64-linux.AppImage", "arm64-linux.AppImage",
+      "amd64-debian-ubuntu.deb", "arm64-debian-ubuntu.deb",
+    ];
+    const files = suffixes.map((suffix) => `dataz_${betaVersion}_${suffix}`);
+    for (const arch of ["x86_64", "aarch64"]) {
+      files.push(`dataz-${betaVersion}-1.${arch}-fedora-rhel.rpm`);
+    }
+    return files.map((name) => [name, name.replace(betaVersion, baseVersion)]);
+  }
   return [
     ...packageSuffixes.map((suffix) => [`dataz_${betaVersion}_${suffix}`, `dataz_${baseVersion}_${suffix}`]),
     // The x86_64 rpm is named by rpmbuild rather than by the Tauri bundler.

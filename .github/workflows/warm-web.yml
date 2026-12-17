@@ -1,0 +1,56 @@
+name: Prepare web dependencies
+on:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/warm-web.yml
+      - deploy/Dockerfile
+      - deploy/ziglang.requirements.txt
+      - Cargo.lock
+      - '**/Cargo.toml'
+      - vendor/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - patches/**
+      - packages/mongo-shell/**
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: dataz-web-dependencies
+  cancel-in-progress: false
+jobs:
+  dependencies:
+    if: github.repository == 'Mfuon2/dataz'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: frontend, arch: amd64, stage: frontend_dependencies }
+          - { key: amd64, arch: amd64, stage: backend_dependencies }
+          - { key: arm64, arch: arm64, stage: backend_dependencies }
+    env:
+      CACHE: ghcr.io/mfuon2/dataz:build-cache-v2-dev-${{ matrix.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: ${{ matrix.stage }}
+          platforms: linux/${{ matrix.arch }}
+          build-args: CARGO_BUILD_JOBS=2
+          outputs: type=cacheonly
+          cache-from: type=registry,ref=${{ env.CACHE }}
+          cache-to: type=registry,ref=${{ env.CACHE }},mode=max

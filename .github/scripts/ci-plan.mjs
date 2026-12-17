@@ -156,10 +156,23 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
   };
 }
 
+// Keep the dependency graph available for formatting and lockfile validation.
+export function selectChecks(plan, eventName) {
+  const build = eventName === "push";
+  return {
+    ...plan,
+    rust_build: build && plan.rust,
+    agent_java: build && plan.agent_java,
+    agent_go_changed: build && plan.agent_go_changed,
+    agent_rust_changed: build && plan.agent_rust_changed,
+    agent_integration_changed: build && plan.agent_integration_changed,
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const root = process.cwd();
   const metadata = cargoMetadata(root);
-  const plan = planCi({
+  const affected = planCi({
     files: changedPaths(process.env.BASE_SHA, root),
     metadata,
     root,
@@ -167,6 +180,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     rustChanged: process.env.RUST_CHANGED === "true",
     agentsChanged: process.env.AGENTS_CHANGED === "true",
   });
+  const plan = selectChecks(affected, process.env.GITHUB_EVENT_NAME);
   if (process.env.GITHUB_OUTPUT) {
     const outputs = { ...plan, plan };
     appendFileSync(

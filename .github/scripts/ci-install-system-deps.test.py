@@ -223,6 +223,12 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(deps.LAST_RESORT, self.calls[4][2])
         self.assertEqual(self.calls[-1][0][0], "--no-download")
 
+    def test_backup_index_socket_error_uses_last_mirror(self):
+        error = ("E: Failed to fetch https://mirrors.edge.kernel.org/ubuntu/dists/noble/InRelease  "
+                 "Could not wait for server fd - select (11: Resource temporarily unavailable) [IP: 142.0.200.124 443]")
+        self.execute([TIMEOUT, (100, error, False), OK, OK, OK])
+        self.assertIn(deps.LAST_RESORT, self.calls[2][2])
+
     def test_download_summary_alone_does_not_retry(self):
         self.assertFalse(deps.is_retryable_acquisition_failure("E: Some files failed to download\n", False))
 

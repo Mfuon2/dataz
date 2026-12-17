@@ -69,7 +69,7 @@ test("promotion rules allow only same-repository dev to beta and beta to stable"
   const { readFileSync } = await import("node:fs");
   const { spawnSync } = await import("node:child_process");
   const policy = readFileSync(new URL("../workflows/promotion.yml", import.meta.url), "utf8");
-  const script = policy.split("run: |")[1];
+  const script = policy.split("run: |")[1].split("\n      - uses:")[0];
   for (const [source, target, allowed] of [
     ["dev", "beta", true], ["beta", "stable", true], ["dev", "stable", false],
     ["feature", "beta", false], ["stable", "beta", false], ["main", "stable", false],
