@@ -207,6 +207,7 @@ jobs:
         run: ./.github/scripts/bundle-win7-installer.test.ps1
 
   packages:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     runs-on: ubuntu-24.04
@@ -324,6 +325,7 @@ jobs:
         run: ${SCCACHE_PATH} --show-stats
 
   windows-standard-check:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs: changes
     if: needs.changes.outputs.windows_standard == 'true'
     runs-on: windows-2022
@@ -409,6 +411,7 @@ jobs:
         run: sccache --show-stats
 
   windows-win7-bundle:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs: changes
     if: needs.changes.outputs.windows_win7_bundle == 'true'
     runs-on: windows-2022
@@ -864,6 +867,7 @@ jobs:
           retention-days: 3
 
   duckdb-windows-driver:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs: changes
     if: needs.changes.outputs.duckdb_windows == 'true'
     runs-on: windows-2022
@@ -940,6 +944,7 @@ jobs:
           "$DRIVER" < /dev/null
 
   rust-fmt-clippy:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs:
       - changes
       - fast-checks
@@ -1029,6 +1034,7 @@ jobs:
         run: ${SCCACHE_PATH} --show-stats
 
   rust-test:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs:
       - changes
       - fast-checks
@@ -1193,6 +1199,7 @@ jobs:
         run: node .github/scripts/ci-gate.mjs rust
 
   jdbc:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs: changes
     if: needs.changes.outputs.jdbc == 'true'
     runs-on: ubuntu-24.04
@@ -1222,6 +1229,14 @@ jobs:
 
       - name: JDBC response recovery tests
         run: bash ./plugins/jdbc/gradlew -p plugins/jdbc --no-daemon test --tests app.dbx.jdbc.LargeResponseRecoveryTest --tests app.dbx.jdbc.StatementCancelTest --tests app.dbx.jdbc.DeferredLobValuesTest
+      - name: Save tested JDBC package to R2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        continue-on-error: true
+        env:
+          SCCACHE_ENDPOINT: ${{ secrets.SCCACHE_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SCCACHE_S3_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/jdbc-r2.sh save
 
   offline-jdbc-release:
     needs: changes
@@ -1551,6 +1566,7 @@ jobs:
       - name: Agent jar validation
         run: python3 scripts/validate_agent_jars.py
   agent-rust:
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
     needs: [changes, fast-checks, agent-checks]
     if: needs.changes.outputs.agent_rust_changed == 'true'
     runs-on: ubuntu-24.04

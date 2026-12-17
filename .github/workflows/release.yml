@@ -36,7 +36,7 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]]
 
   build:
-    environment: ${{ startsWith(matrix.platform, 'macos') && 'dataz-apple' || 'dataz-linux' }}
+    environment: ${{ startsWith(matrix.platform, 'macos') && 'dataz-apple' || 'dataz-r2' }}
     name: build (${{ matrix.platform }}, ${{ matrix.target }})
     needs: release-ready
     strategy:
@@ -264,6 +264,7 @@ jobs:
         run: ${SCCACHE_PATH} --show-stats
 
   build-windows:
+    environment: dataz-r2
     needs: release-ready
     if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
     strategy:
@@ -447,6 +448,7 @@ jobs:
           msstore publish ./dataz.msixbundle --appId $env:PRODUCT
 
   jdbc-plugin:
+    environment: dataz-r2
     needs: release-ready
     runs-on: ubuntu-latest
     steps:
@@ -464,7 +466,17 @@ jobs:
             plugins/jdbc/gradle.lockfile
             plugins/jdbc/gradle/wrapper/gradle-wrapper.properties
             plugins/jdbc/gradle/verification-metadata.xml
-      - run: python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
+      - name: Restore matching JDBC package from R2
+        id: jdbc-cache
+        continue-on-error: true
+        env:
+          SCCACHE_ENDPOINT: ${{ secrets.SCCACHE_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SCCACHE_S3_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/jdbc-r2.sh restore
+      - name: Build JDBC package on cache miss
+        if: steps.jdbc-cache.outputs.hit != 'true'
+        run: python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: updater-jdbc
@@ -550,8 +562,8 @@ jobs:
           gh release edit "$RELEASE_TAG" "${args[@]}" --draft=false "${flags[@]}"
 
   web-platform:
-    needs: publish
-    if: always() && !cancelled() && needs.publish.result == 'success' && github.repository == 'Mfuon2/dataz'
+    needs: release-ready
+    if: always() && !cancelled() && needs.release-ready.result == 'success' && github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -599,7 +611,10 @@ jobs:
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           build-contexts: |
             release_metadata=${{ steps.web-metadata.outputs.path }}
-          cache-from: type=registry,ref=${{ env.IMAGE }}:build-cache-v2-${{ env.CACHE_CHANNEL }}-${{ matrix.arch }}
+          cache-from: |
+            type=registry,ref=${{ env.IMAGE }}:build-cache-v2-${{ env.CACHE_CHANNEL }}-${{ matrix.arch }}
+            type=registry,ref=${{ env.IMAGE }}:build-cache-v2-dev-${{ matrix.arch }}
+            type=registry,ref=${{ env.IMAGE }}:build-cache-v2-dev-frontend
           cache-to: type=registry,ref=${{ env.IMAGE }}:build-cache-v2-${{ env.CACHE_CHANNEL }}-${{ matrix.arch }},mode=max,ignore-error=true
           labels: |
             org.opencontainers.image.source=https://github.com/Mfuon2/dataz
@@ -620,8 +635,8 @@ jobs:
           if-no-files-found: error
 
   web-package:
-    needs: web-platform
-    if: ${{ always() && !cancelled() && needs.web-platform.result == 'success' && github.repository == 'Mfuon2/dataz' }}
+    needs: [web-platform, publish]
+    if: ${{ always() && !cancelled() && needs.web-platform.result == 'success' && needs.publish.result == 'success' && github.repository == 'Mfuon2/dataz' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -688,6 +703,7 @@ jobs:
 
   docker-hub:
     needs: web-package
+    if: always() && !cancelled() && needs.web-package.result == 'success'
     environment: dataz-dockerhub
     runs-on: ubuntu-24.04
     permissions:

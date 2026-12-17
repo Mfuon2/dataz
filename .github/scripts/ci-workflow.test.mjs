@@ -613,11 +613,13 @@ test("release caches reuse dependency layers without sharing beta and stable out
   }
   const web = job("web-platform", release);
   assert.match(web, /CACHE_CHANNEL:.*'beta' \|\| 'stable'/);
-  assert.match(web, /cache-from: type=registry,ref=.*:build-cache-v2-\$\{\{ env.CACHE_CHANNEL \}\}-\$\{\{ matrix.arch \}\}/);
+  assert.match(web, /cache-from: \|\s+type=registry,ref=.*:build-cache-v2-\$\{\{ env.CACHE_CHANNEL \}\}-\$\{\{ matrix.arch \}\}/);
   assert.match(web, /cache-to: type=registry,ref=.*:build-cache-v2-\$\{\{ env.CACHE_CHANNEL \}\}-\$\{\{ matrix.arch \}\},mode=max/);
   assert.match(web, /arch: \[amd64, arm64\]/);
   assert.match(web, /build-args: CARGO_BUILD_JOBS=2/);
-  assert.match(job("web-package", release), /needs: web-platform/);
+  assert.match(web, /build-cache-v2-dev-frontend/);
+  assert.match(web, /needs: release-ready/);
+  assert.match(job("web-package", release), /needs: \[web-platform, publish\]/);
   const dockerfile = readFileSync(new URL("../../deploy/Dockerfile", import.meta.url), "utf8");
   assert.ok(dockerfile.indexOf("pnpm install --frozen-lockfile") < dockerfile.indexOf("COPY --from=release_metadata /package.json"));
   assert.ok(dockerfile.indexOf("cargo zigbuild --locked") < dockerfile.indexOf("COPY --from=release_metadata /Cargo.lock"));
