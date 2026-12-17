@@ -173,7 +173,7 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
   });
 
   it("caches Win7 Rust compilation without wrapping C or C++ compilers", () => {
-    const ciWin7Job = ciWorkflow.slice(ciWorkflow.indexOf("  windows-win7-bundle:"));
+    const ciWin7Job = ciWorkflow.split(/^  (?=[\w-]+:)/m).find((job) => job.startsWith("windows-win7-bundle:"));
 
     for (const line of [
       "RUSTC_WRAPPER: sccache",
