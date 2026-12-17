@@ -21,7 +21,7 @@ The [Releases page](https://github.com/Mfuon2/dataz/releases) lists installers a
 | --- | --- |
 | Apple Silicon or Intel Mac | arm64 or x64 DMG |
 | Linux ARM64 or x86-64 | AppImage, DEB or RPM for the matching architecture |
-| Windows 10 (build 19041+) and 11 on ARM64 or x64 | Microsoft Store after certification. Requires WebView2. |
+| Windows 10 (build 19041+) and 11 on ARM64 or x64 | GitHub setup EXE or Microsoft Store after certification. Requires WebView2. |
 
 Linux compatibility depends on the processor, libc, WebKitGTK and distribution. Use DEB on compatible Debian-based systems, RPM on compatible RPM systems, or try AppImage with FUSE. Dataz Web in Docker is another option on hosts with a compatible container engine. Windows 7 remains a separate compatibility check.
 

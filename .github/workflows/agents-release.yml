@@ -1962,6 +1962,7 @@ jobs:
 
   sign-agent-registry:
     needs: release
+    if: ${{ always() && !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-22.04
     environment: dataz-updater
     permissions:
@@ -1988,7 +1989,10 @@ jobs:
         run: |
           cd "$GITHUB_WORKSPACE"
           registry="$RUNNER_TEMP/agent-registry"
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq .assets > "$registry/published-assets.json"
+          set -euo pipefail
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+            | jq add > "$registry/published-assets.json"
           node .github/scripts/sign-agent-registry.mjs "$registry/agent-registry.json" "$registry/agent-registry.signed.json" "$registry/published-assets.json"
       - name: Publish the signed agent registry
         env:

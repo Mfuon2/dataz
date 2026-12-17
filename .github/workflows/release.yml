@@ -36,7 +36,7 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]]
 
   build:
-    environment: ${{ startsWith(matrix.platform, 'macos') && 'dataz-apple' || 'dataz-linux' }}
+    environment: ${{ startsWith(matrix.platform, 'macos') && 'dataz-apple' || 'dataz-r2' }}
     name: build (${{ matrix.platform }}, ${{ matrix.target }})
     needs: release-ready
     strategy:
@@ -264,8 +264,8 @@ jobs:
         run: ${SCCACHE_PATH} --show-stats
 
   build-windows:
+    environment: dataz-r2
     needs: release-ready
-    if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -369,7 +369,24 @@ jobs:
           cache-targets: false
           cache-on-failure: false
 
+      - name: Build Windows desktop installer
+        run: pnpm tauri build --bundles nsis --target ${{ matrix.target }} --config src-tauri/tauri.unsigned-updater.conf.json
+
+      - name: Verify Windows executable stack reserve
+        shell: pwsh
+        run: ./.github/scripts/assert-windows-stack-reserve.ps1 -BinaryPath "target/${{ matrix.target }}/release/dataz.exe"
+
+      - name: Stage Windows installer for signing
+        shell: pwsh
+        run: node .github/scripts/release-updater-assets.mjs stage "$env:RELEASE_TAG" updater "${{ matrix.target }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: updater-${{ matrix.target }}
+          path: updater/
+          if-no-files-found: error
+
       - name: Build Store-managed desktop app
+        if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
         shell: pwsh
         env:
           DATAZ_STORE_BUILD: "1"
@@ -377,11 +394,8 @@ jobs:
           VITE_DATAZ_STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
         run: pnpm tauri build --no-bundle --target ${{ matrix.target }}
 
-      - name: Verify Windows executable stack reserve
-        shell: pwsh
-        run: ./.github/scripts/assert-windows-stack-reserve.ps1 -BinaryPath "target/${{ matrix.target }}/release/dataz.exe"
-
       - name: Package Windows MSIX
+        if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
         shell: pwsh
         env:
           STORE_NAME: ${{ vars.STORE_NAME }}
@@ -389,6 +403,7 @@ jobs:
           STORE_DISPLAY: ${{ vars.STORE_DISPLAY }}
         run: ./.github/scripts/make-store-package.ps1 -Arch ${{ matrix.arch }} -Target ${{ matrix.target }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
         with:
           name: msix-${{ matrix.arch }}
           path: dataz-${{ matrix.arch }}.msix
@@ -396,6 +411,7 @@ jobs:
 
   store-bundle:
     needs: build-windows
+    if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -447,6 +463,7 @@ jobs:
           msstore publish ./dataz.msixbundle --appId $env:PRODUCT
 
   jdbc-plugin:
+    environment: dataz-r2
     needs: release-ready
     runs-on: ubuntu-latest
     steps:
@@ -464,7 +481,17 @@ jobs:
             plugins/jdbc/gradle.lockfile
             plugins/jdbc/gradle/wrapper/gradle-wrapper.properties
             plugins/jdbc/gradle/verification-metadata.xml
-      - run: python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
+      - name: Restore matching JDBC package from R2
+        id: jdbc-cache
+        continue-on-error: true
+        env:
+          SCCACHE_ENDPOINT: ${{ secrets.SCCACHE_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.SCCACHE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SCCACHE_S3_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/jdbc-r2.sh restore
+      - name: Build JDBC package on cache miss
+        if: steps.jdbc-cache.outputs.hit != 'true'
+        run: python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: updater-jdbc
@@ -472,7 +499,7 @@ jobs:
           if-no-files-found: error
 
   sign-updater:
-    needs: [build, jdbc-plugin]
+    needs: [build, build-windows, jdbc-plugin]
     runs-on: ubuntu-22.04
     environment: dataz-updater
     permissions:
@@ -549,18 +576,18 @@ jobs:
           if [[ "$RELEASE_TAG" == *-beta.* ]]; then flags=(--prerelease --latest=false); fi
           gh release edit "$RELEASE_TAG" "${args[@]}" --draft=false "${flags[@]}"
 
-  web-package:
-    needs: publish
-    if: always() && !cancelled() && needs.publish.result == 'success' && github.repository == 'Mfuon2/dataz'
+  web-platform:
+    needs: release-ready
+    if: always() && !cancelled() && needs.release-ready.result == 'success' && github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
-    outputs:
-      digest: ${{ steps.image.outputs.digest }}
-    concurrency:
-      group: dataz-web-${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
-      cancel-in-progress: false
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     env:
       IMAGE: ghcr.io/mfuon2/dataz
       CACHE_CHANNEL: ${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
@@ -579,6 +606,7 @@ jobs:
           node .github/scripts/set-release-version.mjs "$RELEASE_TAG" "$metadata"
           echo "path=$metadata" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        if: matrix.arch == 'arm64'
         with:
           platforms: arm64
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -587,23 +615,85 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Publish versioned Dataz Web image
+      - name: Build and push one Dataz Web architecture by digest
         id: image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: deploy/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ env.IMAGE }}:${{ env.RELEASE_TAG }}
+          platforms: linux/${{ matrix.arch }}
+          build-args: CARGO_BUILD_JOBS=2
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           build-contexts: |
             release_metadata=${{ steps.web-metadata.outputs.path }}
-          cache-from: type=registry,ref=${{ env.IMAGE }}:build-cache-v1-${{ env.CACHE_CHANNEL }}
-          cache-to: type=registry,ref=${{ env.IMAGE }}:build-cache-v1-${{ env.CACHE_CHANNEL }},mode=max,ignore-error=true
+          cache-from: |
+            type=registry,ref=${{ env.IMAGE }}:build-cache-v2-${{ env.CACHE_CHANNEL }}-${{ matrix.arch }}
+            type=registry,ref=${{ env.IMAGE }}:build-cache-v2-dev-${{ matrix.arch }}
+            type=registry,ref=${{ env.IMAGE }}:build-cache-v2-dev-frontend
+          cache-to: type=registry,ref=${{ env.IMAGE }}:build-cache-v2-${{ env.CACHE_CHANNEL }}-${{ matrix.arch }},mode=max,ignore-error=true
           labels: |
             org.opencontainers.image.source=https://github.com/Mfuon2/dataz
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+
+      - name: Record architecture digest
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          mkdir -p "$RUNNER_TEMP/web-digests"
+          printf '%s\n' "$DIGEST" > "$RUNNER_TEMP/web-digests/${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dataz-web-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/web-digests/${{ matrix.arch }}
+          if-no-files-found: error
+
+  web-package:
+    needs: [web-platform, publish]
+    if: ${{ always() && !cancelled() && needs.web-platform.result == 'success' && needs.publish.result == 'success' && github.repository == 'Mfuon2/dataz' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    concurrency:
+      group: dataz-web-${{ contains(github.ref_name, '-beta.') && 'beta' || 'stable' }}
+      cancel-in-progress: false
+    env:
+      IMAGE: ghcr.io/mfuon2/dataz
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: dataz-web-digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/web-digests
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Assemble the versioned multi-platform image
+        id: image
+        run: |
+          set -euo pipefail
+          refs=()
+          for arch in amd64 arm64; do
+            read -r digest < "$RUNNER_TEMP/web-digests/$arch"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            refs+=("$IMAGE@$digest")
+          done
+          metadata="$RUNNER_TEMP/web-manifest.json"
+          docker buildx imagetools create --metadata-file "$metadata" --tag "$IMAGE:$RELEASE_TAG" "${refs[@]}"
+          digest=$(jq -er '."containerimage.descriptor".digest' "$metadata")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Verify both platforms and advance the matching channel
         env:
           GH_TOKEN: ${{ github.token }}
@@ -628,6 +718,7 @@ jobs:
 
   docker-hub:
     needs: web-package
+    if: always() && !cancelled() && needs.web-package.result == 'success'
     environment: dataz-dockerhub
     runs-on: ubuntu-24.04
     permissions:

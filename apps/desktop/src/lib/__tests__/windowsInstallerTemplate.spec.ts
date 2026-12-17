@@ -14,7 +14,7 @@ const appCargoToml = readFileSync(resolve(process.cwd(), "src-tauri/Cargo.toml")
 const workspaceCargoToml = readFileSync(resolve(process.cwd(), "Cargo.toml"), "utf8");
 const appBuildScript = readFileSync(resolve(process.cwd(), "src-tauri/build.rs"), "utf8");
 const wryWebView2Source = readFileSync(resolve(process.cwd(), "vendor/wry/src/webview2/mod.rs"), "utf8");
-const ciWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+const ciWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/windows-7.yml"), "utf8");
 const releaseWorkflow = readFileSync(resolve(process.cwd(), ".github/workflows/release.yml"), "utf8");
 const fixedRuntimeConfig = JSON.parse(readFileSync(resolve(process.cwd(), "src-tauri/tauri.webview2-win7-fixed.conf.json"), "utf8"));
 const clientConfig = JSON.parse(readFileSync(resolve(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"));
@@ -152,9 +152,17 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(ciWorkflow).toContain("./.github/scripts/assert-webview2-win7-loader.ps1");
   });
 
-  it("keeps Win7 in CI and routes Windows releases through Store certification", () => {
+  it("publishes Windows installers independently of optional Store certification", () => {
     expect(releaseWorkflow).not.toContain("x86_64-win7-windows-msvc");
-    expect(releaseWorkflow).toContain("build-windows:\n    needs: release-ready");
+    const windows = releaseWorkflow.slice(releaseWorkflow.indexOf("  build-windows:"), releaseWorkflow.indexOf("  store-bundle:"));
+    const desktop = windows.split("      - name: Build Store-managed desktop app")[0];
+    expect(desktop).toContain("needs: release-ready");
+    expect(desktop).not.toContain("vars.STORE_");
+    expect(desktop).toContain("x86_64-pc-windows-msvc");
+    expect(desktop).toContain("aarch64-pc-windows-msvc");
+    expect(desktop).toContain("tauri build --bundles nsis");
+    expect(desktop).toContain("name: updater-${{ matrix.target }}");
+    expect(releaseWorkflow).toContain("needs: [build, build-windows, jdbc-plugin]");
     expect(releaseWorkflow).toContain("make-store-package.ps1 -Arch bundle");
     expect(releaseWorkflow).toContain("vars.STORE_SUBMIT == 'true'");
     expect(releaseWorkflow).toContain("!contains(github.ref_name, '-beta.')");
@@ -165,7 +173,7 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
   });
 
   it("caches Win7 Rust compilation without wrapping C or C++ compilers", () => {
-    const ciWin7Job = ciWorkflow.slice(ciWorkflow.indexOf("  windows-win7-bundle:"), ciWorkflow.indexOf("  duckdb-windows-driver:"));
+    const ciWin7Job = ciWorkflow.split(/^  (?=[\w-]+:)/m).find((job) => job.startsWith("windows-win7-bundle:"));
 
     for (const line of [
       "RUSTC_WRAPPER: sccache",

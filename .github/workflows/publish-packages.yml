@@ -193,10 +193,10 @@ jobs:
           TAG="${{ steps.version.outputs.tag }}"
 
           ASSETS=(
-            "${PRODUCT_NAME}_${VERSION}_arm64.dmg"
-            "${PRODUCT_NAME}_${VERSION}_x64.dmg"
-            "${PRODUCT_NAME}_${VERSION}_x64-setup.exe"
-            "${PRODUCT_NAME}_${VERSION}_arm64-setup.exe"
+            "${PRODUCT_NAME}_${VERSION}_arm64-macOS-apple-silicon.dmg"
+            "${PRODUCT_NAME}_${VERSION}_x64-macOS-intel.dmg"
+            "${PRODUCT_NAME}_${VERSION}_x64-windows-setup.exe"
+            "${PRODUCT_NAME}_${VERSION}_arm64-windows-setup.exe"
           )
 
           for ASSET in "${ASSETS[@]}"; do
@@ -229,10 +229,10 @@ jobs:
           }
 
           echo "SHA256 hashes:"
-          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_arm64.dmg" "sha_dmg_arm64"
-          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_x64.dmg" "sha_dmg_x64"
-          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_x64-setup.exe" "sha_exe_x64"
-          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_arm64-setup.exe" "sha_exe_arm64"
+          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_arm64-macOS-apple-silicon.dmg" "sha_dmg_arm64"
+          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_x64-macOS-intel.dmg" "sha_dmg_x64"
+          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_x64-windows-setup.exe" "sha_exe_x64"
+          compute_hash "artifacts/${PRODUCT_NAME}_${VERSION}_arm64-windows-setup.exe" "sha_exe_arm64"
 
       - name: Publish Homebrew Cask
         env:
@@ -260,7 +260,7 @@ jobs:
 
           cat > Casks/dataz.rb <<'RUBY_EOF'
           cask "dataz" do
-            arch arm: "arm64", intel: "x64"
+            arch arm: "arm64-macOS-apple-silicon", intel: "x64-macOS-intel"
 
             version "__VERSION__"
             sha256 arm:   "__SHA_ARM64__",
@@ -332,11 +332,11 @@ jobs:
               "license": "Apache-2.0",
               "architecture": {
                   "64bit": {
-                      "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/download/${TAG}/${PRODUCT_NAME}_${VERSION}_x64-setup.exe",
+                      "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/download/${TAG}/${PRODUCT_NAME}_${VERSION}_x64-windows-setup.exe",
                       "hash": "${SHA_EXE_X64}"
                   },
                   "arm64": {
-                      "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/download/${TAG}/${PRODUCT_NAME}_${VERSION}_arm64-setup.exe",
+                      "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/download/${TAG}/${PRODUCT_NAME}_${VERSION}_arm64-windows-setup.exe",
                       "hash": "${SHA_EXE_ARM64}"
                   }
               },
@@ -354,10 +354,10 @@ jobs:
               "autoupdate": {
                   "architecture": {
                       "64bit": {
-                          "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/latest/download/${PRODUCT_NAME}_\$version_x64-setup.exe"
+                          "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/latest/download/${PRODUCT_NAME}_\$version_x64-windows-setup.exe"
                       },
                       "arm64": {
-                          "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/latest/download/${PRODUCT_NAME}_\$version_arm64-setup.exe"
+                          "url": "https://github.com/${REPO_OWNER}/${APP_NAME}/releases/latest/download/${PRODUCT_NAME}_\$version_arm64-windows-setup.exe"
                       }
                   }
               }

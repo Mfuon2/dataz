@@ -2,8 +2,7 @@
 
 Paths in this guide are relative to `.github/`.
 
-`workflows/ci.yml` retains one workflow. Splitting jobs does not change release
-workflows or branch-protection settings. The existing
+Pull requests run fast checks, script tests, frontend lint, type checks and unit tests for affected areas. Pushes to dev run the selected native builds, Rust tests, packaging and database integrations. Windows 7 runs separately on dev, nightly and by manual dispatch. Promotion requires a successful dev CI run for the source SHA before beta and a successful beta release before stable. The existing
 `rust` and `agents` aggregate check names remain; `ci` additionally summarizes all
 selected jobs. None of these gates accepts a failed, cancelled, missing, or
 unexpectedly skipped prerequisite. The gates are guarded by
@@ -67,12 +66,12 @@ Connection-type descriptors belong to `dataz-types`; dialect descriptors belong 
 `dataz-sql`. A changed core dependency also selects the standalone DuckDB Agent tests,
 whose development dependency is `dataz-core`.
 
-- Ordinary Rust PRs select foundation, driver, and application test groups from
+- Rust builds on dev select foundation, driver, and application test groups from
   `scripts/ci-config.mjs`. Each group contains several packages, not one runner per
   crate. The application group includes `dataz-tauri-consul` and `dataz-tauri-schema`.
   At most three Rust test groups run concurrently; a contract checks the groups
   against actual workspace metadata so extracted crates cannot silently force
-  every PR into the full-workspace fallback.
+  every change into the full-workspace fallback.
 - Main pushes, shared Cargo manifests/locks, toolchain/config/vendor changes, CI
   infrastructure changes, an unknown workspace member, or an unavailable diff
   select the original full-workspace test lane instead of duplicating it with all
@@ -84,16 +83,11 @@ whose development dependency is `dataz-core`.
   cases. Shared Agent inputs conservatively select all existing Agent checks.
   Windows DuckDB packaging is selected by its own inputs or shared build/lock
   changes, not every change to its development dependency's source.
-- Standard Windows compilation follows desktop reverse dependencies, including
-  ordinary core/driver source changes. Full Win7 packaging runs for Cargo
-  manifests/locks, toolchain/config/vendor changes, platform/update/installer
-  code, Tauri configuration, Win7 fixtures/scripts and release/CI workflow inputs.
-  Unknown Rust paths, unassigned Rust workspace members and unavailable diffs
-  retain both Windows jobs. Other desktop source and test changes keep standard
-  Windows compilation without repeating the full Win7 installer build. The final
-  gate validates each Windows selection independently; release builds are unchanged.
-- Existing frontend, package, JDBC, offline-payload and Nix jobs retain their
-  commands and path filters, except for the snapshot-only routing below.
+- On dev, standard Windows compilation follows desktop reverse dependencies.
+  Windows 7 installer validation runs independently on relevant dev pushes,
+  nightly and on manual dispatch against dev. It does not block PRs or releases.
+- Frontend checks run on affected PRs and pushes. Package, JDBC, offline
+  payload and Nix builds run only on matching pushes.
 
 Contributor snapshots refresh weekly, at 02:00 Monday in Asia/Shanghai, and can
 still be refreshed manually. An unchanged snapshot keeps its existing timestamp
@@ -181,7 +175,7 @@ successful builds would otherwise keep restoring the unfinished snapshot.
 The first successful main run must populate the new namespace before fork PRs can
 reuse it. Target caching is not a per-commit snapshot of workspace artifacts.
 
-The Win7 job looks up AWS-LC and OpenSSL artifacts from main runs.
+The Win7 job looks up AWS-LC and OpenSSL artifacts from dev and main runs.
 Each artifact name includes the fixture hash and the pinned nightly toolchain.
 If an artifact is absent or expires, the job builds that dependency.
 Main uploads each new artifact for 30 days. PRs do not upload copies.
