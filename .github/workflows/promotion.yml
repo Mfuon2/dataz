@@ -8,9 +8,14 @@ permissions:
   actions: read
   contents: read
 
+concurrency:
+  group: promotion-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   promotion:
     name: Dataz promotion
+    timeout-minutes: 350
     runs-on: ubuntu-latest
     env:
       SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}

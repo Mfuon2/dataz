@@ -325,7 +325,7 @@ jobs:
       - name: Show sccache stats
         if: always()
         continue-on-error: true
-        run: ${SCCACHE_PATH} --show-stats
+        run: if [ -n "$SCCACHE_PATH" ]; then "$SCCACHE_PATH" --show-stats || true; fi
 
   windows-standard-check:
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
@@ -501,7 +501,7 @@ jobs:
       - name: Show sccache stats
         if: always()
         continue-on-error: true
-        run: ${SCCACHE_PATH} --show-stats
+        run: if [ -n "$SCCACHE_PATH" ]; then "$SCCACHE_PATH" --show-stats || true; fi
 
   rust-test:
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
@@ -646,7 +646,7 @@ jobs:
       - name: Show sccache stats
         if: always()
         continue-on-error: true
-        run: ${SCCACHE_PATH} --show-stats
+        run: if [ -n "$SCCACHE_PATH" ]; then "$SCCACHE_PATH" --show-stats || true; fi
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -1133,7 +1133,7 @@ jobs:
       # (ci-workflow.test.mjs), so keep this step best-effort at the command level.
       - name: Show sccache stats
         if: always()
-        run: ${SCCACHE_PATH} --show-stats || true
+        run: if [ -n "$SCCACHE_PATH" ]; then "$SCCACHE_PATH" --show-stats || true; fi
     strategy:
       fail-fast: false
       max-parallel: 2
