@@ -26,7 +26,7 @@ The `dataz` command opens the desktop app. If your shell cannot find it, run `op
 
 ## macOS disk image
 
-1. Open **Apple menu → About This Mac**. For an Apple chip, choose the file ending in `arm64.dmg`. For Intel, choose `x64.dmg`.
+1. Open **Apple menu → About This Mac**. For an Apple chip, choose the file ending in `arm64-macOS-apple-silicon.dmg`. For Intel, choose `x64-macOS-intel.dmg`.
 2. Download that file from [Releases](https://github.com/Mfuon2/dataz/releases/latest). Files ending in `.sig` are signatures.
 3. Open the disk image, drag **dataz** into **Applications**, then eject the image.
 4. Open **Applications → dataz**.
@@ -41,7 +41,7 @@ Download the package for your processor from [Releases](https://github.com/Mfuon
 
 ## Windows
 
-Open **Settings → System → About** and check **System type**. In [release assets](https://github.com/Mfuon2/dataz/releases/latest), choose `x64-setup.exe` for Intel or AMD, or `arm64-setup.exe` for Windows on ARM. Run the installer and follow the prompts. Versions through 0.6.80 may lack Windows installers.
+Open **Settings → System → About** and check **System type**. In [release assets](https://github.com/Mfuon2/dataz/releases/latest), choose `x64-windows-setup.exe` for Intel or AMD, or `arm64-windows-setup.exe` for Windows on ARM. Run the installer and follow the prompts. Versions through 0.6.80 may lack Windows installers.
 
 ## Docker
 

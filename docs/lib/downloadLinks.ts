@@ -127,6 +127,14 @@ export function createInstallOptions(lang: InstallLang, version: string, release
       suffix: "arm64-setup.exe",
     });
   }
+  const releaseSuffixes: Record<string, string> = {
+    "macos-arm": "arm64-macOS-apple-silicon.dmg",
+    "macos-intel": "x64-macOS-intel.dmg",
+    windows: "x64-windows-setup.exe",
+    "windows-arm64": "arm64-windows-setup.exe",
+    linux: "amd64-linux.AppImage",
+    "linux-arm": "arm64-linux.AppImage",
+  };
   return artifacts.map((artifact) => ({
     id: artifact.id,
     iconId: artifact.iconId,
@@ -135,7 +143,7 @@ export function createInstallOptions(lang: InstallLang, version: string, release
     driverLinkLabel: artifact.driverLinkLabels?.[lang],
     descriptionSuffix: artifact.descriptionSuffixes?.[lang],
     badge: artifact.badges?.[lang],
-    href: `${DOWNLOAD_BASE_URL}/${directory}/dataz_${fileVersion}_${modern ? artifact.suffix.replace(".AppImage", "-linux.AppImage") : artifact.suffix}?v=${version}`,
+    href: `${DOWNLOAD_BASE_URL}/${directory}/dataz_${fileVersion}_${modern ? releaseSuffixes[artifact.id] ?? artifact.suffix : artifact.suffix}?v=${version}`,
     action: artifact.action ?? "download",
     browserStaticDownloads: artifact.browserStaticSuffixes
       ? Object.entries(artifact.browserStaticSuffixes).map(([arch, suffix]) => ({

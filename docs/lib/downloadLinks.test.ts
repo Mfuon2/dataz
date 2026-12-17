@@ -102,8 +102,10 @@ test("a release tag outside the published tag formats falls back to the versione
 test("release links use the published architecture and Linux family suffixes", () => {
   const options = createInstallOptions("en", "0.6.81");
   const links = new Map(options.map(({ id, href }) => [id, href.split("?")[0].split("/").at(-1)]));
-  assert.equal(links.get("windows"), "dataz_0.6.81_x64-setup.exe");
-  assert.equal(links.get("windows-arm64"), "dataz_0.6.81_arm64-setup.exe");
+  assert.equal(links.get("macos-arm"), "dataz_0.6.81_arm64-macOS-apple-silicon.dmg");
+  assert.equal(links.get("macos-intel"), "dataz_0.6.81_x64-macOS-intel.dmg");
+  assert.equal(links.get("windows"), "dataz_0.6.81_x64-windows-setup.exe");
+  assert.equal(links.get("windows-arm64"), "dataz_0.6.81_arm64-windows-setup.exe");
   assert.equal(links.get("linux"), "dataz_0.6.81_amd64-linux.AppImage");
   assert.equal(links.get("linux-arm"), "dataz_0.6.81_arm64-linux.AppImage");
 });
