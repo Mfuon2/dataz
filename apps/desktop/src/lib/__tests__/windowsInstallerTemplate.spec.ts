@@ -152,9 +152,17 @@ describe("Windows 7 fixed WebView2 runtime bundle", () => {
     expect(ciWorkflow).toContain("./.github/scripts/assert-webview2-win7-loader.ps1");
   });
 
-  it("keeps Win7 in CI and routes Windows releases through Store certification", () => {
+  it("publishes Windows installers independently of optional Store certification", () => {
     expect(releaseWorkflow).not.toContain("x86_64-win7-windows-msvc");
-    expect(releaseWorkflow).toContain("build-windows:\n    needs: release-ready");
+    const windows = releaseWorkflow.slice(releaseWorkflow.indexOf("  build-windows:"), releaseWorkflow.indexOf("  store-bundle:"));
+    const desktop = windows.split("      - name: Build Store-managed desktop app")[0];
+    expect(desktop).toContain("needs: release-ready");
+    expect(desktop).not.toContain("vars.STORE_");
+    expect(desktop).toContain("x86_64-pc-windows-msvc");
+    expect(desktop).toContain("aarch64-pc-windows-msvc");
+    expect(desktop).toContain("tauri build --bundles nsis");
+    expect(desktop).toContain("name: updater-${{ matrix.target }}");
+    expect(releaseWorkflow).toContain("needs: [build, build-windows, jdbc-plugin]");
     expect(releaseWorkflow).toContain("make-store-package.ps1 -Arch bundle");
     expect(releaseWorkflow).toContain("vars.STORE_SUBMIT == 'true'");
     expect(releaseWorkflow).toContain("!contains(github.ref_name, '-beta.')");

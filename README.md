@@ -6,7 +6,7 @@ Dataz is a database IDE for exploring schemas, running SQL and editing results. 
 | --- | --- |
 | macOS | [Homebrew](#homebrew) or [disk image](#macos-disk-image) |
 | Linux | [AppImage, DEB or RPM](#linux) |
-| Windows | [Check availability](#windows) |
+| Windows | [Windows x64 and ARM64](#windows) |
 | Browser | [Connect to a server or use Docker](#docker) |
 | Terminal | [Dataz CLI](#command-line) |
 
@@ -41,7 +41,7 @@ Download the package for your processor from [Releases](https://github.com/Mfuon
 
 ## Windows
 
-Version 0.6.79 has no Windows installer. Check [release assets](https://github.com/Mfuon2/dataz/releases/latest) for a newer Windows package. If your team hosts Dataz Web, open its URL in Edge or Chrome and sign in. No desktop installation is required.
+Open **Settings → System → About** and check **System type**. In [release assets](https://github.com/Mfuon2/dataz/releases/latest), choose `x64-setup.exe` for Intel or AMD, or `arm64-setup.exe` for Windows on ARM. Run the installer and follow the prompts. Versions through 0.6.80 may lack Windows installers.
 
 ## Docker
 

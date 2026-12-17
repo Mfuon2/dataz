@@ -112,7 +112,22 @@ function releaseDirectory(version: string, releaseTag?: string) {
 
 export function createInstallOptions(lang: InstallLang, version: string, releaseTag?: string): InstallOption[] {
   const directory = releaseDirectory(version, releaseTag);
-  return downloadArtifacts.map((artifact) => ({
+  // Earlier releases use the original AppImage suffix and Windows installer set.
+  const [major, minor, patch] = directory.slice(1).split("-")[0].split(".").map(Number);
+  const modern = major > 0 || minor > 6 || (minor === 6 && patch >= 81);
+  const fileVersion = modern ? directory.slice(1) : version;
+  const artifacts = modern
+    ? downloadArtifacts.filter(({ id }) => id !== "windows-offline" && id !== "windows-7-offline")
+    : downloadArtifacts;
+  if (modern) {
+    artifacts.splice(artifacts.findIndex(({ id }) => id === "windows") + 1, 0, {
+      id: "windows-arm64",
+      iconId: "windows",
+      labels: { en: "Windows 10/11 (ARM64)" },
+      suffix: "arm64-setup.exe",
+    });
+  }
+  return artifacts.map((artifact) => ({
     id: artifact.id,
     iconId: artifact.iconId,
     label: artifact.labels[lang],
@@ -120,7 +135,7 @@ export function createInstallOptions(lang: InstallLang, version: string, release
     driverLinkLabel: artifact.driverLinkLabels?.[lang],
     descriptionSuffix: artifact.descriptionSuffixes?.[lang],
     badge: artifact.badges?.[lang],
-    href: `${DOWNLOAD_BASE_URL}/${directory}/dataz_${version}_${artifact.suffix}?v=${version}`,
+    href: `${DOWNLOAD_BASE_URL}/${directory}/dataz_${fileVersion}_${modern ? artifact.suffix.replace(".AppImage", "-linux.AppImage") : artifact.suffix}?v=${version}`,
     action: artifact.action ?? "download",
     browserStaticDownloads: artifact.browserStaticSuffixes
       ? Object.entries(artifact.browserStaticSuffixes).map(([arch, suffix]) => ({

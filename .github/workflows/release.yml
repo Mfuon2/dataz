@@ -266,7 +266,6 @@ jobs:
   build-windows:
     environment: dataz-r2
     needs: release-ready
-    if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -370,7 +369,24 @@ jobs:
           cache-targets: false
           cache-on-failure: false
 
+      - name: Build Windows desktop installer
+        run: pnpm tauri build --bundles nsis --target ${{ matrix.target }} --config src-tauri/tauri.unsigned-updater.conf.json
+
+      - name: Verify Windows executable stack reserve
+        shell: pwsh
+        run: ./.github/scripts/assert-windows-stack-reserve.ps1 -BinaryPath "target/${{ matrix.target }}/release/dataz.exe"
+
+      - name: Stage Windows installer for signing
+        shell: pwsh
+        run: node .github/scripts/release-updater-assets.mjs stage "$env:RELEASE_TAG" updater "${{ matrix.target }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: updater-${{ matrix.target }}
+          path: updater/
+          if-no-files-found: error
+
       - name: Build Store-managed desktop app
+        if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
         shell: pwsh
         env:
           DATAZ_STORE_BUILD: "1"
@@ -378,11 +394,8 @@ jobs:
           VITE_DATAZ_STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
         run: pnpm tauri build --no-bundle --target ${{ matrix.target }}
 
-      - name: Verify Windows executable stack reserve
-        shell: pwsh
-        run: ./.github/scripts/assert-windows-stack-reserve.ps1 -BinaryPath "target/${{ matrix.target }}/release/dataz.exe"
-
       - name: Package Windows MSIX
+        if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
         shell: pwsh
         env:
           STORE_NAME: ${{ vars.STORE_NAME }}
@@ -390,6 +403,7 @@ jobs:
           STORE_DISPLAY: ${{ vars.STORE_DISPLAY }}
         run: ./.github/scripts/make-store-package.ps1 -Arch ${{ matrix.arch }} -Target ${{ matrix.target }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
         with:
           name: msix-${{ matrix.arch }}
           path: dataz-${{ matrix.arch }}.msix
@@ -397,6 +411,7 @@ jobs:
 
   store-bundle:
     needs: build-windows
+    if: vars.STORE_NAME != '' || vars.STORE_SUBMIT == 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -484,7 +499,7 @@ jobs:
           if-no-files-found: error
 
   sign-updater:
-    needs: [build, jdbc-plugin]
+    needs: [build, build-windows, jdbc-plugin]
     runs-on: ubuntu-22.04
     environment: dataz-updater
     permissions:
