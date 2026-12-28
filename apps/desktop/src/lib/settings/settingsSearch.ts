@@ -878,6 +878,8 @@ export const SETTINGS_SEARCH_DEFINITIONS: readonly SettingsSearchDefinition[] = 
       "settings.customThemeNumber",
       "settings.customThemeComment",
       "settings.customThemeTable",
+      "settings.customThemeSchema",
+      "settings.customThemeAlias",
       "settings.customThemeOperator",
       "settings.customThemeType",
       "settings.customThemeBuiltin",
