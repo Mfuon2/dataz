@@ -197,52 +197,63 @@ jobs:
     name: Commit package release
     needs: prepare
     runs-on: ubuntu-latest
+    # Job permissions replace the workflow defaults, so repeat contents: write.
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.MCP_RELEASE_TOKEN }}
+          token: ${{ secrets.MCP_RELEASE_TOKEN || github.token }}
 
       - name: Download package release patch
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: package-release-patch
 
-      - name: Apply package release patch and push
+      # The release commit sits on the stable commit the patch was built and tested
+      # from, so the tag publishes exactly that code. dev requires a green ci check,
+      # so the version bump reaches it through a sync pull request instead of a push.
+      - name: Apply package release patch and open the sync pull request
+        env:
+          GH_TOKEN: ${{ secrets.MCP_RELEASE_TOKEN || github.token }}
         run: |
           set -euo pipefail
           TAG="${{ needs.prepare.outputs.tag }}"
           VERSION="${{ needs.prepare.outputs.version }}"
+          SYNC_BRANCH="release-sync/packages-${VERSION}"
+          MESSAGE="chore(packages): release ${VERSION} [skip node-packages-release]"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin main --no-tags
-          git switch --detach origin/main
+          git fetch origin dev --no-tags
 
-          if [ -s package-release.patch ]; then
-            if git apply --check package-release.patch; then
-              git apply --index package-release.patch
-            elif git apply --reverse --check package-release.patch; then
-              echo "Package release ${VERSION} is already present on main."
-            else
-              echo "::error::Package release patch no longer applies cleanly to main."
-              exit 1
-            fi
-          else
-            echo "Package versions are already ${VERSION}."
+          # Reuse the release commit from dev or an earlier attempt so the tag never moves.
+          RELEASE_COMMIT_SHA="$(git log origin/dev -1 --format=%H --fixed-strings --grep="${MESSAGE}")"
+          if [ -z "${RELEASE_COMMIT_SHA}" ] && git fetch origin "refs/heads/${SYNC_BRANCH}:refs/remotes/origin/${SYNC_BRANCH}" --no-tags 2>/dev/null; then
+            RELEASE_COMMIT_SHA="$(git log "origin/${SYNC_BRANCH}" -1 --format=%H --fixed-strings --grep="${MESSAGE}")"
           fi
 
-          CREATED_RELEASE_COMMIT=false
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(packages): release ${VERSION} [skip node-packages-release]"
-            CREATED_RELEASE_COMMIT=true
-            RELEASE_COMMIT_SHA="$(git rev-parse HEAD)"
-          else
-            RELEASE_COMMIT_SHA="$(git log origin/main -1 --format=%H --fixed-strings --grep="chore(packages): release ${VERSION} [skip node-packages-release]")"
-            if [ -z "${RELEASE_COMMIT_SHA}" ]; then
-              echo "::error::Package versions are already ${VERSION}, but the matching release commit was not found on main."
+          if [ -z "${RELEASE_COMMIT_SHA}" ]; then
+            git switch --detach "${GITHUB_SHA}"
+            if [ -s package-release.patch ]; then
+              git apply --index package-release.patch
+            fi
+            if git diff --cached --quiet; then
+              echo "::error::Package versions are already ${VERSION}, but the matching release commit was not found on dev or ${SYNC_BRANCH}."
               exit 1
             fi
+            git commit -m "${MESSAGE}"
+            RELEASE_COMMIT_SHA="$(git rev-parse HEAD)"
+          else
             echo "Package release commit already exists at ${RELEASE_COMMIT_SHA}."
+          fi
+
+          if ! git merge-base --is-ancestor "${RELEASE_COMMIT_SHA}" origin/dev; then
+            git switch --detach "${RELEASE_COMMIT_SHA}"
+            bash .github/scripts/open-sync-pull-request.sh "${SYNC_BRANCH}" \
+              "chore(packages): release ${VERSION}" \
+              "Syncs the package versions published as \`${TAG}\` back to dev. Merge once CI is green."
           fi
 
           REMOTE_TAG_SHA="$(git ls-remote --tags origin "refs/tags/${TAG}" | awk '{print $1}')"
@@ -255,23 +266,6 @@ jobs:
             exit 0
           fi
 
-          if [ "${CREATED_RELEASE_COMMIT}" = true ]; then
-            for attempt in 1 2 3; do
-              if git push origin HEAD:main; then
-                break
-              fi
-              if [ "$attempt" -eq 3 ]; then
-                echo "::error::Unable to push package release after ${attempt} attempts."
-                exit 1
-              fi
-              git fetch origin main --no-tags
-              git rebase origin/main
-            done
-            RELEASE_COMMIT_SHA="$(git rev-parse HEAD)"
-          fi
-
-          git fetch origin main --no-tags
-          git merge-base --is-ancestor "${RELEASE_COMMIT_SHA}" origin/main
           git tag "${TAG}" "${RELEASE_COMMIT_SHA}"
           git push origin "refs/tags/${TAG}:refs/tags/${TAG}"
 

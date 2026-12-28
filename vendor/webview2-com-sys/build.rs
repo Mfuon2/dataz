@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 // and Server 2012 R2. Loaders >= 1.0.1054.31 import EventSetInformation, which
 // those systems do not provide. The win7/x64/ copy is the pinned loader. Verify
 // its SHA256 before the link, because a wrong loader produces a binary that
-// fails only at runtime. See .github/scripts/prepare-webview2-win7-loader.ps1.
+// fails only at runtime.
 const WIN7_LOADER_SHA256: &str = "aa5c26670f1b18d0fa2a56ac3f1ae30110c332a8bfbd555a7be3e548d1b0da3d";
 const WIN7_LOADER_DLL_SHA256: &str = "fdf978ba706578b05967d7f0181f462147864a5aa74f36016a62cb3d3dbe6909";
 

@@ -76,7 +76,6 @@ test("PR routing uses the exact test merge first parent, excluding unrelated mai
   assert.deepEqual(corrected.agent_go.include, []);
   assert.deepEqual(corrected.agent_integration.include, []);
   assert.equal(corrected.windows_standard, true);
-  assert.equal(corrected.windows_win7_bundle, false);
   const staleFiles = changedPaths(fixture.staleBase, fixture.root);
   assert.ok(staleFiles.includes(".github/workflows/ci.yml"));
   assert.ok(staleFiles.includes("agents/drivers/zookeeper/main.go"));

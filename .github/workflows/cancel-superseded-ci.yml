@@ -63,7 +63,7 @@ jobs:
 
             const readPull = async () => (await github.rest.pulls.get({ ...repo, pull_number: pullNumber })).data;
             const isCurrent = (pull) => pull.state === (closing ? 'closed' : 'open')
-              && pull.base.ref === 'main'
+              && ['dev', 'beta', 'stable'].includes(pull.base.ref)
               && pull.base.repo.id === repositoryId
               && pull.head.repo?.id === headRepo.id
               && pull.head.ref === headBranch

@@ -10,7 +10,7 @@ const pull = {
   number: 42,
   state: "open",
   created_at: "2026-10-01T00:00:00Z",
-  base: { ref: "main", repo: { id: 1 } },
+  base: { ref: "dev", repo: { id: 1 } },
   head: { ref: "fix/ci", sha: "new", repo: { id: 2, owner: { login: "contributor" } } },
 };
 
@@ -217,7 +217,7 @@ test("close preserves reopened PRs, reused branches and unrelated workflows", as
 test("the privileged workflow only handles PR requests and never executes PR code", () => {
   const signal = readFileSync(new URL("../workflows/pr-closed.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   assert.match(signal, /name: PR closed\n/);
-  assert.match(signal, /pull_request:\n    branches: \[ main \]\n    types: \[closed\]/);
+  assert.match(signal, /pull_request:\n    branches: \[ dev, beta, stable \]\n    types: \[closed\]/);
   assert.match(signal, /permissions: \{\}/);
   assert.match(workflow, /workflow_run:\n    workflows: \[CI, PR closed\]\n    types: \[requested\]/);
   assert.match(workflow, /if: github\.event\.workflow_run\.event == 'pull_request'/);

@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ dev ]
   pull_request:
-    branches: [ main, dev, beta, stable ]
+    branches: [ dev, beta, stable ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != github.repository_owner && format('pr-author-{0}-{1}', github.event.pull_request.user.id, (endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '2') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '6') || endsWith(github.event.pull_request.number, '8')) && 'even' || 'odd') || github.ref }}
@@ -116,8 +116,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: frontend-test (${{ matrix.shard }}/2)
+        shard: [1, 2, 3, 4]
+    name: frontend-test (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -137,10 +137,10 @@ jobs:
 
       - name: Run frontend test shard
         env:
-          VITEST_SHARD: ${{ matrix.shard }}/2
+          VITEST_SHARD: ${{ matrix.shard }}/4
         run: >-
           pnpm exec vitest run
-          --shard=${{ matrix.shard }}/2
+          --shard=${{ matrix.shard }}/4
           --reporter=default
           --reporter=github-actions
           --reporter=./.github/scripts/ci-vitest-file-timing-reporter.mjs
@@ -197,17 +197,9 @@ jobs:
       - name: Mold acquisition tests
         run: python3 .github/scripts/ci-install-mold.test.py
 
-      - name: WebView2 acquisition tests
-        shell: pwsh
-        run: ./.github/scripts/prepare-webview2-win7-runtime.test.ps1
-
       - name: PowerShell MCP installer tests
         shell: pwsh
         run: ./.github/scripts/install-mcp-powershell.test.ps1
-
-      - name: Windows installer bundling tests
-        shell: pwsh
-        run: ./.github/scripts/bundle-win7-installer.test.ps1
 
   packages:
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'dataz-r2' || 'dataz-ci' }}
@@ -307,7 +299,7 @@ jobs:
           cache-workspace-crates: true
           cache-on-failure: false
           # Warm dev for new PRs and reuse successful builds within each same-repository PR.
-          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable') && github.event.pull_request.head.repo.full_name == github.repository)) }}
 
       # mold -run injects itself as `ld` through PATH for the whole process
       # tree. It must stay a wrapper: putting the linker into RUSTFLAGS or
@@ -483,7 +475,7 @@ jobs:
           shared-key: ci-rust-fmt-clippy-x86_64-unknown-linux-gnu
           cache-on-failure: false
           # Warm dev for new PRs and reuse successful builds within each same-repository PR.
-          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable') && github.event.pull_request.head.repo.full_name == github.repository)) }}
 
       - name: Cargo clippy
         run: |-
@@ -609,7 +601,7 @@ jobs:
           cache-workspace-crates: true
           cache-on-failure: false
           # Warm dev for new PRs and reuse successful builds within each same-repository PR.
-          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable') && github.event.pull_request.head.repo.full_name == github.repository)) }}
 
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
@@ -780,10 +772,6 @@ jobs:
       nix: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable')) || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable'))) && (steps.filter.outputs.nix) }}
       # Build/packaging job: only for the beta and stable release lanes.
       windows_standard: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable')) || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable'))) && (steps.plan.outputs.windows_standard) }}
-      windows_win7_bundle: ${{ steps.plan.outputs.windows_win7_bundle }}
-      windows_win7_candidate: ${{ steps.plan.outputs.windows_win7_candidate }}
-      windows_win7_affected_packages: ${{ steps.plan.outputs.windows_win7_affected_packages }}
-      windows_win7_reasons: ${{ steps.plan.outputs.windows_win7_reasons }}
       github_scripts: ${{ steps.filter.outputs.github_scripts }}
       fast: ${{ steps.plan.outputs.fast }}
       rust_matrix: ${{ steps.plan.outputs.rust_matrix }}
@@ -1106,7 +1094,7 @@ jobs:
           # Keep the linked driver and test binaries when the checkout and Cargo fingerprints match.
           cache-workspace-crates: true
           cache-on-failure: false
-          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable') && github.event.pull_request.head.repo.full_name == github.repository)) }}
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
@@ -1270,7 +1258,7 @@ jobs:
           prefix-key: v1-rust-complete
           workspaces: agents/drivers/tdengine -> target
           cache-on-failure: false
-          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.version == '3.4.2.2' }}
+          save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable') && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.version == '3.4.2.2' }}
       - name: Run one live engine and version
         env:
           SCENARIO: ${{ matrix.scenario }}

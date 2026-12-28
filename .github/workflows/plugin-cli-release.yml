@@ -74,8 +74,9 @@ jobs:
             version = match[1];
             npmTag = version.includes("-") ? "next" : "latest";
           } else {
-            if (process.env.GITHUB_REF !== "refs/heads/main") {
-              throw new Error(`Manual plugin CLI releases must run from main, received ${process.env.GITHUB_REF}.`);
+            // stable is the default, released branch; dev and beta still change.
+            if (process.env.GITHUB_REF !== "refs/heads/stable") {
+              throw new Error(`Manual plugin CLI releases must run from stable, received ${process.env.GITHUB_REF}.`);
             }
             version = process.env.INPUT_VERSION.trim();
             tag = `plugin-cli-v${version}`;
@@ -178,11 +179,16 @@ jobs:
     name: Refresh pnpm lockfile
     needs: [prepare, publish-platforms]
     runs-on: ubuntu-24.04
+    # Job permissions replace the workflow defaults, so repeat contents: write.
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
+      # The refreshed lockfile lands on dev, the integration branch, through a sync pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
-          token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN }}
+          ref: dev
+          token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN || github.token }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
@@ -229,7 +235,7 @@ jobs:
           manifest_version="$(node -p "require('./packages/plugin-cli/package.json').version")"
           if [ "${manifest_version}" != "${VERSION}" ]; then
             echo "changed=false" >> "${GITHUB_OUTPUT}"
-            echo "main pins plugin-cli ${manifest_version}; release ${VERSION} needs no lockfile refresh."
+            echo "dev pins plugin-cli ${manifest_version}; release ${VERSION} needs no lockfile refresh."
             exit 0
           fi
           for attempt in 1 2 3 4 5; do
@@ -252,26 +258,20 @@ jobs:
             git --no-pager diff --stat -- pnpm-lock.yaml
           fi
 
-      - name: Commit refreshed lockfile
+      - name: Open the lockfile sync pull request
         if: steps.sync.outputs.changed == 'true'
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          GH_TOKEN: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN || github.token }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add pnpm-lock.yaml
           git commit -m "chore(plugin-cli): refresh pnpm lockfile for ${VERSION}"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              echo "::notice::Refreshed pnpm-lock.yaml for plugin-cli ${VERSION}."
-              exit 0
-            fi
-            echo "Push attempt ${attempt} rejected; rebasing onto origin/main."
-            git pull --rebase origin main
-          done
-          echo "::error::Unable to push the lockfile refresh after 3 attempts."
-          exit 1
+          bash .github/scripts/open-sync-pull-request.sh "release-sync/plugin-cli-${VERSION}" \
+            "chore(plugin-cli): refresh pnpm lockfile for ${VERSION}" \
+            "Pins the published plugin CLI ${VERSION} in pnpm-lock.yaml on dev. Merge once CI is green."
 
   publish-platforms:
     name: Publish ${{ matrix.package-name }}

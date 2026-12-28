@@ -1,0 +1,42 @@
+name: Clean up PR caches
+
+# A pull request's Actions caches can only be restored by that pull request, so
+# once it closes they are dead weight that pushes dev's caches out of GitHub's
+# 10 GB repository quota. Delete them as soon as the pull request is closed or merged.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: cleanup-pr-caches-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    # Fork pull requests receive a read-only token and do not save caches.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Delete caches saved by this pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          set -euo pipefail
+          ids="$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$REF" --limit 1000 --json id --jq '.[].id')"
+          if [ -z "$ids" ]; then
+            echo "No caches saved by ${REF}."
+            exit 0
+          fi
+          count=0
+          for id in $ids; do
+            # A cache may already be evicted; never fail the cleanup on one entry.
+            if gh cache delete "$id" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              count=$((count + 1))
+            fi
+          done
+          echo "::notice::Deleted ${count} caches saved by ${REF}."

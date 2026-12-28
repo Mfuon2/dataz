@@ -40,23 +40,22 @@ describe("contributors workflow contract", () => {
     expect(guardLine, "job update guard is job-level").toMatch(/^ {4}if:/);
   });
 
-  it("verifies the push token before checkout", () => {
-    const block = updateJobLines(workflow);
-    const verifyIndex = stepIndex(block, "Verify push token");
-    const checkoutIndex = block.findIndex((line) => /^\s*- uses: actions\/checkout@[a-f0-9]{40}\b/.test(line));
-    expect(verifyIndex, "the push token check is a step").toBeGreaterThanOrEqual(0);
-    expect(checkoutIndex, "the checkout step is a step").toBeGreaterThanOrEqual(0);
-    // Checkout consumes the same token, so a missing token must be reported by
-    // the cheap check first instead of failing inside actions/checkout.
-    expect(verifyIndex, "the push token check runs before checkout").toBeLessThan(checkoutIndex);
+  it("delivers the snapshot to dev through a sync pull request", () => {
+    const block = updateJobLines(workflow).join("\n");
+    // dev requires a green ci check, so the job never pushes to a protected branch.
+    expect(block).toContain("ref: dev");
+    expect(block).toContain("secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN || github.token");
+    expect(block).toContain('open-sync-pull-request.sh "release-sync/contributors"');
+    expect(block).not.toMatch(/git push|git pull --rebase/);
   });
 
   it("preserves the triggers, permissions, and serialization", () => {
     // Triggers: the weekly schedule and a manual dispatch.
     expect(workflow).toContain('cron: "0 18 * * 0"');
     expect(workflow).toContain("workflow_dispatch:");
-    // The snapshot job pushes to the protected main branch.
+    // The snapshot job pushes a bot branch and opens a pull request.
     expect(workflow).toContain("contents: write");
+    expect(workflow).toContain("pull-requests: write");
     // Serialization so overlapping runs cannot race the same upstream ref.
     expect(workflow).toContain("group: contributors");
     expect(workflow).toContain("cancel-in-progress: true");
