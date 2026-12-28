@@ -9236,7 +9236,6 @@ onUnmounted(() => {
                     <Switch id="editor-locate-cursor-on-gutter-execute" v-model="editLocateCursorOnGutterExecute" class="mt-0.5" />
                   </div>
 
-
                   <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
                     <div class="space-y-1">
                       <Label for="editor-continue-on-error">{{ t("settings.continueOnErrorOnBatch") }}</Label>
