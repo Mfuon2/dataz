@@ -515,6 +515,7 @@ jobs:
       CARGO_INCREMENTAL: "0"
       # Keep test assertions, but omit debug sections from the many linked binaries.
       CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_TEST_STRIP: "debuginfo"
       SCCACHE_CACHE_SIZE: "512M"
       # Deep async export tests exceed the Rust test harness's default thread stack on Linux.
       RUST_MIN_STACK: 8388608
@@ -698,7 +699,7 @@ jobs:
         run: python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh
 
       - name: JDBC response recovery tests
-        run: bash ./plugins/jdbc/gradlew -p plugins/jdbc --no-daemon test --tests app.dbx.jdbc.LargeResponseRecoveryTest --tests app.dbx.jdbc.StatementCancelTest --tests app.dbx.jdbc.DeferredLobValuesTest
+        run: python3 .github/scripts/ci-gradle.py jdbc-test -- ./gradlew --no-daemon test --tests app.dbx.jdbc.LargeResponseRecoveryTest --tests app.dbx.jdbc.StatementCancelTest --tests app.dbx.jdbc.DeferredLobValuesTest
       - name: Save tested JDBC package to R2
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
         continue-on-error: true
