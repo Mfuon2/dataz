@@ -11,7 +11,7 @@ use crate::sql_dialect::{
 };
 use sqlparser::ast::{
     visit_expressions, BinaryOperator, Expr, ForClause, GroupByExpr, LimitClause, ObjectNamePart, OrderByKind, Select,
-    SelectItem, SelectModifiers, SetExpr, Statement, TableFactor, Value, ValueWithSpan,
+    SelectItem, SelectModifiers, SetExpr, Statement, TableFactor, Value, ValueWithSpan, Visit, Visitor,
 };
 use sqlparser::dialect::{ClickHouseDialect, GenericDialect, MsSqlDialect, MySqlDialect, OracleDialect};
 use sqlparser::parser::Parser;
@@ -255,8 +255,13 @@ pub fn build_query_pagination_execution_plan(
     }
 
     if let Some(db_type) = options.database_type {
+        let preserve_oracle_query = db_type == DatabaseType::Oracle
+            && options.use_agent_cursor
+            && (oracle_query_uses_wm_concat(&options.sql)
+                || (server_version.is_some_and(|version| version.trim_start().starts_with("11."))
+                    && oracle_query_joins_hierarchical_subquery(&options.sql)));
         if matches!(db_type, DatabaseType::Oracle | DatabaseType::OceanbaseOracle)
-            && rownum_wrapper_is_unsupported(&options.sql, db_type)
+            && (preserve_oracle_query || rownum_wrapper_is_unsupported(&options.sql, db_type))
         {
             if options.use_agent_cursor {
                 plan.page_limit = Some(options.pagination.limit.max(1));
@@ -2814,6 +2819,73 @@ fn has_top_level_lock(sql: &str) -> bool {
     let tokens = top_level_sql_tokens(sql);
     tokens.iter().enumerate().any(|(index, token)| {
         token.text == "FOR" && tokens.get(index + 1).is_some_and(|next| next.text == "UPDATE" || next.text == "SHARE")
+    })
+}
+
+// Avoid re-evaluating WM_CONCAT in separate ROWNUM windows during load-all
+// and export. A TO_CHAR around the aggregate still consumes its LOB result.
+// Export plans may not carry a server version.
+fn oracle_query_uses_wm_concat(sql: &str) -> bool {
+    const NAME: &str = "WM_CONCAT";
+    if !sql.as_bytes().windows(NAME.len()).any(|word| word.eq_ignore_ascii_case(NAME.as_bytes())) {
+        return false;
+    }
+    let Ok(statements) = Parser::parse_sql(&GenericDialect {}, sql) else {
+        return false;
+    };
+    let [Statement::Query(query)] = statements.as_slice() else {
+        return false;
+    };
+    let matches = |part: &ObjectNamePart, expected: &str| {
+        part.as_ident().is_some_and(|id| {
+            id.value == expected || (id.quote_style.is_none() && id.value.eq_ignore_ascii_case(expected))
+        })
+    };
+    visit_expressions(query, |expr| {
+        let Expr::Function(function) = expr else {
+            return ControlFlow::Continue(());
+        };
+        match function.name.0.as_slice() {
+            [f] if matches(f, NAME) => ControlFlow::Break(()),
+            [schema, f] if matches(schema, "WMSYS") && matches(f, NAME) => ControlFlow::Break(()),
+            _ => ControlFlow::Continue(()),
+        }
+    })
+    .is_break()
+}
+
+// Oracle 11g can choose a much slower join order when an outer ROWNUM is
+// added above a derived hierarchy. Keep the original query plan available
+// while the Agent bounds each page on one retained cursor.
+fn oracle_query_joins_hierarchical_subquery(sql: &str) -> bool {
+    let Ok(statements) = Parser::parse_sql(&GenericDialect {}, sql) else {
+        return false;
+    };
+    let [Statement::Query(query)] = statements.as_slice() else {
+        return false;
+    };
+    let SetExpr::Select(outer) = query.body.as_ref() else {
+        return false;
+    };
+
+    struct Hierarchy;
+    impl Visitor for Hierarchy {
+        type Break = ();
+
+        fn pre_visit_select(&mut self, select: &Select) -> ControlFlow<Self::Break> {
+            if select.connect_by.is_empty() {
+                ControlFlow::Continue(())
+            } else {
+                ControlFlow::Break(())
+            }
+        }
+    }
+
+    outer.from.iter().flat_map(|table| &table.joins).any(|join| {
+        let TableFactor::Derived { subquery, .. } = &join.relation else {
+            return false;
+        };
+        subquery.visit(&mut Hierarchy).is_break()
     })
 }
 
@@ -7222,6 +7294,98 @@ WHERE u.id = picked.id;
         assert_eq!(plan.page_offset, Some(200));
         assert!(plan.use_agent_result_session);
         assert!(plan.pagination_row_number_column.is_none());
+    }
+
+    #[test]
+    fn oracle_wm_concat_keeps_original_sql_for_grid_and_export() {
+        for sql in [
+            "SELECT DISTINCT a.id, TO_CHAR(wm_concat(d.seq + 1 || d.label)) AS items, x.note
+             FROM accounts a LEFT JOIN details d ON d.id = a.id
+             LEFT JOIN (SELECT id, TO_CHAR(body) AS note FROM notes) x ON x.id = a.id
+             GROUP BY a.id, x.note",
+            "SELECT TO_CHAR(WMSYS.WM_CONCAT(label)) AS items FROM details",
+            "SELECT s.items FROM (SELECT TO_CHAR(Wm_Concat(label)) AS items FROM details) s",
+        ] {
+            // The grid sends the server version. The export planner omits it
+            // and asks to preserve the actual SQL on the first page.
+            for (limit, offset, export) in [(100, 0, false), (100, 100, false), (100_000, 0, false), (10_000, 0, true)]
+            {
+                let plan = build_query_pagination_execution_plan(QueryPaginationExecutionPlanOptions {
+                    sql: sql.into(),
+                    query_base_sql: sql.into(),
+                    database_type: Some(DatabaseType::Oracle),
+                    pagination: QueryPagination { limit, offset, session_id: None },
+                    use_agent_cursor: true,
+                    first_page_uses_actual_sql: export,
+                    execution_hint: None,
+                    server_version: (!export).then(|| "11.2.0.4".into()),
+                    server_comment: None,
+                });
+                assert_eq!(plan.sql_to_execute, sql);
+                assert!(plan.use_agent_result_session);
+                assert!(plan.page_sql.is_none());
+                assert_eq!((plan.page_limit, plan.page_offset), (Some(limit), Some(offset)));
+            }
+            assert!(oracle_plan(sql, 100, 100, false).page_sql.is_some());
+        }
+    }
+
+    #[test]
+    fn oracle_wm_concat_cursor_preference_is_specific_to_function_calls() {
+        for sql in [
+            "SELECT 'wm_concat(x)' AS label FROM details",
+            "SELECT wm_concat FROM details /* wm_concat(x) */",
+            "SELECT custom_wm_concat(label) AS items FROM details",
+            "SELECT app.wm_concat(label) AS items FROM details",
+            r#"SELECT "wm_concat"(label) AS items FROM details"#,
+            "SELECT LISTAGG(label, ',') WITHIN GROUP (ORDER BY seq) AS items FROM details",
+        ] {
+            let plan = oracle_plan(sql, 100, 0, true);
+            assert!(!plan.use_agent_result_session, "{sql}");
+            assert!(plan.sql_to_execute.ends_with("WHERE ROWNUM <= 100;"));
+        }
+    }
+
+    #[test]
+    fn oracle_11g_cursor_keeps_original_plan_for_joined_hierarchy() {
+        let sql = "SELECT d.id, h.label FROM docs d LEFT JOIN (
+            SELECT label, COUNT(*) AS levels FROM (
+                SELECT label FROM categories CONNECT BY PRIOR id = parent_id
+            ) GROUP BY label
+        ) h ON h.label = d.label";
+        let mut options = QueryPaginationExecutionPlanOptions {
+            sql: sql.into(),
+            query_base_sql: sql.into(),
+            database_type: Some(DatabaseType::Oracle),
+            pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
+            use_agent_cursor: true,
+            first_page_uses_actual_sql: false,
+            execution_hint: None,
+            server_version: Some("11.2.0.2.0".into()),
+            server_comment: None,
+        };
+        for offset in [0, 100, 200] {
+            options.pagination.offset = offset;
+            let plan = build_query_pagination_execution_plan(options.clone());
+            assert_eq!(plan.sql_to_execute, sql);
+            assert!(plan.use_agent_result_session);
+            assert!(plan.page_sql.is_none());
+            assert_eq!(plan.page_limit, Some(100));
+            assert_eq!(plan.page_offset, Some(offset));
+        }
+
+        options.pagination.offset = 0;
+        for version in [None, Some("19.0.0.0.0")] {
+            options.server_version = version.map(str::to_owned);
+            let plan = build_query_pagination_execution_plan(options.clone());
+            assert!(!plan.use_agent_result_session);
+            assert!(plan.sql_to_execute.ends_with("WHERE ROWNUM <= 100;"));
+        }
+        options.server_version = Some("11.2.0.2.0".into());
+        options.use_agent_cursor = false;
+        let plan = build_query_pagination_execution_plan(options);
+        assert!(!plan.use_agent_result_session);
+        assert!(plan.sql_to_execute.ends_with("WHERE ROWNUM <= 100;"));
     }
 
     #[test]
