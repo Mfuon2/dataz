@@ -1,4 +1,3 @@
-import { combineDataGridOrderByInputs } from "@/composables/useDataGridSortBuilder";
 import { invalidateObjectMetadataCache } from "@/lib/metadata/objectMetadataCache";
 import { type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
@@ -24,6 +23,7 @@ import { isDataTabMetadataLifecycleStale } from "@/lib/sidebar/dataTabOpenPolicy
 import { applyMongoFindSort } from "@/lib/mongo/mongoShellCommand";
 import { uuid } from "@/lib/common/utils";
 import { primaryKeyTieBreakerIndexes, simpleDataGridOrderByReferencesMissingColumn, type DataGridSortMode } from "@/lib/dataGrid/dataGridSort";
+import { combineDataGridOrderByInputs } from "@/composables/useDataGridSortBuilder";
 import type { DataGridReloadIntent } from "@/lib/dataGrid/dataGridToolbar";
 import { continuousQueryResultMaxRows, MAX_QUERY_RESULT_MAX_ROWS } from "@/lib/dataGrid/queryResultRowLimit";
 import { queryResultBaseSql, queryResultExecutionSql } from "@/lib/tabs/tabPresentation";
@@ -773,11 +773,12 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
 
     if (!tableMetaForDataTab(tab)) return;
     tab.whereInput = whereInput ?? "";
+    const resolvedOrderBy = orderBy ?? combineDataGridOrderByInputs(tab.orderByInput, tab.structuredOrderByInput);
     const sql = await buildTableSql(tab, {
       limit,
       offset,
       whereInput,
-      orderBy: orderBy ?? tab.orderByInput,
+      orderBy: resolvedOrderBy,
       previewPageSize: tableDataPreviewRowBudget({
         limit,
         offset,
@@ -803,7 +804,7 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
           limit,
           offset,
           whereInput,
-          orderBy: orderBy ?? tab.orderByInput,
+          orderBy: resolvedOrderBy,
           includeRowId: false,
           previewPageSize: tableDataPreviewRowBudget({
             limit,
@@ -830,6 +831,7 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
       if (tab.mode === "data") {
         tab.whereInput = whereInput ?? "";
         tab.orderByInput = undefined;
+        tab.structuredOrderByInput = undefined;
       }
       queryStore.sortTabResultLocally(tab.id, column, columnIndex, direction);
       return;
@@ -844,7 +846,10 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
       const orderBy = effectiveOrderBy === undefined ? headerOrderBy : effectiveOrderBy.trim() || undefined;
       const limit = tableDataPageLimit(tab);
       const pagination = { limit, offset: 0 };
-      tab.orderByInput = headerOrderBy;
+      // DataGrid 已在 emit("sort") 之前通过 update:orderByInput/update:structuredOrderByInput
+      // 把排序写回 tab；这里再写 headerOrderBy 会让同一排序同时存在于两个字段，
+      // 刷新/页签恢复合并时重复（#16782/#16758）。只有未携带排序状态的旧调用才回退。
+      if (effectiveOrderBy === undefined) tab.orderByInput = headerOrderBy;
       const sql = await buildTableSql(tab, { orderBy, whereInput, limit, offset: pagination.offset });
       queryStore.updateSql(tab.id, sql);
       const sortOptions = {
