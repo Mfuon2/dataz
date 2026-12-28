@@ -109,6 +109,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dataz-platform"
+version = "0.1.0"
+dependencies = [
+ "nix",
+ "semver",
+ "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "dbx-ai-proxy-12277-proof"
 version = "0.1.0"
 dependencies = [
@@ -118,14 +128,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "dataz-platform"
-version = "0.1.0"
-dependencies = [
- "nix",
- "tokio",
 ]
 
 [[package]]
@@ -808,9 +810,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.45"
+version = "0.23.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d41d731c7d2f962d1ccc364cec258de3c0e93b38c2fb3ba97ac74513048d634"
+checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
  "once_cell",
  "ring",
@@ -852,6 +854,12 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
+name = "semver"
+version = "1.0.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "serde"
