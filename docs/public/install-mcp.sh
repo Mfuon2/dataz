@@ -163,7 +163,7 @@ if [ "$downloaded" = false ]; then
   if [ "$operating_system" = Linux ]; then
     command -v gh >/dev/null 2>&1 || fail 'Install GitHub CLI and sign in with gh auth login to verify the Linux release.'
     gh attestation verify "$work_dir/archive" --repo Mfuon2/dataz --deny-self-hosted-runners \
-      --cert-identity 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main' >/dev/null 2>&1 ||
+      --cert-identity 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/stable' >/dev/null 2>&1 ||
       fail 'GitHub release attestation verification failed; existing installation unchanged.'
   fi
   tar -xOzf "$work_dir/archive" dataz-mcp > "$work_dir/dataz-mcp" || fail 'Binary missing from Release archive.'

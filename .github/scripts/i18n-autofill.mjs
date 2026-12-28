@@ -38,7 +38,7 @@ const TARGET_LOCALES = Object.keys(TARGET_LABELS);
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run") || !args.has("--write");
 const mockTranslations = args.has("--mock-translations") || process.env.I18N_MOCK_TRANSLATIONS === "1";
-const baseRef = valueArg("--base-ref") || process.env.I18N_BASE_REF || "origin/main";
+const baseRef = valueArg("--base-ref") || process.env.I18N_BASE_REF || "origin/dev";
 const headRef = valueArg("--head-ref");
 const apiKey = process.env.DEEPSEEK_API_KEY || "";
 const apiUrl = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/chat/completions";

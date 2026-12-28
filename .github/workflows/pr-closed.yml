@@ -2,7 +2,7 @@ name: PR closed
 
 on:
   pull_request:
-    branches: [ main ]
+    branches: [ dev, beta, stable ]
     types: [closed]
 
 permissions: {}

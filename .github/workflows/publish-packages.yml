@@ -679,24 +679,30 @@ jobs:
           done
 
   sync-source-version:
-    name: Sync source version to main
+    name: Sync source version to dev
     # Release builds rewrite version files only inside their runners, so the
     # promoted version is committed here. The daily beta job and local builds
     # read the source version, which would otherwise stay on an old release.
+    # dev requires a green ci check, so the bump arrives through a sync pull
+    # request and reaches beta and stable with the next promotion.
     needs: [validate-candidate, promote-release]
     if: ${{ !cancelled() && needs.promote-release.result == 'success' }}
     runs-on: ubuntu-latest
+    # Job permissions replace the workflow defaults, so repeat contents: write.
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
-      - name: Checkout main
+      - name: Checkout dev
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
-          # A push to main needs the release token that can bypass the branch ruleset.
-          token: ${{ secrets.MCP_RELEASE_TOKEN }}
+          ref: dev
+          token: ${{ secrets.MCP_RELEASE_TOKEN || github.token }}
 
-      - name: Commit promoted version
+      - name: Open the source version sync pull request
         env:
           VERSION: ${{ needs.validate-candidate.outputs.version }}
+          GH_TOKEN: ${{ secrets.MCP_RELEASE_TOKEN || github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -710,18 +716,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml crates/dataz-web/Cargo.toml Cargo.lock
-          git commit -m "chore(release): sync source version to ${VERSION} [skip ci]"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::Unable to push the source version bump after ${attempt} attempts."
-              exit 1
-            fi
-            git fetch origin main --no-tags
-            git rebase origin/main
-          done
+          # No CI-skip marker: the sync pull request needs its required ci check.
+          git commit -m "chore(release): sync source version to ${VERSION}"
+          bash .github/scripts/open-sync-pull-request.sh "release-sync/version-${VERSION}" \
+            "chore(release): sync source version to ${VERSION}" \
+            "Brings the released version ${VERSION} back to dev. Merge once CI is green."
 
   publish-stable-alias:
     name: Publish stable update aliases

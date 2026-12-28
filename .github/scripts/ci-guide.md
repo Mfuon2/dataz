@@ -2,7 +2,7 @@
 
 Paths in this guide are relative to `.github/`.
 
-Pull requests run fast checks, script tests, frontend lint, type checks and unit tests for affected areas. Pushes to dev run the selected Rust tests and database integrations. Building and packaging (npm packages, offline JDBC payload, Nix closures, standard Windows compilation, web dependency images, fnOS and Windows 7 bundles) run only on the beta and stable release lanes: pull requests targeting beta or stable, and pushes to them. Windows 7 also runs nightly against beta and by manual dispatch. Promotion requires a successful dev CI run for the source SHA before beta and a successful beta release before stable. The existing
+Pull requests run fast checks, script tests, frontend lint, type checks and unit tests for affected areas. Pushes to dev run the selected Rust tests and database integrations. Building and packaging (npm packages, offline JDBC payload, Nix closures, standard Windows compilation, web dependency images and fnOS) run only on the beta and stable release lanes: pull requests targeting beta or stable, and pushes to them. CI does not build Windows 7: desktop releases target Windows 10 and later. Promotion requires a successful dev CI run for the source SHA before beta and a successful beta release before stable. The existing
 `rust` and `agents` aggregate check names remain; `ci` additionally summarizes all
 selected jobs. None of these gates accepts a failed, cancelled, missing, or
 unexpectedly skipped prerequisite. The gates are guarded by
@@ -11,7 +11,7 @@ execute the gate and report cancelled prerequisites as a failure.
 
 ## Contributor concurrency
 
-PRs from anyone other than the repository owner share main `CI` concurrency
+PRs from anyone other than the repository owner share the `CI` concurrency
 groups keyed by the PR author's stable numeric user ID and the parity of the PR
 number (`pr-author-<id>-even` / `pr-author-<id>-odd`). At most two runs per author
 execute at a time — one per parity group — and other authors have independent
@@ -22,24 +22,24 @@ policy, so a maintainer retrigger cannot bypass contributor limits.
 `cancel-in-progress: false` preserves the executing PR, and `queue: max` retains
 up to 100 pending runs rather than replacing earlier pending PRs. Further runs
 beyond that limit are cancelled by GitHub. Superseded commits on the same
-contributor PR (base `main`) are cancelled by the separate
+contributor PR (base `dev`, `beta` or `stable`) are cancelled by the separate
 `cancel-superseded-ci.yml` workflow. When a new PR CI run is requested, the
 default-branch workflow verifies that the run matches the open PR's current head
 and cancels only earlier runs for the same PR on different commits. Fork runs
 without a PR association require a unique PR in the source branch's history.
 Manual CI reruns do not emit the `requested` event.
 
-Closing a PR to `main` requests the read-only `PR closed` workflow outside the
+Closing a PR to `dev`, `beta` or `stable` requests the read-only `PR closed` workflow outside the
 author queue. The same default-branch cleanup checks that the PR is still
 closed before cancelling each active CI run, including runs on the final commit.
 
-The repository owner (`t8y2` here, compared with `github.repository_owner`) is
+The repository owner (`Mfuon2` here, compared with `github.repository_owner`) is
 exempt from author-level limits. Owner PRs retain one cancellation group per PR,
 so separate owner PRs run independently and a new commit cancels that PR's old
-run. Main pushes retain their independent ref-based cancellation group. These
+run. Pushes to dev retain their independent ref-based cancellation group. These
 paths use `queue: single`, never `queue: max` with in-progress cancellation.
 
-This limits main CI workflow runs, not the runner count inside one selected PR.
+This limits CI workflow runs, not the runner count inside one selected PR.
 Other PR workflows and all release workflows remain unchanged. Existing runs
 retain their original workflow configuration until a new event uses this policy.
 
@@ -84,8 +84,8 @@ whose development dependency is `dataz-core`.
   Windows DuckDB packaging is selected by its own inputs or shared build/lock
   changes, not every change to its development dependency's source.
 - On the beta and stable lanes, standard Windows compilation follows desktop reverse
-  dependencies. Windows 7 installer validation runs independently on relevant beta
-  and stable pushes, nightly against beta and on manual dispatch. It does not block PRs or releases.
+  dependencies. CI does not build Windows 7: desktop releases target Windows 10
+  and later, and the Windows 7 workflow was removed.
 - Frontend checks run on affected PRs and pushes. JDBC builds run on matching
   pushes. Package, offline payload and Nix builds run only on the beta and stable lanes.
 
@@ -160,7 +160,7 @@ and Java rather than Docker; those matrix entries explicitly retain Java 21.
 ## Rust caches and build timings
 
 Linux package, clippy, Rust test and native Agent jobs use the same pinned sccache
-compiler wrappers on main and fork PRs. Main uses the existing S3 backend; jobs
+compiler wrappers on dev and fork PRs. dev uses the existing S3 backend; jobs
 without repository secrets use sccache's local disk backend. Only backend settings
 are conditional: changing `CC` or `CXX` invalidates native build-script fingerprints
 even if a target archive was restored. The cache key retains the real compiler
@@ -168,18 +168,15 @@ environment; only the CI selection variables are excluded. Full/fast features an
 test-group selection remain unchanged and can still require additional builds.
 
 All Rust target caches use the `v1-rust-complete` namespace and save only after a
-successful job, from main. This bypasses old partial snapshots without deleting
+successful job, from dev and from promotion pull requests into beta or stable.
+Feature pull requests into dev do not save: their caches cannot be read by any
+other ref and would evict dev's under GitHub's 10 GB quota. `cleanup-pr-caches.yml`
+deletes a pull request's caches when it closes. This bypasses old partial snapshots without deleting
 caches or changing the S3 namespace. A cancelled or failed first build must not
 publish a shared snapshot: rust-cache does not update an exact cache hit, so later
 successful builds would otherwise keep restoring the unfinished snapshot.
-The first successful main run must populate the new namespace before fork PRs can
+The first successful dev run must populate the namespace before later runs can
 reuse it. Target caching is not a per-commit snapshot of workspace artifacts.
-
-The Win7 job looks up AWS-LC and OpenSSL artifacts from dev and main runs.
-Each artifact name includes the fixture hash and the pinned nightly toolchain.
-If an artifact is absent or expires, the job builds that dependency.
-Main uploads each new artifact for 30 days. PRs do not upload copies.
-Run `node .github/scripts/find-win7-prebuilt-artifact.mjs --help` for lookup usage.
 
 Clippy, nextest and native Agent nextest builds emit Cargo HTML timing reports.
 Their `DBX-*-cargo-timings` artifacts are retained for three days, including after

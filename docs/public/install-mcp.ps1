@@ -132,7 +132,7 @@ function Test-McpArchiveAttestation([string]$Archive) {
     $cli = Get-Command gh -CommandType Application -ErrorAction SilentlyContinue
     if (!$cli) { throw 'Install GitHub CLI and sign in with gh auth login to verify the Windows release.' }
     & $cli.Source attestation verify $Archive --repo Mfuon2/dataz --deny-self-hosted-runners `
-        --cert-identity 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main' *> $null
+        --cert-identity 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/stable' *> $null
     if ($LASTEXITCODE -ne 0) { throw 'GitHub release attestation verification failed; existing installation unchanged.' }
 }
 
