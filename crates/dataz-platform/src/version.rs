@@ -2,6 +2,10 @@ pub fn normalize_version(version: &str) -> String {
     version.trim().trim_start_matches('v').to_string()
 }
 
+pub fn is_stable_version(version: &str) -> bool {
+    semver::Version::parse(&normalize_version(version)).is_ok_and(|version| version.pre.is_empty())
+}
+
 pub fn parse_version(version: &str) -> Vec<u64> {
     normalize_version(version).split(['.', '-', '+']).map(|part| part.parse::<u64>().unwrap_or(0)).collect()
 }

@@ -27,7 +27,7 @@ function dismiss() {
 // These surfaces are teleported to body, outside the sidebar's pointer region.
 // Hold the preview while an interaction is open, including nested menus/dialogs.
 function hasOpenSurface() {
-  return Array.from(document.querySelectorAll<HTMLElement>('[data-dbx-context-menu], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')).some((surface) => {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-dataz-context-menu], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')).some((surface) => {
     for (let node: HTMLElement | null = surface; node; node = node.parentElement) {
       if (node.hidden || node.getAttribute("data-state") === "closed" || node.getAttribute("aria-hidden") === "true") return false;
       const style = getComputedStyle(node);

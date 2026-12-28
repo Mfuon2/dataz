@@ -94,7 +94,7 @@ function mountMenu(layout: "full" | "grouped" = "full") {
 }
 
 function button(label: string) {
-  const found = [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")].find((candidate) => candidate.textContent?.includes(label));
+  const found = [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")].find((candidate) => candidate.textContent?.includes(label));
   expect(found, label).toBeDefined();
   return found!;
 }
@@ -119,7 +119,7 @@ describe("QueryEditor extracted context menu", () => {
     state.executableSql = state.selectedSql;
     state.contextObjectTarget = { type: "table", name: "orders", database: "demo" };
     await open();
-    const labels = [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")].map((entry) => entry.textContent!);
+    const labels = [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")].map((entry) => entry.textContent!);
     expect(labels).toContain("common.more");
     expect(labels).not.toContain("sidebarMenu.groups.sqlEditor");
     expect(labels.some((label) => label.includes("editor.contextMenu.uppercaseSelection"))).toBe(true);
@@ -140,10 +140,10 @@ describe("QueryEditor extracted context menu", () => {
     state.canExecuteScriptFromHere = true;
     await open();
 
-    expect([...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")].some((entry) => entry.textContent?.includes("editor.contextMenu.executeScriptFromHere"))).toBe(false);
+    expect([...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")].some((entry) => entry.textContent?.includes("editor.contextMenu.executeScriptFromHere"))).toBe(false);
     button("common.more").click();
     await nextTick();
-    const menus = document.querySelectorAll<HTMLElement>("[data-dbx-context-menu]");
+    const menus = document.querySelectorAll<HTMLElement>("[data-dataz-context-menu]");
     const submenu = menus[menus.length - 1]!;
     const labels = [...submenu.querySelectorAll<HTMLButtonElement>("button")].map((entry) => entry.textContent ?? "");
     expect(labels[labels.length - 2]).toBe("editor.contextMenu.executeScriptFromHere");
@@ -168,7 +168,7 @@ describe("QueryEditor extracted context menu", () => {
     state.canExecuteScriptFromHere = true;
     await open();
 
-    const labels = [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")].map((entry) => entry.textContent ?? "");
+    const labels = [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")].map((entry) => entry.textContent ?? "");
     const executeScriptIndex = labels.findIndex((label) => label.includes("editor.contextMenu.executeScriptFromHere"));
     const executeAllIndex = labels.findIndex((label) => label.includes("toolbar.executeAllSql"));
     expect(executeScriptIndex).toBeGreaterThanOrEqual(0);
@@ -187,7 +187,7 @@ describe("QueryEditor extracted context menu", () => {
     await nextTick();
     expect(onClose).not.toHaveBeenCalled();
     expect(button("sidebarMenu.useFull").getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector("[data-dbx-context-menu]")?.textContent).not.toContain("sidebarMenu.customize");
+    expect(document.querySelector("[data-dataz-context-menu]")?.textContent).not.toContain("sidebarMenu.customize");
     expect(button("contextMenu.editStructure").disabled).toBe(false);
     button("sidebarMenu.useFull").click();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -207,11 +207,11 @@ describe("QueryEditor extracted context menu", () => {
     for (const label of ["toolbar.explainPlan", "editor.contextMenu.uppercaseSelection", "editor.contextMenu.lowercaseSelection", "editor.contextMenu.screenshotSelection"]) expect(button(label).disabled).toBe(false);
     settings.editorSettings.sidebarMenuHiddenPrimaryActions["sql-editor"] = ["editor.contextMenu.uppercaseSelection"];
     await open();
-    expect([...document.querySelectorAll("[data-dbx-context-menu] button")].some((entry) => entry.textContent === "editor.contextMenu.uppercaseSelection")).toBe(false);
+    expect([...document.querySelectorAll("[data-dataz-context-menu] button")].some((entry) => entry.textContent === "editor.contextMenu.uppercaseSelection")).toBe(false);
     button("common.more").click();
     await nextTick();
     // Opting out hides the action for good; it must not reappear in its group (#12791).
-    expect([...document.querySelectorAll("[data-dbx-context-menu] button")].some((entry) => entry.textContent === "editor.contextMenu.uppercaseSelection")).toBe(false);
+    expect([...document.querySelectorAll("[data-dataz-context-menu] button")].some((entry) => entry.textContent === "editor.contextMenu.uppercaseSelection")).toBe(false);
   });
 
   it("promotes saved editor actions without changing the preferences of table menus", async () => {
@@ -276,7 +276,7 @@ describe("QueryEditor extracted context menu", () => {
       state.hideExecutionControls = true;
       state.selectedSql = "SELECT 1";
     });
-    expect(document.querySelector("[data-dbx-context-menu]")!.textContent).not.toContain("editor.contextMenu.executeSelection");
+    expect(document.querySelector("[data-dataz-context-menu]")!.textContent).not.toContain("editor.contextMenu.executeSelection");
     for (const name of ["cutSelection", "pasteFromClipboard", "commentSelection", "blockCommentSelection", "formatSelectionSql", "compressSelectionSql", "delimitedList", "deleteEmptyLines"]) {
       expect(button(`editor.contextMenu.${name}`).disabled, name).toBe(true);
     }

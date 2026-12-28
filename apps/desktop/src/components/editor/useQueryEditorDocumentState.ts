@@ -10,7 +10,7 @@ import type { ShallowRef, Ref } from "vue";
 import type { QueryEditorProps } from "./queryEditorTypes";
 import { restoreSavedSqlEditorFoldSnapshot, savedSqlFoldDocument, type SavedSqlEditorFold } from "@/lib/app/savedSqlEditorPosition";
 
-const BEFORE_TAB_SWITCH_EVENT = "dbx:before-tab-switch";
+const BEFORE_TAB_SWITCH_EVENT = "dataz:before-tab-switch";
 
 interface QueryEditorDocumentStateRuntime {
   historyResetComp: import("@codemirror/state").Compartment | null;

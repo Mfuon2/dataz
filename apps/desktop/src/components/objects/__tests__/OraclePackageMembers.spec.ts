@@ -65,14 +65,14 @@ describe("Oracle package member context menu", () => {
 
     try {
       await rightClick(buttonWithLabel("ƒread_task3", host)!);
-      expect(document.querySelector("[data-dbx-context-menu]")).toBeNull();
+      expect(document.querySelector("[data-dataz-context-menu]")).toBeNull();
       const procedure = buttonWithLabel("Prun_task2", host)!;
       procedure.click();
       expect(navigate).toHaveBeenCalledOnce();
       expect(api.getObjectSource).not.toHaveBeenCalled();
       await rightClick(procedure);
       const executeLabel = i18n.global.t("contextMenu.executeProcedure");
-      buttonWithLabel(executeLabel, document.querySelector("[data-dbx-context-menu]")!)!.click();
+      buttonWithLabel(executeLabel, document.querySelector("[data-dataz-context-menu]")!)!.click();
       const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
       await vi.waitFor(() => expect(dialog()).not.toBeNull());
       expect(buttonWithLabel(executeLabel, dialog()!)?.disabled).toBe(true);

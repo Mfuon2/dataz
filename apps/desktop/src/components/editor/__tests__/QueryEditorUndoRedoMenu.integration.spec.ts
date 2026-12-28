@@ -51,10 +51,10 @@ async function mountEditor(modelValue: string, overrides: Partial<QueryEditorPro
 
 async function openMenuButton(label: string): Promise<HTMLButtonElement> {
   document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  await vi.waitFor(() => expect(document.querySelector("[data-dbx-context-menu]")).toBeNull());
+  await vi.waitFor(() => expect(document.querySelector("[data-dataz-context-menu]")).toBeNull());
   document.querySelector("[data-query-editor-root]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   return vi.waitFor(() => {
-    const found = [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")].find((b) => b.textContent?.includes(label));
+    const found = [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")].find((b) => b.textContent?.includes(label));
     expect(found).toBeDefined();
     return found!;
   });

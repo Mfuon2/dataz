@@ -377,7 +377,7 @@ onMounted(() => {
   window.addEventListener("resize", updateStandaloneResultToolbarDimensions);
   window.visualViewport?.addEventListener("resize", updateStandaloneResultToolbarDimensions);
   window.addEventListener("dbx:ui-scale-applied", updateStandaloneResultToolbarDimensions);
-  window.addEventListener("dbx:before-tab-switch", revokeExecutionErrorFocus);
+  window.addEventListener("dataz:before-tab-switch", revokeExecutionErrorFocus);
   revealActiveResultRunAfterRender();
 });
 
@@ -1611,7 +1611,7 @@ function revokeExecutionErrorFocus(event: Event) {
 
 onUnmounted(() => {
   executionCompletion = undefined;
-  window.removeEventListener("dbx:before-tab-switch", revokeExecutionErrorFocus);
+  window.removeEventListener("dataz:before-tab-switch", revokeExecutionErrorFocus);
 });
 
 watch(
@@ -2140,7 +2140,7 @@ async function selectResultRun(runId: string) {
  */
 function dispatchBeforeResultTabSwitch() {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { tabId: props.activeTab.id, fromTabId: props.activeTab.id } }));
+  window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { tabId: props.activeTab.id, fromTabId: props.activeTab.id } }));
 }
 
 /**

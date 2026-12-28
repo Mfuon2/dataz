@@ -623,6 +623,9 @@ pub async fn download_update(
         return Err("Windows 7 builds must be updated with the dedicated Windows 7 offline installer.".to_string());
     }
     let version = update_portable::validate_requested_portable_version(&latest_version, env!("CARGO_PKG_VERSION"))?;
+    if channel == UpdateChannel::Stable && !version.pre.is_empty() {
+        return Err("The stable channel cannot install a prerelease.".into());
+    }
     let release_tag = release_tag_for_version(&version, release_tag)?;
     if attempt_id.is_empty() || attempt_id.len() > 128 {
         return Err("Invalid download attempt identifier.".into());
