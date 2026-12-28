@@ -224,7 +224,7 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ welcomePageMode: "workspace", welcomePageModeDefaultVersion: WELCOME_PAGE_DEFAULT_VERSION }).welcomePageMode).toBe("workspace");
   });
 
-  it("defaults SQL formatter layout to Dataz and preserves an explicitly selected Classic layout", () => {
+  it("defaults SQL formatter layout to Dataz and preserves an explicitly selected Classic or ClauseNewline layout", () => {
     expect(DEFAULT_EDITOR_SETTINGS.sqlFormatter.layoutStyle).toBe("dbx");
     expect(normalizeEditorSettings({}).sqlFormatter.layoutStyle).toBe("dbx");
     expect(
@@ -232,6 +232,11 @@ describe("normalizeEditorSettings", () => {
         sqlFormatter: { ...DEFAULT_EDITOR_SETTINGS.sqlFormatter, layoutStyle: "classic" },
       }).sqlFormatter.layoutStyle,
     ).toBe("classic");
+    expect(
+      normalizeEditorSettings({
+        sqlFormatter: { ...DEFAULT_EDITOR_SETTINGS.sqlFormatter, layoutStyle: "clauseNewline" },
+      }).sqlFormatter.layoutStyle,
+    ).toBe("clauseNewline");
   });
 
   it("defaults compact tab titles on and keeps an explicit choice packed with its version marker", () => {

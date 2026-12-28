@@ -4635,6 +4635,10 @@ export default withEnglishFallback({
     noConnections: "Нет доступных подключений",
     importSqlarkSuccess: "Импортировано {count} подключений SQLark, восстановлено {passwords} паролей",
     importSqlarkSkipped: "Пропущено {count} подключений SQLark: тип базы данных пока не поддерживается",
+    importSqlarkSkippedSsh: "Пропущено {count} подключений SQLark с включённым SSH, чтобы избежать понижения до прямого подключения: {connections}. Заполните хост и пользователя SSH в SQLark и повторите экспорт или настройте SSH-туннель вручную в DATAZ.",
+    importSqlarkSshReason_missing: "отсутствуют параметры SSH",
+    importSqlarkSshReason_incomplete: "отсутствует хост или пользователь SSH",
+    importSqlarkSshReason_unreadable: "не удалось прочитать параметры SSH",
   },
   ai: {
     noConfig: "ИИ не настроен. Настройте провайдера ИИ в разделе «Настройки > ИИ».",
@@ -11029,6 +11033,7 @@ export default withEnglishFallback({
     sqlFormatterLayoutStyle: "Стиль разметки",
     sqlFormatterLayoutStyleDbx: "dataz",
     sqlFormatterLayoutStyleClassic: "Классический",
+    sqlFormatterLayoutStyleClauseNewline: "Клауза на отдельной строке",
     sqlFormatterLogicalOperatorNewline: "Перенос логических операторов",
     sqlFormatterLogicalBefore: "Перед оператором",
     sqlFormatterLogicalAfter: "После оператора",

@@ -3471,6 +3471,10 @@ export default withEnglishFallback({
     next: "İleri",
     importSelected: "{count} tanesini içe aktar",
     noConnections: "Kullanılabilir bağlantı yok",
+    importSqlarkSkippedSsh: "SSH etkin {count} SQLark bağlantısı atlandı (doğrudan bağlantıya düşürülmedi): {connections}. Lütfen SQLark'ta SSH ana bilgisayarını ve kullanıcı adını tamamladıktan sonra yeniden dışa aktarın veya DATAZ'te SSH tünelini manuel olarak yapılandırın.",
+    importSqlarkSshReason_missing: "SSH ayrıntıları eksik",
+    importSqlarkSshReason_incomplete: "SSH ana bilgisayarı veya kullanıcı adı eksik",
+    importSqlarkSshReason_unreadable: "SSH ayrıntıları okunamıyor",
   },
   ai: {
     noConfig: "Yapay zekâ yapılandırılmadı. Lütfen Ayarlar > Yapay Zekâ bölümünden sağlayıcınızı ayarlayın.",
@@ -7846,6 +7850,7 @@ export default withEnglishFallback({
     sqlFormatterLayoutStyle: "Düzen biçemi",
     sqlFormatterLayoutStyleDbx: "dataz",
     sqlFormatterLayoutStyleClassic: "Klasik",
+    sqlFormatterLayoutStyleClauseNewline: "Yan tümce ayrı satırda",
     sqlFormatterLogicalOperatorNewline: "Mantıksal işleçte satır sonu",
     sqlFormatterLogicalBefore: "İşleçten önce",
     sqlFormatterLogicalAfter: "İşleçten sonra",

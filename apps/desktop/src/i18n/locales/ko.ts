@@ -4487,6 +4487,10 @@ export default withEnglishFallback({
     noConnections: "선택할 연결이 없습니다",
     importSqlarkSuccess: "SQLark 연결 {count}개를 가져왔고 비밀번호 {passwords}개를 복원했습니다",
     importSqlarkSkipped: "SQLark 연결 {count}개의 데이터베이스 유형이 아직 지원되지 않아 건너뛰었습니다",
+    importSqlarkSkippedSsh: "직접 연결로 다운그레이드되지 않도록 SSH가 활성화된 SQLark 연결 {count}개를 건너뛰었습니다: {connections}. SQLark에서 SSH 호스트와 사용자 이름을 보완해 다시 내보내거나 DATAZ에서 SSH 터널을 수동으로 설정하세요.",
+    importSqlarkSshReason_missing: "SSH 세부 정보 없음",
+    importSqlarkSshReason_incomplete: "SSH 호스트 또는 사용자 이름 누락",
+    importSqlarkSshReason_unreadable: "SSH 세부 정보를 읽을 수 없음",
   },
   ai: {
     noConfig: "AI가 구성되지 않았습니다. 설정 > AI에서 AI 공급자를 설정하세요.",
@@ -9573,6 +9577,7 @@ export default withEnglishFallback({
     sqlFormatterLayoutStyle: "레이아웃 스타일",
     sqlFormatterLayoutStyleDbx: "dataz",
     sqlFormatterLayoutStyleClassic: "클래식",
+    sqlFormatterLayoutStyleClauseNewline: "주요 절 단독 줄바꿈",
     sqlFormatterLogicalOperatorNewline: "논리 연산자 줄바꿈",
     sqlFormatterLogicalBefore: "연산자 앞",
     sqlFormatterLogicalAfter: "연산자 뒤",
