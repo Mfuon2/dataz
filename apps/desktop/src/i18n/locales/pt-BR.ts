@@ -4693,6 +4693,10 @@ export default withEnglishFallback({
     noConnections: "Nenhuma conexão disponível",
     importSqlarkSuccess: "Foram importadas {count} conexões do SQLark e restauradas {passwords} senhas",
     importSqlarkSkipped: "Foram ignoradas {count} conexões do SQLark, pois o tipo de banco de dados ainda não é suportado",
+    importSqlarkSkippedSsh: "Foram ignoradas {count} conexões do SQLark com SSH ativado para evitar rebaixá-las para conexões diretas: {connections}. Complete o host e o usuário SSH no SQLark e exporte novamente, ou configure o túnel SSH manualmente no DATAZ.",
+    importSqlarkSshReason_missing: "detalhes SSH ausentes",
+    importSqlarkSshReason_incomplete: "host ou usuário SSH ausente",
+    importSqlarkSshReason_unreadable: "detalhes SSH ilegíveis",
   },
   ai: {
     noConfig: "A AI não está configurada. Configure seu provedor de AI em Configurações > AI.",
@@ -9807,6 +9811,7 @@ export default withEnglishFallback({
     sqlFormatterLayoutStyle: "Estilo de layout",
     sqlFormatterLayoutStyleDbx: "dataz",
     sqlFormatterLayoutStyleClassic: "Clássico",
+    sqlFormatterLayoutStyleClauseNewline: "Cláusula em linha própria",
     sqlFormatterLogicalOperatorNewline: "Quebra de linha no operador lógico",
     sqlFormatterLogicalBefore: "Antes do operador",
     sqlFormatterLogicalAfter: "Depois do operador",
