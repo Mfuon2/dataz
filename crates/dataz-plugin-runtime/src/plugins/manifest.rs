@@ -166,7 +166,7 @@ fn is_default_plugin_protocol_version(version: &u32) -> bool {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PluginEngines {
-    #[serde(default)]
+    #[serde(default, alias = "dataz")]
     pub dbx: String,
     #[serde(default)]
     pub host_api: String,
