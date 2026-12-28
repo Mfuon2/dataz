@@ -3,7 +3,7 @@ name: fnOS Package
 on:
   workflow_dispatch:
   push:
-    branches: [dev]
+    branches: [beta, stable]
     paths:
       - "deploy/fnos/**"
       - "crates/dataz-web/Cargo.toml"
@@ -12,6 +12,7 @@ on:
       - ".github/workflows/fnos-package.yml"
       - ".github/workflows/release.yml"
   pull_request:
+    branches: [beta, stable]
     paths:
       - "deploy/fnos/**"
       - "crates/dataz-web/Cargo.toml"

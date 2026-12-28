@@ -767,15 +767,19 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       frontend: ${{ steps.filter.outputs.frontend == 'true' && steps.plan.outputs.contributor_snapshot_only != 'true' }}
-      packages: ${{ github.event_name == 'push' && (steps.filter.outputs.packages) }}
+      # Build/packaging job: only for the beta and stable release lanes.
+      packages: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable')) || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable'))) && (steps.filter.outputs.packages) }}
       rust: ${{ steps.plan.outputs.rust }}
       rust_build: ${{ steps.plan.outputs.rust_build }}
       rust_full: ${{ steps.plan.outputs.rust_full }}
       jdbc: ${{ github.event_name == 'push' && (steps.filter.outputs.jdbc) }}
-      offline_jdbc: ${{ github.event_name == 'push' && (steps.filter.outputs.offline_jdbc) }}
+      # Build/packaging job: only for the beta and stable release lanes.
+      offline_jdbc: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable')) || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable'))) && (steps.filter.outputs.offline_jdbc) }}
       agents: ${{ steps.plan.outputs.agents }}
-      nix: ${{ github.event_name == 'push' && (steps.filter.outputs.nix) }}
-      windows_standard: ${{ github.event_name == 'push' && (steps.plan.outputs.windows_standard) }}
+      # Build/packaging job: only for the beta and stable release lanes.
+      nix: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable')) || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable'))) && (steps.filter.outputs.nix) }}
+      # Build/packaging job: only for the beta and stable release lanes.
+      windows_standard: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable')) || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable'))) && (steps.plan.outputs.windows_standard) }}
       windows_win7_bundle: ${{ steps.plan.outputs.windows_win7_bundle }}
       windows_win7_candidate: ${{ steps.plan.outputs.windows_win7_candidate }}
       windows_win7_affected_packages: ${{ steps.plan.outputs.windows_win7_affected_packages }}

@@ -4,7 +4,9 @@ import { pathToFileURL } from "node:url";
 
 export function lockfileManifests(plan) {
   return [
-    ...(plan.rust ? ["Cargo.toml"] : []),
+    // Standalone plugin SDK lockfiles share crates with the workspace (zip, sha2, ...)
+    // and are bumped by dependabot independently, so resolve them with the workspace.
+    ...(plan.rust ? ["Cargo.toml", "plugins/sdk/packager/Cargo.toml", "plugins/sdk/cli/Cargo.toml"] : []),
     ...plan.agent_rust.include.map(({ driver }) => {
       if (!["duckdb", "tdengine", "cnosdb"].includes(driver)) throw new Error(`Unknown native Rust driver: ${driver}`);
       return `agents/drivers/${driver}/Cargo.toml`;

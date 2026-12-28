@@ -1,6 +1,19 @@
 name: Update Nix pnpm hash
 
 on:
+  # dev requires a green `ci` check, so direct pushes to it are refused. Refresh the hash
+  # on the pull request branch instead, before it merges into dev.
+  pull_request:
+    branches: [dev]
+    paths:
+      # Keep this list aligned with the pnpm fixed-output inputs in ci.yml.
+      - 'package.json'
+      - 'packages/**/package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'patches/**'
+      - 'flake.nix'
+      - 'flake.lock'
   push:
     branches: [main]
     paths:
@@ -18,14 +31,18 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-nix-pnpm-hash-${{ github.ref }}
+  group: update-nix-pnpm-hash-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
   update:
     # 这条流水线用上游的 owner PAT 往受保护的 main 推 hash 更新，
     # fork 不该跑它，否则 fork 的 main 会被推离上游镜像（同 contributors.yml）。
-    if: github.repository == 'Mfuon2/dataz'
+    # Only same-repository PR branches can receive the commit; Dependabot runs without the PAT.
+    if: >-
+      github.repository == 'Mfuon2/dataz' &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
     runs-on: ubuntu-22.04
     steps:
       - name: Verify push token
@@ -42,6 +59,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN }}
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
@@ -79,4 +97,4 @@ jobs:
           git add flake.nix
           git commit -m "fix(nix): update pnpm dependency hash"
           # Push only the checked commit to the triggering branch; a concurrent update must fail safely.
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
