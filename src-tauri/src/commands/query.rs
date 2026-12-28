@@ -1075,6 +1075,13 @@ pub fn build_executable_object_source_statements(
 }
 
 #[tauri::command]
+pub fn build_new_object_source_statements(
+    input: dataz_core::object_source_sql::EditableObjectSourceSqlInput,
+) -> Result<dataz_core::object_source_sql::NewObjectSourceStatements, String> {
+    dataz_core::object_source_sql::build_new_object_source_statements(input)
+}
+
+#[tauri::command]
 pub fn validate_oracle_executable_object_source(
     input: dataz_core::object_source_sql::OracleObjectSourceValidationInput,
 ) -> Result<(), String> {

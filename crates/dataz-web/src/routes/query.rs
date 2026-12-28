@@ -1469,6 +1469,12 @@ pub async fn build_executable_object_source_statements(
         .map_err(AppError::from)
 }
 
+pub async fn build_new_object_source_statements(
+    Json(req): Json<BuildExecutableObjectSourceRequest>,
+) -> Result<Json<dataz_core::object_source_sql::NewObjectSourceStatements>, AppError> {
+    dataz_core::object_source_sql::build_new_object_source_statements(req.input).map(Json).map_err(AppError::from)
+}
+
 pub async fn build_oracle_type_management_sql(
     Json(input): Json<dataz_core::db::OracleTypeManagementSqlInput>,
 ) -> Result<Json<dataz_core::db::OracleTypeManagementSqlResult>, AppError> {
