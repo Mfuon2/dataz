@@ -127,7 +127,7 @@ fn target_foreign_key_checks_capability_gates_supported_and_unsupported_engines(
         enabled: true,
         url: "https://example.test/dataz_tunnel.php".into(),
         token: String::new(),
-        protocol: HttpTunnelProtocol::DatazTcp,
+        protocol: HttpTunnelProtocol::DbxTcp,
         connect_timeout_secs: 10,
         profile_id: String::new(),
     })];
