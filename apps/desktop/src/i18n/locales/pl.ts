@@ -3653,6 +3653,7 @@ export default withEnglishFallback({
     homeRecentObjects: "Ostatnie obiekty",
     homeRecentCommands: "Ostatnie polecenia",
     homeNoRecentWork: "Brak ostatnich prac. Zacznij od jednego z powyższych skrótów",
+    searchingRemote: "Wyszukiwanie obiektów bazy danych…",
   },
   explain: {
     copyRaw: "Kopiuj jako {format}",

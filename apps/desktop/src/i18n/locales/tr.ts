@@ -3257,6 +3257,7 @@ export default withEnglishFallback({
     homeRecentObjects: "Son nesneler",
     homeRecentCommands: "Son komutlar",
     homeNoRecentWork: "Henüz yakın zamanda yapılan bir iş yok. Yukarıdaki kısayollardan biriyle başlayın.",
+    searchingRemote: "Veritabanı nesneleri aranıyor…",
   },
   explain: {
     copyRaw: "{format} kopyala",
