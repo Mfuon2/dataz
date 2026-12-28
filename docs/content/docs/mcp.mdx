@@ -41,12 +41,14 @@ The installer places the binary in `~/.dataz/bin` and prints the absolute path
 for Claude Code, Cursor, Codex, ZCode, and other MCP clients. Existing environment
 settings such as `DATAZ_DATA_DIR` still apply. Rerun the installer to upgrade.
 
-Homebrew is also available on macOS and Linux:
+On macOS and Linux, register the tap before installing the MCP server. Check that the formula is available first.
 
 ```bash
-brew install Mfuon2/tap/dataz-mcp
-brew upgrade Mfuon2/tap/dataz-mcp
+brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
+brew info mf/tap/dataz-mcp && brew install mf/tap/dataz-mcp
 ```
+
+If the formula is unavailable, use the standalone installer above. To update an installed formula, run `brew upgrade mf/tap/dataz-mcp`.
 
 For Homebrew client configurations, use the absolute path printed by `echo "$(brew --prefix)/bin/dataz-mcp"`. This installs the MCP server, not the separate `dataz` CLI.
 
