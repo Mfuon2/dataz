@@ -2816,6 +2816,7 @@ export default withEnglishFallback({
     showSelectedColumns: "Pokaż wybrane",
     showSelectedColumnsHint: "Pokaż tylko pola pasujące do bieżącego wyszukiwania.",
     viewOptions: "Opcje widoku",
+    showQueryResultDdlButton: "Pokaż przycisk DDL",
     resultRunDisplayMode: "Karty wyników",
     resultRunDisplayList: "Lista",
     resultRunDisplayTabs: "Układ kafelkowy",
@@ -3710,7 +3711,7 @@ export default withEnglishFallback({
     catOther: "Inne",
     unsupported: "Plan wykonania nie jest jeszcze obsługiwany dla tej bazy danych",
     emptySql: "Brak zapytania SQL do analizy",
-    unsafe: "Ta wersja analizuje jedynie instrukcje SELECT / WITH / TABLE / VALUES",
+    unsafe: "Wybierz jedną obsługiwaną instrukcję SQL. Zakres obsługi zależy od bazy danych i trybu planu wykonania.",
   },
   profile: {
     title: "Aktualizacja zabezpieczeń danych",

@@ -3642,6 +3642,7 @@ export default withEnglishFallback({
     showSelectedColumns: "แสดงที่เลือก",
     showSelectedColumnsHint: "แสดงเฉพาะฟิลด์ที่ตรงกับการค้นหาปัจจุบัน",
     viewOptions: "ตัวเลือกมุมมอง",
+    showQueryResultDdlButton: "แสดงปุ่ม DDL",
     resultRunDisplayMode: "แท็บผลลัพธ์",
     resultRunDisplayList: "List",
     resultRunDisplayTabs: "แท็บ",
@@ -4652,7 +4653,7 @@ export default withEnglishFallback({
     catOther: "อื่น ๆ",
     unsupported: "ยังไม่รองรับ Explain Plan สำหรับฐานข้อมูลนี้",
     emptySql: "ไม่มี SQL ให้ Explain",
-    unsafe: "เวอร์ชันแรกนี้ Explain ได้เฉพาะ Statement SELECT / WITH / TABLE / VALUES",
+    unsafe: "เลือกคำสั่ง SQL ที่รองรับเพียงคำสั่งเดียว คำสั่งที่รองรับจะแตกต่างกันไปตามฐานข้อมูลและโหมดแผนการดำเนินการ",
   },
   profile: {
     title: "โปรไฟล์",

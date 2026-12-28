@@ -1165,7 +1165,7 @@ pub async fn build_sorted_query_sql(
 pub async fn build_explain_sql(
     Json(req): Json<BuildExplainSqlRequest>,
 ) -> Json<dataz_core::query_execution_sql::ExplainSqlBuildResult> {
-    Json(dataz_core::query_execution_sql::build_explain_sql(req.options))
+    Json(dataz_core::query_execution_sql::build_editor_explain_sql(req.options))
 }
 
 #[derive(Deserialize)]
