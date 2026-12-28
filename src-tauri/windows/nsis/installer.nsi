@@ -268,7 +268,15 @@ Function PageReinstall
   ${If} $WixMode = 1
     ReadRegStr $R0 HKLM "$R6" "DisplayVersion"
   ${Else}
+    ; Only substitute a promoted display version. Older installers can
+    ; leave a stale DATAZBuildVersion behind when installed over a newer one.
     ReadRegStr $R0 SHCTX "${UNINSTKEY}" "DisplayVersion"
+    ReadRegStr $R1 SHCTX "${UNINSTKEY}" "DATAZBuildVersion"
+    StrLen $R2 "$R0-beta."
+    StrCpy $R2 $R1 $R2
+    ${If} $R2 == "$R0-beta."
+      StrCpy $R0 $R1
+    ${EndIf}
   ${EndIf}
   ${IfThen} $R0 == "" ${|} StrCpy $R4 "$(unknown)" ${|}
 
@@ -1038,6 +1046,7 @@ Section Install
   ; Registry information for add/remove programs
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${PRODUCTNAME}"
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayIcon" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\""
+  WriteRegStr SHCTX "${UNINSTKEY}" "DATAZBuildVersion" "${VERSION}"
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
   WriteRegStr SHCTX "${UNINSTKEY}" "InstallLocation" "$\"$INSTDIR$\""

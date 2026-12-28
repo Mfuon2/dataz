@@ -1508,6 +1508,7 @@ async fn live_sqlserver_transfer_table_skips_rowversion_insert_column() {
         target_column_name_case: dataz_core::transfer::TransferColumnNameCase::Preserve,
         quote_target_column_names: true,
         strip_not_null: false,
+        transaction_per_table: false,
         ownership_policy: dataz_core::transfer::TransferOwnershipPolicy::Preserve,
         batch_size: 100,
     };
