@@ -228,9 +228,9 @@ describe("QueryEditor document and viewport ownership", () => {
     const { state, currentView, runtime, emit } = createHarness();
     currentView.scrollDOM.scrollTop = 220;
     currentView.dispatch({ selection: { anchor: 4 } });
-    window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { fromTabId: "another-tab" } }));
+    window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { fromTabId: "another-tab" } }));
     expect(emit).not.toHaveBeenCalled();
-    window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { fromTabId: "tab-a" } }));
+    window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { fromTabId: "tab-a" } }));
     expect(emit).toHaveBeenCalledWith("viewportChange", { scrollTop: 220, scrollLeft: 0 }, "tab-a");
     expect(emit).toHaveBeenCalledWith("selectionStateChange", { anchor: 4, head: 4 });
     emit.mockClear();
@@ -267,7 +267,7 @@ describe("QueryEditor document and viewport ownership", () => {
     runtime.editorIsActive = false;
     unmount();
     emit.mockClear();
-    window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { fromTabId: "tab-a" } }));
+    window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { fromTabId: "tab-a" } }));
     await vi.advanceTimersByTimeAsync(2000);
     expect(emit).not.toHaveBeenCalled();
   });

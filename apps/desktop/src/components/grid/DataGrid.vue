@@ -427,6 +427,7 @@ import { parseDataGridOrderByInput } from "@/lib/dataGrid/dataGridOrderByParser"
 import type { CellPosition } from "@/lib/dataGrid/gridSelection";
 import type { GridSnapshotSource } from "@/lib/gridSnapshot/gridSnapshot";
 import { createDataGridRuntimeScope } from "@/lib/dataGrid/dataGridRuntime";
+import { tabResultGroupPendingChangesState } from "@/lib/dataGrid/dataGridPendingChanges";
 import { useDataGridEditor } from "@/composables/useDataGridEditor";
 import { useDataGridSort } from "@/composables/useDataGridSort";
 import { buildDataGridStructuredOrderBy, combineDataGridOrderByInputs, useDataGridSortBuilder } from "@/composables/useDataGridSortBuilder";
@@ -855,7 +856,7 @@ const emit = defineEmits<{
 }>();
 
 const autoRefresh = useDataGridAutoRefresh({
-  canRefresh: computed(() => !isSaving.value && !props.loading),
+  canRefresh: computed(() => !isSaving.value && !props.loading && !hasPendingChanges.value && !hasPendingDataEditorDraft.value),
   refresh: () => reloadTableData("auto-refresh"),
 });
 const autoRefreshIntervalSeconds = autoRefresh.intervalSeconds;
@@ -5352,6 +5353,8 @@ watch(saveConfirmOpen, (isOpen) => {
   void connectionStore.loadSalesforceCurrentUser(props.connectionId);
 });
 
+let resyncDetailEditOnDiscard: (() => void) | undefined;
+
 const editor = useDataGridEditor({
   result: computed(() => props.result),
   editable: computed(() => effectiveEditable.value),
@@ -5371,6 +5374,7 @@ const editor = useDataGridEditor({
   onSaveConflict: (message) => toast(message, 5000),
   onAdoptedSaveCompleted: () => toast(t("grid.saveCompleted"), 3000),
   hasPendingEditorDraft: () => hasPendingDataEditorDraft.value,
+  onChangesDiscarded: () => resyncDetailEditOnDiscard?.(),
   sql: computed(() => props.sql),
   searchText,
   whereFilterInput,
@@ -6000,6 +6004,19 @@ async function onToolbarRefresh() {
 }
 
 async function reloadTableData(intent: DataGridReloadIntent) {
+  const currentResultTab = props.context === "results" && props.tabId ? queryStore.tabs.find((candidate) => candidate.id === props.tabId) : undefined;
+  const groupPendingState = currentResultTab?.mode === "query" ? tabResultGroupPendingChangesState(currentResultTab) : undefined;
+  if (intent === "auto-refresh" && (isSaving.value || props.loading || hasPendingChanges.value || hasPendingDataEditorDraft.value || groupPendingState !== undefined)) {
+    return;
+  }
+  const deferReloadPreparation = (intent === "refresh" || intent === "row-identifier-change") && currentResultTab?.mode === "query" && (currentResultTab.results?.length ?? 0) > 1 && groupPendingState !== undefined;
+  if (deferReloadPreparation) {
+    // Whole-group refresh goes through the shared pending-changes guard first,
+    // so avoid arming the busy overlay or discarding local transaction state
+    // before the user confirms replacement.
+    emit("reload", props.sql, searchText.value, currentWhereInput(), effectiveOrderBy(), pageSize.value, hasPendingConditionInputs() ? 0 : (currentPage.value - 1) * pageSize.value, intent);
+    return;
+  }
   if (transactionActive.value) {
     discardChanges();
   }
@@ -8801,6 +8818,7 @@ const {
   canCompareDetailJson,
   activeValueEditorActions,
   resetDetailEdit,
+  resyncDetailEdit,
   syncEditorFromDetailEdit,
   startDetailEdit,
   commitDetailEdit,
@@ -8815,6 +8833,7 @@ const {
   openDetailJsonCompare,
   setDetailNull,
 } = detailEdit;
+resyncDetailEditOnDiscard = resyncDetailEdit;
 
 const hasPendingDataEditorDraft = computed(() => hasPendingDetailEditorDraft.value || hasPendingInlineEditorDraft.value);
 const oracleLoadAllWouldDiscardEdits = computed(() => {
@@ -8847,7 +8866,7 @@ function dismissCellDetailPanel() {
 function escapeCellDetails() {
   // Portalled overlays may keep focus in the grid. Let their own Escape handlers win.
   // Context menus close during capture, but remain mounted until Vue's next update.
-  if (document.querySelector("[data-dbx-context-menu], [data-slot='dialog-content'][data-state='open'], [data-slot='popover-content'][data-state='open'], [data-slot='dropdown-menu-content'][data-state='open']")) return false;
+  if (document.querySelector("[data-dataz-context-menu], [data-slot='dialog-content'][data-state='open'], [data-slot='popover-content'][data-state='open'], [data-slot='dropdown-menu-content'][data-state='open']")) return false;
   // Preserve the editors' existing Escape behavior even when a toolbar button has focus.
   if (isEditingDetail.value) {
     if (activeCellDetailTab.value === "valueEditor") {
@@ -10471,7 +10490,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener("resize", refreshDataGridViewportMetrics);
   window.addEventListener("dbx:ui-scale-applied", refreshDataGridViewportMetrics);
   window.addEventListener(TABLE_DATA_GRID_COLUMN_ORDER_CHANGED_EVENT, onSynchronizedTableDataGridColumnOrderChanged);
-  window.addEventListener("dbx:before-tab-switch", captureTabSwitchViewSnapshot);
+  window.addEventListener("dataz:before-tab-switch", captureTabSwitchViewSnapshot);
   window.addEventListener("blur", clearInternalClipboardCopy);
   window.addEventListener("blur", onSqlPreviewResizeEnd);
   document.addEventListener("visibilitychange", clearInternalClipboardCopy);
@@ -10489,7 +10508,7 @@ onDeactivated(pauseCanvasGridWork);
 onUnmounted(() => {
   // Capture before teardown: a tab switch unmounts this instance, and the
   // snapshot is the only carrier of its viewport/selection. This runs after the
-  // `dbx:before-tab-switch` capture and wins, because it observes the final
+  // `dataz:before-tab-switch` capture and wins, because it observes the final
   // rendered viewport. Closing a tab blocks both writes via the cache's
   // closing-tab tombstone.
   captureTabSwitchViewSnapshot();
@@ -10518,7 +10537,7 @@ onUnmounted(() => {
   window.visualViewport?.removeEventListener("resize", refreshDataGridViewportMetrics);
   window.removeEventListener("dbx:ui-scale-applied", refreshDataGridViewportMetrics);
   window.removeEventListener(TABLE_DATA_GRID_COLUMN_ORDER_CHANGED_EVENT, onSynchronizedTableDataGridColumnOrderChanged);
-  window.removeEventListener("dbx:before-tab-switch", captureTabSwitchViewSnapshot);
+  window.removeEventListener("dataz:before-tab-switch", captureTabSwitchViewSnapshot);
   window.removeEventListener("blur", clearInternalClipboardCopy);
   window.removeEventListener("blur", onSqlPreviewResizeEnd);
   document.removeEventListener("visibilitychange", clearInternalClipboardCopy);
@@ -12363,6 +12382,7 @@ function applyGeneratedDetailValue(kind: CellValueGenerationKind, generationOpti
     preserveEmptyString: kind === "empty",
   });
   detailEditValue.value = cellEditorTextForValue(value, detail.colIndex);
+  detailEditOriginalValue.value = detailEditValue.value;
   syncEditorFromDetailEdit();
   isEditingDetail.value = activeCellDetailTab.value === "valueEditor";
   detailCell.value = { ...detailCell.value! };

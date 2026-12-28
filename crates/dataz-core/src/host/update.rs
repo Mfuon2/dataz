@@ -89,15 +89,15 @@ pub async fn fetch_latest_release_for_channel(
         UpdateChannel::Beta => Some(latest_beta_tag(&client).await?),
     };
     let endpoint = beta_tag.as_ref().map(|tag| format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json"));
-    let response = client
-        .get(endpoint.as_deref().unwrap_or(STABLE_UPDATE_ENDPOINT))
-        .timeout(std::time::Duration::from_secs(10))
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| format!("Failed to check for dataz updates: {error}"))?;
-    let mut release =
-        response.json::<TauriRelease>().await.map_err(|e| format!("Failed to parse update response: {e}"))?;
+    let mut release = fetch_manifest(&client, endpoint.as_deref().unwrap_or(STABLE_UPDATE_ENDPOINT)).await?;
+    if channel == UpdateChannel::Stable && !is_stable_manifest(&release) {
+        // The latest redirect can lag publication. Retry only the stable tag
+        // confirmed by GitHub. The installer still verifies its signed asset.
+        let stable = latest_stable_release(&client).await?;
+        let url = format!("{RELEASE_DOWNLOAD_PREFIX}{}/latest.json", stable.tag_name);
+        release = fetch_manifest(&client, &url).await?;
+        validate_stable_fallback(&release, &stable.tag_name)?;
+    }
     if let Some(tag) = beta_tag {
         release.channel = UpdateChannel::Beta;
         release.is_promoted = false;
@@ -128,17 +128,41 @@ pub async fn check_update_info(
     result.map_err(|error| format!("{manifest_error}. GitHub release lookup also failed: {error}"))
 }
 
-async fn fetch_manual_stable_update_info(current_version: &str) -> Result<UpdateInfo, String> {
-    #[derive(Deserialize)]
-    struct StableRelease {
-        tag_name: String,
-        draft: bool,
-        prerelease: bool,
-        name: Option<String>,
-        body: Option<String>,
-    }
+async fn fetch_manifest(client: &reqwest::Client, endpoint: &str) -> Result<TauriRelease, String> {
+    client
+        .get(endpoint)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|error| format!("Failed to check for Dataz updates: {error}"))?
+        .json()
+        .await
+        .map_err(|error| format!("Failed to parse update response: {error}"))
+}
 
-    let release: StableRelease = build_update_http_client()?
+fn is_stable_manifest(release: &TauriRelease) -> bool {
+    // A promotion can retain the original beta tag. Build metadata may contain hyphens.
+    release.channel == UpdateChannel::Stable && dataz_platform::version::is_stable_version(&release.version)
+}
+
+fn validate_stable_fallback(release: &TauriRelease, tag: &str) -> Result<(), String> {
+    if !is_stable_manifest(release) || normalize_version(&release.version) != normalize_version(tag) {
+        return Err("No matching stable Dataz update manifest is available.".to_string());
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct StableRelease {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    name: Option<String>,
+    body: Option<String>,
+}
+
+async fn latest_stable_release(client: &reqwest::Client) -> Result<StableRelease, String> {
+    let release: StableRelease = client
         .get(format!("{GITHUB_RELEASES_API}/latest"))
         .timeout(std::time::Duration::from_secs(8))
         .send()
@@ -153,6 +177,11 @@ async fn fetch_manual_stable_update_info(current_version: &str) -> Result<Update
         return Err("GitHub did not return a stable Dataz version".to_string());
     }
 
+    Ok(release)
+}
+
+async fn fetch_manual_stable_update_info(current_version: &str) -> Result<UpdateInfo, String> {
+    let release = latest_stable_release(&build_update_http_client()?).await?;
     let version = normalize_version(&release.tag_name);
     Ok(UpdateInfo {
         current_version: current_version.to_string(),
@@ -363,6 +392,23 @@ mod tests {
         build_update_info, normalize_version, release_identity_version, GithubReleaseMetadata, TauriRelease,
         UpdateChannel,
     };
+
+    #[test]
+    fn stable_feed_skips_prereleases_and_checks_fallback_identity() {
+        let manifest = |json: &str| serde_json::from_str::<TauriRelease>(json).unwrap();
+        for beta in [
+            manifest(r#"{"version":"1.2.3-beta.1"}"#),
+            manifest(r#"{"version":"1.2.3","channel":"beta"}"#),
+            manifest(r#"{"version":"1.2.3-rc.1+build"}"#),
+        ] {
+            assert!(!super::is_stable_manifest(&beta));
+            assert!(super::validate_stable_fallback(&beta, "v1.2.3").is_err());
+        }
+        let promoted = manifest(r#"{"version":"1.2.3","release_tag":"v1.2.3-beta.1"}"#);
+        assert!(super::validate_stable_fallback(&promoted, "v1.2.3").is_ok());
+        assert!(super::validate_stable_fallback(&promoted, "v1.2.4").is_err());
+        assert!(super::is_stable_manifest(&manifest(r#"{"version":"1.2.3+build-one"}"#)));
+    }
 
     #[test]
     fn parses_jdbc_plugin_metadata_from_latest_json() {

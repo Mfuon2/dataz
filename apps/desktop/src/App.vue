@@ -247,7 +247,8 @@ import { objectBrowserTablesToAiTreeNodes } from "@/lib/ai/objectBrowserToAiTarg
 import { aiTargetFromTab, type AiConversationBinding } from "@/lib/ai/aiConversationBinding";
 import { queryErrorSelection, type AiExternalContextRequest } from "@/lib/ai/aiExternalContext";
 import { isSchemaAware, isSingleDatabase, supportsConnectionQueryActions, usesTreeSchemaMode } from "@/lib/database/databaseFeatureSupport";
-import { codeMirrorSqlDialect, codeMirrorSqlDialectForConnection, connectionObjectTreeNodeSchema, connectionUsesDatabaseObjectTreeMode, effectiveDatabaseTypeForConnection } from "@/lib/database/jdbcDialect";
+import { codeMirrorSqlDialect, codeMirrorSqlDialectForConnection, connectionObjectTreeNodeSchema, connectionUsesDatabaseObjectTreeMode, effectiveDatabaseTypeForConnection, kingbaseSqlDatabaseType } from "@/lib/database/jdbcDialect";
+import { detectBlockedDdl, isInteractiveDdlBlockingEnabled } from "@/lib/sql/ddlExecutionGuard";
 import type { CodeMirrorSqlDialectName } from "@/lib/editor/codemirrorSqlDialect";
 import { canFormatSqlForDatabaseType, formatSqlForEditing, sqlFormatDialectForDbType } from "@/lib/sql/sqlFormatter";
 import { formatSqlSnapshotForSave } from "@/lib/sql/sqlFormatOnSave";
@@ -1275,8 +1276,11 @@ function promptActiveConnectionSelection(tabId?: string) {
 
 const {
   dangerSql,
+  dangerDialogMode,
+  dangerBlockedOperations,
   showResultChangesDialog,
   onResultChangesConfirm,
+  confirmReplaceResultGroupChanges,
   showDangerDialog,
   suppressDangerConfirm,
   tryExecute,
@@ -1284,6 +1288,7 @@ const {
   doExecute,
   cancelActiveExecution,
   requestDangerConfirmation,
+  openDdlBlockedDialog,
   tryExplain,
   onDangerConfirm,
   showSqlParameterDialog,
@@ -1542,7 +1547,9 @@ async function requestMultiDbExecute() {
 const dialogs = useDialogSources();
 const { getDatabaseOptions } = useDatabaseOptions({ activate: false });
 const { openLineageTarget, openDatabaseSearchTarget, openDiagramTarget, openObjectBrowserTableTarget, onStructureEditorSaved, openTableTarget } = useNavigationTargets(dialogs);
-const { onExecuteSql, onReloadData, onPaginate, onSort } = useDataGridActions(activeTab);
+const { onExecuteSql, onReloadData, onPaginate, onSort } = useDataGridActions(activeTab, {
+  confirmReplacePendingResultChanges: confirmReplaceResultGroupChanges,
+});
 const { setupTauriListeners, cleanupTauriListeners } = useTauriEvents({
   openTableTarget,
   openSqlFilePath,
@@ -2133,7 +2140,7 @@ watch(
   (id, previousId) => {
     if (previousId && previousId !== id && typeof window !== "undefined") {
       window.dispatchEvent(
-        new CustomEvent("dbx:before-tab-switch", {
+        new CustomEvent("dataz:before-tab-switch", {
           detail: { tabId: id, fromTabId: previousId },
         }),
       );
@@ -2840,7 +2847,8 @@ async function writeExternalSqlTab(tab: QueryTab, options: { closeAfterSave?: bo
     const result = await api.writeExternalSqlFile(tab.externalSqlPath, await formattedSqlForSave(tab), {
       expectedContentHash: options.expectedContentHash,
       expectedMissing: options.expectedMissing,
-      encoding: tab.externalSqlEncoding === "auto" ? "utf8" : tab.externalSqlEncoding,
+      // "auto" tells the backend to keep the file's current encoding (#17041).
+      encoding: tab.externalSqlEncoding ?? "auto",
     });
     if (result.kind !== "written") return "retry";
     rememberExternalSqlFileTarget(tab.externalSqlPath, { connectionId: tab.connectionId, database: tab.database, catalog: tab.catalog, schema: tab.schema });
@@ -3279,7 +3287,8 @@ async function saveExternalSqlTabAs(tab: QueryTab, preferredFileName?: string): 
     const filterExtension = currentFileName.includes(".") ? currentFileName.split(".").pop()?.toLowerCase() : isMongo ? "js" : undefined;
     const defaultName = localSqlSaveFileName({ typedName: preferredFileName, currentFileName, tabTitle: tab.title, databaseType });
     const defaultDirectory = getSqlFileDefaultSaveDirectory(tab.connectionId);
-    const saved = await api.saveExternalSqlFile(defaultName, await formattedSqlForSave(tab), filterExtension, tab.externalSqlEncoding === "auto" ? "utf8" : tab.externalSqlEncoding, defaultDirectory);
+    // "auto" keeps an overwritten file's encoding and falls back to UTF-8 for a new one (#17041).
+    const saved = await api.saveExternalSqlFile(defaultName, await formattedSqlForSave(tab), filterExtension, tab.externalSqlEncoding ?? "auto", defaultDirectory);
     if (!saved) return false;
     queryStore.linkExternalSqlPath(tab.id, saved.path, sqlFileTitleFromPath(saved.path), saved.version, tab.externalSqlEncoding);
     rememberExternalSqlFileTarget(saved.path, { connectionId: tab.connectionId, database: tab.database, catalog: tab.catalog, schema: tab.schema });
@@ -4401,6 +4410,14 @@ function onAiRequestAutoExecuteSql(sql: string, target: AiConversationBinding) {
   queryStore.updateSql(tabId, buildAppendedEditorSql(aiTargetTabSql(tabId), sql));
   selectedSql.value = "";
 
+  if (isInteractiveDdlBlockingEnabled(settingsStore.editorSettings.confirmDangerousSqlExecution, settingsStore.editorSettings.blockDdlExecution)) {
+    const ddlAssessment = detectBlockedDdl(sql, kingbaseSqlDatabaseType(connection) ?? effectiveDatabaseTypeForConnection(connection) ?? connection?.db_type);
+    if (ddlAssessment.blocked) {
+      openDdlBlockedDialog(sql, ddlAssessment.operations);
+      return;
+    }
+  }
+
   const productionAssessment = assessProductionSql(sql, connection, target.database);
   if (productionAssessment.active && productionAssessment.isMutation) {
     toast(t("production.aiReviewRequired"), 5000);
@@ -4700,7 +4717,7 @@ async function handleQuickOpenSelect(item: any) {
 
 function dispatchBeforeTabSwitch(tabId: string) {
   if (tabId === queryStore.activeTabId) return;
-  window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { tabId, fromTabId: queryStore.activeTabId } }));
+  window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { tabId, fromTabId: queryStore.activeTabId } }));
 }
 
 function activateQueryTab(tabId: string): boolean {
@@ -6420,6 +6437,8 @@ onUnmounted(() => {
           :connection-initial-tab="connectionDialogInitialTab"
           :show-danger-dialog="showDangerDialog"
           :danger-sql="dangerSql"
+          :danger-dialog-mode="dangerDialogMode"
+          :danger-blocked-operations="dangerBlockedOperations"
           :suppress-danger-confirm="suppressDangerConfirm"
           :active-database-type="activeConnection?.db_type"
           :show-sql-parameter-dialog="showSqlParameterDialog"
@@ -6452,6 +6471,7 @@ onUnmounted(() => {
             setConnectionDialogOpen(false, { restoreFocus: false });
             openSettings('tunnels');
           "
+          @open-editor-settings="(section?: string) => openSettings('editor', section)"
           @open-connection-settings="
             setConnectionDialogOpen(false, { restoreFocus: false });
             openConnectionSettings($event, 'advanced');

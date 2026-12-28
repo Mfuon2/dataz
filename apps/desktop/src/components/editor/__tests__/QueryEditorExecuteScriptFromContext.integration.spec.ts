@@ -47,7 +47,7 @@ async function executeFromContext(sql: string, rightClick: number): Promise<SqlE
   vi.spyOn(EditorView.prototype, "posAtCoords").mockReturnValue(rightClick);
   host.querySelector("[data-query-editor-root]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
   const action = await vi.waitFor(() => {
-    const button = [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")].find((item) => item.textContent?.includes("editor.contextMenu.executeScriptFromHere"));
+    const button = [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")].find((item) => item.textContent?.includes("editor.contextMenu.executeScriptFromHere"));
     expect(button).toBeDefined();
     return button!;
   });
