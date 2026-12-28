@@ -1714,6 +1714,7 @@ export default {
     promptPasswordCancel: "Cancel",
     promptRememberPassword: "Remember password",
     rememberPasswordSaveFailed: "Connected, but Dataz could not remember the password: {message}",
+    oceanbaseLoginUsernameHint: "Login username: {username}",
     mysqlMissingPasswordHint: "No database password was sent. Enter the password and try again.",
     mysqlPasswordExpiredHint: "This MySQL account's password has expired. Set a new password when prompted or update it on the server.",
     expiredPasswordTitle: "Password expired",
