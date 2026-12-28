@@ -242,6 +242,7 @@ import { sqlObjectNavigationTypeFromTableType } from "@/lib/sql/sqlNavigation";
 import type { CustomSaveHandler } from "@/composables/useDataGridEditor";
 import type { QueryMessage, QueryResult, QueryTab, RedisResultViewMode, TableInfoTab, TableStructureEditorDraft, TabOutputView, TreeNode, VectorCollectionMeta } from "@/types/database";
 import type { SqlObjectNavigationTarget } from "@/lib/sql/sqlNavigation";
+import type { SqlImportTableOriginContext } from "@/lib/import/verifyEditorTableImportTarget";
 import { sqlFormatDialectForDbType, type SqlFormatDialect } from "@/lib/sql/sqlFormatter";
 import { productionContextForDatabase } from "@/lib/database/productionSafety";
 import { isOracleFamilyTypeSource } from "@/lib/database/databaseObjectCapabilities";
@@ -1903,6 +1904,10 @@ function onHandleEditTableStructure(target: SqlObjectNavigationTarget) {
   emit("editTableStructure", props.activeTab.id, target);
 }
 
+function onHandleImportTableData(target: SqlObjectNavigationTarget, origin?: SqlImportTableOriginContext) {
+  emit("importTableData", origin?.tabId ?? props.activeTab.id, target, origin);
+}
+
 function onHandleOpenObjectSource(target: SqlObjectNavigationTarget, initialEditing: boolean) {
   emit("openObjectSource", props.activeTab.id, target, initialEditing);
 }
@@ -2691,6 +2696,7 @@ defineExpose({
                   @click-table="onHandleClickTable"
                   @view-table-data="onHandleViewTableData"
                   @edit-table-structure="onHandleEditTableStructure"
+                  @import-table-data="onHandleImportTableData"
                   @view-table-ddl="onHandleViewTableDdl"
                   @open-object-source="onHandleOpenObjectSource"
                   @click-column="onHandleClickColumn"
