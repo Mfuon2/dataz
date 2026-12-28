@@ -3043,7 +3043,13 @@ fn preview_missing_left_function_fallback_sql(
 
 fn is_preview_missing_left_function_error(error: &str) -> bool {
     let normalized = error.to_ascii_lowercase();
-    normalized.contains("function left(") && normalized.contains("does not exist")
+    if normalized.contains("function left(") && normalized.contains("does not exist") {
+        return true;
+    }
+    // MatrixOne-style servers report the same missing overload as
+    // `ERROR 20203 (HY000): invalid argument function left, bad value
+    // [JSON BIGINT]` when a JSON column holds a non-string scalar (#16799).
+    normalized.contains("invalid argument function left")
 }
 
 /// Dispatches one statement on a native PostgreSQL pool according to the
@@ -13333,6 +13339,30 @@ for line in sys.stdin:
         );
         assert!(preview_missing_left_function_fallback_sql(&options, "ERROR: syntax error", sql).is_none());
         assert!(preview_missing_left_function_fallback_sql(&QueryExecutionOptions::default(), error, sql).is_none());
+
+        // MatrixOne-style servers phrase the same missing overload differently (#16799).
+        let prefix = crate::sql_dialect::DBX_LARGE_VALUE_BYTES_COLUMN_PREFIX;
+        let matrixone_error = "ERROR 20203 (HY000): invalid argument function left, bad value [JSON BIGINT]";
+        assert_eq!(
+            preview_missing_left_function_fallback_sql(&options, matrixone_error, sql).as_deref(),
+            Some(format!("SELECT `id`, `Words` AS `Words`, CONCAT('T:100:', LENGTH(`Words`)) AS `{prefix}T_1` FROM `vocab` LIMIT 100").as_str())
+        );
+        assert!(preview_missing_left_function_fallback_sql(
+            &options,
+            matrixone_error,
+            "SELECT LEFT(Words, 100) FROM vocab"
+        )
+        .is_none());
+
+        // The generated JSON preview is `LEFT(CAST(col AS CHAR), n)`, so the retry
+        // keeps the cast but drops the wrapper.
+        let json_sql = format!(
+            "SELECT `id`, LEFT(CAST(`payload` AS CHAR), 4195) AS `payload`, CONCAT('T:4194:', LENGTH(CAST(`payload` AS CHAR))) AS `{prefix}J_1` FROM `drawing_source` LIMIT 500"
+        );
+        assert_eq!(
+            preview_missing_left_function_fallback_sql(&options, matrixone_error, &json_sql).as_deref(),
+            Some(format!("SELECT `id`, CAST(`payload` AS CHAR) AS `payload`, CONCAT('T:4194:', LENGTH(CAST(`payload` AS CHAR))) AS `{prefix}J_1` FROM `drawing_source` LIMIT 500").as_str())
+        );
     }
 
     #[cfg(unix)]

@@ -163,7 +163,7 @@ import {
   postgresTupleLocatorUnsupportedEngine,
 } from "@/lib/table/tableEditing";
 import { rowIdLocatorTableKey, rowIdLocatorUnsupported } from "@/lib/table/tableRowIdSupport";
-import { buildDataGridConditionalUpdateSql, buildDataGridContextFilterCondition, buildDataGridCountSql, buildHiveTablePropertiesSql, type DataGridContextFilterMode } from "@/lib/dataGrid/dataGridSql";
+import { buildDataGridConditionalUpdateSql, buildDataGridContextFilterCondition, buildDataGridCountSql, buildHiveTablePropertiesSql, type DataGridColumnInfo, type DataGridContextFilterMode } from "@/lib/dataGrid/dataGridSql";
 import { sumGridCountValues } from "@/lib/dataGrid/dataGridCountValue";
 import {
   buildVisibleTransposeRows,
@@ -1201,7 +1201,7 @@ type ContextFilterTarget = {
   rowIndex: number;
   col: number;
   columnName: string;
-  columnInfo?: ColumnInfo;
+  columnInfo?: DataGridColumnInfo;
   sourceResult: QueryResult;
   sourceIndex?: number;
   sourceValue: CellValue;
@@ -1242,7 +1242,7 @@ function onGridContextMenuOpen() {
           rowIndex: cell.rowIndex,
           col: cell.col,
           columnName,
-          columnInfo: props.tableMeta?.columns.find((column) => column.name === columnName),
+          columnInfo: filterColumnInfoForGridColumn(cell.col, columnName),
           sourceResult: props.result,
           sourceIndex: sourceItem.sourceIndex,
           sourceValue: sourceItem.data[cell.col] ?? null,
@@ -5830,6 +5830,15 @@ function resultColumnInfoForGridColumn(columnIndex: number): Pick<ColumnInfo, "d
   return dataType ? { data_type: dataType } : undefined;
 }
 
+function filterColumnInfoForGridColumn(columnIndex: number, columnName: string): DataGridColumnInfo | undefined {
+  const tableColumn = props.tableMeta?.columns.find((column) => column.name === columnName) ?? tableColumnForGridColumn(columnIndex);
+  const resultType = props.result.column_types?.[columnIndex]?.trim();
+  if (tableColumn) {
+    return tableColumn.data_type.trim() || !resultType ? tableColumn : { ...tableColumn, data_type: resultType };
+  }
+  return resultType ? { name: columnName, data_type: resultType, is_nullable: true } : undefined;
+}
+
 function temporalEditorConfigForColumn(columnIndex: number): TemporalCellEditorConfig | undefined {
   if (resolvedDatabaseType.value === "iotdb") {
     const resultType = props.result.column_types?.[columnIndex];
@@ -8662,7 +8671,7 @@ async function prefetchDetailSqlCondition() {
       databaseType: resolvedDatabaseType.value,
       identifierQuote: connectionStore.connectionIdentifierQuote?.(props.connectionId),
       columnName: detail.column,
-      columnInfo: props.tableMeta?.columns.find((column) => column.name === detail.column),
+      columnInfo: filterColumnInfoForGridColumn(detail.colIndex, detail.column),
       mode: "equals",
       value: detail.value,
     });
