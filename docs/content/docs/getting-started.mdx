@@ -11,11 +11,15 @@ description: "From a fresh installation to a verified SQL result."
 
 ### Homebrew on macOS
 
+Dataz is distributed through the [Dataz tap](https://github.com/Mfuon2/homebrew-tap) outside Homebrew’s default repositories. Register the tap once per Mac before installing the cask.
+
 ```sh
 brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
-brew install --cask dataz
+brew install --cask mf/tap/dataz
 dataz
 ```
+
+If Homebrew asks for confirmation, review the cask and run `brew trust --cask mf/tap/dataz` before retrying the install.
 
 ## Create a connection
 

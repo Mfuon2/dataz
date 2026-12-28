@@ -2767,6 +2767,7 @@ defineExpose({
                   :connection-color="activeResultColor"
                   :display-mode="resultRunDisplayMode"
                   :has-sibling-run-tabs="resultRuns.length > 0"
+                  :tooltip-side="resultFullscreen ? 'bottom' : 'top'"
                   class="min-w-40"
                   @select="selectResultItem"
                   @copy-sql="copySelectedResultSql"
