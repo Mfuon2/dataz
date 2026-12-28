@@ -2,7 +2,7 @@ import { Braces, Clock, Database, DatabasePlus, Eye, FileCode, FolderClosed, Lay
 
 export const objectIcons = {
   DATABASE: { icon: Database, colorClass: "text-yellow-500" },
-  TABLE: { icon: Table, colorClass: "text-muted-foreground" },
+  TABLE: { icon: Table, colorClass: "text-green-500" },
   VIEW: { icon: Eye, colorClass: "text-purple-500" },
   MATERIALIZED_VIEW: { icon: Eye, colorClass: "text-indigo-500" },
   PROCEDURE: { icon: ScrollText, colorClass: "text-blue-500" },

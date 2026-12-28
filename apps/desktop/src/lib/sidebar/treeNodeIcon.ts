@@ -45,7 +45,7 @@ export function getTreeNodeIconInfo(node: TreeNode): TreeNodeIconInfo | null {
     case "consul-root":
       return { icon: Database, colorClass: "text-blue-500" };
     case "table":
-      return { icon: Table, colorClass: "text-muted-foreground" };
+      return { icon: Table, colorClass: "text-green-500" };
     case "view":
       return { icon: Eye, colorClass: "text-purple-500" };
     case "materialized_view":

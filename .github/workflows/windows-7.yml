@@ -3,14 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       lto_benchmark:
-        description: "Compare two manual runs at the same dev commit. Verify startup on Windows 7 before changing defaults."
+        description: "Compare two manual runs at the same beta commit. Verify startup on Windows 7 before changing defaults."
         type: choice
         options: [normal, baseline, thin]
         default: normal
   schedule:
     - cron: "17 1 * * *"
   push:
-    branches: [dev]
+    branches: [beta, stable]
     paths:
       - ".github/workflows/windows-7.yml"
       - ".github/scripts/*win7*"
@@ -37,13 +37,13 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Run compatibility checks against dev
+      - name: Run compatibility checks against beta
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run windows-7.yml --repo "$GITHUB_REPOSITORY" --ref dev
+        run: gh workflow run windows-7.yml --repo "$GITHUB_REPOSITORY" --ref beta
 
   windows-win7-bundle:
-    if: github.ref == 'refs/heads/dev' && github.event_name != 'schedule'
+    if: (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && github.event_name != 'schedule'
     environment: dataz-r2
     runs-on: windows-2022
     timeout-minutes: 120
@@ -225,8 +225,8 @@ jobs:
           "AWS_LC_SYS_STATIC=1" >> $env:GITHUB_ENV
           "AWS-LC artifact hit: ${{ steps.aws-lc-artifact.outputs.run_id != '' }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload prebuilt Win7 AWS-LC on dev
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.aws-lc-artifact.outputs.run_id == ''
+      - name: Upload prebuilt Win7 AWS-LC on release lanes
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && steps.aws-lc-artifact.outputs.run_id == ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.aws-lc-artifact.outputs.name }}
@@ -301,8 +301,8 @@ jobs:
           "OPENSSL_STATIC=1" >> $env:GITHUB_ENV
           "OpenSSL artifact hit: ${{ steps.openssl-artifact.outputs.run_id != '' }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload prebuilt Win7 OpenSSL on dev
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.openssl-artifact.outputs.run_id == ''
+      - name: Upload prebuilt Win7 OpenSSL on release lanes
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && steps.openssl-artifact.outputs.run_id == ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.openssl-artifact.outputs.name }}
@@ -529,7 +529,7 @@ jobs:
           retention-days: 3
 
   duckdb-windows-driver:
-    if: github.ref == 'refs/heads/dev' && github.event_name != 'schedule'
+    if: (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && github.event_name != 'schedule'
     environment: dataz-r2
     runs-on: windows-2022
     timeout-minutes: 60

@@ -8967,8 +8967,9 @@ async function openExternalUrl(url: string) {
 .ai-markdown :deep(pre code) {
   background: none;
   padding: 0;
-  font-family: inherit;
-  font-size: inherit;
+  /* Match the enclosing pre explicitly; `inherit` loses to `.ai-markdown code` in some DOM engines. */
+  font-family: var(--dbx-ai-content-font-family, ui-monospace, monospace);
+  font-size: var(--dbx-ai-code-font-size, 0.75rem);
 }
 .ai-markdown :deep(table) {
   border-collapse: collapse;
@@ -9044,8 +9045,9 @@ html.dbx-legacy-webview.dark .ai-markdown :deep(.ai-markdown-table-wrap:hover::-
 }
 
 .ai-code-block :deep(code) {
-  font-family: inherit;
-  font-size: inherit;
+  /* Explicit values (not `inherit`) so base `code` rules cannot win the cascade in any engine. */
+  font-family: var(--dbx-ai-content-font-family, ui-monospace, monospace);
+  font-size: var(--dbx-ai-code-font-size, 0.75rem);
 }
 
 .ai-message-scroll :deep([data-slot="scroll-area-viewport"]) {
