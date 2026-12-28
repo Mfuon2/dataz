@@ -242,9 +242,11 @@ dataz plugins whose sidecar implements the `mcp/tools` bridge can be served by t
 - The tool allowlist supports exact names and plugin wildcards: `dataz_<prefix>__<tool>` allows one tool, `dataz_<prefix>__*` one plugin, and `dataz_*__*` every plugin.
 - The Web / Docker backend does not serve plugin tools.
 
+The count on a plugin card reflects that plugin's grants only. After applying changes, request `tools/list` again to see what the current session can discover. DATAZ rebuilds the list using the current policy but does not send `notifications/tools/list_changed`. If your client only fetches the list at startup, reconnect it.
+
 ### Lazy discovery (`DATAZ_MCP_PLUGIN_TOOLS`)
 
-With many plugins, one flat `tools/list` spends a lot of context on argument schemas. Set `DATAZ_MCP_PLUGIN_TOOLS=lazy` to expose only three meta tools — `dataz_plugin_list` (filterable plugin catalog), `dataz_plugin_tools` (one plugin's tools and schemas), and `dataz_plugin_call` (call by **plugin id** + tool) — so schemas enter the context on demand. `both` advertises the flat tools and the meta tools at once. Without the environment variable, new configurations list tools directly and saved modes remain unchanged. **Automatic (compatibility)** preserves the existing threshold: list directly with up to 40 plugin tools in total, otherwise use on-demand discovery.
+With many plugins, one flat `tools/list` spends a lot of context on argument schemas. Set `DATAZ_MCP_PLUGIN_TOOLS=lazy` to expose only three meta tools — `dataz_plugin_list` (filterable plugin catalog), `dataz_plugin_tools` (one plugin's tools and schemas), and `dataz_plugin_call` (call by **plugin id** + tool) — so schemas enter the context on demand. `both` advertises the flat tools and the meta tools at once. Without the environment variable, new configurations list tools directly and saved modes remain unchanged. **Automatic (compatibility)** counts only plugin tools the current session can list after applying the tool allowlist and resource permissions. It lists up to 40 tools directly and switches to on-demand discovery above 40.
 
 ## Resources
 
