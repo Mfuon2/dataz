@@ -82,7 +82,7 @@ Every package release publishes native archives and `SHA256SUMS` in [GitHub Rele
 Verify the publisher attestation with authenticated GitHub CLI before extracting the archive. This example uses the Linux x64 archive.
 
 ```bash
-gh attestation verify dataz-mcp-linux-x64-gnu.tar.gz --repo Mfuon2/dataz --deny-self-hosted-runners --cert-identity https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main &&
+gh attestation verify dataz-mcp-linux-x64-gnu.tar.gz --repo Mfuon2/dataz --deny-self-hosted-runners --cert-identity https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/stable &&
   tar -xzf dataz-mcp-linux-x64-gnu.tar.gz &&
   chmod +x dataz-mcp
 ```

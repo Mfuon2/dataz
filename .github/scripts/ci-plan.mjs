@@ -4,20 +4,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { goAgents, integrationCases, rustAgents, rustGroups } from "./ci-config.mjs";
 
-const win7InfrastructureFiles = new Set([
-  ".github/scripts/assert-win7-pe-compat.ps1",
+// Inputs that can change the standard Windows desktop build outside the Cargo graph.
+const windowsInfrastructureFiles = new Set([
   ".github/scripts/assert-windows-stack-reserve.ps1",
-  ".github/scripts/assert-webview2-win7-loader.ps1",
-  ".github/scripts/assert-win7-installer-content.ps1",
-  ".github/scripts/assert-webview2-win7-runtime.ps1",
-  ".github/scripts/prepare-webview2-win7-loader.ps1",
-  ".github/scripts/prepare-webview2-win7-runtime.ps1",
   ".github/workflows/ci.yml",
   ".github/workflows/release.yml",
-  "src-tauri/tauri.webview2-win7-fixed.conf.json",
   "src-tauri/build.rs",
 ]);
-const win7InfrastructurePrefixes = [".cargo/", "rust-toolchain", ".github/fixtures/win7-", "src-tauri/windows/nsis/", "src-tauri/src/commands/update", "crates/dataz-core/src/host/update", "crates/dataz-platform/", "vendor/"];
+const windowsInfrastructurePrefixes = [".cargo/", "rust-toolchain", "src-tauri/windows/nsis/", "src-tauri/src/commands/update", "crates/dataz-core/src/host/update", "crates/dataz-platform/", "vendor/"];
 
 function expandAffectedPackages(packages, members, affected) {
   let expanded;
@@ -87,20 +81,20 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
   const unknownMember = packages.length !== knownGroups.size || packages.some((pkg) => !knownGroups.has(pkg.name));
   const rust = rustChanged || sharedRust || unknownRust || affected.size > 0 || files.includes("scripts/core-architecture.test.mjs");
   const full = rust && (eventName !== "pull_request" || sharedRust || unknownRust || unknownMember || affected.size === 0);
-  const win7Affected = new Set(affected);
-  expandAffectedPackages(packages, members, win7Affected);
+  const windowsAffected = new Set(affected);
+  expandAffectedPackages(packages, members, windowsAffected);
   if (full) for (const pkg of packages) affected.add(pkg.name);
   expandAffectedPackages(packages, members, affected);
-  const win7InfrastructureChanged = unknownDiff || files.some((file) => win7InfrastructureFiles.has(file) || win7InfrastructurePrefixes.some((prefix) => file.startsWith(prefix)) || /^src-tauri\/tauri.*\.json$/.test(file));
-  const win7DependencyChanged = files.includes("Cargo.toml") || files.includes("Cargo.lock") || files.some((file) => /^(?:crates\/[^/]+|src-tauri)\/Cargo\.toml$/.test(file));
-  const windowsWin7Reasons = {
-    infrastructure: win7InfrastructureChanged,
-    dependency_input: win7DependencyChanged,
-    desktop_dependency: win7Affected.has("dataz"),
+  const windowsInfrastructureChanged = unknownDiff || files.some((file) => windowsInfrastructureFiles.has(file) || windowsInfrastructurePrefixes.some((prefix) => file.startsWith(prefix)) || /^src-tauri\/tauri.*\.json$/.test(file));
+  const windowsDependencyChanged = files.includes("Cargo.toml") || files.includes("Cargo.lock") || files.some((file) => /^(?:crates\/[^/]+|src-tauri)\/Cargo\.toml$/.test(file));
+  const windowsStandardReasons = {
+    infrastructure: windowsInfrastructureChanged,
+    dependency_input: windowsDependencyChanged,
+    desktop_dependency: windowsAffected.has("dataz"),
     unknown_rust: unknownRust,
     unknown_member: rust && unknownMember,
   };
-  const windowsWin7Candidate = Object.values(windowsWin7Reasons).some(Boolean);
+  const windowsDesktopAffected = Object.values(windowsStandardReasons).some(Boolean);
   const rustMatrix = !rust
     ? []
     : unknownMember
@@ -147,19 +141,30 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
     agent_integration_changed: liveMatrix.length > 0,
     duckdb_changed: nativeChanges.has("duckdb"),
     duckdb_windows: sharedRust || files.some((file) => file.startsWith("agents/drivers/duckdb/")),
-    windows_standard: windowsWin7Candidate || files.some((file) => file === ".github/scripts/assert-windows-stack-reserve.test.ps1" || file === ".github/scripts/test-windows-stack-reserve.ps1"),
-    windows_win7_bundle: win7InfrastructureChanged || win7DependencyChanged || unknownRust || (rust && unknownMember),
-    windows_win7_candidate: windowsWin7Candidate,
-    windows_win7_affected_packages: [...win7Affected].sort(),
-    windows_win7_reasons: windowsWin7Reasons,
+    windows_standard: windowsDesktopAffected || files.some((file) => file === ".github/scripts/assert-windows-stack-reserve.test.ps1" || file === ".github/scripts/test-windows-stack-reserve.ps1"),
+    windows_standard_affected_packages: [...windowsAffected].sort(),
+    windows_standard_reasons: windowsStandardReasons,
     fast: rust || agents || ciChanged,
+  };
+}
+
+// Keep the dependency graph available for formatting and lockfile validation.
+export function selectChecks(plan, eventName) {
+  const build = eventName === "push";
+  return {
+    ...plan,
+    rust_build: build && plan.rust,
+    agent_java: build && plan.agent_java,
+    agent_go_changed: build && plan.agent_go_changed,
+    agent_rust_changed: build && plan.agent_rust_changed,
+    agent_integration_changed: build && plan.agent_integration_changed,
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const root = process.cwd();
   const metadata = cargoMetadata(root);
-  const plan = planCi({
+  const affected = planCi({
     files: changedPaths(process.env.BASE_SHA, root),
     metadata,
     root,
@@ -167,6 +172,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     rustChanged: process.env.RUST_CHANGED === "true",
     agentsChanged: process.env.AGENTS_CHANGED === "true",
   });
+  const plan = selectChecks(affected, process.env.GITHUB_EVENT_NAME);
   if (process.env.GITHUB_OUTPUT) {
     const outputs = { ...plan, plan };
     appendFileSync(

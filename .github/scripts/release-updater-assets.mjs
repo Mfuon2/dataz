@@ -11,29 +11,33 @@ const version = tag.slice(1);
 const assets = resolve(directory);
 
 const updaterAssets = {
-  "darwin-x86_64": { app: "dataz_x64.app.tar.gz" },
-  "darwin-aarch64": { app: `dataz_${version}_arm64.app.tar.gz` },
+  "darwin-x86_64": { app: `dataz_${version}_x64-macOS-intel.app.tar.gz` },
+  "darwin-aarch64": { app: `dataz_${version}_arm64-macOS-apple-silicon.app.tar.gz` },
+  "windows-x86_64": { nsis: `dataz_${version}_x64-windows-setup.exe` },
+  "windows-aarch64": { nsis: `dataz_${version}_arm64-windows-setup.exe` },
   "linux-x86_64": {
-    appimage: `dataz_${version}_amd64.AppImage`,
-    deb: `dataz_${version}_amd64.deb`,
-    rpm: `dataz-${version}-1.x86_64.rpm`,
+    appimage: `dataz_${version}_amd64-linux.AppImage`,
+    deb: `dataz_${version}_amd64-debian-ubuntu.deb`,
+    rpm: `dataz-${version}-1.x86_64-fedora-rhel.rpm`,
   },
   "linux-aarch64": {
-    appimage: `dataz_${version}_arm64.AppImage`,
-    deb: `dataz_${version}_arm64.deb`,
-    rpm: `dataz_${version}_arm64.rpm`,
+    appimage: `dataz_${version}_arm64-linux.AppImage`,
+    deb: `dataz_${version}_arm64-debian-ubuntu.deb`,
+    rpm: `dataz-${version}-1.aarch64-fedora-rhel.rpm`,
   },
 };
 
 const config = JSON.parse(readFileSync(new URL("../../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
 const productName = config.productName;
-const macInstallers = { "darwin-x86_64": `dataz_${version}_x64.dmg`, "darwin-aarch64": `dataz_${version}_arm64.dmg` };
+const macInstallers = { "darwin-x86_64": `dataz_${version}_x64-macOS-intel.dmg`, "darwin-aarch64": `dataz_${version}_arm64-macOS-apple-silicon.dmg` };
 const signedAssets = Object.values(updaterAssets).flatMap(Object.values);
 const jdbcAsset = "dataz-jdbc-plugin-latest.zip";
 const expectedAssets = [...signedAssets, ...Object.values(macInstallers), jdbcAsset];
 
 if (command === "stage") {
   const targets = {
+    "x86_64-pc-windows-msvc": "windows-x86_64",
+    "aarch64-pc-windows-msvc": "windows-aarch64",
     "x86_64-apple-darwin": "darwin-x86_64",
     "aarch64-apple-darwin": "darwin-aarch64",
     "x86_64-unknown-linux-gnu": "linux-x86_64",

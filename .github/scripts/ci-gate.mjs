@@ -17,8 +17,6 @@ export function gateFailures(needs, mode) {
     packages: "packages",
     "github-scripts": "github_scripts",
     "windows-standard-check": "windows_standard",
-    "windows-win7-bundle": "windows_win7_bundle",
-    "duckdb-windows-driver": "duckdb_windows",
     jdbc: "jdbc",
     "offline-jdbc-release": "offline_jdbc",
     "nix-packaging": "nix",
@@ -33,8 +31,8 @@ export function gateFailures(needs, mode) {
     mode === "rust"
       ? {
           "fast-checks": plan.fast,
-          "rust-fmt-clippy": plan.rust,
-          "rust-test": plan.rust,
+          "rust-fmt-clippy": plan.rust_build ?? plan.rust,
+          "rust-test": plan.rust_build ?? plan.rust,
         }
       : mode === "agents"
         ? {

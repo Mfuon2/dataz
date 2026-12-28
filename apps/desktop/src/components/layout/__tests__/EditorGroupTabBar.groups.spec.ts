@@ -197,7 +197,7 @@ describe("EditorGroupTabBar group behavior", () => {
       expect(header).not.toBeNull();
       header.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
       await settle();
-      const open = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Open group in new window"));
+      const open = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Open group in new window"));
       expect(open).toBeDefined();
       open!.click();
       const sentTabs = vi.mocked(coordinator.openTabsInNewWindow).mock.calls[0][0];
@@ -206,11 +206,11 @@ describe("EditorGroupTabBar group behavior", () => {
 
       header.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
       await settle();
-      const move = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Move group to another window"));
+      const move = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Move group to another window"));
       expect(move).toBeDefined();
       move!.click();
       await settle();
-      const target = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.trim() === "Target");
+      const target = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.trim() === "Target");
       expect(target).toBeDefined();
       target!.click();
       expect(coordinator.moveTabsToWindow).toHaveBeenCalledWith(sentTabs, "dbx-tab-target");
@@ -940,7 +940,7 @@ describe("EditorGroupTabBar group behavior", () => {
 
     host.querySelector<HTMLElement>(".tab-group-header")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
     await settle();
-    const menu = document.body.querySelector<HTMLElement>("[data-dbx-context-menu]")!;
+    const menu = document.body.querySelector<HTMLElement>("[data-dataz-context-menu]")!;
     const collapseAll = Array.from(menu.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("Collapse all"));
     expect(collapseAll).toBeDefined();
     collapseAll!.click();
@@ -1048,12 +1048,12 @@ describe("EditorGroupTabBar group behavior", () => {
       await settle();
       // Current main nests tab batch actions in a submenu; the original base
       // exposes them directly. Exercise the actual menu in either layout.
-      const batchClose = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Close multiple tabs"));
+      const batchClose = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Close multiple tabs"));
       if (batchClose) {
         batchClose.click();
         await settle();
       }
-      const closeGroup = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Close group"));
+      const closeGroup = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Close group"));
       expect(closeGroup).toBeDefined();
       closeGroup!.click();
       await settle();
@@ -1095,13 +1095,13 @@ describe("EditorGroupTabBar group behavior", () => {
     pgPill.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
     await settle();
 
-    const menu = document.body.querySelector<HTMLElement>("[data-dbx-context-menu]")!;
+    const menu = document.body.querySelector<HTMLElement>("[data-dataz-context-menu]")!;
     expect(menu).not.toBeNull();
     Array.from(menu.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent?.includes("Close multiple tabs"))!
       .click();
     await settle();
-    const closeGroupItem = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Close group"));
+    const closeGroupItem = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Close group"));
     expect(closeGroupItem).toBeDefined();
     closeGroupItem!.click();
     await settle();
@@ -1132,12 +1132,12 @@ describe("EditorGroupTabBar group behavior", () => {
     const pgPill = host.querySelector<HTMLElement>(`[data-tab-id="${pgA}"]`)!;
     pgPill.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
     await settle();
-    const menu = document.body.querySelector<HTMLElement>("[data-dbx-context-menu]")!;
+    const menu = document.body.querySelector<HTMLElement>("[data-dataz-context-menu]")!;
     Array.from(menu.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent?.includes("Close multiple tabs"))!
       .click();
     await settle();
-    const closeGroupItem = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Close group"));
+    const closeGroupItem = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Close group"));
     expect(closeGroupItem).toBeDefined();
     closeGroupItem!.click();
     await settle();
@@ -1162,7 +1162,7 @@ describe("EditorGroupTabBar group behavior", () => {
     const openMenu = async (tabId: string) => {
       host.querySelector<HTMLElement>(`[data-tab-id="${tabId}"]`)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
       await settle();
-      const menu = document.body.querySelector<HTMLElement>("[data-dbx-context-menu]")!;
+      const menu = document.body.querySelector<HTMLElement>("[data-dataz-context-menu]")!;
       return Array.from(menu.querySelectorAll<HTMLButtonElement>("button"));
     };
 
@@ -1211,7 +1211,7 @@ describe("EditorGroupTabBar group behavior", () => {
       for (const tab of store.tabs) {
         host.querySelector<HTMLElement>(`[data-tab-id="${tab.id}"]`)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
         await settle();
-        const open = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.includes("Open in new window"));
+        const open = Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.includes("Open in new window"));
         expect(open, `${tab.mode} tab`).toBeDefined();
         open!.click();
         await settle();
@@ -1379,7 +1379,7 @@ describe("EditorGroupTabBar special page navigation", () => {
     expect(events).toEqual(["close-settings"]);
     tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
     await settle();
-    const menu = document.body.querySelector<HTMLElement>("[data-dbx-context-menu]")!;
+    const menu = document.body.querySelector<HTMLElement>("[data-dataz-context-menu]")!;
     const closeOther = Array.from(menu.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent?.includes("Close other tabs"))!;
     expect(closeOther).toBeDefined();
     closeOther.click();
@@ -1895,7 +1895,7 @@ describe("EditorGroupTabBar group close actions (#16437)", () => {
   async function openContextMenuOn(target: HTMLElement) {
     target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 16, clientY: 16 }));
     await settle();
-    return document.body.querySelector<HTMLElement>("[data-dbx-context-menu]")!;
+    return document.body.querySelector<HTMLElement>("[data-dataz-context-menu]")!;
   }
 
   async function openBatchCloseSubmenu(tabEl: HTMLElement) {
@@ -1904,11 +1904,11 @@ describe("EditorGroupTabBar group close actions (#16437)", () => {
     expect(batchClose).toBeDefined();
     batchClose!.click();
     await settle();
-    return Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button"));
+    return Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button"));
   }
 
   function findMenuButton(label: string) {
-    return Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")).find((button) => button.textContent?.trim() === label);
+    return Array.from(document.body.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")).find((button) => button.textContent?.trim() === label);
   }
 
   it.each([

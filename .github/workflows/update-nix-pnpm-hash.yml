@@ -1,8 +1,10 @@
 name: Update Nix pnpm hash
 
 on:
-  push:
-    branches: [main]
+  # dev requires a green `ci` check, so direct pushes to it are refused. Refresh the hash
+  # on the pull request branch instead, before it merges into dev.
+  pull_request:
+    branches: [dev]
     paths:
       # Keep this list aligned with the pnpm fixed-output inputs in ci.yml.
       - 'package.json'
@@ -28,25 +30,43 @@ jobs:
     if: github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-22.04
     steps:
-      - name: Verify push token
+      # Pull requests receive the refreshed hash on their own branch before merging into dev
+      # (dev requires a green ci check, so direct pushes are refused). Fork and Dependabot
+      # branches cannot be pushed to from here, so they are skipped.
+      - name: Decide whether to run
+        id: decide
         env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          ACTOR: ${{ github.actor }}
           PUSH_TOKEN: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN }}
         run: |
-          if [ -z "$PUSH_TOKEN" ]; then
-            echo "::error::No owner PAT configured; the default GITHUB_TOKEN cannot push to the protected main branch."
+          if [ "$EVENT" = "pull_request" ]; then
+            if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ] || [ "$ACTOR" = "dependabot[bot]" ]; then
+              echo "Skipping: this pull request branch cannot receive automated commits."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif [ -z "$PUSH_TOKEN" ]; then
+            # Protected branch rulesets require the owner PAT to bypass; GITHUB_TOKEN is rejected with GH013.
+            echo "::error::No owner PAT configured; the default GITHUB_TOKEN cannot push to a protected branch."
             exit 1
           fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
-      # main 的 ruleset 要求改动走 PR，默认 GITHUB_TOKEN 直推会被 GH013 拒掉；
-      # 用 owner PAT 后 push 以 admin 身份命中 ruleset 的 bypass（同 contributors.yml）。
+      # PR branches are unprotected, so GITHUB_TOKEN is enough there when no owner PAT exists.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.decide.outputs.run == 'true'
         with:
-          token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN }}
+          token: ${{ secrets.MCP_RELEASE_TOKEN || secrets.PROJECT_AUTOMATION_TOKEN || github.token }}
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Install Nix
+        if: steps.decide.outputs.run == 'true'
         uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
 
       - name: Update hash when needed
+        if: steps.decide.outputs.run == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -79,4 +99,4 @@ jobs:
           git add flake.nix
           git commit -m "fix(nix): update pnpm dependency hash"
           # Push only the checked commit to the triggering branch; a concurrent update must fail safely.
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"

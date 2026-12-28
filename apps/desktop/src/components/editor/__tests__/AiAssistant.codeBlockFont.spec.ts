@@ -83,16 +83,16 @@ describe("AiAssistant code block font styling (#16493)", () => {
     expect(codeBlockRule).toContain("font-size: var(--dbx-ai-code-font-size, 0.75rem);");
 
     const codeBlockCodeRule = extractRuleBlock(scopedStyle, ".ai-code-block :deep(code)");
-    expect(codeBlockCodeRule).toContain("font-family: inherit;");
-    expect(codeBlockCodeRule).toContain("font-size: inherit;");
+    expect(codeBlockCodeRule).toContain("font-family: var(--dbx-ai-content-font-family, ui-monospace, monospace);");
+    expect(codeBlockCodeRule).toContain("font-size: var(--dbx-ai-code-font-size, 0.75rem);");
 
     const markdownPreRule = extractRuleBlock(scopedStyle, ".ai-markdown :deep(pre)");
     expect(markdownPreRule).toContain("font-family: var(--dbx-ai-content-font-family, ui-monospace, monospace);");
     expect(markdownPreRule).toContain("font-size: var(--dbx-ai-code-font-size, 0.75rem);");
 
     const markdownPreCodeRule = extractRuleBlock(scopedStyle, ".ai-markdown :deep(pre code)");
-    expect(markdownPreCodeRule).toContain("font-family: inherit;");
-    expect(markdownPreCodeRule).toContain("font-size: inherit;");
+    expect(markdownPreCodeRule).toContain("font-family: var(--dbx-ai-content-font-family, ui-monospace, monospace);");
+    expect(markdownPreCodeRule).toContain("font-size: var(--dbx-ai-code-font-size, 0.75rem);");
 
     const markdownCodeRule = extractRuleBlock(scopedStyle, ".ai-markdown :deep(code)");
     expect(markdownCodeRule).toContain("font-family: var(--dbx-ai-content-font-family, ui-monospace, monospace);");

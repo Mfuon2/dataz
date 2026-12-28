@@ -21,7 +21,7 @@ The [Releases page](https://github.com/Mfuon2/dataz/releases) lists installers a
 | --- | --- |
 | Apple Silicon or Intel Mac | arm64 or x64 DMG |
 | Linux ARM64 or x86-64 | AppImage, DEB or RPM for the matching architecture |
-| Windows 10 (build 19041+) and 11 on ARM64 or x64 | Microsoft Store after certification. Requires WebView2. |
+| Windows 10 (build 19041+) and 11 on ARM64 or x64 | GitHub setup EXE or Microsoft Store after certification. Requires WebView2. |
 
 Linux compatibility depends on the processor, libc, WebKitGTK and distribution. Use DEB on compatible Debian-based systems, RPM on compatible RPM systems, or try AppImage with FUSE. Dataz Web in Docker is another option on hosts with a compatible container engine. Windows 7 remains a separate compatibility check.
 
@@ -43,19 +43,27 @@ Linux compatibility depends on the processor, libc, WebKitGTK and distribution. 
 
 ### Install Dataz with Homebrew
 
-Register the tap once per Mac. Use the explicit URL to associate the local name `mf/tap` with the Dataz owner's repository.
+Dataz is distributed through the [Dataz tap](https://github.com/Mfuon2/homebrew-tap) outside Homebrew’s default repositories. Register the tap once per Mac before installing the cask. Choose one channel.
+
+#### Stable
 
 ```sh
 brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
+brew install --cask mf/tap/dataz
 ```
 
-For beta releases use `brew install --cask mf/tap/dataz@beta`. After the first stable release, install with `brew install --cask mf/tap/dataz`. To use the short name, trust the stable cask once.
+If Homebrew asks for confirmation, review the cask and run `brew trust --cask mf/tap/dataz` before retrying the install.
+
+#### Beta
 
 ```sh
-brew trust --cask mf/tap/dataz
-brew install --cask dataz
-brew upgrade --cask dataz
+brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
+brew install --cask mf/tap/dataz@beta
 ```
+
+If prompted, review the beta cask and run `brew trust --cask mf/tap/dataz@beta` before retrying.
+
+Update the stable app with `brew upgrade --cask mf/tap/dataz`.
 
 Run `dataz` to open the IDE from the same terminal or `dataz ./query.sql` to open a file. The launcher returns immediately. If the app was installed before the launcher was added, run `brew update` and then `brew reinstall --cask mf/tap/dataz` once. Substitute `mf/tap/dataz@beta` for the beta channel.
 

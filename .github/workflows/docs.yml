@@ -2,7 +2,8 @@ name: Deploy Docs
 
 on:
   push:
-    branches: [main]
+    # stable is the released, default branch: the public docs follow it.
+    branches: [stable]
     paths: ["docs/**"]
   workflow_run:
     # Release and agent metadata are embedded during the static build, so wait for their R2 producers.

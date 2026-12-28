@@ -217,7 +217,7 @@ fn modified_ns(metadata: &std::fs::Metadata) -> String {
         .to_string()
 }
 
-fn content_hash(bytes: &[u8]) -> String {
+pub(super) fn content_hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
@@ -334,6 +334,19 @@ async fn write_external_sql_file_checked_async(
     force: bool,
     encoding: &str,
 ) -> Result<ExternalSqlFileWriteResult, String> {
+    // "auto" means "keep whatever the file already is". Writing UTF-8 for it silently
+    // re-encoded existing GBK/UTF-16 files when the editor only had the automatic mode
+    // (#17041). Resolve it against the bytes on disk first; a new file has nothing to
+    // follow, so it starts as UTF-8 like the save dialog has always produced.
+    let encoding = if encoding == "auto" {
+        match tokio::fs::read(&path).await {
+            Ok(existing) => detected_encoding(&existing),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => "utf8",
+            Err(error) => return Err(format!("Failed to read SQL file encoding before saving: {error}")),
+        }
+    } else {
+        encoding
+    };
     if !force {
         match external_sql_file_version_async(&path).await? {
             Some(current_version) => {
@@ -467,6 +480,80 @@ mod tests {
         };
         assert_eq!(content, "select '中文';");
         assert_eq!(version.content_hash, content_hash(b"select '\xD6\xD0\xCE\xC4';"));
+    }
+
+    #[tokio::test]
+    async fn auto_preserves_bom_and_refuses_lossy_gbk_writes() {
+        let path = std::env::temp_dir().join(format!("dataz-test-{}.sql", uuid::Uuid::new_v4()));
+        for encoding in ["utf8Bom", "utf16le", "utf16be"] {
+            std::fs::write(&path, encode_sql_file_text("select 1", encoding).unwrap()).unwrap();
+            write_external_sql_file_checked_async(path.clone(), "select 2".into(), None, false, true, "auto")
+                .await
+                .unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), encode_sql_file_text("select 2", encoding).unwrap());
+        }
+        let original = encode_sql_file_text("中文", "gbk").unwrap();
+        std::fs::write(&path, &original).unwrap();
+        assert!(write_external_sql_file_checked_async(path.clone(), "😀".into(), None, false, true, "auto")
+            .await
+            .is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[tokio::test]
+    async fn auto_encoding_keeps_an_existing_gbk_file_in_gbk() {
+        // #17041: an editor tab in automatic mode must not rewrite a GBK file as UTF-8.
+        let path = std::env::temp_dir().join(format!("dataz-test-{}.sql", uuid::Uuid::new_v4()));
+        std::fs::write(&path, b"select '\xD6\xD0\xCE\xC4';").unwrap();
+
+        let result = write_external_sql_file_checked_async(
+            path.clone(),
+            "select '中文';".to_string(),
+            None,
+            false,
+            true,
+            "auto",
+        )
+        .await;
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert!(matches!(result.unwrap(), ExternalSqlFileWriteResult::Written { .. }));
+        assert!(
+            bytes == b"select '\xD6\xD0\xCE\xC4';",
+            "auto encoding re-encoded the GBK file: wrote {} bytes",
+            bytes.len()
+        );
+    }
+
+    #[tokio::test]
+    async fn auto_encoding_starts_a_new_file_as_utf8() {
+        let path = std::env::temp_dir().join(format!("dataz-test-{}.sql", uuid::Uuid::new_v4()));
+
+        let result =
+            write_external_sql_file_checked_async(path.clone(), "select '中文';".to_string(), None, true, true, "auto")
+                .await;
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert!(matches!(result.unwrap(), ExternalSqlFileWriteResult::Written { .. }));
+        assert_eq!(bytes, "select '中文';".as_bytes());
+    }
+
+    #[tokio::test]
+    async fn explicit_encodings_still_override_the_file() {
+        let path = std::env::temp_dir().join(format!("dataz-test-{}.sql", uuid::Uuid::new_v4()));
+        std::fs::write(&path, "select 1;").unwrap();
+
+        let result =
+            write_external_sql_file_checked_async(path.clone(), "select '中文';".to_string(), None, false, true, "gbk")
+                .await;
+        let bytes = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert!(matches!(result.unwrap(), ExternalSqlFileWriteResult::Written { .. }));
+        assert_eq!(bytes, b"select '\xD6\xD0\xCE\xC4';");
     }
 
     #[test]

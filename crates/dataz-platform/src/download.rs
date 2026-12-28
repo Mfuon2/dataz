@@ -18,7 +18,13 @@ impl DownloadSource {
 }
 
 pub fn download_candidate_urls(github_url: &str, _r2_path: &str) -> Vec<String> {
-    vec![github_url.to_string()]
+    let mut urls = vec![github_url.to_string()];
+    if let Some(asset) = github_url.strip_prefix(GITHUB_RELEASE_DOWNLOAD_PREFIX) {
+        if asset == "agents-latest/agent-registry.signed.json" || asset.starts_with("agents-v") {
+            urls.push(format!("https://dataz-driver-mirror.leemfo.workers.dev/{asset}"));
+        }
+    }
+    urls
 }
 
 use std::pin::Pin;
@@ -375,6 +381,16 @@ mod tests {
             request.extend_from_slice(&buffer[..read]);
         }
         String::from_utf8(request).unwrap()
+    }
+
+    #[test]
+    fn driver_downloads_fall_back_to_the_matching_mirror_asset() {
+        use super::{download_candidate_urls, GITHUB_RELEASE_DOWNLOAD_PREFIX};
+        for asset in ["agents-latest/agent-registry.signed.json", "agents-v0.6.80/driver.tar.zst"] {
+            let url = format!("{GITHUB_RELEASE_DOWNLOAD_PREFIX}{asset}");
+            let urls = download_candidate_urls(&url, "unused");
+            assert_eq!(urls, vec![url, format!("https://dataz-driver-mirror.leemfo.workers.dev/{asset}")]);
+        }
     }
 
     #[test]

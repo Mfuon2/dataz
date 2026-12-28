@@ -560,11 +560,10 @@ test("reports missing smoke structures without throwing a TypeError", () => {
   assert.match(validateRecipe(recipe).join("; "), /smoke\.steps must not be empty/);
 });
 
-test("documents every checked-in recipe on both website pages", () => {
-  const pages = [join(DEFAULT_RECIPES_ROOT, "..", "..", "docs", "content", "docs", "database-lab.mdx"), join(DEFAULT_RECIPES_ROOT, "..", "..", "docs", "content", "docs", "database-lab.cn.mdx")].map((path) => readFileSync(path, "utf8"));
-
-  for (const recipe of discoverRecipes()) {
-    const entry = `\`${recipe.database}/${recipe.displayVersion}\``;
-    for (const page of pages) assert.ok(page.includes(entry), `missing ${entry} from database lab documentation`);
-  }
+// The English-only website page points readers at the recipe folder, where each
+// fixture README documents its startup command, port and seed data.
+test("the website page links to the checked-in recipes", () => {
+  const page = readFileSync(join(DEFAULT_RECIPES_ROOT, "..", "..", "docs", "content", "docs", "database-lab.mdx"), "utf8");
+  assert.ok(page.includes("https://github.com/Mfuon2/dataz/tree/stable/deploy/database"), "database lab page must link to deploy/database");
+  assert.ok(discoverRecipes().length > 0, "deploy/database must contain recipes");
 });

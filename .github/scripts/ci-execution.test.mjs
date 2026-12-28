@@ -156,14 +156,14 @@ test("failed nextest live tests propagate failure and still clean their containe
 
 test("lock preflight resolves full graphs, keeps --locked and propagates failures", () => {
   const plan = { rust: true, agent_rust: { include: [{ driver: "duckdb" }, { driver: "tdengine" }] } };
-  assert.deepEqual(lockfileManifests(plan), ["Cargo.toml", "agents/drivers/duckdb/Cargo.toml", "agents/drivers/tdengine/Cargo.toml"]);
+  assert.deepEqual(lockfileManifests(plan), ["Cargo.toml", "plugins/sdk/packager/Cargo.toml", "plugins/sdk/cli/Cargo.toml", "agents/drivers/duckdb/Cargo.toml", "agents/drivers/tdengine/Cargo.toml"]);
   assert.throws(() => lockfileManifests({ rust: false, agent_rust: { include: [{ driver: "../../unknown" }] } }));
   for (const failure of ["", "cargo"])
     withToolStubs(
       (env, commands) => {
         const result = spawnSync(process.execPath, [".github/scripts/ci-lockfiles.mjs"], { cwd: root, env, encoding: "utf8" });
         assert.equal(result.status, failure ? 23 : 0, result.stderr);
-        assert.equal(commands().length, failure ? 1 : 3);
+        assert.equal(commands().length, failure ? 1 : 5);
         for (const command of commands()) {
           assert.equal(command.args[0], "metadata");
           assert.ok(command.args.includes("--locked"));

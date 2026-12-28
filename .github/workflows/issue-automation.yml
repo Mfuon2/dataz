@@ -14,7 +14,7 @@ on:
   issue_comment:
     types: [created, edited]
   push:
-    branches: [main]
+    branches: [dev]
     paths:
       - .github/scripts/database-issue-catalog.mjs
       - .github/scripts/label-issue-database.mjs
