@@ -1001,12 +1001,12 @@ describe("EditorGroupTabBar behavior", () => {
 
     const events: Array<CustomEvent | Event> = [];
     const listener = (event: Event) => events.push(event as CustomEvent);
-    window.addEventListener("dbx:before-tab-switch", listener);
+    window.addEventListener("dataz:before-tab-switch", listener);
     // The legacy bar flushed pending edits on pointerdown, before activation.
     pointerDownOn(tabPill(host, secondId));
     tabPill(host, secondId).click();
     await settle();
-    window.removeEventListener("dbx:before-tab-switch", listener);
+    window.removeEventListener("dataz:before-tab-switch", listener);
 
     expect(events).toHaveLength(1);
     expect((events[0] as CustomEvent).detail).toEqual({ tabId: secondId, fromTabId: firstId });
@@ -1287,6 +1287,54 @@ describe("active tab reveal scrolling (issue #12010)", () => {
       mounted?.host.remove();
       animation.mockRestore();
       scrollIntoView.mockRestore();
+    }
+  });
+
+  it("renders Close all tabs right below Close right tabs when promoted and reordered in tabMenuPreferences", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useQueryStore();
+    const settings = useSettingsStore();
+    settings.editorSettings.tabGroupMode = "none";
+    settings.updateEditorSettings({
+      tabMenuPreferences: {
+        placements: {
+          splitRight: "hidden",
+          splitDown: "hidden",
+          changeOrientation: "hidden",
+          unsplit: "hidden",
+          closeOthers: "top",
+          closeBefore: "top",
+          closeAfter: "top",
+          closeAll: "top",
+        },
+        order: ["rename", "duplicate", "suffix", "copyName", "openInNewWindow", "close", "closeOthers", "closeBefore", "closeAfter", "closeAll", "pin", "saveAll", "reopen", "recentTables", "compactTitle"],
+      },
+    });
+    const first = store.createTab("pg-1", "app", "Tab 1", "query");
+    const middle = store.createTab("pg-1", "app", "Tab 2", "query");
+    const last = store.createTab("pg-1", "app", "Tab 3", "query");
+    let mounted: Mounted | undefined;
+    try {
+      mounted = mountBar(store.groups[0]!.id, [first, middle, last], middle, pinia);
+      await settle();
+
+      const stubHost = tabPill(mounted.host, middle).closest<HTMLElement>(".ctx-menu-stub") as (HTMLElement & { __ctxMenuItems?: Array<{ label: string; separator?: boolean; action?: () => void; children?: unknown[] }> }) | null;
+      const items = stubHost?.__ctxMenuItems ?? [];
+      const actions = items.filter((item) => !item.separator);
+      const labels = actions.map((item) => item.label);
+      const closeRightIndex = labels.indexOf("Close right tabs");
+      const closeAllIndex = labels.indexOf("Close all tabs");
+
+      expect(closeRightIndex).toBeGreaterThan(-1);
+      expect(closeAllIndex).toBe(closeRightIndex + 1);
+      expect(labels).not.toContain("Close multiple tabs");
+
+      actions[closeAllIndex]?.action?.();
+      expect(store.tabs).toHaveLength(0);
+    } finally {
+      mounted?.app.unmount();
+      mounted?.host.remove();
     }
   });
 });

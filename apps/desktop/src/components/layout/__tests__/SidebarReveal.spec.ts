@@ -7,7 +7,7 @@ import { beginPanelResize, endPanelResize } from "@/lib/app/panelResizeState";
 let app: ReturnType<typeof createApp>;
 let host: HTMLDivElement;
 let mountedCount: number;
-const props = reactive({ pinned: false, enabled: true, classicLayout: false, hoverEnabled: true, hoverDelay: 300 });
+const props = reactive({ pinned: false, enabled: true, classicLayout: false, hoverEnabled: true, hoverDelay: 300, workspaceMinimums: false, overlayPinned: false });
 const edge = () => host.querySelector<HTMLElement>("[data-sidebar-reveal-edge]")!;
 const panel = () => host.querySelector<HTMLElement>("[data-sidebar-reveal-panel]")!;
 const preview = () => panel().hasAttribute("data-sidebar-preview");
@@ -25,7 +25,7 @@ async function reveal() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(props, { pinned: false, enabled: true, classicLayout: false, hoverEnabled: true, hoverDelay: 300 });
+  Object.assign(props, { pinned: false, enabled: true, classicLayout: false, hoverEnabled: true, hoverDelay: 300, workspaceMinimums: false, overlayPinned: false });
   mountedCount = 0;
   host = document.createElement("div");
   document.body.append(host);
@@ -124,11 +124,11 @@ describe("sidebar hover preview", () => {
     expect(panel().style.display).toBe("none");
   });
 
-  it.each(["[data-dbx-context-menu]", '[role="menu"]', '[role="listbox"]', '[role="dialog"]', '[role="alertdialog"]'])("holds while a teleported %s is open, then closes without another mouse move", async (selector) => {
+  it.each(["[data-dataz-context-menu]", '[role="menu"]', '[role="listbox"]', '[role="dialog"]', '[role="alertdialog"]'])("holds while a teleported %s is open, then closes without another mouse move", async (selector) => {
     await reveal();
     const surface = document.createElement("div");
     if (selector.startsWith("[role")) surface.setAttribute("role", selector.split('"')[1]!);
-    else surface.setAttribute("data-dbx-context-menu", "");
+    else surface.setAttribute("data-dataz-context-menu", "");
     document.body.append(surface);
     pointer(panel(), "pointerleave");
     await advance(1000);
@@ -189,6 +189,24 @@ describe("sidebar hover preview", () => {
     props.pinned = false;
     await nextTick();
     expect(preview()).toBe(false);
+  });
+
+  it("keeps the pinned sidebar at its stored width unless the row enforces minimums", async () => {
+    props.pinned = true;
+    await nextTick();
+    expect(panel().classList.contains("shrink-0")).toBe(true);
+    expect(panel().classList.contains("min-w-[200px]")).toBe(false);
+    props.workspaceMinimums = true;
+    await nextTick();
+    expect(panel().classList.contains("shrink")).toBe(true);
+    expect(panel().classList.contains("min-w-[200px]")).toBe(true);
+  });
+
+  it("leaves the narrow-Web overlay unconstrained even when minimums are on", async () => {
+    Object.assign(props, { pinned: true, overlayPinned: true, workspaceMinimums: true });
+    await nextTick();
+    expect(panel().classList.contains("sidebar-reveal-overlay")).toBe(true);
+    expect(panel().classList.contains("min-w-[200px]")).toBe(false);
   });
 
   it("disables reveal and cancels pending opening in zen mode", async () => {

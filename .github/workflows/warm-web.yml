@@ -1,7 +1,7 @@
 name: Prepare web dependencies
 on:
   push:
-    branches: [dev]
+    branches: [beta, stable]
     paths:
       - .github/workflows/warm-web.yml
       - deploy/Dockerfile

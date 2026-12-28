@@ -236,7 +236,7 @@ describe("ContentArea query loading state on error re-execute", () => {
       tab.cancelRequestCount = 1;
       tab.isCancelling = true;
     }
-    if (reason === "switch") window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { fromTabId: tab.id, tabId: tab.id } }));
+    if (reason === "switch") window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { fromTabId: tab.id, tabId: tab.id } }));
     tab.result = { ...errorResult, sourceExecutionId: "execution", rows: [["ORA-00942: table or view does not exist error occur at position: 14"]], sourceStatement: tab.sql, sourceFrom: 0, sourceTo: tab.sql.length };
     tab.isExecuting = false;
     tab.isCancelling = false;

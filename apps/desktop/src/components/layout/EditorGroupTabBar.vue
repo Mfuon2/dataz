@@ -2010,7 +2010,7 @@ function dispatchBeforeTabSwitch(tabId: string) {
     return;
   }
   lastDispatchedSwitchTabId = tabId;
-  window.dispatchEvent(new CustomEvent("dbx:before-tab-switch", { detail: { tabId, fromTabId: props.activeTabId } }));
+  window.dispatchEvent(new CustomEvent("dataz:before-tab-switch", { detail: { tabId, fromTabId: props.activeTabId } }));
 }
 
 function activateTab(tabId: string) {

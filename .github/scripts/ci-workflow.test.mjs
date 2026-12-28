@@ -94,7 +94,7 @@ test("contributor snapshot routing preserves docs deployment and mixed frontend 
   assert.match(job("changes"), /frontend:\s+- 'apps\/desktop\/\*\*'\s+- 'docs\/\*\*'/);
   const docsWorkflow = readFileSync(new URL("../workflows/docs.yml", import.meta.url), "utf8");
   assert.match(docsWorkflow, /paths: \["docs\/\*\*"\]/);
-  for (const file of ["contributors", "issue-claim", "notify", "plugin-dev-host", "spam-comment-guard"]) {
+  for (const file of ["contributors", "issue-automation", "notify", "plugin-dev-host"]) {
     assert.ok(job("changes").includes(`- '.github/workflows/${file}.yml'`));
   }
   for (const file of ["contributor-snapshot", "update-contributors"]) {
@@ -340,6 +340,9 @@ test("Java CI acquires before original commands without retrying packaging or te
   for (const name of ["jdbc", "offline-jdbc-release"]) {
     assert.ok(job(name).includes("python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh"));
   }
+  assert.ok(job("jdbc").includes("python3 .github/scripts/ci-gradle.py jdbc-test -- ./gradlew --no-daemon test --tests app.dbx.jdbc.LargeResponseRecoveryTest --tests app.dbx.jdbc.StatementCancelTest --tests app.dbx.jdbc.DeferredLobValuesTest"));
+  const release = readFileSync(new URL("../workflows/agents-release.yml", import.meta.url), "utf8");
+  assert.ok(release.includes("python3 .github/scripts/ci-gradle.py jdbc -- ./package.sh"));
   assert.ok(job("github-scripts").includes("python3 .github/scripts/ci-gradle.test.py"));
 });
 
@@ -464,7 +467,7 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   const win7 = job("windows-win7-bundle");
   assert.doesNotMatch(workflow, /windows-win7-bundle|duckdb-windows-driver|x86_64-win7-windows-msvc/);
   assert.doesNotMatch(legacy, /pull_request:/);
-  assert.match(legacy, /branches: \[dev\]/);
+  assert.match(legacy, /branches: \[beta, stable\]/);
   assert.match(legacy, /workflow_dispatch:/);
   assert.match(legacy, /schedule:/);
   assert.doesNotMatch(win7, /x86_64-pc-windows-msvc|Setup Rust for standard Windows/);
@@ -509,7 +512,7 @@ test("Win7 TLS artifact names ignore the workspace lockfile", () => {
   assert.doesNotMatch(win7, /WIN7_PREBUILT_ARTIFACT_NAME: win7-(?:aws-lc|openssl).*hashFiles\('Cargo\.lock'/);
 });
 
-test("Win7 TLS artifacts come from dev and retain a build fallback", () => {
+test("Win7 TLS artifacts come from release lanes and retain a build fallback", () => {
   const win7 = job("windows-win7-bundle");
   assert.ok(win7.includes("actions: read"));
   assert.doesNotMatch(win7, /uses: actions\/cache(?:\/restore|\/save)?@v4/);
@@ -519,12 +522,12 @@ test("Win7 TLS artifacts come from dev and retain a build fallback", () => {
   ]) {
     assert.ok(win7.includes(`if: steps.${id}.outputs.run_id != ''`));
     assert.ok(win7.includes(`if: steps.${id}.outputs.run_id == ''`));
-    assert.ok(win7.includes(`if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.${id}.outputs.run_id == ''`));
+    assert.ok(win7.includes(`if: github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && steps.${id}.outputs.run_id == ''`));
     assert.ok(win7.includes(`name: \${{ steps.${id}.outputs.name }}`));
     assert.ok(win7.indexOf(`name: Find prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`));
     assert.ok(win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Build prebuilt Win7 ${name}`));
-    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on dev`));
-    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on dev`));
+    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on release lanes`));
+    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on release lanes`));
   }
 });
 

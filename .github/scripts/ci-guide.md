@@ -2,7 +2,7 @@
 
 Paths in this guide are relative to `.github/`.
 
-Pull requests run fast checks, script tests, frontend lint, type checks and unit tests for affected areas. Pushes to dev run the selected native builds, Rust tests, packaging and database integrations. Windows 7 runs separately on dev, nightly and by manual dispatch. Promotion requires a successful dev CI run for the source SHA before beta and a successful beta release before stable. The existing
+Pull requests run fast checks, script tests, frontend lint, type checks and unit tests for affected areas. Pushes to dev run the selected Rust tests and database integrations. Building and packaging (npm packages, offline JDBC payload, Nix closures, standard Windows compilation, web dependency images, fnOS and Windows 7 bundles) run only on the beta and stable release lanes: pull requests targeting beta or stable, and pushes to them. Windows 7 also runs nightly against beta and by manual dispatch. Promotion requires a successful dev CI run for the source SHA before beta and a successful beta release before stable. The existing
 `rust` and `agents` aggregate check names remain; `ci` additionally summarizes all
 selected jobs. None of these gates accepts a failed, cancelled, missing, or
 unexpectedly skipped prerequisite. The gates are guarded by
@@ -83,11 +83,11 @@ whose development dependency is `dataz-core`.
   cases. Shared Agent inputs conservatively select all existing Agent checks.
   Windows DuckDB packaging is selected by its own inputs or shared build/lock
   changes, not every change to its development dependency's source.
-- On dev, standard Windows compilation follows desktop reverse dependencies.
-  Windows 7 installer validation runs independently on relevant dev pushes,
-  nightly and on manual dispatch against dev. It does not block PRs or releases.
-- Frontend checks run on affected PRs and pushes. Package, JDBC, offline
-  payload and Nix builds run only on matching pushes.
+- On the beta and stable lanes, standard Windows compilation follows desktop reverse
+  dependencies. Windows 7 installer validation runs independently on relevant beta
+  and stable pushes, nightly against beta and on manual dispatch. It does not block PRs or releases.
+- Frontend checks run on affected PRs and pushes. JDBC builds run on matching
+  pushes. Package, offline payload and Nix builds run only on the beta and stable lanes.
 
 Contributor snapshots refresh weekly, at 02:00 Monday in Asia/Shanghai, and can
 still be refreshed manually. An unchanged snapshot keeps its existing timestamp

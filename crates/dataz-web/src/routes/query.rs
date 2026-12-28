@@ -1165,7 +1165,7 @@ pub async fn build_sorted_query_sql(
 pub async fn build_explain_sql(
     Json(req): Json<BuildExplainSqlRequest>,
 ) -> Json<dataz_core::query_execution_sql::ExplainSqlBuildResult> {
-    Json(dataz_core::query_execution_sql::build_explain_sql(req.options))
+    Json(dataz_core::query_execution_sql::build_editor_explain_sql(req.options))
 }
 
 #[derive(Deserialize)]
@@ -1467,6 +1467,12 @@ pub async fn build_executable_object_source_statements(
     dataz_core::object_source_sql::build_executable_object_source_statements(req.input)
         .map(Json)
         .map_err(AppError::from)
+}
+
+pub async fn build_new_object_source_statements(
+    Json(req): Json<BuildExecutableObjectSourceRequest>,
+) -> Result<Json<dataz_core::object_source_sql::NewObjectSourceStatements>, AppError> {
+    dataz_core::object_source_sql::build_new_object_source_statements(req.input).map(Json).map_err(AppError::from)
 }
 
 pub async fn build_oracle_type_management_sql(

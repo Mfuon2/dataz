@@ -15,3 +15,24 @@ description: "Identify the failed step before changing your settings."
 ## Report a problem
 
 Include your Dataz version, operating system, database version and the shortest steps that reproduce it in a [GitHub issue](https://github.com/Mfuon2/dataz/issues/new). Remove passwords, tokens, customer data and private hostnames from logs and screenshots.
+
+## NVIDIA acceleration and startup recovery on Linux
+
+On native Wayland, Dataz tries GPU acceleration with a usable NVIDIA render device, driver 555 or later and WebKitGTK 2.52.6 or later. AppImages, known affected distribution builds and NVIDIA setups with an unknown device or version keep compatibility mode. Existing protections for Nouveau, software rendering and affected AMD devices still apply.
+
+On hybrid laptops, NVIDIA can drive the display while Intel or AMD renders the page. Dataz handles NVIDIA explicit sync separately. WebKitGTK normally chooses between DMA-BUF and shared memory (SHM) for buffer transport. GPU rendering can work with SHM, though forcing SHM can change which GPU renders the page.
+
+If GTK falls back to X11 during an automatic NVIDIA acceleration attempt, Dataz restarts in compatibility mode. If that restart fails, Dataz starts directly in compatibility mode the next time it uses the same display connection. Dataz reassesses acceleration when the Wayland connection returns.
+
+On Wayland, an automatic acceleration attempt can fail if Dataz exits abnormally before the main window stabilizes. Dataz then uses compatibility mode on the next launch with the same configuration. Dataz reassesses the setup when the render device, GPU driving the display, desktop environment, driver or WebKitGTK build changes. Switching ports on the same GPU alone does not trigger a retry.
+
+Quit Dataz completely, including its tray process, then choose one of these commands. A retry applies only to this launch. If GTK falls back to X11, Dataz keeps any previous crash record. Run the retry command again on Wayland.
+
+| Goal | Command |
+| --- | --- |
+| Retry automatic acceleration and clear the fallback after a stable start | `DATAZ_LINUX_GPU_RETRY=1 dataz` |
+| Use compatibility mode for a black or blank window | `WEBKIT_DISABLE_DMABUF_RENDERER=1 dataz` |
+| Allow acceleration with the NVIDIA explicit sync workaround | `WEBKIT_DISABLE_DMABUF_RENDERER=0 __NV_DISABLE_EXPLICIT_SYNC=1 dataz` |
+| Allow acceleration with SHM transport only | `WEBKIT_DISABLE_DMABUF_RENDERER=0 WEBKIT_DMABUF_RENDERER_FORCE_SHM=1 dataz` |
+
+Dataz respects WebKitGTK and NVIDIA environment variables set by you or your package launcher. Setting `WEBKIT_DISABLE_DMABUF_RENDERER` bypasses automatic recovery for that launch. With `0`, your distribution may still select SHM. Include the terminal's `[GPU]` and `[WINDOW]` lines in bug reports.

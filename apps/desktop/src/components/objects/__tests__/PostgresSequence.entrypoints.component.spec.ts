@@ -156,7 +156,7 @@ it.each(["postgres", "jdbc", "opengauss", "gaussdb"] as const)("keeps source vie
   const row = [...host.querySelectorAll<HTMLElement>("[title]")].find((element) => element.title === 'seq"name')!.closest<HTMLElement>(".cursor-default")!;
   row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   await nextTick();
-  const menuButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")];
+  const menuButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")];
   expect(menuButtons.some((button) => button.textContent?.trim() === i18n.global.t("contextMenu.viewSource"))).toBe(true);
   const properties = menuButtons.find((button) => button.textContent?.trim() === i18n.global.t("postgresSequence.title"));
   expect(!!properties).toBe(dbType === "postgres");

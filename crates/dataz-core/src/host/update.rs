@@ -89,15 +89,15 @@ pub async fn fetch_latest_release_for_channel(
         UpdateChannel::Beta => Some(latest_beta_tag(&client).await?),
     };
     let endpoint = beta_tag.as_ref().map(|tag| format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json"));
-    let response = client
-        .get(endpoint.as_deref().unwrap_or(STABLE_UPDATE_ENDPOINT))
-        .timeout(std::time::Duration::from_secs(10))
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| format!("Failed to check for dataz updates: {error}"))?;
-    let mut release =
-        response.json::<TauriRelease>().await.map_err(|e| format!("Failed to parse update response: {e}"))?;
+    let mut release = fetch_manifest(&client, endpoint.as_deref().unwrap_or(STABLE_UPDATE_ENDPOINT)).await?;
+    if channel == UpdateChannel::Stable && !is_stable_manifest(&release) {
+        // The latest redirect can lag publication. Retry only the stable tag
+        // confirmed by GitHub. The installer still verifies its signed asset.
+        let stable = latest_stable_release(&client).await?;
+        let url = format!("{RELEASE_DOWNLOAD_PREFIX}{}/latest.json", stable.tag_name);
+        release = fetch_manifest(&client, &url).await?;
+        validate_stable_fallback(&release, &stable.tag_name)?;
+    }
     if let Some(tag) = beta_tag {
         release.channel = UpdateChannel::Beta;
         release.is_promoted = false;
@@ -120,6 +120,7 @@ pub async fn check_update_info(
 ) -> Result<UpdateInfo, String> {
     let manifest_error = match fetch_latest_release_for_channel(locale, source, channel).await {
         Ok(release) => return Ok(build_update_info(release, current_version)),
+        Err(error) if error.starts_with(RATE_LIMIT) => return Err(error),
         Err(error) if channel == UpdateChannel::Stable => error,
         Err(error) => return Err(error),
     };
@@ -128,31 +129,74 @@ pub async fn check_update_info(
     result.map_err(|error| format!("{manifest_error}. GitHub release lookup also failed: {error}"))
 }
 
-async fn fetch_manual_stable_update_info(current_version: &str) -> Result<UpdateInfo, String> {
-    #[derive(Deserialize)]
-    struct StableRelease {
-        tag_name: String,
-        draft: bool,
-        prerelease: bool,
-        name: Option<String>,
-        body: Option<String>,
-    }
+const RATE_LIMIT: &str = "GitHub has rate-limited the Dataz update check";
 
-    let release: StableRelease = build_update_http_client()?
-        .get(format!("{GITHUB_RELEASES_API}/latest"))
-        .timeout(std::time::Duration::from_secs(8))
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| error.to_string())?
-        .json()
-        .await
-        .map_err(|error| error.to_string())?;
+fn check_response(response: reqwest::Response) -> Result<reqwest::Response, String> {
+    let headers = response.headers();
+    let retry = headers.get("retry-after").and_then(|h| h.to_str().ok());
+    let exhausted = headers.get("x-ratelimit-remaining").is_some_and(|h| h == "0");
+    if response.status() == 429 || (response.status() == 403 && (exhausted || retry.is_some())) {
+        let advice = match retry.and_then(|s| s.parse::<u64>().ok()) {
+            Some(seconds) => format!("Try again in {seconds} seconds."),
+            None => "Try again later.".to_owned(),
+        };
+        return Err(format!("{RATE_LIMIT}. {advice}"));
+    }
+    response.error_for_status().map_err(|e| e.to_string())
+}
+
+async fn fetch_manifest(client: &reqwest::Client, endpoint: &str) -> Result<TauriRelease, String> {
+    check_response(
+        client.get(endpoint).send().await.map_err(|error| format!("Failed to check for Dataz updates: {error}"))?,
+    )?
+    .json()
+    .await
+    .map_err(|error| format!("Failed to parse update response: {error}"))
+}
+
+fn is_stable_manifest(release: &TauriRelease) -> bool {
+    // A promotion can retain the original beta tag. Build metadata may contain hyphens.
+    release.channel == UpdateChannel::Stable && dataz_platform::version::is_stable_version(&release.version)
+}
+
+fn validate_stable_fallback(release: &TauriRelease, tag: &str) -> Result<(), String> {
+    if !is_stable_manifest(release) || normalize_version(&release.version) != normalize_version(tag) {
+        return Err("No matching stable Dataz update manifest is available.".to_string());
+    }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct StableRelease {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    name: Option<String>,
+    body: Option<String>,
+}
+
+async fn latest_stable_release(client: &reqwest::Client) -> Result<StableRelease, String> {
+    let release: StableRelease = check_response(
+        client
+            .get(format!("{GITHUB_RELEASES_API}/latest"))
+            .timeout(std::time::Duration::from_secs(8))
+            .send()
+            .await
+            .map_err(|error| error.to_string())?,
+    )?
+    .json()
+    .await
+    .map_err(|error| error.to_string())?;
     let stable_tag = regex::Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+$").unwrap();
     if release.draft || release.prerelease || !stable_tag.is_match(&release.tag_name) {
         return Err("GitHub did not return a stable Dataz version".to_string());
     }
 
+    Ok(release)
+}
+
+async fn fetch_manual_stable_update_info(current_version: &str) -> Result<UpdateInfo, String> {
+    let release = latest_stable_release(&build_update_http_client()?).await?;
     let version = normalize_version(&release.tag_name);
     Ok(UpdateInfo {
         current_version: current_version.to_string(),
@@ -184,8 +228,8 @@ async fn latest_beta_tag(client: &reqwest::Client) -> Result<String, String> {
         .query(&[("per_page", "100")])
         .send()
         .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| format!("Failed to find dataz beta releases: {error}"))?;
+        .map_err(|error| format!("Failed to find Dataz beta releases: {error}"))?;
+    let response = check_response(response)?;
     let releases = response.json::<Vec<GithubRelease>>().await.map_err(|error| error.to_string())?;
     let beta_tag = regex::Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]{8}\.[0-9]+$").unwrap();
     releases
@@ -363,6 +407,23 @@ mod tests {
         build_update_info, normalize_version, release_identity_version, GithubReleaseMetadata, TauriRelease,
         UpdateChannel,
     };
+
+    #[test]
+    fn stable_feed_skips_prereleases_and_checks_fallback_identity() {
+        let manifest = |json: &str| serde_json::from_str::<TauriRelease>(json).unwrap();
+        for beta in [
+            manifest(r#"{"version":"1.2.3-beta.1"}"#),
+            manifest(r#"{"version":"1.2.3","channel":"beta"}"#),
+            manifest(r#"{"version":"1.2.3-rc.1+build"}"#),
+        ] {
+            assert!(!super::is_stable_manifest(&beta));
+            assert!(super::validate_stable_fallback(&beta, "v1.2.3").is_err());
+        }
+        let promoted = manifest(r#"{"version":"1.2.3","release_tag":"v1.2.3-beta.1"}"#);
+        assert!(super::validate_stable_fallback(&promoted, "v1.2.3").is_ok());
+        assert!(super::validate_stable_fallback(&promoted, "v1.2.4").is_err());
+        assert!(super::is_stable_manifest(&manifest(r#"{"version":"1.2.3+build-one"}"#)));
+    }
 
     #[test]
     fn parses_jdbc_plugin_metadata_from_latest_json() {
@@ -634,4 +695,26 @@ mod tests {
         assert!(super::is_channel_update_available(UpdateChannel::Stable, "0.6.60", "0.6.60-beta.20261028.1"));
         assert!(!super::is_channel_update_available(UpdateChannel::Stable, "0.6.60", "0.6.60"));
     }
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn throttled_manifest_reports_delay_without_repeating_request() {
+    use std::io::{Read, Write};
+    let socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("http://{}/latest.json", socket.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = socket.accept().unwrap();
+        let mut request = [0; 4096];
+        assert!(stream.read(&mut request).unwrap() > 0);
+        stream
+            .write_all(
+                b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 90\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .unwrap();
+    });
+    let client = reqwest::Client::builder().no_proxy().timeout(std::time::Duration::from_secs(3)).build().unwrap();
+    let error = fetch_manifest(&client, &endpoint).await.err().unwrap();
+    server.join().unwrap();
+    assert!(error.starts_with(RATE_LIMIT) && error.contains("90 seconds"));
 }

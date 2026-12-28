@@ -164,7 +164,7 @@ async function openContextMenuOn(target: HTMLElement) {
 }
 
 function contextMenuButtons(): HTMLButtonElement[] {
-  return [...document.querySelectorAll<HTMLButtonElement>("[data-dbx-context-menu] button")];
+  return [...document.querySelectorAll<HTMLButtonElement>("[data-dataz-context-menu] button")];
 }
 
 function findContextMenuButton(prefix: string): HTMLButtonElement | undefined {
@@ -182,7 +182,7 @@ afterEach(() => {
     app.unmount();
     host.remove();
   }
-  document.querySelectorAll("[data-dbx-context-menu]").forEach((menu) => menu.remove());
+  document.querySelectorAll("[data-dataz-context-menu]").forEach((menu) => menu.remove());
 });
 
 describe("DataGrid cell-level rollback", () => {

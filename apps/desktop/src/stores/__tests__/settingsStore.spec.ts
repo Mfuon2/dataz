@@ -224,7 +224,7 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ welcomePageMode: "workspace", welcomePageModeDefaultVersion: WELCOME_PAGE_DEFAULT_VERSION }).welcomePageMode).toBe("workspace");
   });
 
-  it("defaults SQL formatter layout to Dataz and preserves an explicitly selected Classic layout", () => {
+  it("defaults SQL formatter layout to Dataz and preserves an explicitly selected Classic or ClauseNewline layout", () => {
     expect(DEFAULT_EDITOR_SETTINGS.sqlFormatter.layoutStyle).toBe("dbx");
     expect(normalizeEditorSettings({}).sqlFormatter.layoutStyle).toBe("dbx");
     expect(
@@ -232,6 +232,11 @@ describe("normalizeEditorSettings", () => {
         sqlFormatter: { ...DEFAULT_EDITOR_SETTINGS.sqlFormatter, layoutStyle: "classic" },
       }).sqlFormatter.layoutStyle,
     ).toBe("classic");
+    expect(
+      normalizeEditorSettings({
+        sqlFormatter: { ...DEFAULT_EDITOR_SETTINGS.sqlFormatter, layoutStyle: "clauseNewline" },
+      }).sqlFormatter.layoutStyle,
+    ).toBe("clauseNewline");
   });
 
   it("defaults compact tab titles on and keeps an explicit choice packed with its version marker", () => {
@@ -271,6 +276,13 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({}).ddlOpenMode).toBe("dialog");
     expect(normalizeEditorSettings({ ddlOpenMode: "tab" }).ddlOpenMode).toBe("tab");
     expect(normalizeEditorSettings({ ddlOpenMode: "invalid" } as any).ddlOpenMode).toBe("dialog");
+  });
+
+  it("defaults DDL display mode to formatted and preserves original (#16751)", () => {
+    expect(DEFAULT_EDITOR_SETTINGS.ddlDisplayMode).toBe("formatted");
+    expect(normalizeEditorSettings({}).ddlDisplayMode).toBe("formatted");
+    expect(normalizeEditorSettings({ ddlDisplayMode: "original" }).ddlDisplayMode).toBe("original");
+    expect(normalizeEditorSettings({ ddlDisplayMode: "invalid" } as any).ddlDisplayMode).toBe("formatted");
   });
 
   it("keeps automatic DDL refresh disabled unless explicitly enabled", () => {
@@ -353,6 +365,8 @@ describe("normalizeEditorSettings", () => {
   it("preserves optional UI colors in customThemes and customThemeColors", () => {
     const customColors: CustomThemeColors = {
       ...DEFAULT_CUSTOM_THEME_COLORS,
+      schema: "#89b4fa",
+      alias: "#f5c2e7",
       background: "#101010",
       foreground: "#f0f0f0",
       activeLine: "#202020",
@@ -373,12 +387,18 @@ describe("normalizeEditorSettings", () => {
         },
       ],
     });
+    expect(DEFAULT_CUSTOM_THEME_COLORS.schema).toBeUndefined();
+    expect(DEFAULT_CUSTOM_THEME_COLORS.alias).toBeUndefined();
+    expect(normalized.customThemeColors.schema).toBe("#89b4fa");
+    expect(normalized.customThemeColors.alias).toBe("#f5c2e7");
     expect(normalized.customThemeColors.activeLine).toBe("#202020");
     expect(normalized.customThemeColors.selection).toBe("#303030");
     expect(normalized.customThemeColors.cursor).toBe("#ff00ff");
     expect(normalized.customThemeColors.gutterBackground).toBe("#151515");
     expect(normalized.customThemeColors.lineNumber).toBe("#666666");
     expect(normalized.customThemeColors.matchingBracket).toBe("#444444");
+    expect(normalized.customThemes[0].colors.schema).toBe("#89b4fa");
+    expect(normalized.customThemes[0].colors.alias).toBe("#f5c2e7");
     expect(normalized.customThemes[0].colors.activeLine).toBe("#202020");
     expect(normalized.customThemes[0].colors.gutterBackground).toBe("#151515");
   });
@@ -932,6 +952,12 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ resultRunDisplayMode: "invalid" as any }).resultRunDisplayMode).toBe("tabs");
   });
 
+  it("keeps the DDL button visible unless explicitly disabled", () => {
+    expect(normalizeEditorSettings({}).showQueryResultDdlButton).toBe(true);
+    expect(normalizeEditorSettings({ showQueryResultDdlButton: false }).showQueryResultDdlButton).toBe(false);
+    expect(normalizeEditorSettings({ showQueryResultDdlButton: "false" } as any).showQueryResultDdlButton).toBe(true);
+  });
+
   it("defaults multi-statement execution to the result table and preserves the summary option", () => {
     expect(normalizeEditorSettings({}).multiStatementDefaultView).toBe("result");
     expect(normalizeEditorSettings({ multiStatementDefaultView: "summary" }).multiStatementDefaultView).toBe("summary");
@@ -1342,6 +1368,41 @@ describe("normalizeEditorSettings - continueOnErrorOnBatch", () => {
   });
 });
 
+describe("normalizeEditorSettings - blockDdlExecution", () => {
+  it("defaults blockDdlExecution to false", () => {
+    expect(normalizeEditorSettings({}).blockDdlExecution).toBe(false);
+  });
+
+  it("preserves enabled blockDdlExecution while confirmDangerousSqlExecution is enabled", () => {
+    expect(normalizeEditorSettings({ blockDdlExecution: true }).blockDdlExecution).toBe(true);
+    expect(normalizeEditorSettings({ confirmDangerousSqlExecution: true, blockDdlExecution: true }).blockDdlExecution).toBe(true);
+  });
+
+  it("forces blockDdlExecution to false when parent confirmDangerousSqlExecution is disabled", () => {
+    expect(normalizeEditorSettings({ confirmDangerousSqlExecution: false, blockDdlExecution: true }).blockDdlExecution).toBe(false);
+  });
+
+  it("treats non-boolean values as false", () => {
+    expect(normalizeEditorSettings({ blockDdlExecution: "yes" } as any).blockDdlExecution).toBe(false);
+    expect(normalizeEditorSettings({ blockDdlExecution: 1 } as any).blockDdlExecution).toBe(false);
+  });
+
+  it("keeps updateEditorSettings consistent when toggling confirmDangerousSqlExecution", async () => {
+    setActivePinia(createPinia());
+    const { useSettingsStore } = await import("@/stores/settingsStore");
+    const store = useSettingsStore();
+    store.updateEditorSettings({ confirmDangerousSqlExecution: true, blockDdlExecution: true });
+    expect(store.editorSettings.blockDdlExecution).toBe(true);
+
+    store.updateEditorSettings({ confirmDangerousSqlExecution: false });
+    expect(store.editorSettings.confirmDangerousSqlExecution).toBe(false);
+    expect(store.editorSettings.blockDdlExecution).toBe(false);
+
+    store.updateEditorSettings({ blockDdlExecution: true });
+    expect(store.editorSettings.blockDdlExecution).toBe(false);
+  });
+});
+
 describe("normalizeEditorSettings - pinResultTabOnClick", () => {
   it("defaults pinResultTabOnClick to true", () => {
     expect(normalizeEditorSettings({}).pinResultTabOnClick).toBe(true);
@@ -1421,6 +1482,15 @@ describe("normalizeEditorSettings - completionTriggerMode", () => {
     expect(normalizeEditorSettings({ completionTriggerMode: undefined } as any).completionTriggerMode).toBe("positional");
     expect(normalizeEditorSettings({ completionTriggerMode: null } as any).completionTriggerMode).toBe("positional");
     expect(normalizeEditorSettings({ completionTriggerMode: 123 } as any).completionTriggerMode).toBe("positional");
+  });
+});
+
+describe("normalizeEditorSettings - snippetCompletionSingleLine", () => {
+  it("keeps the template layout unless single-line completion is explicitly enabled", () => {
+    expect(normalizeEditorSettings({}).snippetCompletionSingleLine).toBe(false);
+    expect(normalizeEditorSettings({ snippetCompletionSingleLine: "yes" as unknown as boolean }).snippetCompletionSingleLine).toBe(false);
+    expect(normalizeEditorSettings({ snippetCompletionSingleLine: false }).snippetCompletionSingleLine).toBe(false);
+    expect(normalizeEditorSettings({ snippetCompletionSingleLine: true }).snippetCompletionSingleLine).toBe(true);
   });
 });
 

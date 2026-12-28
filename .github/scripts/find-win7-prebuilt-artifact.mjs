@@ -6,7 +6,7 @@ export function selectTrustedArtifact(artifacts, name, repositoryId) {
     .filter((artifact) =>
       artifact.name === name &&
       !artifact.expired &&
-      ["dev", "main"].includes(artifact.workflow_run?.head_branch) &&
+      ["beta", "stable", "dev", "main"].includes(artifact.workflow_run?.head_branch) &&
       artifact.workflow_run?.repository_id === repositoryId &&
       artifact.workflow_run?.head_repository_id === repositoryId
     )

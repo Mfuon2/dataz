@@ -9,3 +9,9 @@ description: "Move connection settings from another database client."
 4. Re-enter any missing passwords, certificate paths and SSH keys. Test each connection before use.
 
 Importing connection definitions does not copy database rows. To move data, use [Data transfer](/en/docs/data-transfer).
+
+## SQLark
+
+Choose **Export Connections** or **Batch Export Connections** for an XML file, usually `connection-server.xml`. For a SQLark 4.x ZIP backup, choose **Export Configuration** and include database connections.
+
+Review the imported groups and SSH settings before connecting. Dataz skips connections with missing or unreadable SSH details to prevent a direct connection. Driver files and application preferences stay out of the import.

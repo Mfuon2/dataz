@@ -14,15 +14,17 @@ Dataz is a database IDE for exploring schemas, running SQL and editing results. 
 
 ## Homebrew
 
-On a Mac with Homebrew, register the [Dataz tap](https://github.com/Mfuon2/homebrew-tap) once. The local tap name is `mf/tap`.
+Dataz is distributed through the [Dataz tap](https://github.com/Mfuon2/homebrew-tap) outside Homebrew’s default repositories. Register the tap once per Mac before installing the cask.
 
 ```sh
 brew tap mf/tap https://github.com/Mfuon2/homebrew-tap.git
-brew install --cask dataz
+brew install --cask mf/tap/dataz
 dataz
 ```
 
-The `dataz` command opens the desktop app. If your shell cannot find it, run `open -a dataz` and check that `$(brew --prefix)/bin` is on your PATH. To update, run `brew upgrade --cask dataz`.
+If Homebrew asks for confirmation, review the cask and run `brew trust --cask mf/tap/dataz` before retrying the install. See [Packaging](PACKAGING.md) for beta installation.
+
+The `dataz` command opens the desktop app. If your shell cannot find it, run `open -a dataz` and check that `$(brew --prefix)/bin` is on your PATH. To update, run `brew upgrade --cask mf/tap/dataz`.
 
 ## macOS disk image
 

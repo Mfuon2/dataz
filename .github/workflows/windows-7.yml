@@ -1,10 +1,16 @@
 name: Windows 7 compatibility
 on:
   workflow_dispatch:
+    inputs:
+      lto_benchmark:
+        description: "Compare two manual runs at the same beta commit. Verify startup on Windows 7 before changing defaults."
+        type: choice
+        options: [normal, baseline, thin]
+        default: normal
   schedule:
     - cron: "17 1 * * *"
   push:
-    branches: [dev]
+    branches: [beta, stable]
     paths:
       - ".github/workflows/windows-7.yml"
       - ".github/scripts/*win7*"
@@ -31,13 +37,13 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Run compatibility checks against dev
+      - name: Run compatibility checks against beta
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run windows-7.yml --repo "$GITHUB_REPOSITORY" --ref dev
+        run: gh workflow run windows-7.yml --repo "$GITHUB_REPOSITORY" --ref beta
 
   windows-win7-bundle:
-    if: github.ref == 'refs/heads/dev' && github.event_name != 'schedule'
+    if: (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && github.event_name != 'schedule'
     environment: dataz-r2
     runs-on: windows-2022
     timeout-minutes: 120
@@ -219,8 +225,8 @@ jobs:
           "AWS_LC_SYS_STATIC=1" >> $env:GITHUB_ENV
           "AWS-LC artifact hit: ${{ steps.aws-lc-artifact.outputs.run_id != '' }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload prebuilt Win7 AWS-LC on dev
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.aws-lc-artifact.outputs.run_id == ''
+      - name: Upload prebuilt Win7 AWS-LC on release lanes
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && steps.aws-lc-artifact.outputs.run_id == ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.aws-lc-artifact.outputs.name }}
@@ -295,8 +301,8 @@ jobs:
           "OPENSSL_STATIC=1" >> $env:GITHUB_ENV
           "OpenSSL artifact hit: ${{ steps.openssl-artifact.outputs.run_id != '' }}" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Upload prebuilt Win7 OpenSSL on dev
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.openssl-artifact.outputs.run_id == ''
+      - name: Upload prebuilt Win7 OpenSSL on release lanes
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && steps.openssl-artifact.outputs.run_id == ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ${{ steps.openssl-artifact.outputs.name }}
@@ -324,14 +330,45 @@ jobs:
         env:
           # Keep LLVM code generation within the hosted runner's memory budget.
           CARGO_BUILD_JOBS: "1"
+          BENCHMARK_PROFILE: ${{ inputs.lto_benchmark }}
         run: |
           # Limit memory within the rustc process as well as across Cargo jobs.
           $env:RUSTFLAGS += " -C debuginfo=0 -Z unstable-options --jobs-backend=1"
           $env:TAURI_CONFIG = Get-Content src-tauri/tauri.webview2-win7-fixed.conf.json -Raw
-          cargo -Z host-config -Z target-applies-to-host -Z build-std=std,panic_abort `
-            --config .github/fixtures/win7-host-repro-config.toml `
-            build --locked --package dataz --release --features custom-protocol `
-            --target x86_64-win7-windows-msvc --timings
+          $profile = $env:BENCHMARK_PROFILE
+          $benchmark = $profile -in @("baseline", "thin")
+          if ($benchmark) {
+            if ($profile -eq "thin") { $env:CARGO_PROFILE_RELEASE_LTO = "thin" }
+            $env:RUSTC_WRAPPER = ""
+            $monitor = Start-ThreadJob -ScriptBlock {
+              while ($true) {
+                $tools = Get-Process rustc,link,lld-link,cargo,cl -ErrorAction SilentlyContinue
+                if ($tools) { ($tools | Measure-Object WorkingSet64 -Sum).Sum }
+                Start-Sleep -Milliseconds 500
+              }
+            }
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+          }
+          try {
+            cargo -Z host-config -Z target-applies-to-host -Z build-std=std,panic_abort `
+              --config .github/fixtures/win7-host-repro-config.toml `
+              build --locked --package dataz --release --features custom-protocol `
+              --target x86_64-win7-windows-msvc --timings
+            if ($LASTEXITCODE -ne 0) { throw "Windows 7 build failed" }
+          } finally {
+            if ($benchmark) {
+              $timer.Stop()
+              Stop-Job $monitor
+              $peak = (Receive-Job $monitor | Measure-Object -Maximum).Maximum
+              Remove-Job $monitor
+            }
+          }
+          if ($benchmark) {
+            if (!$peak) { throw "No compiler memory samples collected" }
+            $bytes = (Get-Item target/x86_64-win7-windows-msvc/release/dataz.exe).Length
+            "Commit $env:GITHUB_SHA, profile $profile, $bytes bytes, $($timer.Elapsed.TotalSeconds) seconds, sampled peak tool working set $peak bytes" >> $env:GITHUB_STEP_SUMMARY
+            "Windows 7 startup verification required before adopting thin LTO." >> $env:GITHUB_STEP_SUMMARY
+          }
 
       - name: Upload Windows 7 Cargo timings
         if: always()
@@ -492,7 +529,7 @@ jobs:
           retention-days: 3
 
   duckdb-windows-driver:
-    if: github.ref == 'refs/heads/dev' && github.event_name != 'schedule'
+    if: (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && github.event_name != 'schedule'
     environment: dataz-r2
     runs-on: windows-2022
     timeout-minutes: 60

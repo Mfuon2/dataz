@@ -15,3 +15,11 @@ Use the examples and SDK from the same Dataz revision as your target app. Open t
 4. Package the plugin with the [Dataz packager](https://github.com/Mfuon2/dataz/tree/stable/plugins/sdk/packager). Install the result in a clean profile before sharing it.
 
 Document the supported Dataz version and required permissions. Give users a release URL and a checksum for the package.
+
+## Tunnel endpoint fields
+
+Dataz can resolve a plugin connection from an HTTP or HTTPS endpoint field when the provider has no host binding. It rewrites only the connection payload for the active tunnel, preserving the URL scheme and path. The saved profile stays unchanged.
+
+For static tunnels, dial `runtime.host` and `runtime.port`. Use `runtime.remote_host` and `runtime.remote_port` as the original HTTP authority. For HTTPS, use the remote host for TLS server name indication and certificate validation. If your client cannot separate the dial address from the server name, use a supported SOCKS5 route. Keep certificate verification enabled.
+
+For services that advertise additional endpoints, declare `proxy_route` and use the supplied SOCKS5 route for every connection, including reconnects.

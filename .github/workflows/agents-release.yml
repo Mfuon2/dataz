@@ -535,7 +535,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.27.x"
+          go-version: "1.20.14"
       - name: Test Hive native agent
         working-directory: agents/drivers/hive-go
         run: go test ./...
@@ -562,6 +562,10 @@ jobs:
             CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w" -o "$output" .
           done
           ls -lh ../../../release-native
+      - name: Verify Hive Windows x64 toolchain
+        run: |
+          go version -m release-native/dbx-agent-hive-windows-x64.exe | tee /tmp/hive-windows-x64-build-info.txt
+          grep -Fq ': go1.20.14' /tmp/hive-windows-x64-build-info.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: hive-native
