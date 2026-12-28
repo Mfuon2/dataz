@@ -23,12 +23,12 @@ The release provides `install-mcp.sh` for macOS and Linux, and
 with `gh auth login` and verify the downloaded script before running it.
 
 ```bash
-gh attestation verify install-mcp.sh --repo Mfuon2/dataz --deny-self-hosted-runners --cert-identity https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main &&
+gh attestation verify install-mcp.sh --repo Mfuon2/dataz --deny-self-hosted-runners --cert-identity https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/stable &&
   sh install-mcp.sh
 ```
 
 ```powershell
-gh attestation verify install-mcp.ps1 --repo Mfuon2/dataz --deny-self-hosted-runners --cert-identity https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main
+gh attestation verify install-mcp.ps1 --repo Mfuon2/dataz --deny-self-hosted-runners --cert-identity https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/stable
 if ($LASTEXITCODE -eq 0) { .\install-mcp.ps1 }
 ```
 

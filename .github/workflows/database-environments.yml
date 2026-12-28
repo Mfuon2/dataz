@@ -2,7 +2,7 @@ name: Database Environments
 
 on:
   push:
-    branches: [main]
+    branches: [dev]
     paths:
       - 'deploy/database/**'
       - 'scripts/database-env.mjs'
@@ -14,7 +14,7 @@ on:
 
       - '.github/workflows/database-environments.yml'
   pull_request:
-    branches: [main]
+    branches: [dev]
     paths:
       - 'deploy/database/**'
       - 'scripts/database-env.mjs'

@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 const workflow = readFileSync(new URL("../workflows/ci.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-const legacy = readFileSync(new URL("../workflows/windows-7.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-function job(name, content = ["windows-win7-bundle", "duckdb-windows-driver"].includes(name) ? legacy : workflow) {
+function job(name, content = workflow) {
   const jobs = content.slice(content.indexOf("\njobs:\n") + 7);
   const pattern = /^  ([\w-]+):\s*$/gm;
   const definitions = [...jobs.matchAll(pattern)];
@@ -38,7 +37,7 @@ function concurrencyContext({ authorId = 101, author = "contributor", actor = au
   return { workflow: "CI", repository_owner: "t8y2", actor, ref, event_name: eventName, event: eventName === "pull_request" ? { pull_request: { number, user: { id: authorId, login: author } } } : {} };
 }
 
-test("a contributor's PRs share two main CI queues split by PR number parity, regardless of trigger actor", () => {
+test("a contributor's PRs share two CI queues split by PR number parity, regardless of trigger actor", () => {
   const even = concurrencySettings(concurrencyContext());
   assert.deepEqual(even, { group: "CI-pr-author-101-even", "cancel-in-progress": false, queue: "max" });
   for (const context of [concurrencyContext({ number: 202 }), concurrencyContext({ actor: "t8y2" }), concurrencyContext({ actor: "github-actions[bot]" }), concurrencyContext({ author: "renamed-contributor" })]) {
@@ -59,14 +58,14 @@ test("repository-owner PRs remain independent and superseded runs are cancelled 
   assert.deepEqual(concurrencySettings(concurrencyContext({ authorId: 1, author: "t8y2", actor: "another-contributor" })), first);
 });
 
-test("main pushes retain their independent cancellation group without PR context", () => {
-  const main = concurrencySettings(concurrencyContext({ eventName: "push", ref: "refs/heads/main", actor: "github-actions[bot]" }));
-  assert.deepEqual(main, { group: "CI-refs/heads/main", "cancel-in-progress": true, queue: "single" });
-  assert.notEqual(main.group, concurrencySettings(concurrencyContext()).group);
+test("dev pushes retain their independent cancellation group without PR context", () => {
+  const dev = concurrencySettings(concurrencyContext({ eventName: "push", ref: "refs/heads/dev", actor: "github-actions[bot]" }));
+  assert.deepEqual(dev, { group: "CI-refs/heads/dev", "cancel-in-progress": true, queue: "single" });
+  assert.notEqual(dev.group, concurrencySettings(concurrencyContext()).group);
 });
 
 test("expanded author queues never combine max queuing with in-progress cancellation", () => {
-  for (const context of [concurrencyContext(), concurrencyContext({ author: "t8y2" }), concurrencyContext({ eventName: "push", ref: "refs/heads/main" })]) {
+  for (const context of [concurrencyContext(), concurrencyContext({ author: "t8y2" }), concurrencyContext({ eventName: "push", ref: "refs/heads/dev" })]) {
     const settings = concurrencySettings(context);
     assert.ok(settings.queue === "single" || settings.queue === "max");
     assert.equal(settings.queue === "max" && settings["cancel-in-progress"], false);
@@ -138,11 +137,11 @@ test("stable Rust, Agent and overall gates always inspect selected upstream resu
   }
 });
 
-test("frontend tests use two shards on separate runners", () => {
+test("frontend tests use four shards on separate runners", () => {
   const content = job("frontend-test");
   assert.match(content, /fail-fast: false/);
-  assert.match(content, /shard: \[1, 2\]/);
-  assert.ok(content.includes("--shard=${{ matrix.shard }}/2"));
+  assert.match(content, /shard: \[1, 2, 3, 4\]/);
+  assert.ok(content.includes("--shard=${{ matrix.shard }}/4"));
   assert.ok(content.includes("--reporter=github-actions"));
   assert.ok(content.includes("ci-vitest-file-timing-reporter.mjs"));
   assert.doesNotMatch(job("frontend-typecheck"), /vitest|oxfmt|oxlint/);
@@ -152,15 +151,6 @@ test("frontend type checking retains its configured heap budget", () => {
   const content = job("frontend-typecheck");
   assert.match(content, /NODE_OPTIONS: --max-old-space-size=8192/);
   assert.match(content, /name: Type-check frontend\s+run: pnpm exec vue-tsc --noEmit --project apps\/desktop\/tsconfig\.json/);
-});
-
-test("Windows 7 bundling uses the tested retry script and still audits the installer", () => {
-  const content = job("windows-win7-bundle");
-  assert.ok(content.includes("run: ./.github/scripts/bundle-win7-installer.ps1"));
-  assert.doesNotMatch(content, /bundle-win7-installer\.test\.ps1/);
-  assert.ok(content.includes("assert-win7-installer-content.ps1"));
-  assert.ok(content.indexOf("bundle-win7-installer.ps1") < content.indexOf("assert-win7-installer-content.ps1"));
-  assert.ok(job("github-scripts").includes("run: ./.github/scripts/bundle-win7-installer.test.ps1"));
 });
 
 test("every old Agent stage has an independent owner and Java packaging remains strict", () => {
@@ -229,11 +219,13 @@ test("shared Rust caches publish only complete builds outside the old cache name
     assert.ok(content.includes("prefix-key: v1-rust-complete"), name);
     assert.ok(content.includes("cache-on-failure: false"), name);
     assert.doesNotMatch(content, /cache-on-failure: true/);
-    assert.ok(content.includes("save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))"), name);
+    // dev and promotion PRs (into beta/stable) save. Feature PRs into dev would only duplicate dev's
+    // caches under the 10 GB quota; cleanup-pr-caches.yml drops a PR's caches once it closes.
+    assert.ok(content.includes("save-if: ${{ (github.ref == 'refs/heads/dev' || (github.event_name == 'pull_request' && (github.base_ref == 'beta' || github.base_ref == 'stable') && github.event.pull_request.head.repo.full_name == github.repository))"), name);
   }
 });
 
-test("main and fork Rust jobs use the same rust-cache fingerprint", () => {
+test("dev and fork Rust jobs use the same rust-cache fingerprint", () => {
   const stableCacheEnvironment = /- name: Rust cache\s+env:\s+RUST_FEATURE_MODE: ""\s+RUST_TEST_GROUP: ""\s+uses: swatinem\/rust-cache@[a-f0-9]{40} # v2/;
   for (const name of ["packages", "rust-fmt-clippy", "rust-test", "agent-rust"]) {
     const content = job(name);
@@ -346,16 +338,12 @@ test("Java CI acquires before original commands without retrying packaging or te
   assert.ok(job("github-scripts").includes("python3 .github/scripts/ci-gradle.test.py"));
 });
 
-test("mold downloads are isolated from extraction in CI and keepalive", () => {
+test("mold downloads are isolated from extraction in CI", () => {
   for (const name of ["packages", "rust-test"]) {
     assert.ok(job(name).includes("run: bash .github/scripts/ci-install-mold.sh"));
   }
   assert.ok(job("agent-rust").includes("run: bash ../.github/scripts/ci-install-mold.sh"));
-  const keepalive = readFileSync(new URL("../workflows/cache-keepalive.yml", import.meta.url), "utf8");
-  assert.ok(keepalive.includes("run: bash .github/scripts/ci-install-mold.sh"));
-  assert.ok(keepalive.includes("sudo python3 .github/scripts/ci-install-system-deps.py"));
   assert.ok(job("github-scripts").includes("python3 .github/scripts/ci-install-mold.test.py"));
-  assert.ok(job("github-scripts").includes("./.github/scripts/prepare-webview2-win7-runtime.test.ps1"));
 });
 
 for (const name of ["rust-test", "agent-integration"]) {
@@ -442,18 +430,7 @@ test("local Rust entrypoints and live TDengine tests use nextest", () => {
   assert.doesNotMatch(integration, /cargo test/);
 });
 
-test("DuckDB Windows builds persist Rust and C++ compiler results", () => {
-  const content = job("duckdb-windows-driver");
-  // S3 is preferred over the quota-limited GHA backend; GHA remains the fallback.
-  assert.ok(content.includes("SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}"));
-  assert.ok(content.includes('CC: "sccache cl.exe"'));
-  assert.ok(content.includes('CXX: "sccache cl.exe"'));
-  assert.ok(content.includes("0b201ec74fa43914dc39ae48a89fd1d8cb592756"));
-  assert.ok(content.includes("fc920bf0ec8de6ee65d409111f7ec508035751ba"));
-  assert.ok(content.includes('version: "v0.16.0"'));
-});
-
-test("Windows compatibility jobs cache Rust compilation without wrapping C or C++", () => {
+test("the standard Windows check caches Rust compilation and Windows 7 builds stay removed", () => {
   const standard = job("windows-standard-check");
   assert.ok(standard.includes("needs.changes.outputs.windows_standard == 'true'"));
   assert.ok(standard.includes("RUSTC_WRAPPER: sccache"));
@@ -464,71 +441,10 @@ test("Windows compatibility jobs cache Rust compilation without wrapping C or C+
   assert.ok(standard.includes("cargo check --locked --package dataz --no-default-features --target x86_64-pc-windows-msvc"));
   assert.ok(standard.includes("sccache --show-stats"));
 
-  const win7 = job("windows-win7-bundle");
-  assert.doesNotMatch(workflow, /windows-win7-bundle|duckdb-windows-driver|x86_64-win7-windows-msvc/);
-  assert.doesNotMatch(legacy, /pull_request:/);
-  assert.match(legacy, /branches: \[beta, stable\]/);
-  assert.match(legacy, /workflow_dispatch:/);
-  assert.match(legacy, /schedule:/);
-  assert.doesNotMatch(win7, /x86_64-pc-windows-msvc|Setup Rust for standard Windows/);
-  for (const setting of ["RUSTC_WRAPPER: sccache", "SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}", "SCCACHE_GHA_VERSION: win7-webview2-1.0.902.49-v1", 'SCCACHE_IDLE_TIMEOUT: "0"', 'CARGO_PROFILE_RELEASE_LTO: "off"', 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"'])
-    assert.ok(win7.includes(setting));
-  assert.ok(win7.includes("fc920bf0ec8de6ee65d409111f7ec508035751ba"));
-  assert.ok(win7.includes('version: "v0.16.0"'));
-  assert.ok(win7.includes("sccache --show-stats"));
-  for (const flag of ["-Z host-config", "-Z target-applies-to-host", "-Z build-std=std,panic_abort"]) assert.ok(win7.includes(flag));
-  assert.ok(win7.includes("--config .github/fixtures/win7-host-repro-config.toml"));
-  const hostConfig = readFileSync(new URL("../fixtures/win7-host-repro-config.toml", import.meta.url), "utf8");
-  assert.ok(hostConfig.includes("target-applies-to-host = false"));
-  assert.ok(hostConfig.includes("[host.x86_64-pc-windows-msvc]"));
-  assert.ok(hostConfig.includes('rustflags = ["-Clink-arg=/Brepro"]'));
-  assert.ok(win7.includes('CARGO_BUILD_JOBS: "1"'));
-  assert.ok(win7.includes("--timings"));
-  assert.ok(win7.includes("name: Dataz-win7-cargo-timings"));
-  assert.ok(win7.includes("path: target/cargo-timings/"));
-  assert.ok(win7.includes("name: Measure Dataz library command registry expansion"));
-  assert.ok(win7.includes("if: vars.WIN7_REGISTRY_AB == 'true'"));
-  assert.ok(win7.includes("--package dataz"));
-  assert.ok(win7.includes("--lib"));
-  assert.ok(win7.includes('$env:RUSTC_WRAPPER = ""'));
-  assert.ok(win7.includes('Measure-Registry "full" $fullCommandCount'));
-  assert.ok(win7.includes('Measure-Registry "half" $keptCommandCount'));
-  assert.ok(win7.includes('"-Zdump-mono-stats=$outputDir"'));
-  assert.ok(win7.includes('"-Zdump-mono-stats-format=json"'));
-  assert.ok(win7.includes("git restore --source=HEAD -- $sourcePath"));
-  assert.ok(win7.includes("name: Dataz-win7-command-registry-ab"));
-  assert.ok(win7.includes("if: always() && vars.WIN7_REGISTRY_AB == 'true'"));
-  assert.ok(win7.includes("path: ${{ runner.temp }}/dataz-lib-command-registry-ab/"));
-  assert.ok(win7.includes("retention-days: 3"));
-  assert.ok(win7.indexOf("name: Build DBX for Windows 7") < win7.indexOf("name: Measure Dataz library command registry expansion"));
-  assert.ok(win7.indexOf("name: Measure Dataz library command registry expansion") < win7.indexOf("name: Upload Dataz library command registry A/B"));
-  assert.doesNotMatch(win7, /^\s+(?:CC|CXX):/m);
-});
-
-test("Win7 TLS artifact names ignore the workspace lockfile", () => {
-  const win7 = job("windows-win7-bundle");
-  assert.ok(win7.includes("hashFiles('.github/fixtures/win7-aws-lc-cache/Cargo.toml', '.github/fixtures/win7-aws-lc-cache/Cargo.lock')"));
-  assert.ok(win7.includes("hashFiles('.github/fixtures/win7-openssl-cache/Cargo.toml', '.github/fixtures/win7-openssl-cache/Cargo.lock')"));
-  assert.doesNotMatch(win7, /WIN7_PREBUILT_ARTIFACT_NAME: win7-(?:aws-lc|openssl).*hashFiles\('Cargo\.lock'/);
-});
-
-test("Win7 TLS artifacts come from release lanes and retain a build fallback", () => {
-  const win7 = job("windows-win7-bundle");
-  assert.ok(win7.includes("actions: read"));
-  assert.doesNotMatch(win7, /uses: actions\/cache(?:\/restore|\/save)?@v4/);
-  for (const [name, id] of [
-    ["AWS-LC", "aws-lc-artifact"],
-    ["OpenSSL", "openssl-artifact"],
-  ]) {
-    assert.ok(win7.includes(`if: steps.${id}.outputs.run_id != ''`));
-    assert.ok(win7.includes(`if: steps.${id}.outputs.run_id == ''`));
-    assert.ok(win7.includes(`if: github.event_name == 'push' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/stable') && steps.${id}.outputs.run_id == ''`));
-    assert.ok(win7.includes(`name: \${{ steps.${id}.outputs.name }}`));
-    assert.ok(win7.indexOf(`name: Find prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`));
-    assert.ok(win7.indexOf(`name: Download prebuilt Win7 ${name} artifact`) < win7.indexOf(`name: Build prebuilt Win7 ${name}`));
-    assert.ok(win7.indexOf(`name: Build prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on release lanes`));
-    assert.ok(win7.indexOf(`name: Configure prebuilt Win7 ${name}`) < win7.indexOf(`name: Upload prebuilt Win7 ${name} on release lanes`));
-  }
+  // Windows 7 builds were removed from CI: nothing may reintroduce the legacy target or workflow.
+  assert.doesNotMatch(workflow, /windows-win7-bundle|duckdb-windows-driver|x86_64-win7-windows-msvc|windows_win7/);
+  assert.equal(existsSync(new URL("../workflows/windows-7.yml", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../workflows/sqlserver2000-windows-user-test.yml", import.meta.url)), false);
 });
 
 test("path filtering and the planner use the exact test merge first parent", () => {
@@ -543,25 +459,21 @@ test("path filtering and the planner use the exact test merge first parent", () 
   assert.ok(changes.includes("node .github/scripts/ci-plan.mjs"));
   assert.doesNotMatch(changes, /fetch-depth:\s*0/);
   assert.doesNotMatch(changes, /dtolnay\/rust-toolchain/);
-  for (const flag of ["rust", "rust_full", "rust_matrix", "agents", "agent_go", "agent_rust", "agent_integration", "windows_standard", "windows_win7_bundle", "windows_win7_candidate", "windows_win7_affected_packages", "windows_win7_reasons", "plan"]) {
+  for (const flag of ["rust", "rust_full", "rust_matrix", "agents", "agent_go", "agent_rust", "agent_integration", "windows_standard", "plan"]) {
     assert.ok(changes.includes(`steps.plan.outputs.${flag}`));
   }
-  assert.doesNotMatch(changes, /steps\.filter\.outputs\.windows_win7_bundle|github\.event\.pull_request\.base\.sha|WIN7_CURRENT/);
+  assert.doesNotMatch(changes, /windows_win7|github\.event\.pull_request\.base\.sha|WIN7_CURRENT/);
 });
 
-test("legacy Windows builds keep the 8 MiB main-thread stack", () => {
+test("Windows builds keep the 8 MiB main-thread stack", () => {
   const release = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  const sqlServerUserTest = readFileSync(new URL("../workflows/sqlserver2000-windows-user-test.yml", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const stackFlag = /RUSTFLAGS:.*link-arg=\/STACK:8388608/;
   // An env RUSTFLAGS replaces .cargo/config.toml target rustflags, so every job
   // that links a Windows PE has to repeat the /STACK link argument; otherwise
   // the 1 MiB linker default returns and deep DB call stacks abort with
   // 0xC00000FD ("Dataz has stopped working").
-  for (const name of ["windows-standard-check", "windows-win7-bundle", "duckdb-windows-driver"]) {
-    assert.match(job(name), stackFlag, `${name} must keep the 8 MiB main-thread stack in RUSTFLAGS`);
-  }
+  assert.match(job("windows-standard-check"), stackFlag, "windows-standard-check must keep the 8 MiB main-thread stack in RUSTFLAGS");
   assert.match(job("build-windows", release), stackFlag, "Windows releases must keep the 8 MiB main-thread stack");
-  assert.match(job("build-windows-7-x64", sqlServerUserTest), stackFlag, "the SQL Server 2000 Win7 test build must keep the 8 MiB main-thread stack");
 });
 
 test("Dataz publishes tagged desktop releases only after signing", () => {
@@ -644,4 +556,15 @@ test("agent registry signing follows publication even when optional reuse was sk
   assert.match(signer, /needs: release/);
   assert.match(signer, /always\(\) && !cancelled\(\) && needs.release.result == 'success'/);
   assert.match(signer, /--paginate --slurp/);
+});
+
+test("closed pull requests release their caches", () => {
+  const cleanup = readFileSync(new URL("../workflows/cleanup-pr-caches.yml", import.meta.url), "utf8");
+  assert.match(cleanup, /pull_request:\n    types: \[closed\]/);
+  assert.match(cleanup, /permissions:\n  actions: write\n\n/);
+  assert.match(cleanup, /if: github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.ok(cleanup.includes("REF: refs/pull/${{ github.event.pull_request.number }}/merge"));
+  assert.match(cleanup, /gh cache list --repo "\$GITHUB_REPOSITORY" --ref "\$REF"/);
+  // It never checks out or runs pull request code.
+  assert.doesNotMatch(cleanup, /actions\/checkout|pull_request_target|secrets\./);
 });

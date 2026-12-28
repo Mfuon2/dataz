@@ -102,7 +102,7 @@ const args = process.argv.slice(2);
 assert.deepEqual(args.slice(0, 2), ['attestation', 'verify']);
 assert.deepEqual(args.slice(3), [
   '--repo', 'Mfuon2/dataz', '--deny-self-hosted-runners',
-  '--cert-identity', 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/main',
+  '--cert-identity', 'https://github.com/Mfuon2/dataz/.github/workflows/mcp-release.yml@refs/heads/stable',
 ]);
 process.exit(process.env.REJECT_ATTESTATION ? 1 : 0);
 `,

@@ -99,7 +99,8 @@ test("app release workflows preserve beta tags and stable package URLs", () => {
   assert.match(publish, /name: Upload to R2\n    needs: validate-candidate\n(?:    #[^\n]*\n)+    if: \$\{\{ !cancelled\(\) && needs\.validate-candidate\.result == 'success' \}\}/);
   assert.match(publish, /name: Promote to Release\n    needs: \[upload-r2, validate-candidate\]\n    if: \$\{\{ !cancelled\(\) && needs\.upload-r2\.result == 'success' \}\}/);
   assert.match(publish, /edit_args\+=\(--title "dataz v\$\{\{ needs\.validate-candidate\.outputs\.version \}\}"\)/);
-  assert.match(publish, /sync-source-version:[\s\S]+needs: \[validate-candidate, promote-release\][\s\S]+ref: main[\s\S]+MCP_RELEASE_TOKEN/);
+  assert.match(publish, /sync-source-version:[\s\S]+needs: \[validate-candidate, promote-release\][\s\S]+ref: dev[\s\S]+MCP_RELEASE_TOKEN \|\| github\.token[\s\S]+open-sync-pull-request\.sh "release-sync\/version-/);
+  assert.doesNotMatch(publish, /HEAD:main|ref: main|sync source version to \$\{VERSION\} \[skip ci\]/);
   assert.match(publish, /set-release-version\.mjs "v\$\{VERSION\}"/);
   assert.match(publish, /promote-docker:[\s\S]+is_beta == 'true'[\s\S]+needs: \[validate-candidate, promote-release\]/);
   assert.match(publish, /imagetools create -t "\$\{image\}:\$\{STABLE_VERSION\}" -t "\$\{image\}:latest" "\$\{image\}:\$\{source_version\}"/);
@@ -239,22 +240,6 @@ test("Tauri VSign script resolves from the src-tauri working directory", () => {
   const scriptPath = args[fileArgumentIndex + 1];
   assert.equal(typeof scriptPath, "string");
   assert.equal(existsSync(resolve(repoRoot, "src-tauri", scriptPath)), true);
-});
-
-test("Windows 7 release build does not use sccache", () => {
-  const workflow = readFileSync(releaseWorkflow, "utf8");
-  const start = workflow.indexOf("  build-windows-7-offline:");
-  const end = workflow.indexOf("\n  static-browser:", start);
-
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const win7Job = workflow
-    .slice(start, end)
-    // Ignore comments; the job itself documents why sccache is absent.
-    .split("\n")
-    .filter((line) => !line.trim().startsWith("#"))
-    .join("\n");
-  assert.doesNotMatch(win7Job, /RUSTC_WRAPPER|SCCACHE_|sccache/i);
 });
 
 test("Linux releases pin the Wayland-capable AppImage bundler before upload", () => {

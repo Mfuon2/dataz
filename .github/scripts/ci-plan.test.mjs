@@ -103,13 +103,13 @@ test("core and consumer changes do not pull unrelated foundation test groups", (
   assert.deepEqual(groups(plan(["crates/dataz-driver-postgres/src/postgres.rs"])), ["drivers", "application"]);
 });
 
-test("Win7 candidate follows the desktop package dependency graph", () => {
-  assert.equal(plan(["crates/dataz-core/src/query/mod.rs"]).windows_win7_candidate, true);
-  assert.equal(plan(["crates/dataz-drivers/src/lib.rs"]).windows_win7_candidate, true);
-  assert.equal(plan(["crates/dataz-cli/src/main.rs"]).windows_win7_candidate, false);
+test("standard Windows checks follow the desktop package dependency graph", () => {
+  assert.equal(plan(["crates/dataz-core/src/query/mod.rs"]).windows_standard, true);
+  assert.equal(plan(["crates/dataz-drivers/src/lib.rs"]).windows_standard, true);
+  assert.equal(plan(["crates/dataz-cli/src/main.rs"]).windows_standard, false);
 });
 
-test("ordinary desktop Rust changes keep Windows compilation without full Win7 packaging", () => {
+test("ordinary desktop Rust changes select standard Windows compilation only when the desktop is affected", () => {
   for (const file of [
     "crates/dataz-core/src/query/mod.rs",
     "crates/dataz-core/tests/runtime_diagnostic_history.rs",
@@ -122,33 +122,24 @@ test("ordinary desktop Rust changes keep Windows compilation without full Win7 p
   ]) {
     const result = plan([file]);
     assert.equal(result.windows_standard, true, file);
-    assert.equal(result.windows_win7_bundle, false, file);
   }
   for (const file of ["crates/dataz-cli/src/main.rs", "crates/dataz-web/src/routes/transfer.rs", "docs/README.md"]) {
     const result = plan([file]);
     assert.equal(result.windows_standard, false, file);
-    assert.equal(result.windows_win7_bundle, false, file);
   }
 });
 
-test("old Win7 Rust paths remain candidates through the dependency graph", () => {
+test("desktop update and platform paths select standard Windows checks through the dependency graph", () => {
   for (const file of ["src-tauri/src/commands/update.rs", "crates/dataz-core/src/host/update.rs", "crates/dataz-driver-postgres/src/postgres.rs", "crates/dataz-platform/src/lib.rs"]) {
-    assert.equal(plan([file]).windows_win7_candidate, true, file);
+    assert.equal(plan([file]).windows_standard, true, file);
   }
 });
 
-test("Win7 infrastructure changes remain candidates outside the Cargo graph", () => {
+test("Windows build infrastructure selects standard Windows checks outside the Cargo graph", () => {
   for (const file of [
-    ".github/scripts/assert-win7-pe-compat.ps1",
     ".github/scripts/assert-windows-stack-reserve.ps1",
-    ".github/scripts/assert-webview2-win7-loader.ps1",
-    ".github/scripts/assert-win7-installer-content.ps1",
-    ".github/scripts/assert-webview2-win7-runtime.ps1",
-    ".github/scripts/prepare-webview2-win7-loader.ps1",
-    ".github/scripts/prepare-webview2-win7-runtime.ps1",
     ".github/workflows/ci.yml",
     ".github/workflows/release.yml",
-    "src-tauri/tauri.webview2-win7-fixed.conf.json",
     "src-tauri/build.rs",
     "src-tauri/windows/nsis/installer.nsi",
     "vendor/wry/src/lib.rs",
@@ -158,7 +149,6 @@ test("Win7 infrastructure changes remain candidates outside the Cargo graph", ()
     "vendor/pageant/src/lib.rs",
     ".cargo/config.toml",
     "rust-toolchain.toml",
-    ".github/fixtures/win7-imports/dll.json",
     "src-tauri/tauri.conf.json",
     "src-tauri/tauri.windows.conf.json",
     "src-tauri/src/commands/update.rs",
@@ -166,9 +156,7 @@ test("Win7 infrastructure changes remain candidates outside the Cargo graph", ()
     "crates/dataz-platform/src/lib.rs",
   ]) {
     const result = plan([file]);
-    assert.equal(result.windows_win7_candidate, true, file);
     assert.equal(result.windows_standard, true, file);
-    assert.equal(result.windows_win7_bundle, true, file);
   }
 });
 
@@ -176,53 +164,47 @@ test("Windows stack test changes run the standard Windows checks", () => {
   for (const file of [".github/scripts/assert-windows-stack-reserve.test.ps1", ".github/scripts/test-windows-stack-reserve.ps1"]) {
     const result = plan([file]);
     assert.equal(result.windows_standard, true, file);
-    assert.equal(result.windows_win7_bundle, false, file);
   }
 });
 
-test("Win7 dependency inputs fail open", () => {
+test("Windows dependency inputs fail open", () => {
   for (const file of ["Cargo.toml", "Cargo.lock", "src-tauri/Cargo.toml", "crates/dataz-cli/Cargo.toml"]) {
-    assert.equal(plan([file]).windows_win7_candidate, true, file);
     assert.equal(plan([file]).windows_standard, true, file);
-    assert.equal(plan([file]).windows_win7_bundle, true, file);
   }
 });
 
-test("unknown Rust changes and unknown diffs remain Win7 candidates", () => {
+test("unknown Rust changes and unknown diffs select standard Windows checks", () => {
   for (const files of [["crates/new-engine/src/lib.rs"], null]) {
     const result = plan(files);
-    assert.equal(result.windows_win7_candidate, true);
     assert.equal(result.windows_standard, true);
-    assert.equal(result.windows_win7_bundle, true);
   }
   const fixture = structuredClone(metadata);
   fixture.workspace_members.push("new-engine");
   fixture.packages.push({ id: "new-engine", name: "new-engine", manifest_path: `${root}/crates/new-engine/Cargo.toml`, dependencies: [] });
   const result = plan(["crates/dataz-web/src/lib.rs"], { metadata: fixture });
   assert.equal(result.windows_standard, true);
-  assert.equal(result.windows_win7_bundle, true);
-  assert.equal(result.windows_win7_reasons.unknown_member, true);
-  assert.equal(plan(["docs/README.md"], { metadata: fixture }).windows_win7_bundle, false);
+  assert.equal(result.windows_standard_reasons.unknown_member, true);
+  assert.equal(plan(["docs/README.md"], { metadata: fixture }).windows_standard, false);
 });
 
-test("unrelated CI inputs do not become Win7 candidates through full Rust coverage", () => {
+test("unrelated CI inputs do not select standard Windows checks through full Rust coverage", () => {
   const result = plan([".github/scripts/ci-gate.mjs"]);
   assert.equal(result.rust_full, true);
-  assert.equal(result.windows_win7_candidate, false);
+  assert.equal(result.windows_standard, false);
 });
 
-test("Win7 affected packages stay independent from full Rust coverage", () => {
+test("Windows affected packages stay independent from full Rust coverage", () => {
   const result = plan([".github/scripts/ci-gate.mjs"]);
   assert.ok(result.affected_packages.includes("dataz"));
-  assert.deepEqual(result.windows_win7_affected_packages, []);
+  assert.deepEqual(result.windows_standard_affected_packages, []);
 });
 
-test("Win7 candidate reports each routing reason", () => {
-  assert.equal(plan([".github/scripts/assert-win7-pe-compat.ps1"]).windows_win7_reasons.infrastructure, true);
-  assert.equal(plan(["Cargo.lock"]).windows_win7_reasons.dependency_input, true);
-  assert.equal(plan(["crates/dataz-core/src/lib.rs"]).windows_win7_reasons.desktop_dependency, true);
-  assert.equal(plan(["crates/new-engine/src/lib.rs"]).windows_win7_reasons.unknown_rust, true);
-  assert.deepEqual(plan(["crates/dataz-cli/src/main.rs"]).windows_win7_reasons, {
+test("standard Windows routing reports each reason", () => {
+  assert.equal(plan(["src-tauri/windows/nsis/installer.nsi"]).windows_standard_reasons.infrastructure, true);
+  assert.equal(plan(["Cargo.lock"]).windows_standard_reasons.dependency_input, true);
+  assert.equal(plan(["crates/dataz-core/src/lib.rs"]).windows_standard_reasons.desktop_dependency, true);
+  assert.equal(plan(["crates/new-engine/src/lib.rs"]).windows_standard_reasons.unknown_rust, true);
+  assert.deepEqual(plan(["crates/dataz-cli/src/main.rs"]).windows_standard_reasons, {
     infrastructure: false,
     dependency_input: false,
     desktop_dependency: false,
@@ -520,7 +502,7 @@ test("PR validation keeps fast checks while dev owns compilation and integration
   }
 });
 
-test("the final gate independently requires standard Windows compilation without Win7 packaging", () => {
+test("the final gate independently requires standard Windows compilation", () => {
   const needs = results(["crates/dataz-core/src/query/mod.rs"]);
   const selected = plan(["crates/dataz-core/src/query/mod.rs"]);
   needs.rust = needs.agents = { result: "success" };
@@ -529,7 +511,6 @@ test("the final gate independently requires standard Windows compilation without
     needs[job] = { result: selected[output] ? "success" : "skipped" };
   }
   assert.equal(needs.changes.outputs.windows_standard, "true");
-  assert.equal(selected.windows_win7_bundle, false);
   assert.deepEqual(gateFailures(needs, "all"), []);
   for (const result of ["failure", "skipped", "cancelled"]) {
     needs["windows-standard-check"].result = result;
