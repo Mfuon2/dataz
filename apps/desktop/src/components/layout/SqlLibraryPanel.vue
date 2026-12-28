@@ -24,7 +24,6 @@ import {
   FolderOpen,
   FolderPlus,
   GripVertical,
-  Layers,
   Library,
   Loader2,
   LocateFixed,
@@ -2172,6 +2171,7 @@ defineExpose({
           <div v-if="showChangeTargetCatalog" class="space-y-1.5">
             <label class="text-sm font-medium">{{ t("sqlLibrary.targetCatalog") }}</label>
             <SearchableSelect
+              object-kind="CATALOG"
               :model-value="changeTargetCatalog"
               :options="changeTargetCatalogNames"
               :placeholder="t('editor.selectCatalog')"
@@ -2184,7 +2184,6 @@ defineExpose({
               @update:open="(open: boolean) => open && loadChangeTargetCatalogs()"
             >
               <template #trigger-label="{ label, loading }">
-                <Layers class="h-3.5 w-3.5 shrink-0" />
                 <span class="truncate">{{ loading ? t("common.loading") : label }}</span>
               </template>
             </SearchableSelect>
@@ -2192,6 +2191,7 @@ defineExpose({
           <div v-if="showChangeTargetDatabase" class="space-y-1.5">
             <label class="text-sm font-medium">{{ t("sqlLibrary.targetDatabase") }}</label>
             <SearchableSelect
+              object-kind="DATABASE"
               :model-value="changeTargetDatabase"
               :options="changeTargetDatabaseNames"
               :placeholder="t('editor.selectDatabase')"
@@ -2205,7 +2205,6 @@ defineExpose({
               @update:open="(open: boolean) => open && loadChangeTargetDatabases()"
             >
               <template #trigger-label="{ label, loading }">
-                <Database class="h-3.5 w-3.5 shrink-0" />
                 <span class="truncate">{{ loading ? t("common.loading") : label }}</span>
               </template>
             </SearchableSelect>
