@@ -3757,6 +3757,7 @@ export default withEnglishFallback({
     showSelectedColumns: "显示选中",
     showSelectedColumnsHint: "仅显示当前搜索匹配的字段。",
     viewOptions: "视图选项",
+    showQueryResultDdlButton: "显示 DDL 按钮",
     resultRunDisplayMode: "结果标签",
     resultRunDisplayList: "列表",
     resultRunDisplayTabs: "平铺",
@@ -4744,7 +4745,7 @@ export default withEnglishFallback({
     catOther: "其他",
     unsupported: "当前数据库暂不支持执行计划",
     emptySql: "当前没有可分析的 SQL",
-    unsafe: "第一版执行计划仅支持 SELECT / WITH / TABLE / VALUES",
+    unsafe: "请选择一条受支持的 SQL 语句。支持范围取决于数据库和执行计划模式。",
   },
   profile: {
     title: "查询剖析",

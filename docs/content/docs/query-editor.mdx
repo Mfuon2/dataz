@@ -23,3 +23,9 @@ Select **Run**. The [result grid](/en/docs/data-grid) should show North first, f
 ## Before running a script
 
 Read every statement, including transaction commands. Stop a running query from the toolbar if necessary. Check transaction state before retrying because the server may have already applied earlier statements.
+
+## Find TODO comments
+
+Choose **TODO** in the search mode selector in SQL Library or SQL Files to find standalone `TODO` markers in SQL comments. Click a result to jump to its line. In SQL Files, TODO search covers supported SQL scripts that match the file filter.
+
+On Desktop, the **Locate current file** button in the SQL Files panel expands parent directories, selects the current file, and scrolls it into view. If its directory is not open yet, it is added to the file tree first. Unsaved queries cannot be located. If TODO search hides the current file, locating it switches the panel back to name search. The file filter remains in effect, and hidden or missing files show a notification.

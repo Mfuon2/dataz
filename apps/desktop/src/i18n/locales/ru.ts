@@ -3491,6 +3491,7 @@ export default withEnglishFallback({
     showSelectedColumns: "Показать выбранные",
     showSelectedColumnsHint: "Показывать только поля, соответствующие текущему поиску.",
     viewOptions: "Параметры вида",
+    showQueryResultDdlButton: "Показывать кнопку DDL",
     resultRunDisplayMode: "Вкладки результатов",
     resultRunDisplayList: "Список",
     resultRunDisplayTabs: "Мозаика",
@@ -4465,7 +4466,7 @@ export default withEnglishFallback({
     catOther: "Прочее",
     unsupported: "План выполнения пока не поддерживается для этой базы данных",
     emptySql: "Нет SQL для анализа плана",
-    unsafe: "Эта первая версия анализирует только операторы SELECT / WITH / TABLE / VALUES",
+    unsafe: "Выберите одну поддерживаемую инструкцию SQL. Набор доступных инструкций зависит от базы данных и режима плана выполнения.",
   },
   profile: {
     title: "Профиль",

@@ -2751,6 +2751,7 @@ export default withEnglishFallback({
     showSelectedColumns: "Tampilkan yang dipilih",
     showSelectedColumnsHint: "Tampilkan hanya bidang yang cocok dengan pencarian saat ini.",
     viewOptions: "Opsi tampilan",
+    showQueryResultDdlButton: "Tampilkan tombol DDL",
     resultRunDisplayMode: "Tab hasil",
     resultRunDisplayList: "Daftar",
     resultRunDisplayTabs: "Berjajar",
@@ -3659,7 +3660,7 @@ export default withEnglishFallback({
     catOther: "Lainnya",
     unsupported: "Explain plan belum didukung untuk database ini",
     emptySql: "Tidak ada SQL untuk dijelaskan",
-    unsafe: "Versi pertama ini hanya menjelaskan pernyataan SELECT / WITH / TABLE / VALUES",
+    unsafe: "Pilih satu pernyataan SQL yang didukung. Dukungan bergantung pada basis data dan mode rencana eksekusi.",
   },
   profile: {
     title: "Profil",

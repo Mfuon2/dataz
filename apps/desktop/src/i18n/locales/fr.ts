@@ -3315,6 +3315,7 @@ export default withEnglishFallback({
     resetColumnOrder: "Réinitialiser l'ordre",
     showAllColumns: "Tout afficher",
     viewOptions: "Options d'affichage",
+    showQueryResultDdlButton: "Afficher le bouton DDL",
     resultRunDisplayMode: "Onglets de résultats",
     resultRunDisplayList: "Liste",
     resultRunDisplayTabs: "Mosaïque",
@@ -4442,7 +4443,7 @@ export default withEnglishFallback({
     catOther: "Autre",
     unsupported: "Le plan d'exécution n'est pas encore pris en charge pour cette base de données",
     emptySql: "Aucun SQL à analyser",
-    unsafe: "Cette première version n'analyse que les instructions SELECT / WITH / TABLE / VALUES",
+    unsafe: "Sélectionnez une seule instruction SQL prise en charge. La prise en charge dépend de la base de données et du mode du plan d’exécution.",
   },
   profile: {
     title: "Profil",

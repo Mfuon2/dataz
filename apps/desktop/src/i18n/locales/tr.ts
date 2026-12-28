@@ -2452,6 +2452,7 @@ export default withEnglishFallback({
     showSelectedColumns: "Seçilenleri göster",
     showSelectedColumnsHint: "Yalnızca mevcut aramayla eşleşen alanları göster.",
     viewOptions: "Görünüm seçenekleri",
+    showQueryResultDdlButton: "DDL düğmesini göster",
     resultRunDisplayMode: "Sonuç sekmeleri",
     resultRunDisplayList: "Liste",
     resultRunDisplayTabs: "Döşeli",
@@ -3313,7 +3314,7 @@ export default withEnglishFallback({
     catOther: "Diğer",
     unsupported: "Yürütme planı bu veritabanı için henüz desteklenmiyor",
     emptySql: "Açıklanacak SQL yok",
-    unsafe: "Bu ilk sürüm yalnızca SELECT / WITH / TABLE / VALUES ifadelerini açıklar",
+    unsafe: "Desteklenen tek bir SQL ifadesi seçin. Desteklenen ifadeler veritabanına ve yürütme planı moduna göre değişir.",
   },
   profile: {
     title: "Profil",

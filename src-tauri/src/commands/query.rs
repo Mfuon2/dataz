@@ -868,7 +868,7 @@ pub fn build_sorted_query_sql(
 pub fn build_explain_sql(
     options: dataz_core::query_execution_sql::ExplainSqlOptions,
 ) -> Result<dataz_core::query_execution_sql::ExplainSqlBuildResult, String> {
-    Ok(dataz_core::query_execution_sql::build_explain_sql(options))
+    Ok(dataz_core::query_execution_sql::build_editor_explain_sql(options))
 }
 
 #[tauri::command]

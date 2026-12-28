@@ -3363,6 +3363,7 @@ export default withEnglishFallback({
     showSelectedColumns: "Mostrar seleccionadas",
     showSelectedColumnsHint: "Mostrar solo los campos que coinciden con la búsqueda actual.",
     viewOptions: "Opciones de vista",
+    showQueryResultDdlButton: "Mostrar botón DDL",
     resultRunDisplayMode: "Pestañas de resultados",
     resultRunDisplayList: "Lista",
     resultRunDisplayTabs: "Pestañas",
@@ -4524,7 +4525,7 @@ export default withEnglishFallback({
     catOther: "Otro",
     unsupported: "El plan de ejecución aún no está disponible para esta base de datos",
     emptySql: "No hay SQL para analizar",
-    unsafe: "Esta versión solo analiza sentencias SELECT / WITH / TABLE / VALUES",
+    unsafe: "Selecciona una sola sentencia SQL compatible. La compatibilidad depende de la base de datos y del modo del plan de ejecución.",
   },
   profile: {
     title: "Perfil",

@@ -3250,6 +3250,7 @@ export default withEnglishFallback({
     showSelectedColumns: "顯示選中",
     showSelectedColumnsHint: "僅顯示目前搜尋符合的欄位。",
     viewOptions: "檢視選項",
+    showQueryResultDdlButton: "顯示 DDL 按鈕",
     resultRunDisplayMode: "結果標籤",
     resultRunDisplayList: "清單",
     resultRunDisplayTabs: "平鋪",
@@ -4344,7 +4345,7 @@ export default withEnglishFallback({
     catOther: "其他",
     unsupported: "目前資料庫暫不支援執行計畫",
     emptySql: "目前沒有可分析的 SQL",
-    unsafe: "第一版執行計畫僅支援 SELECT / WITH / TABLE / VALUES",
+    unsafe: "請選取一條支援的 SQL 陳述式。支援範圍取決於資料庫和執行計畫模式。",
   },
   profile: {
     title: "查詢剖析",
