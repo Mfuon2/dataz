@@ -2,6 +2,8 @@ import type { ColumnInfo, ConnectionConfig, DatabaseType, IndexInfo } from "@/ty
 import { getDatabaseCapability } from "@/lib/database/databaseCapabilities";
 
 export const DBX_ROWID_COLUMN = "__DBX_ROWID";
+// Keep the wire marker understood by installed drivers.
+export const DATAZ_ROWID_COLUMN = DBX_ROWID_COLUMN;
 export const DBX_NEO4J_ELEMENT_ID_COLUMN = "__DBX_ELEMENT_ID";
 export const DBX_TDENGINE_TBNAME_COLUMN = "tbname";
 
@@ -14,10 +16,11 @@ export const DBX_TDENGINE_TBNAME_COLUMN = "tbname";
  * string; before that probe lands the connection degrades on first
  * rejection and is remembered per session.
  */
-export function postgresTupleLocatorUnsupportedEngine(connection: Pick<ConnectionConfig, "db_type" | "database_info"> | undefined): boolean {
-  if (connection?.db_type !== "postgres") return false;
-  const version = `${connection.database_info?.productName ?? ""} ${connection.database_info?.productVersion ?? ""}`.toLowerCase();
-  return version.includes("greenplum") || version.includes("cloudberry") || version.includes("hologres");
+export function postgresTupleLocatorUnsupportedEngine(connection: (Pick<ConnectionConfig, "db_type" | "database_info"> & Partial<Pick<ConnectionConfig, "driver_profile" | "driver_label">>) | undefined): boolean {
+  if (!connection) return false;
+  if (connection.db_type !== "postgres" && connection.db_type !== "jdbc" && connection.db_type !== "plugin") return false;
+  const fingerprint = `${connection.driver_profile ?? ""} ${connection.driver_label ?? ""} ${connection.database_info?.productName ?? ""} ${connection.database_info?.productVersion ?? ""} ${connection.database_info?.serverComment ?? ""}`.toLowerCase();
+  return fingerprint.includes("greenplum") || fingerprint.includes("cloudberry") || fingerprint.includes("hologres");
 }
 
 export function isViewTableType(tableType?: string): boolean {
