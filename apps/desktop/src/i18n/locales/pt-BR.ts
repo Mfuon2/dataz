@@ -8558,7 +8558,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "Selecione um banco ou digite um novo nome",
     createDatabaseHint: "Ao confirmar, o banco será criado antes da prévia e mantido se você cancelar a transferência.",
     preparingReview: "Preparando o plano de transferência",
-    reviewBeforeStart: "Selecione Iniciar transferência para revisar o plano e confirmar antes de gravar dados.",
+    reviewBeforeStart: "Os dados só serão gravados após a confirmação.",
     log: {
       title: "Registro de execução",
       tableStarted: "Transferindo tabela {table} ({index}/{total})",
@@ -8687,6 +8687,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "O backend não retornou uma prévia do SQL de estrutura. A transferência não foi iniciada; atualize a prévia com um backend compatível.",
     previewFailed: "Não foi possível preparar a transferência: {message}",
     start: "Iniciar transferência",
+    autoCloseOnStart: "Fechar esta janela ao iniciar a transferência",
     startConfirmTitle: "Confirmar transferência",
     startConfirmMessage: "{count} objetos selecionados de {source} serão transferidos para {target}. Iniciar agora?",
     cancel: "Cancelar",
@@ -8941,6 +8942,8 @@ export default withEnglishFallback({
     templateApplied: "Modelo “{name}” aplicado: {matched} de {total} colunas mapeadas",
     templateInUse: "Modelo: {name}",
     templateDelete: "Excluir modelo",
+    previewCreateTableSql: "Pré-visualizar SQL de criação de tabela",
+    copyCreateTableSql: "Copiar SQL",
   },
   dataGenerate: {
     title: "Geração de dados",
@@ -9319,6 +9322,7 @@ export default withEnglishFallback({
     warnings: "Avisos",
   },
   diff: {
+    findInResults: "Buscar nomes de objetos, colunas ou comentários",
     additionalSchemas: "Comparar também estes esquemas",
     additionalSchemasHint: "Cada um é comparado com o esquema de mesmo nome no destino e depois revisado e implantado separadamente.",
     schemaResults: "Resultados por esquema",
@@ -9640,6 +9644,7 @@ export default withEnglishFallback({
     configName: "Nome da Configuração",
     tableFilter: "Filtro de tabela",
     tableFilterHelp: "Ajuda do filtro de tabela",
+    tableFilterLines: "Use uma regra por linha. Basta que uma das linhas do campo corresponda.",
     tableFilterHelpRule: "Corresponde a nomes completos de tabela. Não digite /.../.",
     tableFilterHelpBlank: "Incluir em branco significa todas as tabelas. Pular em branco significa sem exclusões.",
     tableFilterHelpExample: "^user_ significa começa com user_; _bak$ significa termina com _bak; a|b significa a ou b.",
@@ -9786,6 +9791,8 @@ export default withEnglishFallback({
     exportDiffKind: "Tipo de diferença",
     exportChangedFields: "Campos alterados",
     exportDiffSuccess: "Diferenças exportadas: {path}",
+    sideBySideDiff: "Comparação lado a lado",
+    noRowOnSide: "Nenhum registro",
   },
   settings: {
     snippetsImport: "Importar",

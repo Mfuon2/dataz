@@ -6771,7 +6771,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "Veritabanı seçin veya yeni ad girin",
     createDatabaseHint: "Onayla birlikte önizlemeden önce veritabanı oluşturulur. Aktarım iptal edilse de korunur.",
     preparingReview: "Aktarım planı hazırlanıyor",
-    reviewBeforeStart: "Aktarımı Başlat'ı seçerek veriler yazılmadan önce aktarım planını inceleyip onaylayın.",
+    reviewBeforeStart: "Veriler yalnızca onaylandıktan sonra yazılır.",
     log: {
       title: "Yürütme günlüğü",
       tableStarted: "{table} tablosu aktarılıyor ({index}/{total})",
@@ -6851,6 +6851,7 @@ export default withEnglishFallback({
     tableNameCaseUpper: "Büyük harf",
     batchSize: "Toplu iş boyutu",
     start: "Aktarımı Başlat",
+    autoCloseOnStart: "Aktarım başladığında pencereyi otomatik kapat",
     startConfirmTitle: "Aktarımı onayla",
     startConfirmMessage: "Seçili {count} nesne {source} kaynağından {target} hedefine aktarılacak. Şimdi başlatılsın mı?",
     cancel: "İptal",
@@ -7059,6 +7060,8 @@ export default withEnglishFallback({
     editorTargetReadOnly: "Bu bağlantı salt okunurdur. Veri içe aktarmadan önce yazma erişiminin kilidini açın.",
     editorTargetUnsupported: "Bu bağlantı için veri içe aktarma desteklenmiyor.",
     editorTargetVerifyFailed: "Hedef tablo doğrulanamadı: {message}",
+    previewCreateTableSql: "Tablo oluşturma SQL'ini önizle",
+    copyCreateTableSql: "SQL'i kopyala",
   },
   dataGenerate: {
     title: "Veri Üretimi",
@@ -7481,6 +7484,7 @@ export default withEnglishFallback({
     fileFilterHint: "*.sql ya da *.sh gibi bir glob veya {regex} gibi bir düzenli ifade kullanın.",
   },
   diff: {
+    findInResults: "Nesne adı, sütun adı veya açıklama ara",
     additionalSchemas: "Bu şemaları da karşılaştır",
     additionalSchemasHint: "Her biri hedefteki aynı adlı şemayla karşılaştırılır, ardından ayrı ayrı incelenir ve dağıtılır.",
     schemaResults: "Şema sonuçları",
@@ -7723,6 +7727,7 @@ export default withEnglishFallback({
     configName: "Yapılandırma Adı",
     tableFilter: "Tablo filtresi",
     tableFilterHelp: "Tablo filtresi yardımı",
+    tableFilterLines: "Her satıra bir kural girin. Her alanda tek bir eşleşme yeterlidir.",
     tableFilterHelpRule: "Tam tablo adlarını eşleştirir. /.../ yazmayın.",
     tableFilterHelpBlank: "Dâhil etme alanı boşsa tüm tablolar kapsanır. Atlama alanı boşsa hiçbir şey hariç tutulmaz.",
     tableFilterHelpExample: "^user_ user_ ile başlayanları; _bak$ _bak ile bitenleri; a|b a veya b'yi eşleştirir.",
@@ -7848,6 +7853,8 @@ export default withEnglishFallback({
     exportDiffKind: "Fark Türü",
     exportChangedFields: "Değişen Alanlar",
     exportDiffSuccess: "Farklar dışa aktarıldı: {path}",
+    sideBySideDiff: "Yan yana karşılaştırma",
+    noRowOnSide: "Kayıt yok",
   },
   settings: {
     historyRetentionLimit: "Sorgu geçmişi saklama sınırı",

@@ -6994,6 +6994,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "Server tərəfi struktur SQL önbaxışını təqdim etmədi. Köçürmə başlamayıb; struktur önbaxışını dəstəkləyən server tərəfi ilə yenidən cəhd edin.",
     previewFailed: "Köçürməni hazırlamaq mümkün olmadı: {message}",
     start: "Köçürməni başlat",
+    autoCloseOnStart: "Köçürmə başlayanda pəncərəni avtomatik bağla",
     startConfirmTitle: "Köçürməni təsdiqlə",
     startConfirmMessage: "Seçilmiş {count} obyekti {source} mənbəyindən {target} hədəfinə köçür. İndi başladılsın?",
     cancel: "Ləğv et",
@@ -7174,6 +7175,8 @@ export default withEnglishFallback({
     editorTargetReadOnly: "Bu bağlantı yalnız oxumaq üçündür. Məlumat idxal etməzdən əvvəl yazma icazəsini açın.",
     editorTargetUnsupported: "Bu bağlantı üçün məlumat idxalı dəstəklənmir.",
     editorTargetVerifyFailed: "Hədəf cədvəl təsdiqlənmədi: {message}",
+    previewCreateTableSql: "Cədvəl yaratma SQL-ni önizlə",
+    copyCreateTableSql: "SQL-i kopyala",
   },
   dataGenerate: {
     title: "Məlumatların yaradılması",
@@ -7596,6 +7599,7 @@ export default withEnglishFallback({
     fileFilterHint: "*.sql və ya *.sh kimi fayl şablonundan, yaxud {regex} kimi müntəzəm ifadədən istifadə edin.",
   },
   diff: {
+    findInResults: "Obyekt adı, sütun adı və ya şərh axtar",
     additionalSchemas: "Bu sxemləri də müqayisə et",
     additionalSchemasHint: "Hər biri hədəfdəki eyni adlı sxemlə müqayisə olunur, sonra ayrıca yoxlanılır və tətbiq edilir.",
     schemaResults: "Sxem nəticələri",
@@ -7838,6 +7842,7 @@ export default withEnglishFallback({
     configName: "Konfiqurasiyanın adı",
     tableFilter: "Cədvəl süzgəci",
     tableFilterHelp: "Cədvəl süzgəci üzrə kömək",
+    tableFilterLines: "Hər sətirdə bir qayda yazın. Hər xanada bir sətirlə uyğunluq kifayətdir.",
     tableFilterHelpRule: "Tam cədvəl adlarını uyğunlaşdırır. /.../ yazmayın.",
     tableFilterHelpBlank: "Daxil etmə sahəsi boşdursa, bütün cədvəllər nəzərə alınır. İstisna sahəsi boşdursa, heç bir cədvəl istisna edilmir.",
     tableFilterHelpExample: "^user_ — user_ ilə başlayan; _bak$ — _bak ilə bitən; a|b — a və ya b deməkdir.",
@@ -7963,6 +7968,8 @@ export default withEnglishFallback({
     exportDiffKind: "Fərq növü",
     exportChangedFields: "Dəyişən sahələr",
     exportDiffSuccess: "Fərqlər ixrac edildi: {path}",
+    sideBySideDiff: "Yan-yana müqayisə",
+    noRowOnSide: "Qeyd yoxdur",
   },
   settings: {
     historyRetentionLimit: "Sorğu tarixçəsinin saxlanma həddi",

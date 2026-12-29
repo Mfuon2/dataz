@@ -569,8 +569,8 @@ pub fn build_data_grid_copy_update_statements(options: DataGridCopyUpdateStateme
     }
     if options.rows.iter().any(|row| {
         writable_indexes.iter().any(|(_, index, info)| {
-            is_oceanbase_blob_column(options.database_type, *info)
-                && row.get(*index).is_some_and(|value| !value.is_null() && oceanbase_blob_hex(value).is_none())
+            is_oracle_blob_column(options.database_type, *info)
+                && row.get(*index).is_some_and(|value| !value.is_null() && oracle_blob_hex(value).is_none())
         })
     }) {
         return Vec::new();
@@ -646,10 +646,19 @@ pub fn build_data_grid_copy_update_statements(options: DataGridCopyUpdateStateme
 }
 
 pub fn build_data_grid_copy_insert_statement(options: DataGridCopyInsertStatementOptions) -> Option<String> {
+    // Only direct copy has no quote preference. Configurable extractors apply
+    // their own formatter to the original, fully delimited references.
+    let omit_optional_quotes = options.database_type == Some(DatabaseType::SapHana);
     build_data_grid_copy_insert_statement_with_formatters(
         "INSERT",
         options,
-        |reference| reference,
+        |reference| {
+            if omit_optional_quotes {
+                crate::sql_dialect::unquote_optional_saphana_qualified_name(&reference)
+            } else {
+                reference
+            }
+        },
         format_grid_copy_insert_sql_literal_with_spatial,
     )
 }
@@ -746,8 +755,8 @@ pub(crate) fn build_data_grid_copy_insert_statements_with_formatters(
     }
     if options.rows.iter().any(|row| {
         insert_columns.iter().any(|(_, index, info)| {
-            is_oceanbase_blob_column(options.database_type, info.as_ref())
-                && row.get(*index).is_some_and(|value| !value.is_null() && oceanbase_blob_hex(value).is_none())
+            is_oracle_blob_column(options.database_type, info.as_ref())
+                && row.get(*index).is_some_and(|value| !value.is_null() && oracle_blob_hex(value).is_none())
         })
     }) {
         return None;
@@ -863,7 +872,7 @@ pub(crate) fn build_data_grid_copy_insert_statements_with_formatters(
             .iter()
             .map(|values| {
                 let sql = format!("{insert_keyword} INTO {table} ({columns}){overriding} VALUES {values}");
-                if options.database_type == Some(DatabaseType::OceanbaseOracle) {
+                if is_oracle_family(options.database_type) {
                     data_grid_statement(options.database_type, sql)
                 } else {
                     format!("{sql};")
@@ -1504,7 +1513,7 @@ fn allows_before_insert_trigger_populated_not_null(database_type: Option<Databas
 }
 
 fn validate_data_grid_save(options: &DataGridSaveStatementOptions) -> Option<String> {
-    if let Some(error) = validate_oceanbase_blob_save(options) {
+    if let Some(error) = validate_oracle_blob_save(options) {
         return Some(error);
     }
     if let Some(error) = validate_opaque_aggregate_state_write(options) {
@@ -2023,7 +2032,7 @@ fn build_data_grid_save_statements(
             column_info,
             options.identifier_quote.as_deref(),
         );
-        let guarded_lob = append_oceanbase_lob_save_guards(
+        let guarded_lob = append_oracle_lob_save_guards(
             options,
             &save_columns,
             row,
@@ -2074,7 +2083,7 @@ fn build_data_grid_save_statements(
             options.identifier_quote.as_deref(),
         );
         let guarded_lob =
-            append_oceanbase_lob_save_guards(options, &save_columns, row, 0..save_columns.len(), &mut predicate.sql);
+            append_oracle_lob_save_guards(options, &save_columns, row, 0..save_columns.len(), &mut predicate.sql);
         if guarded_lob {
             predicate.plain = None;
         }
@@ -2901,7 +2910,7 @@ pub(crate) fn format_grid_copy_insert_sql_literal_with_spatial(
     identifier_quote: Option<&str>,
     spatial_srid: Option<u32>,
 ) -> String {
-    if is_oracle_temporal_literal_database(database_type) {
+    if is_oracle_family(database_type) {
         if let Some(text) = value.as_str() {
             if let Some(literal) =
                 format_oracle_temporal_literal(text, column_info.map(|column| column.data_type.as_str()))
@@ -2934,11 +2943,11 @@ fn format_grid_assignment_sql_literal_with_spatial(
             return literal;
         }
     }
-    if is_oceanbase_blob_column(database_type, column_info) {
+    if is_oracle_blob_column(database_type, column_info) {
         if value.is_null() {
             return "NULL".to_string();
         }
-        if let Some(hex) = oceanbase_blob_hex(value) {
+        if let Some(hex) = oracle_blob_hex(value) {
             return if hex.is_empty() { "EMPTY_BLOB()".to_string() } else { format!("TO_BLOB(HEXTORAW('{hex}'))") };
         }
         // Invalid input must fail in SQL rather than storing the display text as bytes.
@@ -3190,7 +3199,7 @@ pub fn format_grid_sql_literal_with_spatial(
             return format!("{spatial_type}::STGeomFromText('{escaped}', {srid})");
         }
     }
-    if is_oracle_temporal_literal_database(database_type) {
+    if is_oracle_family(database_type) {
         if let Some(literal) =
             format_oracle_temporal_literal(&text, column_info.map(|column| column.data_type.as_str()))
         {
@@ -3453,7 +3462,7 @@ enum OracleTemporalKind {
     TimestampWithTimeZone,
 }
 
-fn is_oracle_temporal_literal_database(database_type: Option<DatabaseType>) -> bool {
+fn is_oracle_family(database_type: Option<DatabaseType>) -> bool {
     matches!(database_type, Some(DatabaseType::Oracle | DatabaseType::OceanbaseOracle))
 }
 
@@ -3774,7 +3783,7 @@ fn format_postgres_binary_literal_text(text: &str) -> Option<String> {
 }
 
 fn is_oracle_raw_literal_column(database_type: Option<DatabaseType>, column_info: Option<&DataGridColumnInfo>) -> bool {
-    is_oracle_temporal_literal_database(database_type)
+    is_oracle_family(database_type)
         && column_info.map(|column| is_oracle_raw_column_type(&column.data_type)).unwrap_or(false)
 }
 
@@ -4285,7 +4294,7 @@ fn build_column_predicate_with_plain(
     if value.is_null() {
         return (format!("{ident} IS NULL"), None);
     }
-    if let Some(predicate) = oceanbase_lob_predicate(database_type, &ident, value, column_info) {
+    if let Some(predicate) = oracle_lob_predicate(database_type, &ident, value, column_info) {
         return (predicate, None);
     }
     if use_binary_text_comparison && uses_mysql_binary_text_predicate(database_type, value, column_info) {
@@ -4318,7 +4327,7 @@ fn build_save_column_predicate(
     let ident = predicate_ident(database_type, column, identifier_quote);
     if value.is_null() || empty_string_saves_as_null(value, column_info) {
         format!("{ident} IS NULL")
-    } else if let Some(predicate) = oceanbase_lob_predicate(database_type, &ident, value, column_info) {
+    } else if let Some(predicate) = oracle_lob_predicate(database_type, &ident, value, column_info) {
         predicate
     } else if use_binary_text_comparison && uses_mysql_binary_text_predicate(database_type, value, column_info) {
         format!(
@@ -4336,17 +4345,17 @@ fn build_save_column_predicate(
     }
 }
 
-fn oceanbase_lob_predicate(
+fn oracle_lob_predicate(
     database_type: Option<DatabaseType>,
     ident: &str,
     value: &Value,
     column_info: Option<&DataGridColumnInfo>,
 ) -> Option<String> {
-    if is_oceanbase_blob_column(database_type, column_info) {
+    if is_oracle_blob_column(database_type, column_info) {
         if value.is_null() {
             return Some(format!("{ident} IS NULL"));
         }
-        let Some(hex) = oceanbase_blob_hex(value) else {
+        let Some(hex) = oracle_blob_hex(value) else {
             return Some("1 = 0".to_string());
         };
         if hex.len() > 4000 {
@@ -4401,7 +4410,7 @@ fn oceanbase_lob_predicate(
     Some(format!("({})", predicates.join(" AND ")))
 }
 
-fn append_oceanbase_lob_save_guards(
+fn append_oracle_lob_save_guards(
     options: &DataGridSaveStatementOptions,
     columns: &[Option<String>],
     row: &[Value],
@@ -4415,7 +4424,7 @@ fn append_oceanbase_lob_save_guards(
             continue;
         };
         let ident = predicate_ident(options.database_type, column, options.identifier_quote.as_deref());
-        if let Some(predicate) = oceanbase_lob_predicate(
+        if let Some(predicate) = oracle_lob_predicate(
             options.database_type,
             &ident,
             row.get(index).unwrap_or(&Value::Null),
@@ -4438,7 +4447,7 @@ fn data_grid_save_statement(
     bound: &mut Vec<dataz_types::types::BlobBoundStatement>,
 ) -> String {
     let preview = if guard_row_count {
-        oceanbase_guarded_lob_statement(sql.clone())
+        oracle_guarded_lob_statement(sql.clone())
     } else {
         data_grid_statement(database_type, sql.clone())
     };
@@ -4454,13 +4463,14 @@ fn data_grid_save_statement(
         bound.push(dataz_types::types::BlobBoundStatement {
             preview_sql: preview.clone(),
             sql: execution_sql,
+            parameters: Vec::new(),
             blob_parameters: blobs.into_iter().map(str::to_string).collect(),
         });
     }
     preview
 }
 
-fn oceanbase_guarded_lob_statement(sql: String) -> String {
+fn oracle_guarded_lob_statement(sql: String) -> String {
     if let Some(statement) = oceanbase_blob_statement(&sql, true) {
         return statement;
     }
@@ -4568,7 +4578,7 @@ pub(crate) fn clickhouse_float_predicate_literal(
 }
 
 pub(crate) fn data_grid_statement(database_type: Option<DatabaseType>, sql: String) -> String {
-    if database_type == Some(DatabaseType::OceanbaseOracle) {
+    if is_oracle_family(database_type) {
         if let Some(statement) = oceanbase_blob_statement(&sql, false) {
             return statement;
         }
@@ -4580,12 +4590,12 @@ pub(crate) fn data_grid_statement(database_type: Option<DatabaseType>, sql: Stri
     }
 }
 
-fn is_oceanbase_blob_column(database_type: Option<DatabaseType>, column_info: Option<&DataGridColumnInfo>) -> bool {
-    database_type == Some(DatabaseType::OceanbaseOracle)
+fn is_oracle_blob_column(database_type: Option<DatabaseType>, column_info: Option<&DataGridColumnInfo>) -> bool {
+    is_oracle_family(database_type)
         && column_info.is_some_and(|column| column.data_type.trim().eq_ignore_ascii_case("BLOB"))
 }
 
-fn oceanbase_blob_hex(value: &Value) -> Option<&str> {
+fn oracle_blob_hex(value: &Value) -> Option<&str> {
     let hex = value.as_str()?.strip_prefix("0x")?;
     (hex.len() % 2 == 0 && hex.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some(hex)
 }
@@ -4596,7 +4606,7 @@ pub fn format_oracle_lob_export_literal(
     database_type: Option<DatabaseType>,
     data_type: Option<&str>,
 ) -> Result<Option<String>, String> {
-    if !is_oracle_temporal_literal_database(database_type) {
+    if !is_oracle_family(database_type) {
         return Ok(None);
     }
     let Some(data_type) = data_type else { return Ok(None) };
@@ -4607,7 +4617,7 @@ pub fn format_oracle_lob_export_literal(
     if !blob && value.as_str() == Some("") {
         return Ok(Some("EMPTY_CLOB()".to_string()));
     }
-    if blob && !value.is_null() && oceanbase_blob_hex(value).is_none() {
+    if blob && !value.is_null() && oracle_blob_hex(value).is_none() {
         return Err(
             "OceanBase BLOB export requires NULL or 0x followed by complete hexadecimal byte pairs.".to_string()
         );
@@ -4624,18 +4634,18 @@ pub fn format_oracle_lob_export_literal(
     Ok(Some(format_grid_assignment_sql_literal(value, database_type, Some(&column), None)))
 }
 
-fn validate_oceanbase_blob_save(options: &DataGridSaveStatementOptions) -> Option<String> {
-    if options.database_type != Some(DatabaseType::OceanbaseOracle) {
+fn validate_oracle_blob_save(options: &DataGridSaveStatementOptions) -> Option<String> {
+    if !is_oracle_family(options.database_type) {
         return None;
     }
     let columns = effective_columns(options);
     let info = options.table_meta.columns.as_deref().unwrap_or(&[]);
     let valid = |index: usize, value: &Value| {
-        !is_oceanbase_blob_column(
+        !is_oracle_blob_column(
             options.database_type,
             columns.get(index).and_then(|column| column.as_deref()).and_then(|column| column_info_for(info, column)),
         ) || value.is_null()
-            || oceanbase_blob_hex(value).is_some()
+            || oracle_blob_hex(value).is_some()
     };
     for (row_index, changes) in &options.dirty_rows {
         for (index, value) in changes {
@@ -4645,13 +4655,13 @@ fn validate_oceanbase_blob_save(options: &DataGridSaveStatementOptions) -> Optio
                     .get(*row_index)
                     .is_some_and(|row| !valid(*index, row.get(*index).unwrap_or(&Value::Null)))
             {
-                return Some("OceanBase BLOB values must be NULL or 0x followed by complete hexadecimal byte pairs; reload the original value before saving.".to_string());
+                return Some("BLOB values must be NULL or 0x followed by complete hexadecimal byte pairs; reload the original value before saving.".to_string());
             }
         }
     }
     for row in options.deleted_rows.iter().filter_map(|index| options.rows.get(*index)).chain(options.new_rows.iter()) {
         if row.iter().enumerate().any(|(index, value)| !valid(index, value)) {
-            return Some("OceanBase BLOB values must be NULL or 0x followed by complete hexadecimal byte pairs; reload the original value before saving.".to_string());
+            return Some("BLOB values must be NULL or 0x followed by complete hexadecimal byte pairs; reload the original value before saving.".to_string());
         }
     }
     None
@@ -8205,7 +8215,29 @@ mod tests {
 
     #[test]
     fn copy_insert_statement_uses_one_statement_per_row_for_limited_dialects() {
-        for database_type in [DatabaseType::Oracle, DatabaseType::OceanbaseOracle, DatabaseType::SapHana] {
+        for (database_type, expected) in [
+            (
+                DatabaseType::Oracle,
+                concat!(
+                    "INSERT INTO \"APP\".\"USERS\" (\"ID\", \"NAME\") VALUES (1, 'Ada');\n",
+                    "INSERT INTO \"APP\".\"USERS\" (\"ID\", \"NAME\") VALUES (2, 'Linus');"
+                ),
+            ),
+            (
+                DatabaseType::OceanbaseOracle,
+                concat!(
+                    "INSERT INTO \"APP\".\"USERS\" (\"ID\", \"NAME\") VALUES (1, 'Ada');\n",
+                    "INSERT INTO \"APP\".\"USERS\" (\"ID\", \"NAME\") VALUES (2, 'Linus');"
+                ),
+            ),
+            (
+                DatabaseType::SapHana,
+                concat!(
+                    "INSERT INTO APP.USERS (ID, NAME) VALUES (1, 'Ada');\n",
+                    "INSERT INTO APP.USERS (ID, NAME) VALUES (2, 'Linus');"
+                ),
+            ),
+        ] {
             let statement = build_data_grid_copy_insert_statement(DataGridCopyInsertStatementOptions {
                 database_type: Some(database_type),
                 identifier_quote: None,
@@ -8229,15 +8261,86 @@ mod tests {
                 spatial_values: None,
             });
 
-            assert_eq!(
-                statement.as_deref(),
-                Some(concat!(
-                    "INSERT INTO \"APP\".\"USERS\" (\"ID\", \"NAME\") VALUES (1, 'Ada');\n",
-                    "INSERT INTO \"APP\".\"USERS\" (\"ID\", \"NAME\") VALUES (2, 'Linus');"
-                )),
-                "{database_type:?}"
-            );
+            assert_eq!(statement.as_deref(), Some(expected), "{database_type:?}");
         }
+    }
+
+    #[test]
+    fn saphana_copy_insert_omits_safe_quotes_and_preserves_unsafe_identifiers() {
+        let statement = build_data_grid_copy_insert_statement(DataGridCopyInsertStatementOptions {
+            database_type: Some(DatabaseType::SapHana),
+            identifier_quote: None,
+            table_meta: Some(DataGridTableMeta {
+                catalog: None,
+                database: None,
+                schema: Some("APP".to_string()),
+                table_name: "USERS".to_string(),
+                primary_keys: vec!["MANDT".to_string()],
+                columns: None,
+            }),
+            columns: vec![
+                "MANDT".to_string(),
+                "_SYS_COL".to_string(),
+                "AMT$1".to_string(),
+                "TAG#1".to_string(),
+                "MixedCase".to_string(),
+                "lower_col".to_string(),
+                "ORDER".to_string(),
+                "/BIC/COL".to_string(),
+                "A\"B".to_string(),
+            ],
+            column_types: None,
+            source_columns: None,
+            rows: vec![vec![
+                json!("100"),
+                json!(1),
+                json!(2),
+                json!(3),
+                json!("a"),
+                json!("b"),
+                json!("c"),
+                json!("d"),
+                json!("e"),
+            ]],
+            primary_key_mode: DataGridPrimaryKeyMode::Include,
+            include_computed_columns: false,
+            include_database_name: true,
+            insert_mode: DataGridCopyInsertMode::Merged,
+            spatial_columns: None,
+            spatial_values: None,
+        });
+
+        assert_eq!(
+            statement.as_deref(),
+            Some(
+                "INSERT INTO APP.USERS (MANDT, _SYS_COL, AMT$1, TAG#1, \"MixedCase\", \"lower_col\", \"ORDER\", \"/BIC/COL\", \"A\"\"B\") VALUES ('100', 1, 2, 3, 'a', 'b', 'c', 'd', 'e');"
+            )
+        );
+
+        let unqualified = build_data_grid_copy_insert_statement(DataGridCopyInsertStatementOptions {
+            database_type: Some(DatabaseType::SapHana),
+            identifier_quote: None,
+            table_meta: Some(DataGridTableMeta {
+                catalog: None,
+                database: None,
+                schema: Some("APP".to_string()),
+                table_name: "MixedTable".to_string(),
+                primary_keys: vec![],
+                columns: None,
+            }),
+            columns: vec!["MANDT".to_string()],
+            column_types: None,
+            source_columns: None,
+            rows: vec![vec![json!("100")]],
+            primary_key_mode: DataGridPrimaryKeyMode::Include,
+            include_computed_columns: false,
+            include_database_name: false,
+            insert_mode: DataGridCopyInsertMode::Merged,
+            spatial_columns: None,
+            spatial_values: None,
+        });
+
+        assert_eq!(unqualified.as_deref(), Some("INSERT INTO \"MixedTable\" (MANDT) VALUES ('100');"));
     }
 
     fn sqlserver_identity_copy_insert_options(
@@ -10540,6 +10643,63 @@ mod tests {
             format_grid_sql_literal(&json!("2022-08-25T00:00:00Z"), Some(DatabaseType::Oracle), Some(&date)),
             "DATE '2022-08-25'"
         );
+    }
+
+    #[test]
+    fn oracle_blob_grid_saves_preserve_bytes_and_guard_original_values() {
+        let database_type = Some(DatabaseType::Oracle);
+        let blob = column("CONTENT", "BLOB", true, None);
+        let original = "0x00ff";
+        let new_value = "0x80ab";
+        let mut options = DataGridSaveStatementOptions {
+            database_type,
+            identifier_quote: None,
+            server_version: None,
+            table_meta: DataGridTableMeta {
+                catalog: None,
+                database: None,
+                schema: Some("APP".into()),
+                table_name: "FILES".into(),
+                primary_keys: vec!["ID".into()],
+                columns: Some(vec![column("ID", "NUMBER", false, None), blob]),
+            },
+            columns: vec!["ID".into(), "CONTENT".into()],
+            source_columns: None,
+            rows: vec![vec![json!(1), json!(original)]],
+            dirty_rows: vec![(0, vec![(1, json!(new_value))])],
+            deleted_rows: vec![],
+            new_rows: vec![],
+            include_database_name: false,
+        };
+        let update = prepare_data_grid_save(options.clone());
+        assert_eq!(update.validation_error, None);
+        assert!(update.statements[0].contains("TO_BLOB(HEXTORAW('80ab'))"));
+        assert!(update.statements[0].contains("DBMS_LOB.SUBSTR(\"CONTENT\", 2, 1) = HEXTORAW('00ff')"));
+        assert!(update.statements[0].contains("SQL%ROWCOUNT <> 1"));
+        for invalid in ["0x123", "0xgg", "text"] {
+            options.dirty_rows[0].1[0].1 = json!(invalid);
+            assert!(prepare_data_grid_save(options.clone()).validation_error.is_some());
+        }
+        options.dirty_rows.clear();
+        options.new_rows = vec![vec![json!(2), json!("0x")]];
+        let insert = prepare_data_grid_save(options.clone());
+        assert!(insert.statements[0].contains("EMPTY_BLOB()"));
+        let large_value = json!(format!("0x{}", "ab".repeat(2001)));
+        options.new_rows[0][1] = large_value.clone();
+        let large = prepare_data_grid_save(options.clone());
+        assert!(large.bound_statements.is_empty());
+        assert_eq!(large.statements[0].matches("WRITEAPPEND(").count(), 3);
+        assert!(large.statements[0].contains("INSERT INTO"));
+
+        options.new_rows.clear();
+        options.rows[0][1] = large_value;
+        options.dirty_rows = vec![(0, vec![(1, json!("0x00"))])];
+        let replace = prepare_data_grid_save(options.clone());
+        assert_eq!(replace.validation_error, None);
+        assert!(replace.statements[0].contains("DBMS_LOB.COMPARE"));
+        assert!(replace.statements[0].contains("SQL%ROWCOUNT <> 1"));
+        options.table_meta.primary_keys.clear();
+        assert!(prepare_data_grid_save(options).validation_error.is_some());
     }
 
     #[test]

@@ -8467,7 +8467,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "Selecciona una base o introduce un nombre nuevo",
     createDatabaseHint: "Al confirmar se creará la base antes de la vista previa. Se conservará si cancelas la transferencia.",
     preparingReview: "Preparando el plan de transferencia",
-    reviewBeforeStart: "Selecciona Iniciar transferencia para revisar el plan y confirmar antes de escribir datos.",
+    reviewBeforeStart: "Los datos solo se escribirán después de confirmar.",
     log: {
       title: "Registro de ejecución",
       tableStarted: "Transfiriendo tabla {table} ({index}/{total})",
@@ -8605,6 +8605,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "El backend no devolvió una vista previa del SQL de estructura. La transferencia no se ha iniciado; vuelva a obtener la vista previa con un backend compatible.",
     previewFailed: "No se pudo preparar la transferencia: {message}",
     start: "Iniciar transferencia",
+    autoCloseOnStart: "Cerrar esta ventana al iniciar la transferencia",
     startConfirmTitle: "Confirmar transferencia",
     startConfirmMessage: "Se transferirán {count} objetos seleccionados de {source} a {target}. ¿Iniciar ahora?",
     cancel: "Cancelar",
@@ -8852,6 +8853,8 @@ export default withEnglishFallback({
     templateApplied: "Se aplicó la plantilla «{name}»: {matched} de {total} columnas mapeadas",
     templateInUse: "Plantilla: {name}",
     templateDelete: "Eliminar plantilla",
+    previewCreateTableSql: "Previsualizar SQL de creación de tabla",
+    copyCreateTableSql: "Copiar SQL",
   },
   dataGenerate: {
     title: "Generación de datos",
@@ -9201,6 +9204,7 @@ export default withEnglishFallback({
     mysqlDisableAutocommitHint: "Acelera las escrituras masivas. Al finalizar la ejecución, dataz confirma los cambios pendientes. Las sentencias DDL y COMMIT del archivo aún podrían confirmarse antes de tiempo.",
   },
   diff: {
+    findInResults: "Buscar nombres de objetos, columnas o comentarios",
     additionalSchemas: "Comparar también estos esquemas",
     additionalSchemasHint: "Cada uno se compara con el esquema del mismo nombre en el destino y luego se revisa e implementa por separado.",
     schemaResults: "Resultados por esquema",
@@ -9522,6 +9526,7 @@ export default withEnglishFallback({
     configName: "Config Name",
     tableFilter: "Table filter",
     tableFilterHelp: "Table filter help",
+    tableFilterLines: "Una regla por línea. Basta con que coincida una línea del campo.",
     tableFilterHelpRule: "Matches full table names. Do not type /.../.",
     tableFilterHelpBlank: "Blank include means all tables. Blank skip means no exclusions.",
     tableFilterHelpExample: "^user_ means starts with user_; _bak$ means ends with _bak; a|b means a or b.",
@@ -9668,6 +9673,8 @@ export default withEnglishFallback({
     exportDiffKind: "Tipo de diferencia",
     exportChangedFields: "Campos modificados",
     exportDiffSuccess: "Diferencias exportadas: {path}",
+    sideBySideDiff: "Comparación lado a lado",
+    noRowOnSide: "Sin registros",
   },
   settings: {
     snippetsImport: "Importar",

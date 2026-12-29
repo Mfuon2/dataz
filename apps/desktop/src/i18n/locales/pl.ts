@@ -7700,6 +7700,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "Backend nie dostarczył podglądu SQL struktury. Transfer nie został uruchomiony; odśwież podgląd przy użyciu backendu obsługującego podglądy struktury.",
     previewFailed: "Nie udało się przygotować przesyłania: {message}",
     start: "Rozpocznij transfer",
+    autoCloseOnStart: "Zamknij okno po rozpoczęciu transferu",
     startConfirmTitle: "Potwierdź transfer",
     startConfirmMessage: "Przenieść {count} wybranych obiektów z {source} do {target}? Rozpocząć teraz?",
     cancel: "Anuluj",
@@ -7898,6 +7899,8 @@ export default withEnglishFallback({
     editorTargetReadOnly: "To połączenie jest tylko do odczytu. Odblokuj dostęp do zapisu przed importem danych.",
     editorTargetUnsupported: "Import danych nie jest obsługiwany dla tego połączenia.",
     editorTargetVerifyFailed: "Nie udało się zweryfikować tabeli docelowej: {message}",
+    previewCreateTableSql: "Podgląd SQL tworzenia tabeli",
+    copyCreateTableSql: "Kopiuj SQL",
   },
   dataGenerate: {
     title: "Aktualizacja zabezpieczeń danych",
@@ -8342,6 +8345,7 @@ export default withEnglishFallback({
     warnings: "Ostrzeżenia",
   },
   diff: {
+    findInResults: "Szukaj nazw obiektów, kolumn lub komentarzy",
     additionalSchemas: "Porównaj także te schematy",
     additionalSchemasHint: "Każdy jest porównywany ze schematem o tej samej nazwie w celu, a następnie sprawdzany i wdrażany osobno.",
     schemaResults: "Wyniki schematów",
@@ -8625,6 +8629,7 @@ export default withEnglishFallback({
     configName: "Nazwa konfiguracji",
     tableFilter: "Filtr tabel",
     tableFilterHelp: "Pomoc filtra tabel",
+    tableFilterLines: "Wpisz jedną regułę w wierszu. Wystarczy dopasowanie do jednej z reguł w polu.",
     tableFilterHelpRule: "Dopasowuje pełne nazwy tabel. Nie wpisuj /.../.",
     tableFilterHelpBlank: "Puste pole dołączania oznacza wszystkie tabele. Puste pole pomijania oznacza brak wykluczeń.",
     tableFilterHelpExample: "^user_ oznacza: zaczyna się od user_; _bak$ oznacza: kończy się na _bak; a|b oznacza: a lub b. Rozdzielaj reguły pomijania przecinkami; dosłowny przecinek poprzedź znakiem \\,.",
@@ -8761,6 +8766,8 @@ export default withEnglishFallback({
     exportDiffKind: "Typ różnicy",
     exportChangedFields: "Zmienione pola",
     exportDiffSuccess: "Różnice wyeksportowane: {path}",
+    sideBySideDiff: "Porównanie obok siebie",
+    noRowOnSide: "Brak rekordów",
   },
   settings: {
     mcpPermissionsDraftHint: "Zmiany globalne, grup i połączeń wymagają przycisku Zastosuj poniżej. Uprawnienia baz można też zastosować w ich oknie. Przestrzenie nazw i inne podzakresy zapisują się od razu. Odrzucenie zmian roboczych nie cofa zapisanych ustawień.",

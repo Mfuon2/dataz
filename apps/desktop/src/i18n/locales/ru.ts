@@ -9731,7 +9731,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "Выберите базу или введите новое имя",
     createDatabaseHint: "После подтверждения база будет создана до предпросмотра и сохранится при отмене переноса.",
     preparingReview: "Подготовка плана переноса",
-    reviewBeforeStart: "Нажмите «Начать перенос», чтобы проверить план и подтвердить перенос перед записью данных.",
+    reviewBeforeStart: "Данные будут записаны только после подтверждения.",
     log: {
       title: "Журнал выполнения",
       tableStarted: "Передача таблицы {table} ({index}/{total})",
@@ -9864,6 +9864,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "Серверная часть не вернула предпросмотр SQL структуры. Перенос не начат; повторите предпросмотр на серверной части с поддержкой структуры.",
     previewFailed: "Не удалось подготовить перенос: {message}",
     start: "Начать перенос",
+    autoCloseOnStart: "Закрывать окно при запуске переноса",
     startConfirmTitle: "Подтвердите перенос",
     startConfirmMessage: "Перенести выбранных объектов: {count} из {source} в {target}. Начать сейчас?",
     cancel: "Отмена",
@@ -10095,6 +10096,8 @@ export default withEnglishFallback({
     templateApplied: "Применён шаблон «{name}»: сопоставлено {matched} из {total} столбцов",
     templateInUse: "Шаблон: {name}",
     templateDelete: "Удалить шаблон",
+    previewCreateTableSql: "Предпросмотр SQL создания таблицы",
+    copyCreateTableSql: "Копировать SQL",
   },
   dataGenerate: {
     title: "Генерация данных",
@@ -10550,6 +10553,7 @@ export default withEnglishFallback({
     changeConnectionCapacity: "После сохранения будет превышен лимит записей источника данных в {count} файлов. Сократите число файлов, ещё не связанных с источником данных.",
   },
   diff: {
+    findInResults: "Поиск по именам объектов, столбцов и комментариям",
     additionalSchemas: "Также сравнить эти схемы",
     additionalSchemasHint: "Каждая сравнивается со схемой с тем же именем в целевой базе, затем проверяется и развёртывается отдельно.",
     schemaResults: "Результаты по схемам",
@@ -10866,6 +10870,7 @@ export default withEnglishFallback({
     configName: "Имя конфигурации",
     tableFilter: "Фильтр таблиц",
     tableFilterHelp: "Справка по фильтру таблиц",
+    tableFilterLines: "По одному правилу на строку. В каждом поле достаточно одного совпадения.",
     tableFilterHelpRule: "Сопоставляет полные имена таблиц. Не вводите /.../.",
     tableFilterHelpBlank: "Пустое поле включения — все таблицы. Пустое поле исключения — без исключений.",
     tableFilterHelpExample: "^user_ означает начало с user_; _bak$ — конец на _bak; a|b — a или b.",
@@ -11008,6 +11013,8 @@ export default withEnglishFallback({
     exportDiffKind: "Тип различия",
     exportChangedFields: "Изменённые поля",
     exportDiffSuccess: "Различия экспортированы: {path}",
+    sideBySideDiff: "Сравнение бок о бок",
+    noRowOnSide: "Нет записей",
   },
   settings: {
     snippetsImport: "Импорт",

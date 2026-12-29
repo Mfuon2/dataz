@@ -8292,7 +8292,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "데이터베이스 선택 또는 새 이름 입력",
     createDatabaseHint: "확인하면 미리 보기 전에 데이터베이스가 생성됩니다. 전송을 취소해도 유지됩니다.",
     preparingReview: "전송 계획 준비 중",
-    reviewBeforeStart: "전송 시작을 선택하면 전송 계획을 검토하고 확인한 후에 데이터가 기록됩니다.",
+    reviewBeforeStart: "데이터는 확인 후에만 기록됩니다.",
     log: {
       title: "실행 로그",
       tableStarted: "테이블 {table} 전송 중({index}/{total})",
@@ -8420,6 +8420,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "백엔드가 구조 SQL 미리 보기를 반환하지 않아 전송을 시작하지 않았습니다. 구조 미리 보기를 지원하는 백엔드에서 다시 시도하세요.",
     previewFailed: "전송을 준비할 수 없습니다: {message}",
     start: "이전 시작",
+    autoCloseOnStart: "전송 시작 시 창 자동 닫기",
     startConfirmTitle: "전송 시작 확인",
     startConfirmMessage: "{source}에서 선택한 개체 {count}개를 {target}(으)로 전송합니다. 시작하시겠습니까?",
     cancel: "취소",
@@ -8648,6 +8649,8 @@ export default withEnglishFallback({
     templateApplied: "템플릿 「{name}」을(를) 적용했습니다: {total}개 열 중 {matched}개 열이 매핑되었습니다",
     templateInUse: "템플릿: {name}",
     templateDelete: "템플릿 삭제",
+    previewCreateTableSql: "테이블 생성 SQL 미리보기",
+    copyCreateTableSql: "SQL 복사",
   },
   dataGenerate: {
     title: "데이터 생성",
@@ -9093,6 +9096,7 @@ export default withEnglishFallback({
     changeConnectionCapacity: "저장하면 {count}개 파일의 데이터 소스 기록 상한을 초과하게 됩니다. 데이터 소스에 아직 연결되지 않은 파일을 줄여 주세요.",
   },
   diff: {
+    findInResults: "개체 이름, 열 이름 또는 주석 찾기",
     additionalSchemas: "다음 스키마도 비교",
     additionalSchemasHint: "각 스키마는 대상의 같은 이름 스키마와 비교한 뒤 개별적으로 검토하고 배포합니다.",
     schemaResults: "스키마별 결과",
@@ -9408,6 +9412,7 @@ export default withEnglishFallback({
     configName: "설정 이름",
     tableFilter: "테이블 필터",
     tableFilterHelp: "테이블 필터 도움말",
+    tableFilterLines: "한 줄에 규칙 하나를 입력하세요. 각 입력란에서 한 줄만 일치해도 됩니다.",
     tableFilterHelpRule: "전체 테이블 이름을 일치시킵니다. /.../는 입력하지 마세요.",
     tableFilterHelpBlank: "빈 포함은 모든 테이블을 의미합니다. 빈 제외는 제외 항목이 없음을 의미합니다.",
     tableFilterHelpExample: "^user_는 user_로 시작을, _bak$는 _bak로 끝을, a|b는 a 또는 b를 의미합니다.",
@@ -9542,6 +9547,8 @@ export default withEnglishFallback({
     exportDiffKind: "차이 유형",
     exportChangedFields: "변경 필드",
     exportDiffSuccess: "차이 내보내기 완료: {path}",
+    sideBySideDiff: "좌우 비교",
+    noRowOnSide: "레코드 없음",
   },
   settings: {
     snippetsImport: "가져오기",
