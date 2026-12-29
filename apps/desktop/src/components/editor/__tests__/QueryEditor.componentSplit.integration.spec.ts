@@ -411,7 +411,7 @@ describe("QueryEditor component split integration", () => {
     expect(editor.requestExecuteInNewResultTab()).toBe(true);
     expect(onExecuteInNewResultTab).toHaveBeenCalledExactlyOnceWith(snapshot);
     expect(editor.requestExecuteAll()).toBe(true);
-    expect(onExecute).toHaveBeenLastCalledWith(expect.objectContaining({ selectedSql: props.modelValue }));
+    expect(onExecute).toHaveBeenLastCalledWith(snapshot);
   });
 
   it.each(["current", "all"] as const)("keeps %s execution ranges without a manual selection", async (executeMode) => {
@@ -427,7 +427,7 @@ describe("QueryEditor component split integration", () => {
     expect(source.selectionTo).toBe(executeMode === "current" ? 18 : props.modelValue.length);
   });
 
-  it.each(["current", "all"] as const)("executes the full document despite a selection and the %s execution mode", async (executeMode) => {
+  it.each(["current", "all"] as const)("executes the manual selection with Execute All in %s execution mode", async (executeMode) => {
     const { editor, host, view, props, settingsStore, onExecute } = await mountEditor();
     settingsStore.editorSettings.executeMode = executeMode;
     settingsStore.editorSettings.showExecutionTargetPicker = true;
@@ -439,9 +439,9 @@ describe("QueryEditor component split integration", () => {
     expect(onExecute).toHaveBeenCalledTimes(1);
     const snapshot = onExecute.mock.calls[0][0];
     expect(snapshot.fullSql).toBe(props.modelValue);
-    expect(snapshot.selectedSql).toBe(props.modelValue);
-    expect(snapshot.selectionFrom).toBe(0);
-    expect(snapshot.selectionTo).toBe(props.modelValue.length);
+    expect(snapshot.selectedSql).toBe("SELECT 2");
+    expect(snapshot.selectionFrom).toBe(10);
+    expect(snapshot.selectionTo).toBe(18);
     expect(host.querySelector('[role="listbox"]')).toBeNull();
   });
 
