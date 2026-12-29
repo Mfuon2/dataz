@@ -1,4 +1,4 @@
-import { tableReads } from "@/lib/metadata/tableMetadataReads";
+import { tableReads, invalidatePendingTableReads } from "@/lib/metadata/tableMetadataReads";
 import { createEditorCompletionCachePool } from "@/lib/metadata/editorCompletionCache";
 import { containsHan, orderedSubsequenceSpan, pinyinFirstLetters } from "@/lib/common/pinyin";
 import { ref, toRaw, type Ref } from "vue";
@@ -375,6 +375,7 @@ export function createSqlCompletion({ invalidateMetadataCaches, getConfig, conne
   }
 
   function invalidateCompletionTableCache(connectionId: string, database: string, tableName: string, schema?: string, catalog?: string): number {
+    invalidatePendingTableReads({ connectionId, database, schema, tableName });
     bumpCompletionCacheRevision(connectionId, database);
     const matches = (key: string) => completionTableCacheKeyMatches(key, connectionId, database, tableName, schema, catalog);
     let removed = 0;

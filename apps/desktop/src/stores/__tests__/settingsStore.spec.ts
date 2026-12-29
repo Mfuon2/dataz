@@ -673,10 +673,10 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ showInsertValueHints: false }).showInsertValueHints).toBe(false);
   });
 
-  it("keeps SQL semantic diagnostics in auto mode and disabled by default", () => {
+  it("enables only local duplicate checks by default", () => {
     const settings = normalizeEditorSettings({});
     expect(settings.sqlSemanticDiagnosticsMode).toBe("auto");
-    expect(settings.sqlSemanticDiagnosticsEnabled).toBe(false);
+    expect(settings.sqlSemanticDiagnosticsEnabled).toBe(true);
   });
 
   it("preserves explicit SQL semantic diagnostics modes", () => {
