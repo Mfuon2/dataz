@@ -182,13 +182,13 @@ describe("large result-set navigation", () => {
     expect(markers.map((marker) => marker.style.backgroundColor)).toEqual(["#ef4444", "#ef4444"]);
     const { popup, filter } = await openBatchMenu(mounted.container);
     await filter("APIS");
-    expect(popup.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    expect(popup.querySelectorAll('input[type="checkbox"]:not([aria-label])')).toHaveLength(1);
     expect(popup.textContent).toContain("2/2 selected");
     [...popup.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Clear")!.click();
     await nextTick();
     expect(popup.textContent).toContain("1/2 selected");
     await filter("enabled");
-    expect(popup.querySelectorAll("label")[0]?.textContent).toContain("menus");
+    expect(popup.querySelector('label:has(input[type="checkbox"]:not([aria-label]))')?.textContent).toContain("menus");
     [...popup.querySelectorAll("button")].find((button) => button.textContent?.includes(action))!.click();
     expect(mounted[event]).toHaveBeenCalledOnce();
     expect(mounted[event].mock.calls[0]?.[0].map((item: { index: number }) => item.index)).toEqual([2]);
@@ -214,7 +214,7 @@ describe("large result-set navigation", () => {
     const { container } = await mountNavigator();
     const { popup, filter } = await openBatchMenu(container);
     await filter("8");
-    expect(popup.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    expect(popup.querySelectorAll('input[type="checkbox"]:not([aria-label])')).toHaveLength(1);
     const clear = [...popup.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Clear")!;
     const selectAll = [...popup.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Select all")!;
     clear.click();

@@ -1758,7 +1758,7 @@ SELECT @value AS Message;`;
 
   it("executes a formatted Dameng DBLink query without a parameter dialog or SQL changes", async () => {
     const sql = await formatSqlText("select * from test.table_name@dm1", "dameng");
-    expect(sql).toContain("table_name @dm1");
+    expect(sql).toContain("table_name@dm1");
     const activeTab = ref<QueryTab | undefined>({ ...queryTab("test"), sql });
     const activeConnection = ref<ConnectionConfig | undefined>(connection("dameng"));
     const activeOutputView = ref<"result" | "summary" | "explain" | "chart">("result");
