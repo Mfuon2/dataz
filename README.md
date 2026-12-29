@@ -82,7 +82,9 @@ If your team hosts Dataz Web, open its URL in Edge or Chrome and sign in. No des
 
 For a self-hosted browser workspace, follow the [Docker installation guide](deploy/dockerhub/README.md). It includes an image availability check, a persistent volume and a local-only port mapping.
 
-Images are published at `ghcr.io/mfuon2/dataz`. Pull `latest` or `stable` for the stable release, `beta` for the current beta, or a version tag such as `v0.6.81`. Tags that start with `build-cache-` hold build caches for CI. They aren't images, and `docker pull` rejects them.
+Publish the container on host port 4225 (`-p 127.0.0.1:4225:4224`) and open http://127.0.0.1:4225. The Dataz desktop app already listens on 4224, and a container started in Docker Desktop without a host port can't be reached at all.
+
+Images are published at `ghcr.io/mfuon2/dataz` and `mfuon2/dataz` on Docker Hub. Pull `latest` or `stable` for the stable release, `beta` for the current beta, or a version tag such as `v0.6.81`. Tags that start with `build-cache-` hold build caches for CI. They aren't images, and `docker pull` rejects them.
 
 ## Command line
 
