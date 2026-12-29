@@ -1099,7 +1099,10 @@ mod tests {
 
         let started = Instant::now();
         let normalized = normalize_sqlite_sql(&sql);
-        assert!(started.elapsed() < std::time::Duration::from_millis(500), "normalize_sqlite_sql did not scale linearly");
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(500),
+            "normalize_sqlite_sql did not scale linearly"
+        );
 
         assert!(normalized.contains("IIF(x, 1, 2)"));
         assert!(normalized.contains("substr(y, 1, 2)"));
