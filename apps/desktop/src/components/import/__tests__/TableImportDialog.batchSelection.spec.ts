@@ -783,6 +783,9 @@ describe("TableImportDialog batch selection", () => {
     mocks.previewTableImportFile.mockResolvedValue(delimitedPreview());
     await mountSourceDialog("mysql-1", { prefillTable: "existing_target" });
     await selectFiles([new File(["id,name\n1,a"], "rows.csv")]);
+    // Opening from a table targets it by default; create a new table instead.
+    [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes("Infer columns from the file"))!.click();
+    await flushAsyncUpdates();
     await click("Next");
     await editInputWithValue("name", "display_name");
     await editInputWithValue("TEXT", "VARCHAR(32)");
