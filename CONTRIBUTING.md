@@ -6,7 +6,7 @@ Thanks for taking a look at dataz. Whether you fix a typo, improve docs, or tack
 
 1. Browse [open issues](https://github.com/Mfuon2/dataz/issues) and choose one with no assignee or active contributor in its comments. Do not rely only on labels; read the full report, comments, and screenshots.
 2. Comment on the issue you want to work on so others do not duplicate the effort. Use `/claim` to claim it, or `/unclaim` (`/unclaimed` is also accepted) later if you cannot continue.
-3. Fork the repo, create a branch, and open a PR against `main`.
+3. Fork the repo, create a branch, and open a PR against `dev`.
 4. After your linked PR is merged, comment `/close` if the issue remains open. The command only works for the current assignee and the author of the merged PR.
 
 If you are not sure what to pick, choose an issue with clear reproduction steps, a small scope, or a database you can verify against a real instance. Follow the [complete website tutorial](docs/content/docs/contributing.mdx).
@@ -152,7 +152,7 @@ make docs
 ## Pull Requests
 
 1. Push your branch to your fork.
-2. Open a PR against `https://github.com/Mfuon2/dataz` `main`.
+2. Open a PR against `https://github.com/Mfuon2/dataz` `dev`.
 3. Link the related issue in the PR description.
 4. Explain what changed, how you tested it, and any screenshots if the UI changed.
 
