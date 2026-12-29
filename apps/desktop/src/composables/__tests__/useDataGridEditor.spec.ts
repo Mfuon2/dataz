@@ -1155,14 +1155,18 @@ describe("useDataGridEditor appendPastedRowsToNewRow", () => {
     result.value = { columns: Array.from({ length: 50 }, (_, i) => `c${i}`), rows: [] };
     editor.newRows.value = [];
     editor.addRows(20_000);
-    for (let i = 0; i < 6; i++) editor.applyCellValue(-1, 0, `edit-${i}`);
+    // Cell edits are recorded as small inverse entries, so recent steps stay
+    // undoable on a million-cell grid while history keeps its 100-entry cap.
+    for (let i = 0; i < 150; i++) editor.applyCellValue(-1, 0, `edit-${i}`);
     editor.undoPendingChange();
-    expect(editor.newRows.value[0]![0]).toBe("edit-4");
+    expect(editor.newRows.value[0]![0]).toBe("edit-148");
     editor.undoPendingChange();
-    expect(editor.newRows.value[0]![0]).toBe("edit-3");
+    expect(editor.newRows.value[0]![0]).toBe("edit-147");
+    for (let i = 2; i < 100; i++) editor.undoPendingChange();
+    expect(editor.newRows.value[0]![0]).toBe("edit-49");
     expect(editor.canUndoPendingChange.value).toBe(false);
     editor.redoPendingChange();
-    expect(editor.newRows.value[0]![0]).toBe("edit-4");
+    expect(editor.newRows.value[0]![0]).toBe("edit-50");
   });
 
   it("cancels a large paste without consuming blank rows or adding undo history", async () => {
