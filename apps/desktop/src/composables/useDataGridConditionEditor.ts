@@ -129,19 +129,19 @@ const WHERE_CONNECTOR_KEYWORDS = ["AND", "OR"] as const;
 const WHERE_IS_NOT_OPERATOR_PATTERN = /(?:^|[\s(])IS\s+NOT$/i;
 const WHERE_IS_OPERATOR_PATTERN = /(?:^|[\s(])IS$/i;
 const WHERE_VALUE_OPERATOR_PATTERN = /(?:^|[\s(])(?:(?:NOT\s+)?(?:LIKE|ILIKE|BETWEEN)|SIMILAR\s+TO|REGEXP|RLIKE|GLOB|MATCH)\s*$/i;
-/** `IN` / `NOT IN` 后面是括号列表，不是单个表达式值位置。 */
+/** `IN` / `NOT IN` are followed by a parenthesized list, not a single expression value position. */
 const WHERE_IN_OPERATOR_PATTERN = /(?:^|[\s(])(?:NOT\s+)?IN\s*$/i;
 const CONDITION_TRAILING_IDENTIFIER_PATTERN = /("(?:[^"]|"")*"|`(?:[^`]|``)*`|\[(?:\]\]|[^\]])*\]|[A-Za-z_][\w$]*)$/;
 /**
- * 比较类符号运算符。它们后面同样是「值」位置，不应再提示列名，
- * 否则用户输入值时会看到列名补全、回车/接受后输入被改写（issue #10595）。
+ * Symbolic comparison operators. They are also followed by a value position, where column names shouldn't be suggested,
+ * otherwise the user sees column completions while typing a value and the input gets rewritten on Enter/accept (issue #10595).
  */
 const WHERE_SYMBOLIC_COMPARISON_PATTERN = /(?:<>|!=|<=|>=|=|<|>)$/;
-/** ORDER BY 中排序列之后的位置只应提示排序方向。 */
+/** After a sort column in ORDER BY, only sort directions should be suggested. */
 const ORDER_BY_DIRECTION_KEYWORDS = ["ASC", "DESC"] as const;
 /**
- * 列名之后的运算符补全。选中后带上尾随空格，光标直接落到值位置，
- * 所以「列名 → 运算符 → 值」可以一路回车选下来。
+ * Operator completions after a column name. Accepting one adds a trailing space and puts the cursor at the value position,
+ * so "column → operator → value" can be picked with Enter all the way.
  */
 const WHERE_COMPARISON_OPERATORS: readonly { value: string; insertText: string }[] = [
   { value: "=", insertText: "= " },
@@ -277,10 +277,10 @@ function conditionCompletionTarget(kind: DataGridConditionHistoryKind, value: st
 }
 
 /**
- * 判断光标是否位于 `IN (...)` 的值列表里（括号由 IN / NOT IN 打开且尚未闭合）。
+ * Whether the cursor is inside an `IN (...)` value list (parenthesis opened by IN / NOT IN and not yet closed).
  *
- * `IN (` 之后要输入的是值列表而不是列名；但裸括号（`WHERE (v`）和函数参数里的逗号
- * 仍然属于"表达式/字段"位置，所以必须区分括号是谁打开的（issue #10595）。
+ * After `IN (` a value list is expected, not column names; but bare parentheses (`WHERE (v`) and commas in function arguments
+ * are still "expression/field" positions, so we must tell who opened the parenthesis (issue #10595).
  */
 function insideInValueList(value: string, cursor: number, identifierQuote: string | undefined): boolean {
   const identifierOpen = normalizedIdentifierQuote(identifierQuote);
@@ -331,18 +331,18 @@ function findConditionColumn(columns: readonly DataGridConditionColumnOption[], 
   return columns.find((column) => (typeof column === "string" ? column : column.name).toLowerCase() === lowered);
 }
 
-/** 光标前最后一个标识符是否是完整列名（例如 `status ` 已经在写运算符）。 */
+/** Whether the last identifier before the cursor is a complete column name (e.g. `status ` is already writing an operator). */
 function isColumnReferencePosition(prefix: string, columns: readonly DataGridConditionColumnOption[]): boolean {
   const match = CONDITION_TRAILING_IDENTIFIER_PATTERN.exec(prefix);
   if (!match) return false;
   if (!findConditionColumn(columns, unquotedConditionIdentifier(match[1]))) return false;
   const before = prefix.slice(0, match.index).trimEnd();
-  // 只有左操作数位置（开头、括号/逗号后、AND/OR/NOT 后）才是运算符位置；
-  // `a = status ` 已经是完整表达式，接下来该写 AND/OR。
+  // Only left-operand positions (start, after a parenthesis/comma, after AND/OR/NOT) are operator positions;
+  // `a = status ` is already a complete expression, so AND/OR comes next.
   return !before || /[,(]$/.test(before) || /(?:^|\s)(?:AND|OR|NOT)$/i.test(before);
 }
 
-/** 值位置对应的列名：跳过紧贴光标的运算符，再取它前面的标识符。 */
+/** The column for a value position: skip the operator right before the cursor, then take the identifier before it. */
 function valuePositionColumnName(value: string, from: number): string | undefined {
   const prefix = value.slice(0, from).trimEnd();
   const operator = WHERE_VALUE_OPERATOR_PATTERN.exec(prefix) ?? WHERE_SYMBOLIC_COMPARISON_PATTERN.exec(prefix);
@@ -352,8 +352,8 @@ function valuePositionColumnName(value: string, from: number): string | undefine
 }
 
 function comparisonOperatorSuggestions(normalizedToken: string, databaseType: DatabaseType | undefined): DataGridConditionSuggestion[] {
-  // 列名之后除了符号运算符，还有 REGEXP / ILIKE / SIMILAR TO 这类关键字运算符；
-  // AND/OR 在这里不合法，留给连接符位置。
+  // Besides symbolic operators, column names can be followed by keyword operators like REGEXP / ILIKE / SIMILAR TO;
+  // AND/OR are invalid here and are left to the connector position.
   const keywordOperators = normalizedToken
     ? filterKeywordSuggestions(
         WHERE_SYNTAX_KEYWORDS.filter((keyword) => {
@@ -366,8 +366,8 @@ function comparisonOperatorSuggestions(normalizedToken: string, databaseType: Da
     : [];
   const suggestions = WHERE_COMPARISON_OPERATORS.filter((operator) => !normalizedToken || operator.value.toLowerCase().startsWith(normalizedToken)).map((operator) => ({ value: operator.value, insertText: operator.insertText, kind: "keyword" as const }));
   const seen = new Set(keywordOperators.map((keyword) => keyword.value));
-  // 已经打出关键字前缀时保留原有的关键字提示（带说明、不改写后续输入）；
-  // 只在空 token（刚打完列名）时补上带尾随空格的符号运算符。
+  // When a keyword prefix is already typed, keep the existing keyword suggestions (with descriptions, without rewriting later input);
+  // only on an empty token (column name just typed) add symbolic operators with a trailing space.
   return [...keywordOperators, ...suggestions.filter((suggestion) => !seen.has(suggestion.value))];
 }
 
@@ -377,11 +377,11 @@ function whereSuggestionRole(target: DataGridConditionCompletionTarget, identifi
   const prefix = target.value.slice(0, target.from).trimEnd();
   if (WHERE_IS_NOT_OPERATOR_PATTERN.test(prefix)) return "is_not_value";
   if (WHERE_IS_OPERATOR_PATTERN.test(prefix)) return "is_value";
-  // `mi_id IN (v` / `mi_id IN ('a', v` 是值列表，不能提示列名，也不提示单个表达式
+  // `mi_id IN (v` / `mi_id IN ('a', v` is a value list: suggest neither column names nor single-expression values
   if (WHERE_IN_OPERATOR_PATTERN.test(prefix)) return "none";
   if (WHERE_VALUE_OPERATOR_PATTERN.test(prefix)) return "value";
-  // 符号比较运算符之后是值位置：`v_id = v` 时不提示列名（issue #10595），
-  // 改为按列类型提示日期/布尔表达式。
+  // After a symbolic comparison operator is a value position: for `v_id = v` don't suggest column names (issue #10595),
+  // suggest date/boolean expressions by column type instead.
   if (WHERE_SYMBOLIC_COMPARISON_PATTERN.test(prefix)) return "value";
   if (insideInValueList(target.value, target.from, identifierQuote)) return "none";
   if (!prefix || /(?:^|\s)(?:AND|OR)$/i.test(prefix) || /[,(+\-*/~]$/.test(prefix)) return "field";
@@ -429,9 +429,9 @@ function shouldPreselectWhereColumn(target: DataGridConditionCompletionTarget): 
 }
 
 /**
- * ORDER BY 的角色判定：开头或逗号之后是排序列位置（提示列名），
- * 已经写出排序列之后是排序方向位置（提示 ASC/DESC）。
- * 否则在输入 `asc` 时按 Tab 会把列名插进输入框（issue #10595）。
+ * ORDER BY role detection: the start or after a comma is a sort-column position (suggest column names),
+ * after a sort column is written it's a sort-direction position (suggest ASC/DESC).
+ * Otherwise pressing Tab while typing `asc` would insert a column name into the input (issue #10595).
  */
 function orderBySuggestionRole(target: DataGridConditionCompletionTarget): "field" | "direction" {
   const prefix = target.value.slice(0, target.from).trimEnd();
@@ -547,11 +547,11 @@ export function useDataGridConditionEditor(options: UseDataGridConditionEditorOp
       return normalizedToken ? filterKeywordSuggestions(WHERE_IS_NOT_KEYWORDS, normalizedToken) : [];
     }
     if (options.kind === "where") {
-      // WHERE 已写完一个表达式时提示连接符；在列或操作符位置提示 SQL 语法及连接符
+      // When WHERE already has a complete expression, suggest connectors; at column or operator positions suggest SQL syntax and connectors
       const keywords = normalizedToken ? WHERE_SYNTAX_KEYWORDS : WHERE_CONNECTOR_KEYWORDS;
       return filterKeywordSuggestions(keywords, normalizedToken, isKeywordSupported);
     }
-    // ORDER BY 已写出排序列时提示排序方向。
+    // When ORDER BY already has a sort column, suggest sort directions.
     return filterKeywordSuggestions(ORDER_BY_DIRECTION_KEYWORDS, normalizedToken);
   }
 
@@ -571,8 +571,8 @@ export function useDataGridConditionEditor(options: UseDataGridConditionEditorOp
       const providerValues = values ? [...new Set(values)] : undefined;
       suggestions.value = providerValues ? (providerValues.some((value) => value.toLowerCase() === target.token.toLowerCase()) ? [] : providerValues.slice(0, limit).map((suggestion) => ({ value: suggestion, kind: "column" }))) : defaultSuggestions(target).slice(0, limit);
       replacementRange.value = { from: target.from, to: target.to };
-      // WHERE 条件开头和 ORDER BY 排序列位置默认选中首个列名，支持直接回车补全（issue #7155）。
-      // 算术表达式、函数参数、排序方向和关键字建议不默认选中，避免回车应用时改写条件（issue #10595）。
+      // At the start of a WHERE condition and at ORDER BY sort-column positions, preselect the first column name so Enter completes it (issue #7155).
+      // Arithmetic expressions, function arguments, sort directions and keyword suggestions aren't preselected, so Enter doesn't rewrite the condition (issue #10595).
       const shouldPreselectColumn = suggestions.value[0]?.kind === "column" && (options.kind === "where" ? (role === "field" || role === "after_not") && shouldPreselectWhereColumn(target) : role === "field");
       highlightedIndex.value = shouldPreselectColumn ? 0 : -1;
     } catch (error) {
@@ -654,8 +654,8 @@ export function useDataGridConditionEditor(options: UseDataGridConditionEditorOp
       options.value.value = `${options.value.value.slice(0, range.from)}${replacement}${options.value.value.slice(range.to)}`;
       caret = range.from + replacement.length;
     }
-    // 运算符补全把光标送进值位置，应当立刻给出下一层候选（日期/布尔表达式）；
-    // 其他补全仍然保持折叠，避免同一批候选再弹一次。
+    // Operator completion moves the cursor to a value position and should offer the next level of candidates (date/boolean expressions) right away;
+    // other completions stay collapsed so the same candidates don't pop up again.
     suppressedSuggestionValue = !suggestion.insertText?.endsWith(" ") ? options.value.value : undefined;
     if (options.selectionStart) options.selectionStart.value = caret;
     if (options.selectionEnd) options.selectionEnd.value = caret;

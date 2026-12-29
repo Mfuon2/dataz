@@ -30,15 +30,15 @@ function firstSourceOfKind(sources: SqlSemanticRowSource[], kind: SqlSemanticRow
 }
 
 export interface QueryResultSourceNameParts {
-  /** 库名 / schema 等限定名；SQL 未显式限定时由当前库补齐 */
+  /** Qualifier such as database / schema; filled in from the current database when the SQL doesn't qualify it */
   qualifier?: string;
-  /** 表名或写入目标对象名 */
+  /** Table name or write target object name */
   name: string;
 }
 
 /**
- * 解析结果集来源的限定名与对象名。结果集页签需要按设置决定是否展示限定名，
- * 而库名本身可能包含点（例如 `cosimulation2.0`），所以不能对拼好的标签做字符串切割。
+ * Parse the qualifier and object name of a result set's source. The result tab decides from settings whether to show the qualifier,
+ * and a database name may itself contain dots (e.g. `cosimulation2.0`), so the joined label can't be split as a string.
  */
 export function queryResultSourceNameParts(sql: string, options: QueryResultSourceLabelOptions = {}): QueryResultSourceNameParts | undefined {
   const statement = sql.trim();

@@ -1,13 +1,13 @@
-/** 「预览变更」请求/响应的前端类型（对应后端 dml_preview_sql）。 */
+/** Frontend types for the "Preview changes" request/response (backend: dml_preview_sql). */
 
 export interface DmlChangePreviewSqlOptions {
-  /** 用户写的一条 DML 语句（通常是当前语句）。 */
+  /** The DML statement the user wrote (usually the current statement). */
   sql: string;
-  /** 连接类型（决定解析方言 / 默认标识符引号）。 */
+  /** Connection type (selects the parsing dialect / default identifier quote). */
   databaseType?: string;
-  /** 连接的标识符引号字符（如 `"`、`` ` ``、`[`）。 */
+  /** The connection's identifier quote character (e.g. `"`, `` ` ``, `[`). */
   identifierQuote?: string;
-  /** 目标表的列（ordinal）。提供且为单表 UPDATE 时，新值列紧跟其原值列。 */
+  /** Target table columns (ordinal). When given for a single-table UPDATE, each new-value column follows its original column. */
   columns?: string[];
 }
 
@@ -19,17 +19,17 @@ export interface DmlChangePreviewTableRef {
 }
 
 export interface DmlChangePreviewSqlResult {
-  /** 生成的只读 SELECT：在结果网格展示受影响行 + 「新值」列。 */
+  /** Generated read-only SELECT: shows affected rows plus "new value" columns in the result grid. */
   sql: string;
-  /** 语句类型：update / insert / delete。 */
+  /** Statement type: update / insert / delete. */
   operation: string;
-  /** 是否有「新值」列（仅 UPDATE 有）。 */
+  /** Whether there are "new value" columns (UPDATE only). */
   hasNewValueColumns: boolean;
-  /** 语句目标表引用（供前端拉取列元数据以交错展示新值列）。 */
+  /** Target table references (the frontend fetches their column metadata to interleave new-value columns). */
   tables: DmlChangePreviewTableRef[];
 }
 
-/** 从 SQL 文本粗略识别是否为可预览的 DML（用于「预览变更」入口显隐）。 */
+/** Rough check whether SQL text is previewable DML (controls visibility of the "Preview changes" entry). */
 const DML_PREVIEW_RE = /^\s*(update|insert|delete)\b/i;
 
 export function looksLikeDmlStatement(sql: string): boolean {

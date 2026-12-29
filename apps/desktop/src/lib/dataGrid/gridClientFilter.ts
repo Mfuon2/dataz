@@ -2,7 +2,7 @@
  * Client-side value filtering for query-result grids (#13237).
  *
  * Table-data grids filter on the server through a WHERE clause; a query
- * result has no table to re-query, so its「筛选此值」menu filters the loaded
+ * result has no table to re-query, so its "Filter by this value" menu filters the loaded
  * rows in memory instead. Modes mirror the server-side submenu minus the
  * numeric comparisons and the SQL condition builder.
  *

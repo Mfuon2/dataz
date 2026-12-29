@@ -743,7 +743,7 @@ describe("object tree node schema", () => {
     // SUNDB's database (the JDBC URL path segment) is a catalog, and the driver
     // matches getTables' schemaPattern with a literal `TABLE_SCHEMA LIKE '<name>'`.
     // Sending the catalog name as the schema matched no objects, so the sidebar
-    // showed an empty "表 0" node (issue #11360). The schema tree now resolves the
+    // showed an empty "Tables 0" node (issue #11360). The schema tree now resolves the
     // real schema first; before one is picked the blank schema lets the backend
     // use the session default.
     const connection = { db_type: "sundb" as const };

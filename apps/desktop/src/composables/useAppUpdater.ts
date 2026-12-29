@@ -108,7 +108,7 @@ export type AppUpdateStatus = "available" | "ignored" | "upToDate" | "failed" | 
  *
  * `upToDate` means a finished check compared versions and found nothing newer.
  * "No result yet" and "the check failed" are not up to date: the settings tile
- * rendered both as "已是最新" next to a changelog that already listed a newer
+ * rendered both as "Up to date" next to a changelog that already listed a newer
  * release, which is what #16630 reported. An ignored release stays visible as
  * ignored instead of disappearing behind the same false claim.
  */

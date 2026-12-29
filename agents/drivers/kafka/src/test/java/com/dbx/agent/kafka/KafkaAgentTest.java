@@ -1703,8 +1703,8 @@ class KafkaAgentTest {
     @Test
     void collectPeekedMessagesNewestFirstWalksBackwardBatchByBatch() {
         TopicPartition tp = new TopicPartition("events", 0);
-        // 模拟稀疏日志窗口 [0, 1200)：每个 500 条宽的批次里只有少量真实记录，
-        // 首批从 700 读起，消费尽后回退到 200，再回退到窗口左端 0 后停止。
+        // Simulates a sparse log window [0, 1200): each 500-wide batch holds only a few real records;
+        // the first batch reads from 700, then steps back to 200, then to the window start 0, and stops.
         Map<Long, List<Long>> offsetsByBatchStart = new LinkedHashMap<>();
         offsetsByBatchStart.put(700L, List.of(709L, 809L, 909L));
         offsetsByBatchStart.put(200L, List.of(209L, 309L));
@@ -2114,7 +2114,7 @@ class KafkaAgentTest {
         assertEquals("PEM", props.getProperty("ssl.keystore.type"));
         assertEquals(Files.readString(clientCert), props.getProperty("ssl.keystore.certificate.chain"));
         assertEquals(Files.readString(clientKey), props.getProperty("ssl.keystore.key"));
-        // PEM store 无密码，不应出现密码属性。
+        // PEM stores have no password, so no password property should be set.
         assertNull(props.getProperty("ssl.truststore.password"));
         assertNull(props.getProperty("ssl.keystore.password"));
     }

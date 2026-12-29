@@ -1,10 +1,10 @@
 import type { BacklogQuota, DispatchRate, PublishRate, SubscribeRate } from "@/types/mq";
 
-/** 保留策略表单值；null 表示 broker 没有返回该项（未设置），与 0 严格区分。 */
+/** Retention policy form values; null means the broker didn't return the item (unset), strictly distinct from 0. */
 export interface MqRetentionForm {
-  /** 保留时间（分钟）；Kafka 由 retention.ms 整除 60000 得出。 */
+  /** Retention time (minutes); for Kafka, retention.ms divided by 60000. */
   retentionTimeInMinutes: number | null;
-  /** 保留大小（MB）；Kafka 由 retention.bytes 按 1024×1024 换算得出。 */
+  /** Retention size (MB); for Kafka, retention.bytes converted at 1024×1024. */
   retentionSizeInMb: number | null;
 }
 
@@ -69,7 +69,7 @@ export function policyFormsFromEffectivePolicies(raw: unknown, fallback: MqPolic
   const subscribe = firstRecord(topicPolicies.subscribeRate, root.subscribeRate, namespaceSource.subscribeRate);
   const backlog = normalizeBacklogQuota(firstDefined(topicPolicies.backlogQuota, root.backlogQuota, namespaceSource.backlogQuota, namespaceSource.backlogQuotaMap, namespaceSource.backlog_quota_map));
   const retention = firstRecord(topicPolicies.retention, root.retention, namespaceSource.retention, namespaceSource.retentionPolicies, namespaceSource.retention_policies);
-  // Kafka 的 DescribeConfigs 结果是 configs 键值表，与 Pulsar 的 retention 对象形状不同。
+  // Kafka DescribeConfigs returns a configs key/value table, shaped differently from Pulsar's retention object.
   const kafkaRetention = extractKafkaRetentionConfigs(raw);
 
   return {
@@ -120,8 +120,8 @@ export interface KafkaRetentionConfigs {
 }
 
 /**
- * 从 Kafka DescribeConfigs 响应中提取 retention.ms / retention.bytes 的原始值。
- * 两个键都不存在时返回 undefined，交由调用方沿用旧的回退逻辑。
+ * Extract the raw retention.ms / retention.bytes values from a Kafka DescribeConfigs response.
+ * Returns undefined when neither key exists, so the caller keeps its old fallback logic.
  */
 export function extractKafkaRetentionConfigs(raw: unknown): KafkaRetentionConfigs | undefined {
   const configs = objectRecord(objectRecord(raw).configs);
@@ -137,15 +137,15 @@ function configEntryValue(entry: unknown): unknown {
   return Object.keys(record).length && "value" in record ? record.value : entry;
 }
 
-/** retention.ms 换算为分钟：负数（-1）表示不限，其余向下取整，余数由 UI 以毫秒副文本展示。 */
+/** Convert retention.ms to minutes: negative (-1) means unlimited, otherwise round down; the UI shows the remainder in ms as subtext. */
 export function minutesFromRetentionMs(ms: number): number {
   if (ms < 0) return -1;
   return Math.floor(ms / 60000);
 }
 
 /**
- * retention.bytes 换算为 MB：负数（-1）表示不限，其余按 1 MB = 1024×1024 字节向下取整。
- * 真实字节数由 UI 以副文本展示，避免静默取整。
+ * Convert retention.bytes to MB: negative (-1) means unlimited, otherwise round down at 1 MB = 1024×1024 bytes.
+ * The UI shows the exact byte count as subtext so rounding isn't silent.
  */
 export function megabytesFromRetentionBytes(bytes: number): number {
   if (bytes < 0) return -1;
@@ -157,7 +157,7 @@ export interface RetentionBaseline {
   size: number | null;
 }
 
-/** 对比当前表单与加载快照，决定哪些字段需要下发；null 与 0 是不同的值。 */
+/** Compare the current form with the loaded snapshot to decide which fields to send; null and 0 are different values. */
 export function retentionWriteFlags(current: RetentionBaseline, baseline: RetentionBaseline | null): { writeTime: boolean; writeSize: boolean } {
   if (!baseline) return { writeTime: current.time !== null, writeSize: current.size !== null };
   return { writeTime: current.time !== baseline.time, writeSize: current.size !== baseline.size };

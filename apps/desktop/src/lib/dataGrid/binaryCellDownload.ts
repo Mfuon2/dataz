@@ -25,20 +25,20 @@ export interface BinaryCellDownloadResult {
 export const BINARY_CELL_DOWNLOAD_MODES: BinaryCellDownloadMode[] = ["binary", "utf8", "gbk"];
 
 /**
- * 单个 BLOB/BYTEA 单元格从文件导入的最大字节数。
+ * Maximum bytes imported from a file into a single BLOB/BYTEA cell.
  *
- * 设立此上限的原因：导入路径会用 `@tauri-apps/plugin-fs` 的 `readFile(path)` 把整个文件
- * 一次性读进 `Uint8Array` 经 IPC 返回前端，再经 `binaryCellBytesToHexValue` 转成
- * `0x<hex>` 字符串（长度约为文件字节的 2 倍）作为脏值常驻内存，直到保存或放弃编辑。
- * 几百 MB 的 BLOB 即可造成 OOM/卡死，故在进入 readFile + hex 转换路径之前先按文件大小拦截。
- * 16 MB 对单个单元格导入已相当宽裕，分块流式 + 后端参数绑定属后续更大改造，不在此处处理。
+ * Why the limit: the import path reads the whole file with `@tauri-apps/plugin-fs` `readFile(path)`
+ * into a `Uint8Array` returned over IPC, then `binaryCellBytesToHexValue` turns it into a
+ * `0x<hex>` string (about twice the file size) held in memory as a dirty value until saved or discarded.
+ * A BLOB of a few hundred MB can cause OOM or a freeze, so files are rejected by size before readFile + hex conversion.
+ * 16 MB is plenty for a single cell; chunked streaming + backend parameter binding is a larger change, out of scope here.
  */
 export const MAX_BINARY_CELL_IMPORT_BYTES = 16 * 1024 * 1024;
 
 /**
- * 文件超过 {@link MAX_BINARY_CELL_IMPORT_BYTES} 时抛出的错误。
- * 调用方据 `code === "binary-import-too-large"` 选择专门的提示文案，
- * 其余失败仍走通用错误提示。
+ * Error thrown when a file exceeds {@link MAX_BINARY_CELL_IMPORT_BYTES}.
+ * Callers check `code === "binary-import-too-large"` to pick a dedicated message;
+ * other failures use the generic error message.
  */
 export class BinaryCellImportTooLargeError extends Error {
   readonly code = "binary-import-too-large" as const;
@@ -95,7 +95,7 @@ function openBinaryCellFileInBrowser(): Promise<Uint8Array | undefined> {
           resolve(undefined);
           return;
         }
-        // 尺寸闸门：File.size 在读取前即可用，避免大文件进入 arrayBuffer + hex 路径。
+        // Size gate: File.size is available before reading, so large files never reach the arrayBuffer + hex path.
         if (file.size > MAX_BINARY_CELL_IMPORT_BYTES) {
           reject(new BinaryCellImportTooLargeError(file.size, MAX_BINARY_CELL_IMPORT_BYTES));
           return;
@@ -116,8 +116,8 @@ export async function openBinaryCellFile(): Promise<Uint8Array | undefined> {
   const selected = await open({ multiple: false });
   const path = Array.isArray(selected) ? selected[0] : selected;
   if (!path) return undefined;
-  // 尺寸闸门：在 readFile 之前用 stat 取文件大小，避免大文件被全量读入内存。
-  // stat 不可用（权限/平台差异等）时降级为不阻断，保留原 readFile 行为，避免功能完全不可用。
+  // Size gate: stat the file before readFile so large files are never read fully into memory.
+  // If stat is unavailable (permissions, platform differences, etc.), don't block: keep the old readFile behaviour so the feature still works.
   try {
     const info = await stat(path);
     if (info.size > MAX_BINARY_CELL_IMPORT_BYTES) {
@@ -309,42 +309,42 @@ export function binaryCellUtf8Text(value: unknown, columnType?: string, database
   return binaryCellUtf8TextBytes(bytes, columnType);
 }
 
-/** 单元格详情里「以文本查看」可选的字符集。 */
+/** Charsets available for "View as text" in the cell detail. */
 export type BinaryCellTextEncoding = "utf8" | "gbk";
 
 export const BINARY_CELL_TEXT_ENCODINGS: BinaryCellTextEncoding[] = ["utf8", "gbk"];
 
 /**
- * 显式文本预览（「以文本查看」）的失败原因，调用方据此给出不同文案：
+ * Why an explicit text preview ("View as text") failed; callers show a different message for each:
  *
- * - `notBinary`：值不是 binary canonical form（含 hex 已被截断、列类型非 binary 的情况）；
- * - `incomplete`：大值预览闸门截断了原始值，bytes 不完整，继续解码会把残缺内容当成文本；
- * - `undecodable`：bytes 完整，但严格解码失败（非法序列，或图片/压缩包等二进制的控制字符）。
+ * - `notBinary`: the value is not in binary canonical form (including truncated hex or a non-binary column type);
+ * - `incomplete`: the large-value preview gate truncated the raw value, so the bytes are incomplete and decoding would show partial content as text;
+ * - `undecodable`: the bytes are complete but strict decoding failed (invalid sequences, or control characters from binary data such as images/archives).
  */
 export type BinaryCellTextPreviewError = "notBinary" | "incomplete" | "undecodable";
 
 export type BinaryCellTextPreviewResult = { ok: true; text: string; encoding: BinaryCellTextEncoding; byteLength: number } | { ok: false; error: BinaryCellTextPreviewError };
 
 /**
- * issue #9505：把 binary canonical value（`0x<hex>`）按用户显式选择的字符集解码成**只读**文本。
+ * issue #9505: decode a binary canonical value (`0x<hex>`) into **read-only** text using the charset the user picked.
  *
- * 与「下载为 UTF-8/GBK」共用同一套 bytes primitive（{@link parseBinaryCellBytes} +
- * `binaryPreviewBytes`），但刻意不复用 `binaryCellDownloadPayload` 的宽松 `TextDecoder`：
- * 预览必须走严格解码（见 {@link binaryCellUtf8TextBytes} / {@link printableGbkText}），
- * 否则图片头等真实二进制会被替换字符伪装成「正常文本」。
+ * Shares the bytes primitives with "Download as UTF-8/GBK" ({@link parseBinaryCellBytes} +
+ * `binaryPreviewBytes`), but deliberately avoids the lenient `TextDecoder` of `binaryCellDownloadPayload`:
+ * the preview must decode strictly (see {@link binaryCellUtf8TextBytes} / {@link printableGbkText}),
+ * otherwise real binary such as image headers would pass as "normal text" via replacement characters.
  *
- * 与 `binaryCellUtf8Text` 的区别是**不做数据库白名单**：MySQL BLOB 的自动文本预览只对 mysql
- * 连接开启（显示/编辑语义需要一致），而这里由用户在单元格详情里显式点击，属于只读 presentation，
- * 因此任何被 `isBinaryCellColumnType()` 识别的 binary 列（BLOB/TINYBLOB/MEDIUMBLOB/LONGBLOB、
- * BINARY/VARBINARY、BYTEA、BYTES、IMAGE、RAW/LONG RAW…）都可查看，且不参与解码闸门之外的任何写回路径。
- * 入口可见性完全复用 `isBinaryCellColumnType()`，本次不为未知类型名称放宽该闸门。
+ * Unlike `binaryCellUtf8Text`, there is **no database allowlist**: automatic MySQL BLOB text preview is only enabled for mysql
+ * connections (display and edit semantics must match), whereas this is an explicit user click in the cell detail and read-only presentation,
+ * so any binary column recognised by `isBinaryCellColumnType()` (BLOB/TINYBLOB/MEDIUMBLOB/LONGBLOB,
+ * BINARY/VARBINARY, BYTEA, BYTES, IMAGE, RAW/LONG RAW…) can be viewed, and it takes part in no write-back path beyond the decode gate.
+ * Entry visibility reuses `isBinaryCellColumnType()` as is; this change does not relax that gate for unknown type names.
  *
- * 返回值只用于展示：原始 `0x<hex>`、`detail.value` / `rawValue`、编辑草稿和数据库 bytes 都不受影响。
+ * The result is display-only: the raw `0x<hex>`, `detail.value` / `rawValue`, edit drafts and database bytes are untouched.
  */
 export function binaryCellTextPreview(value: unknown, encoding: BinaryCellTextEncoding, columnType?: string, databaseType?: DatabaseType, incomplete?: boolean): BinaryCellTextPreviewResult {
   if (incomplete) return { ok: false, error: "incomplete" };
   if (!isBinaryCellColumnType(columnType)) return { ok: false, error: "notBinary" };
-  // 大值闸门会把 `0x<hex>` 本身截成 `0x...`，此时可解析的前缀不是完整 bytes，不能拿去解码。
+  // The large-value gate truncates `0x<hex>` itself to `0x...`; the parseable prefix is then not the full bytes, so it must not be decoded.
   if (typeof value === "string" && TRUNCATED_HEX_VALUE_RE.test(value.trim())) return { ok: false, error: "notBinary" };
   const bytes = parseBinaryCellBytes(value, columnType, databaseType);
   if (!bytes) return { ok: false, error: "notBinary" };
@@ -354,20 +354,20 @@ export function binaryCellTextPreview(value: unknown, encoding: BinaryCellTextEn
   return { ok: true, text, encoding, byteLength: bytes.length };
 }
 
-// 复制到剪贴板时，把「文本型」MySQL VARBINARY 单元格还原成其原始字符串。
-// Dataz 后端为保留任意 bytes，把该值统一序列化成 `0x<hex>`；前端只有在严格 UTF-8 解码、
-// 无控制字符且重新编码后与原 bytes 完全一致时，才把 payload（如 token）复制为文本；
-// UTF-8 解码失败时再按网格预览同一闸门尝试 GBK，保持「显示成 GBK 文本的单元格复制时
-// 还原成原字符串」。其余情况返回 null，让调用方沿用无损 hex。范围严格限定 MySQL
-// VARBINARY，避免改变 MySQL BINARY/BLOB、SQL Server VARBINARY、PostgreSQL BYTEA、
-// Oracle RAW 等现有语义。
+// When copying to the clipboard, restore a "textual" MySQL VARBINARY cell to its original string.
+// The Dataz backend serialises the value as `0x<hex>` to preserve arbitrary bytes; the frontend copies the payload
+// (e.g. a token) as text only if it decodes as strict UTF-8, has no control characters and re-encodes to identical bytes;
+// if UTF-8 decoding fails it tries GBK with the same gate as the grid preview, so "cells shown as GBK text copy as
+// their original string". Otherwise it returns null and the caller keeps lossless hex. Strictly limited to MySQL
+// VARBINARY, to avoid changing existing semantics for MySQL BINARY/BLOB, SQL Server VARBINARY, PostgreSQL BYTEA,
+// Oracle RAW, etc.
 export function binaryCellClipboardText(value: unknown, columnType?: string, databaseType?: DatabaseType): string | null {
   const uuidText = decodeBinaryUuidText(value, columnType);
   if (uuidText !== null) return uuidText;
-  // 覆盖上方注释里「严格限于 VARBINARY」的旧范围（#12413）：网格已经对文本型 BLOB
-  // 显示文本预览（MySQL 与 Oracle 家族；AES_DECRYPT 这类表达式的结果列常报成 BLOB），
-  // 以及 PostgreSQL BYTEA（#11987），显示 `secret` 却复制出 hex 与预览自相矛盾，因此并入同一闸门；
-  // 严格往返校验与 hex 回退保持不变，MySQL BINARY、Oracle RAW、非预览库的 blob/bytea 等现有语义不受影响。
+  // Supersedes the "strictly VARBINARY" scope in the comment above (#12413): the grid already shows a text preview for textual BLOBs
+  // (MySQL and the Oracle family; expression results like AES_DECRYPT are often reported as BLOB),
+  // and for PostgreSQL BYTEA (#11987); showing `secret` but copying hex contradicts the preview, so they share the same gate;
+  // the strict round-trip check and hex fallback are unchanged, and MySQL BINARY, Oracle RAW, blob/bytea of non-preview databases keep their semantics.
   const editableBinary = isBinaryCellTextEditable(columnType, databaseType);
   // Blob columns follow the grid's inline text-preview gate: MySQL and the
   // Oracle family preview text-like blobs as text, and PostgreSQL previews
@@ -376,18 +376,18 @@ export function binaryCellClipboardText(value: unknown, columnType?: string, dat
   // other column stays lossless hex.
   const decodableType = (databaseType === "mysql" && VARBINARY_TYPE_RE.test((columnType ?? "").trim())) || editableBinary;
   if (!decodableType) return null;
-  // MySQL QueryResult 的 binary canonical form 是 `0x<hex>`；不要把普通的偶数长度
-  // 文本（例如 "abcd"）猜测成 hex bytes。
+  // MySQL QueryResult's binary canonical form is `0x<hex>`; don't guess plain even-length
+  // text (e.g. "abcd") to be hex bytes.
   const bytes = typeof value === "string" ? parseBinaryCellHexValue(value) : null;
   if (!bytes) return null;
   const text = binaryCellUtf8TextBytes(bytes, columnType);
   if (text !== null) {
     const encoded = new TextEncoder().encode(text);
-    // UTF-8 可解码但无法 byte-for-byte 回编码（如解码会吞掉的 BOM）时保持 null，
-    // 与 GBK 回退无关，沿用 hex。
+    // Decodes as UTF-8 but can't re-encode byte-for-byte (e.g. a BOM the decoder drops): stay null,
+    // unrelated to the GBK fallback; keep hex.
     return encoded.length === bytes.length && encoded.every((byte, index) => byte === bytes[index]) ? text : null;
   }
-  // BLOB 与 BYTEA 家族与显示/编辑路径共用同一闸门：只解严格 UTF-8，不参与 GBK 回退。
+  // The BLOB and BYTEA families share the gate with the display/edit path: strict UTF-8 only, no GBK fallback.
   if (editableBinary) return null;
   return printableGbkText(binaryPreviewBytes(bytes, columnType));
 }
@@ -401,23 +401,23 @@ export function isBinaryCellTextEditable(columnType?: string, databaseType?: Dat
   return isBlobCellColumnType(columnType) && isBlobTextPreviewDatabase(databaseType);
 }
 
-// MySQL 与 Oracle（含 OceanBase-Oracle）BLOB，以及 PostgreSQL BYTEA 的文本预览必须与编辑写回路径（coerceBlobTextValue）走同一闸门：
-// SQLite/DuckDB/H2/Firebird 等库同样暴露 `blob` 列，若一律按文本预览会出现
-// “显示是文本、编辑器却是十六进制”的不一致，故 blob / bytea 文本预览仅在支持的连接开启。
-// binary/varbinary 的文本预览早于该特性存在（如 TDengine BINARY 文本），保持全库通用。
+// Text preview for MySQL and Oracle (including OceanBase-Oracle) BLOB, and PostgreSQL BYTEA, must use the same gate as the edit write-back path (coerceBlobTextValue):
+// SQLite/DuckDB/H2/Firebird etc. also expose `blob` columns; previewing them all as text would cause
+// "shown as text but edited as hex" inconsistencies, so blob / bytea text preview is only enabled for supported connections.
+// Text preview for binary/varbinary predates this feature (e.g. TDengine BINARY text) and stays enabled for all databases.
 export function isBinaryCellTextPreviewColumn(columnType: string | undefined, databaseType: DatabaseType | undefined): boolean {
   if (isOpaqueAggregateStateColumnType(columnType)) return false;
   if (BINARY_STRING_TYPE_RE.test((columnType ?? "").trim())) return true;
   return isBinaryCellTextEditable(columnType, databaseType);
 }
 
-// 显示/复制路径的解码链：先严格 UTF-8，仅 MySQL 连接的 binary/varbinary 再回退严格
-// GBK——中文存量库里 varbinary 常见 GBK 写入（Navicat 等工具按连接字符集直接显示），
-// UTF-8 优先保证 ASCII/UTF-8 数据永远不受影响。两处刻意不覆盖：
-// 1) 编辑写回路径（dataGridCellEditorText/coerceMysqlBlobTextValue）保持纯 UTF-8，
-//    编辑保存会把文本重新按 UTF-8 编码，放 GBK 文本进去会静默翻转该单元格的字节编码；
-// 2) MySQL BLOB 列，其文本预览与编辑路径共享同一闸门（见 isBinaryCellTextPreviewColumn），
-//    GBK 回退会把该闸门凿开。varbinary 的「显示文本、编辑 hex」不对称是既有行为，不受影响。
+// Decode chain for display/copy: strict UTF-8 first, then strict GBK only for binary/varbinary on MySQL connections
+// (legacy Chinese databases often write GBK into varbinary, and tools like Navicat show it using the connection charset);
+// trying UTF-8 first keeps ASCII/UTF-8 data unaffected. Two places deliberately don't use it:
+// 1) the edit write-back path (dataGridCellEditorText/coerceMysqlBlobTextValue) stays pure UTF-8:
+//    saving re-encodes the text as UTF-8, so allowing GBK text there would silently flip the cell's byte encoding;
+// 2) MySQL BLOB columns, whose text preview shares a gate with the edit path (see isBinaryCellTextPreviewColumn);
+//    a GBK fallback would break that gate. The "show text, edit hex" asymmetry for varbinary is existing behaviour and unaffected.
 function binaryCellTextPreviewBytes(bytes: Uint8Array, columnType?: string, databaseType?: DatabaseType): string | null {
   const utf8Text = binaryCellUtf8TextBytes(bytes, columnType);
   if (utf8Text !== null) return utf8Text;
@@ -449,12 +449,12 @@ function printableUtf8Text(bytes: Uint8Array): string | null {
   return printableText(text) ? text : null;
 }
 
-// GBK 回退的解码闸门：fatal 解码拒绝非法序列，可打印过滤剔除控制字符，另加拒绝
-// Unicode 私用区（真实文本不含 PUA，而 0xFF 等字节的高段 GBK 序列常落在 PUA，是随机
-// 二进制的强信号）。TextEncoder 只有 UTF-8，GBK 没有 encode 侧、做不了 UTF-8 分支
-// 那样的往返校验；但 fatal 解码对合法序列是双射，随机二进制仍可能恰好全部组成合法
-// GBK 序列（如 0xdeadbeef → 两个 URO 汉字），此时显示/复制与网格预览一致地输出解码
-// 文本，原始 bytes 无损保留在 0x<hex> 值中。
+// Decode gate for the GBK fallback: fatal decoding rejects invalid sequences, the printable filter drops control characters, and we also reject
+// the Unicode Private Use Area (real text has no PUA, while high GBK sequences from bytes like 0xFF often land there, a strong
+// sign of random binary). TextEncoder only does UTF-8, so GBK has no encode side and can't do a round-trip check like the UTF-8
+// branch; but fatal decoding is a bijection on valid sequences. Random binary can still happen to form valid
+// GBK (e.g. 0xdeadbeef → two URO ideographs); display/copy then output the decoded text consistently with the grid preview,
+// and the raw bytes are kept losslessly in the 0x<hex> value.
 function printableGbkText(bytes: Uint8Array): string | null {
   let text: string;
   try {

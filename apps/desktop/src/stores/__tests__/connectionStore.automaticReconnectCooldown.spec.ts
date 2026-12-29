@@ -62,8 +62,8 @@ describe("connectionStore: passive reconnect backoff", () => {
     expect(connectDb).toHaveBeenCalledTimes(1);
     expect(store.connectionErrors["conn-a"]).toContain("ORA-12541");
 
-    // 面板轮询/自动刷新/页签恢复在退避窗口内必须复用同一次失败，不能再发起连接——
-    // 否则第三方安全/零信任客户端会为每次连接各弹一个框。
+    // Panel polling, auto-refresh and tab restore must reuse the same failure within the backoff window and not connect again;
+    // otherwise third-party security/zero-trust clients pop up a prompt for every connection.
     await expect(store.ensureConnected("conn-a", { passive: true })).rejects.toThrow("ORA-12541");
     expect(connectDb).toHaveBeenCalledTimes(1);
   }, 20_000);
@@ -73,7 +73,7 @@ describe("connectionStore: passive reconnect backoff", () => {
     await expect(store.ensureConnected("conn-a", { passive: true })).rejects.toThrow("ORA-12541");
     expect(connectDb).toHaveBeenCalledTimes(1);
 
-    // 用户点侧栏连接/打开表等走非 passive 路径：必须真的再连一次，不能被后台退避拦住。
+    // User actions (clicking a sidebar connection, opening a table, ...) take the non-passive path: they must really reconnect and not be blocked by the background backoff.
     await expect(store.ensureConnected("conn-a")).resolves.toBeUndefined();
     expect(connectDb).toHaveBeenCalledTimes(2);
     expect(store.connectedIds.has("conn-a")).toBe(true);
@@ -88,7 +88,7 @@ describe("connectionStore: passive reconnect backoff", () => {
     expect(connectDb).toHaveBeenCalledTimes(2);
     expect(store.connectedIds.has("conn-a")).toBe(true);
 
-    // 成功后退避清空，被动路径恢复正常且不再被拦。
+    // After a success the backoff is cleared, and the passive path works again without being blocked.
     await store.ensureConnected("conn-a", { passive: true, verifyHealth: false });
     expect(connectDb).toHaveBeenCalledTimes(2);
   }, 20_000);
@@ -111,7 +111,7 @@ describe("connectionStore: passive reconnect backoff", () => {
     const start = Date.now();
     const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => start);
     try {
-      // 退避序列 15s → 60s → 5min；每次都要等窗口过去才会再试一次。
+      // Backoff sequence 15s → 60s → 5min; each retry waits for the window to pass.
       const passive = { passive: true };
       await expect(store.ensureConnected("conn-a", passive)).rejects.toThrow("ORA-12541");
       expect(connectDb).toHaveBeenCalledTimes(1);
@@ -128,12 +128,12 @@ describe("connectionStore: passive reconnect backoff", () => {
       await expect(store.ensureConnected("conn-a", passive)).rejects.toThrow("ORA-12541");
       expect(connectDb).toHaveBeenCalledTimes(4);
 
-      // 连续第 4 次失败后被动路径完全停止：再等一小时也不会再发起连接（不再弹框）。
+      // After the 4th consecutive failure the passive path stops entirely: even an hour later it won't connect again (no more prompts).
       nowSpy.mockImplementation(() => start + 16_000 + 61_000 + 301_000 + 3_600_000);
       await expect(store.ensureConnected("conn-a", passive)).rejects.toThrow("ORA-12541");
       expect(connectDb).toHaveBeenCalledTimes(4);
 
-      // 用户显式 connect() 清空退避，允许真的再试一次。
+      // An explicit user connect() clears the backoff and allows a real retry.
       await expect(store.connect(pgConnection("conn-a"))).rejects.toThrow("ORA-12541");
       expect(connectDb).toHaveBeenCalledTimes(5);
     } finally {

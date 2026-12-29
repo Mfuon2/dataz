@@ -82,8 +82,8 @@ pub struct TableSearchConditions {
     pub searchable_columns: Vec<String>,
 }
 
-/// 单表搜索条件拼装：数据搜索单表查询与多表探测分支共用，
-/// 保证两条路径对同一表同一关键词产出完全一致的 WHERE 条件。
+/// Builds the single-table search condition, shared by the single-table data search query and the multi-table probe branches,
+/// so both paths produce exactly the same WHERE condition for the same table and term.
 pub fn build_table_search_conditions(
     database_type: Option<DatabaseType>,
     driver_profile: Option<&str>,
@@ -310,10 +310,10 @@ fn text_cast_expression(database_type: Option<DatabaseType>, driver_profile: Opt
     }
 }
 
-/// Oracle 家族的 CLOB 列不能走 CAST AS VARCHAR2(4000)：内容超 4000 字符时直接抛
-/// ORA-22835（整表不可搜）。改用 DBMS_LOB.INSTR 全量搜索——不截断、不报错；
-/// LOWER(CLOB) 返回 CLOB，INSTR 对 CLOB 直接可用。DM8/OB Oracle 模式均提供 DBMS_LOB。
-/// INSTR 按字面子串匹配，与 LIKE '%term%' ESCAPE（通配符已被转义为字面量）语义一致。
+/// Oracle-family CLOB columns cannot use CAST AS VARCHAR2(4000): content over 4000 characters throws
+/// ORA-22835 (making the whole table unsearchable). Use DBMS_LOB.INSTR for a full search instead — no truncation, no error;
+/// LOWER(CLOB) returns a CLOB, which INSTR accepts directly. DM8 and OB Oracle mode both provide DBMS_LOB.
+/// INSTR matches a literal substring, the same semantics as LIKE '%term%' ESCAPE (wildcards already escaped to literals).
 fn is_oracle_family_clob(database_type: Option<DatabaseType>, data_type: &str) -> bool {
     matches!(database_type, Some(DatabaseType::Oracle | DatabaseType::OceanbaseOracle | DatabaseType::Dameng))
         && data_type.to_ascii_lowercase().contains("clob")
@@ -403,12 +403,12 @@ mod tests {
         })
         .unwrap();
 
-        // CLOB 列走 DBMS_LOB.INSTR(全量、不抛 ORA-22835),varchar2 列保持 CAST+LIKE
+        // CLOB columns use DBMS_LOB.INSTR (full content, no ORA-22835); varchar2 columns keep CAST+LIKE
         assert!(query.sql.contains("DBMS_LOB.INSTR(LOWER(\"CONTENT\"), 'closed_loop') > 0"));
-        // LIKE 侧通配符照常转义(_ → ~_)
+        // Wildcards on the LIKE side are still escaped (_ → ~_)
         assert!(query.sql.contains("LOWER(CAST(\"TITLE\" AS VARCHAR2(4000))) LIKE '%closed~_loop%' ESCAPE '~'"));
 
-        // Dameng / OceanBase Oracle 同为 Oracle 家族
+        // Dameng / OceanBase Oracle are also Oracle family
         let dameng = build_database_search_sql(DatabaseSearchSqlOptions {
             database_type: Some(DatabaseType::Dameng),
             driver_profile: None,
@@ -421,7 +421,7 @@ mod tests {
         .unwrap();
         assert!(dameng.sql.contains("DBMS_LOB.INSTR(LOWER(\"BODY\"), 'x') > 0"));
 
-        // 其他方言的 clob/text 列不受影响,仍走 CAST+LIKE
+        // clob/text columns in other dialects are unaffected and still use CAST+LIKE
         let mysql = build_database_search_sql(DatabaseSearchSqlOptions {
             database_type: Some(DatabaseType::Mysql),
             driver_profile: None,

@@ -94,8 +94,8 @@ function dbxTileText(): string {
 
 describe("Dataz update status tile (#16630)", () => {
   it("does not claim up to date before any check result exists", async () => {
-    // 报者场景：更新日志已经列出 0.6.78，但这一次检查没有任何结果。
-    // 旧实现把“没有结果”直接渲染成“已是最新”。
+    // Reporter's scenario: the changelog already lists 0.6.78, but this check returned no result.
+    // The old implementation rendered "no result" as "up to date".
     await mountUpdateSettings();
 
     expect(dbxTileText()).not.toContain(i18n.global.t("settings.upToDate"));

@@ -656,7 +656,7 @@ function toggleFolder(folderId: string) {
 }
 
 function isFolderExpanded(folder: SavedSqlFolder) {
-  // 搜索激活时,命中的分支自动展开以便直接看到匹配文件;否则遵循折叠状态。
+  // While searching, matching branches expand automatically so matching files are visible; otherwise follow the collapsed state.
   if (searchQuery.value && folderBranchMatchesQuery(folder)) return true;
   return expandedFolders.value.has(folder.id);
 }

@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // 模块工厂里的 vi.fn 不受 restoreAllMocks 影响,必须显式清调用历史与实现
+  // vi.fn in module factories isn't affected by restoreAllMocks, so call history and implementations must be cleared explicitly
   vi.clearAllMocks();
   for (const app of mountedApps.splice(0)) app.unmount();
   document.body.innerHTML = "";
@@ -178,20 +178,20 @@ describe("DatabaseSearchPanel scan flow", () => {
       expect(states.at(-1)?.progressDone).toBe(2);
     });
 
-    // 批量取列:一条目录查询,零次逐表 getColumns
+    // Bulk column fetch: one catalog query, zero per-table getColumns
     expect(api.buildDatabaseSearchColumnsSql).toHaveBeenCalledTimes(1);
     expect(api.getColumns).not.toHaveBeenCalled();
 
-    // 探测:两个任务表(视图已被排除),只有 USERS 命中并取数
+    // Probe: two task tables (views already excluded); only USERS matches and fetches data
     expect(api.buildDatabaseSearchProbeSql).toHaveBeenCalledTimes(1);
     const probeArg = vi.mocked(api.buildDatabaseSearchProbeSql).mock.calls[0][0];
     expect(probeArg.tables.map((t: any) => t.tableName)).toEqual(["USERS", "FILES"]);
     expect(api.buildDatabaseSearchSql).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.buildDatabaseSearchSql).mock.calls[0][0].tableName).toBe("USERS");
-    // 预取列被传入单表查询(证明不再走 getColumns)
+    // Prefetched columns are passed into the single-table query (proving getColumns is no longer used)
     expect(vi.mocked(api.buildDatabaseSearchSql).mock.calls[0][0].columns.map((c: any) => c.name)).toEqual(["ID", "EMAIL"]);
 
-    // 结果与回表条件一致
+    // Results match the lookup condition
     const finalState = states.at(-1);
     expect(finalState.results).toHaveLength(1);
     expect(finalState.results[0].tableName).toBe("USERS");
@@ -213,11 +213,11 @@ describe("DatabaseSearchPanel scan flow", () => {
       expect(states.at(-1)?.progressDone).toBe(2);
     });
 
-    // 整批回退:两张表都执行了逐表取数查询,列信息仍来自批量 Map
+    // Whole-batch fallback: both tables ran per-table data queries; column info still comes from the bulk Map
     expect(api.buildDatabaseSearchSql).toHaveBeenCalledTimes(2);
     expect(vi.mocked(api.buildDatabaseSearchSql).mock.calls.map((c) => c[0].tableName)).toEqual(["USERS", "FILES"]);
     expect(api.getColumns).not.toHaveBeenCalled();
-    // 失败被吞掉,不产生 generalError
+    // The failure is swallowed and produces no generalError
     expect(states.at(-1)?.generalError).toBe("");
   });
 
@@ -248,7 +248,7 @@ describe("DatabaseSearchPanel scan flow", () => {
     });
 
     const { panelRef, states } = await mountPanel();
-    // mountPanel 会设置默认探测 mock,这里在启动前覆盖为 null(全部无可搜列等价场景)
+    // mountPanel sets a default probe mock; override it with null before starting (equivalent to no searchable columns anywhere)
     vi.mocked(api.buildDatabaseSearchProbeSql).mockResolvedValue(null);
     await panelRef.value.startSearch();
     await vi.waitFor(() => {
@@ -275,7 +275,7 @@ describe("DatabaseSearchPanel scan flow", () => {
       { timeout: 5000 },
     );
 
-    // 首轮自动跨过 200 张的批边界,无需点击“继续扫描/扫描剩余”
+    // The first round crosses the 200-table batch boundary automatically, without clicking "Continue scan/Scan remaining"
     expect(Math.max(...states.map((state) => state.progressDone ?? 0))).toBe(205);
     expect(api.getColumns).toHaveBeenCalledTimes(205);
     expect(states.at(-1)?.nextTableIndex).toBe(205);

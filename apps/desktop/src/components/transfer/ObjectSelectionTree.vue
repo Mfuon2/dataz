@@ -33,8 +33,8 @@ const props = defineProps<{
   search?: string;
   loading?: boolean;
   /**
-   * 「批量录入」可接受的名称前缀（当前源的 catalog / 库 / schema）。
-   * 用于识别粘贴内容里的 schema.table 前缀，留空时放宽为只按对象名匹配。
+   * Name prefixes accepted by "Bulk input" (the current source's catalog / database / schema).
+   * Used to recognise schema.table prefixes in pasted text; when empty, matching falls back to object names only.
    */
   qualifiers?: string[];
 }>();
@@ -228,8 +228,8 @@ function deselectAll() {
   emit("update:modelValue", next);
 }
 
-// 「批量录入」面板状态：showBulkInput 控制面板展开，bulkText 存放粘贴内容，
-// bulkFeedback 保存最近一次匹配结果，用于反馈「已勾选多少项 / 哪些名称未匹配」。
+// "Bulk input" panel state: showBulkInput toggles the panel, bulkText holds the pasted text,
+// bulkFeedback holds the last match result, for "N items checked / these names didn't match" feedback.
 const showBulkInput = ref(false);
 const bulkText = ref("");
 const bulkFeedback = ref<{ matchedCount: number; unmatchedNames: string[] } | null>(null);
@@ -237,15 +237,15 @@ const bulkFeedback = ref<{ matchedCount: number; unmatchedNames: string[] } | nu
 function toggleBulkInput() {
   showBulkInput.value = !showBulkInput.value;
   if (showBulkInput.value) {
-    // 每次重新打开都清空上一次的输入与结果，避免误用旧文本
+    // Clear the previous input and result on every reopen, so stale text isn't reused
     bulkText.value = "";
     bulkFeedback.value = null;
   }
 }
 
 /**
- * 执行批量勾选。匹配始终基于完整对象清单（不受当前搜索过滤影响），
- * 结果与已有选择合并（只追加勾选，不清除手工勾选或被搜索隐藏的选项）。
+ * Run the bulk check. Matching always uses the full object list (ignoring the current search filter),
+ * and results merge with the existing selection (only adds checks; never clears manual checks or items hidden by search).
  */
 function applyBulkSelection() {
   const result = matchBulkObjectNames(bulkText.value, props.groups, props.disabledGroups, props.qualifiers ?? []);
@@ -261,7 +261,7 @@ function applyBulkSelection() {
   bulkFeedback.value = { matchedCount: result.matchedCount, unmatchedNames: result.unmatchedNames };
 }
 
-// 批量勾选后展开命中的分组：大清单分组默认折叠，展开后用户才能看到勾选结果
+// Expand the matched groups after a bulk check: large groups start collapsed, and users only see the checks once expanded
 function revealMatchedGroups(matched: Record<string, string[]>) {
   const next = new Set(expanded.value);
   let changed = false;
@@ -273,7 +273,7 @@ function revealMatchedGroups(matched: Record<string, string[]>) {
   if (changed) expanded.value = next;
 }
 
-// 未匹配名称拼成一行展示，并用 title 提供完整内容（列表可能被截断）
+// Join unmatched names into one line, with the full list in title (the line may be truncated)
 const bulkUnmatchedNames = computed(() => bulkFeedback.value?.unmatchedNames.join(", ") ?? "");
 
 // The bulk button flips between “select all” and “deselect all”. It shows
@@ -337,8 +337,8 @@ function groupSelectionState(kind: TransferObjectKind, items: string[]): "none" 
       </Button>
     </div>
 
-    <!-- 批量录入面板：粘贴多个对象名，一键勾选清单里匹配到的项。
-         放在列表上方（而不是浮层）以避免与传输对话框的滚动/层级互相干扰。 -->
+    <!-- Bulk input panel: paste several object names to check all matches in the list at once.
+         Placed above the list (not as an overlay) so it doesn't interfere with the transfer dialog's scrolling/stacking. -->
     <div v-if="showBulkInput" data-test="bulk-panel" class="shrink-0 rounded-md border border-border/80 bg-muted/10 p-2">
       <div class="mb-1 flex items-center gap-2">
         <span class="flex flex-1 items-center gap-1.5 text-xs font-semibold text-foreground/90">{{ t("transfer.bulkSelectTitle") }}</span>

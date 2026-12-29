@@ -46,9 +46,7 @@ const hostContext = computed<PluginWorkbenchContext>(() => ({
   restored: false,
   surface: "window",
 }));
-
-const zh = computed(() => locale.value.startsWith("zh"));
-const statusText = computed(() => (failure.value ? `${zh.value ? "插件浮窗无法加载" : "The plugin window could not load"}: ${failure.value}` : zh.value ? "正在加载插件…" : "Loading plugin…"));
+const statusText = computed(() => (failure.value ? `The plugin window could not load: ${failure.value}` : "Loading plugin…"));
 
 async function reveal() {
   if (revealed) return;
@@ -65,7 +63,7 @@ async function closeWindow() {
 function armSilenceWatchdog() {
   clearTimeout(silenceWatchdog);
   silenceWatchdog = setTimeout(() => {
-    if (!pluginTalked && !failure.value) failure.value = zh.value ? "插件没有响应" : "the plugin did not respond";
+    if (!pluginTalked && !failure.value) failure.value = "the plugin did not respond";
   }, PLUGIN_SILENCE_TIMEOUT_MS);
 }
 
@@ -75,7 +73,7 @@ function onHostReady() {
 }
 
 function onHostError(message: string) {
-  if (!failure.value) failure.value = message || (zh.value ? "插件加载失败" : "the plugin failed to load");
+  if (!failure.value) failure.value = message || "the plugin failed to load";
   void reveal();
 }
 
@@ -138,7 +136,7 @@ onMounted(async () => {
   try {
     await props.localeReady?.catch(() => undefined);
     if (!identity) {
-      failure.value = zh.value ? "缺少插件窗口参数" : "missing plugin window parameters";
+      failure.value = "missing plugin window parameters";
       return;
     }
     plugins.value = await api.listPlugins();
@@ -178,7 +176,7 @@ onBeforeUnmount(() => {
         <AlertTriangle v-if="failure" class="mt-0.5 size-3.5 shrink-0 text-destructive" />
         <Loader2 v-else class="mt-0.5 size-3.5 shrink-0 animate-spin text-muted-foreground" />
         <span class="flex-1 break-words">{{ statusText }}</span>
-        <button v-if="failure" class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" :aria-label="zh ? '关闭' : 'Close'" @click="void closeWindow()">
+        <button v-if="failure" class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" :aria-label="'Close'" @click="void closeWindow()">
           <X class="size-3.5" />
         </button>
       </div>

@@ -120,7 +120,7 @@ function coverPage(layout: DictionaryLayout, page: { width: number; height: numb
     y -= titleSize + 6;
   }
   y -= 4;
-  const second = layout.subtitle.trim() || "数据字典";
+  const second = layout.subtitle.trim() || "Data dictionary";
   commands.push(textOp(margin, y, layout.headingSize + 6, second, BROWN));
   y -= layout.headingSize + 28;
   const meta = [layout.header, layout.remarks, layout.coverFooter].filter((line) => line && line !== layout.title && line !== second);
@@ -153,8 +153,8 @@ function rotatedFill(x: number, y: number, width: number, height: number, degree
   return `q ${color} rg ${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(x)} ${num(y)} cm 0 0 ${num(width)} ${num(height)} re f Q`;
 }
 
-function introHeading(labels: DataDictionaryLabels): string {
-  return labels.contentsHeading === "目录" ? "1. 引言" : "1. Introduction";
+function introHeading(_labels: DataDictionaryLabels): string {
+  return "1. Introduction";
 }
 
 function tocFor(labels: DataDictionaryLabels, tables: DictionaryTable[], placed: PlacedObject[], introPages: number): TocEntry[] {

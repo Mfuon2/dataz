@@ -631,7 +631,7 @@ let tableMetadataLoaderFetchForeignKeys: () => Promise<void> = async () => {};
 function fetchForeignKeys() {
   return tableMetadataLoaderFetchForeignKeys();
 }
-// 外键单元格跳转复用导航入口；对话框引用传 stub（同 AiAssistant 模式）
+// Foreign-key cell navigation reuses the navigation entry point; dialog refs are stubs (same pattern as AiAssistant)
 const { openTableTarget } = useNavigationTargets({
   showFieldLineageDialog: ref(false),
   showDatabaseSearchDialog: ref(false),
@@ -1475,7 +1475,7 @@ type FilterMode = DataGridContextFilterMode;
 type StructuredFilterRule = DataGridStructuredFilterRule;
 
 const localColumnFilters = ref<Record<number, Set<string>>>(restoreDataGridLocalColumnFilters(props.result.local_column_filters, props.result.columns.length, props.result.columns, props.localColumnFilterColumns));
-// #13237: query-result grids cannot re-query the server, so their「筛选此值」
+// #13237: query-result grids cannot re-query the server, so their "Filter by this value"
 // menu filters the loaded rows in memory. Only active outside table-data mode
 // (which keeps its server-side WHERE filtering). Keyed by column index so a
 // filter on a second column AND-composes with the first instead of replacing it.
@@ -1625,8 +1625,8 @@ async function buildStructuredFilterCondition(rule: StructuredFilterRule): Promi
   );
 }
 
-// 导入的逐列声明类型与 columns 同序（驱动 column_types 与结果列索引对齐），
-// 解析器据此做 LIKE 文本族门控（#15448 复审）。
+// Imported per-column declared types are in the same order as columns (driver column_types align with result column indexes);
+// the parser uses them to gate LIKE to text-family columns (#15448 review).
 function structuredImportColumnTypes(columns: readonly string[]): Array<string | undefined> {
   const resultTypes = structuredImportColumnTypesFor(columns, props.result.columns, props.result.column_types);
   return columns.map((name, index) => filterBuilderColumns.value.find((column) => column.name === name)?.columnInfo?.data_type || resultTypes[index]);
@@ -1638,7 +1638,7 @@ const filterBuilder = useDataGridFilterBuilder({
   createId: uuid,
   isComplete: isStructuredFilterRuleComplete,
   buildCondition: buildStructuredFilterCondition,
-  // #15320: 手输的 WHERE 条件在打开筛选器时反解析进规则行，解析失败维持原状。
+  // #15320: a hand-typed WHERE condition is parsed back into rule rows when the filter opens; on parse failure it stays as is.
   currentWhere: () => whereFilterInput.value,
   importFromWhere: (where, columns) =>
     parseDataGridWhereCondition(where, columns, {
@@ -3619,19 +3619,19 @@ function unfreezeAllColumns() {
   applyColumnOrderChange(unfreezeAllColumnsInLayout);
 }
 
-// 隐藏列后列宽/滚动范围都会缩短：让滚动条贴回新的最大偏移，避免右侧出现空白槽。
+// Hiding columns shrinks column widths and the scroll range: snap the scrollbar back to the new max offset so no blank gutter appears on the right.
 function clampGridHorizontalScroll() {
   const scroller = gridScrollerElement();
   if (!scroller) return;
   const previousLeft = scroller.scrollLeft;
-  clampGridScrollerBounds(scroller); // 复用既有边界收敛，保持单一事实来源
-  if (scroller.scrollLeft === previousLeft) return; // 未越界，无需同步
+  clampGridScrollerBounds(scroller); // Reuse the existing bounds clamping to keep a single source of truth
+  if (scroller.scrollLeft === previousLeft) return; // Not out of bounds, nothing to sync
   updateGridHorizontalViewport(scroller);
   if (headerRef.value) headerRef.value.scrollLeft = scroller.scrollLeft;
 }
 
-// 批量隐藏（表头右键菜单）：一次布局提交 + 一次持久化，并把可见索引变化交给
-// applyColumnOrderChange 处理，随后清空单元格选区、重测列宽并收敛横向滚动。
+// Bulk hide (header context menu): one layout commit + one persist, hand visible-index changes to
+// applyColumnOrderChange, then clear the cell selection, re-measure column widths and clamp horizontal scroll.
 function hideColumns(columnIndexes: number[]) {
   if (columnIndexes.length === 0) return;
   applyColumnOrderChange(() => hideColumnsInLayout(columnIndexes));
@@ -3680,7 +3680,7 @@ function showOnlyColumns(columnIndexes: number[]) {
   });
 }
 
-// 反选会改变可见列集合，必须与批量隐藏走同一套选择重映射 + 刷新收敛管线。
+// Inverting the selection changes the visible column set, so it must use the same selection-remap + refresh pipeline as bulk hide.
 function invertColumnVisibility(columnIndexes?: number[]) {
   if (columnIndexes !== undefined && columnIndexes.length === 0) return;
   applyColumnOrderChange(() => invertColumnVisibilityInLayout(columnIndexes));
@@ -3692,8 +3692,8 @@ function invertColumnVisibility(columnIndexes?: number[]) {
 }
 
 function getComparisonRows(): ReadonlyArray<ReadonlyArray<unknown>> {
-  // 比较行必须取全宽 data：identicalValueColumnIndexes 的候选索引是原始列索引，
-  // 不能用经过可见列投影（visibleRowData 重排）后的行。
+  // Comparison rows must use the full-width data: identicalValueColumnIndexes candidates are raw column indexes,
+  // not rows projected onto visible columns (reordered by visibleRowData).
   const affected = affectedRowIds();
   if (affected.length > 1) {
     const affectedSet = new Set(affected);
@@ -3709,8 +3709,8 @@ function hideIdenticalColumns() {
   hideColumns(identical);
 }
 
-// --- 表头拖拽进 SQL 编辑器：目标导向模式切换的控制器 ---
-// 按选择顺序（Set 插入序）取列名；被拖列未选中时仅拖该列。
+// --- Dragging headers into the SQL editor: controller for target-driven mode switching ---
+// Column names in selection order (Set insertion order); if the dragged column is not selected, drag only that column.
 function columnReferenceDragNames(draggedVisibleColIdx: number): string[] | null {
   const selected = [...selection.selectedColumnIndexes.value];
   const ordered = selected.includes(draggedVisibleColIdx) ? selected : [draggedVisibleColIdx];
@@ -3732,7 +3732,7 @@ function buildColumnReferencePayload(draggedVisibleColIdx: number) {
 
 let referenceDragFeedback: TableReferenceDragFeedback | null = null;
 
-// 拖拽 chip 文案：≤3 个列名直接平铺，更多时走 i18n 摘要模板。
+// Drag chip text: up to 3 column names are listed inline; more use the i18n summary template.
 function columnReferenceDragLabel(names: string[]): string {
   if (names.length <= 3) return names.join(", ");
   return t("grid.columnDragChipMany", { names: names.slice(0, 2).join(", "), count: names.length });
@@ -4785,8 +4785,8 @@ function effectiveOrderBy(): string | undefined {
   if (!dataGridOrderByVisible.value) {
     return columnOrderBy;
   }
-  // 列头排序会被导入结构化排序（orderByInput 随之清空），此时列头状态只是显式
-  // 排序的镜像。把它当兜底而不是第三个来源，否则同一列会拼接两次（#16782/#16758）。
+  // Header sorting is imported into the structured sort (orderByInput is cleared), so header state just mirrors the
+  // explicit sort. Treat it as a fallback rather than a third source, or the same column is appended twice (#16782/#16758).
   return combineDataGridOrderByInputs(orderByInput.value, appliedStructuredOrderByInput.value) ?? columnOrderBy;
 }
 
@@ -7403,8 +7403,8 @@ dropColumnCandidatesNow = () => {
   return targets;
 };
 
-// 行列十字高亮目标：以 selectionFocus（原始坐标系）为中心解析，整行/整列选中时从
-// lastClickedRowIndex / selectedRowIds / selectedColumnIndexes 派生。开关关闭时恒为 null。
+// Row/column crosshair target: resolved around selectionFocus (raw coordinates); for whole-row/column selections it is
+// derived from lastClickedRowIndex / selectedRowIds / selectedColumnIndexes. Always null when the toggle is off.
 const crosshairTarget = computed<CrosshairTarget | null>(() => {
   if (!dataGridCrosshairHighlight.value) return null;
   let fallbackRowIndex = selection.lastClickedRowIndex.value;
@@ -7918,7 +7918,7 @@ const multiRowCount = computed(() => {
 // SUM/AVG over a whole column equal to every number in that column.
 const selectionSummaryOptions = computed<SelectionSummaryOptions>(() => (usesMongoDocumentGridValues.value ? { numericValue: mongoDocumentGridNumericValue } : {}));
 
-// 框选拖拽中不物化 selectedCells / 不做数值汇总（大选区下这是 DOM 卡顿主因）
+// While drag-selecting, don't materialize selectedCells or compute numeric summaries (the main DOM jank source for large selections)
 const selectionSummary = computed(() => {
   if (!hasCellSelection.value) return null;
   if (isSelectingCells.value) {
@@ -7953,8 +7953,8 @@ const selectionSummaryMaxText = computed(() => {
 
 const isMultiRow = computed(() => multiRowCount.value > 1);
 
-// Navicat 风格选区形态：单个单元格细边框，多格范围浅色填充 + 一圈细外框；
-// 离散点选（Ctrl）退回逐格描边
+// Navicat-style selection shapes: a single cell gets a thin border, a multi-cell range gets a light fill + thin outer frame;
+// discrete picks (Ctrl) fall back to per-cell outlines
 const selectionFramesData = computed(() =>
   resolveDataGridSelectionFrames({
     sparseCellCount: selectedCellKeys.value.size,
@@ -7965,7 +7965,7 @@ const selectionFramesData = computed(() =>
   }),
 );
 const selectionUsesOuterFrame = computed(() => dataGridSelectionUsesOuterFrame(selectionFramesData.value.frames));
-// DOM 框选拖拽：overlay 只画外框（与 canvas strokeRect 一致），填充仍走格子 cell-selected
+// DOM drag selection: the overlay only draws the outer frame (matching canvas strokeRect); the fill still comes from cell-selected
 const domSelectionDragOverlayActive = computed(() => {
   if (!isSelectingCells.value || dataGridRenderMode.value === "canvas") return false;
   const range = selectedRange.value;
@@ -7977,7 +7977,7 @@ const domGridScrollTop = ref(0);
 function selectionFrameKindForCell(rowIndex: number, visibleColIdx: number): "single" | "range" | null {
   const frames = selectionFramesData.value.frames;
   if (frames.length === 0) return null;
-  // 框选热路径：已确定是多格外框时，选中格必为 range，避免再扫 frames
+  // Drag-select hot path: once it's known to be a multi-cell frame, selected cells must be a range, so skip scanning frames
   if (selectionUsesOuterFrame.value && frames.length === 1) {
     const frame = frames[0]!;
     if (rowIndex < frame.startRow || rowIndex > frame.endRow || visibleColIdx < frame.startCol || visibleColIdx > frame.endCol) return null;
@@ -7986,8 +7986,8 @@ function selectionFrameKindForCell(rowIndex: number, visibleColIdx: number): "si
   return dataGridSelectionFrameKindAtCell(frames, rowIndex, visibleColIdx);
 }
 
-// 行号的选区覆盖指示（Navicat 风格），但行选中（--selected）和行状态色（新增/编辑/删除）优先，
-// 与 canvas 渲染器的 rowNumberFill 优先级顺序保持一致
+// Row-number selection coverage indicator (Navicat style); row selection (--selected) and row state colours (new/edited/deleted) take precedence,
+// matching the rowNumberFill priority order of the canvas renderer
 function rowNumberShowsSelectionTint(item: RowItem): boolean {
   if (isSelectingAll.value) return false;
   if (isRowSelected(item.id)) return false;
@@ -7996,7 +7996,7 @@ function rowNumberShowsSelectionTint(item: RowItem): boolean {
   return frames.length > 0 && dataGridFrameCoversRow(frames, item.displayIndex);
 }
 
-// 多格范围的外框：松手后用单元格 bitmask class；拖拽中改由 overlay 画一圈外框（与 canvas 一致，文字仍在格子里）
+// Outer frame for multi-cell ranges: after release, per-cell bitmask classes; while dragging, the overlay draws the frame (matching canvas, text stays in the cells)
 function selectionFrameEdgeClass(rowIndex: number, visibleColIdx: number): string {
   if (domSelectionDragOverlayActive.value || !selectionUsesOuterFrame.value) return "";
   const mask = dataGridSelectionEdgeMask(selectionFramesData.value.frames, rowIndex, visibleColIdx);
@@ -8795,11 +8795,11 @@ watch(valueEditorContainer, async (el) => {
       onBlur: () => {
         if (!detailValueDiffOpen.value && !detailTransformOpen.value) commitValueEditorEdit();
       },
-      // 非 temporal 值编辑器（CodeMirror）里按 Ctrl/Cmd+S：仅靠网格全局快捷键不会把
-      // 草稿提交成待保存变更，必须在这里认领保存键——先 commitValueEditorEdit 落脏，
-      // 再触发保存（#10515；temporal 走 @save→onTemporalCellEditorSave）。
-      // useCellDetailEditor 对每个 keydown 都会回调本钩子，必须先用 isSaveShortcut
-      // 过滤：否则普通按键也被吞掉（preventDefault），编辑器将完全无法输入。
+      // Ctrl/Cmd+S in the non-temporal value editor (CodeMirror): the grid's global shortcut alone won't turn
+      // the draft into a pending change, so claim the save key here: commitValueEditorEdit marks it dirty first,
+      // then save is triggered (#10515; temporal goes through @save→onTemporalCellEditorSave).
+      // useCellDetailEditor calls this hook on every keydown, so filter with isSaveShortcut first;
+      // otherwise ordinary keys are swallowed too (preventDefault) and the editor can't accept input at all.
       onSaveShortcut: (event) => {
         if (!isSaveShortcut(event, settingsStore.editorSettings.shortcuts)) return false;
         commitValueEditorEdit();
@@ -9329,8 +9329,8 @@ const mongoDateDisplayFormatter = computed(() => {
 const mongoDateDisplaySignature = computed(() => formatterSignature(mongoDateDisplayFormatter.value));
 const primitiveCellFormatCache = new Map<string, string>();
 let objectCellFormatCache = new WeakMap<object, Map<number, string>>();
-// 搜索用小写文本缓存：按行数组身份挂 WeakMap（工作集=当前结果行，GC 回收），
-// 不用固定容量 LRU——搜索是全量顺序扫描，超限修剪会导致第二遍零命中抖动
+// Lowercased text cache for search: a WeakMap keyed by row array identity (working set = current result rows, GC reclaims),
+// not a fixed-size LRU: search is a full sequential scan, and pruning past the limit causes zero hits on the second pass
 // The row cache already stores the formatted, normalized search text.
 // A full scan through the display cache evicts the viewport and builds a
 // composite string key for every cell, even when all values are distinct.
@@ -9505,13 +9505,13 @@ function rowCellsUseSelectionVisual(rowId: number): boolean {
 function dataGridRowStyle(item: RowItem): CSSProperties {
   const dark = isDark.value || (typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   const activeRowBg = dataGridActiveRowBackground(dark);
-  // 新增行/斑马纹行底色走 CSS 变量：DOM 与 Canvas（canvasDataGridRenderer 的 theme.rowNew /
-  // theme.rowMuted）共用同一色源，避免两侧各写一份字面色后悄悄漂移。
+  // New-row/zebra-row backgrounds use CSS variables: DOM and Canvas (canvasDataGridRenderer's theme.rowNew /
+  // theme.rowMuted) share one colour source so the two sides don't drift with separate literal colours.
   const newRowBg = `var(--data-grid-row-new-bg, ${dark ? DATA_GRID_DARK_NEW_ROW_BG : DATA_GRID_LIGHT_NEW_ROW_BG})`;
   const mutedRowBg = `var(--data-grid-row-muted-bg, ${dark ? DATA_GRID_DARK_STRIPED_ROW_BG : DATA_GRID_LIGHT_STRIPED_ROW_BG})`;
-  // 待插入行底色优先于活动行底色（isRowActive 会排除 isNew）：光标总落在刚新增的那一行上
-  // （新增后立即进入编辑），若让活动行底色盖掉它，「这行还没保存」恰好在这时看不见（#11634）。
-  // 光标位置仍由行号列的活动色与选中单元格表达。Canvas 侧同序（resolveCanvasDataGridRowFill）。
+  // The pending-insert background wins over the active-row background (isRowActive excludes isNew): the cursor always lands on the
+  // newly added row (editing starts right away), so if the active colour covered it, "this row isn't saved" would be invisible exactly then (#11634).
+  // The cursor position is still shown by the row-number active colour and the selected cell. Canvas uses the same order (resolveCanvasDataGridRowFill).
   const rowBg = item.isDeleted
     ? dark
       ? "rgb(55, 31, 32)"
@@ -9559,9 +9559,9 @@ function dataGridRowStyle(item: RowItem): CSSProperties {
 
 const canvasRef = ref<HTMLCanvasElement>();
 const canvasBackRef = ref<HTMLCanvasElement>();
-// WKWebView（macOS）会为 canvas 元素滞留幽灵合成层：屏幕显示旧帧位图，2D 缓冲重绘
-// （甚至改尺寸）都无法清除，只有把显示元素换掉才有效。双 canvas 交替翻转：绘制进
-// 隐藏的那一张，画完移交可见性，幽灵层随旧元素的 display:none 一并废弃。
+// WKWebView (macOS) keeps ghost compositing layers for canvas elements: the screen shows a stale bitmap, and redrawing the 2D buffer
+// (even resizing) doesn't clear it; only swapping the displayed element works. Two canvases flip: draw into
+// the hidden one, hand over visibility when done, and the ghost layer is discarded with the old element's display:none.
 const canvasUsingBackSurface = ref(false);
 function activeCanvasSurface(): HTMLCanvasElement | null {
   return (canvasUsingBackSurface.value ? canvasBackRef.value : canvasRef.value) ?? null;
@@ -9796,8 +9796,8 @@ function attachCanvasPixelRatioWatcher() {
 function attachCanvasResizeObserver() {
   if (!dataGridIsActive) return;
   if (!useCanvasGridRows.value) return;
-  // 画布（重）挂载后 canvas 元素是全新的，重置签名强制下一帧走翻转，
-  // 甩掉空/错误/正常分支切换时旧元素可能滞留的幽灵层。
+  // After the canvas (re)mounts the element is brand new; reset the signature to force a flip on the next frame,
+  // shedding any ghost layer the old element may have kept when switching between empty/error/normal branches.
   lastPresentedCanvasBackingKey = null;
   attachCanvasPixelRatioWatcher();
   canvasRuntime.observeViewport();
@@ -9859,7 +9859,7 @@ function canvasHitTest(event: MouseEvent): { rowIndex: number; visibleColIdx: nu
   const rowIndex = Math.floor((virtualScrollTop + y) / gridRowHeight.value);
   if (rowIndex < 0 || rowIndex >= displayRowCount.value) return null;
   if (x < rowNumberWidth.value) return { rowIndex, visibleColIdx: -1, rowNumber: true };
-  // 冻结列区域不受 scrollLeft 影响，需要特殊处理
+  // The frozen-column area ignores scrollLeft and needs special handling
   const frozenWidth = frozenColumnCount.value > 0 ? (renderedColumnOffsets.value[frozenColumnCount.value] ?? 0) : 0;
   let contentX: number;
   if (frozenWidth > 0 && x - rowNumberWidth.value < frozenWidth) {
@@ -10180,7 +10180,7 @@ function canvasCellViewportRect(rowIndex: number, visibleColIdx: number) {
   const widths = renderedColumnWidths.value;
   const colWidth = widths[visibleColIdx];
   if (colWidth === undefined) return null;
-  // 冻结列不受 scrollLeft 影响
+  // Frozen columns ignore scrollLeft
   const isFrozen = visibleColIdx < frozenColumnCount.value;
   const left = rowNumberWidth.value + (renderedColumnOffsets.value[visibleColIdx] ?? 0) - (isFrozen ? 0 : gridHorizontalScrollLeft.value);
   return {
@@ -10341,11 +10341,11 @@ const canvasRightAlignedActionCell = computed(() => {
   };
 });
 
-// 幽灵合成层只在后备存储（canvas.width/height）被重建时滞留，而后备存储仅随像素
-// 尺寸/DPR 变化而重建（见 canvasDataGridRenderer 对 pixelWidth/pixelHeight 的比较）。
-// 因此只有尺寸变化这一帧才画进隐藏 canvas 再翻转（换掉显示元素甩掉幽灵层）；纯滚动、
-// hover、选区、搜索、编辑等尺寸不变的重绘直接就地画在可见 canvas 上、不翻转，避免每帧
-// 销毁+重建两个合成层造成的卡顿（issue #10132 / tauri-apps/wry#1848）。
+// Ghost compositing layers only linger when the backing store (canvas.width/height) is rebuilt, and the backing store is only
+// rebuilt on pixel size/DPR changes (see canvasDataGridRenderer's pixelWidth/pixelHeight comparison).
+// So only frames with a size change draw into the hidden canvas and flip (swapping the displayed element to shed the ghost layer); plain scrolling,
+// hover, selection, search, editing and other same-size redraws paint in place on the visible canvas without flipping, avoiding the jank of
+// destroying + rebuilding two compositing layers every frame (issue #10132 / tauri-apps/wry#1848).
 let lastPresentedCanvasBackingKey: string | null = null;
 
 function drawCanvasGrid() {
@@ -10357,8 +10357,8 @@ function drawCanvasGrid() {
   const backingMetrics = resolveCanvasBackingStoreMetrics({
     width,
     height,
-    // 与渲染器 drawCanvasDataGrid 内部 fallbackRatio=Math.max(1, pixelRatio) 对齐，
-    // 保证签名算出的后备存储尺寸与渲染器实际重建判定逐位一致，不受上游 ratio 口径变化影响。
+    // Matches fallbackRatio=Math.max(1, pixelRatio) inside the renderer's drawCanvasDataGrid,
+    // so the backing-store size computed for the signature matches the renderer's rebuild check exactly, regardless of upstream ratio changes.
     pixelRatio: Math.max(1, canvasBackingPixelRatio.value),
     devicePixelSize: canvasMeasuredDevicePixelSize.value,
   });
@@ -10429,7 +10429,7 @@ function drawCanvasGrid() {
 }
 
 function flipCanvasSurface() {
-  // 双 canvas 翻转：刚绘制的帧离开前景层，幽灵层随隐藏一并废弃，新显画布接到下一帧
+  // Two-canvas flip: the just-drawn frame leaves the foreground layer, the ghost layer is discarded with it, and the newly shown canvas takes the next frame
   canvasUsingBackSurface.value = !canvasUsingBackSurface.value;
 }
 
@@ -12714,7 +12714,7 @@ function scrollGridColumnForSearch(visibleColIdx: number) {
 function scrollGridColumnIntoView(visibleColIdx: number) {
   const scroller = gridRef.value?.querySelector<HTMLElement>(".data-grid-scroller");
   if (!scroller) return;
-  // 冻结列始终可见，不需要滚动
+  // Frozen columns are always visible and never need scrolling
   if (visibleColIdx < frozenColumnCount.value) return;
   const colLeft = columnContentOffsetLeft(visibleColIdx);
   const colRight = colLeft + (renderedColumnWidths.value[visibleColIdx] ?? 0);
@@ -13109,7 +13109,7 @@ async function saveGridChangesFromShortcut() {
   return true;
 }
 
-/// datetime/date/time 单元格编辑器会吃掉自身按键，保存快捷键由它转发成 save 事件后在这里补上保存（#10515）。
+/// datetime/date/time cell editors swallow their own keys; they forward the save shortcut as a save event and the save is completed here (#10515).
 async function onTemporalCellEditorSave() {
   await nextTick();
   if (await saveGridChangesFromShortcut()) {
@@ -13167,34 +13167,34 @@ function openCellDetailSearch(): boolean {
   return getDetailEditor()?.openSearch() || cellDetailPanelRef.value?.openSearch() || false;
 }
 
-// #11634：光标停在当前显示的最后一行时，再按一次下键 = 「新增行」（固定追加到结果末尾，
-// 不跟随工具栏的插入位置设置）。只有「本来就会被 clamp 成空操作」的那次下键会走到这里，
-// 所以已有的移动语义（含 Shift 扩展、转置、多格选区）完全不受影响。
+// #11634: with the cursor on the last displayed row, pressing Down again = "add row" (always appended to the end of the result,
+// ignoring the toolbar insert-position setting). Only the Down press that would otherwise be clamped into a no-op reaches here,
+// so existing movement semantics (Shift extend, transpose, multi-cell selections) are unaffected.
 function addRowFromArrowDown(): boolean {
-  // gridClipboardActive 与 insertRows → prepareGridRows 的准入条件保持一致：网格非活动（KeepAlive 隐藏）
-  // 时不消费按键，避免出现「吃掉了下键却没有新增」的情况。
+  // gridClipboardActive matches the admission check of insertRows → prepareGridRows: when the grid is inactive (hidden by KeepAlive)
+  // the key is not consumed, so Down is never "swallowed without adding a row".
   if (!canInsertRows.value || isSaving.value || isConditionalUpdateActive.value || rowPreparationController || !gridClipboardActive) return false;
   if (isTransposeMode.value || editingCell.value) return false;
   if (hasRowSelection.value || hasColumnSelection.value || selectedCellCount.value !== 1) return false;
   const position = currentSelectedCellPosition();
   if (!position || position.rowIndex !== displayRowCount.value - 1) return false;
-  // 快速录入的草稿行本身就在末尾，它已经是「待录入行」；再加一行会凭空多出第二个空行。
-  // 注意：草稿行不进 selectedCellCount（useDataGridSelection 的计数语义会跳过 draft 行），
-  // 所以上面「单格选中」的条件通常已经拦住了它；这里保留一次显式判定作为第二道保险，
-  // 避免将来放宽选择语义后下键突然在草稿行上追加 pending 行。
+  // A quick-entry draft row is already at the end and is already the "row to fill in"; adding another would create a second empty row.
+  // Note: draft rows don't count toward selectedCellCount (useDataGridSelection's counting skips draft rows),
+  // so the "single cell selected" check above usually stops it already; this explicit check is a second safeguard
+  // in case selection semantics are relaxed later and Down suddenly appends a pending row on a draft row.
   if (displayItemAt(position.rowIndex)?.isDraft) return false;
   void insertRows(1, "end");
   return true;
 }
 
-// #11634：网格焦点下的 Esc（单元格编辑器内的 Esc 由 cancelEdit 处理，两段式）。
-// 顺序对齐 DBeaver 的 ESC = Reset cell changes：先撤掉「刚新增且从未写入」的整行，
-// 再把单格的待保存改动回退为原值。多格 / 整行 / 整列选区不参与：一次 Esc 不应抹掉一整片改动。
+// #11634: Esc with grid focus (Esc inside the cell editor is handled by cancelEdit, in two stages).
+// The order follows DBeaver's ESC = Reset cell changes: first drop a whole row that was just added and never written,
+// then revert a single cell's pending change to its original value. Multi-cell / whole-row / whole-column selections are excluded: one Esc shouldn't wipe a whole block of changes.
 function cancelPendingRowOrRestoreCell(): boolean {
   if (isTransposeMode.value || editingCell.value || !effectiveEditable.value) return false;
-  // 保存进行中不得改动待提交状态：这一轮保存的快照已经捕获了当前值，此刻回退只会让用户以为
-  // 改动被撤销，数据库仍会写入（同层的 stageCellReplacements / rowPreparationIsCurrent 都做了
-  // 同样的 !isSaving 门槛）。
+  // Pending state must not change while a save is in progress: this save's snapshot already captured the current values, so reverting now would only make the user think
+  // the change was undone while the database still writes it (stageCellReplacements / rowPreparationIsCurrent at the same level use
+  // the same !isSaving gate).
   if (isSaving.value) return false;
   if (hasRowSelection.value || hasColumnSelection.value || selectedCellCount.value !== 1) return false;
   const position = currentSelectedCellPosition();
@@ -13351,8 +13351,8 @@ async function handleGridActionKeydown(event: KeyboardEvent) {
       return;
     }
   }
-  // 两者都只在该按键本来是空操作/无绑定时才消费（下键在最后一行被 clamp；Esc 在网格上原本无绑定），
-  // 因此不会与上面的可配置快捷键、转置分支以及下面的常规移动产生竞争。
+  // Both only consume the key when it would otherwise be a no-op/unbound (Down is clamped on the last row; Esc has no grid binding),
+  // so they don't compete with the configurable shortcuts above, the transpose branch, or the regular movement below.
   if (event.key === "ArrowDown" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && addRowFromArrowDown()) {
     event.preventDefault();
     event.stopPropagation();
@@ -14551,7 +14551,7 @@ async function copyHeaderColumn() {
   await copyText(contextHeaderColumn.value);
 }
 
-// 显式多选的列名（按显示顺序）；仅用于表头「复制选中列名」
+// Explicitly multi-selected column names (in display order); only used by the header's "Copy selected column names"
 const selectedColumnNamesForCopy = computed(() => {
   return [...selectedColumnIndexes.value]
     .sort((a, b) => a - b)
@@ -14608,7 +14608,7 @@ function copyContextColumnMetadata() {
   void copyText(formatDataGridColumnMetadataForCopy(rows));
 }
 
-// 「复制列注释」的目标列：显式多选时按选中列，否则用右键命中的那列。
+// Target columns for "Copy column comments": the selected columns when explicitly multi-selected, otherwise the right-clicked column.
 function contextCommentActualColumnIndexes(): number[] {
   if (contextHeaderColumnIndex.value === null) return [];
   const visibleIdx = contextHeaderVisibleColIdx.value;
@@ -14618,7 +14618,7 @@ function contextCommentActualColumnIndexes(): number[] {
   return [contextHeaderColumnIndex.value];
 }
 
-// 只有解析到非空注释才提供入口：无元数据或聚合/别名列的注释为空，给一个永远复制空的菜单项只会误导。
+// Only offer the entry when a non-empty comment resolves: without metadata, or for aggregate/alias columns, comments are empty, and a menu item that always copies nothing is misleading.
 const contextCopyableColumnComments = computed(() =>
   contextCommentActualColumnIndexes()
     .map((actualIdx) => resolvedColumnComment(props.result.columns[actualIdx] ?? "", actualIdx))
@@ -15559,9 +15559,9 @@ async function refreshActiveTableInfo() {
   }
 }
 
-// 手动刷新会重新发布 tableMeta（例如 catalog/database 从 undefined 变成具体值），
-// 但表身份没有变化。此时清空 indexes 会让表头索引标识闪断（#12093），所以同表刷新
-// 只把缓存标记为过期、保留当前标识直到新结果返回，只有真正切换表才清空。
+// A manual refresh republishes tableMeta (e.g. catalog/database goes from undefined to a concrete value),
+// but the table identity is unchanged. Clearing indexes here would make the header index markers flicker (#12093), so a same-table refresh
+// only marks the cache stale and keeps the current markers until new results arrive; only a real table switch clears them.
 let lastMetadataIndexTableIdentity = currentIndexTableIdentity.value;
 watch(
   () => [props.connectionId, props.database, props.tableMeta?.database, props.tableMeta?.catalog, props.tableMeta?.schema, props.tableMeta?.tableName],
@@ -15616,7 +15616,7 @@ watch(
     dorisLayoutRequestGeneration.value += 1;
     isPartitionedTable.value = false;
     partitionStatusResolved.value = false;
-    // 表身份变更后，主动触发索引加载，确保索引指示器在切换表后立即可见
+    // After the table identity changes, trigger index loading so the index indicators show right after switching tables
     if (showIndexIndicatorsInHeader.value && canShowTableIndexes.value && currentIndexTableIdentity.value) {
       void fetchIndexes();
     }
@@ -15645,7 +15645,7 @@ watch(
   { immediate: true },
 );
 
-// ---- 外键单元格跳转 ----
+// ---- Foreign-key cell navigation ----
 const columnForeignKeyMap = computed(() => buildColumnForeignKeyMap(foreignKeys.value));
 const foreignKeyNavigationEnabled = computed(() => !!props.connectionId && !!props.tableMeta?.tableName && tableMetadataCapabilities.value.foreignKeys);
 const resolvedForeignKeySourceColumns = computed(() =>
@@ -15821,8 +15821,8 @@ function canvasCellForeignKey(rowIndex: number, actualColIdx: number): ForeignKe
   return cells ? association.foreignKey : null;
 }
 
-// 外键跳转按钮需要 FK 元数据：表身份就绪即后台加载（fetchForeignKeys 自带去重，
-// 上方 reset watch 先清旧表状态）
+// The FK navigation button needs FK metadata: load it in the background once the table identity is ready (fetchForeignKeys dedupes;
+// the reset watch above clears the old table's state first)
 watch(
   () => [props.connectionId, props.database, props.tableMeta?.catalog, props.tableMeta?.schema, props.tableMeta?.tableName],
   () => {
@@ -15886,7 +15886,7 @@ async function navigateToForeignKeyCell(rowIndex: number, actualColIdx: number) 
   }
 }
 
-// ---- 单元格详情面板的“引用行”标签：就地预览外键指向的那一行 ----
+// ---- "Referenced row" tab in the cell detail panel: previews the row a foreign key points to in place ----
 const idleForeignKeyRowPreview = (): ForeignKeyRowPreviewState => ({ status: "idle", table: "", columns: [], row: [], message: "" });
 const foreignKeyRowPreview = ref<ForeignKeyRowPreviewState>(idleForeignKeyRowPreview());
 let foreignKeyRowPreviewGeneration = 0;
@@ -16028,7 +16028,7 @@ function onDdlResizeEnd() {
 
 function onDetailResizeStart(event: MouseEvent) {
   isResizingDetail.value = true;
-  // 底部布局拖顶部边缘(垂直/clientY),右侧布局拖左边缘(水平/clientX)
+  // Bottom layout drags the top edge (vertical/clientY), right layout drags the left edge (horizontal/clientX)
   detailResizeStartY = cellDetailPanelIsBottom.value ? event.clientY : event.clientX;
   detailResizeStartHeight = detailPanelHeight.value;
   document.body.classList.add("select-none", cellDetailPanelIsBottom.value ? "cursor-row-resize" : "cursor-col-resize");
@@ -17182,8 +17182,8 @@ const gridContextMenuItems = computed<CellMenuItem[]>(() => {
         : []),
     ],
     previewItems,
-    // 右键刷新：与工具栏刷新按钮/Mod+R 走同一个 onToolbarRefresh，方便
-    // 习惯 Navicat 等工具在数据页右键刷新的用户（#7273）。
+    // Context-menu refresh: uses the same onToolbarRefresh as the toolbar refresh button/Mod+R, for
+    // users used to right-clicking to refresh the data page in tools like Navicat (#7273).
     [
       { label: "", separator: true },
       {
@@ -20117,8 +20117,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-color: var(--data-grid-cell-bg);
 }
 
-/* 行列十字高亮：覆盖基础单元格变量而非只涂父行，避免不透明 data-grid-cell /
- * frozen cell 遮住行高亮。选中、脏数据和搜索状态仍用各自的显式背景覆盖它。 */
+/* Row/column crosshair: override the base cell variables instead of only painting the parent row, so opaque data-grid-cell /
+ * frozen cells don't cover the row highlight. Selected, dirty and search states still override it with their own explicit backgrounds. */
 .crosshair-row {
   --data-grid-cell-bg: var(--data-grid-cell-crosshair-row-bg) !important;
   background-color: var(--data-grid-cell-crosshair-row-bg);
@@ -20144,12 +20144,12 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-image: none;
 }
 
-/* 冻结列：不透明背景遮挡滚动的非冻结列；状态 class 的 !important 会覆盖此项 */
+/* Frozen columns: opaque background hides scrolled non-frozen columns; state classes' !important overrides this */
 .data-grid-cell--frozen {
   background-color: var(--data-grid-cell-bg, var(--data-grid-background)) !important;
 }
 
-/* 冻结列分隔线：与 Canvas 模式和列头一致（2px 深色右边框） */
+/* Frozen-column divider: matches Canvas mode and the column header (2px dark right border) */
 .data-grid-cell--frozen-separator {
   border-right: 2px solid rgb(100, 116, 139) !important;
 }
@@ -20640,8 +20640,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-color: var(--data-grid-row-number-active-bg) !important;
 }
 
-/* 选区覆盖指示：选中单元格/范围时，覆盖到的行号淡色高亮（Navicat 风格）。
- * 不用 !important：行选中（--selected）和活动行规则天然优先 */
+/* Selection coverage indicator: when cells/ranges are selected, the covered row numbers get a faint highlight (Navicat style).
+ * No !important: row selection (--selected) and active-row rules naturally take precedence */
 .data-grid-row-number--in-selection {
   background-color: var(--data-grid-cell-selected-bg);
 }
@@ -20652,8 +20652,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   box-shadow: inset 3px 0 0 var(--data-grid-cell-selected-border);
 }
 
-/* 选中优先级高于活动行（与 canvas 的 resolveCanvasDataGridRowFill 一致），
- * 否则选中且活动的行号在 DOM 里显示为更浅的活动行底色 */
+/* Selection wins over the active row (matching canvas resolveCanvasDataGridRowFill);
+ * otherwise a selected, active row number would show the lighter active-row background in the DOM */
 .active-row > .data-grid-row-number--selected {
   background-color: var(--data-grid-row-number-selected-bg) !important;
 }
@@ -20663,26 +20663,26 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-color: var(--data-grid-cell-selected-single-bg) !important;
 }
 
-/* 单个单元格：细边框（跟随主题色，与 canvas 一致） */
+/* Single cell: thin border (follows the theme colour, matching canvas) */
 .cell-selected--single {
   outline: 1px solid var(--data-grid-cell-selected-single-border, var(--primary));
   outline-offset: -1px;
 }
 
-/* 离散点选（Ctrl 多选、transpose 视图）无法矩形化，退回逐格描边 */
+/* Discrete picks (Ctrl multi-select, transpose view) can't form a rectangle, so fall back to per-cell outlines */
 .cell-selected--sparse,
 .cell-selected-dirty--sparse {
   outline: 1px solid var(--data-grid-cell-selected-single-border, var(--primary));
   outline-offset: -1px;
 }
 
-/* DOM 框选拖拽外框：与 canvas 一样只描 1.5px 外框；填充仍由格子上的 cell-selected 负责（文字在底色之上） */
+/* DOM drag-selection frame: like canvas, only a 1.5px outer frame; the fill still comes from cell-selected on the cells (text above the background) */
 .data-grid-selection-drag-overlay {
   background-color: transparent;
   box-shadow: inset 0 0 0 1.5px var(--data-grid-cell-selected-single-border, var(--primary));
 }
 
-/* 多格选区外框：bitmask class（top=1,right=2,bottom=4,left=8），避免框选时写 inline box-shadow */
+/* Multi-cell selection frame: bitmask classes (top=1,right=2,bottom=4,left=8), avoiding inline box-shadow writes during drag selection */
 .cell-sel-frame-1 {
   box-shadow: inset 0 1.5px 0 0 var(--data-grid-cell-selected-single-border, var(--primary));
 }

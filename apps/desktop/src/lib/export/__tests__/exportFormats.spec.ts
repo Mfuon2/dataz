@@ -3,8 +3,8 @@ import { formatCsv, formatTsv } from "@/lib/export/exportFormats";
 
 describe("formatCsv NULL handling", () => {
   it("writes NULL as an unquoted marker and an empty string as an empty quoted field", () => {
-    // 即使 quote mode = all，NULL 字面量也必须裸写：PostgreSQL/ClickHouse 的 CSV 读取
-    // 不把带引号的 `"\N"` 当作 NULL，裸 `\N` 才是它们和 MySQL 共同识别的写法。
+    // Even with quote mode = all, the NULL literal must be unquoted: PostgreSQL/ClickHouse CSV readers
+    // don't treat a quoted `"\N"` as NULL; bare `\N` is the form they and MySQL all recognise.
     expect(
       formatCsv(
         ["id", "name"],
@@ -33,13 +33,13 @@ describe("formatCsv NULL handling", () => {
   });
 
   it("quotes a marker that itself needs quoting", () => {
-    // 自定义字面量含分隔符时无法裸写，只能退化成带引号的普通字段
+    // A custom literal containing the delimiter can't be written bare, so it degrades to an ordinary quoted field
     expect(formatCsv(["id", "name"], [[1, null]], "all", "a,b")).toBe('"id","name"\n"1","a,b"');
   });
 
   it("restores the legacy empty field when the marker is disabled", () => {
-    // 关闭字面量时 NULL 是完全空字段、空字符串是 `""`：CSV 引号语义上仍有区别，
-    // 但 Dataz 的导入端比较的是去引号后的值，因此旧格式在往返时依赖不了这个区别。
+    // With literals off, NULL is a completely empty field and the empty string is `""`: CSV quoting still distinguishes them,
+    // but the Dataz importer compares unquoted values, so the old format can't rely on that distinction when round-tripping.
     expect(
       formatCsv(
         ["id", "name"],

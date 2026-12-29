@@ -19,9 +19,9 @@ pub struct QueryResultCsvExportRequest {
     pub csv_quote_mode: CsvQuoteMode,
     #[serde(default)]
     pub csv_without_bom: bool,
-    /// CSV 里 NULL 写成什么。默认空字符串：查询结果导出不参与「导出再导入」的往返，
-    /// NULL 写空字段才和 Navicat 等工具一致；`\N` 字面量只在整表导出里保留
-    /// （那里靠它区分 NULL 与空字符串），调用方要 MySQL dump 风格时显式传入。
+    /// What NULL is written as in CSV. Defaults to an empty string: query result exports don't take part in an export-then-import round trip,
+    /// and writing NULL as an empty field matches tools like Navicat; the `\N` literal is kept only for whole-table exports
+    /// (where it tells NULL from empty strings), and callers that want MySQL dump style pass it explicitly.
     #[serde(default = "default_query_result_csv_null_literal")]
     pub null_literal: String,
 }
@@ -54,8 +54,8 @@ pub async fn export_table_data_csv(
 mod tests {
     use super::*;
 
-    /// #16284：查询结果导出默认不再把 NULL 写成 `\N`，否则普通用户看到的
-    /// 就是 MySQL dump 的约定，与 Navicat 这类工具的空白不一致。
+    /// #16284: query result exports no longer write NULL as `\N` by default; otherwise regular users would see
+    /// the MySQL dump convention instead of the blanks tools like Navicat produce.
     #[test]
     fn query_result_export_defaults_to_an_empty_null_field() {
         let request: QueryResultCsvExportRequest =

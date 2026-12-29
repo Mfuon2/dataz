@@ -2465,20 +2465,19 @@ fn apply_mqtt_subscriptions(
     let mut seen_connections = HashSet::new();
     for entry in entries {
         if !seen_connections.insert(entry.connection_id.clone()) {
-            return Err(format!("重复的 MQTT 同步连接 ID: {}", entry.connection_id));
+            return Err(format!("Duplicate MQTT sync connection ID: {}", entry.connection_id));
         }
-        let config = connections
-            .iter_mut()
-            .find(|config| config.id == entry.connection_id)
-            .ok_or_else(|| format!("MQTT 同步配置引用了不存在的连接: {}", entry.connection_id))?;
+        let config = connections.iter_mut().find(|config| config.id == entry.connection_id).ok_or_else(|| {
+            format!("MQTT sync config references a connection that does not exist: {}", entry.connection_id)
+        })?;
         if config.db_type != DatabaseType::Mqtt {
-            return Err(format!("同步连接 {} 不是 MQTT 连接", entry.connection_id));
+            return Err(format!("Sync connection {} is not an MQTT connection", entry.connection_id));
         }
         validate_mqtt_subscriptions(config, &entry.subscriptions)?;
         let mut external = config.external_config.take().unwrap_or_else(|| serde_json::json!({}));
-        let object = external
-            .as_object_mut()
-            .ok_or_else(|| format!("MQTT 连接 {} 的 externalConfig 必须是 JSON 对象", entry.connection_id))?;
+        let object = external.as_object_mut().ok_or_else(|| {
+            format!("externalConfig of MQTT connection {} must be a JSON object", entry.connection_id)
+        })?;
         object
             .insert("savedTopics".to_string(), serde_json::to_value(&entry.subscriptions).map_err(|e| e.to_string())?);
         config.external_config = Some(external);
@@ -2537,16 +2536,22 @@ fn validate_mqtt_subscriptions(
     let mut topics = HashSet::new();
     for subscription in subscriptions {
         if !valid_mqtt_filter(&subscription.topic) {
-            return Err(format!("MQTT 连接 {} 包含无效 Topic Filter: {}", config.id, subscription.topic));
+            return Err(format!(
+                "MQTT connection {} contains an invalid topic filter: {}",
+                config.id, subscription.topic
+            ));
         }
         if !topics.insert(subscription.topic.clone()) {
-            return Err(format!("MQTT 连接 {} 包含重复 Topic Filter: {}", config.id, subscription.topic));
+            return Err(format!(
+                "MQTT connection {} contains a duplicate topic filter: {}",
+                config.id, subscription.topic
+            ));
         }
         if !matches!(subscription.qos.as_str(), "atmostonce" | "atleastonce" | "exactlyonce") {
-            return Err(format!("MQTT 连接 {} 包含无效 QoS: {}", config.id, subscription.qos));
+            return Err(format!("MQTT connection {} contains an invalid QoS: {}", config.id, subscription.qos));
         }
         if subscription.no_local && protocol != "v5" {
-            return Err(format!("MQTT 连接 {} 使用了 MQTT 3.x 不支持的 No Local", config.id));
+            return Err(format!("MQTT connection {} uses No Local, which MQTT 3.x does not support", config.id));
         }
     }
     Ok(())
@@ -3926,14 +3931,14 @@ mod tests {
         assert!(tls.get("ca_cert_path").is_none());
         assert!(tls.get("client_cert_path").is_none());
         assert!(tls.get("client_key_path").is_none());
-        // 密码类字段不存在、也不会被误伤（Kafka TLS 无密码）。
+        // Password fields don't exist and can't be affected by mistake (Kafka TLS has no password).
         assert!(tls.get("truststore_password").is_none());
     }
 
     #[test]
     fn kafka_tls_paths_survive_cloud_restore() {
-        // 远端快照在上传时已清空路径字段，但 tls section 本身保留为空对象，
-        // 恢复时据此把本机路径回填回去。
+        // The remote snapshot cleared the path fields on upload, but the tls section itself is kept as an empty object,
+        // which tells restore to fill the local paths back in.
         let mut remote = kafka_mq_connection("kafka");
         remote.external_config = Some(serde_json::json!({ "systemKind": "kafka", "adminUrl": "", "tls": {} }));
         let local = kafka_mq_connection("kafka");

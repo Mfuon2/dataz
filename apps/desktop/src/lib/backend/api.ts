@@ -693,7 +693,7 @@ export const cancelDamengDump = forward("cancelDamengDump");
 export const resolveDamengDumpTool = forward("resolveDamengDumpTool");
 export type { DamengDumpKind, DamengDumpRequest, DamengDumpProgress } from "./damengDumpTypes";
 
-// Oracle Data Pump（agent 调 DBMS_DATAPUMP）
+// Oracle Data Pump (agent calls DBMS_DATAPUMP)
 export const startOracleDatapump = forward("startOracleDatapump");
 export const cancelOracleDatapump = forward("cancelOracleDatapump");
 export const listOracleDatapumpDirectories = forward("listOracleDatapumpDirectories");

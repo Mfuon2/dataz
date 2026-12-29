@@ -163,7 +163,7 @@ test("compressSqlText keeps SQL executable: commas stay adjacent-free via single
   assert.equal(compressSqlText(sql), "SELECT a , b , c FROM t");
 });
 
-// ── 方言感知回归测试 ──
+// ── Dialect-aware regression tests ──
 
 test("MySQL: preserves /*! ... */ executable comment content", () => {
   const sql = "SELECT /*! SQL_CALC_FOUND_ROWS */ id\nFROM users";

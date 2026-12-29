@@ -19,7 +19,7 @@ function foreignKeyAssociationKey(foreignKey: ForeignKeyInfo): string {
   return JSON.stringify([foreignKey.name, foreignKey.ref_schema ?? "", foreignKey.ref_table, foreignKey.on_update ?? "", foreignKey.on_delete ?? ""]);
 }
 
-/** 列名（小写）→ 外键 association。同列出现在多个 association 时保留第一条。 */
+/** Column name (lowercase) → foreign key association. When a column is in several associations, keep the first. */
 export function buildColumnForeignKeyMap(foreignKeys: ForeignKeyInfo[]): Map<string, ForeignKeyAssociation> {
   const associations = new Map<string, ForeignKeyAssociation>();
   for (const fk of foreignKeys) {
@@ -40,7 +40,7 @@ export function buildColumnForeignKeyMap(foreignKeys: ForeignKeyInfo[]): Map<str
   return map;
 }
 
-/** NULL/undefined 没有可跳转的目标记录；0、空串、false 都是合法外键值 */
+/** NULL/undefined has no target record to jump to; 0, empty string and false are all valid foreign key values */
 export function foreignKeyCellNavigable(value: CellValue | undefined): value is Exclude<CellValue, null> {
   return value !== null && value !== undefined;
 }
@@ -132,9 +132,9 @@ function isDatabaseTreeHierarchy(options: { connection?: JdbcDialectConnection; 
   return false;
 }
 
-/** 构建跳转到被引用表的导航目标：
- * - 仅数据库层级（如 MySQL / 数据库对象树模式）：ref_schema 承载目标数据库名，跨库跳转时切至目标库，schema 置空
- * - 模式感知数据库（如 PostgreSQL / SQL Server）：database 保持当前库，ref_schema 承载模式名（缺失时回退当前 schema，同 ER 图）
+/** Builds the navigation target for jumping to the referenced table:
+ * - Database-level only (e.g. MySQL / database object tree mode): ref_schema holds the target database name; cross-database jumps switch to it and schema is cleared
+ * - Schema-aware databases (e.g. PostgreSQL / SQL Server): database stays current, ref_schema holds the schema name (falls back to the current schema when missing, like the ER diagram)
  */
 export function foreignKeyNavigationTarget(options: { connectionId: string; database: string; currentSchema?: string; fk: ForeignKeyInfo; whereInput?: string; connection?: JdbcDialectConnection; databaseType?: DatabaseType }): NavigationTarget {
   const isDbTree = isDatabaseTreeHierarchy(options);

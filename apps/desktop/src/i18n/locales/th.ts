@@ -11627,7 +11627,7 @@ export default withEnglishFallback({
     loadingFonts: "กำลังโหลดฟอนต์…",
     noFontsFound: "ไม่พบฟอนต์",
     useCustomFont: "ใช้ “{font}”",
-    languageTitle: "ภาษา / 语言",
+    languageTitle: "ภาษา / Language",
     fontSize: "ขนาดฟอนต์",
     sqlLineHeight: "ความสูงของบรรทัด",
     toolbarTitle: "Toolbar",

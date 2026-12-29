@@ -8937,7 +8937,7 @@ export default withEnglishFallback({
     loadingFonts: "Memuat font...",
     noFontsFound: "Tidak ditemukan font",
     useCustomFont: "Gunakan “{font}”",
-    languageTitle: "Bahasa / 语言",
+    languageTitle: "Bahasa / Language",
     fontSize: "Ukuran Font",
     sqlLineHeight: "Tinggi Baris",
     toolbarTitle: "Bilah Alat",

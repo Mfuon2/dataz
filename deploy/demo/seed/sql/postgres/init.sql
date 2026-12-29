@@ -1,5 +1,5 @@
--- PostgreSQL 演示库：迷你电商（客户 / 商品 / 订单 / 订单明细 + 汇总视图）。
--- 建库由 POSTGRES_DB=demo 完成，本脚本在 demo 库内建表并填充数据。
+-- PostgreSQL demo database: mini e-commerce (customers / products / orders / order items + summary view).
+-- POSTGRES_DB=demo creates the database; this script creates the tables in it and fills them.
 
 CREATE TABLE customers (
     id           SERIAL PRIMARY KEY,
@@ -49,15 +49,15 @@ JOIN order_items i ON i.order_id = o.id
 GROUP BY o.id, c.name, c.city, o.status;
 
 INSERT INTO customers (name, email, city, created_at)
-SELECT '客户' || n,
+SELECT 'Customer ' || n,
        'user' || n || '@example.com',
-       (ARRAY ['北京', '上海', '广州', '深圳', '杭州', '成都']) [1 + (n % 6)],
+       (ARRAY ['Beijing', 'Shanghai', 'Guangzhou', 'Shenzhen', 'Hangzhou', 'Chengdu']) [1 + (n % 6)],
        now() - (n || ' days')::interval
 FROM generate_series(1, 200) AS n;
 
 INSERT INTO products (name, category, price, stock)
-SELECT '商品 ' || n,
-       (ARRAY ['键盘', '显示器', '鼠标', '耳机', '硬盘']) [1 + (n % 5)],
+SELECT 'Product ' || n,
+       (ARRAY ['Keyboard', 'Monitor', 'Mouse', 'Headphones', 'Hard drive']) [1 + (n % 5)],
        round((50 + (n * 13 % 2000))::numeric, 2),
        n % 100
 FROM generate_series(1, 120) AS n;

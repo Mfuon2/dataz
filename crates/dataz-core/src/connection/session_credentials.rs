@@ -1,36 +1,36 @@
-//! 运行期会话凭据仓库。
+//! Run-time session credential store.
 //!
-//! 为 `save_password=false` 的连接在本次进程内临时保留主密码，使手动操作、
-//! 编辑器 SQL、AI 工具、元数据请求以及池重建都能复用首次输入的密码，
-//! 无需反复弹窗。
+//! Temporarily keeps the main password of `save_password=false` connections for the current process, so manual actions,
+//! editor SQL, AI tools, metadata requests and pool rebuilds can all reuse the password entered first,
+//! without prompting again.
 //!
-//! 与持久化 secret store（[`crate::connection_secrets::FileSecretStore`]）职责分离：
-//! 持久层保存"已保存密码"（save_password=true）；本仓库只保存"本次运行期临时密码"
-//! （save_password=false，进程退出即丢，绝不落盘）。
+//! Separate from the persistent secret store ([`crate::connection_secrets::FileSecretStore`]):
+//! the persistent layer keeps "saved passwords" (save_password=true); this store only keeps "temporary passwords for this run"
+//! (save_password=false, lost on process exit, never written to disk).
 //!
-//! 约束：
-//! - 只在 Rust 进程内存中存在，进程退出自然丢失；
-//! - 不写 SQLite、云同步导出、日志或任何磁盘存储；
-//! - [`fmt::Debug`] 只暴露凭据数量，不输出 owner、连接 ID 或密码值，避免调试日志与异常文本泄露。
+//! Constraints:
+//! - Exists only in Rust process memory and is lost when the process exits;
+//! - Never written to SQLite, cloud sync exports, logs or any disk storage;
+//! - [`fmt::Debug`] only shows the credential count, never the owner, connection ID or password, so debug logs and error text can't leak them.
 //!
-//! # 多会话隔离（Web）
+//! # Multi-session isolation (web)
 //!
-//! 凭据按 `(owner_scope, connection_id)` 双键存储：桌面端（Tauri）以空字符串作为
-//! owner；Web 端以已认证会话 token 作为 owner，使不同登录会话无法复用彼此的临时
-//! 密码，登出也只清除当前会话的凭据（[`SessionCredentialStore::clear_owner`]）。
+//! Credentials are keyed by `(owner_scope, connection_id)`: the desktop (Tauri) uses the empty string as
+//! owner; the web uses the authenticated session token as owner, so different login sessions can't reuse each other's temporary
+//! passwords, and logout only clears the current session's credentials ([`SessionCredentialStore::clear_owner`]).
 //!
-//! owner 通过 [`tokio::task_local`] 在请求边界注入（见 [`with_credential_owner`] /
-//! [`current_credential_owner`]），因此 dataz-core 深层的池创建无需在每个函数签名上
-//! 逐层透传 owner。未注入 owner 的调用（桌面端、后台任务）按空 owner 处理，天然
-//! 隔离于任何 Web 会话凭据；即使 owner 因后台任务丢失，也会因键不匹配而"失败闭合"
-//! （读不到任何会话密码），不会跨会话泄露。
+//! The owner is injected at the request boundary via [`tokio::task_local`] (see [`with_credential_owner`] /
+//! [`current_credential_owner`]), so pool creation deep inside dataz-core doesn't need the owner threaded
+//! through every function signature. Calls without an injected owner (desktop, background tasks) use the empty owner, which is naturally
+//! isolated from any web session credentials; even if a background task loses the owner, the key mismatch makes it "fail closed"
+//! (no session password can be read), so nothing leaks across sessions.
 
 use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::sync::RwLock;
 
-/// 桌面端（Tauri）使用的 owner 作用域：无认证会话概念，单用户。
+/// Owner scope used by the desktop (Tauri): no authenticated sessions, single user.
 pub const DESKTOP_OWNER: &str = "";
 
 #[derive(Clone, Eq, Hash, PartialEq)]
@@ -80,19 +80,19 @@ pub struct PurposeSessionCredentialWriteToken {
     generation: u64,
 }
 
-/// 当前请求的认证会话作用域（Web 会话 token / 桌面端空串）。
+/// The authenticated session scope of the current request (web session token / empty string on desktop).
 ///
-/// 由 Web 鉴权中间件在请求边界通过 [`with_credential_owner`] 注入；未注入（桌面端、
-/// 后台任务、中间件未覆盖的路径）返回 `None`，调用方按空 owner 处理。
+/// Injected at the request boundary by the web auth middleware via [`with_credential_owner`]; when not injected (desktop,
+/// background tasks, paths not covered by the middleware) returns `None`, and callers use the empty owner.
 pub fn current_credential_owner() -> Option<String> {
     CREDENTIAL_OWNER.try_get().ok().flatten()
 }
 
-/// 在一个 future 的整个执行期间设置凭据 owner 作用域。
+/// Sets the credential owner scope for the whole execution of a future.
 ///
-/// Web 鉴权中间件用它包裹下游处理器，使请求处理任务内（含其 await 到的池创建）
-/// 都能读到当前会话 owner。未被此函数包裹的调用（桌面端、独立后台任务）等价于
-/// 空 owner。
+/// The web auth middleware wraps downstream handlers with it, so everything inside the request task (including awaited pool creation)
+/// can read the current session owner. Calls not wrapped by this function (desktop, standalone background tasks) are equivalent to
+/// the empty owner.
 pub async fn with_credential_owner<F, T>(owner_scope: Option<String>, future: F) -> T
 where
     F: Future<Output = T>,
@@ -104,7 +104,7 @@ tokio::task_local! {
     static CREDENTIAL_OWNER: Option<String>;
 }
 
-/// 内存会话凭据仓库：`(owner_scope, connection_id) -> password`。
+/// In-memory session credential store: `(owner_scope, connection_id) -> password`.
 #[derive(Default)]
 pub struct SessionCredentialStore {
     state: RwLock<SessionCredentialState>,
@@ -115,11 +115,11 @@ impl SessionCredentialStore {
         Self::default()
     }
 
-    /// 记录一个 no-save 连接在本次运行期输入的密码。
+    /// Records the password entered for a no-save connection during this run.
     ///
-    /// 空密码是 no-op（不覆盖已有凭据，也不删除），删除只能通过 [`Self::remove`]
-    /// 显式触发（"断开并忘记本次密码"）。这样连接成功后以空密码 config 建池
-    /// 不会误清已记录的凭据。
+    /// An empty password is a no-op (neither overwrites nor deletes existing credentials); deletion only happens explicitly via [`Self::remove`]
+    /// ("disconnect and forget this password"). That way building a pool with an empty-password config after a successful connect
+    /// doesn't accidentally clear the recorded credential.
     pub fn set(&self, owner_scope: &str, connection_id: &str, password: &str) -> Option<SessionCredentialWriteToken> {
         if password.is_empty() {
             return None;
@@ -132,7 +132,7 @@ impl SessionCredentialStore {
         Some(SessionCredentialWriteToken { key, generation })
     }
 
-    /// 读取某个 owner 作用域下的本次运行期临时密码；不存在则返回 `None`。
+    /// Reads the temporary password for this run under an owner scope; returns `None` if absent.
     pub fn get(&self, owner_scope: &str, connection_id: &str) -> Option<String> {
         let state = self.state.read().unwrap_or_else(|error| error.into_inner());
         state.credentials.get(&CredentialKey::new(owner_scope, connection_id)).map(|entry| entry.password.clone())
@@ -171,12 +171,12 @@ impl SessionCredentialStore {
             .map(|entry| entry.password.clone())
     }
 
-    /// 某个 owner 作用域下是否存在本次运行期临时密码。
+    /// Whether a temporary password for this run exists under an owner scope.
     pub fn has(&self, owner_scope: &str, connection_id: &str) -> bool {
         self.get(owner_scope, connection_id).is_some()
     }
 
-    /// 清除某个 owner 作用域下的临时密码（连接删除 / "断开并忘记本次密码"）。
+    /// Clears the temporary password under an owner scope (connection deleted / "disconnect and forget this password").
     pub fn remove(&self, owner_scope: &str, connection_id: &str) {
         let mut state = self.state.write().unwrap_or_else(|error| error.into_inner());
         state.credentials.remove(&CredentialKey::new(owner_scope, connection_id));
@@ -185,7 +185,7 @@ impl SessionCredentialStore {
         });
     }
 
-    /// 仅当指定写入仍是当前值时删除，用于连接失败回滚，避免旧 attempt 删除更新密码。
+    /// Deletes only if the given write is still the current value; used to roll back failed connects so an old attempt can't delete a newer password.
     pub fn remove_if_current(&self, token: &SessionCredentialWriteToken) -> bool {
         let mut state = self.state.write().unwrap_or_else(|error| error.into_inner());
         let is_current =
@@ -208,16 +208,16 @@ impl SessionCredentialStore {
         is_current
     }
 
-    /// 清除某个 owner 作用域下的全部凭据（Web 登出 / 登录会话失效），不影响其他
-    /// 登录会话的凭据。
+    /// Clears all credentials under an owner scope (web logout / login session expired), without affecting other
+    /// login sessions' credentials.
     pub fn clear_owner(&self, owner_scope: &str) {
         let mut state = self.state.write().unwrap_or_else(|error| error.into_inner());
         state.credentials.retain(|key, _| key.owner_scope != owner_scope);
         state.purpose_credentials.retain(|key, _| key.credential.owner_scope != owner_scope);
     }
 
-    /// 全局连接配置被编辑、删除或复用 ID 时，原子清除所有 owner 的临时凭据和
-    /// 该连接的全部池 owner 标记，防止旧密码或旧池流入新的连接定义。
+    /// When a global connection config is edited, deleted or its ID reused, atomically clears every owner's temporary credentials and
+    /// all pool owner markers for that connection, so old passwords or pools can't leak into the new connection definition.
     pub fn clear_connection(&self, connection_id: &str) {
         let mut state = self.state.write().unwrap_or_else(|error| error.into_inner());
         state.credentials.retain(|key, _| key.connection_id != connection_id);
@@ -228,7 +228,7 @@ impl SessionCredentialStore {
             .retain(|pool_key, _| pool_key != connection_id && !pool_key.starts_with(&pool_prefix));
     }
 
-    /// 清空全部会话凭据（桌面端退出前兜底；Web 全实例重置）。
+    /// Clears all session credentials (fallback before desktop exit; full web instance reset).
     pub fn clear(&self) {
         let mut state = self.state.write().unwrap_or_else(|error| error.into_inner());
         state.credentials.clear();
@@ -336,10 +336,10 @@ mod tests {
         let store = SessionCredentialStore::new();
         let _ = store.set("token-x", "conn-a", "x-secret");
         let _ = store.set("token-y", "conn-a", "y-secret");
-        // 同一连接在不同登录会话下互不可见。
+        // The same connection is invisible across different login sessions.
         assert_eq!(store.get("token-x", "conn-a").as_deref(), Some("x-secret"));
         assert_eq!(store.get("token-y", "conn-a").as_deref(), Some("y-secret"));
-        // 桌面端（空 owner）与任何会话 token 均隔离。
+        // Desktop (empty owner) is isolated from every session token.
         assert!(!store.has("", "conn-a"));
         assert!(!store.has("token-z", "conn-a"));
     }
@@ -351,7 +351,7 @@ mod tests {
         let _ = store.set("token-y", "conn-a", "y-secret");
         let _ = store.set("token-y", "conn-b", "y2-secret");
         store.clear_owner("token-y");
-        // Y 登出只清除 Y 的凭据，X 与桌面端不受影响。
+        // Y logging out only clears Y's credentials; X and the desktop are unaffected.
         assert!(!store.has("token-y", "conn-a"));
         assert!(!store.has("token-y", "conn-b"));
         assert!(store.has("token-x", "conn-a"));

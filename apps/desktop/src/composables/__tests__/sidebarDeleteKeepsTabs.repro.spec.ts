@@ -62,7 +62,7 @@ function connectionNode(connectionId: string): TreeNode {
   return { id: connectionId, label: connectionId, type: "connection", connectionId, isExpanded: false, children: [] };
 }
 
-describe("删除连接的真实侧边栏流程", () => {
+describe("real sidebar flow for deleting a connection", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     installLocalStorage();
@@ -73,7 +73,7 @@ describe("删除连接的真实侧边栏流程", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keep-all-tabs：走 confirmDelete 后 SQL 页签仍在", async () => {
+  it("keep-all-tabs: SQL tab remains after confirmDelete", async () => {
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const { useQueryStore } = await import("@/stores/queryStore");
     const { useSettingsStore } = await import("@/stores/settingsStore");

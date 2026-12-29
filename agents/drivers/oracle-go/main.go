@@ -42,9 +42,9 @@ const maxAgentSessions = 256
 const oracleLegacyLOBMaxMajorVersion = 10
 const oracleDatabaseVersionProbeTimeout = 3 * time.Second
 
-// Oracle 自身的默认值，仅在旧客户端未下发 connect_timeout_secs 时兜底。
-// 配置值只受 maxOracleConnectTimeoutSecs 约束（与 Rust 侧
-// ConnectionConfig::effective_connect_timeout_secs 的 1..300 保持一致）。
+// Oracle's own default, used only when an older client sends no connect_timeout_secs.
+// The configured value is only capped by maxOracleConnectTimeoutSecs (matching the Rust side's
+// 1..300 range in ConnectionConfig::effective_connect_timeout_secs).
 const (
 	defaultOracleConnectTimeout = 15 * time.Second
 	defaultOracleTestTimeout    = 5 * time.Second
@@ -334,16 +334,16 @@ type connectParams struct {
 	SysDBA           bool   `json:"sysdba"`
 	URLParams        string `json:"url_params"`
 	ConnectionString string `json:"connection_string"`
-	// DriverProfile 由 DBX 下传；"oci" 走 OCI（thick）驱动，其余走内置的 thin 驱动。
+	// DriverProfile comes from DBX; "oci" uses the OCI (thick) driver, anything else the built-in thin driver.
 	DriverProfile string `json:"driver_profile"`
-	// ConnectTimeoutSecs 是 DBX 下发的有效连接超时（秒）。旧客户端不下发，
-	// 因此各建连入口仍保留自己的默认值作为兜底。
+	// ConnectTimeoutSecs is the effective connect timeout (seconds) from DBX. Older clients do not send it,
+	// so each connect entry point keeps its own default as a fallback.
 	ConnectTimeoutSecs int `json:"connect_timeout_secs"`
 }
 
-// effectiveConnectTimeout 返回本次建连预算。传入的 fallback 只用于
-// ConnectTimeoutSecs 缺省/非法的旧客户端；配置值不会被 fallback 压低，
-// 只按 maxOracleConnectTimeoutSecs 截断。
+// effectiveConnectTimeout returns the budget for this connection. The fallback is only used for
+// older clients with a missing/invalid ConnectTimeoutSecs; a configured value is never lowered by the fallback,
+// only capped at maxOracleConnectTimeoutSecs.
 func (p connectParams) effectiveConnectTimeout(fallback time.Duration) time.Duration {
 	if p.ConnectTimeoutSecs <= 0 {
 		return fallback
@@ -355,7 +355,7 @@ func (p connectParams) effectiveConnectTimeout(fallback time.Duration) time.Dura
 	return time.Duration(secs) * time.Second
 }
 
-// usesOCIProfile 判断本次连接是否选择了 OCI（thick）驱动。
+// usesOCIProfile reports whether this connection selected the OCI (thick) driver.
 func usesOCIProfile(params connectParams) bool {
 	return strings.EqualFold(strings.TrimSpace(params.DriverProfile), "oci")
 }
@@ -1725,9 +1725,9 @@ func openDBWithStringConverter(params connectParams, stringConverter converters.
 }
 
 func openAndPingDB(params connectParams, timeout time.Duration) (*sql.DB, error) {
-	// OCI（godror）的 Ping 只认连接串里的 connect_timeout，不认 context
-	// deadline（godror README），因此把本次实际预算写回参数，供
-	// buildOCIDSN 注入。thin 路径由 pingDB 的 ctx 约束，不读取该值。
+	// OCI (godror) Ping honours only connect_timeout in the connection string, not the context
+	// deadline (see the godror README), so write the actual budget back into the params for
+	// buildOCIDSN to inject. The thin path is bounded by pingDB's ctx and ignores this value.
 	if secs := int(timeout / time.Second); secs > 0 {
 		params.ConnectTimeoutSecs = secs
 	}
@@ -1738,7 +1738,7 @@ func openAndPingDB(params connectParams, timeout time.Duration) (*sql.DB, error)
 	if err := pingDB(db, timeout); err != nil {
 		db.Close()
 		if usesOCIProfile(params) {
-			// OCI 的字符集由客户端决定，重试 go-ora 的转换器没有意义。
+			// With OCI the client decides the charset, so retrying go-ora's converters is pointless.
 			return nil, err
 		}
 		stringConverter, ok := oracleStringConverterForUnsupportedCharsetError(err)
@@ -1876,8 +1876,8 @@ func setOracleDefaultPrefetchRowsMap(options map[string]string) {
 	options["PREFETCH_ROWS"] = oracleDefaultPrefetchRows
 }
 
-// go-ora 的 Dialer 默认只给 60s 建连超时（configurations.ParseConfig），
-// 用户配置更大的预算必须在 DSN 里显式下发，否则 TCP 建连会先被截断。
+// go-ora's Dialer defaults to a 60s connect timeout (configurations.ParseConfig);
+// a larger user budget must be set explicitly in the DSN, or the TCP connect is cut short first.
 const oracleConnectTimeoutOption = "CONNECTION TIMEOUT"
 
 type oracleConnectTimeoutKeyKind int
@@ -1885,8 +1885,8 @@ type oracleConnectTimeoutKeyKind int
 const (
 	oracleTimeoutKeyNone oracleConnectTimeoutKeyKind = iota
 	oracleTimeoutKeyCanonical
-	// go-ora 只解析带空格的 CONNECT/CONNECTION TIMEOUT；下划线写法是常见
-	// 笔误，识别后按原值改写成驱动可读的键，避免既忽略用户意图又覆盖配置。
+	// go-ora only parses CONNECT/CONNECTION TIMEOUT with a space; the underscore form is a common
+	// mistake, so it is rewritten to the key the driver reads, keeping its value, rather than ignoring the user's intent and overriding it.
 	oracleTimeoutKeyAlias
 )
 
@@ -1902,7 +1902,7 @@ func setOracleDefaultConnectTimeoutValues(values url.Values, secs int) {
 				aliasValue = entries
 			}
 			hasAlias = true
-			// go-ora 会把不认识的键当成致命错误，必须先移除再改写。
+			// go-ora treats unknown keys as fatal, so remove it before rewriting.
 			delete(values, key)
 		}
 	}
@@ -2030,7 +2030,7 @@ func parseOracleJDBCURL(value string) jdbcURLInfo {
 	if alias := oracleTnsAliasName(descriptor); alias != "" {
 		return jdbcURLInfo{Kind: "tns", Database: alias}
 	}
-	// 下面的正则按 thin 前缀书写，统一归一后再匹配，因此 oci8 与 thin 共用一套解析。
+	// The regexes below are written for the thin prefix; input is normalised first, so oci8 and thin share one parser.
 	normalized := "jdbc:oracle:thin:@" + descriptor
 	if match := oracleJDBCServiceRegexp.FindStringSubmatch(normalized); len(match) == 4 {
 		return jdbcURLInfo{Kind: "service", Host: match[1], Port: parsePort(match[2]), Database: match[3]}
@@ -2044,10 +2044,10 @@ func parseOracleJDBCURL(value string) jdbcURLInfo {
 	return jdbcURLInfo{}
 }
 
-// oracleTnsAliasName 返回 `@` 之后、查询串之前的 TNS 别名；不是别名时返回空串。
+// oracleTnsAliasName returns the TNS alias after `@` and before any query string, or "" when it is not an alias.
 //
-// 判定与前端 parseOracleTnsConnectionString 保持一致：别名不含描述符括号、
-// 网络前缀（//）以及路径/端口分隔符（: / \）。
+// Matches the frontend's parseOracleTnsConnectionString: an alias contains no descriptor parentheses,
+// network prefix (//) or path/port separators (: / \).
 func oracleTnsAliasName(value string) string {
 	alias := value
 	if index := strings.IndexByte(alias, '?'); index >= 0 {

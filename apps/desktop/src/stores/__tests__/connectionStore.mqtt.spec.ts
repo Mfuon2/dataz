@@ -120,12 +120,12 @@ describe("connectionStore MQTT sidebar tree", () => {
     expect(originalTab?.title).toBe("connection.mqttConsoleTitle");
     expect(originalTab && tabDisplayTitle(originalTab, translate)).toBe("test-mqtt - MQTT Console");
 
-    await setLocale("zh-CN");
+    await setLocale("ja");
     const reusedTabId = queryStore.openMqttAdmin("mqtt-1");
 
     expect(reusedTabId).toBe(originalTabId);
     expect(queryStore.tabs).toHaveLength(1);
-    expect(originalTab && tabDisplayTitle(originalTab, translate)).toBe("test-mqtt - MQTT 控制台");
+    expect(originalTab && tabDisplayTitle(originalTab, translate)).toBe("test-mqtt - MQTT コンソール");
 
     queryStore.closeTab(originalTabId, { force: true });
     const reopenedTabId = queryStore.openMqttAdmin("mqtt-1");
@@ -133,7 +133,7 @@ describe("connectionStore MQTT sidebar tree", () => {
 
     expect(reopenedTabId).not.toBe(originalTabId);
     expect(reopenedTab?.title).toBe("connection.mqttConsoleTitle");
-    expect(reopenedTab && tabDisplayTitle(reopenedTab, translate)).toBe("test-mqtt - MQTT 控制台");
+    expect(reopenedTab && tabDisplayTitle(reopenedTab, translate)).toBe("test-mqtt - MQTT コンソール");
   });
 
   it("reopens an MQTT connection with synced savedTopics after disconnect without restart (#16107)", async () => {
@@ -150,7 +150,7 @@ describe("connectionStore MQTT sidebar tree", () => {
 
     const addedTopic = {
       topic: "sensors/+/temp",
-      alias: "温度传感器",
+      alias: "Temperature sensor",
       qos: "atleastonce" as const,
       noLocal: true,
       enabled: true,

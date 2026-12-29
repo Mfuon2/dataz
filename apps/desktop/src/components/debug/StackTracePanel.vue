@@ -119,13 +119,13 @@ function currentSourceRef(frame: StackFrame) {
 }
 
 /**
- * 「查看该帧源码」：把该帧所在对象的源码读到调试源码区（只读展示，不挂 gutter 断点 ——
- * 断点是按「当前调试对象 + 行号」下发的，把别的对象的源码挂上 gutter 只会把断点设到错误
- * 的对象上）。
+ * "View frame source": load the source of the frame's object into the debug source pane (read-only, no gutter breakpoints:
+ * breakpoints are sent as "current debug object + line number", so attaching another object's source to the gutter would set breakpoints on the wrong
+ * object).
  *
- * 帧名到字典对象的映射有三种形状（见 `frameSourceCandidates`），两段名还要区分「包成员」
- * 与「owner 限定的独立子程序」，所以按候选顺序逐个取源，取到第一份非空源码为止；全都不行
- * 时把**后端原话**放进视图里显示，而不是留一个空白（`store.frameSourceView.error`）。
+ * Frame names map to dictionary objects in three shapes (see `frameSourceCandidates`), and two-part names must distinguish "package member"
+ * from "owner-qualified standalone subprogram", so sources are fetched in candidate order until the first non-empty one; if none work,
+ * the **backend's exact message** is shown in the view instead of leaving it blank (`store.frameSourceView.error`).
  */
 async function viewFrameSource(frame: StackFrame) {
   const payload = frame.payload;

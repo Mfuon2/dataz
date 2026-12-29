@@ -120,9 +120,9 @@ export function useSidebarConnectionMutationRuntime(options: SidebarConnectionMu
       await connectionStore.removeConnections(connectionIds);
       options.releaseActiveNodeReference(targets.map((target) => target.id));
       for (const connectionId of connectionIds) {
-        // 页签已由 removeConnections 按「删除连接」策略处理，这里只清会话，
-        // 避免再套用「断开连接」策略把刚保留的 SQL 页签关掉。删除是终态，
-        // 也不写"用户已关闭"标记。
+        // Tabs were already handled by removeConnections under the "delete connection" policy; only clear the session here,
+        // so the "disconnect" policy isn't applied too and close the SQL tabs just kept. Deletion is final,
+        // so no "closed by user" marker is written either.
         connectionStore.disconnect(connectionId, { skipTabHandling: true, markClosedByUser: false }).catch((error) => {
           // Removal has already succeeded; disconnect cleanup must not turn it into a failed delete.
           console.warn("[Dataz][connection:delete:disconnect-failed]", { connectionId, error });
@@ -336,7 +336,7 @@ export function useSidebarConnectionMutationRuntime(options: SidebarConnectionMu
     await connectConnectionIds(targets);
   }
 
-  /** "断开并忘记本次密码"是否可用：save_password=false 且当前已连接（本次运行期必已输入密码）。 */
+  /** Whether "Disconnect and forget this session's password" is available: save_password=false and currently connected (so the password was entered this run). */
   function canForgetSessionCredential(): boolean {
     const node = activeNode.value;
     if (!node?.connectionId) return false;
@@ -344,7 +344,7 @@ export function useSidebarConnectionMutationRuntime(options: SidebarConnectionMu
     return config?.save_password === false && connectionStore.connectedIds.has(node.connectionId);
   }
 
-  /** "断开并忘记本次密码"：关闭连接池并清除该连接本次运行期的会话密码。 */
+  /** "Disconnect and forget this session's password": close the pool and clear the connection's session password for this run. */
   async function disconnectAndForgetConnectionPassword() {
     const node = activeNode.value;
     if (!node?.connectionId) return;
@@ -460,7 +460,7 @@ export function useSidebarConnectionMutationRuntime(options: SidebarConnectionMu
       const connectionIds = await connectionStore.deleteConnectionGroups(groupIds, deleteConnectionsWithGroup.value);
       options.releaseActiveNodeReference(groupIds);
       for (const connectionId of connectionIds) {
-        // 页签已由 deleteConnectionGroups 按「删除连接」策略处理，这里只清会话。
+        // Tabs were already handled by deleteConnectionGroups under the "delete connection" policy; only clear the session here.
         connectionStore.disconnect(connectionId, { skipTabHandling: true, markClosedByUser: false }).catch((error) => {
           console.warn("[Dataz][connection-group:delete:disconnect-failed]", { connectionId, error });
         });

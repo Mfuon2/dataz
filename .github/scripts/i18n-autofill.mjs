@@ -11,16 +11,15 @@ import { pathToFileURL } from "node:url";
 class TranslationShapeError extends Error {}
 
 const LOCALES_DIR = "apps/desktop/src/i18n/locales";
-const SOURCE_LOCALE = "zh-CN";
+const SOURCE_LOCALE = "en";
 // `git show <ref>:<path>` needs forward slashes even on Windows, where
 // `path.join()` yields backslashes. Allow an override (CI keeps the default).
 const refPath = (path) => path.replaceAll("\\", "/");
-// Every UI locale except the zh-CN source. Keep in sync with `supportedLocales`
+// Every UI locale except the English source. Keep in sync with `supportedLocales`
 // in apps/desktop/src/i18n/index.ts; i18n-autofill.test.mjs enforces it so a new
 // locale cannot silently miss autofilled keys.
 const TARGET_LABELS = {
   az: "Azerbaijani",
-  en: "English",
   es: "Spanish",
   fr: "French",
   id: "Indonesian",
@@ -51,7 +50,7 @@ async function main() {
   const headSource = parseLocaleFile(requireLocale(headReader, sourcePath), sourcePath, headReader);
   const baseSource = parseLocaleFile(requireLocale(baseReader, sourcePath), sourcePath, headRef ? baseReader : headReader);
 
-  // Only PR-new Chinese source keys are eligible for auto-fill; historical
+  // Only PR-new English source keys are eligible for auto-fill; historical
   // locale gaps intentionally stay untouched to keep bot patches scoped.
   const baseLeaves = flattenLeaves(baseSource.root);
   const headLeaves = flattenLeaves(headSource.root);
@@ -212,7 +211,7 @@ async function requestTranslations(locale, keys, sourceLeaves) {
         {
           role: "system",
           content: [
-            `Translate DBX UI i18n strings from Simplified Chinese to ${TARGET_LABELS[locale]}.`,
+            `Translate Dataz UI i18n strings from English to ${TARGET_LABELS[locale]}.`,
             'Return strict JSON only in this exact shape: {"translations":{"path.to.key":"translated text"}}.',
             "Keep i18n placeholders such as {count}, {message}, and {name} exactly unchanged.",
             "Keep product names, database names, SQL keywords, file extensions, shortcuts, and code-like terms unchanged unless the target language convention clearly translates them.",

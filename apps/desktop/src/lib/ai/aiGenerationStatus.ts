@@ -45,10 +45,10 @@ export interface AiGenerationStatus {
   cancelledAt?: number;
 }
 
-/** Events silent longer than this switch the copy to "等待此步骤完成 · 最后活动 Ns 前". */
+/** Events silent longer than this switch the copy to "Waiting for this step to finish · last activity Ns ago". */
 export const STATUS_IDLE_THRESHOLD_MS = 20_000;
 
-/** Generations running longer than this get the gentle "可继续等待或停止" hint. */
+/** Generations running longer than this get the gentle "you can keep waiting or stop" hint. */
 export const STATUS_LONG_RUNNING_THRESHOLD_MS = 60_000;
 
 /** vue-i18n `t` surface consumed by `statusText` / `toolLabel` (injected for testability). */
@@ -183,7 +183,7 @@ export function markCancelling(status: AiGenerationStatus, now: number): AiGener
   // A generation that already reached the terminal `finished` state (reply
   // complete, send()'s finally still settling) or the `finalizing` state (reply
   // stream fully consumed, process exit pending) must not be flipped back into
-  // "正在取消…" — the reply is already done, the line stays hidden.
+  // "Cancelling…" — the reply is already done, the line stays hidden.
   if (status.phase === "finished" || status.phase === "finalizing") return status;
   return { ...status, phase: "cancelling", cancelledAt: now, lastEventAt: now };
 }
@@ -203,13 +203,13 @@ function secondsUp(milliseconds: number): number {
  * Status-line copy, highest priority first:
  *
  * 1. Idle timeout (`lastEventAt` defined AND `now - lastEventAt > 20s`) →
- *    "等待此步骤完成 · 最后活动 {idle}s 前" (+ " · 正在执行 {tool}" when a tool is active).
- * 2. `running_tool` with an active tool → "第 {turn+1} 轮 · 正在执行 {tool} · 已运行 {elapsed}s".
- * 3. `generating` (a delta has arrived) → "正在生成回复 · 已运行 {elapsed}s".
+ *    "Waiting for this step to finish · last activity {idle}s ago" (+ " · running {tool}" when a tool is active).
+ * 2. `running_tool` with an active tool → "Turn {turn+1} · running {tool} · {elapsed}s elapsed".
+ * 3. `generating` (a delta has arrived) → "Generating reply · {elapsed}s elapsed".
  * 4. `lastEventAt === undefined` (no events yet — e.g. a slow CLI first token) →
- *    "等待模型响应 · 已运行 {elapsed}s". Separate branch: it must NOT hit the idle branch.
+ *    "Waiting for model response · {elapsed}s elapsed". Separate branch: it must NOT hit the idle branch.
  *
- * Cancelling is handled first — once the user clicks Stop the line reads "正在取消…".
+ * Cancelling is handled first — once the user clicks Stop the line reads "Cancelling…".
  * `finished` is terminal and the component hides the line, so it returns an empty
  * string here (never the waitingModel/idle copy) to keep the pure function total.
  * `finalizing` (reply stream consumed, process exit pending) also returns an
@@ -221,7 +221,7 @@ function secondsUp(milliseconds: number): number {
 export function statusText(status: AiGenerationStatus, now: number, t: AiStatusTranslate): string {
   // `finished`/`finalizing` must win over BOTH the idle branch and the
   // waitingModel fallthrough, or a completed reply could re-render
-  // "等待此步骤完成 · 最后活动 Ns 前"/"0s".
+  // "Waiting for this step to finish · last activity Ns ago"/"0s".
   if (status.phase === "finished" || status.phase === "finalizing") return "";
   const elapsed = secondsUp(now - status.startedAt);
   if (status.phase === "cancelling") {
@@ -284,7 +284,7 @@ export function liveAnnouncementText(status: AiGenerationStatus, now: number, t:
   return t("ai.status.waitingModelLive");
 }
 
-/** Whether the gentle "响应时间较长，可继续等待或停止" hint should appear next to Stop. */
+/** Whether the gentle "taking a while, you can keep waiting or stop" hint should appear next to Stop. */
 export function shouldShowLongRunningHint(status: AiGenerationStatus, now: number): boolean {
   return status.phase !== "finished" && status.phase !== "finalizing" && now - status.startedAt > STATUS_LONG_RUNNING_THRESHOLD_MS;
 }

@@ -49,7 +49,7 @@ let elapsedTimer: ReturnType<typeof setInterval> | undefined;
 
 const isActive = computed(() => ["Running", "Writing", "Cancelling"].includes(props.task.status));
 
-// 「执行日志」区（#13281）：逐表记录传输进度，默认展开、可折叠；新日志到达时自动滚到底部。
+// "Execution log" area (#13281): logs transfer progress per table, expanded by default and collapsible; auto-scrolls to the bottom when new logs arrive.
 const showTaskLog = ref(true);
 const taskLogEl = ref<HTMLElement>();
 watch(
@@ -62,7 +62,7 @@ watch(
   },
 );
 
-// 与 admin 面板的 formatClock 同款：日志时间戳只关心当天时分秒。
+// Same as the admin panels' formatClock: log timestamps only care about the time of day.
 function formatLogTime(at: number): string {
   const d = new Date(at);
   const pad = (n: number) => String(n).padStart(2, "0");

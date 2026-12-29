@@ -8,12 +8,12 @@ export type ExportCellValue = string | number | boolean | null;
 
 export function formatCsv(columns: string[], rows: ExportCellValue[][], quoteMode: CsvQuoteMode = "all", nullLiteral: string = DEFAULT_CSV_NULL_LITERAL): string {
   const header = columns.map((column) => escapeCsvField(column, quoteMode)).join(",");
-  // NULL 写成独立字面量、空字符串写成空字段，否则导入端无法把两者区分开
-  // （写回 NOT NULL DEFAULT '' 的列时会把空字符串还原成 NULL）。
+  // Write NULL as a distinct literal and empty strings as empty fields, otherwise importers can't tell them apart
+  // (empty strings would be turned back into NULL when written to NOT NULL DEFAULT '' columns).
   //
-  // 字面量裸写：PostgreSQL 的 COPY ... FORMAT csv 不认带引号的 NULL（`"\N"` 是普通字符串，
-  // 整数列直接报错），ClickHouse 的 CSV 读取在引号内遇到 `\N` 会解析失败；只有裸 `\N` 是
-  // 它们与 MySQL 共同识别的 NULL。字面量自身含分隔符/引号/换行时才加引号。
+  // The literal is written unquoted: PostgreSQL's COPY ... FORMAT csv doesn't accept a quoted NULL (`"\N"` is an ordinary
+  // string and errors on integer columns), and ClickHouse's CSV reader fails on `\N` inside quotes; only a bare `\N` is
+  // the NULL they share with MySQL. The literal is quoted only when it contains the delimiter, quotes or newlines.
   const nullField = nullLiteral ? escapeCsvField(nullLiteral, "necessary") : "";
   const body = rows.map((row) => row.map((cell) => (cell === null ? nullField : escapeCsvField(String(cell), quoteMode))).join(",")).join("\n");
   return `${header}\n${body}`;
@@ -28,7 +28,7 @@ export function formatCsv(columns: string[], rows: ExportCellValue[][], quoteMod
 // such a value would corrupt it (e.g. a value of `"abc"` must not become `"""abc"""`).
 export function formatTsv(columns: string[], rows: ExportCellValue[][], nullLiteral: string = DEFAULT_CSV_NULL_LITERAL): string {
   const esc = (value: ExportCellValue) => {
-    // 与 CSV 一致：NULL 写字面量、空字符串写空字段，导出→导入才能无损往返
+    // Same as CSV: NULL as a literal, empty strings as empty fields, so export → import round-trips losslessly
     const text = value === null ? nullLiteral || "" : String(value);
     if (text.includes("\t") || text.includes("\n") || text.includes("\r")) {
       return `"${text.replace(/"/g, '""')}"`;
@@ -48,7 +48,7 @@ export interface FormatSqlInsertOptions {
   qualifiedTableName?: string;
   columns: string[];
   columnTypes?: Array<string | null | undefined>;
-  /** 与 `columns` 对齐的列 EXTRA 元数据，用于 identity 列的 `SET IDENTITY_INSERT` 包裹。 */
+  /** Column EXTRA metadata aligned with `columns`, used to wrap identity columns in `SET IDENTITY_INSERT`. */
   columnExtras?: Array<string | null | undefined>;
   spatialColumns?: QueryResult["spatial_columns"];
   spatialValues?: QueryResult["spatial_values"];

@@ -11,12 +11,12 @@ test("memoizes lowercase text per cell across repeated full scans", () => {
   });
   const rows: CellValue[][] = Array.from({ length: 1000 }, (_, i) => [i, `Name-${i}`, `MAIL${i}@X.COM`]);
 
-  // 第一遍全量扫描：每格格式化一次
+  // First full scan: each cell is formatted once
   for (const row of rows) for (let col = 0; col < 3; col++) cache.get(row, col);
   assert.equal(formatCalls, 3000);
   assert.equal(cache.get(rows[0]!, 2), "mail0@x.com");
 
-  // 第二遍相同顺序扫描：必须全部命中（固定容量 LRU 在此场景会零命中）
+  // Second scan in the same order: everything must hit (a fixed-capacity LRU would get zero hits here)
   for (const row of rows) for (let col = 0; col < 3; col++) cache.get(row, col);
   assert.equal(formatCalls, 3000);
 });
@@ -32,7 +32,7 @@ test("recomputes only the edited cell after in-place mutation", () => {
   assert.equal(cache.get(row, 1), "b");
   assert.equal(formatCalls, 2);
 
-  // 保存后原地写回单元格：仅该格重算
+  // Writing a cell back in place after save: only that cell is recomputed
   row[0] = "Changed";
   assert.equal(cache.get(row, 0), "changed");
   assert.equal(cache.get(row, 1), "b");

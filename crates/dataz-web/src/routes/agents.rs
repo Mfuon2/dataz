@@ -527,15 +527,15 @@ mod tests {
     #[test]
     fn update_blockers_include_active_duckdb_connections() {
         let active_connections = std::collections::HashMap::from([
-            ("duckdb".to_string(), vec!["本地分析".to_string()]),
-            ("oracle".to_string(), vec!["生产 Oracle".to_string()]),
+            ("duckdb".to_string(), vec!["Local analytics".to_string()]),
+            ("oracle".to_string(), vec!["Production Oracle".to_string()]),
         ]);
         let blockers = update_blockers_from_connections(active_connections, &["duckdb".to_string()]);
 
         assert_eq!(blockers.len(), 1);
         assert_eq!(blockers[0].db_type, "duckdb");
         assert_eq!(blockers[0].label, "DuckDB");
-        assert_eq!(blockers[0].connections, vec!["本地分析"]);
+        assert_eq!(blockers[0].connections, vec!["Local analytics"]);
     }
 
     #[test]

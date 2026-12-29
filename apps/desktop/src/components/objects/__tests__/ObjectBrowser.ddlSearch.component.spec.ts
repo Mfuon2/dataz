@@ -125,8 +125,8 @@ function activeMatch(host: HTMLElement) {
   return host.querySelector("mark.ddl-search-match-active");
 }
 
-describe("对象浏览器 DDL 搜索", () => {
-  it("输入后定位首项，回车前进、Shift+Enter 后退并循环，且不重新请求或高亮整段 DDL", async () => {
+describe("Object browser DDL search", () => {
+  it("jumps to the first match on input, Enter goes forward and Shift+Enter back with wraparound, without refetching or highlighting the whole DDL", async () => {
     const host = await openDdl();
     const highlights = mocks.highlight.mock.calls.length;
     const input = await search(host, "type");
@@ -147,7 +147,7 @@ describe("对象浏览器 DDL 搜索", () => {
     expect(host.querySelector("pre.ddl-code")!.textContent).toBe(ddl);
   });
 
-  it("只调整 DDL 容器的滚动位置，保留搜索框焦点", async () => {
+  it("only adjusts the DDL container's scroll position and keeps search box focus", async () => {
     const host = await openDdl();
     const pre = host.querySelector<HTMLPreElement>("pre.ddl-code")!;
     Object.defineProperties(pre, { clientHeight: { value: 200 }, clientWidth: { value: 400 } });
@@ -165,7 +165,7 @@ describe("对象浏览器 DDL 搜索", () => {
     expect(document.activeElement).toBe(input);
   });
 
-  it("支持上下按钮，关键词变化后回到首项，Esc 清空标记", async () => {
+  it("supports up/down buttons, returns to the first match when the keyword changes, and Esc clears marks", async () => {
     const host = await openDdl();
     const input = await search(host, "type");
     host.querySelector<HTMLButtonElement>('[aria-label="editor.search.nextMatch"]')!.click();
@@ -183,7 +183,7 @@ describe("对象浏览器 DDL 搜索", () => {
     expect(host.querySelector("mark")).toBeNull();
   });
 
-  it.each(["VARCHAR(50)", "["])("按字面搜索特殊字符 %s，无匹配时禁用导航", async (query) => {
+  it.each(["VARCHAR(50)", "["])("searches special characters %s literally and disables navigation with no match", async (query) => {
     const host = await openDdl();
     const input = await search(host, query);
     expect(result(host)).toBe(query === "[" ? "0" : "1/3");
@@ -197,14 +197,14 @@ describe("对象浏览器 DDL 搜索", () => {
     expect(host.querySelector("pre.ddl-code")!.textContent).toBe(ddl);
   });
 
-  it.each([{ isComposing: true }, { keyCode: 229 }])("输入法确认文字时不跳转：%j", async (options) => {
+  it.each([{ isComposing: true }, { keyCode: 229 }])("doesn't jump while an IME confirms text: %j", async (options) => {
     const host = await openDdl();
     const input = await search(host, "type");
     expect((await key(input, "Enter", options)).defaultPrevented).toBe(false);
     expect(result(host)).toBe("1/3");
   });
 
-  it("离开 DDL 标签后不拦截回车，返回 DDL 时重新标记且保留复制全选", async () => {
+  it("doesn't intercept Enter after leaving the DDL tab; re-marks on return and keeps copy/select-all", async () => {
     const host = await openDdl();
     const input = await search(host, "type");
     await key(input, "Enter");
@@ -222,7 +222,7 @@ describe("对象浏览器 DDL 搜索", () => {
     expect(window.getSelection()?.toString()).toBe(ddl);
   });
 
-  it("刷新 DDL 后更新计数、重置当前位置并标记新内容", async () => {
+  it("after refreshing the DDL updates the count, resets the current position and marks the new content", async () => {
     const host = await openDdl();
     const input = await search(host, "type");
     await key(input, "Enter");

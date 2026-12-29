@@ -55,7 +55,7 @@ public final class KafkaAgent {
     // and larger poll batches while still keeping wall-clock and record caps strict.
     private static final int MAX_KEYWORD_PEEK_SCAN_RECORDS = 5_000;
     private static final int KEYWORD_PEEK_POLL_RECORDS = 500;
-    // 最新优先回扫时每批向窗口左侧推进的记录数，凑满配额或扫到窗口起点即停。
+    // Records per batch to step left through the window when scanning newest-first; stops once the quota is filled or the window start is reached.
     private static final int REVERSE_PEEK_BATCH_RECORDS = 500;
     private static final int DEFAULT_SESSION_TIMEOUT_MS = 30_000;
     private static final int DEFAULT_ZOOKEEPER_CONNECTION_TIMEOUT_MS = 10_000;
@@ -626,13 +626,13 @@ public final class KafkaAgent {
                     props.put("ssl.keystore.password", keystorePassword);
                 }
             }
-            // PEM 证书路径由 Rust 桥接透传（snake_case 字段）。kafka-clients >= 2.7 支持
-            // PEM truststore（走 location）与 PEM keystore（必须内联内容，没有 location），
-            // 两者均无密码，不需要设置 store password。
+            // PEM certificate paths are passed through by the Rust bridge (snake_case fields). kafka-clients >= 2.7 supports
+            // a PEM truststore (via location) and a PEM keystore (content must be inline; no location);
+            // neither has a password, so no store password is set.
             String caCertPath = stringOrEmpty(tls, "ca_cert_path");
             if (!caCertPath.isBlank()) {
-                // 读取一次仅作 fail-fast 校验（truststore 本身走 location），
-                // 让坏路径在配置阶段就带着字段名报错，而不是等到客户端启动后埋在堆栈里。
+                // Read once only as a fail-fast check (the truststore itself uses location),
+                // so a bad path fails during configuration with the field name, not buried in a stack trace after the client starts.
                 readTlsFile(caCertPath, "ca_cert_path");
                 props.put("ssl.truststore.type", "PEM");
                 props.put("ssl.truststore.location", caCertPath);
@@ -651,7 +651,7 @@ public final class KafkaAgent {
         }
     }
 
-    /** 读取 PEM 文件内容并内联到 keystore 属性；失败时带上路径报错，便于用户定位。 */
+    /** Reads a PEM file and inlines it into the keystore property; errors include the path so users can find it. */
     static String readTlsFile(String path, String field) {
         try {
             return Files.readString(Path.of(path), StandardCharsets.US_ASCII);
@@ -1953,7 +1953,7 @@ public final class KafkaAgent {
         validatePeekRequest(
             startPosition, explicitStartPosition, partition, offset, startTimestamp, endTimestamp, sortOrder
         );
-        // 时间窗口 + 最新优先时，读取方向改为从截止时间一侧倒序回扫。
+        // With a time window and newest-first, read backwards from the end-time side.
         boolean newestFirst = startPosition == PeekStartPosition.TIMESTAMP && "newest".equals(sortOrder);
         boolean legacyOffsetRequest = !explicitStartPosition && offset != null;
 
@@ -2050,7 +2050,7 @@ public final class KafkaAgent {
                 snapshotEndOffsets.put(tp, boundedEndOffsets.getOrDefault(tp, 0L));
             }
 
-            // 最新优先回扫：初始 seek 挪到窗口右侧靠前的一批，收集阶段按批向左回退。
+            // Newest-first scan: the initial seek goes to the last batch at the right of the window; collection then steps left batch by batch.
             Map<TopicPartition, Long> reverseWindowStarts = new LinkedHashMap<>();
             Map<TopicPartition, Long> reverseWindowEnds = new LinkedHashMap<>();
             if (newestFirst) {

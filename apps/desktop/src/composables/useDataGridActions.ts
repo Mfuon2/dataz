@@ -153,13 +153,13 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
     const effectiveDbType = effectiveDatabaseTypeForConnection(config);
     const tableMeta = tableMetaForDataTab(tab);
     const primaryKeys = tab.tableMeta ? tab.tableMeta.primaryKeys : (tableMeta?.primaryKeys ?? []);
-    // 已确认该连接拒绝合成行定位器（如 Hologres 拒绝 tableoid，#12647）时不再注入，
-    // 避免无主键表每次打开都报错。
+    // Once the connection is known to reject synthetic row locators (e.g. Hologres rejects tableoid, #12647), stop injecting them,
+    // so tables without a primary key don't error every time they open.
     const locatorTableKey = tableMeta ? rowIdLocatorTableKey(tab.connectionId, tableMeta.database, tableMeta.schema, tableMeta.catalog, tableMeta.tableName) : undefined;
     const useRowId = includeRowId ?? (shouldIncludeSyntheticRowId(effectiveDbType, primaryKeys, tableMeta?.tableType, tableMeta?.accessMethod) && !rowIdLocatorUnsupported(tab.connectionId, locatorTableKey) && !postgresTupleLocatorUnsupportedEngine(config));
-    // 列投影只信任真实元数据列：tableMetaForDataTab 的 fallback 列来自查询
-    // 结果（可能是失败结果的 ["Error"]），进入 SQL 会生成非法投影；
-    // 真实列缺失时省略 columns 让 builder 生成 SELECT *
+    // Column projection only trusts real metadata columns: tableMetaForDataTab's fallback columns come from the query
+    // result (possibly ["Error"] from a failed result) and would produce an invalid projection in SQL;
+    // when real columns are missing, omit columns so the builder generates SELECT *
     const realColumns = tab.tableMeta?.columns.length ? tab.tableMeta.columns : undefined;
     const limit = sqlOptions.limit ?? tableDataPageLimit(tab);
     // The preview budget is a per-fetch byte budget, so it has to be spread over
@@ -185,9 +185,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
     });
   }
 
-  // 行定位器被服务端拒绝时的降级执行（#12647）：首次带定位器的加载失败后，
-  // 去掉定位器重试一次；重试成功才记住该连接，之后由 buildTableSql 直接跳过
-  // 定位器。重试失败不改共享能力状态，让真实的服务端错误可见。
+  // Degraded execution when the server rejects the row locator (#12647): after the first load with a locator fails,
+  // retry once without it; only a successful retry remembers the connection, after which buildTableSql skips
+  // the locator directly. A failed retry leaves the shared capability state alone so the real server error stays visible.
   async function executeTableDataSqlWithRowIdFallback(tab: QueryTab, sql: string, executeOptions: Parameters<typeof queryStore.executeTabSql>[2], rebuildSql: () => Promise<string>): Promise<void> {
     await queryStore.executeTabSql(tab.id, sql, executeOptions);
     const failedResult = tabResultFor(tab);
@@ -250,9 +250,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
     // turns the data grid read-only and hides all edit controls (#13503).
     const preserveMysqlRowIdentity = effectiveDbType === "mysql" && tableMeta.columns.length > 0;
     console.info("[Dataz][reloadData:metadata:get-columns:start]", { traceId: trace?.traceId, elapsed: trace?.elapsed(), schema: querySchema, table: target.tableName, columnsOnly: options.columnsOnly === true });
-    // 复用共享表元数据缓存（30s TTL + in-flight 去重），多个入口对同一张表
-    // 不再各自往返 getColumns/listIndexes。跨连接生命周期的强制重建走 force，
-    // 避免同一共享缓存把断链前的旧列再次交回本次 reload。
+    // Reuse the shared table metadata cache (30s TTL + in-flight dedupe) so multiple entry points for the same table
+    // don't each round-trip getColumns/listIndexes. Forced rebuilds across connection lifecycles use force,
+    // so the shared cache doesn't hand stale pre-disconnect columns back to this reload.
     // StarRocks may expose its key only through the DDL-backed index lookup.
     const columnsOnly = options.columnsOnly && effectiveDbType !== "starrocks";
     const loaded: { columns: TableMetadataColumns; primaryKeys: string[]; virtualPrimaryKeys?: string[]; rowIdentityResolved: boolean } = columnsOnly
@@ -417,9 +417,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
         });
         queryStore.setExecuting(tab.id, true);
         const metadataAgeMs = tab.tableMetaUpdatedAt ? Date.now() - tab.tableMetaUpdatedAt : Number.POSITIVE_INFINITY;
-        // 判断元数据是否真实存在必须用原始 tab.tableMeta：tableMetaForDataTab 会在
-        // 真实列缺失时用查询结果列合成 columns（包括失败结果的 ["Error"] 列），
-        // 不能据此跳过刷新，否则恢复/失败后的重试会被 TTL 卡住
+        // Whether metadata really exists must be judged from the raw tab.tableMeta: tableMetaForDataTab
+        // synthesizes columns from the query result when real columns are missing (including the ["Error"] column of a failed result),
+        // so it can't be used to skip the refresh, or retries after recovery/failure get stuck behind the TTL
         const hasRealTableMetaColumns = !!tab.tableMeta?.columns.length;
         if (hasRealTableMetaColumns) {
           try {
@@ -441,9 +441,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
         const lifecycleStale = isDataTabMetadataLifecycleStale(tab, connectionGeneration);
         const shouldRefreshMetadata = lifecycleStale || tab.tableMetaPending || !hasRealTableMetaColumns || metadataAgeMs > DATA_TAB_METADATA_TTL_MS;
         const effectiveDbType = effectiveDatabaseTypeForConnection(connectionStore.getConfig(tab.connectionId));
-        // Dameng 元数据必须与数据查询串行（同 useSidebarDataOpenRuntime），
-        // 延后到查询完成后再启动。主动刷新和跨生命周期重建除外：必须先拿到新列再
-        // 构建 SQL，否则第一次 toolbar reload 仍会沿用断链前的显式列列表。
+        // Dameng metadata must run serially with the data query (as in useSidebarDataOpenRuntime),
+        // so it starts after the query finishes. Except for explicit refreshes and cross-lifecycle rebuilds: those must get the new columns before
+        // building SQL, or the first toolbar reload would still reuse the explicit column list from before the disconnect.
         const deferMetadataRefresh = intent !== "refresh" && !lifecycleStale && effectiveDbType === "dameng";
         const startMetadataRefresh = () => {
           console.info("[Dataz][reloadData:metadata:background:start]", { traceId, elapsed: elapsed(), reason: hasRealTableMetaColumns ? "stale" : "missing", metadataAgeMs });
@@ -470,9 +470,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
                 tableName: meta.tableName,
               };
               invalidateTableMetadataCache(match);
-              // 持久缓存（object-meta L2）删除只服务后续结构面板/DDL 读取的
-              // 新鲜度，不参与本次查询构建：移出关键路径 fire-and-forget，
-              // 失败不再中断刷新（网格侧已由上面的内存失效保证列新鲜）。
+              // Deleting the persistent cache (object-meta L2) only serves the freshness of later structure panel/DDL reads
+              // and plays no part in building this query: keep it off the critical path as fire-and-forget,
+              // and failures no longer abort the refresh (the in-memory invalidation above already keeps grid columns fresh).
               console.info("[Dataz][reloadData:object-cache-invalidate:start]", { traceId, elapsed: elapsed() });
               invalidateObjectMetadataCache(match).catch((e: unknown) => {
                 console.warn("[Dataz][reloadData:object-cache-invalidate:error]", { traceId, elapsed: elapsed(), error: e });
@@ -482,9 +482,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
                 return;
               }
             }
-            // 手动刷新等待段只拉列（getColumns），不等 listIndexes：列投影决定
-            // 本次 SELECT 的正确性；主键/索引用旧值与新列求交，PK 名不进 SQL
-            // 文本（仅作大值预览保护集合），查询本身不受索引元数据延迟影响。
+            // The manual-refresh wait only fetches columns (getColumns), not listIndexes: the column projection determines
+            // this SELECT's correctness; primary keys/indexes intersect old values with new columns, PK names never enter the SQL
+            // text (they only form the large-value preview protection set), so the query isn't delayed by index metadata.
             const rebuilt = await refreshDataTabTableMeta(tab, { force: intent === "refresh" || lifecycleStale, columnsOnly: intent === "refresh" && !lifecycleStale && hasRealTableMetaColumns, trace: { traceId, elapsed } });
             console.info("[Dataz][reloadData:metadata:await:done]", { traceId, elapsed: elapsed(), rebuilt });
             if (!rebuilt) {
@@ -501,11 +501,11 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
           const rebuiltColumnNames = tab.tableMeta?.columns.map((column) => column.name) ?? [];
           incomingSortMissing = rebuiltColumnNames.length > 0 && simpleDataGridOrderByReferencesMissingColumn(orderBy, rebuiltColumnNames);
           if (incomingSortMissing) {
-            // 移除 ORDER BY 时必须同步熄灭列头排序图标（issue #13350）：这里的
-            // 清理发生在元数据重建之后，clearInvalidDataTabSort 早已用旧列清单
-            // 判定过一次；若排序状态仍指向存活的列，它不会被前者清掉，只清
-            // orderByInput 会留下「图标亮、数据无序」的错位。字段集合与
-            // queryStore.clearInvalidDataTabSortState 的失效排序清理保持一致。
+            // Removing ORDER BY must also clear the header sort icon (issue #13350): this
+            // cleanup happens after the metadata rebuild, and clearInvalidDataTabSort already judged with the old column list;
+            // if the sort state still points at a live column it isn't cleared there, and clearing only
+            // orderByInput would leave "icon lit, data unsorted". The field set matches
+            // the invalid-sort cleanup in queryStore.clearInvalidDataTabSortState.
             tab.orderByInput = undefined;
             tab.resultSortColumn = undefined;
             tab.resultSortColumnIndex = undefined;
@@ -524,13 +524,13 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
               });
           }
         } else if (shouldRefreshMetadata) {
-          // 元数据缺失（如重启恢复的标签页只持久化了占位身份）时行标识未知：
-          // 挂起等待，防止数据查询先返回后编辑/保存以空 primaryKeys 短暂可用，
-          // 走整行 WHERE 保存路径（#3727）。真实元数据经 setTableMeta 落地后解除
+          // With metadata missing (e.g. a tab restored after restart only persisted a placeholder identity) row identity is unknown:
+          // wait, so a data query returning first doesn't briefly enable edit/save with empty primaryKeys
+          // and take the whole-row WHERE save path (#3727). Released once real metadata lands via setTableMeta
           if (!hasRealTableMetaColumns) tab.tableMetaPending = true;
-          // Oracle 的 LOB 预览投影依赖列清单：缺失时先等元数据落地再构建 SQL，
-          // 否则恢复 tab 的翻页会退回无截断的 SELECT *。MySQL/PostgreSQL 维持
-          // 既有语义——reload 先执行、元数据后台补（app-test
+          // Oracle's LOB preview projection depends on the column list: when it's missing, wait for metadata before building SQL,
+          // otherwise paging a restored tab falls back to an untruncated SELECT *. MySQL/PostgreSQL keep
+          // the existing semantics: reload runs first, metadata is filled in the background (app-test
           // "data reload executes before slow metadata refresh completes"）。
           if (!hasRealTableMetaColumns && effectiveDbType === "oracle") {
             console.info("[Dataz][reloadData:metadata:await:missing]", { traceId, elapsed: elapsed() });
@@ -563,7 +563,7 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
           }
           queryStore.updateSql(tab.id, nextSql);
           console.info("[Dataz][reloadData:execute:start]", { traceId, elapsed: elapsed() });
-          // 不带定位器的加载保持原执行路径；只有定位器加载才走降级包装（#12647）。
+          // Loads without a locator keep the original execution path; only locator loads use the degraded wrapper (#12647).
           if (nextSql.includes("__DBX_ROWID")) {
             await executeTableDataSqlWithRowIdFallback(
               tab,
@@ -806,7 +806,7 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
       preserveResultDuringExecution: true,
       preserveTotalRowCountDuringExecution: true,
     };
-    // 不带定位器的加载保持原执行路径；只有定位器加载才走降级包装（#12647）。
+    // Loads without a locator keep the original execution path; only locator loads use the degraded wrapper (#12647).
     if (sql.includes("__DBX_ROWID")) {
       await executeTableDataSqlWithRowIdFallback(tab, sql, reloadOptions, () =>
         buildTableSql(tab, {
@@ -855,9 +855,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
       const orderBy = effectiveOrderBy === undefined ? headerOrderBy : effectiveOrderBy.trim() || undefined;
       const limit = tableDataPageLimit(tab);
       const pagination = { limit, offset: 0 };
-      // DataGrid 已在 emit("sort") 之前通过 update:orderByInput/update:structuredOrderByInput
-      // 把排序写回 tab；这里再写 headerOrderBy 会让同一排序同时存在于两个字段，
-      // 刷新/页签恢复合并时重复（#16782/#16758）。只有未携带排序状态的旧调用才回退。
+      // DataGrid already wrote the sort back to the tab via update:orderByInput/update:structuredOrderByInput before emit("sort");
+      // writing headerOrderBy here too would keep the same sort in two fields,
+      // duplicated when merged on refresh/tab restore (#16782/#16758). Only legacy calls without sort state fall back.
       if (effectiveOrderBy === undefined) tab.orderByInput = headerOrderBy;
       const sql = await buildTableSql(tab, { orderBy, whereInput, limit, offset: pagination.offset });
       queryStore.updateSql(tab.id, sql);
@@ -866,9 +866,9 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
         preserveResultDuringExecution: true,
         preserveTotalRowCountDuringExecution: true,
       };
-      // 行定位器被服务端拒绝时的降级（Greenplum AO 表 / 视图，#14922）：
-      // 与重载/翻页同一降级契约——带定位器的排序失败后去掉定位器重试一次，
-      // 表仍可排序浏览（只读）；成功后才记住该连接。
+      // Degradation when the server rejects the row locator (Greenplum AO tables / views, #14922):
+      // same contract as reload/paging: after a sort with a locator fails, retry once without it,
+      // so the table can still be sorted and browsed (read-only); only success remembers the connection.
       if (sql.includes("__DBX_ROWID")) {
         await executeTableDataSqlWithRowIdFallback(tab, sql, sortOptions, () => buildTableSql(tab, { orderBy, whereInput, limit, offset: pagination.offset, includeRowId: false }));
       } else {
@@ -903,8 +903,8 @@ export function useDataGridActions(activeTab: ComputedRef<QueryTab | undefined>,
         toast(t("grid.sortUnsupported"), 5000);
         return;
       }
-      // 排序只作用于当前结果集，经 resultSortedSql 传给翻页/刷新/导出；
-      // 不得写回编辑器，否则会覆盖 SQL Library 中的多语句脚本（#16040）。
+      // Sorting only applies to the current result set and reaches paging/refresh/export via resultSortedSql;
+      // never write it back to the editor, or it overwrites multi-statement scripts in the SQL Library (#16040).
       await queryStore.executeTabSql(tab.id, sortedSql, {
         ...activeQueryTargetOptions(tab),
         ...refreshActiveResultRunOptions(tab),

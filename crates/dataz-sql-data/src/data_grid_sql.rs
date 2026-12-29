@@ -147,7 +147,7 @@ pub struct DataGridSaveStatementOptions {
     pub deleted_rows: Vec<usize>,
     #[serde(default)]
     pub new_rows: Vec<Vec<Value>>,
-    /// `生成 SQL 时包含数据库名`: qualify the saved table with its database on
+    /// "Include database name in generated SQL": qualify the saved table with its database on
     /// engines that address tables as `database.table` (MySQL family,
     /// ClickHouse). Off by default so existing statements are unchanged.
     #[serde(default)]
@@ -167,7 +167,7 @@ pub struct DataGridCopyUpdateStatementOptions {
     pub source_columns: Option<Vec<Option<String>>>,
     #[serde(default)]
     pub rows: Vec<Vec<Value>>,
-    /// `生成 SQL 时包含数据库名`: qualify the copied table the same way the
+    /// "Include database name in generated SQL": qualify the copied table the same way the
     /// save statements and the copy-as-INSERT statements do. Defaults to true so
     /// callers that never strip the table metadata keep the historical shape.
     #[serde(default = "default_include_database_name")]
@@ -5178,7 +5178,7 @@ fn data_grid_identifier(database_type: Option<DatabaseType>, name: &str, identif
 }
 
 /// Table reference for every generated data-grid SQL surface that honors the
-/// `生成 SQL 时包含数据库名` setting: save / rollback / keyless-guard statements
+/// "Include database name in generated SQL" setting: save / rollback / keyless-guard statements
 /// and the copy-as-INSERT/UPDATE/SELECT statements.
 ///
 /// With the setting on, engines whose active database is normally omitted get a
@@ -5747,15 +5747,15 @@ mod tests {
     use super::*;
 
     mod where_import_round_trip {
-        // #15448 复审：手输 WHERE 经前端解析器导入为规则行后，网格用
-        // build_data_grid_context_filter_condition 重建条件再应用。这里在内存
-        // SQLite 上断言「可导入句的重建条件与原句返回同一结果集」；无法无损
-        // 表达的句子（列间比较 a = b、= NULL、带 _ 的 LIKE）由前端解析器整句
-        // 拒绝并保留原始 WHERE。规则的 value 形态契约由前端
+        // #15448 review: after a hand-written WHERE is imported into rule rows by the frontend parser, the grid
+        // rebuilds the condition with build_data_grid_context_filter_condition and applies it. Here, on in-memory
+        // SQLite, we assert that "the rebuilt condition of an importable clause returns the same result set as the original"; clauses that
+        // cannot be expressed losslessly (column-to-column a = b, = NULL, LIKE with _) are rejected whole by the frontend parser,
+        // which keeps the original WHERE. The rule value-shape contract is locked by the frontend test
         // apps/desktop/src/lib/dataGrid/__tests__/dataGridWhereConditionParser.spec.ts
-        // 的 "imports only values the rebuilt condition reproduces unchanged"
-        // 锁定（TEXT 列保留 unquoted 字符串、数字列保留原始拼写），本模块用
-        // 同一批形态在真实 SQL 引擎上合龙两端。
+        // "imports only values the rebuilt condition reproduces unchanged"
+        // (TEXT columns keep unquoted strings, numeric columns keep their original spelling); this module uses
+        // the same shapes against a real SQL engine to close the loop between both ends.
         use rusqlite::Connection;
 
         use super::*;
@@ -5820,8 +5820,8 @@ mod tests {
             rowids
         }
 
-        /// 一条导入规则：形态即前端解析器的导入产物（TEXT 列 unquoted 字符串、
-        /// 数字列保留原始拼写）。
+        /// One imported rule, shaped like the frontend parser's import output (TEXT columns as unquoted strings,
+        /// numeric columns with their original spelling).
         struct ImportedRule {
             mode: DataGridContextFilterMode,
             column: &'static str,
@@ -5832,7 +5832,7 @@ mod tests {
         #[test]
         fn imported_where_rules_reproduce_the_original_result_set() {
             let connection = seed_grid();
-            // (手输原句, 逐条规则)——AND 链与网格应用多规则时一致。
+            // (hand-written clause, rules one by one) — the AND chain matches how the grid applies multiple rules.
             let cases: Vec<(&str, Vec<ImportedRule>)> = vec![
                 (
                     "task_id = 100234",
@@ -5933,21 +5933,21 @@ mod tests {
                 assert_eq!(
                     result_rowids(&connection, &rebuilt),
                     result_rowids(&connection, hand_written),
-                    "重建条件应与原句返回同一结果集：{hand_written} -> {rebuilt}"
+                    "rebuilt condition should return the same result set as the original: {hand_written} -> {rebuilt}"
                 );
             }
         }
 
         #[test]
         fn column_to_column_comparison_drifts_if_constant_folded() {
-            // zipg 复审的 a = b 落在真实列上（task_id = order_no，种子第 6 行
-            // 7 = '7' 命中）：右值常量化后变成 task_id = 'order_no'，结果集
-            // 漂移——这正是前端解析器必须整句拒绝的动机，锁定防止回退。
+            // The a = b from zipg's review lands on real columns (task_id = order_no; seed row 6
+            // matches 7 = '7'): constant-folding the right side gives task_id = 'order_no' and the result set
+            // drifts — exactly why the frontend parser must reject the whole clause; locked to prevent regressions.
             let connection = seed_grid();
             let original = result_rowids(&connection, "task_id = order_no");
-            assert!(!original.is_empty(), "种子数据应有一行列间比较命中");
+            assert!(!original.is_empty(), "seed data should have one row matching the column-to-column comparison");
             let constant_folded = result_rowids(&connection, "task_id = 'order_no'");
-            assert_ne!(constant_folded, original, "常量化右值会改变结果集，因此列间比较必须拒绝导入");
+            assert_ne!(constant_folded, original, "constant-folding the right side changes the result set, so column-to-column comparisons must not be imported");
         }
     }
 
@@ -6338,7 +6338,7 @@ mod tests {
 
     /// A MySQL grid tab keeps its namespace in `table_meta.database` (not
     /// `schema`), so the save statements are the one generated-SQL surface that
-    /// never picked up `生成 SQL 时包含数据库名`. It must match the data-table
+    /// never picked up "Include database name in generated SQL". It must match the data-table
     /// SELECT label and the copy-as-INSERT statements.
     #[test]
     fn grid_sql_spells_the_sub_byte_per_dialect() {
@@ -7105,8 +7105,8 @@ mod tests {
         );
     }
 
-    /// The right-click `复制 → SQL UPDATE 语句` path must honor
-    /// `生成 SQL 时包含数据库名` exactly like the copy-as-INSERT statements do
+    /// The right-click "Copy → SQL UPDATE statement" path must honor
+    /// "Include database name in generated SQL" exactly like the copy-as-INSERT statements do
     /// (issue #9262).
     #[test]
     fn copy_update_honors_include_database_name() {

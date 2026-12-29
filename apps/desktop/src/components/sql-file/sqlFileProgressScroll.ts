@@ -1,5 +1,5 @@
 /**
- * The "执行 SQL 文件" dialog renders its progress block as the last child of
+ * The "Execute SQL file" dialog renders its progress block as the last child of
  * the scrollable body, so the progress area starts below the fold once a file
  * is selected.  Execution scrolls that area into view and keeps it visible
  * while the user works at the bottom of the body; these helpers describe when

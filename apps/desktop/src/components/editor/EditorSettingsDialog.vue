@@ -658,7 +658,7 @@ const emit = defineEmits<{
 const hasAnyUpdate = computed(() => Boolean(props.appUpdateAvailable || (props.driverUpdateCount || 0) > 0 || props.jdbcUpdateAvailable || props.mcpUpdateAvailable || (props.pluginUpdateCount || 0) > 0));
 /**
  * Text for the Dataz tile. "unchecked" and "failed" must not read as up to date:
- * the tile used to claim "已是最新" whenever no verified result existed, which is
+ * the tile used to claim "Up to date" whenever no verified result existed, which is
  * what #16630 reported next to a changelog that already listed the newer release.
  */
 const appUpdateStatus = computed(() =>
@@ -859,7 +859,7 @@ const showDataGridTypeColorScheme = ref(false);
 const editExecuteMode = ref(settingsStore.editorSettings.executeMode);
 const editDefaultTransactionMode = ref(settingsStore.editorSettings.defaultTransactionMode);
 const editKeepExplicitTransactionInAutoCommit = ref(settingsStore.editorSettings.keepExplicitTransactionInAutoCommit);
-// 全局连接/查询超时（秒）：与连接编辑对话框「全局」档共用同一落盘字段，查询超时 0 表示不限制（#13233）。
+// Global connection/query timeouts (seconds): share the stored fields with the connection dialog's "Global" tier; a query timeout of 0 means unlimited (#13233).
 const editGlobalConnectTimeoutSecs = ref(settingsStore.editorSettings.globalConnectTimeoutSecs);
 const editGlobalQueryTimeoutSecs = ref(settingsStore.editorSettings.globalQueryTimeoutSecs);
 const editGlobalWriteTimeoutSecs = ref(settingsStore.editorSettings.globalWriteTimeoutSecs);
@@ -1147,8 +1147,8 @@ const editRememberConnectionDatabaseOnDelete = ref(settingsStore.editorSettings.
 const editDeepLinkConnectionConfirmMode = ref<DeepLinkConnectionConfirmMode>(settingsStore.editorSettings.deepLinkConnectionConfirmMode);
 const editDuplicateTabTitleMode = ref<DuplicateTabTitleMode>(settingsStore.editorSettings.duplicateTabTitleMode);
 const editConnectionTabTitleFormat = ref<ConnectionTabTitleFormat>(settingsStore.editorSettings.connectionTabTitleFormat);
-// 「记住的连接名 → 数据库」是累积数据而非偏好设置，不进弹窗草稿；这里直接读写 store，
-// 让清除操作立即生效，不受弹窗的保存/取消影响。
+// "Remembered connection name → database" is accumulated data, not a preference, so it stays out of the dialog draft;
+// read and write the store directly so clearing takes effect immediately, independent of Save/Cancel.
 const rememberedConnectionDatabaseCount = computed(() => Object.keys(settingsStore.editorSettings.rememberedConnectionDatabases).length);
 
 function clearRememberedConnectionDatabases() {
@@ -2235,8 +2235,8 @@ function onSqlShortcutBindingKeydown(id: string, event: KeyboardEvent) {
   }
   const shortcut = eventToShortcut(event);
   if (!shortcut) return;
-  // macOS 上 ⌘H/⌥⌘H 属于系统 Hide 快捷键（见 MACOS_RESERVED_SHORTCUTS），
-  // 若允许记录并持久化，配置层仍会 preventDefault 并重新劫持它们，因此输入时直接拒绝。
+  // On macOS ⌘H/⌥⌘H are the system Hide shortcuts (see MACOS_RESERVED_SHORTCUTS).
+  // If recorded and persisted, the config layer would still preventDefault and hijack them, so reject them on input.
   if (isReservedShortcut(shortcut)) {
     toast(t("settings.shortcutReserved"), 3000);
     editingSqlShortcutInputId.value = null;
@@ -2326,8 +2326,8 @@ async function loadSystemFontOptions() {
 
 // An import always leaves the loaded draft pending an explicit Apply, even
 // when every imported value happens to equal the saved settings — without this
-// the footer Apply / Apply & Close buttons stay disabled right after "载入设置"
-// and the "请应用以保存" toast points at a disabled button.
+// the footer Apply / Apply & Close buttons stay disabled right after "Load settings"
+// and the "Apply to save" toast points at a disabled button.
 // Declared before syncEditorSettingsDraftFromStore because the immediate
 // settingsVisible watch calls it during setup (a later declaration would be
 // hit in its temporal dead zone and crash the settings page on open).
@@ -2855,8 +2855,8 @@ watch(
   { deep: true },
 );
 
-// 行 → 同作用域冲突对象（必顶阻断）。保留 map 形态是为了能算“重复对数”：
-// 行级列表会把同一对重复计两次（双向各一次），而摘要文案说的是“几组重复”。
+// Row → conflicting objects in the same scope (always blocking). Kept as a map so we can count duplicate pairs:
+// a per-row list counts each pair twice (once per direction), while the summary text talks about "N duplicate groups".
 const shortcutConflictMap = computed(() => {
   const conflicts: Partial<Record<ShortcutActionId, ShortcutActionId>> = {};
   for (const definition of SHORTCUT_DEFINITIONS) {
@@ -2866,23 +2866,23 @@ const shortcutConflictMap = computed(() => {
   return conflicts;
 });
 const shortcutConflicts = computed(() => Object.keys(shortcutConflictMap.value) as ShortcutActionId[]);
-// 行 → 跨作用域同键对象（**仅提示**，不进应用门禁）。不同作用域共用组合是
-// 有意的设计（find / focusSearch 默认都是 Mod+F，运行时按焦点路由），所以这里
-// 只用于展示；normalizeShortcutSettings 的占用判定依旧只看同作用域。
+// Row → objects with the same key in another scope (**hint only**, not part of the apply gate). Sharing a combination
+// across scopes is intentional (find / focusSearch both default to Mod+F and are routed by focus at runtime), so this
+// is display-only; normalizeShortcutSettings still only checks the same scope for conflicts.
 const crossScopeShortcutConflicts = computed(() => findCrossScopeShortcutConflicts(editShortcuts.value));
 const shortcutConflictPairCount = computed(() => countShortcutConflictPairs(shortcutConflictMap.value));
 const sqlShortcutConflicts = computed(() => findSqlShortcutConflicts(editSqlShortcuts.value, editShortcuts.value));
 const hasSqlShortcutConflicts = computed(() => sqlShortcutConflicts.value.length > 0);
 const shortcutSearchQuery = ref("");
-// #11787：快捷键页签的「键盘录入」态。录入结果写进上面同一个搜索框，因此过滤、
-// 冲突徽章、作用域分组、空态全部沿用既有管线，不新增第二套过滤口径。
+// #11787: keyboard recording mode for the shortcuts tab. Recorded keys go into the same search box above, so filtering,
+// conflict badges, scope grouping and the empty state all reuse the existing pipeline instead of a second filter.
 const shortcutRecording = ref(false);
-// 录入态下窗口是否处于激活状态。窗口不在前台时按下的键会被其它应用（或系统）先拿走，
-// Dataz 收不到任何事件——提示行必须把这件事说出来，否则「静默待命」看起来就是功能失灵。
+// Whether the window is active while recording. Keys pressed while the window is in the background go to other apps
+// (or the OS) and Dataz receives nothing — the hint must say so, or silent waiting looks like a broken feature.
 const shortcutRecordingWindowActive = ref(true);
-// 录入态靠「焦点元素带 data-shortcut-recorder」让 App.vue 的两个 capture 阶段
-// 全局快捷键处理器让路（见 App.vue 的 handleGlobalSearchKeydownCapture）。属性只在
-// 录入态渲染：非录入时焦点停在这个按钮上的行为与普通按钮完全一致。
+// Recording relies on the focused element carrying data-shortcut-recorder so App.vue's two capture-phase
+// global shortcut handlers step aside (see handleGlobalSearchKeydownCapture in App.vue). The attribute is only
+// rendered while recording: when not recording, a focused button behaves like any other button.
 const SHORTCUT_RECORDER_SELECTOR = '[data-settings-search-id="shortcuts"] [data-shortcut-recorder]';
 const collapsedShortcutScopes = ref<Set<ShortcutScope>>(new Set());
 const formatterEditorShortcutIds: ShortcutActionId[] = [
@@ -2923,8 +2923,8 @@ function shortcutReverseHint(definition: ShortcutDefinition): string {
 const filteredShortcutDefinitions = computed(() => {
   const query = shortcutSearchQuery.value.trim().toLowerCase();
   if (!query) return SHORTCUT_DEFINITIONS;
-  // #11632：组合键单独按“去空白”形式比较，用户写 Ctrl+T / Ctrl + T / ⌘T 都能命中。
-  // ID、功能名、作用域仍按原文匹配——把 query 整体去空白会让 "new query" 这类多词标签失配。
+  // #11632: key combinations are compared with whitespace removed, so Ctrl+T / Ctrl + T / ⌘T all match.
+  // IDs, action names and scopes still match verbatim — stripping whitespace from the whole query would break multi-word labels like "new query".
   const shortcutQuery = normalizeShortcutSearch(shortcutSearchQuery.value);
   return SHORTCUT_DEFINITIONS.filter((definition) => {
     const scope = t(shortcutScopeLabelKey(definition.scope));
@@ -2936,10 +2936,10 @@ const filteredShortcutDefinitions = computed(() => {
   });
 });
 
-// 搜索时顶部徽章与组头摘要要和列表同口径：冲突判定仍全局（上面两个 find* 的
-// 输入不变），展示层只统计“可见行或其冲突对方”参与的冲突，清空搜索即恢复
-// 全局。应用门禁（页脚“冲突阻止应用”与 Apply 禁用）刻意保持全局口径，不随
-// 搜索缩小——保存约束与当前视图无关。
+// While searching, the top badge and group header summaries must match the list: conflicts are still detected globally
+// (the two find* inputs above are unchanged), but the display only counts conflicts involving a visible row or its
+// counterpart; clearing the search restores the global view. The apply gate (footer "conflicts block apply" and the disabled
+// Apply button) deliberately stays global and does not shrink with the search — saving constraints don't depend on the view.
 const shortcutSearchActive = computed(() => shortcutSearchQuery.value.trim().length > 0);
 const visibleShortcutIds = computed(() => new Set(filteredShortcutDefinitions.value.map((definition) => definition.id)));
 const visibleShortcutConflictMap = computed(() => (shortcutSearchActive.value ? filterShortcutConflictsByVisibleIds(shortcutConflictMap.value, visibleShortcutIds.value) : shortcutConflictMap.value));
@@ -2949,8 +2949,8 @@ const visibleCrossScopeShortcutConflictIds = computed(() => Object.keys(visibleC
 const visibleShortcutConflictPairCount = computed(() => countShortcutConflictPairs(visibleShortcutConflictMap.value));
 const visibleCrossScopeShortcutPairCount = computed(() => countShortcutConflictPairs(visibleCrossScopeShortcutConflicts.value));
 
-// 二级归类：快捷键页签按作用域分组展示。顺序即运行时优先级——越外层先响应，
-// 用户读到的顺序与事件实际分发顺序一致。
+// Second-level grouping: the shortcuts tab is grouped by scope. The order is runtime priority — outer scopes respond first,
+// so the order users read matches the actual event dispatch order.
 const SHORTCUT_SCOPE_ORDER: readonly ShortcutScope[] = ["global", "debug", "editor", "grid", "search", "sidebar"];
 
 function shortcutScopeLabelKey(scope: ShortcutScope): string {
@@ -2991,12 +2991,12 @@ interface ShortcutScopeGroup {
   crossScopePairCount: number;
 }
 
-// 计数一律基于“当前可见行”（受搜索过滤影响）：组头是它下方那份列表的摘要，
-// 拿全局总数会导致搜索时组头数目与实际行数对不上。
+// All counts are based on the currently visible rows (after search filtering): a group header summarises the list below it,
+// and using global totals would make header counts disagree with the rows shown while searching.
 const shortcutScopeGroups = computed<ShortcutScopeGroup[]>(() =>
   SHORTCUT_SCOPE_ORDER.map((scope) => {
     const definitions = filteredShortcutDefinitions.value.filter((definition) => definition.scope === scope);
-    // 组内“N 组重复”与上方徽章同口径：判定全局，统计只看“可见行或其冲突对方”。
+    // The in-group "N duplicate groups" matches the badge above: detection is global, counting only looks at visible rows or their counterparts.
     const groupIds = new Set(definitions.map((definition) => definition.id));
     return {
       scope,
@@ -3038,7 +3038,7 @@ function shortcutDefinitionById(actionId: ShortcutActionId): ShortcutDefinition 
   return SHORTCUT_DEFINITIONS.find((definition) => definition.id === actionId);
 }
 
-// 同作用域冲突的浮层文案：说清“与谁重复”与“为什么必须改”。
+// Tooltip text for same-scope conflicts: say what it duplicates and why it must change.
 function shortcutConflictTooltipText(definition: ShortcutDefinition): string {
   const partnerId = shortcutConflictMap.value[definition.id];
   const partner = partnerId ? shortcutDefinitionById(partnerId) : undefined;
@@ -3046,7 +3046,7 @@ function shortcutConflictTooltipText(definition: ShortcutDefinition): string {
   return t("settings.shortcutConflictTooltip", { label: t(partner.labelKey), scope: t(shortcutScopeLabelKey(partner.scope)) });
 }
 
-// 跨作用域同键的浮层文案：列全对方动作及其作用域，并说明“无需处理”。
+// Tooltip text for cross-scope shared keys: list every other action and its scope, and say no action is needed.
 function shortcutCrossScopeTooltipText(definition: ShortcutDefinition): string {
   const others = crossScopeShortcutConflicts.value[definition.id] ?? [];
   const targets = others
@@ -3062,8 +3062,8 @@ function shortcutHasCrossScopeConflict(definition: ShortcutDefinition): boolean 
   return (crossScopeShortcutConflicts.value[definition.id] ?? []).length > 0;
 }
 
-// 行级浮层的唯一入口：优先讲阻断性冲突（同作用域），其次才是跨作用域提示。
-// 返回空串时 LightTooltip 不展示（hasContent 为假），无需额外开关。
+// Single entry point for the row tooltip: blocking (same-scope) conflicts first, then cross-scope hints.
+// An empty string means LightTooltip shows nothing (hasContent is false), so no extra toggle is needed.
 function shortcutConflictHintText(definition: ShortcutDefinition): string {
   return shortcutConflictTooltipText(definition) || shortcutCrossScopeTooltipText(definition);
 }
@@ -3077,11 +3077,11 @@ const hasBlockingShortcutConflicts = computed(() => {
   return hasShortcutConflicts.value || hasSqlShortcutConflicts.value;
 });
 const hasBlockingFormatterConfig = computed(() => activeSettingsTab.value === "formatter" && !sqlFormatterConfigValid.value);
-// 上限小于每页行数时该组合一定不会生效，提示与 aria-invalid 始终跟随这一事实。
+// When the limit is smaller than the page size this combination can never take effect; the hint and aria-invalid always follow that fact.
 const queryResultRowLimitViolated = computed(() => editQueryResultMaxRowsEnabled.value && editQueryResultMaxRows.value < editPageSize.value);
-// 但只有用户在本对话框里动过相关草稿时才拦截「应用」：结果网格右下角的「设为默认」
-// 可以在不改动本对话框的情况下先落盘 pageSize，若仍然拦截，用户只想换字体/主题也会
-// 被永久禁用的「应用」按钮挡住（issue #9994）。与上方快捷键冲突的判定口径保持一致。
+// But Apply is only blocked when the user touched the related drafts in this dialog: the result grid's "Set as default"
+// can persist pageSize without touching this dialog, and blocking anyway would leave users who only want to change
+// font/theme stuck behind a permanently disabled Apply button (issue #9994). Same reasoning as the shortcut conflict gate above.
 const queryResultRowLimitDraftTouched = computed(
   () =>
     editQueryResultMaxRowsEnabled.value !== editEditorSettingsBase.value.queryResultMaxRowsEnabled ||
@@ -3146,10 +3146,10 @@ async function persistSettings() {
     editBlockDdlExecution.value = settingsStore.editorSettings.blockDdlExecution;
     editPreferredExportPath.value = settingsStore.editorSettings.preferredExportPath;
     editDamengClientBinDir.value = settingsStore.editorSettings.damengClientBinDir;
-    // 同理：落盘口径可能改写键位（跨平台默认键、保留键回退），草稿要跟着回到
-    // 落盘值，避免面板卡在“未保存”无法应用（#9881）。
+    // Likewise: persisting may rewrite bindings (cross-platform defaults, reserved-key fallback), so the draft follows the
+    // stored value to avoid the panel sticking in "unsaved" and being unable to apply (#9881).
     editShortcuts.value = normalizeShortcutSettings(settingsStore.editorSettings.shortcuts);
-    // 全局超时同样会被落盘口径截断（连接 1~300、查询 0~3600），回填避免输入框残留越界值（#13233）。
+    // Global timeouts are also clamped when persisted (connection 1–300, query 0–3600); write them back so inputs don't keep out-of-range values (#13233).
     editGlobalConnectTimeoutSecs.value = settingsStore.editorSettings.globalConnectTimeoutSecs;
     editGlobalQueryTimeoutSecs.value = settingsStore.editorSettings.globalQueryTimeoutSecs;
     editGlobalWriteTimeoutSecs.value = settingsStore.editorSettings.globalWriteTimeoutSecs;
@@ -3192,8 +3192,8 @@ async function persistSettings() {
     sidebar_table_page_size: editSidebarTablePageSize.value,
   });
   editMetadataCacheMaxMemoryMb.value = settingsStore.desktopSettings.metadata_cache_max_memory_mb;
-  // 同理：≤0 会被 normalizeDesktopSettings 回退默认值，回填草稿避免 hasChanges() 粘住
-  // （与 #9881 快捷键 / #13233 超时同一类）。
+  // Likewise: ≤0 falls back to the default in normalizeDesktopSettings; write it back so hasChanges() doesn't stick
+  // (same class of bug as #9881 shortcuts / #13233 timeouts).
   editSidebarTablePageSize.value = settingsStore.desktopSettings.sidebar_table_page_size ?? DEFAULT_SIDEBAR_TABLE_PAGE_SIZE;
   desktopCloseBehaviorResetPending.value = false;
   hasImportedSettingsPendingApply.value = false;
@@ -4103,16 +4103,16 @@ function onShortcutKeyup(actionId: ShortcutActionId, event: KeyboardEvent) {
 
 function commitCapturedShortcut(actionId: ShortcutActionId, shortcut: string) {
   modifierDoubleTapRecorder.reset();
-  // macOS 上 ⌘H/⌥⌘H 由系统保留（Hide / Hide Others），配置层一旦绑定并在
-  // CodeMirror 中 preventDefault，AppKit 菜单的 key equivalent 就无法触发
-  // （#9068 的配置层复现），故此处输入时直接拒绝。
+  // On macOS ⌘H/⌥⌘H are reserved by the system (Hide / Hide Others). Once the config layer binds them and
+  // CodeMirror calls preventDefault, the AppKit menu's key equivalent can no longer fire
+  // (config-layer repro of #9068), so reject them on input.
   if (isReservedShortcut(shortcut)) {
     toast(t("settings.shortcutReserved"), 3000);
     editingShortcutId.value = null;
     return;
   }
-  // 草稿必须正好等于落盘值：否则“未保存”状态永远消不掉，#9881 里
-  // 「应用」点了没反应、「应用并关闭」每次都弹未保存确认。
+  // The draft must equal the stored value exactly: otherwise the "unsaved" state never clears, as in #9881 where
+  // Apply did nothing and Apply & Close asked to confirm unsaved changes every time.
   const captured = resolveCapturedShortcutEdit(actionId, shortcut, editShortcuts.value);
   if (captured.rejectedByPlatformDefault) {
     toast(t("settings.shortcutPlatformDefault"), 3000);
@@ -4181,10 +4181,10 @@ function clearShortcut(actionId: ShortcutActionId) {
 }
 
 /**
- * #11787：把焦点交给录入按钮并返回是否成功。录入期间 App.vue 的三条 capture 阶段
- * 分支只看**焦点元素**是否带 `data-shortcut-recorder` 才让路，而 macOS 的 WKWebView
- * （沿用 Safari 规则）点击按钮不会给按钮焦点，所以进入录入态必须显式 focus，不能只
- * 靠点击。
+ * #11787: focus the record button and return whether it worked. While recording, App.vue's three capture-phase
+ * branches step aside only if the **focused element** has `data-shortcut-recorder`, and macOS WKWebView
+ * (following Safari) does not focus a button on click, so entering recording mode must focus explicitly rather
+ * than rely on the click.
  */
 async function focusShortcutRecorderButton(): Promise<boolean> {
   await nextTick();
@@ -4195,15 +4195,15 @@ async function focusShortcutRecorderButton(): Promise<boolean> {
 }
 
 /**
- * 录入态的唯一写入口：本地状态与宿主侧开关一起变。桌面端要让宿主在录入期间放下 WebView2
- * 的浏览器加速键（`F5`/`Ctrl+R`、`Ctrl+F`、`Ctrl+P`、`F12`……），否则那批键在页面之前就被
- * 消费掉——既录不进搜索框，按下 `F5` 还会重载整个 webview 丢掉录入现场。幂等过滤避免重复 IPC。
+ * Single write path for recording mode: local state and the host-side switch change together. On desktop the host must
+ * drop WebView2's browser accelerators (`F5`/`Ctrl+R`, `Ctrl+F`, `Ctrl+P`, `F12`, …) while recording, otherwise those keys
+ * are consumed before the page — they never reach the search box, and `F5` reloads the webview and loses the recording. Idempotence filtering avoids duplicate IPC.
  */
 function applyShortcutRecording(recording: boolean) {
   if (shortcutRecording.value === recording) return;
   shortcutRecording.value = recording;
-  // 宿主侧是尽力而为的增强：失败只降级成「那批浏览器加速键仍录不进来」，错误由 api 层记录，
-  // 不再额外打扰用户。
+  // The host side is a best-effort enhancement: failure only degrades to "those browser accelerators still can't be recorded"; the api layer logs the error
+  // and the user isn't bothered.
   void setShortcutRecording(recording).catch(() => undefined);
 }
 
@@ -4213,8 +4213,8 @@ async function toggleShortcutRecording() {
     return;
   }
   applyShortcutRecording(true);
-  // 没有焦点就没有让路依据：宁可退回未录入态，也不要留下一个「显示正在录入、实际
-  // 吞不掉任何按键」的空转状态。
+  // Without focus there is nothing to step aside for: fall back to not recording rather than leave a state that
+  // "shows recording but swallows no keys".
   if (!(await focusShortcutRecorderButton())) applyShortcutRecording(false);
 }
 
@@ -4223,12 +4223,12 @@ function stopShortcutRecording() {
 }
 
 function onShortcutRecorderBlur() {
-  // 窗口失焦不算放弃录入：被系统抢占的组合（Win+*、Alt+Tab、系统保留热键）本来就
-  // 到不了页面，但按下它们会把焦点带走（#11787 的实测反馈），此时把录入态一起丢掉，
-  // 用户回到 Dataz 后按的键就会被当普通快捷键执行。窗口重新获得焦点时再把焦点还给
-  // 录入按钮（见 onShortcutRecordingWindowFocus）。
+  // Losing window focus does not cancel recording: combinations taken by the OS (Win+*, Alt+Tab, reserved hotkeys) never
+  // reach the page anyway, but pressing them moves focus away (#11787 feedback); dropping recording then would make
+  // keys pressed after returning to Dataz run as normal shortcuts. When the window regains focus, focus goes back to
+  // the record button (see onShortcutRecordingWindowFocus).
   if (!document.hasFocus()) return;
-  // 焦点转移到应用内的其它元素（点了搜索框、某一行……）才是真的放弃录入。
+  // Only moving focus to another element inside the app (search box, a row, …) really cancels recording.
   stopShortcutRecording();
 }
 
@@ -4241,14 +4241,14 @@ function onShortcutRecordingWindowFocus() {
   if (!shortcutRecording.value) return;
   void nextTick().then(() => {
     if (!shortcutRecording.value) return;
-    // 别抢用户“一回来就点”的那个控件：窗口激活后焦点可能已经落到搜索框/某一行上，
-    // 此时把焦点抢回录入按钮会让这次点击白点一下（那种情况 blur 已经按应用内规则
-    // 结束录入）。只有焦点没有归属（body）或本来就还在录入按钮上时才恢复。
+    // Don't steal the control the user clicks right after returning: once the window activates, focus may already be on the search box or a row,
+    // and pulling focus back to the record button would waste that click (blur has already ended recording under the in-app rule
+    // in that case). Only restore when focus has no owner (body) or is still on the record button.
     const active = document.activeElement;
     const activeIsControl = active instanceof HTMLElement && active !== document.body && active !== document.documentElement && !active.closest(SHORTCUT_RECORDER_SELECTOR);
     if (activeIsControl) return;
     void focusShortcutRecorderButton().then((focused) => {
-      // 录入表面已不存在（换了页签、设置被关掉）时不保留空转的录入态。
+      // Don't keep an idle recording state once the recording surface is gone (tab switched, settings closed).
       if (!focused) applyShortcutRecording(false);
     });
   });
@@ -4256,9 +4256,9 @@ function onShortcutRecordingWindowFocus() {
 
 function onShortcutRecorderKeydown(event: KeyboardEvent) {
   if (!shortcutRecording.value) return;
-  // 录入态必须吞掉这次按键：既不执行真实快捷键命令（App.vue 的 window keydown
-  // 以 defaultPrevented 让路），也不让 Space/Enter 再去触发按钮自身的 click
-  // 把录入态点掉。
+  // Recording must swallow this key press: it must not run the real shortcut command (App.vue's window keydown
+  // steps aside on defaultPrevented), nor let Space/Enter trigger the button's own click
+  // and toggle recording off.
   event.preventDefault();
   event.stopPropagation();
   const action = shortcutRecorderAction(event);
@@ -5915,7 +5915,7 @@ async function refreshMcpStatus() {
   const requestId = beginMcpStatusRequest();
   try {
     mcpStatus.value = await checkMcpServerStatus();
-    // 通知工具栏徽章同步：携带已获取的 update_available，避免根组件重复查询 npm registry。
+    // Sync the toolbar badge with the fetched update_available so the root component doesn't query the npm registry again.
     window.dispatchEvent(
       new CustomEvent("dbx-mcp-status-changed", {
         detail: { updateAvailable: mcpUpdateAvailability(mcpStatus.value), requestId },
@@ -5984,7 +5984,7 @@ async function installMcp() {
     const result = mcpNativeMigrationAvailable.value || !mcpStatus.value?.installed ? await installNativeMcpServer() : await installMcpServer();
     mcpInstallMessage.value = result;
     mcpInstallError.value = false;
-    // 安装成功后刷新状态
+    // Refresh status after a successful install
     await refreshMcpStatus();
     notifyComponentUpdatesChanged();
   } catch (e: any) {
@@ -5992,7 +5992,7 @@ async function installMcp() {
     mcpInstallError.value = true;
   } finally {
     mcpInstalling.value = false;
-    // 3秒后清除消息
+    // Clear the message after 3 seconds
     window.setTimeout(() => {
       mcpInstallMessage.value = "";
       mcpInstallError.value = false;
@@ -7201,8 +7201,8 @@ watch(snippetProvider, (provider) => {
 });
 
 watch(activeSettingsTab, async (tab) => {
-  // 离开快捷键页签会卸载录入按钮，而被移除的焦点元素不会再收到 blur：不在这里
-  // 复位的话，录入态会残留到下次回到该页签（届时按钮已不在焦点上，吞不掉快捷键）。
+  // Leaving the shortcuts tab unmounts the record button, and a removed focused element never receives blur: without
+  // resetting here, recording mode would linger until the tab is reopened (when the button is no longer focused and can't swallow shortcuts).
   if (tab !== "shortcuts") applyShortcutRecording(false);
   void resetSettingsContentScroll();
   if (tab === "mcp" && !mcpStatus.value && !mcpStatusLoading.value) void refreshMcpStatus();
@@ -7252,8 +7252,8 @@ onMounted(() => {
   document.addEventListener("visibilitychange", modifierDoubleTapRecorder.reset);
   window.addEventListener("pointerdown", modifierDoubleTapRecorder.cancel, true);
   window.addEventListener("compositionstart", modifierDoubleTapRecorder.cancel, true);
-  // #11787：系统快捷键（Win+*、Alt+Tab、系统保留热键）把窗口焦点带走后，录入态要
-  // 留着，回到 Dataz 时再把焦点还给录入按钮；同时把「窗口不在前台」这件事显示出来。
+  // #11787: after OS shortcuts (Win+*, Alt+Tab, reserved hotkeys) take window focus, keep recording mode and give
+  // focus back to the record button on return to Dataz; also show that the window is in the background.
   window.addEventListener("focus", onShortcutRecordingWindowFocus);
   window.addEventListener("blur", onShortcutRecordingWindowBlur);
   window.addEventListener(WEB_DAV_SYNC_SUCCESS_EVENT, refreshWebDavLastSuccessfulSync);
@@ -8099,7 +8099,7 @@ function aiEnterEditMode(configId?: string) {
   syncAiEditState();
   aiConfigListMode.value = "edit";
   aiEditConfigId.value = configId || null;
-  // 进入编辑即丢弃该行的列表测试结果：编辑期间结果必然过时，保存后需重测（#15467 评审）。
+  // Entering edit discards the row's list test result: it is stale while editing and must be retested after saving (#15467 review).
 
   if (configId) {
     const config = settingsStore.aiConfigs.find((c) => c.id === configId);
@@ -9289,7 +9289,7 @@ onUnmounted(() => {
                     <Switch id="editor-continue-on-error" v-model="editContinueOnErrorOnBatch" class="mt-0.5" />
                   </div>
 
-                  <!-- 全局连接超时（秒）：连接编辑对话框「全局」档读取的就是这个值（#13233） -->
+                  <!-- Global connection timeout (seconds): the connection dialog's "Global" tier reads this value (#13233) -->
                   <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-connect-timeout>
                     <div class="min-w-0 space-y-1">
                       <Label for="editor-global-connect-timeout">{{ t("connection.connectTimeout") }}</Label>
@@ -9300,7 +9300,7 @@ onUnmounted(() => {
                     <Input id="editor-global-connect-timeout" v-model.number="editGlobalConnectTimeoutSecs" type="number" min="1" :max="MAX_CONNECT_TIMEOUT_SECS" step="1" class="h-8 w-24 shrink-0 text-right" />
                   </div>
 
-                  <!-- 全局查询超时（秒）：0 表示不限制，与连接编辑对话框「全局」档口径一致（#13233） -->
+                  <!-- Global query timeout (seconds): 0 means unlimited, consistent with the connection dialog's "Global" tier (#13233) -->
                   <div class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2 md:col-span-2" data-editor-global-query-timeout>
                     <div class="min-w-0 space-y-1">
                       <Label for="editor-global-query-timeout">{{ t("connection.queryTimeout") }}</Label>
@@ -12660,9 +12660,9 @@ onUnmounted(() => {
                       <DropdownMenuItem @select="applyShortcutPreset('eclipse')">Eclipse</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <!-- #11787：VS Code 式键盘录入。data-shortcut-recorder 只在录入态渲染：
-                       App.vue 的两个 capture 阶段全局快捷键处理器按「焦点元素是否带该属性」
-                       决定让路，非录入态焦点停在这个按钮上的行为与普通按钮一致。 -->
+                  <!-- #11787: VS Code-style keyboard recording. data-shortcut-recorder is only rendered while recording:
+                       App.vue's two capture-phase global shortcut handlers step aside based on whether the focused element has it,
+                       and when not recording a focused button behaves like a normal button. -->
                   <LightTooltip :text="shortcutRecording ? t('settings.shortcutRecordKeysRecordingHint') : t('settings.shortcutRecordKeys')" :open-on-focus="false">
                     <Button
                       type="button"
@@ -12680,9 +12680,9 @@ onUnmounted(() => {
                       <Keyboard class="h-4 w-4" />
                     </Button>
                   </LightTooltip>
-                  <!-- 冲突摘要只需计数，明细进浮层：不再用整条横幅占掉列表高度。
-                       计数随搜索同口径（见 visibleShortcutConflict* computeds）；
-                       页脚的应用门禁保持全局，不受搜索影响。 -->
+                  <!-- The conflict summary only needs counts; details go in the tooltip so a full banner no longer eats list height.
+                       Counts follow the search (see the visibleShortcutConflict* computeds);
+                       the footer apply gate stays global and ignores the search. -->
                   <LightTooltip v-if="visibleShortcutConflictIds.length > 0" :text="t('settings.shortcutConflictSummaryTooltip', { count: visibleShortcutConflictIds.length, pairs: visibleShortcutConflictPairCount })">
                     <span class="inline-flex h-9 shrink-0 cursor-help items-center gap-1.5 rounded-md border border-destructive/25 bg-destructive/10 px-2 text-[11.5px] font-medium tabular-nums text-destructive">
                       <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
@@ -12692,15 +12692,15 @@ onUnmounted(() => {
                   <LightTooltip v-if="visibleCrossScopeShortcutConflictIds.length > 0" :text="t('settings.shortcutCrossScopeSummaryTooltip', { count: visibleCrossScopeShortcutConflictIds.length, pairs: visibleCrossScopeShortcutPairCount })">
                     <span class="inline-flex h-9 shrink-0 cursor-help items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 text-[11.5px] font-medium tabular-nums text-warning">
                       <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                      <!-- 黄色徽章按“组”（pairs）计数，避免与行级绑定条目数混淆。 -->
+                      <!-- The yellow badge counts pairs, so it isn't confused with the number of bound rows. -->
                       {{ t("settings.shortcutCrossScopeBadge", { count: visibleCrossScopeShortcutPairCount }) }}
                     </span>
                   </LightTooltip>
                 </div>
 
-                <!-- 录入态的操作提示常驻一条：此时焦点在录入按钮上，tooltip 不可用，
-                     Esc/Backspace 这两个控制键必须让用户看得见；窗口不在前台时提示要换
-                     成「按键会被别的应用先抢走」，否则静默待命看起来就是功能失灵。 -->
+                <!-- The recording hint is always shown: focus is on the record button so tooltips are unavailable, and
+                     Esc/Backspace must stay visible; when the window is in the background the hint switches to
+                     "keys are taken by another app first", otherwise silent waiting looks like a broken feature. -->
                 <p v-if="shortcutRecording" class="rounded-md border px-3 py-1.5 text-xs" :class="shortcutRecordingWindowActive ? 'border-primary/30 bg-primary/5 text-muted-foreground' : 'border-warning/40 bg-warning/10 text-warning'" aria-live="polite">
                   {{ shortcutRecordingWindowActive ? t("settings.shortcutRecordKeysRecordingHint") : t("settings.shortcutRecordKeysWindowInactive") }}
                 </p>
@@ -12709,9 +12709,9 @@ onUnmounted(() => {
                 {{ t("settings.shortcutSearchNoResults") }}
               </div>
 
-              <!-- 二级归类：按作用域分组，组头吸顶。顺序即运行时优先级（越外层越先响应）。
-                   分组容器刻意不用 overflow-hidden —— 它会成为嵌套滚动容器，使组头吸顶失效；
-                   圆角改由组头（上）与末行（下）分别承担。 -->
+              <!-- Second-level grouping by scope, with sticky group headers. Order is runtime priority (outer scopes respond first).
+                   The group container deliberately avoids overflow-hidden — it would become a nested scroll container and break sticky headers;
+                   rounded corners are handled by the header (top) and last row (bottom) instead. -->
               <div v-else class="flex flex-col gap-2">
                 <section v-for="group in shortcutScopeGroups" :key="group.scope" class="rounded-md border border-border/70 bg-background">
                   <header
@@ -12757,7 +12757,7 @@ onUnmounted(() => {
                         <div class="settings-shortcut-label min-w-0">
                           <div class="flex min-w-0 items-center gap-2">
                             <Label class="min-w-0 truncate leading-none">{{ t(definition.labelKey) }}</Label>
-                            <!-- scope 已由分组标题承载，行内不再重复散章 -->
+                            <!-- The group heading already shows the scope, so rows don't repeat it -->
                             <LightTooltip v-if="isShortcutModified(definition)" :text="t('settings.shortcutModifiedTagTooltip')">
                               <span class="shrink-0 cursor-help rounded-sm border border-border/90 px-1 text-[10px] leading-4 text-muted-foreground">
                                 {{ t("settings.shortcutModifiedTag") }}
@@ -12770,7 +12770,7 @@ onUnmounted(() => {
                         </div>
                         <div class="settings-shortcut-actions min-w-0 text-right">
                           <div class="settings-shortcut-controls flex items-center justify-end gap-1.5">
-                            <!-- 冲突解释改为悬停才出现：默认只留胶囊颜色这一条定位线索。 -->
+                            <!-- Conflict explanations appear on hover only: by default the pill colour is the only locating cue. -->
                             <LightTooltip side="left" :disabled="editingShortcutId === definition.id" :text="shortcutConflictHintText(definition)" content-class="max-w-[320px]">
                               <input
                                 :data-shortcut-input="definition.id"
@@ -13313,7 +13313,7 @@ onUnmounted(() => {
                         <Cloud class="h-4 w-4 text-muted-foreground" />
                         {{ t("settings.syncSnippetTitle") }}
                       </div>
-                      <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/cloud-sync${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
+                      <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/cloud-sync.mdx`)">
                         <ExternalLink class="mr-1 h-3 w-3" />
                         {{ t("settings.syncSnippetGuide") }}
                       </Button>
@@ -15400,16 +15400,16 @@ onUnmounted(() => {
       </div>
 
       <!--
-       * 页脚按钮放在 settings-layout 之外——dialog 变体是第三行网格
-       * （grid-rows-[auto_minmax(0,1fr)_auto]），page 变体是 shrink-0 的同级元素——
-       * 这样滚动的主体内容永远不会把按钮挤出可视区（issue：界面缩放 ≥165% 时
-       * 恢复默认/关闭/应用/应用并关闭 无法点击）。
+       * Footer buttons sit outside settings-layout — in the dialog variant as the third grid row
+       * (grid-rows-[auto_minmax(0,1fr)_auto]), in the page variant as a shrink-0 sibling —
+       * so scrolling content can never push them out of view (issue: at UI zoom ≥165%
+       * Restore defaults / Close / Apply / Apply & Close could not be clicked).
        -->
       <DialogFooter v-if="hasSettingsApplyFooter(activeSettingsTab as SettingsCategory)" class="shrink-0 mx-0 mb-0 flex-row flex-wrap items-center justify-end gap-2 rounded-none border-t border-border/60 bg-transparent px-0 pb-0 pt-3 sm:flex-row sm:gap-2 [&>button]:w-auto [&>button]:shrink-0">
         <Button variant="outline" @click="resetDefaultsForTab(activeSettingsTab as SettingsCategory)">
           {{ t("settings.resetDefaults") }}
         </Button>
-        <!-- 行内冲突说明收进浮层后，“应用为何被禁用”需要一处常驻解释。 -->
+        <!-- With row conflict notes moved into tooltips, "why Apply is disabled" needs one always-visible explanation. -->
         <span v-if="hasBlockingShortcutConflicts" class="inline-flex items-center gap-1.5 text-xs text-destructive">
           <AlertTriangle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {{ t("settings.shortcutConflictBlocksApply", { count: shortcutConflicts.length, pairs: shortcutConflictPairCount }) }}
@@ -15490,7 +15490,7 @@ onUnmounted(() => {
           <RefreshCw v-else class="mr-1 h-3 w-3" />
           {{ t("settings.mcpRefresh") }}
         </Button>
-        <Button variant="outline" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/mcp${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
+        <Button variant="outline" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/mcp.mdx`)">
           <ExternalLink class="mr-1 h-3 w-3" />
           {{ t("settings.mcpGuide") }}
         </Button>
@@ -16239,16 +16239,16 @@ onUnmounted(() => {
 }
 
 /*
- * 快捷键页签的分组与冲突呈现。
+ * Grouping and conflict display for the shortcuts tab.
  *
- * 跨作用域同键只给一条细琥珀边作为定位线索（不做光晕）：不同作用域共用组合是
- * 有意的设计（find / focusSearch 默认都是 Mod+F），把它渲染成错误会让用户去改
- * 本来无需处理的键；光晕留给悬停，避免十几行同时发光。
+ * Cross-scope shared keys only get a thin amber border as a locating cue (no glow): sharing a combination across
+ * scopes is intentional (find / focusSearch both default to Mod+F), and rendering it as an error would push users to
+ * change keys that need no change; the glow is reserved for hover so a dozen rows don't light up at once.
  *
- * 写在这里而不是用 Tailwind 的 border-warning/45，是因为基类里的
- * border-transparent 与它同为单类选择器，谁生效取决于样式表顺序而不是 class
- * 书写顺序；aria-invalid 那条能工作是因为变体在生成顺序上排在基类之后。
- * `:not([aria-invalid="true"])` 保证阻断性冲突（红）优先于提示（琥珀）。
+ * This lives here instead of Tailwind's border-warning/45 because the base class's
+ * border-transparent is an equally specific single-class selector, so which wins depends on stylesheet order, not
+ * class order; aria-invalid works because its variant is generated after the base class.
+ * `:not([aria-invalid="true"])` ensures blocking conflicts (red) take precedence over hints (amber).
  */
 /* Animate only the body: clipping the section would break its sticky header.
    Fractional grid rows follow the content height and reverse smoothly on rapid toggles. */
@@ -16317,8 +16317,8 @@ onUnmounted(() => {
   border-color: color-mix(in srgb, var(--warning) 45%, transparent);
 }
 
-/* 阻断性冲突行常显“改键 / 恢复默认”两个修复入口；清除按钮与普通行一致随悬停出现，
-   不在有问题的行上堆叠常驻控件。 */
+/* Blocking-conflict rows always show the "Rebind / Restore default" fixes; the clear button appears on hover like other rows,
+   so problem rows don't pile up permanent controls. */
 .settings-shortcut-row[data-conflict="true"] .settings-shortcut-action-button--fix {
   opacity: 1;
 }

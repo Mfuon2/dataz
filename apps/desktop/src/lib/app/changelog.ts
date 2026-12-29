@@ -71,8 +71,8 @@ export function createLatestRequestGuard() {
   };
 }
 
-export function changelogLangFromLocale(locale: string): ChangelogLang {
-  return locale === "zh-CN" || locale === "zh-TW" ? "cn" : "en";
+export function changelogLangFromLocale(_locale: string): ChangelogLang {
+  return "en";
 }
 
 export function changelogWebsiteUrl(): string {

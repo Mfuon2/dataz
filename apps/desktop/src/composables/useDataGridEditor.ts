@@ -161,7 +161,7 @@ export interface UseDataGridEditorOptions {
   confirmDangerousRowDeletion?: ComputedRef<boolean>;
   /** Optional operator review before a save is executed. Auto-save never bypasses it. */
   confirmSaveRequest?: ComputedRef<((request: DataGridSaveConfirmationRequest) => Promise<boolean>) | undefined>;
-  /** `生成 SQL 时包含数据库名` — qualify saved tables with their database. */
+  /** "Include database name in generated SQL": qualify saved tables with their database. */
   includeDatabaseNameInSaveSql?: ComputedRef<boolean>;
   initialEditColumn?: ComputedRef<number>;
   /** Converts a grid value to the text presented by the cell editor. */
@@ -180,7 +180,7 @@ export interface UseDataGridEditorOptions {
   tabId?: ComputedRef<string | undefined>;
   /** Identity of the displayed result payload; a new payload never inherits a running save. */
   resultViewGeneration?: ComputedRef<string | undefined>;
-  /** 保存成功后结果负载被原地修改时通知宿主，使缓存的字节估算失效。 */
+  /** Notifies the host when the result payload is modified in place after a successful save, invalidating the cached byte estimate. */
   onResultPayloadMutated?: () => void;
   prepareSaveBaseline?: (changes: { dirtyRows: ReadonlyMap<number, ReadonlyMap<number, CellValue>>; deletedRows: ReadonlySet<number> }) => Promise<void>;
   refreshSavedRows?: (request: SavedRowRefreshRequest) => Promise<boolean>;
@@ -1433,7 +1433,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     }
   }
 
-  // 返回实际回退的单元格数量。多格回滚合并进单次撤销快照，并同步更新待提交状态。
+  // Returns the number of cells actually reverted. Multi-cell rollbacks merge into one undo snapshot and update pending state.
   function restoreCellValues(cells: readonly { rowId: number; col: number }[]): number {
     if (isSaving.value || isConditionalUpdateActive.value || cells.length === 0) return 0;
 
@@ -1529,7 +1529,7 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     return targets.length;
   }
 
-  // 返回「是否真的回退了内容」。网格焦点下的 Esc（#11634）只有在确有改动被回退时才消费按键。
+  // Returns whether content was actually reverted. Esc with grid focus (#11634) consumes the key only when a change was reverted.
   function restoreCellValue(rowId: number, col: number): boolean {
     return restoreCellValues([{ rowId, col }]) > 0;
   }
@@ -1549,15 +1549,15 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     return restoreCellValues(targets);
   }
 
-  // #11634：Esc 取消「刚新增且从未写入」的待插入行。这类行不进 INSERT 批次
-  // （snapshotPendingSaveChanges 会跳过 untouched 行），因此撤掉它等于整体取消这次新增。
-  // 「填写过再清空」的行在首次提交时就被 updateNewRowEditedColumns 摘掉了 untouched 标记，
-  // 不在取消之列——它们必须保留在保存预览里（useDataGridEditor.spec.ts 锁定了该语义）。
+  // #11634: Esc cancels a pending insert row that was just added and never written. Such rows aren't in the INSERT batch
+  // (snapshotPendingSaveChanges skips untouched rows), so removing it cancels the whole addition.
+  // Rows that were "filled then cleared" lost their untouched flag via updateNewRowEditedColumns on first commit
+  // and are not cancelled: they must stay in the save preview (useDataGridEditor.spec.ts locks this in).
   function cancelUntouchedPendingRow(rowId: number): boolean {
     const item = getRowItem(rowId);
     if (!item?.isNew || item.newIndex === undefined) return false;
     if (isSavingNewRow(item) || !isUntouchedNewRow(item.data, item.newIndex)) return false;
-    // 走既有的未触碰行删除路径：免二次确认，且写入撤销栈
+    // Use the existing untouched-row delete path: no second confirmation, and it goes on the undo stack
     requestDeleteRows([rowId]);
     return true;
   }
@@ -1583,9 +1583,9 @@ export function useDataGridEditor(options: UseDataGridEditorOptions) {
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      // 只取消本次输入，绝不在这里顺手删掉刚新增的空行：新增行在网格里是「批量粘贴的目标」
-      // （batchAppendPaste 要求选中的是空白新增行），把「离开编辑器」和「取消新增」合并
-      // 会让习惯了 Esc 收尾的用户莫名丢掉那行。取消新增由网格焦点下的第二次 Esc 承担（#11634）。
+      // Only cancel this input; never delete the newly added empty row here: new rows are "bulk paste targets" in the grid
+      // (batchAppendPaste requires a blank new row selected), so merging "leave the editor" with "cancel the addition"
+      // would make users who habitually finish with Esc lose that row. A second Esc with grid focus cancels the addition (#11634).
       cancelEdit();
     }
   }

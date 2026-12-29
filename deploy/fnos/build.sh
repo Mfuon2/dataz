@@ -21,7 +21,7 @@ read_package_version() {
 
 version="${DATAZ_FNOS_VERSION:-$(read_package_version)}"
 image="${DATAZ_FNOS_IMAGE:-${DATAZ_FNOS_REGISTRY_REPOSITORY:-dataz}:$version}"
-changelog="${DATAZ_FNOS_CHANGELOG:-升级至 DBX ${version}。}"
+changelog="${DATAZ_FNOS_CHANGELOG:-Upgrade to DBX ${version}.}"
 
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
   echo "invalid fnOS package version: $version" >&2

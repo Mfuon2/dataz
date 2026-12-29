@@ -24,8 +24,8 @@ export function connectionCanChooseVisibleDatabases(connection: Pick<ConnectionC
 
 export function initialVisibleDatabaseSelection(databaseNames: string[], visibleDatabases: string[] | undefined, connection?: Pick<ConnectionConfig, "db_type" | "driver_profile" | "visible_databases" | "visible_database_patterns">): string[] {
   const patterns = connection?.visible_database_patterns;
-  // 通配符与显式名单取并集，和侧栏筛选保持一致；全匹配通配符会让"显示全部"的选择器
-  // 重新打开时仍勾选所有库（含系统库），而不是看起来又退回默认视图。
+  // Wildcards and the explicit list are unioned, matching the sidebar filter; a match-all wildcard keeps the "Show all" picker
+  // checking every database (including system ones) when reopened, instead of looking like it reverted to the default view.
   if (Array.isArray(visibleDatabases) || visibleDatabasePatternsAreEnabled(patterns)) {
     return filterVisibleDatabaseNames(databaseNames, visibleDatabases, patterns);
   }

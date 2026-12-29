@@ -11,10 +11,8 @@ import ptBR from "../locales/pt-BR";
 import ru from "../locales/ru";
 import tr from "../locales/tr";
 import th from "../locales/th";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
-// 「粘贴源码 SQL 自动还原」相关文案需要所有语言齐全，避免回落到英文
+// Every locale must translate the "restore SQL pasted from source code" text rather than fall back to English.
 const SETTINGS_KEYS = ["restoreSqlFromSourcePaste", "restoreSqlFromSourcePasteDescription"] as const;
 const EDITOR_KEYS = ["sqlSourcePasteRestored", "sqlSourcePasteNotDetected"] as const;
 const CONTEXT_MENU_KEYS = ["pasteRestoringSourceSql"] as const;
@@ -32,8 +30,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["ru", ru],
   ["tr", tr],
   ["th", th],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 function nested(locale: Record<string, unknown>, path: string[]): Record<string, unknown> | undefined {

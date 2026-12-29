@@ -11,8 +11,6 @@ import ptBR from "../locales/docs/pt-BR";
 import ru from "../locales/docs/ru";
 import tr from "../locales/docs/tr";
 import th from "../locales/docs/th";
-import zhCN from "../locales/docs/zh-CN";
-import zhTW from "../locales/docs/zh-TW";
 
 // These import the per-locale DOCS modules, NOT ../locales/<name>.
 //
@@ -33,8 +31,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["ru", ru],
   ["tr", tr],
   ["th", th],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 function leafKeys(value: unknown, prefix = ""): string[] {

@@ -544,8 +544,8 @@ pub async fn connect_db_with_info(
     Json(body): Json<ConnectRequest>,
 ) -> Result<Json<ConnectionConnectResult>, AppError> {
     let config = state.resolve_connection_credentials(body.config).await?;
-    // 演示模式：只允许连接已保存的连接，端点身份以存储为准，防止伪造 body
-    // 配置把服务器拨向任意主机（见 demo 模块）。
+    // Demo mode: only saved connections may be opened, and the stored endpoint identity wins, so a forged body
+    // config can't make the server dial an arbitrary host (see the demo module).
     if state.demo_mode {
         crate::demo::ensure_demo_connect_allowed(&state.app, &config).await.map_err(AppError::forbidden)?;
     }
@@ -570,14 +570,14 @@ pub async fn connect_db_with_info(
         .after_debug_cleanup_with_error(async {
             let attempt = app.begin_connection_attempt_with_client_attempt(&connection_id, body.client_attempt).await;
 
-            // save_password=false 连接：
-            // 1) 先把本次输入的密码按 owner（登录会话）记入内存会话凭据仓库，供池创建/
-            //    池重建按 owner 读取（见 apply_session_credential）；
-            // 2) 存入全局运行态 configs 的配置必须脱敏（password 恒为空），禁止明文驻留
-            //    AppState.configs——否则其他登录会话借池重建即可读到它，绕过 owner 隔离。
-            // 只有本次请求确实写入/替换了会话凭据（输入了非空密码）时，才需要在连接
-            // 失败时回滚它；无密码重连复用的是既有有效凭据，失败不应清掉它，否则瞬时的
-            // 数据库/网络抖动就会让"本次会话内记住密码"失效、下次又弹窗。
+            // save_password=false connections:
+            // 1) first record the password entered this time in the in-memory session credential store, keyed by owner (login session), so pool creation/
+            //    rebuilds read it per owner (see apply_session_credential);
+            // 2) configs stored in the global runtime `configs` must be redacted (password always empty); plaintext must never sit in
+            //    AppState.configs, or another login session could read it via a pool rebuild and bypass owner isolation.
+            // Only when this request actually wrote/replaced the session credential (a non-empty password was entered) must it be rolled back
+            // if the connection fails; a passwordless reconnect reuses an existing valid credential, and a failure must not clear it, or a transient
+            // database/network blip would undo "remember password for this session" and prompt again next time.
             let (mut runtime_config, runtime_secrets) = prepare_runtime_config(config.clone());
             dataz_core::query::plugin_plan::invalidate_gaussdb_dws_product_version(&mut runtime_config);
             let session_credential_writes = record_session_credentials(
@@ -638,8 +638,8 @@ pub async fn connect_db_with_info(
                 match app.get_or_create_pool_for_connection_attempt_with_receipt(&connection_id, None, attempt).await {
                     Ok(receipt) => receipt,
                     Err(error) => {
-                        // 连接失败：仅回滚本次请求刚写入的会话凭据，避免前端误判"已记住密码"而用
-                        // 失败密码免弹窗重试；无密码重连复用的既有凭据不受瞬时失败影响。
+                        // Connection failed: only roll back the session credential this request just wrote, so the frontend doesn't assume "password remembered" and
+                        // retry with the failed password without prompting; existing credentials reused by a passwordless reconnect survive transient failures.
                         rollback_session_credential_writes(app, &session_credential_writes);
                         return Err(AppError::from(error));
                     }
@@ -945,8 +945,8 @@ pub(super) fn connection_idle_closed_stream(state: &WebState) -> impl futures::S
                         yield event;
                     }
                 }
-                // 丢弃事件不影响正确性：前端下次触发查询时会经 `ensureConnected` 自动重连，
-                // 侧边栏状态也会在下一次刷新时对齐，因此这里只记日志、不做 resync 补偿。
+                // Dropping events doesn't affect correctness: the next query from the frontend reconnects automatically via `ensureConnected`,
+                // and the sidebar state catches up on the next refresh, so this only logs and does no resync.
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                     log::warn!("Web connection idle-closed stream skipped {skipped} messages");
                 }
@@ -956,15 +956,15 @@ pub(super) fn connection_idle_closed_stream(state: &WebState) -> impl futures::S
     }
 }
 
-/// 启动「空闲自动断开」定时清扫（issue #12112）。
+/// Starts the periodic idle auto-disconnect sweep (issue #12112).
 ///
-/// web shell 与 desktop shell 一样只负责传输：这里周期调用 core 的
-/// `sweep_idle_connections` 触发清扫，关闭结果由 core 发布到广播通道，再由
-/// [`connection_idle_closed_events`] 以 SSE 下发给浏览器。
+/// Like the desktop shell, the web shell only handles transport: it periodically calls core's
+/// `sweep_idle_connections` to trigger a sweep; core publishes the close results on a broadcast channel, and
+/// [`connection_idle_closed_events`] sends them to the browser over SSE.
 ///
-/// 用 `Weak` 持有状态：前端 WebState 被销毁后任务在下一轮自行退出。间隔取 30 秒的理由
-/// 与 desktop 侧的 `install_connection_idle_closed_bridge` 相同（面向分钟级空闲，
-/// 未启用阈值的连接会被 core 直接过滤）。
+/// State is held via `Weak`: once WebState is dropped, the task exits on its next tick. The 30-second interval has the same rationale
+/// as desktop's `install_connection_idle_closed_bridge` (it targets minute-scale idleness, and
+/// connections without a threshold are filtered out by core right away).
 pub fn start_connection_idle_sweeper(state: &Arc<WebState>) {
     let state = Arc::downgrade(state);
     tokio::spawn(async move {
@@ -992,9 +992,9 @@ pub async fn prewarm_connection(
     Ok(Json(()))
 }
 
-/// 查询连接在本次运行期是否已输入并暂存密码（`save_password=false`）。
-/// 供前端决定是否需要弹密码框；仅返回布尔状态，不泄露密码本身。
-/// 按当前登录会话（owner）查询，不会暴露其他会话的凭据状态。
+/// Whether a password has been entered and cached for the connection during this run (`save_password=false`).
+/// Lets the frontend decide whether to prompt for a password; returns only a boolean, never the password itself.
+/// Looks up by the current login session (owner), so other sessions' credential state is not exposed.
 pub async fn session_credential_status(
     State(state): State<Arc<WebState>>,
     headers: HeaderMap,
@@ -1004,8 +1004,8 @@ pub async fn session_credential_status(
     Ok(Json(state.app.session_credentials.has(&owner, &body.connection_id)))
 }
 
-/// "断开并忘记本次密码"：清除连接本次运行期的临时密码，下次连接需重新输入。
-/// 只清当前登录会话的内存凭据，不影响其他会话与持久化配置。
+/// "Disconnect and forget password": clears the connection's temporary password for this run; the next connection must enter it again.
+/// Only clears the current login session's in-memory credential; other sessions and persisted settings are unaffected.
 pub async fn forget_session_credential(
     State(state): State<Arc<WebState>>,
     headers: HeaderMap,
@@ -2979,7 +2979,7 @@ done
         config.save_password = false;
         config.password = "hunter2".to_string();
 
-        // 会话 A 以输入的密码连接（在 A 的 owner 作用域内，模拟中间件注入）。
+        // Session A connects with the entered password (inside A's owner scope, simulating middleware injection).
         let connect_guard = state.clone();
         let result = dataz_core::session_credentials::with_credential_owner(Some("token-a".to_string()), async move {
             connect_db(
@@ -3043,21 +3043,21 @@ done
     }
 
     async fn assert_session_password_is_scoped(state: &Arc<WebState>) {
-        // 全局运行态配置不含明文密码（泄露面消除）。
+        // The global runtime config holds no plaintext password (leak surface removed).
         let stored = state.app.configs.read().await.get("conn-a").cloned().unwrap();
         assert_eq!(stored.password, "");
-        // A 的凭据按 owner 记录；B 不可见。
+        // A's credential is recorded per owner; B can't see it.
         assert!(state.app.session_credentials.has("token-a", "conn-a"));
         assert!(!state.app.session_credentials.has("token-b", "conn-a"));
 
-        // A 自身重建（owner=token-a 作用域）能从会话仓库取回密码。
+        // A's own rebuild (owner=token-a scope) gets the password back from the session store.
         dataz_core::session_credentials::with_credential_owner(Some("token-a".to_string()), async {
             let mut db_config = dataz_core::connection::metadata_connection_config(&stored);
             state.app.apply_session_credential(&stored, &mut db_config, "conn-a");
             assert_eq!(db_config.password, "hunter2");
         })
         .await;
-        // 会话 B 重建只能得到空密码——拿不到 A 的密码。
+        // Session B's rebuild only gets an empty password; it can't get A's.
         dataz_core::session_credentials::with_credential_owner(Some("token-b".to_string()), async {
             let mut db_config = dataz_core::connection::metadata_connection_config(&stored);
             state.app.apply_session_credential(&stored, &mut db_config, "conn-a");
@@ -3175,8 +3175,8 @@ done
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 回归：无密码重连（复用既有会话凭据）失败时，不得清除既有凭据——瞬时
-    /// 数据库/网络故障不应让"本次会话内记住密码"失效、下次又弹窗。
+    /// Regression: a failed passwordless reconnect (reusing the existing session credential) must not clear that credential; a transient
+    /// database/network failure must not undo "remember password for this session" and prompt again next time.
     #[tokio::test]
     async fn failed_passwordless_reconnect_preserves_existing_session_credential() {
         let (state, dir) = test_web_state().await;
@@ -3186,11 +3186,11 @@ done
         config.save_password = false;
         config.password.clear();
 
-        // 会话 A 已持有该连接的有效会话凭据。
+        // Session A already holds a valid session credential for this connection.
         let _ = state.app.session_credentials.set("token-a", "conn-a", "hunter2");
         assert!(state.app.session_credentials.has("token-a", "conn-a"));
 
-        // 无密码重连（配置里没带密码，应复用既有凭据）因目标文件缺失而失败。
+        // A passwordless reconnect (no password in the config, so the existing credential should be reused) fails because the target file is missing.
         let result = connect_db(
             State(state.clone()),
             headers_a,
@@ -3199,7 +3199,7 @@ done
         .await;
         assert!(result.is_err());
 
-        // 既有会话凭据必须保留，下次重连无需重新输入密码。
+        // The existing session credential must be kept, so the next reconnect needs no password.
         assert!(state.app.session_credentials.has("token-a", "conn-a"));
 
         let _ = std::fs::remove_dir_all(dir);
@@ -3277,8 +3277,8 @@ done
         let _ = state.app.session_credentials.set("", "conn-a", "session-secret");
         state.app.configs.write().await.insert(initial.id.clone(), initial.clone());
 
-        // 持久化同步的空密码 config 覆盖运行态：save_password=false 连接仅密码
-        // 差异不应销毁池（会话密码由内存仓库提供，与运行态 config 无关）。
+        // The persisted-sync config with an empty password overwrites the runtime one: for save_password=false connections a password-only
+        // difference must not destroy the pool (the session password comes from the in-memory store, independent of the runtime config).
         let mut updated = initial.clone();
         updated.password.clear();
         let sync = sync_connection_configs(&state, std::slice::from_ref(&updated)).await;
@@ -3286,7 +3286,7 @@ done
         assert_eq!(state.app.configs.read().await.get("conn-a").map(|c| c.password.as_str()), Some(""));
         assert!(state.app.session_credentials.has("", "conn-a"));
 
-        // 真实连接参数（host）变化应销毁池，并清除旧会话凭据以便重新输入。
+        // A change in a real connection parameter (host) must destroy the pool and clear the old session credential so it can be re-entered.
         let mut host_changed = updated.clone();
         host_changed.host = "other-host.db".to_string();
         let sync2 = sync_connection_configs(&state, std::slice::from_ref(&host_changed)).await;

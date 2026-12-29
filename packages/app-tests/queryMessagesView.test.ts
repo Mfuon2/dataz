@@ -8,11 +8,9 @@ import ja from "../../apps/desktop/src/i18n/locales/ja.ts";
 import ko from "../../apps/desktop/src/i18n/locales/ko.ts";
 import tr from "../../apps/desktop/src/i18n/locales/tr.ts";
 import ptBR from "../../apps/desktop/src/i18n/locales/pt-BR.ts";
-import zhCN from "../../apps/desktop/src/i18n/locales/zh-CN.ts";
-import zhTW from "../../apps/desktop/src/i18n/locales/zh-TW.ts";
 
 test("every locale defines the query message strings", () => {
-  const locales = { az, en, es, it, ja, ko, "pt-BR": ptBR, tr, "zh-CN": zhCN, "zh-TW": zhTW };
+  const locales = { az, en, es, it, ja, ko, "pt-BR": ptBR, tr };
 
   for (const [name, locale] of Object.entries(locales)) {
     assert.ok(locale.queryMessages.empty.length > 0, `${name}: queryMessages.empty`);

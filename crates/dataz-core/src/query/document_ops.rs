@@ -9,7 +9,7 @@ pub use crate::db::vector_driver::CollectionInfo;
 
 pub use dataz_types::document::{MongoGridFsBucketInfo, MongoGridFsFileInfo};
 
-/// 侧边栏「查看索引 Mapping / 索引配置 / 索引统计」请求的只读元数据端点。
+/// Read-only metadata endpoints requested by the sidebar's "View index mapping / index settings / index stats".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ElasticsearchIndexMetadataKind {
@@ -655,8 +655,8 @@ pub async fn count_elasticsearch_documents_core(
     }
 }
 
-/// Elasticsearch/Easysearch 索引的只读元数据端点。`kind` 选择 `_mapping`
-/// （字段映射）、`_settings`（索引配置）或 `_stats`（索引统计）。
+/// Read-only metadata endpoint of an Elasticsearch/Easysearch index. `kind` selects `_mapping`
+/// (field mapping), `_settings` (index settings) or `_stats` (index statistics).
 pub async fn elasticsearch_get_index_metadata_core(
     state: &AppState,
     connection_id: &str,
@@ -690,7 +690,7 @@ pub async fn elasticsearch_get_index_metadata_core(
     }
 }
 
-/// 清空索引数据：删除全部文档，保留 mapping、settings 与别名。
+/// Clears index data: deletes all documents, keeping the mapping, settings and aliases.
 pub async fn elasticsearch_delete_all_documents_core(
     state: &AppState,
     connection_id: &str,

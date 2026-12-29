@@ -234,18 +234,18 @@ test("finds columns where every row is NULL", () => {
 });
 
 test("all-null scan handles sparse, ragged and non-candidate columns", () => {
-  // 前缀多 null 但尾行非 null 的列必须被剔除；availableIndexes 之外的列不参与
+  // Columns with leading nulls but a non-null last row must be excluded; columns outside availableIndexes are ignored
   const rows = [
     [null, 1, null, null],
     [null, null, null, null],
     [null, null, 2, null],
   ];
   assert.deepEqual(allNullColumnIndexes(rows, [0, 1, 2]), [0]);
-  // 不等宽行：短行缺失的单元格为 undefined ≠ null，剔除该列（与原实现一致）
+  // Ragged rows: missing cells in short rows are undefined ≠ null, so the column is excluded (same as the original implementation)
   assert.deepEqual(allNullColumnIndexes([[null, null], [null]], [0, 1]), [0]);
-  // 全部候选都非 null：提前收敛返回空
+  // All candidates non-null: converge early and return empty
   assert.deepEqual(allNullColumnIndexes([[1, 2]], [0, 1]), []);
-  // 乱序候选：返回顺序保持 availableIndexes 原序
+  // Unordered candidates: result keeps the original availableIndexes order
   assert.deepEqual(allNullColumnIndexes([[null, 1, null]], [2, 0]), [2, 0]);
 });
 
@@ -325,7 +325,7 @@ test("returns empty array when no columns have identical values", () => {
 });
 
 test("detects identical values by original index when middle column is hidden", () => {
-  // 行保持全宽、候选是原始列索引（模拟第 1 列被隐藏后只剩 [0, 2, 3] 可见）
+  // Rows stay full width and candidates are raw column indexes (simulates column 1 hidden, leaving [0, 2, 3] visible)
   const rows = [
     [1, "hidden_a", "same", 100],
     [2, "hidden_b", "same", 101],

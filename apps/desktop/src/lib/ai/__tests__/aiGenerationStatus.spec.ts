@@ -1,35 +1,35 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyStatusEvent, createGenerationStatus, createStatusTicker, liveAnnouncementText, markCancelling, nextStatusTickDelay, shouldShowLongRunningHint, statusText, toolLabel, STATUS_IDLE_THRESHOLD_MS, STATUS_LONG_RUNNING_THRESHOLD_MS, type AiStatusTranslate } from "@/lib/ai/aiGenerationStatus";
 
-// Mock vue-i18n `t` mirroring the zh-CN copy matrix (Issue #6743 feature 1).
+// Mock vue-i18n `t` returning a fixed copy matrix (Issue #6743 feature 1).
 const t: AiStatusTranslate = (key: string, named?: Record<string, unknown>) => {
   switch (key) {
     case "ai.status.waitingModel":
-      return `等待模型响应 · 已运行 ${named?.elapsed}s`;
+      return `Waiting for model · ${named?.elapsed}s elapsed`;
     case "ai.status.waitingModelLive":
-      return "等待模型响应";
+      return "Waiting for model";
     case "ai.status.generating":
-      return `正在生成回复 · 已运行 ${named?.elapsed}s`;
+      return `Generating reply · ${named?.elapsed}s elapsed`;
     case "ai.status.generatingLive":
-      return "正在生成回复";
+      return "Generating reply";
     case "ai.status.runningTool":
-      return `第 ${named?.turn} 轮 · 正在执行 ${named?.tool} · 已运行 ${named?.elapsed}s`;
+      return `Turn ${named?.turn} · Running ${named?.tool} · ${named?.elapsed}s elapsed`;
     case "ai.status.runningToolAction":
-      return "· 正在执行";
+      return "· Running";
     case "ai.status.turnBadge":
-      return `第 ${named?.turn} 轮`;
+      return `Turn ${named?.turn}`;
     case "ai.status.idle":
-      return `等待此步骤完成 · 最后活动 ${named?.idle}s 前`;
+      return `Waiting for this step · last activity ${named?.idle}s ago`;
     case "ai.status.idleLive":
-      return "等待此步骤完成";
+      return "Waiting for this step";
     case "ai.status.idleWithTool":
-      return `等待此步骤完成 · 最后活动 ${named?.idle}s 前 · 正在执行 ${named?.tool}`;
+      return `Waiting for this step · last activity ${named?.idle}s ago · Running ${named?.tool}`;
     case "ai.status.cancelling":
-      return "正在取消…";
+      return "Cancelling…";
     case "ai.status.toolLabels.executeSql":
-      return "执行 SQL";
+      return "Execute SQL";
     case "ai.status.toolLabels.listTables":
-      return "列出数据表";
+      return "List tables";
     default:
       return key;
   }
@@ -231,55 +231,55 @@ describe("aiGenerationStatus", () => {
   });
 
   describe("statusText copy priority", () => {
-    it("shows 等待模型响应 with elapsed when no event has arrived yet", () => {
+    it("shows Waiting for model with elapsed when no event has arrived yet", () => {
       const status = createGenerationStatus(T0);
-      expect(statusText(status, T0 + 42_000, t)).toBe("等待模型响应 · 已运行 42s");
+      expect(statusText(status, T0 + 42_000, t)).toBe("Waiting for model · 42s elapsed");
     });
 
-    it("shows 正在生成回复 after a delta", () => {
+    it("shows Generating reply after a delta", () => {
       // Delta 1s before `now` so the idle branch (20s) must NOT win.
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "text_delta", delta: "hi" }, T0 + 41_000);
-      expect(statusText(status, T0 + 42_000, t)).toBe("正在生成回复 · 已运行 42s");
+      expect(statusText(status, T0 + 42_000, t)).toBe("Generating reply · 42s elapsed");
     });
 
-    it("shows 第 N 轮 · 正在执行 {tool} for a running tool with turn + 1", () => {
+    it("shows Turn N · Running {tool} for a running tool with turn + 1", () => {
       // Tool started 1s before `now` so the idle branch (20s) must NOT win.
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "turn_start", turn: 1 }, T0 + 1_000);
       status = applyStatusEvent(status, { type: "tool_call_start", tool_call_id: "c1", tool_name: "execute_sql", args: {} }, T0 + 41_000);
-      expect(statusText(status, T0 + 42_000, t)).toBe("第 2 轮 · 正在执行 执行 SQL · 已运行 42s");
+      expect(statusText(status, T0 + 42_000, t)).toBe("Turn 2 · Running Execute SQL · 42s elapsed");
     });
 
     it("defaults the turn to 1 when a tool runs before any turn_start", () => {
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "tool_call_start", tool_call_id: "c1", tool_name: "execute_sql", args: {} }, T0 + 41_000);
-      expect(statusText(status, T0 + 42_000, t)).toBe("第 1 轮 · 正在执行 执行 SQL · 已运行 42s");
+      expect(statusText(status, T0 + 42_000, t)).toBe("Turn 1 · Running Execute SQL · 42s elapsed");
     });
 
     it("switches to the idle copy when the last event is older than 20s", () => {
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "turn_start", turn: 0 }, T0 + 1_000);
       const now = T0 + 1_000 + STATUS_IDLE_THRESHOLD_MS + 1;
-      expect(statusText(status, now, t)).toBe("等待此步骤完成 · 最后活动 21s 前");
+      expect(statusText(status, now, t)).toBe("Waiting for this step · last activity 21s ago");
     });
 
     it("idle copy appends the active tool when a tool is running", () => {
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "tool_call_start", tool_call_id: "c1", tool_name: "execute_sql", args: {} }, T0 + 1_000);
       const now = T0 + 1_000 + STATUS_IDLE_THRESHOLD_MS + 1;
-      expect(statusText(status, now, t)).toBe("等待此步骤完成 · 最后活动 21s 前 · 正在执行 执行 SQL");
+      expect(statusText(status, now, t)).toBe("Waiting for this step · last activity 21s ago · Running Execute SQL");
     });
 
     it("MUST NOT hit the idle branch when lastEventAt is undefined, even past 20s of elapsed time", () => {
       const status = createGenerationStatus(T0);
-      expect(statusText(status, T0 + 42_000, t)).toBe("等待模型响应 · 已运行 42s");
+      expect(statusText(status, T0 + 42_000, t)).toBe("Waiting for model · 42s elapsed");
     });
 
     it("shows the cancelling copy once the user requested stop", () => {
       let status = createGenerationStatus(T0);
       status = markCancelling(status, T0 + 5_000);
-      expect(statusText(status, T0 + 5_000, t)).toBe("正在取消…");
+      expect(statusText(status, T0 + 5_000, t)).toBe("Cancelling…");
     });
 
     it("returns an empty string for a finished status (line is hidden), never the 0s residue copy", () => {
@@ -292,7 +292,7 @@ describe("aiGenerationStatus", () => {
     it("a finished status never leaks the idle copy, even with a very old lastEventAt", () => {
       // Regression for the "thinking…0s" residue: the finished guard must win over
       // the idle branch (and the waitingModel fallthrough), or a completed reply
-      // could re-render "等待此步骤完成 · 最后活动 Ns 前".
+      // could re-render "Waiting for this step · last activity Ns ago".
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "turn_start", turn: 0 }, T0 + 1_000);
       status = applyStatusEvent(status, { type: "agent_end" }, T0 + 42_000);
@@ -302,16 +302,16 @@ describe("aiGenerationStatus", () => {
 
     it("rounds elapsed up to whole seconds", () => {
       const status = createGenerationStatus(T0);
-      expect(statusText(status, T0 + 1, t)).toBe("等待模型响应 · 已运行 1s");
-      expect(statusText(status, T0 + 1_000, t)).toBe("等待模型响应 · 已运行 1s");
-      expect(statusText(status, T0 + 1_001, t)).toBe("等待模型响应 · 已运行 2s");
+      expect(statusText(status, T0 + 1, t)).toBe("Waiting for model · 1s elapsed");
+      expect(statusText(status, T0 + 1_000, t)).toBe("Waiting for model · 1s elapsed");
+      expect(statusText(status, T0 + 1_001, t)).toBe("Waiting for model · 2s elapsed");
     });
 
     it("idle seconds are rounded up as well", () => {
       let status = createGenerationStatus(T0);
       status = applyStatusEvent(status, { type: "turn_start", turn: 0 }, T0 + 1_000);
       const now = T0 + 1_000 + STATUS_IDLE_THRESHOLD_MS + 1;
-      expect(statusText(status, now, t)).toContain("最后活动 21s 前");
+      expect(statusText(status, now, t)).toContain("last activity 21s ago");
     });
   });
 
@@ -326,14 +326,14 @@ describe("aiGenerationStatus", () => {
     it("announces stable state without elapsed numerals (waiting model)", () => {
       const status = createGenerationStatus(T0);
       const announced = liveAnnouncementText(status, T0 + 42_000, t);
-      expect(announced).toBe("等待模型响应");
+      expect(announced).toBe("Waiting for model");
       expectNoTickingSeconds(announced);
     });
 
     it("announces generating without elapsed numerals", () => {
       let status = applyStatusEvent(createGenerationStatus(T0), { type: "text_delta", delta: "hi" }, T0 + 41_000);
       const announced = liveAnnouncementText(status, T0 + 42_000, t);
-      expect(announced).toBe("正在生成回复");
+      expect(announced).toBe("Generating reply");
       expectNoTickingSeconds(announced);
     });
 
@@ -342,7 +342,7 @@ describe("aiGenerationStatus", () => {
       status = applyStatusEvent(status, { type: "turn_start", turn: 1 }, T0 + 1_000);
       status = applyStatusEvent(status, { type: "tool_call_start", tool_call_id: "c1", tool_name: "execute_sql", args: {} }, T0 + 41_000);
       const announced = liveAnnouncementText(status, T0 + 42_000, t);
-      expect(announced).toBe("第 2 轮 · 正在执行 执行 SQL");
+      expect(announced).toBe("Turn 2 · Running Execute SQL");
       expectNoTickingSeconds(announced);
     });
 
@@ -351,7 +351,7 @@ describe("aiGenerationStatus", () => {
       status = applyStatusEvent(status, { type: "turn_start", turn: 0 }, T0 + 1_000);
       const now = T0 + 1_000 + STATUS_IDLE_THRESHOLD_MS + 1;
       const announced = liveAnnouncementText(status, now, t);
-      expect(announced).toBe("等待此步骤完成");
+      expect(announced).toBe("Waiting for this step");
       expectNoTickingSeconds(announced);
     });
 
@@ -360,14 +360,14 @@ describe("aiGenerationStatus", () => {
       status = applyStatusEvent(status, { type: "tool_call_start", tool_call_id: "c1", tool_name: "execute_sql", args: {} }, T0 + 1_000);
       const now = T0 + 1_000 + STATUS_IDLE_THRESHOLD_MS + 1;
       const announced = liveAnnouncementText(status, now, t);
-      expect(announced).toBe("等待此步骤完成 · 正在执行 执行 SQL");
+      expect(announced).toBe("Waiting for this step · Running Execute SQL");
       expectNoTickingSeconds(announced);
     });
 
     it("announces cancelling when the user requested stop", () => {
       let status = markCancelling(createGenerationStatus(T0), T0 + 5_000);
       const announced = liveAnnouncementText(status, T0 + 5_000, t);
-      expect(announced).toBe("正在取消…");
+      expect(announced).toBe("Cancelling…");
       expectNoTickingSeconds(announced);
     });
 
@@ -394,8 +394,8 @@ describe("aiGenerationStatus", () => {
 
   describe("toolLabel", () => {
     it("resolves known tools through the i18n map", () => {
-      expect(toolLabel("execute_sql", t)).toBe("执行 SQL");
-      expect(toolLabel("list_tables", t)).toBe("列出数据表");
+      expect(toolLabel("execute_sql", t)).toBe("Execute SQL");
+      expect(toolLabel("list_tables", t)).toBe("List tables");
     });
 
     it("falls back to the raw snake_case name for unknown tools", () => {

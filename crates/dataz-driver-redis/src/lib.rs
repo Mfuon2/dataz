@@ -66,8 +66,8 @@ const VALUE_SCAN_BATCH_SIZE: usize = 32;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RedisDatabaseInfo {
     pub db: u32,
-    /// 该库的键数量。`None` 表示服务端无法给出可信数量：kvrocks 的 DBSIZE / INFO keyspace
-    /// 键数是异步统计的（要先执行 `DBSIZE SCAN`），未统计前一律返回 0，这里不把 0 当作事实。
+    /// Number of keys in this database. `None` means the server cannot give a trustworthy count: kvrocks computes
+    /// DBSIZE / INFO keyspace counts asynchronously (`DBSIZE SCAN` must run first) and reports 0 until then, so 0 is not taken as fact.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keys: Option<u64>,
 }
@@ -385,29 +385,29 @@ pub enum RedisValueData {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         next_cursor: Option<String>,
     },
-    /// kvrocks 把位图实现成独立类型（`TYPE` 返回 `bitmap`），而 Redis 里 SETBIT 写入的
-    /// 就是普通字符串，所以这个分支只会在 kvrocks 一类兼容服务上出现。kvrocks 上
-    /// `GETRANGE`/`STRLEN` 对该类型会报 WRONGTYPE，只有 `GET` 能读到与 Redis 位序一致的
-    /// 原始字节，因此这里用 GET 取内容、用 BITCOUNT 取置位数量。
+    /// kvrocks implements bitmaps as a separate type (`TYPE` returns `bitmap`), whereas SETBIT in Redis writes a
+    /// plain string, so this variant only appears on kvrocks-style compatible servers. On kvrocks,
+    /// `GETRANGE`/`STRLEN` return WRONGTYPE for this type and only `GET` reads the raw bytes in Redis bit order,
+    /// so the content comes from GET and the set-bit count from BITCOUNT.
     Bitmap {
         content: RedisBlob,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         total_bytes: Option<u64>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         truncated: bool,
-        /// `BITCOUNT` 得到的置位数量；命令不可用时为 None。
+        /// Set-bit count from `BITCOUNT`; None when the command is unavailable.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         set_bits: Option<u64>,
     },
-    /// kvrocks 的 HyperLogLog 独立类型（`TYPE` 返回 `hyperloglog`）：原始字节不可读，
-    /// 只能通过 `PFCOUNT` 展示基数估计。
+    /// kvrocks' separate HyperLogLog type (`TYPE` returns `hyperloglog`): the raw bytes are unreadable,
+    /// so only the `PFCOUNT` cardinality estimate is shown.
     #[serde(rename = "hyperloglog")]
     HyperLogLog {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         count: Option<u64>,
     },
-    /// 服务端返回了 Dataz 尚未支持的类型（如 kvrocks 的 `timeseries`/`TDIS-TYPE`）。
-    /// 带上原始类型名，前端据此给出明确提示，而不是渲染成空值。
+    /// The server returned a type Dataz does not support yet (e.g. kvrocks `timeseries`/`TDIS-TYPE`).
+    /// Carries the raw type name so the frontend can show a clear message instead of rendering an empty value.
     Unknown { redis_type: String },
 }
 
@@ -1719,10 +1719,10 @@ where
 {
     let info: String = redis::cmd("INFO").arg("keyspace").query_async(con).await.map_err(|e| e.to_string())?;
 
-    // kvrocks 的键数是异步统计出来的（官方文档：需要先执行 `DBSIZE SCAN` 才会更新
-    // DBSIZE 与 INFO keyspace），未统计前它会把 dbN 的 keys 全部报成 0，并在 keyspace
-    // 段里带上 `last_dbsize_scan_timestamp:0`。识别到这个标记时不把 0 当成真实数量，
-    // 避免侧边栏显示 "db0 (0)" 这类误导信息。
+    // kvrocks computes key counts asynchronously (per its docs, `DBSIZE SCAN` must run before DBSIZE and
+    // INFO keyspace are updated); until then it reports 0 keys for every dbN and adds
+    // `last_dbsize_scan_timestamp:0` to the keyspace section. When that marker is present, 0 is not treated as
+    // a real count, so the sidebar does not show misleading entries like "db0 (0)".
     let keyspace_counts_are_stale = info.lines().any(|line| {
         line.split_once(':').is_some_and(|(key, value)| {
             key.trim().eq_ignore_ascii_case("last_dbsize_scan_timestamp") && value.trim() == "0"
@@ -3656,8 +3656,8 @@ where
                 } else {
                     String::new()
                 };
-                // 精确命中单个 key 时顺带查询一次 TTL（O(1) 命令），
-                // 让前端列表行无需再点开 key 就能看到过期信息。
+                // On an exact single-key match, also fetch its TTL (an O(1) command)
+                // so the frontend list row shows expiry without opening the key.
                 let key_ttl: i64 = if include_types {
                     redis::cmd("TTL").arg(pattern).query_async(con).await.unwrap_or(-2)
                 } else {
@@ -4025,24 +4025,24 @@ where
                 redis::cmd("JSON.GET").arg(key).query_async(con).await.map_err(|e| e.to_string())?;
             RedisValueData::Json { value: redis_json_raw_to_text(raw)? }
         }
-        // kvrocks 的位图/HLL 是独立类型，标准 Redis 类型表里没有它们；不处理就会落到
-        // Unknown，界面上表现为“能看到 Key、看不到值”（issue #10406）。
+        // kvrocks bitmaps/HLLs are separate types missing from the standard Redis type table; without handling they
+        // fall into Unknown, which shows up as "key visible, value missing" (issue #10406).
         "bitmap" => {
-            // kvrocks 对位图类型只开放 GET（GETRANGE/STRLEN 会报 WRONGTYPE），
-            // 且 GET 返回的字节与 Redis 位序一致，可直接按字符串预览。
+            // kvrocks only allows GET on bitmaps (GETRANGE/STRLEN return WRONGTYPE),
+            // and GET returns bytes in Redis bit order, so they can be previewed as a string.
             let raw: RedisRawValue = redis::cmd("GET").arg(key).query_async(con).await.map_err(|e| e.to_string())?;
             let mut bytes = redis_value_to_bytes(raw).unwrap_or_default();
             let truncated = bytes.len() > preview_limit_bytes;
             if truncated {
                 bytes.truncate(preview_limit_bytes);
             }
-            // 截断后拿不到准确长度（kvrocks 位图没有可用的 STRLEN），置空交给前端按未知处理
+            // After truncation the exact length is unknown (kvrocks bitmaps have no usable STRLEN); leave it empty for the frontend to treat as unknown
             let total_bytes = (!truncated).then_some(bytes.len() as u64);
             let set_bits: Option<u64> = redis::cmd("BITCOUNT").arg(key).query_async(con).await.ok();
             RedisValueData::Bitmap { content: redis_blob_from_bytes(&bytes), total_bytes, truncated, set_bits }
         }
         "hyperloglog" => {
-            // HLL 原始字节不可读，基数估计是唯一可展示的数据
+            // HLL raw bytes are unreadable; the cardinality estimate is the only displayable data
             let count: Option<u64> = redis::cmd("PFCOUNT").arg(key).query_async(con).await.ok();
             RedisValueData::HyperLogLog { count }
         }
@@ -8530,7 +8530,7 @@ mod tests {
         server.abort();
     }
 
-    // 既有的降级路径：CONFIG 被改名/拒绝时用 Dataz 默认值，键数量仍来自 INFO keyspace。
+    // Existing fallback: when CONFIG is renamed/denied, use Dataz defaults; key counts still come from INFO keyspace.
     #[tokio::test]
     async fn database_list_degrades_when_the_config_probe_is_denied() {
         let (address, server) = database_list_mock(MetadataReply::Deny, MetadataReply::Answer).await;
@@ -8543,7 +8543,7 @@ mod tests {
         server.abort();
     }
 
-    // #12426：服务端/代理不回答 CONFIG 时返回超时错误，而不是让选择器一直等待。
+    // #12426: when the server/proxy never answers CONFIG, return a timeout error instead of leaving the picker waiting.
     #[tokio::test]
     async fn database_list_reports_a_timeout_when_the_config_probe_stays_silent() {
         let (address, server) = database_list_mock(MetadataReply::Silent, MetadataReply::Answer).await;
@@ -8555,7 +8555,7 @@ mod tests {
         server.abort();
     }
 
-    // #12426：INFO keyspace 一直不回答时返回超时错误，而不是无限等待。
+    // #12426: when INFO keyspace never answers, return a timeout error instead of waiting forever.
     #[tokio::test]
     async fn database_list_reports_a_timeout_when_the_keyspace_probe_stays_silent() {
         let (address, server) = database_list_mock(MetadataReply::Answer, MetadataReply::Silent).await;
@@ -10628,7 +10628,7 @@ mod tests {
 
     #[tokio::test]
     async fn scan_keys_batch_skips_type_and_ttl_when_metadata_disabled() {
-        // include_types=false 是“加载全部”的百万 key 链路，不能多发出任何 TYPE/TTL 命令
+        // include_types=false is the "load all" path for millions of keys; it must not send any extra TYPE/TTL commands
         let mut con = FakeRedisConnection::new(vec![RedisRawValue::Int(1), scan_response("0", vec!["cache:b"])]);
 
         let result = super::scan_keys_batch(&mut con, 0, "*", 100, 1, false).await.unwrap();

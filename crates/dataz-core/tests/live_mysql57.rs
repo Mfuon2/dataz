@@ -112,7 +112,7 @@ async fn live_mysql57_checksum_table_returns_native_result_set() {
     let url = std::env::var("DBX_LIVE_MYSQL57_URL").expect("DBX_LIVE_MYSQL57_URL");
     let pool = dataz_core::db::mysql::connect(&url, std::time::Duration::from_secs(5)).await.unwrap();
 
-    // 使用部署脚本预置的表验证 MySQL 5.7 原生 CHECKSUM TABLE 返回值没有被执行器丢弃。
+    // Use the table pre-created by the deployment script to verify the executor doesn't drop MySQL 5.7's native CHECKSUM TABLE result.
     let result = dataz_core::db::mysql::execute_query_with_max_rows(
         &pool,
         "CHECKSUM TABLE `dbx_smoke`",

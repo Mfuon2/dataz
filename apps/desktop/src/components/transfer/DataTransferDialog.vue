@@ -231,8 +231,8 @@ const showCrossFamilyViewHint = computed(() => {
   if (!allowed.includes("VIEW")) return false;
   return !isSameTransferFamily(transferDatabaseTypeForConnection(sourceConfig), transferDatabaseTypeForConnection(targetConfig)) && (selectedObjects.value.VIEW?.size ?? 0) > 0;
 });
-// 「批量录入」允许的 schema.table / db.table 前缀：取当前源已选的 catalog / 库 / schema，
-// 便于用户从其他工具粘贴带前缀的对象名；全为空时前端退化为只按对象名匹配。
+// schema.table / db.table prefixes allowed by "Bulk entry": taken from the catalog / database / schema selected on the source,
+// so users can paste prefixed object names from other tools; when all are empty the frontend matches by object name only.
 const objectQualifiers = computed(() => [sourceCatalog.value, sourceDatabase.value, sourceSchema.value].filter((value) => value.trim().length > 0));
 
 const pendingSourceSchemaPrefill = ref("");
@@ -590,8 +590,8 @@ async function loadCatalogs(connectionId: string, side: "source" | "target", isC
     }
     return;
   }
-  // 竞态防护：请求发出后若用户切换了连接，旧连接的回调必须丢弃，
-  // 不允许过期结果覆盖新选择（一切以最新选择的连接为准）。
+  // Race guard: if the user switches connections after the request is sent, the old connection's callback must be dropped,
+  // so stale results never overwrite the new selection (the latest selected connection always wins).
   const isStale = () => isCancelled() || (side === "source" ? sourceConnectionId.value !== connectionId : targetConnectionId.value !== connectionId);
   try {
     const catalogs = await api.listDorisCatalogs(connectionId);
@@ -617,7 +617,7 @@ async function loadCatalogs(connectionId: string, side: "source" | "target", isC
 
 async function loadDatabases(connectionId: string, target: "source" | "target", isCancelled: () => boolean = () => false) {
   if (!connectionId) return;
-  // 竞态防护：连接切换后，旧连接的数据库列表回调直接丢弃。
+  // Race guard: after a connection switch, drop the old connection's database list callback.
   const isStale = () => isCancelled() || (target === "source" ? sourceConnectionId.value !== connectionId : targetConnectionId.value !== connectionId);
   try {
     await store.ensureConnected(connectionId);
@@ -642,7 +642,7 @@ async function loadDatabases(connectionId: string, target: "source" | "target", 
 
 async function loadDatabasesForCatalog(connectionId: string, catalog: string, target: "source" | "target", isCancelled: () => boolean = () => false) {
   if (!connectionId || !catalog) return;
-  // 竞态防护：连接或 catalog 切换后，旧请求的数据库列表回调直接丢弃。
+  // Race guard: after a connection or catalog switch, drop the stale request's database list callback.
   const isStale = () => {
     const currentConnection = target === "source" ? sourceConnectionId.value : targetConnectionId.value;
     const currentCatalog = target === "source" ? sourceCatalog.value : targetCatalog.value;
@@ -671,7 +671,7 @@ async function loadDatabasesForCatalog(connectionId: string, catalog: string, ta
 
 async function loadSchemas(connectionId: string, database: string, side: "source" | "target", preferredSchema = "", isCancelled: () => boolean = () => false) {
   if (!connectionId) return;
-  // 竞态防护：连接或数据库切换后，旧请求的 schema 列表回调直接丢弃。
+  // Race guard: after a connection or database switch, drop the stale request's schema list callback.
   const isStale = () => {
     const currentConnection = side === "source" ? sourceConnectionId.value : targetConnectionId.value;
     const currentDatabase = side === "source" ? sourceDatabaseName.value : targetDatabaseName.value;
@@ -774,8 +774,8 @@ async function loadObjects(isCancelled: () => boolean = () => false) {
     objectGroups.value = {};
     return;
   }
-  // 竞态防护：捕获发起时的上下文快照，加载期间用户切换连接/数据库/Schema 后，
-  // 旧请求的对象列表回调直接丢弃，不覆盖新选择对应的状态。
+  // Race guard: snapshot the context at request time; if the user switches connection/database/schema while loading,
+  // the stale request's object list callback is dropped and doesn't overwrite the state for the new selection.
   const catalog = sourceCatalog.value || undefined;
   const schemaValue = sourceSchema.value;
   const isStale = () => isCancelled() || sourceConnectionId.value !== connectionId || sourceDatabase.value !== databaseOption || (sourceCatalog.value || undefined) !== catalog || sourceSchema.value !== schemaValue;
@@ -848,7 +848,7 @@ watch(sourceConnectionId, async (id) => {
   pendingSelectedTablesPrefill.value = null;
   if (isCatalogCapable(id)) {
     await loadCatalogs(id, "source");
-    // await 期间连接可能已被切换，旧链直接放弃，后续加载由新连接的 watcher 负责
+    // The connection may have switched during the await; abandon the old chain, the new connection's watcher handles further loading
     if (sourceConnectionId.value !== id) return;
     if (sourceCatalog.value) {
       await loadDatabasesForCatalog(id, sourceCatalog.value, "source");
@@ -922,7 +922,7 @@ watch(targetConnectionId, async (id) => {
   pendingTargetSchemaPrefill.value = "";
   if (isCatalogCapable(id)) {
     await loadCatalogs(id, "target");
-    // await 期间连接可能已被切换，旧链直接放弃，后续加载由新连接的 watcher 负责
+    // The connection may have switched during the await; abandon the old chain, the new connection's watcher handles further loading
     if (targetConnectionId.value !== id) return;
     if (targetCatalog.value) {
       await loadDatabasesForCatalog(id, targetCatalog.value, "target");
@@ -1092,8 +1092,8 @@ function resetState(cancelTaskLoad = true) {
 }
 
 /**
- * 交换源和目标两侧：连接、Catalog、数据库、Schema 的选择随各自一侧整体互换，
- * 一次点击即可反转传输方向。对象树只属于源端，旧选择作废，按新源端重新加载。
+ * Swap source and target: connection, catalog, database and schema selections are exchanged side by side,
+ * reversing the transfer direction in one click. The object tree belongs to the source only, so the old selection is discarded and reloaded for the new source.
  */
 function swapSourceAndTarget() {
   createTargetDatabase.value = false;
@@ -1117,19 +1117,19 @@ function swapSourceAndTarget() {
   };
 
   if (sourceState.connectionId === targetState.connectionId && sourceState.catalog === targetState.catalog && sourceState.database === targetState.database && sourceState.schema === targetState.schema) {
-    // 两侧选择完全相同（含都未选择）时交换没有意义
+    // Swapping is pointless when both sides are identical (including both unselected)
     return;
   }
 
-  // 若正在加载已保存任务，先取消，避免任务加载链覆盖交换后的状态
+  // If a saved task is loading, cancel it first so the task-loading chain doesn't overwrite the swapped state
   taskLoadTracker.cancel();
   pendingSourceSchemaPrefill.value = "";
   pendingTargetSchemaPrefill.value = "";
   pendingSelectedTablesPrefill.value = null;
   pendingSelectedObjectsPrefill.value = null;
 
-  // 只在值确实变化时设置一次性跳过标记：标记由对应 watcher 消费，
-  // 若值未变则 watcher 不会触发，残留标记会误吞后续一次真实变更。
+  // Only set the one-shot skip flag when the value actually changes: the flag is consumed by the matching watcher,
+  // and if the value doesn't change the watcher never fires, so a leftover flag would swallow the next real change.
   if (sourceConnectionId.value !== targetState.connectionId) {
     skipSourceWatch.value = true;
     sourceConnectionId.value = targetState.connectionId;
@@ -1167,7 +1167,7 @@ function swapSourceAndTarget() {
   targetSchema.value = sourceState.schema;
   targetSchemas.value = sourceState.schemas;
 
-  // 对象树始终跟随源端：新源端是旧目标端，旧选择已无意义，清空后重新加载
+  // The object tree always follows the source: the new source is the old target, the old selection is meaningless, so clear and reload
   objectGroups.value = {};
   selectedObjects.value = {};
   tableFilters.value = {};

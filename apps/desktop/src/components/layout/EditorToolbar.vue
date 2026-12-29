@@ -78,7 +78,7 @@ const props = defineProps<{
   hasExecutableSql: boolean;
   /** The executable SQL contains a DML statement; fallback for the preview button when `canPreviewChanges` is not provided. */
   executableSqlMayContainDml: boolean;
-  /** 来自 QueryEditor 的实时“当前语句是否为可预览 DML”信号；未提供时退回可编辑文档启发式。 */
+  /** Live signal from QueryEditor: whether the current statement is previewable DML; when absent, falls back to the editable-document heuristic. */
   canPreviewChanges?: boolean;
   explainMode?: string;
   blockDangerousRedisCommands?: boolean;
@@ -529,11 +529,11 @@ watch(activeConnectionValue, (connectionId) => {
 });
 
 /**
- * 用户在侧栏显式关闭过、且还没重新连上的连接。
+ * Connections the user explicitly closed in the sidebar and hasn't reconnected yet.
  *
- * 下面三个 watchEffect 是自动预取（挂载工具栏、切页签/切库时拉下拉选项），不代表用户
- * 想连接；对显式关闭的连接必须跳过，否则残留页签一被激活就把连接连回来。它同时是这些
- * 效果的响应式依赖：用户重连后标记消失，预取会自然补上。
+ * The three watchEffects below are automatic prefetches (dropdown options loaded on toolbar mount and tab/database switch), not a sign the user
+ * wants to connect; explicitly closed connections must be skipped, or activating a leftover tab would reconnect them. This is also a
+ * reactive dependency of those effects: once the user reconnects the mark goes away and the prefetch runs.
  */
 const activeConnectionClosedByUser = computed(() => (props.activeConnection ? connectionStore.isConnectionClosedByUser(props.activeConnection.id) : false));
 

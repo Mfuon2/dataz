@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
 
 const props = defineProps<{ text?: string; fontSize?: number; color?: string }>();
-const { locale } = useI18n();
-const watermarkText = computed(() => props.text ?? (locale.value.startsWith("zh") ? "生产环境" : "PROD"));
+const watermarkText = computed(() => props.text ?? "PROD");
 </script>
 
 <template>

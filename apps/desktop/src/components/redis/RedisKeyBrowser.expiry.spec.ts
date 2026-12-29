@@ -917,12 +917,12 @@ describe("RedisKeyBrowser TTL list badges and no-expiry filter", () => {
     });
     mountBrowser();
     await settle();
-    // 初始 "*" 浏览是树模式且分组默认折叠；切到 key 搜索后走平铺行，leaf 直接可见
+    // The initial "*" browse is tree mode with groups collapsed by default; after switching to key search it uses flat rows, so leaves are visible
     await submitKeySearch("session");
 
     expect(document.body.textContent).toContain("session:a");
-    // 永不过期（TTL = -1）显示为本地化的 redis.noExpiry 文案，
-    // 剩余 3600 秒显示为加载时刻快照 redis.ttlHour（测试未配置 i18n 文案时回退为 key）
+    // No expiry (TTL = -1) shows the localized redis.noExpiry text;
+    // 3600 seconds remaining shows the load-time snapshot redis.ttlHour (falls back to the key when the test has no i18n text)
     expect(document.body.textContent).toContain("redis.noExpiry");
     expect(document.body.textContent).toContain("redis.ttlHour");
 
@@ -975,14 +975,14 @@ describe("RedisKeyBrowser TTL list badges and no-expiry filter", () => {
       await settle();
       await submitKeySearch("cache");
 
-      // 刚加载时流逝为 0，60 秒只展示分钟单位（未配置文案时回退为 key）
+      // Right after loading, elapsed is 0; 60 seconds shows only the minute unit (falls back to the key without text)
       expect(document.body.textContent).toContain("redis.ttlMinute");
 
       const scanCalls = mocks.redisScanKeysBatch.mock.calls.length;
       await vi.advanceTimersByTimeAsync(5000);
       await settle();
 
-      // 倒计时是纯本地计算，不发额外请求；55 秒只展示秒单位
+      // The countdown is computed locally with no extra requests; 55 seconds shows only the second unit
       expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(scanCalls);
       expect(document.body.textContent).toContain("redis.ttlSecond");
       expect(document.body.textContent).not.toContain("redis.ttlMinute");
@@ -1013,7 +1013,7 @@ describe("RedisKeyBrowser TTL list badges and no-expiry filter", () => {
       await vi.advanceTimersByTimeAsync(2000);
       await settle();
 
-      // 倒计时归零后展示已过期文案，而不是停留在旧快照
+      // When the countdown hits zero it shows the expired text instead of staying on the old snapshot
       expect(document.body.textContent).toContain("redis.expired");
     } finally {
       vi.useRealTimers();
@@ -1651,10 +1651,10 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
     requiredElement<HTMLButtonElement>("[data-test-danger-confirm]").click();
     await settle();
 
-    // 整个前缀在服务端删除（未加载的子键也在内），不再按已加载行逐个删
+    // The whole prefix is deleted server-side (including unloaded child keys), not loaded rows one by one
     expect(mocks.redisDeleteKeysByPattern).toHaveBeenCalledWith("connection", 0, "MCP:*");
     expect(mocks.redisDeleteKeys).not.toHaveBeenCalled();
-    // 整个 MCP 分组消失，前缀之外的分组保留
+    // The whole MCP group disappears; groups outside the prefix remain
     expect(groupRowOrUndefined("MCP")).toBeUndefined();
     expect(groupRow("OTHER")).toBeDefined();
     expect(mocks.updateRedisDbKeyStats).toHaveBeenCalledWith("connection", 0, { loaded: 1, totalDelta: -3001 });

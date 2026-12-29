@@ -428,7 +428,8 @@ fn unique_headers(headers: &[String]) -> Result<Vec<String>, MongoImportIssue> {
     let mut seen = HashSet::new();
     let mut names = Vec::with_capacity(headers.len());
     for (index, header) in headers.iter().enumerate() {
-        // 表头也走导出侧的公式中和（'-total 之类），剥离后才还原字段名
+        // Headers also went through export-side formula neutralisation (e.g. '-total); strip it to recover the field
+        // name
         let name = strip_formula_guard(header.trim().trim_start_matches('\u{feff}')).to_string();
         if name.is_empty() {
             return Err(MongoImportIssue::new("EMPTY_HEADER", format!("CSV header at column {} is empty", index + 1))

@@ -960,18 +960,18 @@ fn format_pg_timestamptz(value: DateTime<Utc>) -> String {
     value.to_rfc3339()
 }
 
-/// 时间类型解码失败后的回退目标，与原 if 链中时间分支之后的匹配顺序一一对应。
+/// Fallback target after temporal decoding fails; matches, one to one, the order of the branches that followed the temporal branch in the original if chain.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PgTemporalFallback {
-    /// 数组类型名（下划线开头）落到通用数组解码。
+    /// Array type names (leading underscore) fall through to generic array decoding.
     GenericArray,
-    /// `VECTOR(...)` 形式的类型名落到 pgvector 解码。
+    /// Type names of the form `VECTOR(...)` fall through to pgvector decoding.
     Vector,
-    /// 其余落到通用试探链。
+    /// Everything else falls through to the generic probe chain.
     Probe,
 }
 
-/// 每列一次的类型分类结果，避免在逐单元格路径上重复 `to_uppercase` 与字符串比较链。
+/// Per-column type classification, computed once to avoid repeating `to_uppercase` and string comparison chains per cell.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PgColType {
     Bytea,
@@ -5727,9 +5727,9 @@ fn postgres_partition_tree_sql() -> &'static str {
      ORDER BY t.oid"
 }
 
-/// 9.x 没有 relispartition/relpartbound/pg_get_partkeydef，主查询会用到一个
-/// 不存在的列，直接报错；旧式 INHERITS 子表在 9.x 按普通表处理，
-/// 这里只返回请求的关系本身。
+/// 9.x has no relispartition/relpartbound/pg_get_partkeydef, so the main query would reference a
+/// missing column and fail. Old-style INHERITS children are treated as ordinary tables on 9.x;
+/// this only returns the requested relation itself.
 ///
 /// Pre-10 servers lack the declarative-partition catalog (relispartition /
 /// relpartbound / pg_get_partkeydef) the primary query needs; old-style
@@ -6996,8 +6996,8 @@ fn postgres_table_partition_info_sql() -> &'static str {
      LIMIT 1"
 }
 
-/// 9.x 没有分区父表（也没有 relpartbound/pg_get_partkeydef），只保留
-/// 外部表字段，其余列给 NULL，列序与主查询保持一致。
+/// 9.x has no partitioned parent tables (nor relpartbound/pg_get_partkeydef): keep only the
+/// foreign-table fields and return NULL for the rest, with the same column order as the main query.
 ///
 /// Pre-10 servers have no partition parent (nor the 10+ columns/functions);
 /// only the foreign-table fields are kept, same column order as the primary.
@@ -11615,7 +11615,7 @@ fn postgres_table_dependencies_sql() -> &'static str {
      ORDER BY table_name, ref_table"
 }
 
-/// 9.x 没有 relispartition；INHERITS 子表同样要先建父表，所以保留这条边。
+/// 9.x has no relispartition; an INHERITS child also requires its parent to be created first, so keep this edge.
 ///
 /// No relispartition pre-10; INHERITS children still need their parent
 /// created first, so the edge is kept without the filter.
@@ -14473,7 +14473,7 @@ mod tests {
         assert_eq!(classify_pg_type("_time"), PgColType::Temporal { fallback: PgTemporalFallback::GenericArray });
         assert_eq!(classify_pg_type("_timetz"), PgColType::Temporal { fallback: PgTemporalFallback::GenericArray });
         assert_eq!(classify_pg_type("_interval"), PgColType::Temporal { fallback: PgTemporalFallback::GenericArray });
-        // 同时命中时间关键字与 VECTOR( 前缀的类型名，原实现时间解码失败后走 vector 分支
+        // A type name matching both a temporal keyword and the VECTOR( prefix: the original implementation fell through to the vector branch after temporal decoding failed
         assert_eq!(classify_pg_type("vector(timestamp)"), PgColType::Temporal { fallback: PgTemporalFallback::Vector });
         assert_eq!(classify_pg_type("numeric"), PgColType::Numeric);
         assert_eq!(classify_pg_type("money"), PgColType::Money);
@@ -15667,8 +15667,8 @@ cat >&3"#,
         // `pg_inherits` row (no `relispartition` filter) — matching the 9.x
         // compat path which never had the column to filter on.
         assert!(!sql.contains("relispartition"));
-        // 兼容版面向 9.x：不能引用 relispartition，但 INHERITS 边要保留
-        // （旧式子表同样要先建父表）。
+        // The compatibility version targets 9.x: it must not reference relispartition, but INHERITS edges are kept
+        // (old-style children also require their parent to be created first).
         assert!(!compat_sql.contains("relispartition"));
         assert!(compat_sql.contains("pg_catalog.pg_inherits"));
         assert!(compat_sql.contains("con.contype = 'f'"));
@@ -16806,8 +16806,8 @@ cat >&3"#,
         assert!(info_sql.contains("fs.srvname"));
         assert!(info_sql.contains("ft.ftoptions"));
         assert!(info_sql.contains("c.relkind IN ('r','p','f')"));
-        // 兼容版面向 9.x：没有 relispartition/relpartbound/pg_get_partkeydef，
-        // 但保留了与主查询一致的列序和 LIMIT 形状。
+        // The compatibility version targets 9.x: no relispartition/relpartbound/pg_get_partkeydef,
+        // but it keeps the main query's column order and LIMIT shape.
         assert!(!info_compat_sql.contains("relispartition"));
         assert!(!info_compat_sql.contains("relpartbound"));
         assert!(!info_compat_sql.contains("pg_get_partkeydef"));
@@ -16833,8 +16833,8 @@ cat >&3"#,
         let sql = postgres_partition_tree_sql();
         let compat_sql = postgres_partition_tree_compat_sql();
 
-        // 主查询只支持 PostgreSQL 10+（声明式分区）；兼容版不能引用任何
-        // 10+ 的目录列/函数。
+        // The main query only supports PostgreSQL 10+ (declarative partitioning); the compatibility version must
+        // not reference any 10+ catalog columns or functions.
         assert!(sql.contains("c.relispartition"));
         assert!(sql.contains("pg_catalog.pg_get_expr(c.relpartbound"));
         assert!(sql.contains("pg_catalog.pg_get_partkeydef"));

@@ -1,19 +1,19 @@
-// 加密导出的密码短语只保留在当前会话的内存中，应用重启或页面刷新后自动清空。
-// 相比 localStorage 等持久化存储，明文密钥不会长期落盘，
-// 同源脚本或 WebView 存储检查都无法在会话之外读取到它。
+// The encrypted-export passphrase is kept only in this session's memory and cleared on app restart or page reload.
+// Unlike persistent storage such as localStorage, the plaintext secret never sits on disk,
+// and neither same-origin scripts nor WebView storage inspection can read it outside the session.
 let rememberedExportPassphrase = "";
 
-// 记住本次加密导出使用的密码短语，同一会话内下次打开导出对话框时自动回显
+// Remember the passphrase used for this encrypted export, so the export dialog prefills it next time in the same session
 export function rememberExportPassphrase(passphrase: string) {
   rememberedExportPassphrase = passphrase;
 }
 
-// 读取本会话上次加密导出使用的密码短语，没有则返回空字符串
+// Read the passphrase used by the last encrypted export in this session, or an empty string
 export function getRememberedExportPassphrase(): string {
   return rememberedExportPassphrase;
 }
 
-// 清空记住的密码短语，供测试重置会话状态使用
+// Clear the remembered passphrase; used by tests to reset session state
 export function clearRememberedExportPassphrase() {
   rememberedExportPassphrase = "";
 }

@@ -2677,7 +2677,7 @@ mod tests {
         validate_contributions(&[workbench, command], false, true, &plugin_dir, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
 
-        // options_action 方法名非法拒收。
+        // An invalid options_action method name is rejected.
         let bad = serde_json::from_value::<PluginContribution>(serde_json::json!({
             "type": "command", "id": "cmd", "label": "C",
             "action": { "type": "open-workbench", "workbench": "sample.main", "options_action": "local terminal" }

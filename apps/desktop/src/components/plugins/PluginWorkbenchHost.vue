@@ -92,16 +92,15 @@ const aiConfirmRemember = ref(false);
 let aiConfirmResolve: ((decision: PluginAiConfirmDecision) => void) | undefined;
 
 function formatPluginAiContextLabel(): string {
-  const zh = appLocale.value.startsWith("zh");
   const parts: string[] = [];
   const connectionId = typeof props.context?.connectionId === "string" ? props.context.connectionId : "";
   if (connectionId) {
     const connectionName = useConnectionStore().getConfig(connectionId)?.name || connectionId;
-    parts.push(`${zh ? "连接" : "Connection"}: ${connectionName}`);
+    parts.push(`Connection: ${connectionName}`);
   }
   for (const key of ["database", "schema"] as const) {
     const value = props.context?.[key];
-    if (typeof value === "string" && value.trim()) parts.push(`${zh ? (key === "database" ? "数据库" : "模式") : key === "database" ? "Database" : "Schema"}: ${value.trim()}`);
+    if (typeof value === "string" && value.trim()) parts.push(`${key === "database" ? "Database" : "Schema"}: ${value.trim()}`);
   }
   return parts.join(" · ");
 }
@@ -133,22 +132,21 @@ const aiCompletion = createPluginAiCompletion({
     return await aiCancelStream(sessionId);
   },
   confirm: async (pluginName, model, preview) => {
-    const zh = appLocale.value.startsWith("zh");
-    const message = zh ? `插件「${pluginName}」将把准备的文本发送给「${model.name} / ${model.model}」，并读取生成结果。` : `Plugin "${pluginName}" will send its prepared text to "${model.name} / ${model.model}" and receive the generated result.`;
+    const message = `Plugin "${pluginName}" will send its prepared text to "${model.name} / ${model.model}" and receive the generated result.`;
     const contextLabel = formatPluginAiContextLabel();
     return await new Promise<PluginAiConfirmDecision>((resolve) => {
       aiConfirmResolve = resolve;
       aiConfirmRemember.value = false;
       aiConfirmDialog.value = {
-        title: zh ? "插件 AI 生成" : "Plugin AI generation",
+        title: "Plugin AI generation",
         message,
         preview,
-        previewHeading: zh ? "将发送的内容（首行）" : "Content to send (first line)",
-        sizeLabel: zh ? `全文 ${preview.bytes} 字节` : `${preview.bytes} bytes total`,
-        contextLabel: contextLabel ? `${zh ? "上下文" : "Context"}: ${contextLabel}` : "",
-        rememberLabel: zh ? "本工作台内不再询问" : "Don't ask again in this workbench",
-        continueLabel: zh ? "继续" : "Continue",
-        cancelLabel: zh ? "取消" : "Cancel",
+        previewHeading: "Content to send (first line)",
+        sizeLabel: `${preview.bytes} bytes total`,
+        contextLabel: contextLabel ? `Context: ${contextLabel}` : "",
+        rememberLabel: "Don't ask again in this workbench",
+        continueLabel: "Continue",
+        cancelLabel: "Cancel",
       };
     });
   },

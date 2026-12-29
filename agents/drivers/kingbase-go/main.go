@@ -1990,9 +1990,9 @@ func normalizeValue(value any, columnTypeName string) any {
 	case nil:
 		return nil
 	case []byte:
-		// bit / bit varying 是位串，数据库自带工具和 DBX 内置驱动都按 `0`/`1`/`10101010`
-		// 展示。gokb 在文本协议下给出 `'0'`/`'1'` 文本，但 MySQL 兼容模式以及部分集群版本
-		// 会把位字段当裸字节返回，落到通用分支就成了 `$binary`（网格里表现为 `0x00`/`0x01`）。
+		// bit / bit varying are bit strings; the database's own tools and DBX's built-in drivers show `0`/`1`/`10101010`.
+		// gokb returns `'0'`/`'1'` text over the text protocol, but MySQL compatibility mode and some cluster versions
+		// return bit fields as raw bytes, which the generic branch turns into `$binary` (shown in the grid as `0x00`/`0x01`).
 		if isKingbaseBitType(columnTypeName) {
 			if bits, ok := decodeKingbaseBitString(typed, kingbaseBitTypeWidth(columnTypeName)); ok {
 				return bits
@@ -2084,7 +2084,7 @@ func normalizedKingbaseColumnType(columnTypeName string) string {
 func isKingbaseBitType(columnTypeName string) bool {
 	normalized := normalizedKingbaseColumnType(columnTypeName)
 	if strings.HasSuffix(normalized, "[]") {
-		// 位串数组的元素由 gokb 解成文本数组，不走这里的字节解码。
+		// gokb decodes bit-string array elements into a text array, so they skip this byte decoding.
 		return false
 	}
 	switch normalized {

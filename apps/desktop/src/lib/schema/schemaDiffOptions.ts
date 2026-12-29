@@ -38,7 +38,7 @@ export const SCHEMA_DIFF_OPTIONS_BY_DB_TYPE: Record<string, SchemaDiffOptionItem
   opengauss: POSTGRES_SCHEMA_DIFF_OPTIONS,
   mysql: MYSQL_SCHEMA_DIFF_OPTIONS,
   goldendb: MYSQL_SCHEMA_DIFF_OPTIONS,
-  // sqlserver: [...] 后续扩展
+  // sqlserver: [...] to be added later
 };
 
 export function getSchemaDiffOptionsForDbType(dbType: string): SchemaDiffOptionItem[] {

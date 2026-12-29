@@ -560,8 +560,8 @@ fn build_plugin_status(
 }
 
 async fn latest_jdbc_plugin() -> Option<JdbcPluginLatest> {
-    // 只需 jdbc_plugin，不关心 release notes；传中文 locale 跳过英文 notes 拉取
-    fetch_latest_release("zh-CN", crate::DownloadSource::Official).await.ok().and_then(|release| release.jdbc_plugin)
+    // Only jdbc_plugin is needed, not the release notes.
+    fetch_latest_release("en", crate::DownloadSource::Official).await.ok().and_then(|release| release.jdbc_plugin)
 }
 
 async fn download_jdbc_plugin_zip_with_progress(progress: &impl Fn(AgentProgressEvent)) -> Result<Vec<u8>, String> {
@@ -1509,8 +1509,8 @@ mod tests {
         assert!(plugins_root.join("jdbc/manifest.json").exists());
         let bundles = list_jdbc_maven_bundles(&plugins_root).unwrap();
         assert_eq!(bundles.len(), 1);
-        // 比较 Path 而不是字符串：生产代码在 Windows 上用反斜杠拼接，而被期望值里
-        // 内嵌了 `/`，直接比字符串会在 Windows 上误报。
+        // Compare Paths rather than strings: production code joins with backslashes on Windows, while the expected value
+        // embeds `/`, so a string comparison would fail falsely on Windows.
         assert_eq!(
             std::path::PathBuf::from(&bundles[0].path),
             plugins_root.join("jdbc/drivers/maven/com.example_demo-driver_1.0.0")

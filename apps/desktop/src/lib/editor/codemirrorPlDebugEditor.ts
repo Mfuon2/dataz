@@ -2,17 +2,17 @@ import { RangeSet, StateEffect, StateField, type EditorState, type Extension, ty
 import { Decoration, EditorView, GutterMarker, lineNumberMarkers, lineNumbers, type BlockInfo, type DecorationSet } from "@codemirror/view";
 
 /**
- * PL/SQL 调试的编辑器内装饰：行号区断点 + 当前执行行高亮。
+ * In-editor decorations for PL/SQL debugging: gutter breakpoints + current execution line highlight.
  *
- * 行为对齐 ODC（Monaco）：断点只能落在行号区（`e.target.type ===
- * GUTTER_LINE_NUMBERS`），且仅在调试会话存活时可点（`debug && !isDebugEnd()`）；
- * 悬停行号区显示半透明预览点，移出即消失。断点重画采用 ODC 的"全量清除 + 全量
- * 重画"：每次 refresh 都从 `getSnapshot()` 重新构造整个 RangeSet，不做增量维护，
- * 因此后端断点列表如何变化都不会残留旧装饰。
+ * Behaviour matches ODC (Monaco): breakpoints can only be placed in the line-number gutter (`e.target.type ===
+ * GUTTER_LINE_NUMBERS`), and only while the debug session is alive (`debug && !isDebugEnd()`);
+ * hovering the gutter shows a translucent preview dot that disappears on mouse-out. Breakpoints are redrawn ODC-style,
+ * "clear all + redraw all": every refresh rebuilds the whole RangeSet from `getSnapshot()` with no incremental updates,
+ * so no stale decorations are left however the backend breakpoint list changes.
  *
- * 与 `queryEditorSqlExtensions.ts` 里的 statement 标记一致：标记只提供
- * `elementClass`（不提供 `toDOM`），这样行号仍会正常渲染，圆点由 CSS 的 `::before`
- * 画在同一个行号格子里。
+ * Consistent with the statement markers in `queryEditorSqlExtensions.ts`: markers only provide
+ * `elementClass` (no `toDOM`), so line numbers still render normally and the dot is drawn by CSS `::before`
+ * in the same line-number cell.
  */
 
 /** Live decoration state, read from the store on every refresh. */
@@ -98,9 +98,9 @@ function lineNumberOf(view: EditorView, line: BlockInfo): number | null {
 }
 
 /**
- * ODC 的 `editor-breakpoints` 是行号区里 8×8、圆角 4px、`#ff4d4f` 的实心圆点，
- * `editor-breakpoints-fake` 同款但 `opacity: .2`。这里用同一个行号格子上的
- * `::before` 画点，并始终预留出圆点轨道，避免圆点出现时行号左右跳动。
+ * ODC's `editor-breakpoints` is a solid 8×8 dot with 4px radius and `#ff4d4f` in the line-number gutter;
+ * `editor-breakpoints-fake` is the same with `opacity: .2`. Here the dot is drawn with `::before` in the same
+ * line-number cell, and the dot track is always reserved so line numbers don't shift when a dot appears.
  */
 const plDebugEditorTheme = EditorView.theme({
   ".cm-gutters .cm-lineNumbers .cm-gutterElement": {

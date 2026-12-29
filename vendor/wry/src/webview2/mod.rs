@@ -2333,12 +2333,12 @@ mod tests {
 #[inline]
 fn is_windows_7() -> bool {
   let v = windows_version::OsVersion::current();
-  // Windows 7 的内核版本是 6.1。
+  // Windows 7's kernel version is 6.1.
   v.major == 6 && v.minor == 1
 }
 
 fn should_use_fixed_runtime(is_win7_target: bool, os_major: u32, os_minor: u32) -> bool {
-  // Windows 7 与 Server 2012 R2 专用离线包都必须使用随包 Runtime，
-  // 避免旧系统依赖机器级 Evergreen 注册状态。
+  // The dedicated offline packages for Windows 7 and Server 2012 R2 must use the bundled Runtime
+  // so older systems don't depend on machine-wide Evergreen registration state.
   is_win7_target && os_major == 6 && matches!(os_minor, 1 | 3)
 }

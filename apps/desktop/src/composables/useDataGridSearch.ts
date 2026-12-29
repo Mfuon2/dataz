@@ -16,23 +16,23 @@ export type UseDataGridSearchOptions<Row> = {
   columns: MaybeRefOrGetter<readonly string[]>;
   suggestionColumns?: MaybeRefOrGetter<readonly string[]>;
   rows: MaybeRefOrGetter<Iterable<Row>>;
-  /** 必须返回小写文本（查询词已小写）。调用方可据此缓存小写副本，
-   * 避免每次按键对全部单元格重新分配 toLowerCase 字符串。 */
+  /** Must return lowercase text (the query is already lowercased). Callers can cache lowercase copies
+   * to avoid reallocating toLowerCase strings for every cell on each keystroke. */
   getCellSearchText: (row: Row, columnIndex: number) => string;
   getCellRawSearchText?: (row: Row, columnIndex: number) => string;
   caseSensitive?: MaybeRefOrGetter<boolean>;
   literalQuery?: MaybeRefOrGetter<boolean>;
   includeColumnMatches?: MaybeRefOrGetter<boolean>;
-  /** 显式搜索目标："data" 仅匹配单元格数据，"columns" 仅匹配列标题；省略时保持既有混合行为。 */
+  /** Explicit search target: "data" matches only cell data, "columns" only column headers; omit it to keep the existing mixed behaviour. */
   searchTarget?: Ref<DataGridSearchTarget> | (() => DataGridSearchTarget) | DataGridSearchTarget;
-  /** 按当前视觉顺序提供的可见列候选，供字段名查找匹配并排除隐藏列。 */
+  /** Visible column candidates in current visual order, used to match field names and exclude hidden columns. */
   columnCandidates?: MaybeRefOrGetter<readonly DataGridColumnSearchCandidate[]>;
   isCellSearchable?: (row: Row, columnIndex: number) => boolean;
   debounceMs?: number;
   onNavigate?: (match: DataGridSearchMatch) => void;
-  /** 按标签页键控的持久化键；不传则该宿主不参与搜索状态保留。 */
+  /** Persistence key per tab; omit it and this host does not keep search state. */
   persistenceKey?: MaybeRefOrGetter<string | undefined>;
-  /** 列签名，用于避免把陈旧搜索恢复到结构不同的结果上。 */
+  /** Column signature, so a stale search is not restored onto a result with a different structure. */
   persistenceScopeKey?: MaybeRefOrGetter<string>;
 };
 

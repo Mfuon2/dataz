@@ -1,5 +1,5 @@
-//! 整库 SQL 导出的端到端回归测试（元数据并发预取后输出必须与逐表查询一致）。
-//! 需要本机 Docker；不可用时自动跳过。
+//! End-to-end regression test for whole-database SQL export (output after concurrent metadata prefetch must match per-table queries).
+//! Requires local Docker; skipped automatically when unavailable.
 
 mod support;
 
@@ -106,7 +106,7 @@ async fn run_database_export_writes_structure_and_data_for_all_tables() {
         assert!(exported.contains(expected), "exported SQL should contain literal {expected}:\n{exported}");
     }
 
-    // 依赖排序：被引用的 parent 必须先于 child 建表
+    // Dependency order: the referenced parent must be created before the child
     let parent_pos = exported.find("CREATE TABLE \"public\".\"parent\"").unwrap();
     let child_pos = exported.find("CREATE TABLE \"public\".\"child\"").unwrap();
     assert!(parent_pos < child_pos, "parent table DDL should precede child table DDL");
@@ -147,7 +147,7 @@ async fn run_database_export_writes_structure_and_data_for_all_tables() {
         String::from_utf8_lossy(&replayed.stderr)
     );
 
-    // 空表只导结构不导数据
+    // Empty tables export structure only, no data
     assert!(
         !exported.contains("INSERT INTO \"public\".\"empty_table\""),
         "empty table should not produce INSERT statements"

@@ -1293,9 +1293,9 @@ export async function requestAppClose(): Promise<void> {
 }
 
 /**
- * #11787：告诉宿主快捷键录入态是否开启。Windows 上宿主据此关掉 WebView2 的浏览器加速键
- * （F5/Ctrl+R 重载、Ctrl+F 查找、Ctrl+P 打印、Ctrl+± 缩放、F12 DevTools……），让这批键
- * 在录入期间落到页面被录入态吞掉；退出录入即恢复。其余平台是空实现。
+ * #11787: tell the host whether shortcut recording is active. On Windows the host turns off WebView2 browser accelerator keys
+ * (F5/Ctrl+R reload, Ctrl+F find, Ctrl+P print, Ctrl+± zoom, F12 DevTools, ...) so these keys
+ * reach the page during recording and are swallowed by it; leaving recording restores them. No-op on other platforms.
  */
 export async function setShortcutRecording(recording: boolean): Promise<void> {
   return invoke("set_shortcut_recording", { recording });
@@ -3624,10 +3624,10 @@ export async function subscribeConnectionLiveness(onEvent: (event: ConnectionLiv
 }
 
 /**
- * 订阅后端「空闲自动断开」事件（issue #12112）。
+ * Subscribe to the backend "idle auto-disconnect" event (issue #12112).
  *
- * 后端在连接池因空闲超过 `idle_disconnect_secs` 关闭时发送 `dbx:connection-idle-closed`；
- * 监听器收到的就是载荷本身（前端把该连接标记为未连接并保留已打开页签）。
+ * The backend emits `dbx:connection-idle-closed` when the pool closes after exceeding `idle_disconnect_secs` of idleness;
+ * the listener receives the payload itself (the frontend marks the connection disconnected and keeps its open tabs).
  */
 export async function subscribeConnectionIdleClosed(onEvent: (event: ConnectionIdleClosedEvent) => void): Promise<UnlistenFn> {
   return listen<ConnectionIdleClosedEvent>("dbx:connection-idle-closed", (event) => onEvent(event.payload));
@@ -4062,7 +4062,7 @@ export interface RedisKeyMetadata {
 
 export interface RedisDatabaseInfo {
   db: number;
-  /** 该库的键数量；服务端无法给出可信数量时（如 kvrocks 未执行过 DBSIZE SCAN）缺省。 */
+  /** Key count for this database; omitted when the server can't give a reliable count (e.g. kvrocks without a DBSIZE SCAN run). */
   keys?: number;
 }
 
@@ -4167,8 +4167,8 @@ export type RedisValueData =
       scan_cursor?: number;
     }
   | { kind: "stream"; entries: RedisStreamEntry[]; total?: number; next_cursor?: string }
-  // kvrocks 把位图/HLL 实现为独立类型（TYPE 返回 bitmap / hyperloglog），
-  // 这里单独建模，避免落到 unknown 后界面显示不出值。
+  // kvrocks implements bitmap/HLL as separate types (TYPE returns bitmap / hyperloglog),
+  // modeled separately here so they don't fall to unknown and show no value in the UI.
   | { kind: "bitmap"; content: RedisBlob; total_bytes?: number; truncated?: boolean; set_bits?: number }
   | { kind: "hyperloglog"; count?: number }
   | { kind: "unknown"; redis_type: string };
@@ -6617,7 +6617,7 @@ export interface TableImportParseOptions {
   lastDataRow?: number | null;
   trimValues?: boolean | null;
   emptyStringAsNull?: boolean | null;
-  /** 分隔文本里代表 NULL 的字面量。缺省表示用后端默认值 `\N`；空串表示关闭字面量，退回「空字段即 NULL」。 */
+  /** Literal representing NULL in delimited text. Omitted means the backend default `\N`; empty string disables the literal and falls back to "empty field is NULL". */
   nullLiteral?: string | null;
   sheetName?: string | null;
   sheetIndex?: number | null;
@@ -7067,19 +7067,19 @@ export interface TableExportRequest {
   insertDialect?: SqlInsertDialect;
   csvWithoutBom?: boolean;
   csvQuoteMode?: CsvQuoteMode;
-  /** CSV 里 NULL 写成什么。缺省表示用后端默认值 `\N`；空串表示关闭字面量。 */
+  /** How NULL is written in CSV. Omitted means the backend default `\N`; empty string disables the literal. */
   nullLiteral?: string;
   columns?: string[];
   selectedColumns?: SqlExportColumnSelection[];
   columnTypes?: Array<string | null | undefined>;
-  /** 与 `columns` 对齐的列 EXTRA 元数据（identity 等），用于 SQL INSERT 导出的 `SET IDENTITY_INSERT`。 */
+  /** Column EXTRA metadata aligned with `columns` (identity etc.), used for `SET IDENTITY_INSERT` in SQL INSERT exports. */
   columnExtras?: Array<string | null | undefined>;
   columnComments?: Array<string | null> | null;
-  /** xlsx 专用：注释作为第二行表头（第 1 行列名、第 2 行注释、数据从第 3 行开始）。 */
+  /** xlsx only: comments as a second header row (row 1 column names, row 2 comments, data from row 3). */
   headerCommentRows?: boolean;
   bigintAsText?: boolean;
   primaryKeys?: string[];
-  /** SQL INSERT 导出使用的数据提取器主键模式。 */
+  /** Data extractor primary-key mode for SQL INSERT exports. */
   primaryKeyMode?: "include" | "exclude-generated" | "exclude-all";
   whereInput?: string;
   orderBy?: string;
@@ -7091,8 +7091,8 @@ export interface TableExportRequest {
   autoFilter?: boolean;
   splitMaxMb?: number;
   /**
-   * SQL 导出时省略 INSERT 目标的库/模式限定（前端按「生成 SQL 时包含数据库名」设置 +
-   * `dropsSchemaQualifier` 引擎规则解析；仅影响 INSERT 目标，读取 SQL 不变）。
+   * Omit the database/schema qualifier on the INSERT target in SQL exports (resolved by the frontend from the "include database name in generated SQL" setting +
+   * `dropsSchemaQualifier` engine rules; only affects the INSERT target, the read SQL is unchanged).
    */
   omitDatabaseQualifier?: boolean;
 }
@@ -7108,7 +7108,7 @@ export interface TableCsvExportOptions {
   timeoutSecs?: number;
   csvWithoutBom?: boolean;
   csvQuoteMode?: CsvQuoteMode;
-  /** CSV 里 NULL 写成什么。缺省表示用后端默认值 `\N`；空串表示关闭字面量。 */
+  /** How NULL is written in CSV. Omitted means the backend default `\N`; empty string disables the literal. */
   nullLiteral?: string;
 }
 
@@ -7137,7 +7137,7 @@ export interface QueryResultExportRequest {
   insertMode?: SqlInsertMode;
   csvWithoutBom?: boolean;
   csvQuoteMode?: CsvQuoteMode;
-  /** CSV 里 NULL 写成什么。缺省表示用后端默认值 `\N`；空串表示关闭字面量。 */
+  /** How NULL is written in CSV. Omitted means the backend default `\N`; empty string disables the literal. */
   nullLiteral?: string;
   includeSqlSheet?: boolean;
   pageSize: number;
@@ -7158,20 +7158,20 @@ export interface QueryResultExportRequest {
   exportColumnTypes?: Array<string | null | undefined>;
   selectedColumns?: SqlExportColumnSelection[];
   /**
-   * 结果列对应的原表 EXTRA 元数据（identity 等）。后端据此为 SQL INSERT 导出
-   * 补上 `SET IDENTITY_INSERT` 包裹，缺省表示未知。
+   * Source-table EXTRA metadata for the result columns (identity etc.). The backend uses it to wrap SQL INSERT exports
+   * in `SET IDENTITY_INSERT`; omitted means unknown.
    */
   exportColumnExtras?: Array<string | null | undefined>;
   numericColumnRightAlign?: boolean;
   columnComments?: Array<string | null> | null;
-  /** xlsx 专用：注释作为第二行表头（第 1 行列名、第 2 行注释、数据从第 3 行开始）。 */
+  /** xlsx only: comments as a second header row (row 1 column names, row 2 comments, data from row 3). */
   headerCommentRows?: boolean;
   bigintAsText?: boolean;
   autoFilter?: boolean;
   identifierQuote?: string;
-  /** SQL INSERT 导出使用的数据提取器主键模式。 */
+  /** Data extractor primary-key mode for SQL INSERT exports. */
   primaryKeyMode?: "include" | "exclude-generated" | "exclude-all";
-  /** 结果集对应的原表主键列名，由前端从表元数据带入。 */
+  /** Source-table primary-key column names for the result set, supplied by the frontend from table metadata. */
   primaryKeys?: string[];
 }
 
@@ -7374,9 +7374,9 @@ export async function resolveDamengDumpTool(binDir: string, kind: DamengDumpKind
   return invoke("resolve_dameng_dump_tool", { binDir, kind });
 }
 
-// Oracle Data Pump（agent 调 DBMS_DATAPUMP）——与达梦 dump 相同的
-// "先订阅后调用"编排：进度事件按 taskId 过滤，返回的 Promise 在第一个
-// 终态事件上落定。
+// Oracle Data Pump (agent calls DBMS_DATAPUMP): same "subscribe first, then call"
+// orchestration as the Dameng dump: progress events are filtered by taskId, and the returned Promise
+// settles on the first terminal event.
 export async function startOracleDatapump(request: OracleDatapumpRequest, onProgress: (progress: OracleDatapumpProgress) => void): Promise<OracleDatapumpProgress> {
   let unlisten: UnlistenFn | undefined;
   let settled = false;

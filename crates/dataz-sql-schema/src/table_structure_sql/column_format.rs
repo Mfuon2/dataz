@@ -771,8 +771,8 @@ pub(super) fn unwrap_clickhouse_nullable_type(data_type: &str) -> String {
     }
 }
 
-/// QuestDB 类型处理
-/// geohash, decimal 这2种类型才能带()
+/// QuestDB type handling
+/// only the geohash and decimal types may take ()
 pub(super) fn questdb_column_type(column: &EditableStructureColumn) -> String {
     let data_type = column.data_type.trim().to_ascii_lowercase();
     let length_types: [&str; 2] = ["geohash", "decimal"];

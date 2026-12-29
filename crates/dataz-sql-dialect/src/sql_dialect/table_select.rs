@@ -213,9 +213,9 @@ fn build_large_value_preview_items(options: &TableDataSelectSqlOptions) -> Optio
                 (format!("left({quoted}::text, {prefix_size}) AS {quoted}"), "V")
             }
             Some(DatabaseType::Postgres) => (format!("left({quoted}, {prefix_size}) AS {quoted}"), "T"),
-            // DB2 的 SUBSTR 第三参数越界会报 SQL0138N，而 BLOB/CLOB 长度不定，故用
-            // CASE WHEN LENGTH(..) 把预览长度夹在实际长度内，对短值不报错；SUBSTR 对 BLOB
-            // 返回 BLOB、对 CLOB/字符列返回 VARCHAR，agent 侧 BLOB 再转 0x 前缀的 hex 字符串。
+            // DB2 SUBSTR raises SQL0138N when the third argument is out of range, and BLOB/CLOB lengths vary, so
+            // CASE WHEN LENGTH(..) clamps the preview length to the actual length, so short values don't error; SUBSTR returns
+            // BLOB for BLOB and VARCHAR for CLOB/character columns, and the agent turns BLOBs into 0x-prefixed hex strings.
             Some(DatabaseType::Db2) if kind == LargeValuePreviewKind::Binary => (
                 format!("SUBSTR({quoted}, 1, CASE WHEN LENGTH({quoted}) >= {prefix_size} THEN {prefix_size} ELSE LENGTH({quoted}) END) AS {quoted}"),
                 "B",
@@ -599,7 +599,7 @@ pub fn build_table_data_select_sql_with_database(
 ///   (`catalog.database.table`).
 ///
 /// Shared by every "generated table SQL" surface that honors the
-/// `生成 SQL 时包含数据库名` setting, so the grid label, the copy-as-INSERT/UPDATE/
+/// "Include database name in generated SQL" setting, so the grid label, the copy-as-INSERT/UPDATE/
 /// SELECT statements and the data-grid save statements stay in sync.
 ///
 /// `schema` wins over `database` for the MySQL family: after a cross-database
@@ -1562,7 +1562,7 @@ mod tests {
 
     /// issue #9262: SQL Server addresses tables as `database.schema.table`, and
     /// the grid label must reach the three-part form once the user opted into
-    /// `生成 SQL 时包含数据库名`.
+    /// "Include database name in generated SQL".
     #[test]
     fn sqlserver_table_data_select_optionally_qualifies_database() {
         let options = TableDataSelectSqlOptions {

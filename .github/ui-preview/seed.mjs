@@ -28,9 +28,9 @@ const opt = (name, d) => {
 const DBS = [
   {
     file: "dbx-shop.sqlite",
-    name: "商店 Shop (SQLite)",
-    note: "订单、商品与客户示例库",
-    tables: "customers · products · orders · audit_log（含视图 v_daily_revenue、外键与触发器）",
+    name: "Shop (SQLite)",
+    note: "Sample orders, products and customers",
+    tables: "customers · products · orders · audit_log (with the v_daily_revenue view, foreign keys and a trigger)",
     warm: [
       "SELECT * FROM orders ORDER BY created_at DESC LIMIT 50",
       "SELECT c.city, COUNT(*) AS orders, SUM(o.amount) AS revenue\nFROM orders o JOIN customers c ON c.id = o.customer_id\nGROUP BY c.city ORDER BY revenue DESC",
@@ -39,9 +39,9 @@ const DBS = [
   },
   {
     file: "dbx-analytics.sqlite",
-    name: "分析 Analytics (SQLite)",
-    note: "事件流与每日指标",
-    tables: "events（5000 行，看分页）· daily_stats（90 天）",
+    name: "Analytics (SQLite)",
+    note: "Event stream and daily metrics",
+    tables: "events (5,000 rows, for paging) · daily_stats (90 days)",
     warm: [
       "SELECT event_type, COUNT(*) AS n, ROUND(AVG(duration_ms)) AS avg_ms\nFROM events GROUP BY event_type ORDER BY n DESC",
       "SELECT date(ts) AS day, COUNT(DISTINCT user_id) AS dau\nFROM events GROUP BY day ORDER BY day DESC LIMIT 14",
@@ -71,14 +71,14 @@ CREATE INDEX idx_orders_status ON orders(status);
 CREATE VIEW v_daily_revenue AS SELECT date(created_at) AS day, COUNT(*) AS orders, ROUND(SUM(amount), 2) AS revenue FROM orders GROUP BY date(created_at);
 CREATE TRIGGER trg_orders_audit AFTER INSERT ON orders BEGIN INSERT INTO audit_log(ts, what) VALUES (datetime('now'), 'order ' || NEW.id); END;
 """)
-cities = ["上海", "北京", "深圳", "杭州", "成都", "广州", "武汉", "南京"]
-surnames = ["王", "李", "张", "刘", "陈", "杨", "赵", "周", "吴", "徐"]
-givens = ["晓东", "思远", "雨桐", "子墨", "一鸣", "嘉怡", "浩然", "若彤", "俊杰", "梦琪"]
+cities = ["London", "Berlin", "Nairobi", "Toronto", "Sydney", "Madrid", "Chicago", "Lisbon"]
+surnames = ["Smith", "Garcia", "Otieno", "Müller", "Rossi", "Silva", "Kim", "Brown", "Novak", "Dubois"]
+givens = ["Alex", "Maria", "Amina", "Lukas", "Sofia", "Daniel", "Grace", "Omar", "Elena", "James"]
 levels = ["bronze", "silver", "gold"]
 for i in range(1, 201):
     shop.execute("INSERT INTO customers VALUES (?,?,?,?,?,?)",
-        (i, rng.choice(surnames) + rng.choice(givens), f"user{i}@example.com", rng.choice(cities), rng.choice(levels), d(rng.randint(30, 400), rng.randint(0, 23))))
-cats = ["键盘", "显示器", "鼠标", "硬盘", "内存", "耳机", "摄像头", "扩展坞"]
+        (i, rng.choice(givens) + " " + rng.choice(surnames), f"user{i}@example.com", rng.choice(cities), rng.choice(levels), d(rng.randint(30, 400), rng.randint(0, 23))))
+cats = ["Keyboard", "Monitor", "Mouse", "SSD", "Memory", "Headset", "Webcam", "Dock"]
 for i in range(1, 121):
     shop.execute("INSERT INTO products VALUES (?,?,?,?,?,?)",
         (i, f"{rng.choice(cats)} {chr(65 + i % 26)}{i:03d}", rng.choice(cats), round(rng.uniform(49, 4999), 2), rng.randint(0, 500), 1 if rng.random() > 0.1 else 0))
@@ -167,12 +167,12 @@ async function seedApi() {
   // A saved-SQL library, so the SQL library panel has folders and files.
   const folder = await api(base, "/api/saved-sql/folders", {
     method: "POST",
-    body: JSON.stringify({ id: "seed-folder-daily", name: "常用查询", createdAt: iso(36e5 * 72), updatedAt: iso(36e5 * 5) }),
+    body: JSON.stringify({ id: "seed-folder-daily", name: "Everyday queries", createdAt: iso(36e5 * 72), updatedAt: iso(36e5 * 5) }),
   }).catch(() => null);
   const saved = [
-    { id: "seed-sql-1", name: "各城市营收 Top", sql: "SELECT c.city, COUNT(*) AS orders, ROUND(SUM(o.amount), 2) AS revenue\nFROM orders o JOIN customers c ON c.id = o.customer_id\nGROUP BY c.city ORDER BY revenue DESC" },
-    { id: "seed-sql-2", name: "近 14 天 DAU", sql: "SELECT date(ts) AS day, COUNT(DISTINCT user_id) AS dau\nFROM events GROUP BY day ORDER BY day DESC LIMIT 14" },
-    { id: "seed-sql-3", name: "低库存商品", sql: "SELECT name, category, stock FROM products WHERE stock < 20 AND listed = 1 ORDER BY stock" },
+    { id: "seed-sql-1", name: "Top revenue by city", sql: "SELECT c.city, COUNT(*) AS orders, ROUND(SUM(o.amount), 2) AS revenue\nFROM orders o JOIN customers c ON c.id = o.customer_id\nGROUP BY c.city ORDER BY revenue DESC" },
+    { id: "seed-sql-2", name: "DAU, last 14 days", sql: "SELECT date(ts) AS day, COUNT(DISTINCT user_id) AS dau\nFROM events GROUP BY day ORDER BY day DESC LIMIT 14" },
+    { id: "seed-sql-3", name: "Low-stock products", sql: "SELECT name, category, stock FROM products WHERE stock < 20 AND listed = 1 ORDER BY stock" },
   ];
   for (const [i, s] of saved.entries()) {
     await api(base, "/api/saved-sql", {
@@ -231,7 +231,7 @@ if (cmd === "dbs") {
   python(dir);
   // a small importable file, for import/mapping dialogs (record.mjs's
   // "upload" step resolves names inside this directory)
-  fs.writeFileSync(path.join(dir, "sample.csv"), "name,category,price,stock\n" + Array.from({ length: 8 }, (_, i) => `键盘 K${i + 100},键盘,${(199 + i * 23).toFixed(2)},${40 - i * 3}`).join("\n") + "\n");
+  fs.writeFileSync(path.join(dir, "sample.csv"), "name,category,price,stock\n" + Array.from({ length: 8 }, (_, i) => `Keyboard K${i + 100},Keyboard,${(199 + i * 23).toFixed(2)},${40 - i * 3}`).join("\n") + "\n");
   console.log("[ui-preview] databases written to", dir);
 } else if (cmd === "api") {
   seedApi().catch((e) => {

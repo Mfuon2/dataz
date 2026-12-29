@@ -736,8 +736,8 @@ fn is_oracle_trigger_body_keyword(word: &str, seen_on: bool) -> bool {
 
 fn oracle_trigger_timing(dialect: StructureDialect, timing: &str) -> Option<(&'static str, bool)> {
     if dialect == StructureDialect::Dameng {
-        // 达梦描述里省略 FOR EACH 就是语句级；字典里的 TRIGGER_TYPE 也可能只给裸
-        // BEFORE/AFTER，此时必须按语句级处理，否则重建会平白把语句级触发器改成行级。
+        // In Dameng descriptions an omitted FOR EACH means statement level; the dictionary's TRIGGER_TYPE may also give a bare
+        // BEFORE/AFTER, which must be treated as statement level, or a rebuild would silently turn a statement-level trigger into a row-level one.
         return match timing {
             "BEFORE" | "BEFORE STATEMENT" => Some(("BEFORE", false)),
             "AFTER" | "AFTER STATEMENT" => Some(("AFTER", false)),

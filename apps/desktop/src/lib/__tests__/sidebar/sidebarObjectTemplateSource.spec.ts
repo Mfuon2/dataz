@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { sidebarObjectTemplateForGroup, sidebarObjectTemplateSource } from "@/lib/sidebar/databaseObjectTemplates";
 
-// #16030：从「新建存储过程 / 函数 / 触发器」打开的标签页必须带上对象身份，
-// 这样保存走「写回数据库」而不是「存成 SQL 库文件」。名称必须与模板里的 SQL 一致，
-// 否则保存会用错名字去建对象。
+// #16030: tabs opened from "New procedure / function / trigger" must carry the object identity,
+// so saving writes back to the database instead of storing a saved SQL file. The name must match the template SQL,
+// otherwise saving creates the object under the wrong name.
 //
-// 身份带 `draft`：这是模板的占位名，不是库里的任何对象。保存和运行只能按「新建」处理，
-// 不能按占位名去替换或删除——评审时用库里已有的 `new_procedure` 复现过它被草稿删掉。
+// The identity is marked `draft`: it is the template's placeholder name, not an existing object. Save and run must treat it as "create",
+// never replace or drop by the placeholder name. Review reproduced an existing `new_procedure` being dropped by the draft.
 const node = (type: string, extra: Record<string, unknown> = {}) => ({ type, database: "app", schema: "app", tableName: "orders", ...extra }) as never;
 const connection = (db_type?: string, extra: Record<string, unknown> = {}) => ({ db_type, ...extra }) as never;
 
@@ -23,10 +23,10 @@ describe("template object source", () => {
     }
   });
 
-  // 执行链路里只有 MySQL 例程与触发器有「只创建、不替换」的新建模式。下面这些模板若当成
-  // 草稿保存，都会作用到用户从没选中的对象上，所以保持普通查询页、保存行为不变：
-  // Firebird 模板是 CREATE OR ALTER，会替换库里同名对象；SQL Server 会把 CREATE 改成 ALTER；
-  // PostgreSQL 序列没有新建语义。模板本身仍在，只是不挂对象身份。
+  // In the execution path only MySQL routines and triggers have a create-only (no replace) mode. Saving the templates below
+  // as drafts would hit objects the user never selected, so they stay plain query tabs with unchanged save behaviour:
+  // the Firebird template is CREATE OR ALTER and replaces a same-named object; SQL Server rewrites CREATE to ALTER;
+  // PostgreSQL sequences have no create-only semantics. The templates remain, just without an object identity.
   it.each([
     ["firebird", "group-procedures", 'CREATE OR ALTER PROCEDURE "new_procedure"'],
     ["firebird", "group-functions", 'CREATE OR ALTER FUNCTION "new_function"'],
@@ -38,8 +38,8 @@ describe("template object source", () => {
     expect(sidebarObjectTemplateSource(connection(dbType), node(group), "app")).toBeNull();
   });
 
-  // 逐个来源分类，而不是只测有草稿的那一格：没有模板的节点类型、模板之外的其他 MySQL
-  // 驱动配置、以及根本没有连接，都不产出草稿。
+  // Classify every source, not just the cell that yields a draft: node types without a template, other MySQL
+  // driver configurations, and no connection at all must all produce no draft.
   it("classifies every template source", () => {
     const groups = ["group-procedures", "group-functions", "group-triggers", "group-sequences", "group-tables", "schema"];
     const sources: [string | undefined, Record<string, unknown>, string[]][] = [

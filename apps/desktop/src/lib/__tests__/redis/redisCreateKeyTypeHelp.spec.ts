@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REDIS_CREATE_KEY_TYPE_VALUES, getRedisCreateKeyTypeHelp, redisCreateKeyTypeHelpOptionOnOpen, shouldActivateRedisCreateKeyTypeHelpOnFocus } from "@/lib/redis/redisCreateKeyTypeHelp";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 
 function redisCreateTypeHelpMessages(locale: unknown): Record<string, unknown> {
   const messages = locale as { redis?: { createKeyTypeHelp?: Record<string, unknown> } };
@@ -32,13 +32,13 @@ describe("getRedisCreateKeyTypeHelp", () => {
     expect(redisCreateKeyTypeHelpOptionOnOpen("bitmap")).toBeUndefined();
   });
 
-  it("has English and Simplified Chinese copy for every offered type", () => {
+  it("has English and Japanese copy for every offered type", () => {
     const english = redisCreateTypeHelpMessages(en);
-    const chinese = redisCreateTypeHelpMessages(zhCN);
+    const japanese = redisCreateTypeHelpMessages(ja);
 
     for (const type of REDIS_CREATE_KEY_TYPE_VALUES) {
       expect(english[type], `English: ${type}`).toEqual(expect.any(String));
-      expect(chinese[type], `Simplified Chinese: ${type}`).toEqual(expect.any(String));
+      expect(japanese[type], `Japanese: ${type}`).toEqual(expect.any(String));
     }
   });
 });

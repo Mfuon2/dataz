@@ -269,7 +269,7 @@ describe("plDebugStore breakpoint enablement", () => {
 
 describe("plDebugStore exception resume bookkeeping", () => {
   it("records the truncated exception resume as a warning instead of a plain stop", async () => {
-    // helper 的异常恢复循环有上限；到顶时 agent 会在 message 里说明原因并停下。
+    // The helper's exception-recovery loop is capped; at the cap the agent explains why in message and stops.
     const store = await startSession();
     plResume.mockResolvedValue({ line: "30", terminated: false, exceptionResumeTruncated: true, message: "exception breakpoint resume stopped after 200 continuations without an exception" });
 

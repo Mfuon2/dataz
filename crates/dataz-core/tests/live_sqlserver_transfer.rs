@@ -793,7 +793,7 @@ async fn live_sqlserver_keyset_uniqueidentifier_datetime2_composite_key() {
     test_result.unwrap();
 }
 
-/// User report (SQL Server 数据同步 / issue #9734 family): transferring a SQL Server
+/// User report (SQL Server data sync / issue #9734 family): transferring a SQL Server
 /// table into a **new** target database reuses the source `CREATE TABLE` DDL, so the
 /// created target keeps its `IDENTITY` column. The batched INSERT then writes explicit
 /// identity values and SQL Server rejects the batch with 544 unless the write is wrapped
@@ -916,7 +916,7 @@ async fn live_sqlserver_transfer_new_identity_target_keeps_explicit_identity_val
 /// User report (issue #9729): Dataz's **database export** emitted one `CONSTRAINT` line per
 /// column of a composite foreign key, all sharing the source constraint name. SQL Server
 /// requires constraint names to be unique in the schema, so replaying the exported script
-/// failed with 8168 (`名称不允许重复`) — the user hit it while importing `test1.sql`.
+/// failed with 8168 ("name is not unique") — the user hit it while importing `test1.sql`.
 ///
 /// This drives the real export path against a real SQL Server and replays the produced
 /// script into a fresh database, which is exactly what the user did by hand.

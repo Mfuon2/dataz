@@ -1013,7 +1013,8 @@ pub struct BuildExportSqlInsertOptions {
     pub insert: BuildExportInsertStatementsOptions,
     #[serde(default)]
     pub insert_dialect: SqlInsertDialect,
-    /// 生成 INSERT 时需要排除的列名（例如导出时不带主键），忽略大小写匹配。
+    /// Column names to exclude when generating INSERT (e.g. exporting without primary keys), matched
+    /// case-insensitively.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exclude_columns: Vec<String>,
 }
@@ -2090,11 +2091,11 @@ pub fn build_export_insert_statements(options: BuildExportInsertStatementsOption
     build_export_insert_statements_excluding_with_dialect(options, &[], SqlInsertDialect::Source)
 }
 
-/// 与 [`build_export_insert_statements`] 行为一致，但可以额外按列名排除若干列
-/// （典型场景：导出 SQL 时不带主键）。列名比较忽略大小写。
+/// Same as [`build_export_insert_statements`], but can also exclude columns by name
+/// (typically: exporting SQL without primary keys). Column names are compared case-insensitively.
 ///
-/// 行值与空间列仍然按列在 `columns` 中的原始下标取值，所以调用方不需要自己裁剪
-/// 行数据，也不会出现“列删了、值没删”导致的错位。
+/// Row values and spatial columns are still read by each column's original index in `columns`, so callers
+/// don't need to trim row data and values can't shift out of line with dropped columns.
 pub fn build_export_insert_statements_excluding(
     options: BuildExportInsertStatementsOptions,
     exclude_columns: &[String],
@@ -3699,9 +3700,10 @@ pub async fn begin_database_backup_snapshot_core_for_export(
     Ok(DatabaseBackupSnapshot { session_id, schemas })
 }
 
-/// 只有确认底层支持并发请求的多连接池才允许并发预取导出元数据。
-/// SqlServer（Arc<Mutex> 串行客户端）、Agent/ExternalDriver（插件请求超时覆盖
-/// 排队时间且超时会终止 sidecar）、SQLite/DuckDB 等单连接类型都必须回退串行。
+/// Only multi-connection pools known to handle concurrent requests may prefetch export metadata concurrently.
+/// SqlServer (Arc<Mutex> serial client), Agent/ExternalDriver (the plugin request timeout includes
+/// queueing time and a timeout kills the sidecar), and single-connection types such as SQLite/DuckDB must fall back to
+/// serial.
 fn concurrent_metadata_prefetch_allowed(pool_kind: Option<&crate::connection::PoolKind>) -> bool {
     matches!(
         pool_kind,
@@ -3711,23 +3713,24 @@ fn concurrent_metadata_prefetch_allowed(pool_kind: Option<&crate::connection::Po
     )
 }
 
-/// 预取实际使用的连接池能同时 checkout 出来的请求数。
+/// Number of requests the pool used for prefetch can check out at the same time.
 ///
-/// 并发预取只有在池真的能同时服务多条请求时才有意义：会话级连接池
-/// （PostgreSQL/MySQL 的导出会话、标签页会话）只有一个物理连接，超出容量的并发
-/// 只会把请求排到同一个连接后面，排队时间一旦超过 checkout 超时，该表的元数据
-/// 就会以 "Dataz metadata pool is busy; please retry" 失败（issue #10018）。
+/// Concurrent prefetch only helps when the pool can really serve several requests at once. Session pools
+/// (PostgreSQL/MySQL export sessions, tab sessions) have a single physical connection; concurrency beyond capacity
+/// just queues requests behind that connection, and once queueing exceeds the checkout timeout the table's metadata
+/// fails with "Dataz metadata pool is busy; please retry" (issue #10018).
 fn metadata_prefetch_pool_capacity(pool: Option<&crate::connection::PoolKind>) -> usize {
     match pool {
         Some(crate::connection::PoolKind::Postgres(pool)) => pool.status().max_size,
         Some(crate::connection::PoolKind::Mysql(pool, _)) => {
-            // 会话级 MySQL 池同样只有一个连接；`None` 表示驱动未暴露上限，
-            // 交由 `database_export_metadata_prefetch_concurrency` 按类型收敛。
+            // Session MySQL pools also have a single connection; `None` means the driver exposes no limit,
+            // so `database_export_metadata_prefetch_concurrency` caps it by database type.
             crate::db::mysql::MySqlPoolAccess::checkout_max_connections(pool).unwrap_or(usize::MAX)
         }
-        // ClickHouse 走 HTTP，不存在按物理连接排队的上限。
+        // ClickHouse uses HTTP, so there is no per-connection queueing limit.
         Some(crate::connection::PoolKind::ClickHouse(_)) => usize::MAX,
-        // 其余驱动（含串行客户端与单连接句柄）一律按单连接处理，回退逐表串行直查。
+        // All other drivers (serial clients and single-connection handles included) count as one connection and fall
+        // back to serial per-table queries.
         _ => 1,
     }
 }
@@ -3743,10 +3746,10 @@ fn database_export_metadata_prefetch_concurrency(db_type: DatabaseType) -> usize
     }
 }
 
-/// 预取的实际并发度 = 数据库类型的上限 ∩ 预取所用连接池的容量。
+/// Effective prefetch concurrency = min(database type limit, capacity of the pool used for prefetch).
 ///
-/// 池容量为 1（会话级 PostgreSQL/MySQL 池）时并发度收敛到 1；调用方只在容量
-/// 大于 1 时才启用预取，因此这里返回 1 意味着走逐表串行直查的回退路径。
+/// With a pool capacity of 1 (session PostgreSQL/MySQL pools) concurrency drops to 1; callers only enable prefetch
+/// when capacity is above 1, so returning 1 here means the serial per-table fallback.
 fn metadata_prefetch_concurrency(db_type: DatabaseType, pool_capacity: usize) -> usize {
     database_export_metadata_prefetch_concurrency(db_type).min(pool_capacity.max(1))
 }
@@ -6027,28 +6030,32 @@ async fn export_database_sql_core_inner_with_phases(
 
     let batch_size = if request.batch_size == 0 { 1000 } else { request.batch_size };
 
-    // 预取各表的 DDL 与列元数据：逐表串行往返在多表数据库上是整库导出耗时的
-    // 主要来源（每表 1-2 次网络往返 × 表数）。有界并发预取后，下方写出循环仍按
-    // 原顺序消费，文件内容与逐表查询完全一致。放在写出循环之前，避免准备态与导出态来回跳。
+    // Prefetch each table's DDL and column metadata: serial per-table round trips are the main cost of a
+    // whole-database export with many tables (1-2 round trips per table × table count). With bounded concurrent
+    // prefetch the write loop below
+    // still consumes in the original order, so the file is identical to per-table queries. Done before the write loop
+    // to avoid flipping between preparing and exporting states.
     struct PrefetchedTableMetadata {
         ddl: Option<Result<String, String>>,
         columns: Option<Result<Vec<crate::db::ColumnInfo>, String>>,
     }
     let mut prefetched_table_metadata: Vec<Option<PrefetchedTableMetadata>> = Vec::new();
     prefetched_table_metadata.resize_with(tables.len(), || None);
-    // 防护门按「实际连接池种类」放行，而非数据库类型的能力标记：只有确认底层
-    // 支持并发请求的多连接池（Postgres/MySQL/ClickHouse）才启用并发预取。反例：
-    // 原生 SQL Server 是 Arc<Mutex<..>> 串行客户端；Agent/外部 JDBC（含 SQL Server
-    // legacy profile、PrestoSQL 等路由结果）的插件请求超时覆盖排队时间且超时会
-    // 终止 sidecar；SQLite/DuckDB 等为单连接。被挡住的场景预取 Vec 保持全 None，
-    // 写出循环内的 None 回退路径即原有的逐表串行直查行为。
+    // The gate is based on the actual pool kind, not the database type's capability flag: only multi-connection pools
+    // known to handle concurrent requests (Postgres/MySQL/ClickHouse) enable concurrent prefetch. Counterexamples:
+    // native SQL Server is an Arc<Mutex<..>> serial client; Agent/external JDBC (including SQL Server
+    // legacy profile, PrestoSQL and other routed results) has a plugin request timeout that includes queueing time, and
+    // a timeout
+    // kills the sidecar; SQLite/DuckDB etc. are single-connection. When blocked, the prefetch Vec stays all None,
+    // and the None fallback in the write loop is the original serial per-table query behaviour.
     //
-    // 这里必须检查预取**真正使用**的那个池：下面的 DDL/列元数据都带
-    // `client_session_id`，走的是导出会话的元数据池，而不是基础池。PostgreSQL
-    // 的会话池只有一个物理连接，若按基础池（10 连接）放行 4 路预取，每张表的
-    // `pg_ddl` 还会各自并发 8 个 checkout，32 个 checkout 挤在一条连接上，队尾
-    // 等待超过 checkout 超时后整张表的 DDL 就会以 "Dataz metadata pool is busy;
-    // please retry" 失败（issue #10018）。
+    // This must check the pool prefetch **actually uses**: the DDL/column metadata below all carry
+    // `client_session_id` and go through the export session's metadata pool, not the base pool. A PostgreSQL
+    // session pool has a single physical connection; allowing 4 prefetch workers based on the base pool (10
+    // connections), with each table's
+    // `pg_ddl` running 8 concurrent checkouts, would squeeze 32 checkouts onto one connection, and once the tail
+    // waits past the checkout timeout the table's DDL fails with "Dataz metadata pool is busy;
+    // please retry" (issue #10018).
     let metadata_prefetch_pool = match state
         .get_or_create_metadata_pool_for_session(
             &request.connection_id,
@@ -6058,7 +6065,7 @@ async fn export_database_sql_core_inner_with_phases(
         .await
     {
         Ok(metadata_pool_key) => state.pool_handle(&metadata_pool_key).await,
-        // 建池失败时不预取，让写出循环的直查路径按原有方式报告错误
+        // If creating the pool fails, skip prefetch and let the write loop's direct query report the error as before
         Err(_) => None,
     };
     let metadata_prefetch_capacity = metadata_prefetch_pool_capacity(metadata_prefetch_pool.as_ref());
@@ -6152,8 +6159,9 @@ async fn export_database_sql_core_inner_with_phases(
                     true,
                 );
             }
-            // 取消后不再调度新的预取任务（已在途的任务随 stream 释放而中止），
-            // 写出循环入口的取消检查负责最终收尾
+            // After cancellation, schedule no new prefetch tasks (in-flight tasks are aborted when the stream is
+            // dropped);
+            // the cancellation check at the top of the write loop does the final cleanup
             if is_export_cancelled_now(&request.export_id) {
                 break;
             }
@@ -7169,13 +7177,14 @@ fn drop_table_if_exists_sql(table_name: &str, schema: &str, db_type: &DatabaseTy
     format!("DROP TABLE IF EXISTS {};", crate::transfer::qualified_table(table_name, schema, db_type, None))
 }
 
-/// 构建写入导出文件的对象 DDL。
+/// Build the object DDL written to the export file.
 ///
-/// MySQL 系的对象定义（`SHOW CREATE VIEW/PROCEDURE/FUNCTION/TRIGGER/EVENT`）会带上
-/// `DEFINER=`user`@`host``：该账号在目标环境常常不存在（例如源库属主是 `root`@`%`，
-/// 目标库只有 `root`@`localhost`），导入时 MySQL 会因 definer 校验失败而拒绝创建对象
-/// （#12322）。因此这里与复制/传输路径保持一致，先剥离 definer 再写出；`SQL SECURITY
-/// DEFINER` 保留，导入后的 definer 即为执行导入的用户，与 Navicat 导出的行为一致。
+/// MySQL-family object definitions (`SHOW CREATE VIEW/PROCEDURE/FUNCTION/TRIGGER/EVENT`) include
+/// `DEFINER=`user`@`host``. That account often doesn't exist in the target (e.g. the source owner is `root`@`%`
+/// and the target only has `root`@`localhost`), and MySQL then refuses to create the object on import because the
+/// definer check fails
+/// (#12322). So, like the copy/transfer path, the definer is stripped before writing; `SQL SECURITY
+/// DEFINER` is kept, making the importing user the definer, which matches Navicat's export.
 fn build_database_export_object_source_sql(
     database_type: DatabaseType,
     object_type: &ObjectSourceKind,
@@ -7184,8 +7193,8 @@ fn build_database_export_object_source_sql(
     schema: &str,
     drop_if_exists: bool,
 ) -> String {
-    // SQL Server 的 GO 批次包裹由 dataz-sql-core 的 build_export_object_source_sql 统一完成
-    // （#14295），这里不能再包一层，否则会输出 `GO\nGO ... GO\nGO`。
+    // SQL Server GO batch wrapping is done once by dataz-sql-core's build_export_object_source_sql
+    // (#14295); wrapping again here would produce `GO\nGO ... GO\nGO`.
     build_database_export_object_source_sql_unwrapped(
         database_type,
         object_type,
@@ -7219,8 +7228,10 @@ fn build_database_export_object_source_sql_unwrapped(
     } else {
         source
     };
-    // 独立序列在表之前导出，而 agent 序列源内嵌的 `alter sequence ... owned by`
-    // 引用所属表，重放时表还不存在；导出侧直接去掉该语句（DBeaver 同样不导出 OWNED BY）。
+    // Standalone sequences are exported before tables, but the `alter sequence ... owned by` embedded in agent sequence
+    // sources
+    // references the owning table, which doesn't exist yet on replay; the export drops that statement (DBeaver doesn't
+    // export OWNED BY either).
     let stripped_source;
     let source = if matches!(object_type, ObjectSourceKind::Sequence)
         && matches!(database_type, DatabaseType::Kingbase | DatabaseType::Vastbase)
@@ -7231,8 +7242,8 @@ fn build_database_export_object_source_sql_unwrapped(
         source
     };
     let source = build_export_object_source_sql(database_type, object_type.clone(), source);
-    // 非 MySQL 系没有这种 definer 语法；且 strip_mysql_definer 对不含该片段的 DDL 是空操作，
-    // 所以放宽到整个 MySQL 系是安全的，能顺带覆盖 Doris/StarRocks 等同族方言。
+    // Non-MySQL dialects have no such definer syntax, and strip_mysql_definer is a no-op on DDL without it,
+    // so widening this to the whole MySQL family is safe and also covers related dialects such as Doris/StarRocks.
     let source = if crate::data::transfer::is_mysql_family_target(&database_type) {
         crate::data::transfer::strip_mysql_definer(&source)
     } else {
@@ -7254,8 +7265,9 @@ fn build_database_export_object_source_sql_unwrapped(
     format!("DROP {object_type} IF EXISTS {object_name};\n{source}")
 }
 
-/// agent 序列源以空行分块（create sequence / alter ... owner to / alter ... owned by），
-/// 导出时整块剔除 `owned by` 语句，其余内容原样保留。
+/// Agent sequence sources are split into blocks by blank lines (create sequence / alter ... owner to / alter ... owned
+/// by);
+/// the export drops the `owned by` blocks entirely and keeps the rest unchanged.
 fn strip_agent_sequence_owned_by(source: &str) -> String {
     let mut kept: Vec<&str> = Vec::new();
     for block in source.split("\n\n") {
@@ -8253,7 +8265,7 @@ mod tests {
             "public",
             false,
         );
-        // 独立序列在表之前写入导出文件，owned by 引用的表此时还不存在。
+        // Standalone sequences are written before tables, so the table owned by references doesn't exist yet.
         assert!(!ddl.to_ascii_lowercase().contains("owned by"));
         assert!(ddl.contains("alter sequence permissions_id_seq owner to app_user;"));
         assert!(ddl.contains("create sequence permissions_id_seq"));
@@ -8278,7 +8290,7 @@ mod tests {
         let trigger = "CREATE DEFINER=`root`@`%` TRIGGER `trg_orders_ai` AFTER INSERT ON `orders` FOR EACH ROW INSERT INTO audit_log(msg) VALUES ('x')";
         let event =
             "CREATE DEFINER=`root`@`%` EVENT `ev_purge` ON SCHEDULE EVERY 1 DAY DO DELETE FROM audit_log WHERE id < 0";
-        // MySQL 系导出会剥离 DEFINER（#12322），所以期望值按剥离后的原文构造。
+        // MySQL-family export strips DEFINER (#12322), so build the expected values from the stripped source.
         let stripped_trigger = strip_mysql_definer(trigger);
         let stripped_event = strip_mysql_definer(event);
 
@@ -8324,8 +8336,8 @@ mod tests {
         );
     }
 
-    /// #12322：导出的视图 DDL 不能带 DEFINER —— 目标环境缺少该账号时导入会直接失败；
-    /// `ALGORITHM` / `SQL SECURITY` 等其余选项必须原样保留。
+    /// #12322: exported view DDL must not carry DEFINER, or import fails outright when the target lacks that account;
+    /// other options such as `ALGORITHM` / `SQL SECURITY` must be kept unchanged.
     #[test]
     fn mysql_database_export_strips_view_definer() {
         let view = "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`%` SQL SECURITY DEFINER VIEW `mysql_table` AS select 1";
@@ -8343,7 +8355,7 @@ mod tests {
         );
     }
 
-    /// 同族方言（Doris/StarRocks 等）同样剥离，避免只覆盖 MySQL 造成漏修。
+    /// Related dialects (Doris/StarRocks etc.) are stripped too, so the fix doesn't cover MySQL only.
     #[test]
     fn doris_database_export_also_strips_definer() {
         let view = "CREATE DEFINER=`root`@`%` VIEW `v` AS select 1";
@@ -8361,8 +8373,8 @@ mod tests {
         );
     }
 
-    /// 非 MySQL 系不受影响。这里刻意用带 `DEFINER=`u`@`h`` 的源文本（真实 Postgres DDL
-    /// 不会有这种片段），以便在有人把同族判定写宽时立刻失败。
+    /// Non-MySQL dialects are unaffected. The source text deliberately contains `DEFINER=`u`@`h`` (real Postgres DDL
+    /// never does), so the test fails immediately if someone widens the family check.
     #[test]
     fn non_mysql_database_export_keeps_object_source_verbatim() {
         let view = "CREATE DEFINER=`root`@`%` VIEW public.v AS SELECT 1";
@@ -8628,7 +8640,7 @@ mod tests {
     fn concurrent_prefetch_only_allowed_for_multi_connection_pools() {
         use crate::connection::PoolKind;
 
-        // ChClient::new 只构造 HTTP 客户端，不发起连接
+        // ChClient::new only builds the HTTP client and doesn't connect
         let clickhouse = PoolKind::ClickHouse(crate::db::clickhouse_driver::ChClient::new(
             "http://127.0.0.1:1",
             None,
@@ -8637,7 +8649,7 @@ mod tests {
         ));
         assert!(concurrent_metadata_prefetch_allowed(Some(&clickhouse)));
 
-        // Agent（JDBC sidecar）请求超时覆盖排队时间，必须回退串行
+        // Agent (JDBC sidecar) request timeouts include queueing time, so it must fall back to serial
         let agent = PoolKind::agent(crate::db::agent_driver::AgentDriverClient::test_stub());
         assert!(!concurrent_metadata_prefetch_allowed(Some(&agent)));
 
@@ -8665,13 +8677,13 @@ mod tests {
                     .expect("build PostgreSQL test pool"),
             )
         };
-        // 导出会话池（issue #10018）：PostgreSQL 会话池只有一条物理连接，
-        // 并发预取只会把 checkout 排到同一个连接后面。
+        // Export session pool (issue #10018): a PostgreSQL session pool has a single physical connection,
+        // so concurrent prefetch would only queue checkouts behind it.
         assert_eq!(metadata_prefetch_pool_capacity(Some(&postgres_pool(1))), 1);
-        // 基础池（无会话）保留多连接并发。
+        // The base pool (no session) keeps multi-connection concurrency.
         assert_eq!(metadata_prefetch_pool_capacity(Some(&postgres_pool(10))), 10);
 
-        // 会话级 MySQL 池同样单连接；非会话池按连接数放行。
+        // Session MySQL pools are single-connection too; non-session pools follow their connection count.
         let session_mysql = PoolKind::Mysql(
             crate::db::mysql::MySqlPool::new("mysql://root@127.0.0.1:1/app", 1),
             crate::connection::MysqlMode::Bare,
@@ -8698,14 +8710,14 @@ mod tests {
 
     #[test]
     fn metadata_prefetch_concurrency_never_exceeds_one_for_single_connection_pools() {
-        // 会话级 PostgreSQL/MySQL 池只有一条连接：并发预取在这里没有任何收益，
-        // 只会把 checkout 排到同一个连接后面并最终超时（issue #10018）。
+        // Session PostgreSQL/MySQL pools have a single connection: concurrent prefetch gains nothing here
+        // and only queues checkouts behind that connection until they time out (issue #10018).
         assert_eq!(metadata_prefetch_concurrency(DatabaseType::Postgres, 1), 1);
         assert_eq!(metadata_prefetch_concurrency(DatabaseType::Mysql, 1), 1);
-        // 多连接池保留原有上限。
+        // Multi-connection pools keep their original limit.
         assert_eq!(metadata_prefetch_concurrency(DatabaseType::Postgres, 10), 4);
         assert_eq!(metadata_prefetch_concurrency(DatabaseType::Mysql, 10), 8);
-        // 池容量小于类型上限时按池容量收敛。
+        // When pool capacity is below the type limit, capacity wins.
         assert_eq!(metadata_prefetch_concurrency(DatabaseType::Mysql, 3), 3);
         assert_eq!(metadata_prefetch_concurrency(DatabaseType::Postgres, usize::MAX), 4);
     }
@@ -9793,8 +9805,9 @@ mod tests {
             spatial_columns: Vec::new(),
             spatial_values: Vec::new(),
             rows: vec![vec![json!(r#"{"a":"x\\y"}"#)], vec![json!(r"C:\new\it's")], vec![json!("中文\\日文")]],
-            // batch_size 是「每条 INSERT 最多行数」而不是语句条数；置 1 让每行
-            // 独立成句，便于逐字面量断言（多行合并由既有批量路径覆盖）。
+            // batch_size is the maximum rows per INSERT, not the statement count; 1 puts each row
+            // in its own statement so each literal can be asserted (multi-row batching is covered by the existing batch
+            // path).
             batch_size: Some(1),
             preserve_original_language: false,
         })
@@ -12674,13 +12687,13 @@ mod tests {
         let nas_a = ExportDestinationIdentity::NetworkMountSource("rclone://remote:backup".to_string());
         let nas_b = ExportDestinationIdentity::NetworkMountSource("nas-b:/export".to_string());
 
-        // 同源重挂载（same-source remount）
+        // Same-source remount
         assert!(nas_a.matches(&ExportDestinationIdentity::NetworkMountSource("rclone://remote:backup".to_string())));
-        // 异源同类型替换（different storage mounted at the same path）
+        // Different storage of the same type mounted at the same path
         assert!(!nas_a.matches(&nas_b));
-        // 挂载消失：current is None, the strict mismatch keeps failing closed
+        // Mount gone: current is None, the strict mismatch keeps failing closed
         assert!(export_destination_identity_mismatch(Some(&nas_a), None));
-        // 不同身份类型（device vs network mount）也视为不匹配
+        // A different identity kind (device vs network mount) is also a mismatch
         assert!(export_destination_identity_mismatch(Some(&nas_a), Some(&ExportDestinationIdentity::Device(4242))));
     }
 
@@ -12715,7 +12728,7 @@ mod tests {
         }
     }
 
-    // Linux 执行级用例：/proc/mounts 解析（最长前缀、八进制转义、无匹配）
+    // Linux runtime cases: /proc/mounts parsing (longest prefix, octal escapes, no match)
     #[test]
     fn linux_mount_source_for_path_prefers_the_deepest_mount_point() {
         let mounts =

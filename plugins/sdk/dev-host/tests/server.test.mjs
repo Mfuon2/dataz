@@ -231,7 +231,7 @@ test("diagnostics distinguish session failures and exclude connection credential
   assert.equal(denied.status, 403);
   const entries = host.diagnostics.snapshot();
   assert.ok(entries.some((e) => e.details.reason === "csrf-mismatch" && e.details.status === 403));
-  assert.ok(entries.some((e) => e.details.method === "plugin/initialize" && e.message === "RPC 完成"));
+  assert.ok(entries.some((e) => e.details.method === "plugin/initialize" && e.message === "RPC completed"));
   assert.ok(entries.some((e) => e.details.method === "connections/save" && e.details.status === 200));
   const text = JSON.stringify(entries);
   for (const secret of ["test-password", "secret-token"]) assert.equal(text.includes(secret), false);
@@ -253,7 +253,7 @@ test("source watching is opt-in and automatic restarts preserve saved connection
   assert.equal(builds, 0);
   assert.equal((await request("auto-reload", { enabled: true })).value.enabled, true);
   await writeFile(join(root, "example.rs"), "// enabled");
-  for (let i = 0; i < 100 && !host.diagnostics.snapshot().some((e) => e.message === "后端重建完成"); i++) await new Promise((resolve) => setTimeout(resolve, 30));
+  for (let i = 0; i < 100 && !host.diagnostics.snapshot().some((e) => e.message === "Backend rebuild completed"); i++) await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(builds, 1);
   assert.equal(host.sidecar.state, "ready");
   assert.equal(host.store.get(saved.value.id).values.name, values.name);
@@ -351,7 +351,7 @@ test("blocked native dialogs surface as diagnostics instead of failing silently"
   assert.equal((await call({ name: "print" })).status, 400);
   assert.equal((await call({ name: "prompt", message: "x".repeat(201) })).status, 400);
 
-  const entries = host.diagnostics.snapshot().filter((e) => e.message === "原生弹窗在 Dataz 里不会显示，请改用页内对话框");
+  const entries = host.diagnostics.snapshot().filter((e) => e.message === "Native dialogs never appear in Dataz; use an in-page dialog instead");
   assert.deepEqual(
     entries.map((e) => [e.level, e.category, e.details.method, e.details.params]),
     [

@@ -618,10 +618,10 @@ pub struct AppState {
     mysql_client_sessions: RwLock<HashMap<String, MysqlClientSession>>,
     pub transaction_sessions: Arc<RwLock<HashMap<String, TransactionSession>>>,
     pub sqlserver_transaction_ends: Arc<std::sync::Mutex<crate::query::sqlserver_manual_transaction::EndedSessions>>,
-    /// `save_password=false` 连接本次运行期的临时密码（内存，进程退出即丢，
-    /// 绝不落盘）。键为 `(owner_scope, connection_id)`：桌面端 owner 为空串，
-    /// Web 端 owner 为已认证会话 token，不同登录会话互不可见。建池/池重建/
-    /// AI/元数据从它读取，前端通过状态接口查询。
+    /// Run-time temporary passwords for `save_password=false` connections (in memory only, lost on process exit,
+    /// never written to disk). Keyed by `(owner_scope, connection_id)`: the desktop owner is the empty string,
+    /// the web owner is the authenticated session token, so login sessions can't see each other's. Pool creation, pool rebuilds,
+    /// AI and metadata read from it; the frontend queries it through the status API.
     pub session_credentials: SessionCredentialStore,
     /// In-memory, never-persisted 1/5 minute write overrides for read-only connections.
     pub write_unlock_windows: crate::write_unlock::WriteUnlockWindows,
@@ -644,9 +644,9 @@ pub struct AppState {
     /// publishes here once a connection has no pools left; each shell relays it to its own
     /// frontend, so Dataz core never needs a UI handle of its own.
     connection_liveness: tokio::sync::broadcast::Sender<ConnectionLivenessMessage>,
-    /// 连接因空闲被自动断开的通知（#12112）。`sweep_idle_connections` 关闭某个连接的池后
-    /// 在这里发布；两个 shell 各自转发给前端（desktop 用 Tauri 事件、web 用 SSE），
-    /// Dataz core 因此不需要任何 UI 句柄。
+    /// Notifications that a connection was closed for being idle (#12112). `sweep_idle_connections` publishes here after
+    /// closing a connection's pools; each shell forwards them to its frontend (desktop via Tauri events, web via SSE),
+    /// so Dataz core needs no UI handle.
     connection_idle_closed: tokio::sync::broadcast::Sender<ConnectionIdleClosedEvent>,
     mongo_oidc_browser_opener: std::sync::RwLock<Option<MongoOidcBrowserOpener>>,
     salesforce_browser_opener: std::sync::RwLock<Option<SfBrowserOpener>>,
@@ -963,9 +963,9 @@ fn transport_layers_through_last_ssh(layers: &[TransportLayerConfig]) -> Result<
     Ok(&layers[..=last_ssh_index])
 }
 
-/// 活跃时间以进程内单调时钟的相对毫秒存储（AtomicU64）：热路径每条查询都要
-/// 更新它，读锁 + 原子写让并发查询不再在全局写锁上串行化。
-/// 基准偏移让测试能构造"过去"的时间点（否则进程刚启动时相对毫秒接近 0）。
+/// Activity time is stored as relative milliseconds on an in-process monotonic clock (AtomicU64): the hot path updates it
+/// for every query, and a read lock plus atomic write keeps concurrent queries from serializing on a global write lock.
+/// The base offset lets tests construct points "in the past" (otherwise relative milliseconds are near 0 right after start).
 const POOL_ACTIVITY_BASE_MS: u64 = 86_400_000;
 
 fn pool_activity_epoch() -> Instant {
@@ -977,10 +977,10 @@ fn pool_activity_now_ms() -> u64 {
     POOL_ACTIVITY_BASE_MS + pool_activity_epoch().elapsed().as_millis() as u64
 }
 
-/// 当前墙钟时间（Unix 毫秒）。
+/// Current wall-clock time (Unix milliseconds).
 ///
-/// 与 `pool_activity_now_ms` 的单调时钟不同：后者只在进程内可比，而空闲断开事件要跨进程与
-/// 前端比较（web 端是浏览器与服务端两个进程），因此必须用墙钟。
+/// Unlike the monotonic clock of `pool_activity_now_ms`, which is only comparable within the process, idle-close events are
+/// compared across processes with the frontend (on web, the browser and the server), so wall-clock time is required.
 fn unix_now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
@@ -1090,8 +1090,8 @@ impl PoolActivity {
     }
 
     fn touch(&self) {
-        // fetch_max 防止"先算后写"交错导致时间戳倒退（A 算得 100 被挂起，
-        // B 写入 200 后 A 再写 100）
+        // fetch_max prevents interleaved "compute then write" from moving the timestamp backwards (A computes 100 and is suspended,
+        // B writes 200, then A writes 100)
         self.last_used_at_ms.fetch_max(pool_activity_now_ms(), std::sync::atomic::Ordering::Relaxed);
     }
 
@@ -2045,10 +2045,10 @@ impl AppState {
         self.connection_liveness.subscribe()
     }
 
-    /// 订阅「连接因空闲被自动断开」的通知（#12112）。
+    /// Subscribes to "connection closed because idle" notifications (#12112).
     ///
-    /// 由各 shell 转发给自己的前端；与 liveness 通道同样只在启动时订阅一次并长期持有
-    /// receiver，因为后订阅者收不到订阅之前发布的消息。
+    /// Each shell forwards them to its own frontend; like the liveness channel, subscribe once at startup and keep the
+    /// receiver, because late subscribers don't receive messages published before they subscribed.
     pub fn subscribe_connection_idle_closed(&self) -> tokio::sync::broadcast::Receiver<ConnectionIdleClosedEvent> {
         self.connection_idle_closed.subscribe()
     }
@@ -2150,14 +2150,14 @@ impl AppState {
         }
     }
 
-    /// save_password=false 连接：持久化/运行态 config 的 password 恒为空，从本次
-    /// 运行期会话凭据仓库补主密码，使手动/编辑器/AI/元数据/池重建复用首次输入，
-    /// 不再反复弹窗。会话凭据只在内存中，进程退出即丢；"断开并忘记"后仓库为空，
-    /// 此处自然回到空密码（需重新输入）。
+    /// For save_password=false connections the password in persisted/runtime config is always empty; fill in the main
+    /// password from this run's session credential store so manual actions, the editor, AI, metadata and pool rebuilds reuse the first entry
+    /// without prompting again. Session credentials live only in memory and are lost on process exit; after "disconnect and forget" the store is empty
+    /// and this naturally falls back to an empty password (must be re-entered).
     ///
-    /// owner 作用域取自 [`crate::session_credentials::current_credential_owner`]：
-    /// Web 请求由鉴权中间件注入会话 token，桌面端/后台任务为空串。这样不同登录
-    /// 会话只会读取各自输入的密码，不会跨会话复用。
+    /// The owner scope comes from [`crate::session_credentials::current_credential_owner`]:
+    /// web requests get the session token injected by the auth middleware; desktop and background tasks use the empty string. That way different login
+    /// sessions only read the passwords they entered themselves, never across sessions.
     pub fn apply_session_credential(
         &self,
         config: &ConnectionConfig,
@@ -2172,16 +2172,16 @@ impl AppState {
         }
     }
 
-    /// no-save 连接复用已有池时，若该池由"另一个 owner 会话"创建，则不应复用
-    /// （否则会话 B 会直接使用会话 A 输入的临时密码建立的连接）。返回 `true`
-    /// 表示需要销毁旧池、以当前 owner 的凭据重建。
+    /// When a no-save connection would reuse an existing pool created by "another owner session", it must not be reused
+    /// (otherwise session B would use a connection built with the temporary password session A entered). Returns `true`
+    /// when the old pool must be destroyed and rebuilt with the current owner's credentials.
     async fn pool_credential_owner_mismatch(&self, config: &ConnectionConfig, pool_key: &str) -> bool {
         if config.save_password {
             return false;
         }
         let owner = crate::session_credentials::current_credential_owner().unwrap_or_default();
         if owner.is_empty() {
-            // 桌面端/未注入 owner：单用户场景，按既有逻辑复用。
+            // Desktop / no owner injected: single-user, reuse as before.
             return false;
         }
         self.session_credentials.pool_owner_mismatch(pool_key, &owner)
@@ -2213,9 +2213,9 @@ impl AppState {
         let defaults = self.oracle_oci_defaults().await;
         let nls_lang = oracle_oci_trimmed(config.oracle_oci_nls_lang.as_deref())
             .or_else(|| oracle_oci_trimmed(defaults.nls_lang.as_deref()));
-        // TNS_ADMIN 的解析顺序：连接级字段 > TNS 连接串里打包的目录 > 全局默认。
-        // 钱包（ADB）与 sqlnet.ora 都依赖这个目录，任何 OCI 连接都可以不经过
-        // TNS 连接方式直接使用它们；目录同样无法在连接建立后更改。
+        // TNS_ADMIN resolution order: connection-level field > directory bundled in the TNS connect string > global default.
+        // The wallet (ADB) and sqlnet.ora both depend on this directory, and any OCI connection can use them without going through
+        // the TNS connection method; the directory also can't be changed once the connection is established.
         let tns_admin = crate::oracle_oci::resolve_oci_tns_admin(
             config.oracle_oci_tns_admin.as_deref(),
             config.connection_string.as_deref(),
@@ -2353,8 +2353,8 @@ impl AppState {
             // lagged receiver re-syncs from the read-only status check on its next use, so
             // dropping events here is safe.
             connection_liveness: tokio::sync::broadcast::Sender::new(64),
-            // 同样有界；空闲断开事件量极小（每次只对应一个连接），64 足够覆盖两个 shell
-            // 短时未排空的情况。
+            // Also bounded; idle-close events are tiny in volume (one per connection), so 64 is enough to cover both shells
+            // briefly not draining.
             connection_idle_closed: tokio::sync::broadcast::Sender::new(64),
             mongo_oidc_browser_opener: std::sync::RwLock::new(None),
             salesforce_browser_opener: std::sync::RwLock::new(None),
@@ -2956,8 +2956,8 @@ impl AppState {
             self.touch_pool_activity(&pool_key).await;
             return Ok(ConnectionPoolReceipt { pool_key, publication });
         }
-        // 记录 no-save 池由哪个 owner 会话创建，供多会话复用判定使用
-        // （见 pool_credential_owner_mismatch）。已保存密码连接始终共享池，不记录。
+        // Record which owner session created the no-save pool, used for multi-session reuse checks
+        // (see pool_credential_owner_mismatch). Saved-password connections always share the pool and aren't recorded.
         if !config.save_password {
             let owner = crate::session_credentials::current_credential_owner().unwrap_or_default();
             if !owner.is_empty() {
@@ -3329,7 +3329,7 @@ impl AppState {
     }
 
     pub async fn touch_pool_activity(&self, pool_key: &str) {
-        // 热路径：读锁下原子更新；仅条目缺失（首次/已被清理）才退化为写锁插入
+        // Hot path: atomic update under a read lock; only fall back to a write-lock insert when the entry is missing (first use / already cleaned up)
         if let Some(activity) = self.pool_activity.read().await.get(pool_key) {
             activity.touch();
             return;
@@ -3922,8 +3922,8 @@ impl AppState {
                 if self.remove_pool_if_duckdb_isolation_mismatch(&pool_key).await {
                     // Recreate below using the current DuckDB isolation mode.
                 } else if self.pool_credential_owner_mismatch(&config, &pool_key).await {
-                    // 创建该 no-save 池的是另一个登录会话：销毁旧池，用当前会话的
-                    // 凭据重建，避免跨会话复用他人输入的临时密码。
+                    // This no-save pool was created by another login session: destroy it and rebuild with the current session's
+                    // credentials, so one session never reuses a temporary password another session entered.
                     self.remove_stale_connection_pool(&pool_key).await;
                     break;
                 } else if !validate_existing_pool || !self.remove_stale_connection_pool(&pool_key).await {
@@ -5787,8 +5787,8 @@ impl AppState {
         connection_id: &str,
         resolved_transport: &ResolvedTransportLayers,
     ) -> Result<crate::mq::config::MqSocksProxy, String> {
-        // ProxyType 仅此 mq-admin 分支用到，局部导入避免在关闭 mq-admin 时
-        // 顶层 import 触发 unused 警告。
+        // ProxyType is only used in this mq-admin branch; importing it locally avoids an unused-import
+        // warning at the top level when mq-admin is disabled.
         use crate::models::connection::ProxyType;
         let transport_layers = resolved_transport.layers();
         let final_layer = transport_layers.last().ok_or("No transport layers configured")?;
@@ -8209,18 +8209,18 @@ impl AppState {
         Ok(())
     }
 
-    /// 关闭「空闲已超过 `idle_disconnect_secs`」的连接名下全部连接池，返回被关闭的 connection id 列表。
+    /// Closes all pools of connections idle longer than `idle_disconnect_secs` and returns the closed connection ids.
     ///
-    /// 与 `idle_timeout_secs` 的区别：后者只回收连接池内部空闲的物理连接，池本身仍保留；
-    /// 本方法在连接连续无查询活动超过阈值时，彻底关闭该连接名下全部池（含会话级池），
-    /// 释放长会话长期占用的连接资源。`idle_disconnect_secs == 0`（默认）表示不启用。
+    /// Unlike `idle_timeout_secs`, which only reclaims idle physical connections inside a pool while keeping the pool,
+    /// this closes every pool of the connection (including session-level pools) once it has had no query activity past the threshold,
+    /// releasing resources held by long sessions. `idle_disconnect_secs == 0` (the default) disables it.
     ///
-    /// 判定保守：只要该连接名下存在「正在执行查询」「手动事务池（或 MySQL 显式保留事务）」
-    /// 「缺少活动记录」中的任一池，就整体跳过，避免误关活跃会话或丢掉未提交事务。
-    /// 并发安全：方法可能被定时任务反复调用；各锁只做快照后立即释放，绝不在持有
-    /// `connections`/`pool_activity` 写锁时 await I/O；被关掉的连接下一拍已不在注册表，天然幂等。
+    /// Conservative: if any pool of the connection is "running a query", is a "manual transaction pool (or MySQL explicitly retained transaction)",
+    /// or "has no activity record", the whole connection is skipped, so active sessions aren't closed and uncommitted transactions aren't lost.
+    /// Concurrency: the method may be called repeatedly by a timer; each lock is only held to take a snapshot, and never while holding
+    /// the `connections`/`pool_activity` write lock across awaited I/O. Closed connections are gone from the registry on the next tick, so it is naturally idempotent.
     pub async fn sweep_idle_connections(&self) -> Vec<String> {
-        // 1. 快照启用了空闲自动断开的连接（只取 id 与阈值），未启用的连接一律不处理。
+        // 1. Snapshot connections with idle auto-disconnect enabled (id and threshold only); others are never touched.
         let candidates: Vec<(String, u64)> = self
             .configs
             .read()
@@ -8230,7 +8230,7 @@ impl AppState {
             .map(|(connection_id, config)| (connection_id.clone(), config.idle_disconnect_secs))
             .collect();
 
-        // MySQL 显式保留事务的池键集合（保护未提交事务），一次性快照，避免循环内反复加锁。
+        // Pool keys of MySQL explicitly retained transactions (protects uncommitted transactions), snapshotted once to avoid locking inside the loop.
         let preserved_transactions: HashSet<String> =
             self.mysql_preserved_transactions.read().await.iter().cloned().collect();
 
@@ -8238,7 +8238,7 @@ impl AppState {
         let mut closed = Vec::new();
 
         for (connection_id, idle_disconnect_secs) in candidates {
-            // 2. 收集该连接名下所有池键；没有任何池则直接跳过。
+            // 2. Collect all pool keys of this connection; skip it if there are none.
             let pool_keys: Vec<String> = {
                 let connections = self.connections.read().await;
                 connections.keys().filter(|key| pool_key_belongs_to_connection(key, &connection_id)).cloned().collect()
@@ -8247,8 +8247,8 @@ impl AppState {
                 continue;
             }
 
-            // 3a. 取该连接名下所有池「最后使用时间」的最大值；任一池缺少活动记录即保守跳过
-            //     （刚建好、尚无真实查询记录的池不做超时判断）。快照后立即释放读锁。
+            // 3a. Take the max "last used" time across this connection's pools; skip conservatively if any pool lacks an activity record
+            //     (freshly created pools with no real query yet aren't timed out). Release the read lock right after the snapshot.
             let mut latest_used_at_ms = 0u64;
             let mut has_unrecorded_pool = false;
             {
@@ -8270,7 +8270,7 @@ impl AppState {
                 continue;
             }
 
-            // 3b. 有正在执行的查询、或属于手动事务保护的池 → 跳过整个连接，避免打断会话/丢数据。
+            // 3b. A running query or a pool under manual transaction protection → skip the whole connection to avoid interrupting the session or losing data.
             let blocked = pool_keys.iter().any(|key| {
                 self.running_queries.is_pool_active(key)
                     || is_manual_transaction_pool_key(key)
@@ -8280,14 +8280,14 @@ impl AppState {
                 continue;
             }
 
-            // 4. 该连接最近一次活动距今是否已超过阈值（毫秒比较，saturating 防止减法下溢）。
+            // 4. Has the connection's last activity exceeded the threshold? (millisecond comparison; saturating prevents underflow.)
             let idle_ms = idle_disconnect_secs.saturating_mul(1000);
             if now_ms.saturating_sub(latest_used_at_ms) <= idle_ms {
                 continue;
             }
 
-            // 5. 复用既有池回收路径：先摘除并并发关闭全部池，确保 COM_QUIT / disconnect
-            //    在通知前端触发 disconnect_db（可能重置隧道）之前真正送达服务端 (#15612)。
+            // 5. Reuse the existing pool reclamation path: detach and close all pools concurrently first, so COM_QUIT / disconnect
+            //    really reaches the server before the frontend is notified and triggers disconnect_db (which may reset the tunnel) (#15612).
             let Some(_debug_fence) = self.pl_debug.try_idle_fence(&connection_id) else {
                 continue;
             };
@@ -8296,9 +8296,9 @@ impl AppState {
             log::info!(
                 "[connection][idle_disconnect] connection '{connection_id}' pools closed after {idle_disconnect_secs}s without query activity"
             );
-            // 发布给各 shell 转发到前端；发送失败（没有任何订阅者）不影响关闭本身。
-            // 带上墙钟时间，供前端识别「迟到事件」：若本连接的建立时间晚于该时刻，说明
-            // 事件描述的是上一个会话，前端应忽略，避免连带关掉刚重连出来的新会话。
+            // Publish for each shell to forward to its frontend; a failed send (no subscribers) doesn't affect the close itself.
+            // Include wall-clock time so the frontend can recognize "late events": if this connection was established after that moment,
+            // the event describes the previous session and the frontend should ignore it, so a freshly reconnected session isn't closed too.
             let _ = self
                 .connection_idle_closed
                 .send(ConnectionIdleClosedEvent { connection_id: connection_id.clone(), closed_at_ms: unix_now_ms() });
@@ -9261,10 +9261,10 @@ fn strip_mqtt_saved_topics(config: &mut ConnectionConfig) {
     }
 }
 
-/// 两个运行态连接配置是否视为同一连接（用于决定是否销毁连接池）。
+/// Whether two runtime connection configs count as the same connection (used to decide whether to destroy the pool).
 ///
-/// 忽略展示配置与 no-save 连接的临时密码，包括 RocketMQ auth.password。
-/// 账号、端点和持久化密码的变化仍会使已有连接失效。
+/// Ignores display settings and temporary passwords of no-save connections, including RocketMQ auth.password.
+/// Changes to the account, endpoint or persisted password still invalidate existing connections.
 pub fn connection_configs_pool_equivalent(a: &ConnectionConfig, b: &ConnectionConfig) -> bool {
     if a == b {
         return true;
@@ -9565,7 +9565,7 @@ async fn close_pool_kind_inner(pool: PoolKind, report_completion: bool) -> Resul
         PoolKind::Consul(_) => {}
         #[cfg(feature = "mq-admin")]
         PoolKind::Mqtt(client) => {
-            // 发送 DISCONNECT 并等待事件循环任务结束
+            // Send DISCONNECT and wait for the event-loop task to finish
             client.disconnect().await;
         }
     }
@@ -10285,13 +10285,13 @@ mod tests {
         let mut a = mysql_config(None);
         a.save_password = false;
         a.password = "session-secret".to_string();
-        // 持久化同步后 password 为空（save_password=false）：视为同一连接，不销毁池。
+        // After persistence sync the password is empty (save_password=false): treat as the same connection, keep the pool.
         let mut b = a.clone();
         b.password.clear();
         assert!(connection_configs_pool_equivalent(&a, &b));
         assert!(connection_configs_pool_equivalent(&b, &a));
 
-        // 两个非空但不同的密码：同样忽略（密码不应触发池重建）。
+        // Two different non-empty passwords: also ignored (passwords shouldn't trigger a pool rebuild).
         let mut c = a.clone();
         c.password = "changed-secret".to_string();
         assert!(connection_configs_pool_equivalent(&a, &c));
@@ -10397,7 +10397,7 @@ mod tests {
         a.password = "old-secret".to_string();
         let mut b = a.clone();
         b.password = "new-secret".to_string();
-        // save_password=true：密码是真实连接参数，保存新密码后旧池不得继续用旧密码认证。
+        // save_password=true: the password is a real connection parameter; after saving a new one the old pool must not keep authenticating with the old password.
         assert!(!connection_configs_pool_equivalent(&a, &b));
         assert!(!connection_configs_pool_equivalent(&b, &a));
     }
@@ -10406,7 +10406,7 @@ mod tests {
     fn connection_configs_pool_equivalent_detects_real_parameter_changes() {
         let mut a = mysql_config(None);
         a.password = "secret".to_string();
-        // host / port / username / database 等真实连接参数变化应视为不同连接（销毁池）。
+        // Changes to real connection parameters such as host / port / username / database mean a different connection (destroy the pool).
         let mut host = a.clone();
         host.host = "other-host".to_string();
         assert!(!connection_configs_pool_equivalent(&a, &host));
@@ -10423,7 +10423,7 @@ mod tests {
         ssl.ssl = true;
         assert!(!connection_configs_pool_equivalent(&a, &ssl));
 
-        // 完全相等（含相同密码）→ true。
+        // Fully equal (including the same password) → true.
         assert!(connection_configs_pool_equivalent(&a, &a.clone()));
     }
 
@@ -10526,18 +10526,18 @@ mod tests {
         config.save_password = false;
         config.password.clear();
 
-        // save_password=false + db_config 密码为空 → 从会话凭据仓库注入。
+        // save_password=false + empty db_config password → injected from the session credential store.
         let mut db_config = metadata_connection_config(&config);
         state.apply_session_credential(&config, &mut db_config, &config.id);
         assert_eq!(db_config.password, "s3cret");
 
-        // save_password=true → 不注入（走持久化水合的密码，若为空则保持空）。
+        // save_password=true → not injected (uses the password hydrated from persistence; stays empty if empty).
         config.save_password = true;
         let mut db_config = metadata_connection_config(&config);
         state.apply_session_credential(&config, &mut db_config, &config.id);
         assert_eq!(db_config.password, "");
 
-        // 无会话凭据 → 保持空密码（"断开并忘记"后重新输入）。
+        // No session credential → password stays empty (re-entered after "disconnect and forget").
         state.session_credentials.remove("", "conn-a");
         config.save_password = false;
         let mut db_config = metadata_connection_config(&config);
@@ -10559,7 +10559,7 @@ mod tests {
         config.save_password = false;
         config.password.clear();
 
-        // 会话 X 输入了密码，会话 Y 未输入：Y 的请求（owner=token-y）不得注入 X 的密码。
+        // Session X entered a password, session Y didn't: Y's request (owner=token-y) must not get X's password injected.
         let _ = state.session_credentials.set("token-x", "conn-a", "x-secret");
         crate::session_credentials::with_credential_owner(Some("token-y".to_string()), async {
             let mut db_config = metadata_connection_config(&config);
@@ -10568,7 +10568,7 @@ mod tests {
         })
         .await;
 
-        // 会话 X 自身能读到自己的密码。
+        // Session X can read its own password.
         crate::session_credentials::with_credential_owner(Some("token-x".to_string()), async {
             let mut db_config = metadata_connection_config(&config);
             state.apply_session_credential(&config, &mut db_config, &config.id);
@@ -10590,32 +10590,32 @@ mod tests {
         config.id = "conn-a".to_string();
         config.save_password = false;
 
-        // 模拟会话 X 创建的 no-save 池。
+        // Simulate a no-save pool created by session X.
         state.session_credentials.record_pool_owner("conn-a", "token-x");
 
-        // 同一会话 X 复用 → 无冲突。
+        // Same session X reuses it → no conflict.
         crate::session_credentials::with_credential_owner(Some("token-x".to_string()), async {
             assert!(!state.pool_credential_owner_mismatch(&config, "conn-a").await);
         })
         .await;
 
-        // 另一会话 Y 请求同一 no-save 池 → 冲突，需以 Y 的凭据重建，避免复用 X 的密码。
+        // Another session Y requests the same no-save pool → conflict; rebuild with Y's credentials instead of reusing X's password.
         crate::session_credentials::with_credential_owner(Some("token-y".to_string()), async {
             assert!(state.pool_credential_owner_mismatch(&config, "conn-a").await);
         })
         .await;
 
-        // owner 标记缺失时按不可信处理，避免全局配置失效与异步移除旧池之间复用旧池。
+        // A missing owner marker is treated as untrusted, so an old pool isn't reused between global config invalidation and its async removal.
         state.session_credentials.clear_connection("conn-a");
         crate::session_credentials::with_credential_owner(Some("token-x".to_string()), async {
             assert!(state.pool_credential_owner_mismatch(&config, "conn-a").await);
         })
         .await;
 
-        // 桌面端（无 owner）单用户 → 不冲突，按既有逻辑复用。
+        // Desktop (no owner), single user → no conflict, reuse as before.
         assert!(!state.pool_credential_owner_mismatch(&config, "conn-a").await);
 
-        // 已保存密码连接始终共享池 → 不冲突。
+        // Saved-password connections always share the pool → no conflict.
         config.save_password = true;
         crate::session_credentials::with_credential_owner(Some("token-y".to_string()), async {
             assert!(!state.pool_credential_owner_mismatch(&config, "conn-a").await);
@@ -15312,13 +15312,13 @@ for line in sys.stdin:
         let activity = super::PoolActivity::idle_for(std::time::Duration::from_secs(0));
         let newer = u64::MAX;
         activity.last_used_at_ms.store(newer, std::sync::atomic::Ordering::Relaxed);
-        // touch 的当前时间早于已存值：不得倒退
+        // touch with a current time earlier than the stored value must not move it backwards
         activity.touch();
         assert_eq!(activity.last_used_at_ms.load(std::sync::atomic::Ordering::Relaxed), newer);
     }
 
-    /// 空闲自动断开（issue #12112）：阈值到期且无活跃查询、无手动事务时，关闭该连接名下
-    /// 全部连接池（含会话级池——长会话占用连接资源的来源），并返回被关闭的 connection id。
+    /// Idle auto-disconnect (issue #12112): once the threshold expires with no active query and no manual transaction, close all
+    /// pools of the connection (including session-level pools, which is where long sessions hold resources) and return the closed connection id.
     #[tokio::test]
     async fn sweep_idle_connections_closes_connection_after_threshold() {
         let (state, dir) = test_app_state().await;
@@ -15347,9 +15347,9 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 清扫命中后必须把事件发布到广播通道：两个 shell 都靠它转发给前端，漏发则前端不会把
-    /// 连接标记为未连接（桌面不弹 toast、web 侧 SSE 也收不到）。这里同时锁定载荷形状——
-    /// 必须序列化成 camelCase 的 `connectionId`，与前端 `ConnectionIdleClosedEvent` 一致。
+    /// A sweep hit must publish the event to the broadcast channel: both shells rely on it to notify the frontend; if it's missed the frontend won't
+    /// mark the connection as disconnected (no desktop toast, no web SSE event). This also pins the payload shape:
+    /// it must serialize as camelCase `connectionId`, matching the frontend `ConnectionIdleClosedEvent`.
     #[tokio::test]
     async fn sweep_idle_connections_publishes_idle_closed_event() {
         let (state, dir) = test_app_state().await;
@@ -15373,8 +15373,8 @@ for line in sys.stdin:
 
         let event = events.try_recv().expect("idle-closed event must be published");
         assert_eq!(event.connection_id, "conn");
-        // 载荷必须与前端类型一致：camelCase 的 `connectionId` / `closedAtMs`，其中墙钟时间
-        // 供前端识别迟到事件（见 `unix_now_ms` 的说明）。
+        // The payload must match the frontend type: camelCase `connectionId` / `closedAtMs`, where the wall-clock time
+        // lets the frontend recognize late events (see the note on `unix_now_ms`).
         assert!(event.closed_at_ms > 0, "the event must carry a wall-clock close time");
         let payload = serde_json::to_value(&event).unwrap();
         assert_eq!(payload["connectionId"], "conn");
@@ -15506,7 +15506,7 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 默认值 `idle_disconnect_secs == 0` 表示不启用：池再空闲也不能被自动关闭。
+    /// The default `idle_disconnect_secs == 0` disables the feature: pools are never auto-closed, however idle.
     #[tokio::test]
     async fn sweep_idle_connections_skips_disabled_connection() {
         let (state, dir) = test_app_state().await;
@@ -15530,7 +15530,7 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 尚未到达阈值（最近仍有查询活动）的连接不能被关闭。
+    /// Connections that haven't reached the threshold (recent query activity) must not be closed.
     #[tokio::test]
     async fn sweep_idle_connections_keeps_recently_used_connection() {
         let (state, dir) = test_app_state().await;
@@ -15550,8 +15550,8 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 有正在执行的查询时跳过整个连接，避免打断用户会话。守卫 `_query` 必须在断言之后
-    /// 才释放，否则任务注销会让判定失效。
+    /// A running query skips the whole connection so the user's session isn't interrupted. The `_query` guard must be released
+    /// only after the assertions, otherwise unregistering the task would invalidate the check.
     #[tokio::test]
     async fn sweep_idle_connections_skips_connection_with_running_query() {
         let (state, dir) = test_app_state().await;
@@ -15579,8 +15579,8 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 手动事务池在保护中时跳过整个连接，避免丢掉未提交事务。MySQL 显式保留事务的池键
-    /// 同样受保护，这里用前者（池键含 `:session:manual-txn-`）覆盖判定分支。
+    /// A protected manual transaction pool skips the whole connection so uncommitted transactions aren't lost. Pool keys of MySQL explicitly
+    /// retained transactions are protected the same way; this covers the branch with the former (pool key contains `:session:manual-txn-`).
     #[tokio::test]
     async fn sweep_idle_connections_skips_connection_with_manual_transaction() {
         let (state, dir) = test_app_state().await;

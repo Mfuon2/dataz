@@ -2151,20 +2151,20 @@ watch(driverStoreTab, (tab) => {
   display: flex !important;
 }
 
-/* 覆盖 tailwind space-y-5 产生的子元素间距 */
+/* Override the child spacing from tailwind space-y-5 */
 .driver-store-agent-tab > :not([hidden]) ~ :not([hidden]),
 .driver-store-jdbc-tab > :not([hidden]) ~ :not([hidden]) {
   margin-top: 0 !important;
 }
 
-/* 全局更新区自身可收缩并在内部滚动，避免把下方驱动列表挤到零高度 */
+/* The global update area can shrink and scroll internally, so it doesn't squeeze the driver list below to zero height */
 .driver-store-global-updates {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
 }
 
-/* 列表行和操作区保持不收缩 */
+/* List rows and the action area don't shrink */
 .driver-store-agent-row,
 .driver-store-agent-meta,
 .driver-store-agent-actions,

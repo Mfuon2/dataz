@@ -89,7 +89,7 @@ describe("column index cache action", () => {
   });
 
   it("keeps loaded indexes visible while the same table refreshes", () => {
-    // 手动刷新重新发布 tableMeta 时不能清空索引，否则表头标识会闪断（#12093）。
+    // A manual refresh that republishes tableMeta must not clear indexes, otherwise the header markers flicker (#12093).
     expect(columnIndexCacheAction(users, users, true)).toBe("keep-refresh");
   });
 

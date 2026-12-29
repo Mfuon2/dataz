@@ -475,7 +475,7 @@ describe("useDataGridColumnLayout", () => {
     expect(state.visibleColumnIndexes.value).toEqual([0, 3]);
     expect(state.hiddenColumnCount.value).toBe(2);
 
-    // 重复索引与已隐藏索引不会改变结果（幂等）
+    // Duplicate and already-hidden indexes don't change the result (idempotent)
     state.hideColumns([1, 2]);
     expect(state.visibleColumnIndexes.value).toEqual([0, 3]);
 
@@ -507,7 +507,7 @@ describe("useDataGridColumnLayout", () => {
     state.hideColumns([1, 2]);
     expect(state.visibleColumnIndexes.value).toEqual([0]);
 
-    // 只剩一列可见时再隐藏它：保持不变，不会变成空网格
+    // Hiding the last visible column: unchanged, never an empty grid
     state.hideColumns([0]);
     expect(state.visibleColumnIndexes.value).toEqual([0]);
     scope.stop();
@@ -552,7 +552,7 @@ describe("useDataGridColumnLayout", () => {
     state.showColumns([1, 2]);
     expect(state.visibleColumnIndexes.value).toEqual([0, 1, 2]);
 
-    // 已可见 / 不可用索引 / 空批次均为 no-op
+    // Already visible / unavailable indexes / empty batch are all no-ops
     state.showColumns([0, 9]);
     state.showColumns([]);
     expect(state.visibleColumnIndexes.value).toEqual([0, 1, 2]);
@@ -582,7 +582,7 @@ describe("useDataGridColumnLayout", () => {
     state.invertColumnVisibility([2, 3]);
     expect(state.visibleColumnIndexes.value).toEqual([0, 2]);
 
-    // 无参数仍是全量反选，保持既有语义
+    // No argument still inverts everything, keeping existing semantics
     state.invertColumnVisibility();
     expect(state.visibleColumnIndexes.value).toEqual([1, 3]);
     scope.stop();
@@ -610,7 +610,7 @@ describe("useDataGridColumnLayout", () => {
     expect(state.visibleColumnIndexes.value).toEqual([0]);
     state.invertColumnVisibility([1]);
     expect(state.visibleColumnIndexes.value).toEqual([0, 1]);
-    // email 仍是自动隐藏，不应被当成手动隐藏持久化
+    // email is still auto-hidden and must not be persisted as manually hidden
     scope.stop();
 
     expect(loadDataGridColumnLayout("scoped-invert-auto-hidden-layout")?.hiddenKeys).toEqual([]);
@@ -1028,19 +1028,19 @@ describe("useDataGridColumnLayout", () => {
     )!;
 
     layout.startColumnHeaderDrag(0, new PointerEvent("pointerdown", { button: 0, clientX: 50, clientY: 10 }));
-    // 网格内：仍是重排序预览
+    // Inside the grid: still a reorder preview
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 120, clientY: 10 }));
     expect(controller.onEnter).not.toHaveBeenCalled();
     expect(document.body.querySelector("[data-column-header-drag-preview]")).not.toBeNull();
 
-    // 进入编辑器区域：切换为引用模式，重排序预览移除
+    // Entering the editor area: switch to reference mode and remove the reorder preview
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 320, clientY: 10 }));
     expect(controller.onEnter).toHaveBeenCalledWith(0);
     expect(controller.onMove).toHaveBeenCalledWith(0, 320, 10);
     expect(document.body.querySelector("[data-column-header-drag-preview]")).toBeNull();
     expect(layout.columnHeaderPreviewOffsets.value).toEqual([0, 0]);
 
-    // 在编辑器内释放：插入但不重排列
+    // Released inside the editor: insert without reordering columns
     window.dispatchEvent(new PointerEvent("pointerup", { clientX: 320, clientY: 10 }));
     expect(controller.onDrop).toHaveBeenCalledWith(0, 320, 10);
     expect(controller.onCancel).toHaveBeenCalled();
@@ -1092,12 +1092,12 @@ describe("useDataGridColumnLayout", () => {
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 320, clientY: 10 }));
     expect(controller.onEnter).toHaveBeenCalledTimes(1);
 
-    // 拖回网格：还原重排序预览，引用反馈被取消
+    // Dragged back into the grid: reorder preview restored, reference feedback cancelled
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 120, clientY: 10 }));
     expect(controller.onCancel).toHaveBeenCalledTimes(1);
     expect(document.body.querySelector("[data-column-header-drag-preview]")).not.toBeNull();
 
-    // 拖出后释放（不在编辑器内）：整体取消，不重排也不插入
+    // Released after dragging out (not in the editor): cancel everything, no reorder and no insert
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 320, clientY: 10 }));
     window.dispatchEvent(new PointerEvent("pointerup", { clientX: 120, clientY: 10 }));
     expect(controller.onDrop).not.toHaveBeenCalled();
@@ -1200,11 +1200,11 @@ describe("useDataGridColumnLayout", () => {
 
     layout.startColumnHeaderDrag(0, new PointerEvent("pointerdown", { button: 0, clientX: 50, clientY: 10 }));
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 120, clientY: 10 }));
-    // 释放点 (320, 500) 不在表头/滚动区，也不在编辑器内：整体取消
+    // Release point (320, 500) is outside the header/scroll area and the editor: cancel everything
     window.dispatchEvent(new PointerEvent("pointerup", { clientX: 320, clientY: 500 }));
     expect(persist).not.toHaveBeenCalled();
 
-    // 对照：网格内释放仍提交重排序
+    // Control: releasing inside the grid still commits the reorder
     layout.startColumnHeaderDrag(0, new PointerEvent("pointerdown", { button: 0, clientX: 50, clientY: 10 }));
     window.dispatchEvent(new PointerEvent("pointermove", { clientX: 180, clientY: 10 }));
     window.dispatchEvent(new PointerEvent("pointerup", { clientX: 180, clientY: 10 }));
@@ -1243,7 +1243,7 @@ describe("useDataGridColumnLayout", () => {
 
     layout.startColumnHeaderDrag(0, new PointerEvent("pointerdown", { button: 0, clientX: 50, clientY: 10 }));
 
-    // 拖拽期间原生选择与拖拽启动被拦截
+    // Native selection and drag start are blocked during the drag
     const selectStart = new Event("selectstart", { cancelable: true });
     document.dispatchEvent(selectStart);
     expect(selectStart.defaultPrevented).toBe(true);
@@ -1254,7 +1254,7 @@ describe("useDataGridColumnLayout", () => {
     window.dispatchEvent(new PointerEvent("pointerup", { clientX: 150, clientY: 10 }));
     expect(document.body.style.userSelect).toBe("");
 
-    // 手势结束后恢复原生效行为
+    // Native behaviour is restored after the gesture ends
     const laterSelect = new Event("selectstart", { cancelable: true });
     document.dispatchEvent(laterSelect);
     expect(laterSelect.defaultPrevented).toBe(false);
@@ -1523,11 +1523,11 @@ describe("useDataGridColumnLayout", () => {
       state.freezeToColumn(1);
       expect(state.frozenColumnCount.value).toBe(2);
 
-      // 增加冻结列数
+      // Increase frozen column count
       state.freezeToColumn(3);
       expect(state.frozenColumnCount.value).toBe(4);
 
-      // 减少冻结列数
+      // Decrease frozen column count
       state.freezeToColumn(0);
       expect(state.frozenColumnCount.value).toBe(1);
 

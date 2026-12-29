@@ -191,7 +191,7 @@ describe("queryStore manual transaction expiry recovery", () => {
     const tab = store.tabs.find((item) => item.id === tabId)!;
     expect(tab.txnSessionId).toBe("txn-new");
     expect(tab.result?.rows).toEqual([[1]]);
-    // 只读会话没有任何未提交改动，空闲回收后静默重建即可，不应提示「事务已自动回滚」(#9831)
+    // A read-only session has no uncommitted changes, so after idle reclamation it is silently rebuilt and must not report "transaction was rolled back automatically" (#9831)
     expect(tab.txnAutoRolledBack).not.toBe(true);
   });
 

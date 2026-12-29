@@ -27,13 +27,13 @@ const readonly = computed(() => !exporting.value && connectionIsEffectivelyReadO
 const directories = ref<api.OracleDatapumpDirectory[]>([]);
 const directoriesFailed = ref(false);
 const directoriesError = ref("");
-// 管理面板：管理的是数据库里的 DIRECTORY 别名对象，绝不触碰服务器文件系统。
+// Management panel: manages DIRECTORY alias objects in the database; never touches the server filesystem.
 const manageOpen = ref(false);
 const newName = ref("");
 const newPath = ref("");
 const creatingDir = ref(false);
 const droppingName = ref("");
-// 管理面板顶部的错误反馈行；成功提示走全局 toast（长 ORA 详情不适合放在会自动消失的 toast 里）。
+// Error line at the top of the management panel; success uses the global toast (long ORA details don't suit an auto-dismissing toast).
 const manageSuccess = ref<string | null>(null);
 const manageError = ref<string | null>(null);
 const manageErrorExpanded = ref(false);
@@ -58,7 +58,7 @@ const error = computed(() => activeTask.value?.error || localError.value);
 const step = computed(() => dpTask.viewMode.value);
 const cancelling = ref(false);
 const confirming = ref(false);
-// 最小化状态放在 composable：常驻药丸组件需要读它。
+// Minimized state lives in the composable: the persistent pill component needs to read it.
 const minimized = dpTask.dialogMinimized;
 let generation = 0;
 
@@ -74,7 +74,7 @@ const canStart = computed(
     !!directory.value.trim() &&
     !!dumpfile.value.trim() &&
     (jobMode.value === "schema" ? !!schemas.value.trim() : !!tables.value.trim()) &&
-    // 导入时目标模式必填：空值会导致数据静默落入 dump 原模式名（不是你右键的那个）。
+    // The target schema is required on import: an empty value silently puts data into the dump's original schema (not the one you right-clicked).
     (exporting.value || !!remapTo.value.trim()),
 );
 
@@ -97,8 +97,8 @@ function resetConfigure() {
   dumpfile.value = defaultDumpfile();
   logfile.value = "";
   jobMode.value = "schema";
-  // 导出：源模式 = 你右键的模式（导出它自己）
-  // 导入：源模式 = 空手填（必须匹配 dump 里的名字），目标 = 你右键的模式（你要放到哪）
+  // Export: source schema = the schema you right-clicked (exports itself)
+  // Import: source schema = typed in, empty by default (must match the name in the dump); target = the schema you right-clicked (where it goes)
   if (exporting.value) {
     schemas.value = props.database;
   } else {
@@ -110,9 +110,9 @@ function resetConfigure() {
   compression.value = "NONE";
   localError.value = "";
   cancelling.value = false;
-  // 菜单打开永远进 configure（新表单）。pill 恢复靠 indicator 的 nextTick
-  // focusTask 覆盖——不需要在这里判断 activeTaskId（begin() 启动任务时也会
-  // 设 activeTaskId，会导致菜单再开时误入旧任务的结果页）。
+  // Opening from the menu always goes to configure (fresh form). Restoring from the pill is handled by the indicator's nextTick
+  // focusTask, so don't check activeTaskId here (begin() also sets activeTaskId when starting a task,
+  // which would make reopening from the menu land on the old task's result page).
   dpTask.openConfigure();
   void loadDirectories();
 }
@@ -132,8 +132,8 @@ watch(
     if (value) resetConfigure();
     else cleanup();
   },
-  // immediate 覆盖"挂载时对话框已打开"的场景（AppDialogs 的 v-if
-  // 挂载总是伴随 open=true，测试也是直接以 open=true 挂载）。
+  // immediate covers "dialog already open at mount" (AppDialogs' v-if
+  // mount always comes with open=true, and tests mount with open=true directly).
   { immediate: true },
 );
 
@@ -146,7 +146,7 @@ async function loadDirectories() {
     directories.value = await api.listOracleDatapumpDirectories(props.connectionId, props.database);
     if (current !== generation) return;
     if (!directories.value.some((item) => item.name === directory.value)) {
-      // 服务器上有惯用默认目录（DATA_PUMP_DIR）时优先选它。
+      // Prefer the conventional default directory (DATA_PUMP_DIR) when the server has it.
       directory.value = directories.value.find((item) => item.name === "DATA_PUMP_DIR")?.name ?? directories.value[0]?.name ?? "";
     }
   } catch (cause) {
@@ -209,7 +209,7 @@ async function removeDirectory(name: string) {
   droppingName.value = name;
   clearManageFeedback();
   try {
-    // 删除属于破坏性操作：走生产上下文保护复核。
+    // Deleting is destructive: go through the production-context confirmation.
     const allowed = await executeWithProductionContextGuard({
       connection: connection.value,
       database: props.database,
@@ -268,7 +268,7 @@ async function start() {
       logfile: logfile.value.trim() || null,
       schemas: jobMode.value === "schema" ? parseList(schemas.value) : [],
       tables: jobMode.value === "table" ? parseList(tables.value) : [],
-      // 源 = 目标时不发 REMAP（同名映射无意义，Oracle 会警告）。
+      // Don't send REMAP when source = target (a same-name mapping is pointless and Oracle warns).
       remapSchemaFrom: !exporting.value && remapTo.value.trim() && remapTo.value.trim() !== (parseList(schemas.value)[0] || parseList(tables.value)[0]?.split(".")[0] || props.database) ? parseList(schemas.value)[0] || parseList(tables.value)[0]?.split(".")[0] || props.database : null,
       remapSchemaTo: !exporting.value && remapTo.value.trim() && remapTo.value.trim() !== (parseList(schemas.value)[0] || parseList(tables.value)[0]?.split(".")[0] || props.database) ? remapTo.value.trim() : null,
       tableExistsAction: exporting.value ? null : tableExistsAction.value,
@@ -300,8 +300,8 @@ function close() {
   }
   open.value = false;
 }
-// 阶段标签：Oracle 的 phase 数字 → 用户可读文本；
-// 100% + 仍在运行 = 后处理（数据传完了，Oracle 还在重建索引/编译对象）。
+// Phase label: Oracle phase number → readable text;
+// 100% + still running = post-processing (data is transferred, Oracle is still rebuilding indexes/compiling objects).
 const phaseLabel = computed(() => {
   if (!running.value) return "";
   if ((progress.value?.percent ?? 0) >= 100) return t("oracleDatapump.phasePostProcessing");

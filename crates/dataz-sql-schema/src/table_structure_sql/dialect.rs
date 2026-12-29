@@ -13,17 +13,17 @@ pub(super) enum StructureDialect {
     SapHana,
     Oracle,
     Dameng,
-    // 神通 Oscar：Oracle 兼容方言，且支持 ALTER TABLE DROP/ADD PRIMARY KEY（与 Dameng 一致，
-    // 不同于 Oracle）。DDL 生成行为与 Dameng 共享分支；单独成 dialect 以保证 label/反向映射准确。
+    // ShenTong (Oscar): Oracle-compatible dialect that supports ALTER TABLE DROP/ADD PRIMARY KEY (like Dameng,
+    // unlike Oracle). DDL generation shares Dameng's branch; it is a separate dialect so labels/reverse mapping stay accurate.
     Oscar,
     H2,
     ClickHouse,
     ManticoreSearch,
     Informix,
     Questdb,
-    // GaussDB M 模式：MySQL 兼容方言，使用反引号引用标识符。DDL 行为接近 MySQL，
-    // 但使用 UBTREE 索引类型（而非 BTREE），不支持 INCLUDE/FILTER 等。
-    // DROP INDEX 使用 PostgreSQL 风格（DROP INDEX name），而非 MySQL 的 DROP INDEX name ON table。
+    // GaussDB M mode: MySQL-compatible dialect that quotes identifiers with backticks. DDL behaviour is close to MySQL,
+    // but it uses the UBTREE index type (not BTREE) and does not support INCLUDE/FILTER and similar.
+    // DROP INDEX uses PostgreSQL style (DROP INDEX name) instead of MySQL's DROP INDEX name ON table.
     GaussdbM,
     Spark,
     Unsupported,
@@ -326,8 +326,8 @@ pub(super) fn capabilities_for(
             alter_primary_key: true,
             ..base
         },
-        // 神通 Oscar v7：Oracle 兼容，实测支持 ALTER TABLE ADD/MODIFY/DROP/RENAME COLUMN、
-        // DROP/ADD PRIMARY KEY、COMMENT ON、CREATE/DROP INDEX（见 issue #5505 探测）。
+        // ShenTong (Oscar) v7: Oracle-compatible; verified to support ALTER TABLE ADD/MODIFY/DROP/RENAME COLUMN,
+        // DROP/ADD PRIMARY KEY, COMMENT ON, CREATE/DROP INDEX (see the issue #5505 probe).
         Some(DatabaseType::Oscar) => TableStructureCapabilities {
             dialect: StructureDialect::Oscar,
             add_column: true,

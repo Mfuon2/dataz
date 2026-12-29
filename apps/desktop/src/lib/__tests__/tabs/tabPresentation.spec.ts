@@ -243,7 +243,7 @@ describe("query result labels", () => {
     expect(withDatabase?.label).toBe("cosimulation2.0.data_monitor");
     expect(withoutDatabase?.label).toBe("data_monitor");
     expect(withoutDatabase?.displayLabel).toBe("data_monitor");
-    // 完整名称（含库名）仍保留在悬浮提示中
+    // The full name (including the database) stays in the tooltip
     expect(withoutDatabase?.title).toBe("cosimulation2.0.data_monitor");
   });
 
@@ -368,7 +368,7 @@ describe("query result grid identity", () => {
 });
 
 describe("result run labels", () => {
-  // 与 store 真实创建批次的方式保持一致：默认标题是 `Run N`，只有重命名/多库执行才标记 customTitle
+  // Mirror how the store really creates runs: the default title is `Run N`; only renames and multi-database runs set customTitle
   const run = (id: string, sequence: number, result?: QueryResult, overrides: Partial<QueryResultRun> = {}): QueryResultRun => ({ id, title: `Run ${sequence}`, sequence, sql: "SELECT * FROM users", createdAt: sequence, result, ...overrides });
   const sourceResult = (label: string, qualifier: string, name: string): QueryResult => ({ columns: ["id"], rows: [[1]], affected_rows: 0, execution_time_ms: 1, sourceLabel: label, sourceQualifier: qualifier, sourceName: name }) as QueryResult;
 
@@ -441,8 +441,8 @@ describe("result run labels", () => {
 });
 
 describe("tab group presentation", () => {
-  // 编号由 store 在标签列表变化时分配，渲染函数只读结果；这里把两步串起来，
-  // 与真实调用顺序保持一致（#9938）。
+  // The store assigns numbers when the tab list changes and the render function only reads them; chain both steps here
+  // to match the real call order (#9938).
   const titlesWithNumbers = (tabs: QueryTab[]) => {
     syncTabTitleNumbers(tabs, translate);
     return tabDisplayTitles(tabs, translate);

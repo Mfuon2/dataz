@@ -152,14 +152,14 @@ export function visibleDatabaseFilterIsEnabled(visibleDatabases: string[] | unde
 }
 
 /**
- * 匹配全部库名的通配符。用于把“显示全部（含系统库）”持久化成动态过滤条件：
- * 未配置筛选时系统库默认隐藏，而显式库名快照又会让之后新建的库无法自动出现。
+ * Wildcard matching every database name. Used to persist "Show all (including system databases)" as a dynamic filter:
+ * with no filter configured, system databases are hidden by default, while an explicit name snapshot would keep newly created databases from appearing.
  */
 export const MATCH_ALL_VISIBLE_DATABASE_PATTERN = "%";
 
 const visibleDatabasePatternRegExpCache = new Map<string, RegExp>();
 
-/** SQL LIKE 语义：`%` 匹配任意字符序列、`_` 匹配单个字符，其余按字面匹配（区分大小写）。 */
+/** SQL LIKE semantics: `%` matches any sequence, `_` matches one character, everything else is literal (case-sensitive). */
 export function visibleDatabasePatternRegExp(pattern: string): RegExp {
   const trimmed = pattern.trim();
   const cached = visibleDatabasePatternRegExpCache.get(trimmed);
@@ -183,10 +183,10 @@ export function visibleDatabasePatternsAreEnabled(patterns: string[] | undefined
 const visibleNameSearchRegExpCache = new Map<string, RegExp>();
 
 /**
- * 选择器搜索框的匹配规则：输入含 `%` 时按通配符整串匹配（`%` 匹配任意文本，
- * 其余字符按字面匹配，大小写不敏感）；不含 `%` 时保持原有的大小写不敏感子串匹配。
- * 搜索里的 `_` 按字面处理——schema/库名普遍带下划线，把 `_` 当单字符通配符会让
- * 常见输入（如 `app_`）反而搜不到 `app_orders`。
+ * Matching rule for the picker search box: input containing `%` is matched as a whole-string wildcard
+ * (`%` matches any text, other characters literally, case-insensitive); without `%` it keeps the existing
+ * case-insensitive substring match. `_` is literal in search: schema/database names often contain underscores,
+ * and treating `_` as a single-character wildcard would make common input (like `app_`) miss `app_orders`.
  */
 export function visibleNameMatchesSearch(name: string, query: string): boolean {
   const trimmed = query.trim();
@@ -206,7 +206,7 @@ export function visibleNameMatchesSearch(name: string, query: string): boolean {
   return regExp.test(name);
 }
 
-/** 解析用户输入的模式列表：逗号/分号/换行分隔，去空白、去重。 */
+/** Parse the user's pattern list: comma/semicolon/newline separated, trimmed and de-duplicated. */
 export function parseVisibleDatabasePatternsInput(value: string): string[] {
   const seen = new Set<string>();
   const patterns: string[] = [];
@@ -224,7 +224,7 @@ export function databaseNameMatchesVisiblePatterns(name: string, patterns: strin
   return patterns!.some((pattern) => visibleDatabasePatternRegExp(pattern).test(name));
 }
 
-/** 没有勾选时，只要还有通配符就能保存：侧栏只显示命中通配符的库（#14221）。 */
+/** With nothing checked, saving is still allowed while any wildcard remains: the sidebar shows only databases matching it (#14221). */
 export function canSaveVisibleDatabaseSelection(selectedNames: string[], patterns: readonly string[] = []): boolean {
   return selectedNames.length > 0 || visibleDatabasePatternsAreEnabled([...patterns]);
 }
@@ -232,7 +232,7 @@ export function canSaveVisibleDatabaseSelection(selectedNames: string[], pattern
 export function filterVisibleDatabaseNames(databaseNames: string[], visibleDatabases: string[] | undefined, visibleDatabasePatterns?: string[]): string[] {
   const exactEnabled = visibleDatabaseFilterIsEnabled(visibleDatabases);
   if (!exactEnabled && !visibleDatabasePatternsAreEnabled(visibleDatabasePatterns)) return databaseNames;
-  // 显式勾选与模式取并集：模式对新建的数据库持续生效（#7164）
+  // Union of explicit selections and patterns: patterns keep applying to newly created databases (#7164)
   const visible = exactEnabled ? new Set(visibleDatabases) : undefined;
   return databaseNames.filter((name) => visible?.has(name) || databaseNameMatchesVisiblePatterns(name, visibleDatabasePatterns));
 }
@@ -343,7 +343,7 @@ export function buildDraftVisibleSchemasConnectionId(seed: string): string {
   return `${DRAFT_VISIBLE_SCHEMAS_PREFIX}${seed}`;
 }
 
-/** 可见 schema 选择器用的临时连接：只存在于弹窗交互期间，不是用户保存的连接。 */
+/** Temporary connection for the visible-schema picker: exists only while the dialog is open, not a saved connection. */
 export function isDraftVisibleSchemasConnectionId(connectionId: string): boolean {
   return connectionId.startsWith(DRAFT_VISIBLE_SCHEMAS_PREFIX);
 }

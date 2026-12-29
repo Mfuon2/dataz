@@ -1,14 +1,14 @@
 /**
- * PostgreSQL 家族内置函数签名。
+ * Built-in function signatures for the PostgreSQL family.
  *
- * 说明：
- * - 这里同时作为 PG 兼容库（openGauss / GaussDB / Kingbase / Vastbase / HighGo / UXDB / SunDB / Redshift）
- *   的共享函数表，`sqlCompletion.ts` 里按家族注册。
- * - 只收录高频 SQL 内置函数，参数名按 PostgreSQL 官方文档口径，仅作为补全提示与签名提示，不做语法校验。
- * - 窗口函数（ROW_NUMBER/RANK/LAG 等）由 `WINDOW_FUNCTIONS` 单独提供，此处不重复。
+ * Notes:
+ * - Also the shared function table for PG-compatible databases (openGauss / GaussDB / Kingbase / Vastbase / HighGo / UXDB / SunDB / Redshift),
+ *   registered per family in `sqlCompletion.ts`.
+ * - Only common built-in SQL functions; parameter names follow the official PostgreSQL docs. Used for completion and signature hints only, not syntax validation.
+ * - Window functions (ROW_NUMBER/RANK/LAG, etc.) come from `WINDOW_FUNCTIONS` and are not repeated here.
  */
 export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
-  // 字符串
+  // String
   ["LENGTH", ["string"]],
   ["CHAR_LENGTH", ["string"]],
   ["OCTET_LENGTH", ["string"]],
@@ -41,19 +41,19 @@ export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["DECODE", ["string", "format"]],
   ["QUOTE_IDENT", ["string"]],
   ["QUOTE_LITERAL", ["string"]],
-  // 正则
+  // Regular expressions
   ["REGEXP_REPLACE", ["string", "pattern", "replacement", "flags"]],
   ["REGEXP_MATCHES", ["string", "pattern", "flags"]],
   ["REGEXP_MATCH", ["string", "pattern", "flags"]],
   ["REGEXP_SPLIT_TO_ARRAY", ["string", "pattern", "flags"]],
   ["REGEXP_SPLIT_TO_TABLE", ["string", "pattern", "flags"]],
-  // 类型转换
+  // Type conversion
   ["TO_CHAR", ["value", "format"]],
   ["TO_DATE", ["text", "format"]],
   ["TO_TIMESTAMP", ["text", "format"]],
   ["TO_NUMBER", ["text", "format"]],
   ["CAST", ["expression AS type"]],
-  // 日期时间（CURRENT_DATE / CURRENT_TIME / CURRENT_TIMESTAMP / LOCALTIME / LOCALTIMESTAMP 是关键字项，这里不重复）
+  // Date/time (CURRENT_DATE / CURRENT_TIME / CURRENT_TIMESTAMP / LOCALTIME / LOCALTIMESTAMP are keyword items, not repeated here)
   ["NOW", []],
   ["CLOCK_TIMESTAMP", []],
   ["STATEMENT_TIMESTAMP", []],
@@ -69,7 +69,7 @@ export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["JUSTIFY_HOURS", ["interval"]],
   ["JUSTIFY_INTERVAL", ["interval"]],
   ["PG_SLEEP", ["seconds"]],
-  // 数字
+  // Numeric
   ["ABS", ["number"]],
   ["CEIL", ["number"]],
   ["CEILING", ["number"]],
@@ -91,7 +91,7 @@ export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["WIDTH_BUCKET", ["operand", "low", "high", "count"]],
   ["GCD", ["a", "b"]],
   ["LCM", ["a", "b"]],
-  // 聚合
+  // Aggregate
   ["ARRAY_AGG", ["expression"]],
   ["STRING_AGG", ["expression", "delimiter"]],
   ["JSON_AGG", ["expression"]],
@@ -107,7 +107,7 @@ export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["CORR", ["y", "x"]],
   ["COVAR_POP", ["y", "x"]],
   ["COVAR_SAMP", ["y", "x"]],
-  // 数组 / JSON
+  // Arrays / JSON
   ["UNNEST", ["array"]],
   ["ARRAY_LENGTH", ["array", "dimension"]],
   ["CARDINALITY", ["array"]],
@@ -128,7 +128,7 @@ export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["JSONB_ARRAY_ELEMENTS_TEXT", ["jsonb"]],
   ["JSONB_EACH", ["jsonb"]],
   ["JSONB_OBJECT_KEYS", ["jsonb"]],
-  // 系统信息
+  // System information
   ["GEN_RANDOM_UUID", []],
   ["CURRENT_USER", []],
   ["SESSION_USER", []],
@@ -139,9 +139,9 @@ export const POSTGRES_FUNCTION_SIGNATURES = new Map<string, string[]>([
 ]);
 
 /**
- * PostgreSQL 家族中语法与「逗号分隔参数」不同的函数，补全时按模板插入，
- * 例如 `EXTRACT(YEAR FROM created_at)`、`PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY salary)`。
- * DuckDB 复用 PG 风格语法，也使用这组模板。
+ * PostgreSQL-family functions whose syntax differs from comma-separated arguments; completion inserts them from a template,
+ * e.g. `EXTRACT(YEAR FROM created_at)`, `PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY salary)`.
+ * DuckDB reuses PG-style syntax and uses these templates too.
  */
 export const POSTGRES_FUNCTION_APPLY_TEMPLATES = new Map<string, string>([
   ["EXTRACT", "EXTRACT(${field} FROM ${source})"],

@@ -17,7 +17,7 @@ const error = ref(""),
   dark = ref(false);
 const debugOpen = ref(false),
   diagnostics = ref([]);
-const locale = ref("zh-CN");
+const locale = ref("en");
 const pageId = crypto.randomUUID();
 const t = (text, values) => translate(locale.value, text, values);
 const manifest = computed(() => localizeManifest(rawManifest.value ? JSON.parse(JSON.stringify(rawManifest.value)) : undefined, locale.value));
@@ -26,7 +26,7 @@ watch(
   locale,
   (value) => {
     window.document.documentElement.lang = value;
-    window.document.title = t("插件调试");
+    window.document.title = t("Plugin Debug");
   },
   { immediate: true },
 );
@@ -35,7 +35,7 @@ const autoReload = ref(false),
 async function toggleAutoReload(event) {
   event.target.checked = autoReload.value;
   await run(async () => {
-    if (!autoReload.value && !(await ask("启用自动重载？所有打开的插件页面会在更新后刷新，未保存修改将丢失；后端源码变化会重建并断开连接。此设置影响同一调试服务的所有浏览器页面。"))) return;
+    if (!autoReload.value && !(await ask("Enable auto reload? Updated plugin pages will reload and unsaved changes will be lost. Backend changes rebuild and disconnect sessions. This affects all browsers using this development server."))) return;
     autoReload.value = (await api("auto-reload", { enabled: !autoReload.value })).enabled;
   });
 }
@@ -54,9 +54,9 @@ watch([busy, autoReload, pendingReload], async () => {
 async function changeLocale() {
   await run(async () => {
     const current = frames.value.find((frame) => frame.id === active.value);
-    if (current && !(await ask("切换语言并重载当前页面？未保存修改将丢失。"))) return;
+    if (current && !(await ask("Switch language and reload the current page? Unsaved changes will be lost."))) return;
     const document = current ? await api("frame-document", { frameId: current.id }) : undefined;
-    locale.value = locale.value === "zh-CN" ? "en" : "zh-CN";
+    locale.value = locale.value === "en" ? "ja" : "en";
     for (const frame of frames.value) post(frame, { type: "env", locale: locale.value });
     if (current) {
       Object.assign(current, document);
@@ -144,7 +144,7 @@ function theme() {
 async function api(path, params = {}) {
   const response = await fetch(`/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Mock-Csrf": csrf, "X-DBX-Page": pageId }, body: JSON.stringify(params) });
   const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error?.message || "请求失败"), { code: result.error?.code, data: result.error?.data });
+  if (!response.ok) throw Object.assign(new Error(result.error?.message || "Request failed"), { code: result.error?.code, data: result.error?.data });
   return result.value;
 }
 async function run(action) {
@@ -176,7 +176,7 @@ function answer(yes) {
 }
 async function bootstrap() {
   const response = await fetch("/api/bootstrap");
-  if (!response.ok) throw new Error("无法读取模拟宿主状态");
+  if (!response.ok) throw new Error("Unable to load development host state");
   const data = await response.json();
   csrf = data.csrf;
   rawManifest.value = data.manifest;
@@ -208,13 +208,13 @@ async function save() {
     for (const f of frames.value) if (f.connectionId === result.id) f.name = result.connections.find((c) => c.id === result.id)?.name || f.name;
     editor.value.close();
     draft.value = undefined;
-    notice.value = "连接已保存";
+    notice.value = "Connection saved";
   });
 }
 async function test() {
   await run(async () => {
     await api("connections/test", draft.value);
-    notice.value = "连接测试成功";
+    notice.value = "Connection test succeeded";
   });
 }
 async function addFrame(frame) {
@@ -243,13 +243,13 @@ async function openWorkbench(contribution) {
 }
 async function disconnect(record) {
   await run(async () => {
-    if (!(await ask("断开连接将中断该连接正在进行的操作。继续？"))) return;
+    if (!(await ask("Disconnecting will interrupt operations on this connection. Continue?"))) return;
     connections.value = (await api("connections/disconnect", { id: record.id })).connections;
   });
 }
 async function remove(record) {
   await run(async () => {
-    if (!(await ask(t("删除连接“{name}”？其页面将关闭，未保存修改会丢失。", { name: record.name })))) return;
+    if (!(await ask(t('Delete connection "{name}"? Its pages will close and unsaved changes will be lost.', { name: record.name })))) return;
     connections.value = (await api("connections/delete", { id: record.id })).connections;
     removeFrames(record.id);
   });
@@ -274,7 +274,7 @@ async function reload() {
   await run(async () => {
     const f = frames.value.find((f) => f.id === active.value);
     if (!f) return;
-    if (!(await ask("重载当前页面？未保存修改将丢失。"))) return;
+    if (!(await ask("Reload the current page? Unsaved changes will be lost."))) return;
     const document = await api("frame-document", { frameId: f.id });
     Object.assign(f, document);
     rebuilt.value = false;
@@ -282,19 +282,19 @@ async function reload() {
 }
 async function restart() {
   await run(async () => {
-    if (!(await ask("重建并重启后端将断开所有连接、中断传输。页面不会自动重载，写操作不会自动重试。继续？"))) return;
+    if (!(await ask("Rebuild and restart the backend? All connections and transfers will be interrupted. Pages will not reload automatically and writes will not be retried."))) return;
     state.value = "building";
     const result = await api("backend/restart");
     connections.value = result.connections;
     state.value = result.state;
-    notice.value = "后端已启动，请重新连接";
+    notice.value = "Backend started. Reconnect to continue.";
   });
 }
 async function importFile(event) {
   const file = event.target.files?.[0];
   if (!file) return;
   await run(async () => {
-    if (file.size > 2 * 1024 * 1024) throw new Error("导入文件超过 2 MiB");
+    if (file.size > 2 * 1024 * 1024) throw new Error("Import exceeds 2 MiB");
     const data = JSON.parse(await file.text());
     connections.value = (await api("connections/import", data)).connections;
   });
@@ -384,13 +384,13 @@ onMounted(async () => {
         if (autoReload.value) pendingReload.value = true;
       }
       if (m.type === "auto-reload") autoReload.value = m.enabled;
-      if (m.type === "auto-reload-error") error.value = "自动重载失败，请查看调试日志；修复源码后可重试";
+      if (m.type === "auto-reload-error") error.value = "Auto reload failed. Check diagnostics and fix the source to retry.";
       if (m.type === "frames-removed") removeFrames(m.connectionId);
-      if (m.type === "watch-error") error.value = "页面构建监听已停止，请重启调试服务";
+      if (m.type === "watch-error") error.value = "UI build watcher stopped. Restart the development server.";
       if (m.type === "event" || m.type === "binary") for (const f of frames.value) post(f, { ...m, binaryChannel: m.channel });
     };
     stream.onerror = () => {
-      error.value = "调试服务连接中断，正在重新连接";
+      error.value = "Connection to the development server lost. Reconnecting.";
     };
   });
 });
@@ -404,35 +404,36 @@ onBeforeUnmount(() => {
   <main class="flex h-full flex-col bg-base-100 text-base-content">
     <header class="flex min-h-14 flex-wrap items-center gap-3 border-b border-base-300 px-4 py-2">
       <Terminal :size="20" class="text-success" />
-      <h1 class="text-sm font-semibold">{{ t("插件调试") }}</h1>
+      <h1 class="text-sm font-semibold">{{ t("Plugin Debug") }}</h1>
       <span class="mr-auto text-xs text-base-content/60">{{ manifest?.name }}</span>
       <span class="text-xs" :class="['ready', 'frontend'].includes(state) ? 'text-success' : 'text-warning'" role="status">{{
-        t({ frontend: "纯前端", ready: "后端运行中", building: "正在构建", starting: "正在启动", stopped: "后端已停止", stopping: "正在停止", failed: "后端异常" }[state] || state)
+        t({ frontend: "Frontend only", ready: "Backend running", building: "Building", starting: "Starting", stopped: "Backend stopped", stopping: "Stopping", failed: "Backend failed" }[state] || state)
       }}</span>
-      <button v-if="manifest?.entrypoints?.backend" class="btn btn-sm" :disabled="busy" @click="restart"><RefreshCw :size="14" />{{ t("重建后端") }}</button>
-      <button class="btn btn-sm shrink-0" :class="rebuilt ? 'text-info' : ''" :disabled="busy || !active" @click="reload"><RefreshCw :size="14" />{{ t(rebuilt ? "有新构建 · 重载页面" : "重载页面") }}</button>
-      <button class="btn btn-sm w-28 shrink-0" :disabled="busy" :aria-label="t('切换插件语言')" :title="t('切换插件语言')" @click="changeLocale"><Languages :size="14" />{{ t(locale === "zh-CN" ? "中文" : "English") }}</button>
-      <button class="btn btn-sm" :class="debugOpen ? 'btn-active' : ''" :aria-expanded="debugOpen" aria-controls="debug-panel" @click="debugOpen = !debugOpen"><Terminal :size="14" />{{ t("调试") }}</button>
-      <label class="flex shrink-0 items-center gap-2 text-xs"><input type="checkbox" class="toggle toggle-xs" :aria-label="t('自动重载')" :checked="autoReload" :disabled="busy" @change="toggleAutoReload" />{{ t("自动重载") }}</label>
-      <button class="btn btn-sm btn-square btn-ghost" :aria-label="t(dark ? '浅色主题' : '深色主题')" :title="t(dark ? '浅色主题' : '深色主题')" @click="theme"><Sun v-if="dark" :size="16" /><Moon v-else :size="16" /></button>
+      <button v-if="manifest?.entrypoints?.backend" class="btn btn-sm" :disabled="busy" @click="restart"><RefreshCw :size="14" />{{ t("Rebuild backend") }}</button>
+      <button class="btn btn-sm shrink-0" :class="rebuilt ? 'text-info' : ''" :disabled="busy || !active" @click="reload"><RefreshCw :size="14" />{{ t(rebuilt ? "New build · Reload page" : "Reload page") }}</button>
+      <button class="btn btn-sm w-28 shrink-0" :disabled="busy" :aria-label="t('Switch language')" :title="t('Switch language')" @click="changeLocale"><Languages :size="14" />{{ locale === "ja" ? "Japanese" : "English" }}</button>
+      <button class="btn btn-sm" :class="debugOpen ? 'btn-active' : ''" :aria-expanded="debugOpen" aria-controls="debug-panel" @click="debugOpen = !debugOpen"><Terminal :size="14" />{{ t("Debug") }}</button>
+      <label class="flex shrink-0 items-center gap-2 text-xs"><input type="checkbox" class="toggle toggle-xs" :aria-label="t('Auto reload')" :checked="autoReload" :disabled="busy" @change="toggleAutoReload" />{{ t("Auto reload") }}</label>
+      <button class="btn btn-sm btn-square btn-ghost" :aria-label="t(dark ? 'Light theme' : 'Dark theme')" :title="t(dark ? 'Light theme' : 'Dark theme')" @click="theme"><Sun v-if="dark" :size="16" /><Moon v-else :size="16" /></button>
     </header>
     <div v-if="error && !draft" role="alert" class="flex gap-2 border-b border-error/30 bg-error/10 px-4 py-2 text-sm text-error">
       <span class="min-w-0 flex-1 break-words">{{ t(error) }}</span
-      ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('关闭错误')" @click="error = ''"><X :size="14" /></button>
+      ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('Dismiss error')" @click="error = ''"><X :size="14" /></button>
     </div>
     <div v-if="notice && !draft" role="status" class="border-b border-base-300 px-4 py-2 text-xs text-success">{{ t(notice) }}</div>
     <div class="flex min-h-0 flex-1">
-      <aside class="flex w-56 shrink-0 flex-col border-r border-base-300 bg-base-200 max-sm:w-40" :aria-label="t('连接列表')">
+      <aside class="flex w-56 shrink-0 flex-col border-r border-base-300 bg-base-200 max-sm:w-40" :aria-label="t('Connections')">
         <div v-if="workbenches.length" class="border-b border-base-300 p-2">
-          <h2 class="px-1 py-2 text-xs font-semibold">{{ t("工作台") }}</h2>
+          <h2 class="px-1 py-2 text-xs font-semibold">{{ t("Workbench") }}</h2>
           <button v-for="workbench in workbenches" :key="workbench.id" class="btn btn-sm btn-ghost w-full justify-start" :title="workbench.label" :disabled="busy" @click="openWorkbench(workbench)">
             <PluginIcon :contribution-id="workbench.id" :load-icon="loadIcon"><Terminal :size="14" /></PluginIcon><span class="truncate">{{ workbench.label }}</span>
           </button>
         </div>
         <div class="flex items-center gap-1 border-b border-base-300 p-2">
-          <h2 class="mr-auto text-xs font-semibold">{{ t("连接") }}</h2>
-          <button class="btn btn-sm btn-square btn-ghost" :aria-label="t('新建连接')" :title="t('新建连接')" :disabled="busy || !providers.length" @click="newDraft"><Plus :size="16" /></button
-          ><button class="btn btn-sm btn-square btn-ghost" :aria-label="t('导入连接')" :title="t('导入连接')" :disabled="busy" @click="importing.click()"><Upload :size="16" /></button><input ref="importing" type="file" accept="application/json,.json" hidden @change="importFile" />
+          <h2 class="mr-auto text-xs font-semibold">{{ t("Connections") }}</h2>
+          <button class="btn btn-sm btn-square btn-ghost" :aria-label="t('New connection')" :title="t('New connection')" :disabled="busy || !providers.length" @click="newDraft"><Plus :size="16" /></button
+          ><button class="btn btn-sm btn-square btn-ghost" :aria-label="t('Import connections')" :title="t('Import connections')" :disabled="busy" @click="importing.click()"><Upload :size="16" /></button
+          ><input ref="importing" type="file" accept="application/json,.json" hidden @change="importFile" />
         </div>
         <div class="min-h-0 flex-1 overflow-auto p-2">
           <div v-for="c in connections" :key="c.id" class="mb-1 border-b border-base-300 pb-2" :data-connection="c.id">
@@ -441,21 +442,21 @@ onBeforeUnmount(() => {
             </button>
             <div class="flex items-center gap-1">
               <span class="mr-auto truncate text-xs text-base-content/60">{{ providers.find((p) => p.id === c.providerId)?.label || c.label }}</span
-              ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('编辑') + ' ' + c.name" :title="t('编辑')" :disabled="busy" @click="edit(c)"><Pencil :size="13" /></button
-              ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('断开') + ' ' + c.name" :title="t('断开')" :disabled="busy || !c.connected" @click="disconnect(c)"><Unplug :size="13" /></button
-              ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('删除') + ' ' + c.name" :title="t('删除')" :disabled="busy" @click="remove(c)"><Trash2 :size="13" /></button>
+              ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('Edit') + ' ' + c.name" :title="t('Edit')" :disabled="busy" @click="edit(c)"><Pencil :size="13" /></button
+              ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('Disconnect') + ' ' + c.name" :title="t('Disconnect')" :disabled="busy || !c.connected" @click="disconnect(c)"><Unplug :size="13" /></button
+              ><button class="btn btn-xs btn-square btn-ghost" :aria-label="t('Delete') + ' ' + c.name" :title="t('Delete')" :disabled="busy" @click="remove(c)"><Trash2 :size="13" /></button>
             </div>
           </div>
-          <p v-if="!connections.length" class="py-8 text-center text-xs text-base-content/50">{{ t("暂无连接") }}</p>
+          <p v-if="!connections.length" class="py-8 text-center text-xs text-base-content/50">{{ t("No connections") }}</p>
         </div>
       </aside>
-      <section class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="t('工作台')">
+      <section class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-label="t('Workbench')">
         <div class="flex min-h-10 items-center border-b border-base-300">
           <div class="flex min-w-0 flex-1 overflow-x-auto" role="tablist">
             <div v-for="f in frames" :key="f.id" class="flex shrink-0 items-center border-r border-base-300" :class="active === f.id ? 'bg-base-200 border-b-2 border-b-info' : ''">
               <button role="tab" class="flex max-w-44 items-center gap-2 px-3 py-2 text-xs" :aria-selected="active === f.id" :title="frameName(f)" @click="active = f.id">
                 <PluginIcon :contribution-id="f.contributionId" :load-icon="loadIcon"><Terminal :size="14" /></PluginIcon><span class="truncate">{{ frameName(f) }}</span></button
-              ><button class="btn btn-xs btn-square btn-ghost mr-1" :aria-label="t('关闭') + ' ' + frameName(f)" :disabled="busy" @click="closeFrame(f)"><X :size="12" /></button>
+              ><button class="btn btn-xs btn-square btn-ghost mr-1" :aria-label="t('Close') + ' ' + frameName(f)" :disabled="busy" @click="closeFrame(f)"><X :size="12" /></button>
             </div>
           </div>
         </div>
@@ -474,7 +475,7 @@ onBeforeUnmount(() => {
             @load="init(f)"
           />
           <div v-if="!frames.length" class="grid h-full place-items-center text-sm text-base-content/50">
-            <div class="flex items-center gap-2"><Settings2 :size="18" />{{ t("尚未打开工作台") }}</div>
+            <div class="flex items-center gap-2"><Settings2 :size="18" />{{ t("No workbench open") }}</div>
           </div>
         </div>
       </section>
@@ -483,11 +484,11 @@ onBeforeUnmount(() => {
     <dialog ref="editor" class="modal" @cancel="draft = undefined">
       <form v-if="draft" class="modal-box max-w-xl rounded-lg" @submit.prevent="save">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold">{{ t(editing ? "编辑连接" : "新建连接") }}</h2>
+          <h2 class="text-base font-semibold">{{ t(editing ? "Edit connection" : "New connection") }}</h2>
           <button
             type="button"
             class="btn btn-sm btn-square btn-ghost"
-            :aria-label="t('关闭表单')"
+            :aria-label="t('Close form')"
             :disabled="busy"
             @click="
               editor.close();
@@ -498,7 +499,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <label class="mt-4 block text-xs"
-          >{{ t("连接类型")
+          >{{ t("Connection type")
           }}<select v-model="draft.providerId" class="select select-sm mt-1 w-full" :disabled="editing || busy" @change="defaults">
             <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.label }}</option>
           </select></label
@@ -522,11 +523,11 @@ onBeforeUnmount(() => {
             <span v-if="field.description" class="mt-1 block text-xs text-base-content/50">{{ field.description }}</span>
           </label>
         </div>
-        <label class="mt-4 flex items-center gap-2 text-xs"><input v-model="draft.readOnly" type="checkbox" class="checkbox checkbox-sm" :disabled="busy" />{{ t("只读连接") }}</label>
+        <label class="mt-4 flex items-center gap-2 text-xs"><input v-model="draft.readOnly" type="checkbox" class="checkbox checkbox-sm" :disabled="busy" />{{ t("Read-only connection") }}</label>
         <p v-if="error" role="alert" class="mt-3 break-words text-sm text-error">{{ t(error) }}</p>
         <p v-if="notice" role="status" class="mt-3 text-sm text-success">{{ t(notice) }}</p>
         <div class="modal-action">
-          <button type="button" class="btn btn-sm" :disabled="busy || state !== 'ready' || !provider?.capabilities?.includes('test')" @click="test">{{ t("测试连接") }}</button><button class="btn btn-sm" :disabled="busy">{{ t("保存") }}</button>
+          <button type="button" class="btn btn-sm" :disabled="busy || state !== 'ready' || !provider?.capabilities?.includes('test')" @click="test">{{ t("Test connection") }}</button><button class="btn btn-sm" :disabled="busy">{{ t("Save") }}</button>
         </div>
       </form>
     </dialog>
@@ -534,7 +535,7 @@ onBeforeUnmount(() => {
       <div class="modal-box max-w-sm rounded-lg">
         <p class="text-sm">{{ t(question) }}</p>
         <div class="modal-action">
-          <button class="btn btn-sm" @click="answer(false)">{{ t("取消") }}</button><button class="btn btn-sm" @click="answer(true)">{{ t("确认") }}</button>
+          <button class="btn btn-sm" @click="answer(false)">{{ t("Cancel") }}</button><button class="btn btn-sm" @click="answer(true)">{{ t("Confirm") }}</button>
         </div>
       </div>
     </dialog>

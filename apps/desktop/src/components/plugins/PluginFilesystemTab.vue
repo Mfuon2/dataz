@@ -72,8 +72,8 @@ async function refresh(options: { silent?: boolean } = {}) {
           return;
         }
       } else {
-        // 被动唤醒（页签恢复/重新挂载）：用户显式关掉的连接不在这里偷偷重连，
-        // 由下面 silent 分支停在「重新加载」提示上等用户自己决定。
+        // Passive wake-up (tab restore/remount): don't silently reconnect a connection the user closed explicitly;
+        // the silent branch below stops at the "Reload" prompt and lets the user decide.
         await connectionStore.ensureConnected(props.connectionId, { allowPasswordPrompt: silent ? false : undefined, skipIfClosedByUser: true });
       }
     }

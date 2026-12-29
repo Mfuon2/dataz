@@ -104,11 +104,11 @@ test("translateToEnglish falls back to cached translations when API key is missi
     sleep: async () => {},
   });
 
-  // 无 key 时不调用翻译 API
+  // No API call to translate without a key
   assert.equal(translationCalls, 0);
-  // cache 命中的条目复用英文翻译
+  // Entries hit in the cache reuse the English translation
   assert.deepEqual(enJson.releases[1], cachedRelease);
-  // cache 未命中的条目回退中文原文，保证 CHANGELOG 条目不缺失
+  // Cache misses fall back to the Chinese original so CHANGELOG entries are never missing
   assert.equal(enJson.releases[0].sections[0].title, "新功能");
 });
 

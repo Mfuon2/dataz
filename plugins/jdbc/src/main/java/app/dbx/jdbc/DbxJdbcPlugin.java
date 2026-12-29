@@ -102,10 +102,10 @@ public final class DbxJdbcPlugin {
         "SYSTEM VIEW"
     };
     /**
-     * MySQL/PostgreSQL 家族（含金仓、瀚高、优炫、海量这类 PG 衍生库）里 BIT 是位字段/位串：数据库自带
-     * 工具和 DBX 的内置驱动都按 `0`/`1`/`10101010` 展示。JDBC 驱动把这些列暴露成裸字节或强制转布尔，
-     * 走通用分支就成了 `0x00`/`true`。这类连接由 readBitStringColumnValue 按位串读取。
-     * SQL Server 这类把 BIT 当布尔类型的库不在名单内，保持驱动返回的布尔值。
+     * In the MySQL/PostgreSQL family (including PG derivatives such as Kingbase, Highgo, UXDB and Vastbase) BIT is a bit field/string: the databases' own
+     * tools and DBX's built-in drivers show `0`/`1`/`10101010`. JDBC drivers expose these columns as raw bytes or force them to boolean,
+     * which the generic branch renders as `0x00`/`true`. For these connections readBitStringColumnValue reads them as bit strings.
+     * Databases that treat BIT as boolean, such as SQL Server, are not listed and keep the driver's boolean value.
      */
     private static final String[] BIT_STRING_JDBC_URL_PREFIXES = new String[] {
         "jdbc:mysql:",
@@ -804,9 +804,8 @@ public final class DbxJdbcPlugin {
         if (!isOracleUrl(jdbcUrl(connection))) {
             return message;
         }
-        String hint = message.contains("不支持的字符集")
-            ? "。请在 设置 → JDBC 驱动 中为该 Oracle 驱动一并导入同版本的 orai18n.jar，或改用 Dataz 内置 Oracle 连接（默认驱动已支持中文多字节字符集）"
-            : ". Import orai18n.jar (same version as the ojdbc driver) next to the Oracle driver under Settings -> JDBC Drivers, or use Dataz's built-in Oracle connection instead, whose default driver supports multibyte Chinese charsets";
+        // The driver may report the error in the JVM's language (matched above); the hint is always English.
+        String hint = ". Import orai18n.jar (same version as the ojdbc driver) next to the Oracle driver under Settings -> JDBC Drivers, or use Dataz's built-in Oracle connection instead, whose default driver supports multibyte Chinese charsets";
         return message.endsWith(hint) ? message : message + hint;
     }
 
@@ -6563,9 +6562,9 @@ public final class DbxJdbcPlugin {
             if (columnType == Types.BIT && bytes.length == 1 && (bytes[0] == 't' || bytes[0] == 'f')) {
                 return bytes[0] == 't';
             }
-            // 位串列即使没命中 BIT_STRING_JDBC_URL_PREFIXES（自定义/代理 URL、按驱动类推断的连接），
-            // 也不能落到 binaryToHex 变成 0x00/0x01；这里复用同一套位串解码。类型名缺失时保持
-            // 原来的 0x.. 展示：Types.BIT 在部分驱动上也用于数值列，没有位宽就无法安全展开。
+            // Bit-string columns must not fall through to binaryToHex as 0x00/0x01 even when BIT_STRING_JDBC_URL_PREFIXES does not match
+            // (custom/proxy URLs, connections inferred from the driver class); reuse the same bit-string decoding. Without a type name keep
+            // the old 0x.. display: some drivers also use Types.BIT for numeric columns, and without a width it cannot be expanded safely.
             if (isNamedBitStringColumn(meta, index)) {
                 Object bitValue = bitStringColumnValue(bytes, bitColumnPrecision(meta, index));
                 if (bitValue != BIT_COLUMN_UNSUPPORTED) {
@@ -6724,8 +6723,8 @@ public final class DbxJdbcPlugin {
     }
 
     /**
-     * readBitStringColumnValue 的哨兵：驱动读不出位串（例如 mssql-jdbc 不允许把 BIT 读成 byte[]），
-     * 调用方据此回落到原来的取值路径。SQL NULL 用 null 表示，两者必须分开。
+     * Sentinel from readBitStringColumnValue: the driver cannot read a bit string (e.g. mssql-jdbc refuses to read BIT as byte[]),
+     * so the caller falls back to the old read path. SQL NULL is null; the two must stay distinct.
      */
     private static final Object BIT_COLUMN_UNSUPPORTED = new Object();
 
@@ -6736,11 +6735,11 @@ public final class DbxJdbcPlugin {
         return columnType == Types.BIT;
     }
 
-    /** 类型名（而不是 JDBC 类型码）明确是位串列。`bool`/`boolean` 列同样上报 Types.BIT，必须排除。 */
+    /** The type name (not the JDBC type code) says it is a bit-string column. `bool`/`boolean` columns also report Types.BIT and must be excluded. */
     private static boolean isNamedBitStringColumn(ResultSetMetaData meta, int index) {
         String normalized = columnTypeName(meta, index).trim().toLowerCase(Locale.ROOT);
         if (normalized.equals("bool") || normalized.equals("boolean")) {
-            // 金仓/PostgreSQL 的布尔列走 Types.BIT 上报，它们继续保持布尔值。
+            // Kingbase/PostgreSQL boolean columns report Types.BIT; they stay boolean.
             return false;
         }
         return normalized.equals("bit") || normalized.equals("varbit") || normalized.startsWith("bit ")
@@ -6764,26 +6763,26 @@ public final class DbxJdbcPlugin {
             return BIT_COLUMN_UNSUPPORTED;
         }
         if (payload == null) {
-            // wasNull() 区分 SQL NULL 与「驱动不支持按字节读取」。
+            // wasNull() tells SQL NULL apart from "driver cannot read bytes".
             return rs.wasNull() ? null : BIT_COLUMN_UNSUPPORTED;
         }
         return bitStringColumnValue(payload, bitColumnPrecision(meta, index));
     }
 
     /**
-     * 位串列载荷的取值规则（readBitStringColumnValue 与 readValue 的通用 byte[] 分支共用）：
-     * 布尔位串保持布尔、数值型 tinyint(1) 保持数值、其余还原成位串文本；
-     * 位宽不可信时返回 BIT_COLUMN_UNSUPPORTED，由调用方保持原来的 `0x..` 展示。
+     * Value rules for bit-string payloads (shared by readBitStringColumnValue and readValue's generic byte[] branch):
+     * boolean bit strings stay boolean, numeric tinyint(1) stays numeric, everything else becomes bit-string text;
+     * when the width cannot be trusted, returns BIT_COLUMN_UNSUPPORTED so the caller keeps the old `0x..` display.
      */
     private static Object bitStringColumnValue(byte[] payload, int precision) {
         if (payload.length == 1 && precision <= 1 && (payload[0] == 't' || payload[0] == 'f')) {
-            // GaussDB/金仓的布尔位串按 't'/'f' 返回，保持布尔语义；位宽大于 1 的列是位字段而不是布尔。
+            // GaussDB/Kingbase return boolean bit strings as 't'/'f', so keep boolean semantics; columns wider than 1 bit are bit fields, not booleans.
             return payload[0] == 't';
         }
         if (payload.length == 1 && precision == 1 && payload[0] != 0x00 && payload[0] != 0x01
             && payload[0] != '0' && payload[0] != '1') {
-            // Connector/J 默认把 tinyint(1) 上报成 Types.BIT 且位宽为 1，载荷超出 0/1 说明是数值列：
-            // 截成单个比特会静默丢数据，按有符号字节十进制展示（`'0'`/`'1'` 文本是驱动的位串形式，除外）。
+            // Connector/J reports tinyint(1) as Types.BIT with width 1 by default; a payload beyond 0/1 means a numeric column:
+            // truncating to one bit would silently lose data, so show it as a signed decimal byte (except `'0'`/`'1'` text, the driver's bit-string form).
             return payload[0];
         }
         String bitString = bitStringFromPayload(payload, precision);
@@ -6799,11 +6798,11 @@ public final class DbxJdbcPlugin {
     }
 
     /**
-     * 把 BIT 列的字节载荷还原成位串：
+     * Converts a BIT column's byte payload back into a bit string:
      *
-     * - `0x30`/`0x31`（`'0'`/`'1'` 文本）是 PG 家族驱动的文本形式，位串长度等于声明位宽；
-     * - 其余载荷是裸位字段（MySQL 的 `bit(n)`、驱动不返回文本的 PG 列），按声明位宽展开；
-     * - 声明位宽超出载荷容量时返回 null，交给调用方保持原有的 `0x..` 展示。
+     * - `0x30`/`0x31` (`'0'`/`'1'` text) is the PG-family drivers' text form; its length equals the declared width;
+     * - other payloads are raw bit fields (MySQL `bit(n)`, PG columns whose driver returns no text), expanded to the declared width;
+     * - when the declared width exceeds the payload, returns null so the caller keeps the old `0x..` display.
      */
     private static String bitStringFromPayload(byte[] payload, int precision) {
         if (payload.length == 0) {
@@ -6833,7 +6832,7 @@ public final class DbxJdbcPlugin {
         return true;
     }
 
-    /** 没有声明位宽时，用能表达该数值的最短位宽（`0x00` -> 1 位，`0xaa` -> 8 位）。 */
+    /** Without a declared width, uses the shortest width that can hold the value (`0x00` -> 1 bit, `0xaa` -> 8 bits). */
     private static int significantBitWidth(byte[] payload) {
         for (int index = 0; index < payload.length; index++) {
             int value = payload[index] & 0xff;

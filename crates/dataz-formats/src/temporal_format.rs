@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn csv_export_preserves_raw_temporal_values_without_formula_wrapper() {
-        // "保持数据库原始值": no export pattern configured, so the raw driver
+        // "Keep database raw value": no export pattern configured, so the raw driver
         // string is preserved as-is.
         let row = vec![json!("2024-02-25 13:02:15.000")];
         let column_types = [Some("DATETIME".into())];

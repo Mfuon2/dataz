@@ -5,7 +5,7 @@ const editorSource = readFileSync(new URL("../QueryEditor.vue", import.meta.url)
 const menuSource = readFileSync(new URL("../QueryEditorContextMenu.vue", import.meta.url), "utf8");
 const dialogSource = readFileSync(new URL("../SnippetQuickAddDialog.vue", import.meta.url), "utf8");
 const enSource = readFileSync(new URL("../../../i18n/locales/en.ts", import.meta.url), "utf8");
-const zhCnSource = readFileSync(new URL("../../../i18n/locales/zh-CN.ts", import.meta.url), "utf8");
+const jaSource = readFileSync(new URL("../../../i18n/locales/ja.ts", import.meta.url), "utf8");
 
 describe("QueryEditor snippet quick-add wiring", () => {
   it("adds an always-available context-menu entry after the delimited-list action", () => {
@@ -54,12 +54,11 @@ describe("QueryEditor snippet quick-add wiring", () => {
     expect(dialogSource).toContain("settingsStore.updateEditorSettings({ snippets: [...settingsStore.editorSettings.snippets, snippet] })");
   });
 
-  it("ships the menu entry and dialog strings in both locales", () => {
+  it("ships the menu entry and dialog strings in English and Japanese", () => {
     expect(enSource).toContain('addSnippet: "Add snippet"');
-    expect(zhCnSource).toContain('addSnippet: "添加片段"');
     ["prefixUnique", "saved:"].forEach((key) => {
       expect(enSource).toContain(key);
-      expect(zhCnSource).toContain(key);
+      expect(jaSource).toContain(key);
     });
   });
 });

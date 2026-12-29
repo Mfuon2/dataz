@@ -2,8 +2,8 @@
 //!
 //! SQLite's `INTEGER` affinity is a 64-bit signed integer, while the transfer
 //! type mapper used to send any `int`-family source type to SQL Server `INT`
-//! (32-bit). A user report shows the resulting T-SQL error verbatim:
-//! `转换 nvarchar 值 '2098620070434758658' 时溢出了整数列。` (code 248).
+//! (32-bit). A user report shows the resulting T-SQL error (translated from Chinese):
+//! `Overflow converting nvarchar value '2098620070434758658' to an int column.` (code 248).
 
 use dataz_core::connection::AppState;
 use dataz_core::models::connection::{ConnectionConfig, DatabaseType};

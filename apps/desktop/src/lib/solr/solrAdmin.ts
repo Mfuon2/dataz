@@ -2,15 +2,15 @@ import { executeQuery } from "@/lib/backend/api";
 import { parseJsonPreservingLargeNumbers } from "@/lib/common/safeJsonFormat";
 
 /**
- * Solr Admin 面板的数据层：所有请求复用 REST 控制台链路
- * （execute_query → solr_driver::execute_rest_query），后端零新增命令。
- * 非表格化 JSON 响应由驱动包装为 [status, response] 单行返回；
- * /response/docs 形态走 elasticsearch_raw_body 透出原文。
+ * Data layer of the Solr Admin panel: every request reuses the REST console path
+ * (execute_query → solr_driver::execute_rest_query), with no new backend commands.
+ * Non-tabular JSON responses are wrapped by the driver as a single [status, response] row;
+ * /response/docs shapes pass the raw body through elasticsearch_raw_body.
  */
 
 export interface SolrAdminResponse {
   status: number;
-  /** 解析后的 JSON；非 JSON 时为原始文本；空响应为 null。 */
+  /** Parsed JSON; raw text when not JSON; null for an empty response. */
   body: unknown;
   rawBody: string;
   elapsedMs: number;
@@ -38,7 +38,7 @@ export function solrAdminGet(connectionId: string, path: string): Promise<SolrAd
   return solrAdminRequest(connectionId, "GET", path);
 }
 
-/** Solr 错误体 {"error":{"msg","code"}} → 可读消息；用于写操作的状态判定。 */
+/** Solr error body {"error":{"msg","code"}} → readable message; used to judge write operation status. */
 export function solrAdminErrorMessage(res: SolrAdminResponse): string | null {
   if (res.status < 400) return null;
   const body = res.body as Record<string, unknown> | null;
@@ -46,13 +46,13 @@ export function solrAdminErrorMessage(res: SolrAdminResponse): string | null {
   return `Solr error (${res.status}): ${typeof msg === "string" ? msg : res.rawBody.slice(0, 500)}`;
 }
 
-/** 服务端点（server scope）与 core 端点（core scope，{core} 占位）。 */
+/** Server endpoints (server scope) and core endpoints (core scope, with a {core} placeholder). */
 export interface SolrAdminViewDef {
   id: SolrAdminViewId;
   scope: "server" | "core";
-  /** REST 路径模板；core scope 中 {core} 会被替换。 */
+  /** REST path template; {core} is replaced in core scope. */
   path: string;
-  /** 需要专用渲染而非通用 JSON 树。 */
+  /** Needs a dedicated renderer instead of the generic JSON tree. */
   view: "generic" | "dashboard" | "properties" | "logging" | "coreAdmin" | "overview" | "ping" | "schema" | "analysis" | "segments" | "queryForm" | "replication" | "action";
 }
 
@@ -132,7 +132,7 @@ export function parseCoreStatus(body: unknown): SolrCoreStatus[] {
 
 export type SolrCoreAction = "CREATE" | "RELOAD" | "UNLOAD" | "RENAME" | "SWAP";
 
-/** CoreAdmin 写操作统一走 GET /admin/cores（Solr 官方形态），参数全部由 UI 收集。 */
+/** CoreAdmin write operations all use GET /admin/cores (the official Solr form); all parameters come from the UI. */
 export function solrCoreAdminRequest(connectionId: string, params: Record<string, string>): Promise<SolrAdminResponse> {
   const query = new URLSearchParams(params).toString();
   return solrAdminRequest(connectionId, "GET", `/admin/cores?${query}`);
@@ -182,21 +182,21 @@ export function parseSolrSchema(body: unknown): SolrSchemaInfo {
 /* ---------- Analysis ---------- */
 
 export interface SolrAnalysisStage {
-  /** 分析器类名，如 org.apache.lucene.analysis.standard.StandardTokenizer */
+  /** Analyzer class name, e.g. org.apache.lucene.analysis.standard.StandardTokenizer */
   name: string;
   tokens: string[];
 }
 
 export interface SolrAnalysisResult {
-  /** index 侧阶段链 */
+  /** Index-side stage chain */
   index: SolrAnalysisStage[];
-  /** query 侧阶段链 */
+  /** Query-side stage chain */
   query: SolrAnalysisStage[];
 }
 
 /**
- * /analysis/field 响应：analysis.field_names.{f}.index 是
- * [ [stageName, [tokenObj...]], ... ] 交替数组；query 侧结构相同。
+ * /analysis/field response: analysis.field_names.{f}.index is an alternating array
+ * [ [stageName, [tokenObj...]], ... ]; the query side has the same structure.
  */
 export function parseAnalysisResponse(body: unknown, fieldName: string): SolrAnalysisResult {
   const analysis = (body as Record<string, unknown> | null)?.analysis as Record<string, unknown> | undefined;
@@ -232,7 +232,7 @@ export function solrAnalysisPath(core: string, fieldName: string, fieldValue: st
   return `/${encodeURIComponent(core)}/analysis/field?${params.toString()}`;
 }
 
-/* ---------- Query Builder（对标官方 Admin UI Query 表单） ---------- */
+/* ---------- Query Builder (mirrors the official Admin UI Query form) ---------- */
 
 export interface SolrQueryParam {
   key: string;
@@ -240,7 +240,7 @@ export interface SolrQueryParam {
 }
 
 export interface SolrQueryFormState {
-  /** Request-Handler，如 /select、/query */
+  /** Request handler, e.g. /select, /query */
   handler: string;
   q: string;
   qop: "" | "AND" | "OR";
@@ -250,7 +250,7 @@ export interface SolrQueryFormState {
   rows: string;
   fl: string;
   df: string;
-  /** paramset 名（useParams 参数，逗号拼接） */
+  /** paramset names (useParams parameter, comma-joined) */
   useParams: string[];
   wt: string;
   indent: boolean;
@@ -261,7 +261,7 @@ export interface SolrQueryFormState {
   spatial: { enabled: boolean; pt: string; sfield: string; d: string; geofilt: boolean; bbox: boolean };
   spellcheck: { enabled: boolean; q: string; build: boolean; collate: boolean; count: string; dictionary: string; onlyMorePopular: boolean };
   rawParams: SolrQueryParam[];
-  /** 非空时改用 JSON Request DSL：POST {handler} + body，与参数表单互斥 */
+  /** When non-empty, use the JSON Request DSL instead: POST {handler} + body, exclusive with the parameter form */
   jsonQuery: string;
 }
 
@@ -291,14 +291,14 @@ export function defaultSolrQueryForm(): SolrQueryFormState {
 }
 
 export interface SolrBuiltQuery {
-  /** REST 控制台可执行文本："GET /path?qs" 或 "POST /path\n{json}" */
+  /** Executable REST console text: "GET /path?qs" or "POST /path\n{json}" */
   text: string;
   jsonMode: boolean;
 }
 
 const nonEmpty = (v: string) => v.trim() !== "";
 
-/** 表单 → REST 文本。重复参数（fq/facet.field…）经 URLSearchParams.append 保留多值。 */
+/** Form → REST text. Repeated parameters (fq/facet.field…) keep multiple values via URLSearchParams.append. */
 export function buildSolrQuery(core: string, state: SolrQueryFormState): SolrBuiltQuery {
   const handler = state.handler.trim() || "/select";
   const base = `/${encodeURIComponent(core)}${handler.startsWith("/") ? handler : `/${handler}`}`;
@@ -359,7 +359,7 @@ export function buildSolrQuery(core: string, state: SolrQueryFormState): SolrBui
     set("pt", spatial.pt);
     set("sfield", spatial.sfield);
     set("d", spatial.d);
-    // 官方 UI 的 geofilt/bbox 以 fq 函数查询注入
+    // Like the official UI, geofilt/bbox are injected as fq function queries
     if (spatial.geofilt) params.append("fq", "{!geofilt}");
     if (spatial.bbox) params.append("fq", "{!bbox}");
   }
@@ -382,7 +382,7 @@ export function buildSolrQuery(core: string, state: SolrQueryFormState): SolrBui
   return { text: `GET ${base}?${params.toString()}`, jsonMode: false };
 }
 
-/** /{core}/config/params 响应 → paramset 名列表，供 useParams 选择。 */
+/** /{core}/config/params response → paramset names, for the useParams picker. */
 export function parseParamsetNames(body: unknown): string[] {
   const params = (body as Record<string, unknown> | null)?.response as Record<string, unknown> | undefined;
   const named = params?.params;
@@ -390,7 +390,7 @@ export function parseParamsetNames(body: unknown): string[] {
   return Object.keys(named as Record<string, unknown>).sort();
 }
 
-/** select 响应体 → numFound；非 select/出错为 null。 */
+/** select response body → numFound; null for non-select responses or errors. */
 export function parseSolrNumFound(rawBody: string): number | null {
   try {
     const body = parseJsonPreservingLargeNumbers(rawBody) as Record<string, unknown> | null;
@@ -401,9 +401,9 @@ export function parseSolrNumFound(rawBody: string): number | null {
   }
 }
 
-/* ---------- Overview（对标官方 UI：Statistics / Instance / Replication / Healthcheck 组合） ---------- */
+/* ---------- Overview (mirrors the official UI: Statistics / Instance / Replication / Healthcheck) ---------- */
 
-/** luke ?show=index 的 index 块 → Statistics 行 */
+/** index block of luke ?show=index → Statistics rows */
 export interface SolrIndexStats {
   lastModified?: string;
   numDocs?: number;
@@ -412,7 +412,7 @@ export interface SolrIndexStats {
   version?: number;
   segmentCount?: number;
   current?: boolean;
-  /** Lucene Directory 实现类（org.apache.lucene.store.NRTCachingDirectory 等） */
+  /** Lucene Directory implementation class (org.apache.lucene.store.NRTCachingDirectory, etc.) */
   directoryImpl?: string;
 }
 
@@ -432,7 +432,7 @@ export function parseIndexStats(body: unknown): SolrIndexStats {
   };
 }
 
-/** replication?command=details 的 details 块 */
+/** details block of replication?command=details */
 export interface SolrReplicationDetails {
   isLeader: boolean;
   isFollower: boolean;
@@ -444,7 +444,7 @@ export interface SolrReplicationDetails {
   replicableGeneration?: number;
   replicationEnabled?: boolean;
   replicateAfter: string[];
-  /** follower 侧信息（isLeader=false 时展示） */
+  /** Follower-side info (shown when isLeader=false) */
   follower?: Record<string, unknown>;
 }
 
@@ -469,18 +469,18 @@ export function parseReplicationDetails(body: unknown): SolrReplicationDetails |
   };
 }
 
-/** leader 侧启停复制：/{core}/replication?command=enablereplication|disablereplication */
+/** Leader-side replication start/stop: /{core}/replication?command=enablereplication|disablereplication */
 export function solrReplicationCommand(connectionId: string, core: string, command: "enablereplication" | "disablereplication"): Promise<SolrAdminResponse> {
   return solrAdminRequest(connectionId, "GET", `/${encodeURIComponent(core)}/replication?command=${command}`);
 }
 
-/** /admin/info/properties 响应 → JVM 工作目录（官方 Instance 框的 CWD）。 */
+/** /admin/info/properties response → JVM working directory (CWD in the official Instance box). */
 export function parseServerCwd(body: unknown): string | undefined {
   const props = (body as Record<string, unknown> | null)?.["system.properties"] as Record<string, unknown> | undefined;
   return typeof props?.["user.dir"] === "string" ? props["user.dir"] : undefined;
 }
 
-/* ---------- Dashboard（官方布局：Instance / Versions / JVM + System 进度条） ---------- */
+/* ---------- Dashboard (official layout: Instance / Versions / JVM + System progress bars) ---------- */
 
 export interface SolrSystemInfo {
   mode?: string;
@@ -493,14 +493,14 @@ export interface SolrSystemInfo {
   solrImpl?: string;
   luceneSpec?: string;
   luceneImpl?: string;
-  /** name + version 拼接，如 "Eclipse Adoptium OpenJDK 64-Bit Server VM 17.0.15 17.0.15+6" */
+  /** name + version joined, e.g. "Eclipse Adoptium OpenJDK 64-Bit Server VM 17.0.15 17.0.15+6" */
   jvmRuntime?: string;
   processors?: number;
   args: string[];
   jvmMemUsedPct?: number;
   jvmMemUsed?: string;
   jvmMemTotal?: string;
-  /** 物理内存：bytes */
+  /** Physical memory, in bytes */
   physMemUsedPct?: number;
   physMemUsed?: number;
   physMemTotal?: number;
@@ -561,7 +561,7 @@ export function parseSolrSystemInfo(body: unknown): SolrSystemInfo {
   };
 }
 
-/** solr-impl-version 里带构建日期（"9.8.1 dab835... - houston - 2025-03-06 13:59:17"），>1 年提示升级。 */
+/** solr-impl-version includes the build date ("9.8.1 dab835... - houston - 2025-03-06 13:59:17"); older than 1 year suggests upgrading. */
 export function solrReleaseAgeDays(implVersion?: string): number | null {
   if (!implVersion) return null;
   const match = implVersion.match(/(\d{4})-(\d{2})-(\d{2})/);

@@ -4,7 +4,7 @@
 // 1. a first-time open must select the same category a reused tab selects, so a
 //    double-clicked group never lands somewhere else just because the tab is new;
 // 2. a group that opens empty (no triggers, no views) must still leave a control
-//    that goes back to 全部 — the category strip used to be hidden in that case.
+//    that goes back to All (全部) — the category strip used to be hidden in that case.
 
 import { createApp, defineComponent, h, nextTick, ref, type App } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -174,17 +174,17 @@ describe("object browser category selection from a sidebar group", () => {
     expect(host.textContent).toContain("audit_log");
   });
 
-  it("keeps a control back to 全部 when a group opens empty", async () => {
+  it("keeps a control back to All when a group opens empty", async () => {
     const host = await mountBrowser([{ name: "orders", object_type: "TABLE" }], "views");
 
     const labels = chips(host).map((button) => button.textContent?.trim());
-    // The empty category is kept, with its real count, right after 全部.
+    // The empty category is kept, with its real count, right after All.
     expect(labels).toEqual(["objects.all 1", "objects.views 0", "objects.tables 1"]);
     expect(activeChipLabel(host)).toBe("objects.views 0");
     // The empty category really is empty…
     expect(host.textContent).not.toContain("orders");
 
-    // …and 全部 is the way out instead of a hidden strip. With a single kind
+    // …and All is the way out instead of a hidden strip. With a single kind
     // left in scope the strip collapses back to the read-only count.
     chips(host)[0].click();
     await nextTick();

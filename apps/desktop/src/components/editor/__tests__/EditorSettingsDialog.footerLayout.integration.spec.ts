@@ -107,15 +107,15 @@ function expectFooterOutsideScrollingBody(root: ParentNode) {
   const footer = footers[0];
   const layout = root.querySelector(".settings-layout")!;
   expect(layout).toBeTruthy();
-  // 核心回归契约：页脚必须在滚动主体（settings-layout）之外——原来它在内容列的
-  // flex 堆叠内，搜索框+实时预览+页脚一旦超过视口换算高度就把它挤出窗口。
+  // Core regression contract: the footer must sit outside the scrolling body (settings-layout). It used to live in the content column's
+  // flex stack, so once search box + live preview + footer exceeded the viewport height it was pushed out of the window.
   expect(footer.closest(".settings-layout")).toBeNull();
   expect(footer.parentElement).toBe(layout.parentElement);
   expect(footer.previousElementSibling).toBe(layout);
 }
 
-// 回归（界面缩放 ≥165% 时 恢复默认/关闭/应用/应用并关闭 被挤出窗口外无法点击）：
-// 每个分类的页脚都必须固定在滚动主体之外，且同一时刻只渲染一个。
+// Regression (at UI zoom >= 165%, Restore defaults/Close/Apply/Apply and close were pushed off-window and unclickable):
+// every category's footer must be pinned outside the scrolling body, and only one rendered at a time.
 describe("EditorSettingsDialog footer layout", () => {
   it.each([
     ["appearance", "settings.appearanceTab"],

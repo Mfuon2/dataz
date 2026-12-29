@@ -699,7 +699,7 @@ function generateIPv6(): string {
 }
 
 // ============================================================
-// ID Numbers (证件号)
+// ID Numbers
 // ============================================================
 
 const areaCodes = [
@@ -1403,7 +1403,7 @@ const INHERENTLY_UNIQUE_GENERATORS = new Set(["sequence", "uuid"]);
  * value is rejected by the server, so the whole batch is lost behind an opaque
  * "Statement N failed" error (#5958). Turn the per-column uniqueness
  * bookkeeping on by default for those columns; users can still clear the
- * "唯一" checkbox when they want raw random values.
+ * "Unique" checkbox when they want raw random values.
  *
  * `sequence` / `uuid` already emit a distinct value per row, so the extra
  * bookkeeping stays off for them.
@@ -1651,7 +1651,7 @@ function buildDefaultGeneratorParams(_columnName: string, attrs: ColumnAttrs, ge
     return params;
   }
 
-  // --- 其他生成器的默认参数（确保保存/加载配置时所有参数都被覆盖） ---
+  // --- Default params for the other generators (so saving/loading a config covers every param) ---
   if (generatorKey === "full_name") {
     params.nameFormat = "full";
     params.languages = ["en"];
@@ -1795,7 +1795,7 @@ export function getGeneratorCategoryAndLabel(key: string): { category: string; c
     const child = cat.children?.find((c) => c.key === genKey);
     if (child) return { category: cat.key, categoryLabel: cat.label, label: child.label };
   }
-  return { category: "general", categoryLabel: "通用", label: key };
+  return { category: "general", categoryLabel: "General", label: key };
 }
 
 type NumericInput = { readonly integer: true; readonly value: bigint } | { readonly integer: false; readonly value: number };

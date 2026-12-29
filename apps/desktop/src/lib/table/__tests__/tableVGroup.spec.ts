@@ -160,10 +160,10 @@ describe("tableVGroup layout ops", () => {
     const view = { ...tableNode("t_v"), type: "view" as const };
 
     expect(selectedTableVGroupMoveTargets(a, [a, b])).toEqual([a, b]);
-    // 混入其他库或非表节点时回退为只移动右键的那一张。
+    // If the selection mixes in other databases or non-table nodes, fall back to moving only the right-clicked table.
     expect(selectedTableVGroupMoveTargets(a, [a, otherDb])).toEqual([a]);
     expect(selectedTableVGroupMoveTargets(a, [a, view])).toEqual([a]);
-    // 右键节点不在选区内时只移动右键节点。
+    // If the right-clicked node is not in the selection, move only that node.
     expect(selectedTableVGroupMoveTargets(a, [b])).toEqual([a]);
   });
 });
@@ -351,7 +351,7 @@ describe("resolveTableVGroupScopeFromNode", () => {
     const fromGroup = resolveTableVGroupScopeFromNode([databaseNode], tablesGroup);
     const fromHost = resolveTableVGroupScopeFromNode([databaseNode], databaseNode);
     expect(fromGroup).toEqual(fromHost);
-    // sqlite 语义下分组节点的 schema 填的是 effectiveSchema，不能泄漏进 scope。
+    // With sqlite semantics the group node's schema holds effectiveSchema; it must not leak into the scope.
     expect(fromGroup.schema).toBeUndefined();
   });
 
@@ -378,9 +378,9 @@ describe("resolveTableVGroupScopeFromNode", () => {
   });
 
   it("resolves a search-projected table row absent from the live tree to its container scope (#14228)", () => {
-    // 搜索投影行：首页之外的表不在 live 树里（无同 id 节点），但身份字段齐全，
-    // 顶层成员行按容器 scope + label 即可唯一收敛。表行自带的 tableName 是
-    // buildTableTreeNodes 的身份冗余字段，不代表结构子行。
+    // Search projection rows: tables beyond the first page are not in the live tree (no node with the same id), but their identity fields are complete,
+    // so a top-level member row resolves uniquely by container scope + label. The tableName on a table row is a
+    // redundant identity field from buildTableTreeNodes, not a sign of a structural child row.
     const projectedHidden: TreeNode = { id: "conn-1:main:t_hidden", label: "t_hidden", type: "table", connectionId: "conn-1", database: "main", schema: "main", tableName: "t_hidden" };
     expect(resolveTableVGroupScopeFromNode([databaseNode], projectedHidden)).toEqual(resolveTableVGroupScopeFromNode([databaseNode], databaseNode));
   });
@@ -389,11 +389,11 @@ describe("resolveTableVGroupScopeFromNode", () => {
     const database: TreeNode = { id: "db:conn-1:db1", label: "db1", type: "database", connectionId: "conn-1", database: "db1" };
     const dbTriggers: TreeNode = { id: "gt:1", label: "Triggers", type: "group-triggers", connectionId: "conn-1", database: "db1", children: [{ id: "dbtrig:1", label: "tg_a", type: "trigger", connectionId: "conn-1", database: "db1" }] };
     const tree: TreeNode[] = [{ ...database, children: [dbTriggers] }];
-    // 现实中带 parentage 的库级触发器行（parentName/tableName，tableTree.ts）仍走严格
-    // id 路径、投影时解析失败（既有局限）；本用例只覆盖无 parentage 字段的裸行。
+    // Real database-level trigger rows with parentage (parentName/tableName, tableTree.ts) still take the strict
+    // id path and fail to resolve when projected (known limitation); this case only covers bare rows without parentage fields.
     const projected: TreeNode = { id: "dbtrig:projected", label: "tg_b", type: "trigger", connectionId: "conn-1", database: "db1" };
     expect(tableVGroupScopeKey(resolveTableVGroupScopeFromNode(tree, projected))).toBe("conn-1\u0000\u0000\u0000db1\u0000\u0000triggers");
-    // 分区/子表行携带 partitionParentName，属结构子行，即使投影也不放宽。
+    // Partition/child-table rows carry partitionParentName and are structural child rows; projection does not relax that.
     const projectedPartition: TreeNode = { id: "p:projected", label: "t_order_p1", type: "table", connectionId: "conn-1", database: "db1", partitionParentName: "t_order" };
     expect(resolveTableVGroupScopeFromNode(tree, projectedPartition)).toEqual({});
   });
@@ -464,7 +464,7 @@ describe("pruneTableVGroupMembers", () => {
     const pruned = pruneTableVGroupMembers(layout, new Set(["t_order"]));
     expect(pruned).not.toBe(layout);
     expect(pruned.order).toEqual([{ type: "group", id: created.groupId, children: [{ type: "table", name: "t_order" }] }]);
-    // 无失效成员时原样返回，不触发无谓的持久化。
+    // With no stale members, return the input unchanged so no needless persistence is triggered.
     expect(pruneTableVGroupMembers(pruned, new Set(["t_order", "t_new"]))).toBe(pruned);
   });
 });
@@ -596,7 +596,7 @@ describe("container-kind scoped groups (views/procedures/triggers)", () => {
     const tree: TreeNode[] = [{ ...database, children: [groupViews] }];
     expect(isTableVGroupContainerNode(groupViews)).toBe(true);
     expect(findTableVGroupContainerNode(tree, { connectionId: "conn-1", database: "db1" }, "v_a", "view")).toBe(groupViews);
-    // kind 隔离：表成员定位永不落入 views 容器；缺失成员回退宿主（分页语义）
+    // Kind isolation: locating a table member never lands in the views container; missing members fall back to the host (paging semantics).
     expect(findTableVGroupContainerNode(tree, { connectionId: "conn-1", database: "db1" }, "v_a", "table")).toBe(tree[0]);
     expect(findTableVGroupContainerNode(tree, { connectionId: "conn-1", database: "db1" }, "t_missing", "table")).toBe(tree[0]);
   });

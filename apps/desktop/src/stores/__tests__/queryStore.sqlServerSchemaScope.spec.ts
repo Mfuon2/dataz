@@ -65,7 +65,7 @@ function executedSchema(): string | undefined {
   return call![3] as string | undefined;
 }
 
-describe("SQL Server 页签 Schema 的显式作用域", () => {
+describe("explicit scope of the SQL Server tab schema", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
@@ -102,10 +102,10 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     });
   });
 
-  it("隐式 Schema（连接默认/恢复的页签/保存的 SQL）不参与 SQL Server 改写", async () => {
+  it("implicit schema (connection default / restored tab / saved SQL) does not take part in SQL Server rewriting", async () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
-    // createTab 不传 schemaQualifiesSql 等价于恢复/默认来源。
+    // createTab without schemaQualifiesSql is equivalent to a restored/default source.
     const tabId = store.createTab("sql-1", "app", "Query", "query", "core");
     await store.executeTabSql(tabId, "SELECT * FROM products");
 
@@ -113,7 +113,7 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     expect(store.tabs.find((tab) => tab.id === tabId)?.schema).toBe("core");
   });
 
-  it("工具栏显式选择 Schema 后仍按它改写（保留 #8951）", async () => {
+  it("still rewrites with the schema explicitly chosen in the toolbar (keeps #8951)", async () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
     const tabId = store.createTab("sql-1", "app", "Query", "query");
@@ -124,7 +124,7 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     expect(executedSchema()).toBe("core");
   });
 
-  it("侧栏 Schema 节点新建查询时同样是显式作用域", async () => {
+  it("a new query from a sidebar schema node is also an explicit scope", async () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
     const tabId = store.createTab("sql-1", "app", "Query", "query", "core", undefined, undefined, { schemaQualifiesSql: true });
@@ -133,7 +133,7 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     expect(executedSchema()).toBe("core");
   });
 
-  it.each([true, false])("复制页签保留 Schema 的执行作用域（显式选择：%s）", async (explicit) => {
+  it.each([true, false])("duplicating a tab keeps the schema execution scope (explicit choice: %s)", async (explicit) => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
     const sql = "UPDATE products SET status = 'done' WHERE id = 1";
@@ -152,7 +152,7 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     expect(executedSchema()).toBe(expectedSchema);
   });
 
-  it("清空或切换数据库会同时清掉显式作用域", async () => {
+  it("clearing or switching the database also clears the explicit scope", async () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
     const tabId = store.createTab("sql-1", "app", "Query", "query", "core", undefined, undefined, { schemaQualifiesSql: true });
@@ -166,7 +166,7 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     expect(tab.schemaQualifiesSql).toBeUndefined();
   });
 
-  it("非 SQL Server 数据库不受显式作用域限制", async () => {
+  it("non-SQL Server databases are not limited by the explicit scope", async () => {
     mocks.getConnectionConfig.mockReturnValue({ id: "pg-1", name: "PG", db_type: "postgres", database: "app", query_timeout_secs: 30 });
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
@@ -176,7 +176,7 @@ describe("SQL Server 页签 Schema 的显式作用域", () => {
     expect(executedSchema()).toBe("reporting");
   });
 
-  it("显式作用域不随页签持久化，恢复后回到服务器默认解析", async () => {
+  it("the explicit scope is not persisted with the tab; after restore it falls back to server default resolution", async () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
     const tabId = store.createTab("sql-1", "app", "Query", "query", "core", undefined, undefined, { schemaQualifiesSql: true });

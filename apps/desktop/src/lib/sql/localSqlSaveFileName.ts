@@ -1,7 +1,7 @@
 import { defaultSavedQueryFileName } from "./sqlFileOpen";
 
 export interface LocalSqlSaveFileNameSource {
-  /** Name the user typed into the "Save to SQL Library" dialog's 文件名 field (#16577). */
+  /** Name the user typed into the "Save to SQL Library" dialog's file name field (#16577). */
   typedName?: string;
   /** Name of the external SQL file the tab is already bound to, if any. */
   currentFileName?: string;
@@ -12,9 +12,9 @@ export interface LocalSqlSaveFileNameSource {
 
 /**
  * Default file name for the native save dialog behind
- * "Save to SQL Library → 保存到本地" (#16577).
+ * "Save to SQL Library → Save locally" (#16577).
  *
- * The dialog's 文件名 field is the name the user chose for this SQL, so it has to
+ * The dialog's file name field is the name the user chose for this SQL, so it has to
  * win over the tab title: a fresh tab is titled `query_4`, which used to make
  * every local save offer `query_4.sql` even after the entry had been renamed.
  * A tab already bound to a file keeps that file's name (save-as of a copy).

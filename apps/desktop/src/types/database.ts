@@ -192,11 +192,11 @@ export interface ConnectionConfig {
   /** Seconds a manual transaction may sit idle before Dataz rolls it back. */
   manual_transaction_timeout_secs?: number;
   /**
-   * 空闲自动断开阈值（秒）：后端在连接池层面实现，连接在此秒数内无任何查询活动时自动关闭其
-   * 连接池；前端据此把连接标记为未连接并保留已打开的页签与结果，供用户下次操作时自动重连。
+   * Idle auto-disconnect threshold (seconds): implemented by the backend at the pool level; when the connection has no query activity for this many seconds its
+   * pool is closed automatically, and the frontend marks the connection disconnected while keeping open tabs and results, reconnecting automatically on the user's next action.
    *
-   * 0（默认）表示不启用。与 `idle_timeout_secs` 语义不同：后者只回收连接池内的空闲物理连接，
-   * 不会关闭整个连接池；本字段关闭的是整个连接池。所有方言均适用（与方言无关）。
+   * 0 (default) disables it. Different from `idle_timeout_secs`: that one only reclaims idle physical connections inside the pool
+   * and never closes the whole pool; this field closes the whole pool. Applies to all dialects (dialect-independent).
    */
   idle_disconnect_secs?: number;
   idle_disconnect_inherit?: boolean;
@@ -319,11 +319,11 @@ export type ConnectionLivenessFailureKind = "probe_failed" | "timed_out";
 export type ConnectionLivenessMessage = { kind: "lost"; connectionId: string; failureKind: ConnectionLivenessFailureKind } | { kind: "resync" };
 
 /**
- * 后端「空闲自动断开」事件（`dbx:connection-idle-closed`）的载荷：某个连接的连接池因空闲
- * 超过 `idle_disconnect_secs` 被后端自动关闭。前端收到后把该连接标记为未连接并保留页签。
+ * Payload of the backend "idle auto-disconnect" event (`dbx:connection-idle-closed`): a connection's pool was idle
+ * longer than `idle_disconnect_secs` and the backend closed it. The frontend marks the connection disconnected and keeps its tabs.
  *
- * `closedAtMs` 是后端关闭时的墙钟时间（Unix 毫秒）：事件通道可能有缓冲，若本连接在事件
- * 到达之前已经重新建立，说明这次断开描述的是上一个会话，前端必须忽略，否则会关掉新会话。
+ * `closedAtMs` is the backend's wall-clock close time (Unix ms): the event channel may buffer, so if this connection was
+ * re-established before the event arrived, the event describes the previous session and must be ignored, otherwise it would close the new session.
  */
 export type ConnectionIdleClosedEvent = { connectionId: string; closedAtMs?: number };
 
@@ -706,7 +706,7 @@ export interface PluginOpenWorkbenchAction extends PluginOpenWorkbenchTarget {
    * Generic launch-options extension point: sidecar method returning
    * `{ entries: [{ label, description?, context? }] }` for the dock "+" picker.
    * The host calls it with `{ locale }` (the current Dataz UI locale, e.g.
-   * "en"/"zh-CN") so plugins can localize the returned labels, renders the
+   * "en"/"ja") so plugins can localize the returned labels, renders the
    * labels and merges the chosen context into the host-authored panel
    * context — never interpreting the business meaning.
    */
@@ -1204,8 +1204,8 @@ export interface ObjectStatistics {
 export type ObjectSourceKind = "VIEW" | "MATERIALIZED_VIEW" | "PROCEDURE" | "FUNCTION" | "TRIGGER" | "EVENT" | "SEQUENCE" | "SYNONYM" | "JOB" | "PACKAGE" | "PACKAGE_BODY" | "TYPE" | "TYPE_BODY";
 
 /**
- * 包内某个子程序的身份：打开包源码后用它把光标定位到该子程序上。
- * `signature` 是数据字典给出的形参文本，仅用于重载消歧。
+ * Identity of a subprogram inside a package: used to place the cursor on that subprogram after opening the package source.
+ * `signature` is the parameter text from the data dictionary, used only to disambiguate overloads.
  */
 export interface PackageMemberFocus {
   name: string;
@@ -1979,9 +1979,9 @@ export interface QueryResult {
   sourceLabel?: string;
   /** Identifies whether sourceLabel came from a parsed object source or a SQL preamble comment. */
   sourceLabelKind?: QueryResultSourceLabelKind;
-  /** 结果集来源的库名 / schema（与 sourceLabel 同时写入），供结果集页签按设置决定是否展示。 */
+  /** Database / schema of the result set's source (written together with sourceLabel), so result tabs can decide from settings whether to show it. */
   sourceQualifier?: string;
-  /** 结果集来源的对象名（通常为表名），关闭“结果集名称包含数据库名”时用于展示短名称。 */
+  /** Object name of the result set's source (usually the table name), shown as the short name when "include database name in result set names" is off. */
   sourceName?: string;
   sourceStatement?: string;
   /** Absolute offsets in the editor document at execution time. */
@@ -2217,13 +2217,13 @@ export interface QueryResultRun extends ResultPayload, ResultViewState, ResultRe
   /** Keeps this result from being replaced by an ordinary query execution. */
   pinned?: boolean;
   /**
-   * 标题是否由用户/多库执行显式指定（重命名或按目标库命名）。
-   * 为假时 title 只是系统默认的 `Run N`，结果标签应改用来源名显示。
+   * Whether the title was set explicitly by the user or multi-database execution (renamed, or named after the target database).
+   * When false, the title is just the system default `Run N` and the result tab should show the source name instead.
    */
   customTitle?: boolean;
   /**
-   * 结果来源（库名.表名 / 表名），随批次一起保存。
-   * 非活动批次的结果 payload 会被回收，因此结果标签命名不能依赖 payload。
+   * Result source (database.table / table), stored with the batch.
+   * Result payloads of inactive batches are reclaimed, so result tab naming cannot rely on the payload.
    */
   sourceLabel?: string;
   sourceName?: string;
@@ -2445,7 +2445,9 @@ export interface SidebarLayout {
   order: SidebarOrderEntry[];
 }
 
-export type TableVGroupOrderEntry = { type: "group"; id: string; children?: TableVGroupOrderEntry[] } | { type: "table"; name: string; /** 行类型（view/procedure/…）。同名双行容器（包 spec/body、type/type-body）靠它区分成员；缺省 = 按名字匹配（历史数据与表）。 */ rowType?: string };
+export type TableVGroupOrderEntry =
+  | { type: "group"; id: string; children?: TableVGroupOrderEntry[] }
+  | { type: "table"; name: string; /** Row type (view/procedure/…). Containers with two same-name rows (package spec/body, type/type-body) use it to tell members apart; missing = match by name (legacy data and tables). */ rowType?: string };
 
 export interface TableVGroupLayout {
   version?: number;
@@ -2520,7 +2522,7 @@ export interface TreeNode {
   savedSqlFolderId?: string;
   /** Set on synthetic table virtual-group container nodes. */
   vgroupId?: string;
-  /** 投影时盖章的分组类别（tables/views/…），供拖拽落点 O(1) 类别判定。 */
+  /** Group category stamped at projection time (tables/views/…), for O(1) category checks at drag drop targets. */
   vgroupKind?: string;
   meta?: ColumnInfo | IndexInfo | ForeignKeyInfo | TriggerInfo | ConstraintInfo | PartitionInfo | SubpartitionInfo | ExtensionInfo | EventTriggerInfo | VectorCollectionMeta | MongoCollectionMeta | CustomTypeTreeMemberMeta;
   loadMore?: {
@@ -2862,12 +2864,12 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
   title: string;
   customTitle?: boolean;
   /**
-   * 同名标签之间用来区分的稳定编号，以及分配编号时的那个显示标题。
+   * A stable number distinguishing tabs with the same title, and the display title at the time it was assigned.
    *
-   * 编号只在标签首次出现重名时分配一次，之后即使其它重名标签被关闭也不再回收到
-   * 其它标签上：关闭中间的标签不会让后面的标签改名（#9938）。因为标签的显示标题
-   * 会随库名切换、重命名、紧凑标题设置而变，所以用 titleNumberKey 记住分配时的
-   * 标题，标题变了就重新参与分配。
+   * The number is assigned once, when the tab first has a duplicate title, and is never reassigned to
+   * other tabs even after other duplicates close: closing a tab in the middle does not rename later ones (#9938). Because a tab's display title
+   * changes with database switches, renames and the compact title setting, titleNumberKey remembers the title at assignment time,
+   * and the tab takes part in assignment again when the title changes.
    */
   titleNumber?: number;
   titleNumberKey?: string;
@@ -2881,22 +2883,22 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
   connectionId: string;
   database: string;
   /**
-   * 所属连接被删除后，被保留下来的 SQL 页签会记录原连接名。新建同名连接时按此
-   * 字段把页签重新绑定到新连接上；绑定完成后清空。
+   * After its connection is deleted, a kept SQL tab records the original connection name. When a connection with the same name is created, this
+   * field is used to rebind the tab to the new connection; it is cleared once rebinding is done.
    */
   detachedConnectionName?: string;
   /** Optional branch context for a driver-profile database workspace. */
   workspaceBranch?: string;
   schema?: string;
   /**
-   * 该 Schema 是否由用户为当前页签显式选择（工具栏 / 侧栏 Schema 节点）。
+   * Whether the user explicitly chose this schema for the current tab (toolbar / sidebar schema node).
    *
-   * SQL Server 没有会话级 Schema 切换，后端会把未限定的表名按页签 Schema
-   * 改写（#8951）。只有显式选择才能参与改写：连接默认 Schema、恢复的页签、
-   * 保存的 SQL、外部文件带来的 Schema 只用于浏览/补全/预填，否则
-   * `SELECT * FROM t` 会被错误地限定到非默认 Schema。
+   * SQL Server has no session-level schema switch, so the backend rewrites unqualified table names using the tab schema
+   * (#8951). Only an explicit choice may take part in the rewrite: the connection's default schema, restored tabs,
+   * saved SQL and schemas from external files are used only for browsing/completion/prefill, otherwise
+   * `SELECT * FROM t` would be wrongly qualified with a non-default schema.
    *
-   * 该字段是运行时状态，不随页签持久化，恢复的页签因此回到服务器默认解析。
+   * This is runtime state and is not persisted with the tab, so restored tabs go back to server-default resolution.
    */
   schemaQualifiesSql?: boolean;
   /** Doris / StarRocks multi-catalog: the external catalog this tab's
@@ -3068,7 +3070,7 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
     eventName?: string;
     eventReadOnly?: boolean;
     eventOpenRequestId?: number;
-    /** 显式的"新建事件"请求：单调递增，用于让已复用 tab 也能重复进入 CREATE 编辑器 */
+    /** Explicit "new event" request: monotonically increasing, so a reused tab can enter the CREATE editor again */
     eventCreateRequestId?: number;
     initialObjectFilter?: ObjectBrowserFilter;
     indexRequestSequence?: number;
@@ -3111,16 +3113,16 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
     preferences?: DdlTextPreferences;
   };
   /**
-   * 「先出 tab 再加载」的中间态：DDL 新标签已经可见，但 DDL 还在路上
-   * （issue #9387）。让 tab 栏与编辑区在等待期间就有反馈，失败时就地显示
-   * 错误 + Retry，而不是加载完成后才建 tab、失败只弹 toast。
+   * "Show the tab first, then load" intermediate state: the new DDL tab is already visible but the DDL is still on its way
+   * (issue #9387). Gives the tab bar and editor area feedback while waiting, and on failure shows
+   * the error + Retry in place, instead of creating the tab only after loading and showing just a toast on failure.
    *
-   * 纯运行期字段，刻意不进 openTabsPersistence 的落盘白名单：重启后恢复出的
-   * tab 直接使用落盘的 SQL 文本，不会永久停在「加载中」。
+   * Runtime-only field, deliberately left out of the openTabsPersistence allowlist: tabs restored after a restart
+   * use the persisted SQL text directly and never stay stuck "loading".
    */
   ddlLoad?: {
     startedAt: number;
-    /** 加载失败时写入；保留状态以便就地重试 */
+    /** Set when loading fails; the state is kept so it can be retried in place */
     error?: string;
   };
   objectSource?: {
@@ -3129,20 +3131,20 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
     objectType: ObjectSourceKind;
     signature?: string;
     /**
-     * 对象草稿：标签页来自侧边栏的「新建」模板，数据库里还没有这个对象。此时 `name`
-     * 只是模板的占位名（`new_procedure`），不代表任何已有对象——用户从没选中过它。
-     * 草稿只创建、不替换：保存只发 CREATE，运行前也不做替换准备；保存成功后
-     * `saveObjectSourceTab` 把标签页改绑到刚创建的对象并去掉本标记。
+     * Object draft: the tab comes from a sidebar "New" template and the object does not exist in the database yet. `name`
+     * is just the template placeholder (`new_procedure`) and does not refer to any existing object; the user never selected it.
+     * Drafts are only created, never replaced: saving sends only CREATE and no replace preparation happens before running; after a successful save
+     * `saveObjectSourceTab` rebinds the tab to the newly created object and removes this flag.
      */
     draft?: boolean;
   };
   /**
-   * 上一次保存该对象时数据库报回来的编译错误。Oracle 接受 DDL 后对象会变成 INVALID，
-   * 错误带着行列号躺在 readback 里，以前只被拼成一行塞进 toast，一闪而过；留在 tab 上
-   * 才能列出来、点着跳到出错行、交给 AI 修。
+   * Compile errors the database reported the last time this object was saved. Oracle accepts the DDL and the object becomes INVALID,
+   * with the errors and their line/column numbers in the readback; they used to be joined into one line in a toast that vanished quickly. Keeping them on the tab
+   * lets them be listed, clicked to jump to the error line, and handed to AI to fix.
    *
-   * 带上对象标识：tab 可能被复用去看另一个对象，那时旧错误必须丢弃，否则会把错误行
-   * 指到一份无关的源码上。纯运行期字段，不进落盘白名单。
+   * The object identity is stored with them: the tab may be reused for another object, and then the old errors must be dropped, otherwise error lines
+   * would point at unrelated source. Runtime-only field, not in the persistence allowlist.
    */
   objectSourceCompileErrors?: {
     name: string;
@@ -3150,23 +3152,23 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
     messages: { attribute: string; line: number; position: number; text: string }[];
   };
   /**
-   * 保存对象源码的进行态。保存要先校验、再提交 DDL、最后读回验证，每一步都是一次
-   * 后端往返，合起来能到十几秒；在此期间编辑器原样可见，没有这个字段就完全没有反馈，
-   * 用户只能干等到成功或失败的 toast（issue：保存点下去像没反应）。
+   * In-progress state of saving object source. A save first validates, then submits the DDL, then reads it back to verify; each step is a
+   * backend round trip, together up to a dozen seconds or more. The editor stays visible meanwhile, so without this field there is no feedback at all
+   * and the user can only wait for the success or failure toast (issue: clicking save seemed to do nothing).
    *
-   * 纯运行期字段，不进 openTabsPersistence 的落盘白名单。
+   * Runtime-only field, not in the openTabsPersistence allowlist.
    */
   objectSourceSave?: {
     startedAt: number;
-    /** 当前阶段；`verifying` 覆盖提交 DDL 之后的读回校验。 */
+    /** Current stage; `verifying` covers the readback check after the DDL is submitted. */
     stage: "validating" | "preparing" | "executing" | "verifying";
   };
   /**
-   * 源码落地后要把光标定位到的包成员（树上点中某个子程序时写入）。编辑区解析出
-   * 它在源码里的偏移、移动光标后立刻清空：这是一次导航意图，不是 tab 的状态，
-   * 留着会让后续的刷新/切回重新跳一次，把用户自己挪过的光标又拽走。
+   * Package member to place the cursor on once the source lands (written when a subprogram is selected in the tree). The editor area resolves
+   * its offset in the source and clears it right after moving the cursor: this is a one-time navigation intent, not tab state;
+   * keeping it would make later refreshes/switching back jump again and drag away the cursor the user moved.
    *
-   * 纯运行期字段，刻意不进 openTabsPersistence 的落盘白名单。
+   * Runtime-only field, deliberately left out of the openTabsPersistence allowlist.
    */
   objectSourceFocusMember?: PackageMemberFocus;
   /** Durable TYPE definitions and step records; restored plans require fresh verification. */
@@ -3174,23 +3176,23 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
   /** Explicit edit mode; TYPE source opens read-only and restores read-only. */
   typeSourceEditing?: boolean;
   /**
-   * 「先出 UI 再加载」的中间态：源码 tab 已经可见，但源码还在路上
-   * （ensureConnected + getObjectSource）。让 tab 栏与编辑区在等待期间就有反馈，
-   * 失败时就地显示错误 + Retry，而不是等到加载完才建 tab、失败只弹 toast。
+   * "Show the UI first, then load" intermediate state: the source tab is already visible but the source is still on its way
+   * (ensureConnected + getObjectSource). Gives the tab bar and editor area feedback while waiting,
+   * and on failure shows the error + Retry in place, instead of creating the tab only after loading and showing just a toast on failure.
    *
-   * 纯运行期字段，刻意不进 openTabsPersistence 的落盘白名单：重启后恢复出的
-   * tab 只是普通空 tab，不会永久停在「加载中」。
+   * Runtime-only field, deliberately left out of the openTabsPersistence allowlist: tabs restored after a restart
+   * are plain empty tabs and never stay stuck "loading".
    */
   sourceLoad?: {
     startedAt: number;
     /** Whether this request should open an editable object definition instead of the original source. */
     initialEditing?: boolean;
-    /** 加载失败时写入；保留 request 以便就地重试 */
+    /** Set when loading fails; the request is kept so it can be retried in place */
     error?: string;
     /**
-     * 重试所需的请求身份。与 `objectSource` 分开保存：objectType 在这里是
-     * **请求时**的类型，而 `objectSource.objectType` 是 routine fallback
-     * 解析后的类型（PROCEDURE↔FUNCTION、PACKAGE↔PACKAGE_BODY 会被改写）。
+     * Request identity needed for retrying. Stored separately from `objectSource`: objectType here is
+     * the type **at request time**, while `objectSource.objectType` is the type after the routine fallback
+     * resolved it (PROCEDURE↔FUNCTION and PACKAGE↔PACKAGE_BODY get rewritten).
      */
     request: {
       name: string;
@@ -3200,18 +3202,20 @@ export interface QueryTab extends ResultPayload, ResultViewState, ResultResidenc
   };
   tableComment?: string | null;
   tableMetaUpdatedAt?: number;
-  /** 该 tab 的 tableMeta 是哪个连接元数据代次下写入的：disconnect / 关闭数据库 /
-   * 死池重连等生命周期边界会让该代次递增，代次失配视同冷缓存（issue #6623 / PR #6640）。 */
+  /** The connection metadata generation this tab's tableMeta was written under. Lifecycle
+   * boundaries such as disconnect, closing the database or reconnecting a dead pool bump the
+   * generation; a mismatch is treated like a cold cache. */
   tableMetaGeneration?: number;
   pendingDataChangeCount?: number;
   /** Ephemeral editor draft that has not yet been applied to the data grid. */
   hasPendingDataEditorDraft?: boolean;
   /** Ephemeral nested editor draft (e.g. Oracle trigger Full Source dialog) inside a structure tab. */
   hasPendingNestedDraft?: boolean;
-  /** 冷缓存打开表数据时元数据仍在途：行标识未知，编辑/保存必须等待其落地 */
+  /** Metadata is still loading when table data opens from a cold cache: row identity is unknown, so editing and saving must wait for it */
   tableMetaPending?: boolean;
-  /** 取消请求单调计数：isCancelling 是瞬态的（取消失败/查询先完成会被清），
-   * 需要跨越 executeTabSql 生命周期判断"执行期间用户是否请求过停止"时比对它 */
+  /** Monotonic count of cancel requests. isCancelling is transient (cleared when a cancel fails
+   * or the query finishes first); compare this when you need to know, across the executeTabSql
+   * lifecycle, whether the user asked to stop during execution */
   cancelRequestCount?: number;
   tableInfoTab?: TableInfoTab;
   /**

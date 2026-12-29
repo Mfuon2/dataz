@@ -843,18 +843,18 @@ function toggleConnectionGroupMultiSelection(event: MouseEvent) {
   const ids = groupConnectionIds.value;
   if (ids.length === 0) return;
 
-  // 当前是分组多选（Ctrl/Shift 框选分组行）时，改为级联选中连接并重新开始
+  // When multiple groups are selected (Ctrl/Shift on group rows), switch to cascading connection selection and start over
   const baseConnectionIds = isConnectionMultiSelectActive() ? selectedConnectionIdsForAction() : [];
   const next = new Set(baseConnectionIds);
   const allSelected = ids.every((id) => next.has(id));
   if (allSelected) {
-    // 分组下连接已全部勾选：取消勾选这些连接，保留其他已勾选的连接
+    // All connections in the group are checked: uncheck them and keep other checked connections
     for (const id of ids) next.delete(id);
   } else {
-    // 分组下连接未全部勾选：级联勾选全部连接，并保留其他已勾选的连接
+    // Not all connections in the group are checked: check them all and keep other checked connections
     for (const id of ids) next.add(id);
-    // 自动展开该分组及含连接的子分组：折叠状态下选中的连接不可见，
-    // 会被树的选择修剪逻辑清空，展开后选择才能保留并可被右键操作
+    // Auto-expand the group and subgroups with connections: connections selected while collapsed are invisible
+    // and would be cleared by the tree's selection pruning; once expanded the selection stays and works with the context menu
     connectionStore.expandConnectionGroups(connectionBearingGroupIdsUnder(connectionStore.sidebarLayout, activeNode.value.id));
   }
 
@@ -974,8 +974,8 @@ function formattedObjectStorage(): string {
   return formatSidebarObjectStorage(connectionStore.sidebarTableSizeBytes(activeNode.value));
 }
 
-// 连接节点不参与 aligned 对齐：顶层连接各自独立，按同层最大 label 宽对齐只会让短连接名
-// 后留下一大段空白。无论全局是 aligned 还是 inline，连接节点的 comment 都紧跟 label。
+// Connection nodes skip aligned layout: top-level connections are independent, and aligning to the widest label on the level only leaves
+// a big gap after short names. Whether the global mode is aligned or inline, a connection node's comment follows its label directly.
 const alignedCommentLabelWidth = computed(() => (settingsStore.editorSettings.sidebarObjectInfoMode === "comment-aligned" && activeNode.value.type !== "connection" ? props.commentLabelWidth : undefined));
 
 function alignedCommentLeadingStyle(): { width: string } | { maxWidth: string } | undefined {
@@ -999,9 +999,9 @@ const isConnectionRow = computed(() => activeNode.value.type === "connection" ||
 const rowWidthClass = computed(() => (usesFullWidthLabel.value ? "w-max min-w-full" : "w-full min-w-0 tree-row-viewport"));
 
 const labelWidthClass = computed(() => {
-  // aligned 模式靠 leading 块固定宽度对齐 comment 列，label 需 flex-1 撑满 leading 块；
-  // inline/right 模式 leading 块无固定宽度，label 用 shrink 让 comment 紧跟 label，
-  // 避免 label flex-1 把 leading 块撑到整行、comment 被推到视口最右端。
+  // Aligned mode aligns the comment column with a fixed-width leading block, so the label needs flex-1 to fill it;
+  // in inline/right mode the leading block has no fixed width, so the label shrinks and the comment follows it,
+  // otherwise label flex-1 would stretch the leading block across the row and push the comment to the far right.
   const alignLeading = alignedCommentLabelWidth.value !== undefined;
   return treeLabelWidthClass({ fullWidth: usesFullWidthLabel.value, hasTrailingComment: hasTrailingMetadata(), hasInlineAction: isPinned.value, alignLeading });
 });
@@ -1311,7 +1311,7 @@ const {
   if (dragState.draggedType === "table-vgroup") {
     const draggedGroupId = tableVGroupIdFromNodeId(draggedId);
     const targetGroupId = tableVGroupIdFromNodeId(targetId);
-    // 落点回调是模块级单例，activeNode 未必是同容器的落点行，须用 targetId 现查。
+    // The drop callback is a module-level singleton and activeNode isn't necessarily the drop row in this container, so look it up by targetId.
     const targetNode = findTreeNodeById(connectionStore.treeNodes, targetId);
     const sourceNode = findTreeNodeById(connectionStore.treeNodes, draggedId);
     // Database folders are menu-managed for now; never let table-folder drag alter them.
@@ -1320,8 +1320,8 @@ const {
     return;
   }
 
-  // 分组行只在拖动分组自身时才是合法落点：否则 targetId 不在侧边栏布局里，
-  // reorderSidebarEntries 找不到目标会把连接追加到根列表末尾。
+  // A group row is only a valid drop target when dragging a group: otherwise targetId isn't in the sidebar layout
+  // and reorderSidebarEntries, not finding the target, would append the connection to the end of the root list.
   if (tableVGroupIdFromNodeId(targetId)) return;
 
   // If the grabbed row is part of a multi-selection, move all selected rows
@@ -1479,8 +1479,8 @@ function tableReferenceDragPayload(): QueryEditorTableReferencePayload | null {
 function startTableReferenceDrag(payload: QueryEditorTableReferencePayload) {
   draggingTableReferencePayload = payload;
   databaseDragSource = isDatabaseVGroupMember(activeNode.value) ? { ...activeNode.value } : null;
-  // 分组成员名单按可分组行类型收集（表/视图/物化视图/过程/函数/触发器/序列等）；
-  // 无匹配容器的行由 scope 解析兜底拒绝，不会产生隐形脏数据。
+  // Group members are collected by groupable row type (table/view/materialized view/procedure/function/trigger/sequence, etc.);
+  // rows without a matching container are rejected by scope resolution, so no hidden bad data is produced.
   vgroupDragTableNames = selectedTableVGroupMoveTargets(activeNode.value, selectedTreeNodesInVisibleOrder())
     .filter((node) => isTableVGroupGroupableRowType(node.type))
     .map((node) => node.label);
@@ -1519,12 +1519,12 @@ function onTableReferenceDragKeydown(event: KeyboardEvent) {
   finishTableReferenceDrag();
 }
 
-/** 本次拖拽要移动进分组的表名（拖拽开始时按选中区解析，见 startTableReferenceDrag）。 */
+/** Table names this drag moves into a group (resolved from the selection when the drag starts, see startTableReferenceDrag). */
 let vgroupDragTableNames: string[] = [];
 
 function tableVGroupDropTargetFor(payload: QueryEditorTableReferencePayload, event: MouseEvent) {
   if (!vgroupDragTableNames.length) return null;
-  // 拖拽源是树行（多选同类型），落点解析按行类别过滤跨类别容器。
+  // The drag source is tree rows (multi-select of one type); drop resolution filters out containers of other categories.
   return resolveTableVGroupDropTarget(event.clientX, event.clientY, connectionStore.treeNodes, { ...payload, objectType: activeNode.value.type });
 }
 
@@ -1545,7 +1545,7 @@ function onTableReferenceMouseMove(event: MouseEvent) {
     const databaseTarget = databaseDragSource ? resolveDatabaseVGroupDropTarget(event.clientX, event.clientY, connectionStore.treeNodes, databaseDragSource, connectionStore.tableVGroupLayouts) : null;
     const dropTarget = databaseDragSource ? databaseTarget : tableVGroupDropTargetFor(draggingTableReferencePayload, event);
     setTableVGroupDropTargetNodeId(dropTarget?.node.id ?? null, databaseTarget?.position ?? "inside");
-    // 仅查询编辑器消费 hover 光标线事件；AI 面板不监听。命中判定含覆盖层拦截时的几何回退。
+    // Only the query editor consumes hover caret-line events; the AI panel doesn't listen. Hit testing includes a geometric fallback when an overlay intercepts.
     if (isOverSqlEditorTarget(event.clientX, event.clientY)) {
       window.dispatchEvent(createTableReferenceHoverEvent({ clientX: event.clientX, clientY: event.clientY }));
     }

@@ -30,15 +30,5 @@
     }
   ],
   "localizations": {
-    "zh-CN": {
-      "name": "{{PLUGIN_NAME_JSON}}",
-      "description": "{{DESCRIPTION_JSON}}",
-      "contributions": {
-        "{{PLUGIN_ID}}.workbench": {
-          "label": "{{PLUGIN_NAME_JSON}}",
-          "description": "由插件提供的 Svelte 沙箱工作台。"
-        }
-      }
-    }
   }
 }

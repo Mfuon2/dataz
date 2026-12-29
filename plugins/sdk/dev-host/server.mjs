@@ -182,9 +182,9 @@ export async function createMockHost(options) {
   const onDiagnostic = (entry) => broadcast("diagnostic", { entry });
   diagnostics.on("entry", onDiagnostic);
   sidecar.on("diagnostic", (event) => diagnostics.record(event.level, "rpc", event.message, event.details));
-  sidecar.on("status", (state) => diagnostics.record(state === "failed" ? "error" : "info", "backend", "后端状态变化", { state, transport }));
-  sidecar.on("event", () => diagnostics.record("debug", "event", "收到后端事件"));
-  sidecar.on("binary", (event) => diagnostics.record("debug", "binary", "收到二进制帧", { bytes: Buffer.byteLength(event.dataBase64, "base64") }));
+  sidecar.on("status", (state) => diagnostics.record(state === "failed" ? "error" : "info", "backend", "Backend state changed", { state, transport }));
+  sidecar.on("event", () => diagnostics.record("debug", "event", "Backend event received"));
+  sidecar.on("binary", (event) => diagnostics.record("debug", "binary", "Binary frame received", { bytes: Buffer.byteLength(event.dataBase64, "base64") }));
   sidecar.on("status", (state) => {
     if (state !== "ready") connected.clear();
     broadcast("status", { state });
@@ -371,7 +371,7 @@ export async function createMockHost(options) {
         // The sandbox drops alert/confirm/prompt without any error, exactly like the DBX host.
         if (!["alert", "confirm", "prompt"].includes(p.name)) throw new Error("Blocked dialog name is invalid");
         if (p.message !== undefined && (typeof p.message !== "string" || p.message.length > 200)) throw new Error("Blocked dialog message is invalid");
-        diagnostics.record("error", "ui", "原生弹窗在 Dataz 里不会显示，请改用页内对话框", {
+        diagnostics.record("error", "ui", "Native dialogs never appear in Dataz; use an in-page dialog instead", {
           method: p.name,
           params: p.message ? { message: p.message } : {},
         });
@@ -408,10 +408,10 @@ export async function createMockHost(options) {
           try {
             await writeSettings({ autoReload });
           } catch (error) {
-            diagnostics.record("error", "build", "自动重载设置保存失败", { reason: String(error.message || error) });
+            diagnostics.record("error", "build", "Failed to save auto reload setting", { reason: String(error.message || error) });
           }
           broadcast("auto-reload", { enabled: autoReload });
-          diagnostics.record("info", "build", autoReload ? "自动重载已启用" : "自动重载已关闭");
+          diagnostics.record("info", "build", autoReload ? "Auto reload enabled" : "Auto reload disabled");
           return { enabled: autoReload };
         }
         case "/api/workbenches/open":
@@ -430,7 +430,7 @@ export async function createMockHost(options) {
           const record = validateRecord(manifest, { ...p, id: randomUUID() });
           if (!providerFor(manifest, record.providerId).capabilities?.includes("test")) throw new Error("Provider does not support test");
           ensureSucceeded(await sidecar.request("connection/test", lifecyclePayload(manifest, record), 60000));
-          return { message: "连接测试成功" };
+          return { message: "Connection test succeeded" };
         }
         case "/api/connections/connect":
           return { frame: await openFrame(session, p.id), connections: listing() };
@@ -503,7 +503,7 @@ export async function createMockHost(options) {
           const permission = Object.prototype.hasOwnProperty.call(permissionByKind, event.kind) ? permissionByKind[event.kind] : undefined;
           const delivered = Boolean(permission && manifest.permissions?.includes(permission));
           if (delivered) broadcast("hostevent", event);
-          diagnostics.record("debug", "event", delivered ? "宿主观测事件已模拟" : "缺少对应 host.observe 权限，事件被丢弃", { kind: event.kind });
+          diagnostics.record("debug", "event", delivered ? "Host observe event simulated" : "Missing host.observe permission; event dropped", { kind: event.kind });
           return { delivered };
         }
         default:
@@ -513,16 +513,16 @@ export async function createMockHost(options) {
   }
   async function restartBackend() {
     restarting = true;
-    diagnostics.record("info", "build", "开始重建后端");
+    diagnostics.record("info", "build", "Backend rebuild started");
     try {
       for (const id of connected) await disconnect(id).catch(() => connected.delete(id));
       await sidecar.stop();
       if (options.buildBackend) await options.buildBackend();
       await sidecar.start();
-      diagnostics.record("info", "build", "后端重建完成");
+      diagnostics.record("info", "build", "Backend rebuild completed");
       return { connections: listing(), state: sidecar.state };
     } catch (error) {
-      diagnostics.record("error", "build", "后端重建失败");
+      diagnostics.record("error", "build", "Backend rebuild failed");
       throw error;
     } finally {
       restarting = false;
@@ -534,7 +534,7 @@ export async function createMockHost(options) {
       rejection;
     response.on("finish", () => {
       if (route === "diagnostics" || route === "events" || (route === "bootstrap" && response.statusCode < 400)) return;
-      diagnostics.record(response.statusCode >= 400 ? "error" : "debug", "http", "HTTP 请求完成", {
+      diagnostics.record(response.statusCode >= 400 ? "error" : "debug", "http", "HTTP request completed", {
         method: route,
         path: route === "unknown" ? "[unknown route]" : route.startsWith("/") ? route : `/api/${route}`,
         status: response.statusCode,
@@ -632,7 +632,7 @@ export async function createMockHost(options) {
                 try {
                   await disconnect(id);
                 } catch {
-                  diagnostics.record("error", "backend", "页面回收时断开连接失败");
+                  diagnostics.record("error", "backend", "Failed to disconnect an abandoned page's connection");
                 }
               }
               broadcast("connections", { connections: listing() });
@@ -693,7 +693,7 @@ export async function createMockHost(options) {
   // Cookies are scoped by host, not port; concurrent development hosts need distinct names.
   cookieName = `dbx_dev_session_${server.address().port}`;
   diagnostics.context = { port: server.address().port };
-  diagnostics.record("info", "server", "调试服务已启动", { port: server.address().port, project, uiRoot, backend: options.backend });
+  diagnostics.record("info", "server", "Development server started", { port: server.address().port, project, uiRoot, backend: options.backend });
   const watchStop = new AbortController();
   if (options.backendWatch && options.buildBackend)
     void (async () => {
@@ -705,7 +705,7 @@ export async function createMockHost(options) {
         }
       } catch (error) {
         if (error.name !== "AbortError") {
-          diagnostics.record("error", "build", "后端源码监听已停止");
+          diagnostics.record("error", "build", "Backend source watcher stopped");
           broadcast("auto-reload-error", {});
         }
       }
@@ -727,14 +727,14 @@ export async function createMockHost(options) {
             manifest = fresh;
             sidecar.manifest = fresh;
             refreshSecretKeys();
-            diagnostics.record("info", "build", "manifest.json 已重新加载", { version: fresh.version });
+            diagnostics.record("info", "build", "manifest.json reloaded", { version: fresh.version });
           } catch (error) {
-            diagnostics.record("error", "build", "manifest.json 重新加载失败", { reason: String(error.message || error) });
+            diagnostics.record("error", "build", "manifest.json reload failed", { reason: String(error.message || error) });
           }
         }, 200);
       }
     } catch (error) {
-      if (error.name !== "AbortError") diagnostics.record("error", "build", "manifest 监听已停止");
+      if (error.name !== "AbortError") diagnostics.record("error", "build", "manifest watcher stopped");
     }
   })();
   let debounce;
@@ -782,7 +782,7 @@ export async function createMockHost(options) {
         await sidecar.stop();
       });
       server.closeAllConnections();
-      diagnostics.record("info", "server", "调试服务已停止");
+      diagnostics.record("info", "server", "Development server stopped");
       diagnostics.removeListener("entry", onDiagnostic);
     },
   };

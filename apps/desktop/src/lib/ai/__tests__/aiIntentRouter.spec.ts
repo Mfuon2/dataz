@@ -27,7 +27,7 @@ function context(overrides: Partial<AiContext> = {}): AiContext {
 /** Gate-open sample: an unambiguous data request (查一下 anchors the execution gate). */
 const EXPLICIT_DATA_TEXT = "查一下这张表里的数据";
 
-// 提示词断言按英文文案书写；显式固定语言，避免跟随机器语言环境（例如中文系统）而误报。
+// Prompt assertions are written against the English copy; pin the locale so a Chinese system locale doesn't cause false failures.
 beforeEach(() => {
   i18n.global.locale.value = "en";
 });

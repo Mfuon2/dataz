@@ -15,9 +15,9 @@ export type { TableVGroupLayout, TableVGroupOrderEntry };
 export type TableVGroupDropPosition = "before" | "after" | "inside";
 
 /**
- * 分组作用域覆盖的对象容器类别。tables 是 #3470 起的既有行为；views /
- * procedures / triggers 对应 #9446 方向一与 #9733；其余容器类别为同一机制的
- * 全量补齐（与 groupDefs 的库级对象容器一一对应）。
+ * Object container categories covered by a group scope. tables is the existing behaviour since #3470; views /
+ * procedures / triggers correspond to #9446 (direction one) and #9733; the other categories complete the same
+ * mechanism (one-to-one with the database-level object containers in groupDefs).
  */
 export type TableVGroupObjectKind = "databases" | "tables" | "views" | "materialized_views" | "procedures" | "functions" | "triggers" | "sequences" | "events" | "synonyms" | "jobs" | "packages" | "types";
 
@@ -27,7 +27,7 @@ export interface TableVGroupScope {
   database?: string;
   schema?: string;
   linkedServer?: string;
-  /** 本布局归属的容器类别；databases 属于连接/Catalog，其余类别属于库内。缺省为 tables。 */
+  /** Container category this layout belongs to; databases belong to the connection/catalog, the others to a database. Defaults to tables. */
   objectType?: TableVGroupObjectKind;
 }
 
@@ -97,7 +97,7 @@ export function tableVGroupScopeKey(scope: TableVGroupScope): string | null {
   if (scope.objectType === "databases") return [scope.connectionId, "database-vgroups", scope.linkedServer ?? "", scope.catalog ?? ""].join("\u0000");
   if (!scope.database) return null;
   const parts = [scope.connectionId, scope.linkedServer ?? "", scope.catalog ?? "", scope.database, scope.schema ?? ""];
-  // 仅非表容器在尾部追加类别段：表分组的 key 与历史持久化逐字节一致，零迁移。
+  // Only non-table containers append a category segment: table group keys stay byte-identical to historical persisted data, with no migration.
   if (scope.objectType && scope.objectType !== "tables") parts.push(scope.objectType);
   return parts.join("\u0000");
 }
@@ -115,8 +115,8 @@ export function tableVGroupIdFromNodeId(nodeId: string): string | null {
 }
 
 /**
- * 承载可分组行的容器行 → 分组类别。group-triggers 双栖：库级触发器列表与
- * 表结构子组共用同一 type，表子级带 tableName，不算库级分组容器。
+ * Container row holding groupable rows → group category. group-triggers is dual-use: the database-level trigger list and
+ * the table-structure subgroup share the same type; table children carry tableName and don't count as database-level group containers.
  */
 export function tableVGroupKindOfContainerNode(node: Pick<TreeNode, "type" | "tableName">): TableVGroupObjectKind | null {
   switch (node.type) {
@@ -136,7 +136,7 @@ export function tableVGroupKindOfContainerNode(node: Pick<TreeNode, "type" | "ta
     case "group-udf-functions":
       return "functions";
     case "group-triggers":
-      // 双栖 type：库级触发器列表与表结构子组共用；表子级带 tableName。
+      // Dual-use type: shared by the database-level trigger list and the table-structure subgroup; table children carry tableName.
       return node.tableName ? null : "triggers";
     case "group-sequences":
       return "sequences";
@@ -159,7 +159,7 @@ export function tableVGroupKindOfContainerNode(node: Pick<TreeNode, "type" | "ta
   }
 }
 
-/** 各类别容器里可被分组的行 type；成员身份仍是容器内的行 label。 */
+/** Groupable row types per container category; member identity is still the row label within the container. */
 const TABLE_VGROUP_KIND_ROW_TYPES: Record<TableVGroupObjectKind, Record<string, true>> = {
   databases: { database: true, "redis-db": true, "mongo-db": true, "vector-database": true },
   tables: { table: true },
@@ -172,13 +172,13 @@ const TABLE_VGROUP_KIND_ROW_TYPES: Record<TableVGroupObjectKind, Record<string, 
   events: { event: true },
   synonyms: { synonym: true },
   jobs: { job: true },
-  // packages/types 的 spec 与 body 行同名（label 键控成员身份），入组必然合并为
-  // 单一成员条目——已知限制：同名双行无法分别归属不同分组。
+  // packages/types spec and body rows share a name (label keys member identity), so grouping always merges them into
+  // a single member entry. Known limitation: same-named twin rows can't be assigned to different groups.
   packages: { package: true, "package-body": true },
   types: { type: true, "type-body": true },
 };
 
-/** 该行 type 是否可被分入某类容器（拖拽源、移动菜单等入口的快速过滤）。 */
+/** Whether a row type can be grouped into some container category (quick filter for drag sources, move menus, etc.). */
 export function isTableVGroupGroupableRowType(type: TreeNode["type"]): boolean {
   switch (type) {
     case "table":
@@ -201,12 +201,12 @@ export function isTableVGroupGroupableRowType(type: TreeNode["type"]): boolean {
   }
 }
 
-/** 行的身份字段即 scope 字段；分组节点与各类容器直接自带这五项。 */
+/** Row identity fields are the scope fields; group nodes and every container carry these five directly. */
 function tableVGroupScopeFieldsOf(node: TreeNode): TableVGroupScope {
   return { connectionId: node.connectionId, catalog: node.catalog, database: node.database, schema: node.schema, linkedServer: node.linkedServer };
 }
 
-/** 分组投影的挂载点，也是拖拽「移出分组」的落点。 */
+/** Mount point of the group projection, and the drop target for "Remove from group". */
 export function isTableVGroupContainerNode(node: TreeNode): boolean {
   return tableVGroupKindOfContainerNode(node) !== null;
 }
@@ -250,7 +250,7 @@ function containsGroup(entry: TableVGroupOrderEntry, groupId: string): boolean {
   return entryChildren(entry).some((child) => containsGroup(child, groupId));
 }
 
-/** 成员条目与 (名字, 行类型) 的匹配：rowType 给定时旧的无类型条目（历史数据）也视为命中。 */
+/** Match a member entry against (name, row type): with rowType given, old untyped entries (historical data) also match. */
 function matchesTableEntry(entry: TableVGroupOrderEntry, name: string, rowType?: string): boolean {
   return entry.type === "table" && entry.name === name && (!rowType || !entry.rowType || entry.rowType === rowType);
 }
@@ -535,7 +535,7 @@ interface TableVGroupFlatRow {
   flatIndex: number;
 }
 
-/** 双索引成员行查找：rowType 精确键 O(1)；无 rowType（历史条目与表）走同名首行索引 O(1)。 */
+/** Dual-index member row lookup: exact rowType key O(1); without rowType (historical entries and tables) the first-row-by-name index O(1). */
 interface TableVGroupRowLookup {
   byKey: Map<string, TableVGroupFlatRow>;
   byLabel: Map<string, TableVGroupFlatRow>;
@@ -691,13 +691,13 @@ export function applyTableVGroupsToChildren(children: TreeNode[], layout: TableV
   const activeLayout = layout;
   const flatChildren = stripTableVGroupsFromChildren(children);
 
-  // scope.objectType 决定哪些行参与分组；缺省 tables 维持既有表分组行为。
+  // scope.objectType decides which rows take part in grouping; defaulting to tables keeps the existing table grouping behaviour.
   const rowTypes = TABLE_VGROUP_KIND_ROW_TYPES[scope.objectType ?? "tables"];
   const rows: TableVGroupRowLookup = { byKey: new Map(), byLabel: new Map() };
   const passthrough: Array<{ node: TreeNode; sortIndex: number }> = [];
   for (let i = 0; i < flatChildren.length; i++) {
     const node = flatChildren[i]!;
-    // 键为 (行类型, 名字)：包 spec/body 同名双行可各自独立成组员；同名首行别名供历史条目按名匹配。
+    // Keyed by (row type, name): package spec/body twin rows can be separate members; a first-row-by-name alias lets historical entries match by name.
     const memberName = vgroupMemberName(node, scope.objectType);
     if (rowTypes[node.type] && memberName && !rows.byKey.has(tableRowKey(node.type, memberName))) {
       rows.byKey.set(tableRowKey(node.type, memberName), { node, flatIndex: i });
@@ -778,9 +778,9 @@ export function stripTableVGroupsFromChildren(children: TreeNode[]): TreeNode[] 
 export function findTableVGroupContainerNode(nodes: TreeNode[], scope: TableVGroupScope, memberLabel?: string, memberType?: string): TreeNode | null {
   if (scope.objectType === "databases") return findDatabaseVGroupContainer(nodes, scope);
   const matchesOptional = (nodeValue: string | undefined, scopeValue: string | undefined) => nodeValue === scopeValue || !nodeValue || !scopeValue;
-  // 目标类别：memberType（行解析）按成员类型收敛；scope.objectType（重投影）按
-  // 类别收敛；tables 作用域（缺省）也必须收敛到 tables——否则其它类别的容器会混入
-  // 候选池，tables 的无成员写入（建组/改名/折叠等）可能误路由过去并抹掉其分组投影。
+  // Target category: memberType (row resolution) narrows by member type; scope.objectType (re-projection) narrows by
+  // category; the tables scope (default) must also narrow to tables, otherwise other categories' containers join the
+  // candidate pool and memberless tables writes (create/rename/collapse groups, etc.) may be misrouted and wipe their group projection.
   const scopeKind = scope.objectType && scope.objectType !== "tables" ? scope.objectType : null;
   const expectedKind = scopeKind ?? (memberType ? null : "tables");
   const memberRowTypes = memberType ? { [memberType]: true as const } : TABLE_VGROUP_KIND_ROW_TYPES[scope.objectType ?? "tables"];
@@ -806,9 +806,9 @@ export function findTableVGroupContainerNode(nodes: TreeNode[], scope: TableVGro
   walk(nodes);
   if (!candidates.length) return null;
 
-  // 表容器优先级：同 scope 下若存在 group-tables（展开或折叠），绝不能回退给
-  // database/schema 泛容器挂载分组（issue #13030）；且已包含 group-tables 子节点的
-  // 库/模式节点处于分组展示模式，自身绝不是表行的直接挂载点。
+  // Table container priority: if group-tables exists in the same scope (expanded or collapsed), never fall back to
+  // mounting groups on the generic database/schema container (issue #13030); and a database/schema node that already
+  // contains a group-tables child is in grouped display mode and is never the direct mount point for table rows.
   const hasSpecificTableContainer = candidates.some((node) => node.type === "group-tables");
   const validCandidates = candidates.filter((node) => {
     if (hasSpecificTableContainer && (node.type === "database" || node.type === "schema" || node.type === "linked-server-schema")) {
@@ -854,9 +854,9 @@ export function normalizeTableVGroupLayout(value: unknown): TableVGroupLayout {
   const normalizeEntries = (entries: unknown): TableVGroupOrderEntry[] => {
     const out: TableVGroupOrderEntry[] = [];
     if (!Array.isArray(entries)) return out;
-    // 同一层里重复的成员条目或分组引用会投影出重复节点（渲染以 id 作 key），
-    // 损坏的持久化数据必须在归一化这一步收敛。去重键含行类型：包 spec/body
-    // 同名双行是合法共存，不算重复。
+    // Duplicate member entries or group references at the same level would project duplicate nodes (rendering keys by id),
+    // so corrupted persisted data must be normalized here. The dedup key includes the row type: package spec/body
+    // twin rows legitimately coexist and are not duplicates.
     const seenTableNames = new Set<string>();
     const seenGroupEntries = new Set<string>();
     for (const entry of entries) {
@@ -890,10 +890,10 @@ function isTableVGroupDisplayNode(type: TreeNode["type"] | undefined): boolean {
 }
 
 /**
- * 对象分组节点（group-tables / group-views…）与投影出的分组行都是宿主容器下的
- * 显示层节点，其 database/schema 字段按查询语义填充（sqlite 把 main 同时填进
- * schema），直接取用会让不同显示模式与不同入口解析出不同 scope_key、把同一批表
- * 的分组劈成两份。因此分组身份一律上溯到 database/schema 一类宿主容器。
+ * Object group nodes (group-tables / group-views…) and projected group rows are display-layer nodes under a host
+ * container, and their database/schema fields are filled with query semantics (sqlite also puts main into schema).
+ * Using them directly would make different display modes and entry points resolve different scope_keys and split
+ * one set of table groups in two. So group identity always walks up to a database/schema-style host container.
  */
 function findTableVGroupHostContainer(nodes: TreeNode[], node: TreeNode): TreeNode | null {
   const walk = (list: TreeNode[], ancestors: TreeNode[]): TreeNode | null => {
@@ -915,7 +915,7 @@ function findTableVGroupHostContainer(nodes: TreeNode[], node: TreeNode): TreeNo
   return walk(nodes, []);
 }
 
-/** 节点到根路径上最近的「可分组容器」；投影分组行的类别由它决定。 */
+/** Nearest "groupable container" on the path from the node to the root; it decides the category of projected group rows. */
 function findTableVGroupHolderContainer(nodes: TreeNode[], node: TreeNode): TreeNode | null {
   const walk = (list: TreeNode[], ancestors: TreeNode[]): TreeNode | null => {
     for (const item of list) {
@@ -964,21 +964,21 @@ export function resolveTableVGroupScopeFromNode(nodes: TreeNode[], node: TreeNod
   }
   if (row.type && isTableVGroupGroupableRowType(row.type)) {
     const holder = findTableVGroupContainerNode(nodes, tableVGroupScopeFieldsOf(row as TreeNode), row.label, row.type);
-    // holder 子树（含投影出的分组层级）必须直接持有该行（同 id）：label 在跨容器
-    // 同名时会误配——表结构子组里的触发器行与库级触发器列表的行同名不同节点；
-    // 而「子树」而非「顶层」是因为已入组的成员行挂在 table-vgroup 行下，仍属
-    // 同一容器的管辖范围（移出/换组动作就是从这里发起的）。
+    // The holder subtree (including projected group levels) must hold the row directly (same id): labels can mismatch
+    // across containers with the same name — a trigger row in a table-structure subgroup and one in the database-level
+    // trigger list share a name but are different nodes. It's the subtree rather than the top level because grouped member
+    // rows hang under table-vgroup rows and are still in the same container's scope (move/regroup actions start there).
     const holdsRow = (nodes?: TreeNode[]): boolean => (nodes ?? []).some((n) => n.id === row.id || (n.type === "table-vgroup" && holdsRow(n.children)));
-    // 顶层成员行（表/视图等容器唯一归属的类型）的身份就是容器 scope + label：
-    // 搜索投影出的行在 live 树里可能尚未加载（首页之外的表、远程搜索合并的行），
-    // id 校验必然落空，右键「移动到分组」只剩建新组入口（#14228）。scope 字段
-    // 与成员类型已把容器收敛到唯一，直接放行；表结构子行（触发器等同名跨容器
-    // 风险）仍要求 live 树按 id 实际持有。注意表/视图行自带的 tableName 只是
-    // 身份冗余字段（buildTableTreeNodes），不代表它是结构子行。
+    // A top-level member row (a type owned by exactly one container, like tables/views) is identified by container scope + label:
+    // rows projected by search may not be loaded in the live tree yet (tables beyond the first page, rows merged from remote search),
+    // so id checks would always fail and the "Move to group" context menu would offer only "New group" (#14228). The scope fields
+    // and member type already narrow the container to one, so allow it; table-structure child rows (triggers etc., which risk
+    // same-named cross-container clashes) still require the live tree to actually hold the id. Note that the tableName on
+    // table/view rows is just a redundant identity field (buildTableTreeNodes) and doesn't make them structure child rows.
     const isStructuralChildRow =
       !!row.parentName ||
-      // 分区/子表行（buildPartitionTree）携带 partitionParentName 而非 parentName，
-      // 属分区树结构子行：右键入组会把分区名写成幻影成员，必须保持严格校验。
+      // Partition/child table rows (buildPartitionTree) carry partitionParentName instead of parentName and are partition
+      // tree structure rows: grouping them would write the partition name as a phantom member, so keep strict validation.
       !!(row as { partitionParentName?: unknown }).partitionParentName ||
       (!!row.tableName && row.type !== "table" && row.type !== "view" && row.type !== "materialized_view");
     if (!holder || (isStructuralChildRow && !holdsRow(holder.children))) return {};
@@ -1004,14 +1004,14 @@ export function tableVGroupDropAcceptsRow(nodes: TreeNode[], target: TreeNode, r
 }
 
 /**
- * 任意深度出现分页游标都说明列表不完整：TDengine 等把末页游标嵌在 STABLE 的子表
- * 分区节点下，只看顶层会把部分页当成全量，进而误删分组成员。
+ * A pagination cursor at any depth means the list is incomplete: TDengine and others nest the last-page cursor under
+ * a STABLE's child-table partition node, and looking only at the top level would treat a partial page as complete and wrongly delete group members.
  */
 export function hasTableTreeLoadMore(nodes: readonly TreeNode[]): boolean {
   return nodes.some((node) => node.type === "load-more" || (node.children ? hasTableTreeLoadMore(node.children) : false));
 }
 
-/** 收集子树里可分组行名；多收只会让回收更保守，不会误删成员。 */
+/** Collect groupable row names in the subtree; collecting extra only makes cleanup more conservative, never deletes members wrongly. */
 export function collectTableTreeNames(nodes: readonly TreeNode[], kind: TableVGroupObjectKind = "tables"): Set<string> {
   const rowTypes = TABLE_VGROUP_KIND_ROW_TYPES[kind];
   const names = new Set<string>();

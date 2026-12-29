@@ -62,7 +62,7 @@ function cellDetailRawEditorText(value: unknown): string {
 
 export function valueEditorActions(options: { canSetNull: boolean; canFormatJson?: boolean }): ValueEditorAction[] {
   const actions: ValueEditorAction[] = [];
-  // JSON 校验通过后同时提供格式化和压缩，避免两个入口的编辑能力不一致。
+  // Once JSON validates, offer both format and minify, so the two entry points have the same editing abilities.
   if (options.canFormatJson) actions.push("formatJson", "compactJson");
   if (options.canSetNull) actions.push("setNull");
   actions.push("restoreOriginal");

@@ -911,9 +911,9 @@ where
     Ok(row.as_ref().and_then(first_column_value))
 }
 
-/// 字节转 String：合法 UTF-8（绝大多数场景）时直接复用入参缓冲零拷贝，
-/// 仅在非法序列时退化为 lossy 替换。from_utf8_lossy(&b).to_string() 即使
-/// 对合法输入也会多一次分配+拷贝。
+/// Bytes to String: valid UTF-8 (the vast majority of cases) reuses the input buffer without copying;
+/// only invalid sequences fall back to lossy replacement. from_utf8_lossy(&b).to_string() costs an
+/// extra allocation and copy even for valid input.
 pub(super) fn bytes_to_string_lossy(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).unwrap_or_else(|err| String::from_utf8_lossy(err.as_bytes()).into_owned())
 }
@@ -9253,12 +9253,13 @@ fn prefers_text_protocol_query(sql: &str, dialect: MySqlQueryDialect) -> bool {
 }
 
 pub fn is_result_set_query(sql: &str, dialect: MySqlQueryDialect) -> bool {
-    // MySQL 的表维护语句虽然不是 SELECT，但服务器会返回包含表名和执行结果的表格。
-    // 如果把它们当成普通写入语句，后续 drop_result 会直接丢弃这些返回行。
+    // MySQL table maintenance statements are not SELECTs, but the server returns a table with the table name
+    // and the result. Treating them as plain write statements would make drop_result discard those rows.
     //
-    // `EXECUTE` 同理：它执行的是运行时才确定的动态语句，`PREPARE` 的是查询时服务器已经
-    // 把结果集发回来了，当成普通写入语句处理就会把这些行丢掉（#10005）。而且 MySQL 不
-    // 允许在预处理协议里执行 `EXECUTE`（ERROR 1295），所以它必须走文本协议。
+    // `EXECUTE` is the same: it runs a dynamic statement only known at runtime, and if the `PREPARE`d statement
+    // is a query the server sends a result set back; treating it as a write would drop those rows (#10005).
+    // MySQL also does not allow `EXECUTE` over the prepared-statement protocol (ERROR 1295), so it must use
+    // the text protocol.
     starts_with_executable_sql_keyword_for_database(
         sql,
         &[
@@ -10682,7 +10683,7 @@ mod tests {
     fn bytes_to_string_reuses_valid_utf8_and_falls_back_lossy() {
         assert_eq!(super::bytes_to_string_lossy("héllo 世界".as_bytes().to_vec()), "héllo 世界");
         assert_eq!(super::bytes_to_string_lossy(vec![]), "");
-        // 非法 UTF-8 序列退化为替换字符，与 from_utf8_lossy 语义一致
+        // Invalid UTF-8 sequences fall back to replacement characters, matching from_utf8_lossy
         let invalid = vec![0x66, 0x6f, 0xff, 0x6f];
         assert_eq!(super::bytes_to_string_lossy(invalid.clone()), String::from_utf8_lossy(&invalid));
     }

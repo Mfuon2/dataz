@@ -9258,7 +9258,7 @@ fn dameng_trigger_edit_rebuilds_with_create_or_replace() {
 
 #[test]
 fn dameng_statement_trigger_keeps_statement_level_timing() {
-    // 达梦字典只给裸 BEFORE 时代表语句级（未写 FOR EACH），重建不能改成行级触发器。
+    // When the Dameng dictionary gives a bare BEFORE it means statement level (no FOR EACH); a rebuild must not turn it into a row-level trigger.
     let mut existing = existing_trigger("ORDERS_AUDIT", "BEFORE", "INSERT", "BEGIN\n  NULL;\nEND;", Some(true));
     existing.statement = "BEGIN\n  DBMS_OUTPUT.PUT_LINE('x');\nEND;".to_string();
 
@@ -11233,10 +11233,10 @@ fn mysql_create_table_with_generated_column() {
     );
 }
 
-// ---- Oscar (神通) ----
-// 神通 v7 是 Oracle 兼容方言，且实测支持 ALTER TABLE DROP/ADD PRIMARY KEY（与 Dameng 一致，
-// 不同于 Oracle）。DDL 生成走 StructureDialect::Oscar，与 Dameng 共享 Oracle-like 分支。
-// 这些测试锁定 issue #5505 的核心场景：建表/改列/主键/索引/注释，防回归。
+// ---- Oscar (ShenTong) ----
+// ShenTong v7 is an Oracle-compatible dialect and was verified to support ALTER TABLE DROP/ADD PRIMARY KEY (like Dameng,
+// unlike Oracle). DDL generation uses StructureDialect::Oscar and shares the Oracle-like branch with Dameng.
+// These tests lock in the core scenarios of issue #5505: create table / alter column / primary key / index / comment.
 
 #[test]
 fn oscar_create_table_with_primary_key_and_comments() {
@@ -11277,7 +11277,7 @@ fn oscar_create_table_with_primary_key_and_comments() {
 
     assert_eq!(result.warnings, Vec::<String>::new());
     assert!(result.statements[0].contains("CREATE TABLE \"SYSDBA\".\"USERS\""), "ddl: {}", result.statements[0]);
-    // Oracle 风格：PK 在表定义末尾单独声明；PK 列省略 NOT NULL（主键隐含），非 PK 非空列显式 NOT NULL。
+    // Oracle style: the PK is declared separately at the end of the table definition; PK columns omit NOT NULL (implied), non-PK non-null columns state NOT NULL.
     assert!(result.statements[0].contains("\"ID\" NUMBER(10),"), "ddl: {}", result.statements[0]);
     assert!(result.statements[0].contains("\"NAME\" VARCHAR2(100) NOT NULL,"), "ddl: {}", result.statements[0]);
     assert!(result.statements[0].contains("PRIMARY KEY (\"ID\")"), "ddl: {}", result.statements[0]);
@@ -11308,7 +11308,7 @@ fn oscar_add_column_with_comment() {
     ));
 
     assert_eq!(result.warnings, Vec::<String>::new());
-    // Oracle 风格：ADD 用圆括号包裹列定义，可空列省略 NULL 关键字。
+    // Oracle style: ADD wraps the column definition in parentheses; nullable columns omit the NULL keyword.
     assert_eq!(
         result.statements,
         vec![
@@ -11342,7 +11342,7 @@ fn oscar_alter_existing_column_modify_type_and_nullability() {
     ));
 
     assert_eq!(result.warnings, Vec::<String>::new());
-    // 神通 MODIFY 语法差异：类型变更与可空性变更需拆成两条（带括号的 MODIFY 不允许 NULL/NOT NULL）。
+    // ShenTong MODIFY difference: type changes and nullability changes are split into two (the parenthesized MODIFY disallows NULL/NOT NULL).
     assert_eq!(
         result.statements,
         vec![
@@ -11354,7 +11354,7 @@ fn oscar_alter_existing_column_modify_type_and_nullability() {
 
 #[test]
 fn oscar_alter_only_nullability_emits_single_unparenthesized_modify() {
-    // 只改可空性（类型不变）：应只生成一条不带括号的 MODIFY col NOT NULL，不重复发类型变更。
+    // Nullability-only change (type unchanged): only one unparenthesized MODIFY col NOT NULL, without repeating the type change.
     let mut name = column("NAME");
     name.data_type = "VARCHAR2(100)".to_string();
     name.is_nullable = false;
@@ -11382,7 +11382,7 @@ fn oscar_alter_only_nullability_emits_single_unparenthesized_modify() {
 
 #[test]
 fn oscar_alter_only_default_keeps_parenthesized_modify() {
-    // 只改默认值（类型与可空性不变）：带括号的 MODIFY 允许 DEFAULT，不触发可空性单独语句。
+    // Default-only change (type and nullability unchanged): the parenthesized MODIFY allows DEFAULT, no separate nullability statement.
     let mut name = column("NAME");
     name.data_type = "VARCHAR2(100)".to_string();
     name.is_nullable = true;
@@ -11414,7 +11414,7 @@ fn oscar_alter_only_default_keeps_parenthesized_modify() {
 
 #[test]
 fn oscar_drop_and_readd_primary_key() {
-    // 神通实测支持 ALTER TABLE DROP/ADD PRIMARY KEY（与 Dameng 一致）。
+    // ShenTong was verified to support ALTER TABLE DROP/ADD PRIMARY KEY (same as Dameng).
     let mut old_pk = existing_pk_column("id", "INT", true, false);
     old_pk.id = "old_id".to_string();
     let mut new_pk = existing_pk_column("code", "VARCHAR(50)", false, true);

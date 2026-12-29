@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 //
-// Issue #14653: the 自动换行 / Word wrap toggle in the Redis value pane collapsed to
+// Issue #14653: the Word wrap toggle in the Redis value pane collapsed to
 // one glyph per line in narrow panes. The codec row is a nowrap flex row whose only
 // shrinkable item was that label, so `min-width: auto` squeezed it down to min-content
-// (4 stacked CJK characters) and the overgrown label painted over the 视图 row below.
+// (4 stacked CJK characters) and the overgrown label painted over the View row below.
 // The contract under test: every occurrence of the toggle stays on one line
 // (`shrink-0` + `whitespace-nowrap`) so the codec strip keeps the scroll pressure.
 

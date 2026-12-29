@@ -232,7 +232,7 @@ describe("namespace options", () => {
     const { databaseOptions, loadDatabaseOptions } = useDatabaseOptions();
     await loadDatabaseOptions("connection-1");
 
-    // 达梦现在通过 listSchemas 获取 schema 列表，SYS 作为系统 schema 被过滤掉
+    // DM now gets the schema list via listSchemas; SYS is filtered out as a system schema
     expect(databaseOptions.value["connection-1"]).toEqual(["APP_USER", "REPORTING"]);
     expect(mocks.listSchemas).toHaveBeenCalledWith("connection-1", "", true);
     expect(mocks.listDatabases).not.toHaveBeenCalled();

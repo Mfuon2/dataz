@@ -2,7 +2,7 @@
 
 Creates and packages Dataz plugins as frontend-only universal bundles or full-stack projects with Rust or Go sidecars. The CLI also includes a Svelte + Vite workbench starter.
 
-For the complete [English plugin development guide](https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/plugin-development.mdx), see the [Chinese quickstart](../../GETTING_STARTED.zh-CN.md) for a step-by-step walkthrough covering installation, templates, local Dataz testing, signing, and publishing.
+The [plugin development guide](https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/plugin-development.mdx) walks through installation, templates, local Dataz testing, signing, and publishing.
 
 ```bash
 npm install --global @dataz-app/plugin-cli

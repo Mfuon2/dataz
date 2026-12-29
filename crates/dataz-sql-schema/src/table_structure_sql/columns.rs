@@ -369,7 +369,7 @@ pub(super) fn build_column_sql(options: &TableStructureSqlOptions, warnings: &mu
             StructureDialect::Dameng => {
                 statements.extend(build_dameng_existing_column_sql(&table, column, false, warnings))
             }
-            // 神通 MODIFY 语法与 Oracle 有差异（NULL/NOT NULL 须单独一条），用专属实现。
+            // ShenTong MODIFY syntax differs from Oracle (NULL/NOT NULL must be a separate statement), so it has its own implementation.
             StructureDialect::Oscar => statements.extend(build_oscar_existing_column_sql(dialect, &table, column)),
             StructureDialect::H2 => statements.extend(build_h2_existing_column_sql(&table, column)),
             StructureDialect::ClickHouse => statements.extend(build_clickhouse_existing_column_sql(
@@ -694,7 +694,7 @@ fn drop_primary_key_statement(
             let pk_name = persisted_primary_key_name?;
             Some(format!("ALTER TABLE {table} DROP CONSTRAINT {};", quote_ident(dialect, pk_name)))
         }
-        // 神通 Oscar 实测支持 `ALTER TABLE ... DROP PRIMARY KEY`（与 Dameng/MySQL 一致）。
+        // ShenTong (Oscar) was verified to support `ALTER TABLE ... DROP PRIMARY KEY` (same as Dameng/MySQL).
         StructureDialect::Mysql | StructureDialect::Sundb | StructureDialect::Dameng | StructureDialect::Oscar => {
             Some(format!("ALTER TABLE {table} DROP PRIMARY KEY;"))
         }

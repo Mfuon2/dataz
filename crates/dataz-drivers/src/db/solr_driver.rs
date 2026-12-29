@@ -32,8 +32,8 @@ const SOLR_PATH_SEGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
 const SOLR_REST_TABLE_MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 const SOLR_REST_TABLE_MAX_ROWS: usize = 2_000;
 const SOLR_REST_TABLE_MAX_CELLS: usize = 200_000;
-/// `get_columns` 在无显式 schema 字段（schemaless core 只有 dynamicFields）时
-/// 抽样文档数量，用于推断列。
+/// Number of documents sampled to infer columns in `get_columns` when there are no explicit schema
+/// fields (a schemaless core only has dynamicFields).
 const SOLR_SCHEMA_SAMPLE_LIMIT: usize = 50;
 
 #[derive(Clone)]
@@ -42,8 +42,8 @@ pub struct SolrClient {
     /// Base URL including the Solr context path, e.g. `http://host:8983/solr`.
     base_url: String,
     auth: Option<(String, String)>,
-    /// `/{core}/schema/uniquekey` 结果缓存：文档的 `_id` 别名、cursorMark 排序
-    /// 兜底字段和文档更新都要靠它定位唯一键。
+    /// Cache of `/{core}/schema/uniquekey`: the document `_id` alias, the cursorMark fallback sort field
+    /// and document updates all rely on it to locate the unique key.
     unique_keys: Arc<Mutex<HashMap<String, Option<String>>>>,
 }
 
@@ -94,8 +94,8 @@ impl SolrClient {
         format!("/{}/{}", solr_path_segment(core), endpoint.trim_start_matches('/'))
     }
 
-    /// `/schema/uniquekey` 返回 core 的唯一键字段名（通常 `id`）。结果按连接缓存：
-    /// 每个分页请求都会用到它，逐页重查浪费一次 HTTP 往返。
+    /// `/schema/uniquekey` returns the core's unique key field name (usually `id`). Cached per connection:
+    /// every page request needs it, and re-querying per page wastes an HTTP round trip.
     async fn unique_key(&self, core: &str) -> Option<String> {
         if let Some(cached) = self.unique_keys.lock().ok().and_then(|keys| keys.get(core).cloned()) {
             return cached;
@@ -118,7 +118,7 @@ impl SolrClient {
     }
 }
 
-/// `http://host:8983` 需要补 `/solr` 上下文路径；反向代理或显式带路径的 URL 原样保留。
+/// `http://host:8983` needs the `/solr` context path appended; reverse-proxy URLs or URLs with an explicit path are kept as-is.
 fn normalize_solr_base_url(url: &str) -> String {
     let trimmed = url.trim_end_matches('/');
     let has_context_path =
@@ -174,7 +174,7 @@ async fn read_solr_json(resp: reqwest::Response) -> Result<Value, String> {
     serde_json::from_str(&body).map_err(|e| format!("Solr parse error: {e}"))
 }
 
-/// Solr 错误体是 `{"error": {"msg", "code", ...}}`；非 JSON 时回退原文。
+/// Solr error bodies are `{"error": {"msg", "code", ...}}`; falls back to the raw text when not JSON.
 fn solr_error_message(body: &str) -> String {
     if let Ok(value) = serde_json::from_str::<Value>(body) {
         if let Some(msg) = value.pointer("/error/msg").and_then(Value::as_str) {
@@ -203,8 +203,8 @@ pub async fn test_connection(client: &mut SolrClient, timeout: Duration) -> Resu
     Ok(())
 }
 
-/// 单机模式枚举 core：`GET /solr/admin/cores?action=STATUS`。
-/// SolrCloud 语义上的 collection 列表（`/api/collections`）留待后续扩展。
+/// Lists cores in standalone mode: `GET /solr/admin/cores?action=STATUS`.
+/// Listing SolrCloud collections (`/api/collections`) is left for later.
 pub async fn list_cores(client: &SolrClient) -> Result<Vec<String>, String> {
     let resp = client
         .get("/admin/cores?action=STATUS&wt=json")
@@ -270,7 +270,7 @@ pub async fn get_columns(client: &SolrClient, core: &str) -> Result<Vec<crate::d
         return Ok(columns);
     }
 
-    // Schemaless core 只有 dynamicFields，没有具体列名——抽样文档推断列。
+    // A schemaless core only has dynamicFields and no concrete column names, so sample documents to infer columns.
     sample_columns_from_documents(client, core, unique_key).await
 }
 
@@ -326,7 +326,7 @@ async fn sample_columns_from_documents(
 }
 
 // ---------------------------------------------------------------------------
-// 文档查询：Mongo 风格 filter JSON → Solr fq 列表（多个 fq 之间是 AND 语义）。
+// Document queries: Mongo-style filter JSON → list of Solr fq (multiple fq are ANDed).
 // ---------------------------------------------------------------------------
 
 fn solr_term_value(value: &Value) -> Result<String, String> {
@@ -338,7 +338,7 @@ fn solr_term_value(value: &Value) -> Result<String, String> {
     }
 }
 
-/// Solr 通配符查询里的特殊字符转义（`\`、`?`、`*`、`:` 等）。
+/// Escapes special characters in Solr wildcard queries (`\`, `?`, `*`, `:` etc.).
 fn solr_escape_wildcard_literal(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for ch in text.chars() {
@@ -359,7 +359,7 @@ fn solr_field_name(field: &str) -> String {
 
 fn translate_field_term(field: &str, value: &Value) -> Result<String, String> {
     if value.is_null() {
-        // `field:*` 是"字段存在"，取反即"字段为空"。纯负查询在 fq 里合法。
+        // `field:*` means "field exists", so negating it means "field is empty". Pure negative queries are valid in fq.
         return Ok(format!("-{}:*", solr_field_name(field)));
     }
     if let Value::Array(items) = value {
@@ -370,7 +370,7 @@ fn translate_field_term(field: &str, value: &Value) -> Result<String, String> {
 
 fn translate_in_filter(field: &str, items: &[Value]) -> Result<String, String> {
     if items.is_empty() {
-        // Mongo `$in: []` 匹配不到任何文档；用恒假条件保持语义一致。
+        // Mongo `$in: []` matches no documents; use an always-false condition to keep the semantics.
         return Ok("(*:* AND -*:*)".to_string());
     }
     let terms = items.iter().map(solr_term_value).collect::<Result<Vec<_>, _>>()?;
@@ -379,12 +379,12 @@ fn translate_in_filter(field: &str, items: &[Value]) -> Result<String, String> {
 
 fn translate_regex_filter(field: &str, pattern: &str) -> String {
     let field = solr_field_name(field);
-    // 用户直接手写 `*`/`?` 时视为 Solr 通配符原样透传。
+    // A `*`/`?` typed by the user is treated as a Solr wildcard and passed through as-is.
     if pattern.chars().any(|ch| matches!(ch, '*' | '?')) {
         return format!("{field}:{pattern}");
     }
-    // begins-with/ends-with 产出的 `^lit`/`lit$` 锚点映射为前缀/后缀通配；
-    // 其余按正则字面量反转义后包成 contains 通配。
+    // `^lit`/`lit$` anchors produced by begins-with/ends-with map to prefix/suffix wildcards;
+    // anything else is unescaped as a regex literal and wrapped in a contains wildcard.
     if let Some(rest) = pattern.strip_prefix('^') {
         return format!("{field}:{}*", solr_escape_wildcard_literal(&regex_unescape_literal(rest)));
     }
@@ -393,7 +393,7 @@ fn translate_regex_filter(field: &str, pattern: &str) -> String {
     }
     let literal = regex_unescape_literal(pattern);
     if literal == pattern {
-        // 没有正则转义也不是通配符——按真实正则走 `field:/re/`。
+        // Neither regex-escaped nor a wildcard: treat it as a real regex via `field:/re/`.
         if pattern.chars().any(|ch| matches!(ch, '.' | '+' | '{' | '}' | '(' | ')' | '[' | ']' | '|')) {
             return format!("{field}:/{}/", pattern.replace('/', "\\/"));
         }
@@ -401,8 +401,8 @@ fn translate_regex_filter(field: &str, pattern: &str) -> String {
     format!("{field}:*{}*", solr_escape_wildcard_literal(&literal))
 }
 
-/// 反转义前端 `escapeRegexLiteral` 产生的 `\X`（X 为正则元字符）。
-/// 只处理反斜杠+元字符的转义对，其余内容原样保留。
+/// Unescapes `\X` (X a regex metacharacter) produced by the frontend's `escapeRegexLiteral`.
+/// Only backslash+metacharacter pairs are handled; everything else is kept as-is.
 fn regex_unescape_literal(pattern: &str) -> String {
     const REGEX_META: &str = ".*+?^${}()|[]\\";
     let mut out = String::with_capacity(pattern.len());
@@ -488,7 +488,7 @@ fn translate_field_operator_filter(
     }
 
     if !range.is_empty() {
-        // `$gt`/`$lt` → `{`/`}` 开区间，`$gte`/`$lte` → `[`/`]` 闭区间，缺省端点用 `*`。
+        // `$gt`/`$lt` → `{`/`}` open bounds, `$gte`/`$lte` → `[`/`]` closed bounds, missing endpoints use `*`.
         let (lower_bound, lower_open) = match (range.get("gt"), range.get("gte")) {
             (Some(v), _) => (solr_range_endpoint(v)?, true),
             (None, Some(v)) => (solr_range_endpoint(v)?, false),
@@ -544,7 +544,7 @@ fn translate_solr_document_filter_value(value: &Value) -> Result<Vec<String>, St
                 }
             }
             "$solrQuery" => {
-                // 逃生舱：直接透传一段 Solr 查询语法作为 fq。
+                // Escape hatch: pass a raw Solr query string through as an fq.
                 let raw = value.as_str().ok_or_else(|| "$solrQuery must be a string".to_string())?;
                 if !raw.trim().is_empty() {
                     filters.push(raw.trim().to_string());
@@ -575,7 +575,7 @@ fn solr_filters_from_document_filter(filter: Option<&str>) -> Result<Vec<String>
     translate_solr_document_filter_value(&value)
 }
 
-/// `{"a": -1, "b": "asc"}` → `"a desc,b asc"`；空输入返回 `None`。
+/// `{"a": -1, "b": "asc"}` → `"a desc,b asc"`; empty input returns `None`.
 fn solr_sort_from_document_sort(sort: Option<&str>) -> Result<Option<String>, String> {
     let Some(sort) = sort.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(None);
@@ -618,7 +618,7 @@ fn solr_query_body(
     }
     let mut sort = solr_sort_from_document_sort(sort)?;
     if cursor_mark.is_some() {
-        // cursorMark 要求 sort 包含 uniqueKey 字段作稳定 tiebreaker。
+        // cursorMark requires the sort to include the uniqueKey field as a stable tiebreaker.
         let Some(unique_key) = unique_key else {
             return Err("Solr cursor pagination requires a uniqueKey field in the schema".to_string());
         };
@@ -687,7 +687,7 @@ fn solr_docs_to_document_result(
         })
         .collect();
 
-    // 与 ES 驱动一致：保留原始 JSON 数字字面量，避免 IPC/JS Number 精度损失。
+    // Same as the ES driver: keep the raw JSON number literal to avoid IPC/JS Number precision loss.
     let raw_documents = documents
         .iter()
         .map(serde_json::to_string)
@@ -718,7 +718,7 @@ pub async fn find_documents(
     solr_docs_to_document_result(result.response.docs, unique_key.as_deref(), result.response.num_found, None)
 }
 
-/// cursorMark 分页游标：携带过滤条件指纹，翻页途中修改条件时明确报错而不是静默错位。
+/// cursorMark page cursor: carries a fingerprint of the filter so changing it mid-pagination fails clearly instead of silently misaligning.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct SolrPageCursor {
     collection: String,
@@ -758,7 +758,7 @@ pub async fn find_documents_with_cursor(
     let body = solr_query_body(filter, sort, 0, limit, Some(&mark), unique_key.as_deref())?;
     let result = solr_select(client, core, &body).await?;
 
-    // Solr 用「nextCursorMark == 传入 mark」表示游标耗尽。
+    // Solr signals an exhausted cursor with nextCursorMark == the mark that was sent.
     let next_cursor = match result.next_cursor_mark {
         Some(next) if next != mark => Some(encode_solr_cursor(&SolrPageCursor {
             collection: core.to_string(),
@@ -772,7 +772,7 @@ pub async fn find_documents_with_cursor(
     solr_docs_to_document_result(result.response.docs, unique_key.as_deref(), result.response.num_found, next_cursor)
 }
 
-/// cursorMark 在服务端无状态，无需释放资源。
+/// cursorMark is stateless on the server, so there is nothing to release.
 pub async fn close_cursor(_client: &SolrClient, _cursor: &str) -> Result<(), String> {
     Ok(())
 }
@@ -784,8 +784,8 @@ pub async fn count_documents(client: &SolrClient, core: &str, filter: Option<&st
 }
 
 fn solr_update_body_doc(client_doc: &mut serde_json::Map<String, Value>, unique_key: Option<&str>, id: Option<&str>) {
-    // `_id`/`_routing` 是前端文档编辑器侧的元字段，不写入 Solr。数值/布尔型
-    // `_id`（数值 uniqueKey 的 core）序列化为字符串写入，避免静默丢失文档标识。
+    // `_id`/`_routing` are metadata fields of the frontend document editor and are not written to Solr. A numeric/boolean
+    // `_id` (core with a numeric uniqueKey) is serialized as a string so the document identity is not silently lost.
     let id_value = id.map(str::to_string).or_else(|| {
         client_doc.get("_id").and_then(|v| match v {
             Value::String(s) => Some(s.clone()),
@@ -802,8 +802,8 @@ fn solr_update_body_doc(client_doc: &mut serde_json::Map<String, Value>, unique_
 }
 
 async fn solr_post_update(client: &SolrClient, core: &str, body: &Value) -> Result<(), String> {
-    // softCommit 让变更立刻对搜索可见（对齐 ES `refresh=true` 的交互语义），
-    // 持久化仍由后台 hard commit 保证。
+    // softCommit makes changes visible to search immediately (matching ES `refresh=true` interaction semantics);
+    // durability is still guaranteed by the background hard commit.
     let path = client.core_path(core, "update?softCommit=true");
     let resp = client.post(&path).json(body).send().await.map_err(|e| format!("Solr request failed: {e}"))?;
     if !resp.status().is_success() {
@@ -832,7 +832,7 @@ pub async fn update_document(client: &SolrClient, core: &str, id: &str, doc_json
         return Err("Solr document must be a JSON object".to_string());
     };
     solr_update_body_doc(map, unique_key.as_deref(), Some(id));
-    // Solr 按 uniqueKey 整篇覆盖，等价于 ES 的 PUT /{index}/_doc/{id}。
+    // Solr overwrites the whole document by uniqueKey, equivalent to ES PUT /{index}/_doc/{id}.
     solr_post_update(client, core, &Value::Array(vec![doc])).await?;
     Ok(1)
 }
@@ -843,7 +843,7 @@ pub async fn delete_document(client: &SolrClient, core: &str, id: &str) -> Resul
 }
 
 // ---------------------------------------------------------------------------
-// REST console：`METHOD /path` + 可选 JSON body 透传，对齐 ES 编辑器体验。
+// REST console: `METHOD /path` + optional JSON body passed through, matching the ES editor experience.
 // ---------------------------------------------------------------------------
 
 struct SolrRestRequest {
@@ -893,13 +893,13 @@ fn parse_solr_rest_request(input: &str) -> Result<SolrRestRequest, String> {
     if !path.starts_with('/') {
         path = format!("/{path}");
     }
-    // base_url 已含 /solr 上下文；用户照抄文档写的 `/solr/xxx` 要去掉前缀避免 /solr/solr。
+    // base_url already contains the /solr context; strip a `/solr/xxx` prefix copied from the docs to avoid /solr/solr.
     if path == "/solr" {
         path = "/".to_string();
     } else if let Some(rest) = path.strip_prefix("/solr/") {
         path = format!("/{rest}");
     }
-    // Solr 默认 wt 取决于 handler 配置（老版本常是 XML）；统一补 wt=json 让响应可解析。
+    // Solr's default wt depends on handler config (often XML on older versions); always add wt=json so the response can be parsed.
     if !path.split('?').nth(1).is_some_and(|query| query.split('&').any(|p| p.split('=').next() == Some("wt"))) {
         path.push(if path.contains('?') { '&' } else { '?' });
         path.push_str("wt=json");
@@ -1053,7 +1053,7 @@ fn parse_solr_rest_response(status: u16, body_text: &str, start: std::time::Inst
                 }
                 let (columns, column_types, rows) = solr_docs_to_table(docs);
                 let mut result = solr_table_result(columns, column_types, rows, start);
-                // 让前端可以在表格视图与原始 JSON 响应之间切换。
+                // Lets the frontend switch between the table view and the raw JSON response.
                 result.elasticsearch_raw_body = Some(body_text.to_string());
                 return Ok(result);
             }

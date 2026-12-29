@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createI18n } from "vue-i18n";
 import en from "../locales/en";
-import zhCN from "../locales/zh-CN";
+import ja from "../locales/ja";
 
-describe.each(["en", "zh-CN"])("PL debugger messages (%s)", (locale) => {
-  const i18n = createI18n({ legacy: false, locale, fallbackLocale: "en", messages: { en, "zh-CN": zhCN } });
+describe.each(["en", "ja"])("PL debugger messages (%s)", (locale) => {
+  const i18n = createI18n({ legacy: false, locale, fallbackLocale: "en", messages: { en, ja } });
 
   it("resolves the shared workspace and value interaction messages", () => {
     for (const key of [

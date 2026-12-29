@@ -37,14 +37,14 @@ function mount() {
 
 describe("Oracle table rename preview", () => {
   beforeEach(async () => {
-    await setLocale("zh-CN");
+    await setLocale("ja");
   });
   afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
 
   it("shows the issue location and keeps the source editable for manual repair", () => {
     const { container } = mount();
     expect(container.textContent).toContain("P_READ");
-    expect(container.textContent).toContain("第 3 行，第 5 列");
+    expect(container.textContent).toContain("3 行 5 列");
     expect(container.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("EDIT ME");
     expect(container.querySelector("[data-validate]")).not.toBeNull();
   });

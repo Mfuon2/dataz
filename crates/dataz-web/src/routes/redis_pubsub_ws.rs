@@ -35,9 +35,9 @@ pub async fn ws_handler(
     Query(params): Query<PubSubWsParams>,
     State(state): State<Arc<WebState>>,
 ) -> Result<impl IntoResponse, (axum::http::StatusCode, &'static str)> {
-    // 浏览器发起的跨站 WebSocket 握手会自动附带会话 cookie（drive-by 攻击面）：
-    // 升级前校验 Origin 与 Host 同源。浏览器 UI 始终携带同源 Origin；桌面壳
-    // 不经过此端点（它连接本地 sidecar 而非 dataz-web）。
+    // A cross-site WebSocket handshake started by a browser automatically carries the session cookie (drive-by attack surface):
+    // check that Origin and Host match before upgrading. The browser UI always sends a same-origin Origin; the desktop shell
+    // doesn't use this endpoint (it connects to the local sidecar, not dataz-web).
     let origin = headers.get(axum::http::header::ORIGIN).and_then(|value| value.to_str().ok());
     let host = headers.get(axum::http::header::HOST).and_then(|value| value.to_str().ok());
     let same_origin = match (origin, host) {
@@ -62,7 +62,7 @@ pub async fn ws_handler(
     }))
 }
 
-/// `Origin: scheme://host[:port]` 的 authority 部分；与 Host 头做同源比较。
+/// The authority part of `Origin: scheme://host[:port]`, compared against the Host header for same-origin checks.
 fn origin_host(origin: &str) -> Option<&str> {
     let rest = origin.split("://").nth(1)?;
     let authority = rest.split(['/', '?']).next()?;

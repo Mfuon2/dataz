@@ -415,7 +415,7 @@ function bulkFeedbackText(container: HTMLElement): string {
   return container.querySelector('[data-test="bulk-feedback"]')?.textContent ?? "";
 }
 
-// i18n 在测试里被 mock 成直接返回 key，因此未匹配的名称通过 title 属性断言
+// i18n is mocked to return the key in tests, so unmatched names are asserted via the title attribute
 function bulkUnmatchedTitle(container: HTMLElement): string {
   return container.querySelector('[data-test="bulk-feedback"] p[title]')?.getAttribute("title") ?? "";
 }
@@ -506,7 +506,7 @@ describe("ObjectSelectionTree bulk input", () => {
   it("expands the group that received matches", async () => {
     const { state, container, app } = mountTree({ groups: [LARGE_TABLES] });
     cleanup = () => app.unmount();
-    // 大清单默认折叠，批量勾选后应自动展开，否则用户看不到勾选结果
+    // Large lists are collapsed by default and should auto-expand after bulk checking, otherwise the user can't see what was checked
     expect(container.querySelectorAll('label[data-test^="item-TABLE-"]')).toHaveLength(0);
 
     await openBulkPanel(container);

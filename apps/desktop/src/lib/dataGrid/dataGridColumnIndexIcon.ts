@@ -1,13 +1,13 @@
 import type { IndexInfo } from "@/types/database";
 
-/** 列的索引类型分类 */
+/** Index type category of a column */
 export type ColumnIndexKind = "primary" | "unique" | "index" | "none";
 
 export function columnIndexNameKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** 从主键和索引列表构建规范化列名 → 最高优先级索引类型的映射 */
+/** Builds a map from normalized column name → highest-priority index type from the primary key and index list */
 export function buildColumnIndexMap(indexes: IndexInfo[], primaryKeyColumns: readonly string[] = []): Map<string, ColumnIndexKind> {
   const map = new Map<string, ColumnIndexKind>();
   for (const column of primaryKeyColumns) {
@@ -64,7 +64,7 @@ function columnIndexPriority(kind: ColumnIndexKind): number {
   }
 }
 
-/** 索引类型对应的颜色类名（橙色=主键，红色=唯一，绿色=普通） */
+/** Color class per index type (orange = primary key, red = unique, green = regular) */
 export function columnIndexColorClass(kind: ColumnIndexKind): string {
   switch (kind) {
     case "primary":

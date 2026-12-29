@@ -24,12 +24,12 @@ import * as api from "@/lib/backend/api";
 import type { DatabaseType, ObjectSourceKind } from "@/types/database";
 
 /**
- * 调试 tab 里的只读源码视图：被测对象的源码 + 行号区断点 + 当前执行行高亮。
+ * Read-only source view in the debug tab: the debuggee's source + gutter breakpoints + current line highlight.
  *
- * 源码按"原样"展示（不做 format，也不加 CREATE OR REPLACE 前缀），因为
- * DBMS_DEBUG 的行号就是数据库侧源码的行号，任何改写都会让断点错位。包成员取包体
- * 源码（与 ODC 的 `getContentFromPL` 一致，包成员的运行行号是包体行号）；匿名块直接
- * 用启动请求里提交的源码。
+ * Source is shown as-is (no formatting, no CREATE OR REPLACE prefix) because
+ * DBMS_DEBUG line numbers are the database-side source line numbers, and any rewrite would misplace breakpoints. Package members use
+ * the package body source (same as ODC's `getContentFromPL`; package members run on package body line numbers); anonymous blocks
+ * use the source submitted in the start request.
  */
 const { t } = useI18n();
 const store = usePlDebugStore();
@@ -37,26 +37,26 @@ const settingsStore = useSettingsStore();
 const connectionStore = useConnectionStore();
 const { isDark, themePalette } = useTheme();
 
-/** 调试单步命令 → store 动作；与 App.vue 的窗口级分支共用同一份命令语义。 */
+/** Debug step command → store action; shares command semantics with App.vue's window-level branch. */
 const plDebugStepRunners: Record<PlDebugStepCommand, () => void> = {
   stepInto: () => void store.stepIn().catch(() => undefined),
   stepOut: () => void store.stepOut().catch(() => undefined),
   stepOver: () => void store.stepOver().catch(() => undefined),
 };
 
-/** 快捷键可在调试会话存续期间被改，因此单步键位放进可重配置的 compartment。 */
+/** Shortcuts can change while a debug session is alive, so step keys live in a reconfigurable compartment. */
 const plDebugStepKeymapCompartment = new Compartment();
 
 /**
- * `Prec.highest` 是必需项：`basicSetup` 里的 `defaultKeymap` 把 `Mod-i` 绑给了
- * `selectParentSyntax`，优先级不够就会被它先命中（详见 createPlDebugStepKeyBindings）。
+ * `Prec.highest` is required: `defaultKeymap` in `basicSetup` binds `Mod-i` to
+ * `selectParentSyntax`, which would match first at lower precedence (see createPlDebugStepKeyBindings).
  */
 function plDebugStepKeymapContent() {
   return Prec.highest(
     keymap.of(
       createPlDebugStepKeyBindings({
         shortcuts: settingsStore.editorSettings.shortcuts,
-        // 与工具栏按钮同一套可用性条件：没有停住的会话时让出键位。
+        // Same availability condition as the toolbar buttons: yield the keys when no session is paused.
         canStep: () => store.hasSession && !store.busy && !store.recoveryRequired && store.publicSnapshot?.state === "paused",
         run: (command) => plDebugStepRunners[command](),
       }),
@@ -104,14 +104,14 @@ const sourceRequest = computed<{ name: string; objectType: ObjectSourceKind } | 
   const target = store.target;
   if (!target || !store.connectionId) return null;
   if (target.objectType.toUpperCase() === "ANONYMOUS") return null;
-  // 与对象浏览器的「设断点（过程入口）」共用同一份对象映射（lib/debug/oracleRoutineEntryLine），
-  // 两处各写一份迟早会漂移。
+  // Shares the object mapping with the object browser's "Set breakpoint (routine entry)" (lib/debug/oracleRoutineEntryLine);
+  // two separate copies would drift sooner or later.
   return routineSourceObject({ objectName: target.objectName ?? "", objectType: target.objectType, packageName: target.packageName });
 });
 
 /**
- * 跨对象 step-in 的只读视图（调用栈面板的「查看该帧源码」）。它压过目标源码：
- * 只要它在，源码区显示的就是**别的对象**，横幅给出出处，返回目标即清空。
+ * Read-only view for cross-object step-in (the call stack panel's "View frame source"). It overrides the target source:
+ * while set, the source area shows **another object**, a banner names it, and returning to the target clears it.
  */
 const frameView = computed(() => (store.hasSession ? store.frameSourceView : null));
 
@@ -230,15 +230,15 @@ async function mountEditor() {
       sqlFunctionHighlight,
       theme,
       editorFontTheme(EditorView, settings.fontSize, settings.fontFamily, { fixedHeight: true, scrollable: true }),
-      // 断点/当前行装饰放在主题之后，确保断点圆点与整行高亮不被编辑器主题覆盖。
+      // Breakpoint/current-line decorations come after the theme so the editor theme can't override the breakpoint dots or line highlight.
       createPlDebugEditorExtension({
-        // 查看别的对象的源码时**不**推断点：断点按「当前调试对象 + 行号」下发，这份源码是
-        // 只读展示，挂上 gutter 只会让人把断点设到错误的对象上。当前行高亮仍然生效
-        // （它就是这一帧停住的位置）。
+        // Do **not** push breakpoints while viewing another object's source: breakpoints are sent as "current debug object + line", and this
+        // source is read-only, so a gutter would only let people set breakpoints on the wrong object. The current-line highlight still applies
+        // (it's where this frame is paused).
         getSnapshot: () => ({ breakpointLines: frameView.value ? [] : nativeSourceContract.value ? store.nativeBreakpointLines : store.breakpointLines, currentLine: activeCurrentLine.value }),
         isEnabled: () => store.hasSession && store.target !== null && frameView.value === null && (nativeSourceContract.value ? store.canChangeNativeBreakpoints : !store.busy && !store.recoveryRequired && store.publicSnapshot?.state === "paused"),
         toggleBreakpoint: (lineNum: number) => {
-          // applyBreakpoints 已经写进 store.error（工具栏会显示），这里只需吞掉 rejection。
+          // applyBreakpoints already wrote store.error (shown in the toolbar); just swallow the rejection here.
           void (nativeSourceContract.value ? store.toggleSourceBreakpoint(lineNum) : store.toggleBreakpoint(lineNum)).catch(() => {});
         },
       }),
@@ -261,13 +261,13 @@ watch(
   { flush: "post" },
 );
 
-// 断点与当前行只以装饰形式推送：调试期间文档本身不变。
-// 订阅 store.breakpointLines（计算属性）而不是 breakpoints 数组本身，否则
-// applyBreakpoints 的 push 不会改变数组引用，装饰就不会重画。
+// Breakpoints and the current line are pushed only as decorations: the document itself doesn't change while debugging.
+// Subscribe to store.breakpointLines (computed) rather than the breakpoints array itself, otherwise
+// applyBreakpoints' push doesn't change the array reference and decorations won't redraw.
 watch([() => store.breakpointLines, () => store.nativeBreakpointLines, activeCurrentLine, () => store.currentProgram, () => store.hasSession, () => store.target, frameView], refreshEditorDecorations);
 
-// 设置里改键后立刻生效（与 QueryEditor 的 runKeymapComp 同一范式），
-// 不必等重新挂载编辑器。
+// Shortcut changes in settings apply immediately (same pattern as QueryEditor's runKeymapComp),
+// without remounting the editor.
 watch(
   () => settingsStore.editorSettings.shortcuts,
   () => {
@@ -284,8 +284,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex h-full min-h-0 flex-col overflow-hidden">
     <!--
-      跨对象 step-in 的横幅：明确「这不是当前调试目标」，并给出一条返回目标的入口。
-      视图是只读的（没有 gutter 断点），横幅里的对象名就是点击的那一帧报告的 program。
+      Cross-object step-in banner: makes clear "this is not the current debug target" and offers a way back to the target.
+      The view is read-only (no gutter breakpoints); the object name in the banner is the program reported by the clicked frame.
     -->
     <div v-if="frameView" class="flex items-center gap-2 border-b bg-muted/40 px-2 py-1 text-xs">
       <span class="truncate" :title="`${frameView.owner}.${frameView.name}`">{{ t("plDebug.frameSource.banner", { object: frameView.program, frame: frameView.frameIndex }) }}</span>

@@ -997,9 +997,9 @@ export async function subscribeConnectionLiveness(onEvent: (event: ConnectionLiv
 }
 
 /**
- * 「空闲自动断开」事件（issue #12112）：后端在某个连接的连接池因空闲超过
- * `idle_disconnect_secs` 被关闭时下发。与 liveness 一样走 SSE，载荷也是同一份
- * `{ connectionId }`，因此前端在 desktop（Tauri 事件）与 web 两种传输上解析同一种结构。
+ * "Idle auto-disconnect" event (issue #12112): sent when the backend closes a connection's pool after it has been idle longer than
+ * `idle_disconnect_secs`. Like liveness it goes over SSE with the same
+ * `{ connectionId }` payload, so the frontend parses one shape on both desktop (Tauri events) and web transports.
  */
 export async function subscribeConnectionIdleClosed(onEvent: (event: ConnectionIdleClosedEvent) => void): Promise<() => void> {
   return subscribeWebAppEvent("connection-idle-closed", (data) => onEvent(JSON.parse(data) as ConnectionIdleClosedEvent));
@@ -2986,7 +2986,7 @@ export async function requestAppClose(): Promise<void> {
   return undefined;
 }
 
-/** #11787：Web 形态没有宿主层可配合（浏览器自行处理 Ctrl+W/Ctrl+T 等保留键），空实现。 */
+/** #11787: the web build has no host layer to cooperate with (the browser handles reserved keys like Ctrl+W/Ctrl+T itself); no-op. */
 export async function setShortcutRecording(_recording: boolean): Promise<void> {
   return undefined;
 }
@@ -4118,7 +4118,7 @@ export async function resolveDamengDumpTool(_binDir: string, _kind: DamengDumpKi
   throw new Error(DAMENG_DUMP_WEB_UNSUPPORTED);
 }
 
-// 数据泵依赖桌面端的本地 Oracle agent；Web 部署按设计没有 agent 宿主。
+// Data Pump depends on the desktop's local Oracle agent; web deployments have no agent host by design.
 const ORACLE_DATAPUMP_WEB_UNSUPPORTED = "Oracle Data Pump export/import requires the desktop application.";
 
 export async function startOracleDatapump(_request: OracleDatapumpRequest, _onProgress: (progress: OracleDatapumpProgress) => void): Promise<OracleDatapumpProgress> {

@@ -111,8 +111,8 @@ export function createQueryEditorHoverContent(options: QueryEditorHoverContentOp
         sqlContainer.textContent = sqlContent;
       }
 
-      // 纯前端搜索：在已生成的 DDL 内容上做大小写不敏感匹配并高亮，不重新请求元数据/DDL。
-      // originalHtml 必须在挂到文档前、内容渲染后捕获，作为每次搜索的还原基线。
+      // Frontend-only search: case-insensitive matching and highlighting on the generated DDL, without refetching metadata/DDL.
+      // originalHtml must be captured after rendering and before attaching to the document, as the restore baseline for each search.
       searchController = createHoverSearch({
         target: sqlContainer,
         originalHtml: sqlContainer.innerHTML,
@@ -124,8 +124,8 @@ export function createQueryEditorHoverContent(options: QueryEditorHoverContentOp
 
       dom.appendChild(sqlContainer);
       dom.appendChild(searchController.status);
-      // 返回 mount/destroy 给 CodeMirror TooltipView 生命周期钩子，
-      // 避免 MutationObserver 监听 body 全子树来兜底清理。
+      // Return mount/destroy for the CodeMirror TooltipView lifecycle hooks,
+      // instead of a MutationObserver watching the whole body subtree as a cleanup fallback.
       layoutController = constrainSqlHoverLayout(dom, sqlContainer);
 
       // The tooltip pads column names/types with literal spaces so they line up

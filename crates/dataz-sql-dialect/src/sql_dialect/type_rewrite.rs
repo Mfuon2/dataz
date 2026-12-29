@@ -485,7 +485,7 @@ mod tests {
     #[test]
     fn oracle_family_rewrites_postgres_boolean() {
         // Issue #12453: a PostgreSQL -> Dameng "structure and data" transfer failed
-        // CREATE TABLE on every table with a boolean column ("无效的数据类型"), because
+        // CREATE TABLE on every table with a boolean column ("invalid data type"), because
         // the Oracle family has no BOOLEAN type and used to pass the source spelling
         // through unchanged. NUMBER(1) is the family stand-in and matches the 1/0
         // literals the data path writes for these targets.

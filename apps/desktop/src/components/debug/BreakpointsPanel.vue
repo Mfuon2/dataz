@@ -114,7 +114,7 @@ function toggleEnabled(row: BreakpointRow) {
   return run(row.line, () => store.setBreakpointEnabled(row.line, !row.enabled));
 }
 
-/** 取消: an explicit removal, which also forgets the line's condition and count. */
+/** Remove: an explicit removal, which also forgets the line's condition and count. */
 function remove(row: BreakpointRow) {
   if (row.native && row.breakpoint) return run(row.line, () => store.deleteOwnedBreakpoint(row.breakpoint!));
   return run(row.line, async () => {

@@ -25,7 +25,7 @@ Optional overrides:
 ```bash
 DATAZ_FNOS_VERSION=0.6.25 \
 DATAZ_FNOS_IMAGE=ghcr.io/mfuon2/dataz:v0.6.81 \
-DATAZ_FNOS_CHANGELOG='升级至 DBX 0.6.25。' \
+DATAZ_FNOS_CHANGELOG='Upgrade to DBX 0.6.25.' \
 FNPACK_BIN=/path/to/fnpack \
 ./deploy/fnos/build.sh
 ```

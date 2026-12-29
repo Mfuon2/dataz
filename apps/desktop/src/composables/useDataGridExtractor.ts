@@ -152,9 +152,9 @@ export function useDataGridExtractor(options: UseDataGridExtractorOptions) {
     return getActivePinia() ? useSettingsStore().editorSettings.applyColumnFormattersOnExport : true;
   }
 
-  // 除 SQL 外的剪贴板展示格式都可把文本型 MySQL VARBINARY 从 `0x<hex>` 还原为原始字符串，
-  // 并把 Oracle temporal 单元格及配置了列格式化的单元格渲染为与网格一致的显示文本；SQL 必须继续持有 hex / 原始时间值
-  // （display 格式化会丢时区与高精度小数秒）才能保证 round-trip；rawRows 则始终保存原值，供 Dataz 内部网格回粘使用。
+  // Every clipboard display format except SQL can restore text-like MySQL VARBINARY from `0x<hex>` to the original string,
+  // and renders Oracle temporal cells and cells with column formatting as the same display text as the grid; SQL must keep the hex / raw temporal values
+  // (display formatting drops the time zone and high-precision fractional seconds) to round-trip; rawRows always keep the raw values for pasting back into Dataz grids.
   function extractorCellValue(value: unknown, columnType: string | undefined, normalizeValues: boolean, keepUnsafeJsonText: boolean, presentBinaryText: boolean, columnIndex: number, sourceIndex?: number, valueFormat: DataGridValueFormat = "legacy"): unknown {
     if (valueFormat === "display" || valueFormat === "edit") {
       const external = options.externalCellValue?.(value, columnIndex);
@@ -332,9 +332,9 @@ export function useDataGridExtractor(options: UseDataGridExtractorOptions) {
         return extractorCellValue(value, columnTypes[index], normalizeValues, keepUnsafeJsonText, presentBinaryText, index, requiredSourceIndexes[index], cellFormat);
       }),
     );
-    // 「包含数据库名称」：复制/导出 SQL 时，提取器自身的勾选框与编辑器全局设置
-    // （`generateSqlIncludeDatabaseName`）任一开启都保留库名/模式名；后者还会影响
-    // 保存 SQL、侧栏导出等其它路径，因此这里取“或”，不覆盖全局偏好。
+    // "Include database name": when copying/exporting SQL, keep the database/schema name if either the extractor's own checkbox or the editor's global setting
+    // (`generateSqlIncludeDatabaseName`) is on; the latter also affects
+    // saving SQL, sidebar export and other paths, so OR them here instead of overriding the global preference.
     const extractorOptionValues = normalizeDataGridExtractorOptions(extractorOptions);
     const effectiveTableMeta = options.tableMeta.value
       ? {

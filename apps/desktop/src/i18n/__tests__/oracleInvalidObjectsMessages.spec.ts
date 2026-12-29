@@ -9,8 +9,6 @@ import ko from "../locales/ko";
 import ptBR from "../locales/pt-BR";
 import ru from "../locales/ru";
 import th from "../locales/th";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
 const locales = [
   ["en", en, "Compile all"],
@@ -21,8 +19,6 @@ const locales = [
   ["pt-BR", ptBR, "Compilar tudo"],
   ["ru", ru, "Компилировать все"],
   ["th", th, "คอมไพล์ทั้งหมด"],
-  ["zh-CN", zhCN, "编译全部"],
-  ["zh-TW", zhTW, "全部編譯"],
 ] as const;
 
 const componentSource = readFileSync(new URL("../../components/objects/OracleInvalidObjectsDialog.vue", import.meta.url), "utf8");

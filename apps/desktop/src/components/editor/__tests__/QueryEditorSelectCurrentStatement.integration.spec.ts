@@ -32,8 +32,8 @@ async function mountEditor(modelValue: string, overrides: Partial<QueryEditorPro
   settingsStore.editorSettings.executeMode = "current";
   settingsStore.editorSettings.executeAllOnBlankLine = false;
   settingsStore.editorSettings.sidebarMenuLayout = "full";
-  // 快捷键用显式修饰键（而不是 Mod）书写，让用例在所有平台上确定性地触发，
-  // 与 QueryEditorSearchKeymap.spec.ts 的做法一致。
+  // Shortcuts use explicit modifiers (not Mod) so the test fires deterministically on every platform,
+  // same as QueryEditorSearchKeymap.spec.ts.
   settingsStore.editorSettings.shortcuts.selectCurrentStatement = "Ctrl+Shift+E";
   const props = reactive<QueryEditorProps>({ modelValue, tabId: "select-current-statement", databaseType: "mysql", dialect: "mysql", autoFocus: false, ...overrides });
   const editor = shallowRef<InstanceType<typeof QueryEditor>>();
@@ -61,7 +61,7 @@ async function mountEditor(modelValue: string, overrides: Partial<QueryEditorPro
   return { view, props, settingsStore };
 }
 
-/** 派发选中当前语句的快捷键（Ctrl+Shift+E 在所有平台归一化结果一致） */
+/** Dispatch the select-current-statement shortcut (Ctrl+Shift+E normalizes the same on every platform) */
 function pressSelectCurrentStatement(view: EditorView): KeyboardEvent {
   const event = new KeyboardEvent("keydown", { key: "E", keyCode: 69, code: "KeyE", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
   Object.defineProperty(event, "keyCode", { get: () => 69 });

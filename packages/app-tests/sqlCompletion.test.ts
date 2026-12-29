@@ -1908,7 +1908,7 @@ test("keeps database-qualified FROM input in table suggestion mode", () => {
   assert.equal(context.exclusiveColumnSuggestions, false);
   assert.deepEqual(
     items.map((item) => [item.label, item.type, item.detail]),
-    // 单一非同名表不再展示冗余 schema 详情（PR 只在跨 schema 同名表时保留区分信息）
+    // A single table without same-named peers no longer shows redundant schema details (the PR keeps them only for same-named tables across schemas)
     [["orders", "table", undefined]],
   );
 });
@@ -1986,7 +1986,7 @@ test("includes views in exclusive FROM object suggestions", () => {
   const tableItems = items.filter((item) => item.type === "table");
   assert.deepEqual(
     tableItems.map((item) => [item.label, item.type, item.detail]),
-    // 视图保留类型提示，替代旧的 schema 前缀详情
+    // Views keep the type hint, replacing the old schema-prefix detail
     [["ticket_summary", "table", "view"]],
   );
 });
@@ -2385,7 +2385,7 @@ test("suggests matching table names for partial table input", () => {
   const tableItems = items.filter((item) => item.type === "table");
   assert.deepEqual(
     tableItems.map((item) => [item.label, item.type, item.detail]),
-    // 单一非同名表不再展示冗余 schema 详情（PR 只在跨 schema 同名表时保留区分信息）
+    // A single table without same-named peers no longer shows redundant schema details (the PR keeps them only for same-named tables across schemas)
     [["ihli_data", "table", undefined]],
   );
 });

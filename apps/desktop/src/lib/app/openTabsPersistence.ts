@@ -25,12 +25,12 @@ export interface SavedQueryResultRun {
   sql: string;
   createdAt: number;
   pinned?: boolean;
-  /** 标题是否为用户/多库执行显式指定；为假时结果标签改用来源名显示 */
+  /** Whether the title was explicitly set by the user/multi-database execution; if false the result tab shows the source name instead */
   customTitle?: boolean;
   activeResultIndex?: number;
   resultCacheKey?: string;
   resultEvicted?: boolean;
-  /** 结果来源（库名.表名 / 表名），用于结果标签命名；与结果 payload 分离，回收 payload 后仍可显示 */
+  /** Result source (db.table / table), used to name result tabs; kept separate from the result payload so it still shows after the payload is reclaimed */
   sourceLabel?: string;
   sourceName?: string;
   sourceLabelKind?: QueryResultSourceLabelKind;
@@ -41,11 +41,11 @@ export interface SavedOpenTab {
   createdAt?: number;
   title: string;
   customTitle?: boolean;
-  /** 用户自定义的标签后缀，取代自动编号 */
+  /** User-defined tab suffix replacing the automatic number */
   titleSuffix?: string;
   connectionId: string;
   database: string;
-  /** 原连接已被删除但页签被保留时记录的原连接名，用于新建同名连接后重新绑定。 */
+  /** Name of the original connection, recorded when it was deleted but the tab was kept, used to rebind after a same-named connection is created. */
   detachedConnectionName?: string;
   catalog?: string;
   schema?: string;
@@ -359,8 +359,8 @@ function restoreOpenTabsArray(parsed: unknown, rawActiveTabId: string | null, op
       if (options.queryOnly && mode !== "query") return false;
       if (options.filter === "pinned" && !tab.pinned && !unfinishedTypeChange) return false;
       if (options.filter === "recovery" && !unfinishedTypeChange) return false;
-      // 删除连接时按策略保留下来的非 SQL 页签会带 detachedConnectionName，等新建同名连接后
-      // 重绑；不能在恢复阶段因为连接「暂时不存在」就把它们丢掉，否则 keep-all-tabs 形同虚设。
+      // Non-SQL tabs kept by policy when a connection is deleted carry detachedConnectionName and are rebound once a same-named connection is created;
+      // they must not be dropped at restore just because the connection "doesn't exist yet", or keep-all-tabs would be meaningless.
       if (mode !== "query" && !tab.detachedConnectionName && validConnectionIds && !validConnectionIds.has(tab.connectionId)) return false;
       if (mode === "pl-debug") {
         if (restoredDebugger) return false;
@@ -394,8 +394,8 @@ function restoreOpenTabsArray(parsed: unknown, rawActiveTabId: string | null, op
         redisMonitorActive: false,
         isCancelling: false,
         queryExecutionStartedAt: undefined,
-        // sourceLoad 是纯运行期态（serializeOpenTabs 不落盘）。这里显式清空，
-        // 让「恢复后的 tab 不会停在加载中」成为不变量，而不是依赖白名单的副作用。
+        // sourceLoad is purely runtime state (serializeOpenTabs doesn't persist it). Clear it explicitly here
+        // so "restored tabs never sit in loading" is an invariant rather than a side effect of the allowlist.
         sourceLoad: undefined,
         ddlViewer: restoreDdlViewer(tab.ddlViewer),
         typeManagementDraft: mode === "query" ? restoreOracleTypeManagementDraft(tab.typeManagementDraft) : undefined,

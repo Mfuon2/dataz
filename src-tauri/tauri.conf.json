@@ -79,9 +79,7 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": [
-          "English",
-          "SimpChinese",
-          "TradChinese"
+          "English"
         ],
         "template": "windows/nsis/installer.nsi"
       }

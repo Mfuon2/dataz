@@ -236,7 +236,7 @@ export function optionalString(value: unknown, field: string): { ok: true; value
 /**
  * Validate a category axis `values` array.
  *
- * Category values stay as-is (no numeric coercion) — the protocol's "分类轴不做数值化"
+ * Category values stay as-is (no numeric coercion) — the protocol's "category axis is not numeric"
  * rule. `field` is the user-visible path so the rejection reason stays actionable.
  */
 export function readCategoryValues(value: unknown, field: string): { ok: true; values: (string | number)[] } | { ok: false; reason: string } {

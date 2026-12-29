@@ -1,11 +1,11 @@
 /**
- * Trino / PrestoSQL 内置函数签名。
+ * Trino / PrestoSQL built-in function signatures.
  *
- * 说明：只收录高频 SQL 内置函数，参数名按 Trino 官方文档口径，仅作为补全提示与签名提示，不做语法校验。
- * 窗口函数（ROW_NUMBER/RANK/LAG 等）由 `WINDOW_FUNCTIONS` 单独提供，此处不重复。
+ * Notes: only common built-in SQL functions; parameter names follow the official Trino docs. Used for completion and signature hints only, not syntax validation.
+ * Window functions (ROW_NUMBER/RANK/LAG, etc.) come from `WINDOW_FUNCTIONS` and are not repeated here.
  */
 export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
-  // 字符串
+  // String
   ["CHR", ["n"]],
   ["CODEPOINT", ["string"]],
   ["CONCAT", ["...strings"]],
@@ -34,7 +34,7 @@ export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["REGEXP_LIKE", ["string", "pattern"]],
   ["REGEXP_REPLACE", ["string", "pattern", "replacement"]],
   ["REGEXP_SPLIT", ["string", "pattern"]],
-  // 日期时间（CURRENT_* / LOCALTIME / LOCALTIMESTAMP 是关键字项，这里不重复）
+  // Date/time (CURRENT_* / LOCALTIME / LOCALTIMESTAMP are keyword items, not repeated here)
   ["NOW", []],
   ["DATE", ["x"]],
   ["DATE_ADD", ["unit", "value", "timestamp"]],
@@ -50,7 +50,7 @@ export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["AT_TIMEZONE", ["timestamp", "zone"]],
   ["WITH_TIMEZONE", ["timestamp", "zone"]],
   ["EXTRACT", ["field FROM source"]],
-  // 数学
+  // Math
   ["ABS", ["x"]],
   ["CEIL", ["x"]],
   ["CEILING", ["x"]],
@@ -71,7 +71,7 @@ export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["E", []],
   ["DEGREES", ["x"]],
   ["RADIANS", ["x"]],
-  // 数组 / Map
+  // Arrays / map
   ["ARRAY_AGG", ["x"]],
   ["ARRAY_DISTINCT", ["array"]],
   ["ARRAY_JOIN", ["array", "delimiter"]],
@@ -89,7 +89,7 @@ export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["MAP_KEYS", ["map"]],
   ["MAP_VALUES", ["map"]],
   ["MAP_FROM_ENTRIES", ["entries"]],
-  // 聚合
+  // Aggregate
   ["APPROX_DISTINCT", ["x", "e"]],
   ["HISTOGRAM", ["x"]],
   ["MAX_BY", ["x", "y"]],
@@ -97,7 +97,7 @@ export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["STDDEV", ["x"]],
   ["VARIANCE", ["x"]],
   ["CORR", ["y", "x"]],
-  // JSON / 转换
+  // JSON / conversion
   ["JSON_EXTRACT", ["json", "path"]],
   ["JSON_EXTRACT_SCALAR", ["json", "path"]],
   ["JSON_FORMAT", ["json"]],
@@ -115,7 +115,7 @@ export const TRINO_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["LEAST", ["...values"]],
 ]);
 
-/** Trino/Presto 中参数语法特殊的函数，补全时按模板插入 */
+/** Trino/Presto functions with special argument syntax; completion inserts them from a template */
 export const TRINO_FUNCTION_APPLY_TEMPLATES = new Map<string, string>([
   ["EXTRACT", "EXTRACT(${field} FROM ${source})"],
   ["POSITION", "POSITION(${substring} IN ${string})"],

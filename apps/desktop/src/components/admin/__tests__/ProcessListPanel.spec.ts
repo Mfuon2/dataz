@@ -3,7 +3,7 @@
 import { createApp, defineComponent, h, nextTick, reactive, type App, type Component } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionConfig } from "@/types/database";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import { PG_PROCESS_LIST_SQL } from "@/lib/database/postgresProcessList";
 import { XUGU_OWN_SESSION_SQL, XUGU_TRANSACTION_LIST_SQL } from "@/lib/database/xuguProcessList";
 import { buildOceanbaseSessionListSql, OCEANBASE_OWN_SESSION_SQL, buildOracleOwnSessionSql, buildOracleSessionListSql, ORACLE_SESSION_VERSION_SQL } from "@/lib/database/oracleSessionManagement";
@@ -696,12 +696,12 @@ describe("ProcessListPanel batch terminate", () => {
     expect(mocks.executeQuery.mock.calls.some((call) => String(call[2]).includes("ALTER SYSTEM KILL SESSION"))).toBe(false);
   });
 
-  it("renders the terminate action from the actual zh-CN message table", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+  it("renders the terminate action from the actual Japanese message table", async () => {
+    mocks.localeMessages = ja as Record<string, unknown>;
     await mountReactivePanel(oracleConnection);
-    processRow("21").querySelector<HTMLButtonElement>('button[title="终止会话"]')?.click();
+    processRow("21").querySelector<HTMLButtonElement>('button[title="セッションを終了"]')?.click();
     await nextTick();
-    expect(findDialogButton("终止会话")).toBeDefined();
+    expect(findDialogButton("セッションを終了")).toBeDefined();
     expect(mocks.contextGuard).not.toHaveBeenCalled();
   });
 
@@ -755,24 +755,24 @@ describe("ProcessListPanel batch terminate", () => {
     expect(mocks.closeClientConnectionSession).toHaveBeenCalledWith(oceanbaseConnection.id, "", managementSessionId);
   });
 
-  it("renders OceanBase lock labels from the actual zh-CN message table", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+  it("renders OceanBase lock labels from the actual Japanese message table", async () => {
+    mocks.localeMessages = ja as Record<string, unknown>;
     mocks.oceanbaseLockTruncated = true;
     await mountOceanbasePanel();
-    const lockButton = processRow("21").querySelector<HTMLButtonElement>('button[title="锁详情"]');
-    expect(lockButton?.textContent).toContain("锁详情");
+    const lockButton = processRow("21").querySelector<HTMLButtonElement>('button[title="ロック詳細"]');
+    expect(lockButton?.textContent).toContain("ロック詳細");
     lockButton?.click();
-    await vi.waitFor(() => expect(root?.textContent).toContain("目标会话：OTHER ·"));
-    expect(root?.textContent).toContain("锁记录已截断；显示结果可能不完整。");
+    await vi.waitFor(() => expect(root?.textContent).toContain("対象セッション: OTHER ·"));
+    expect(root?.textContent).toContain("ロック行は切り詰められています。表示内容は不完全な可能性があります。");
     expect(root?.textContent).not.toContain("processList.oracleLockDetails");
   });
 
-  it("renders the OceanBase empty lock message from the actual zh-CN table", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+  it("renders the OceanBase empty lock message from the actual Japanese table", async () => {
+    mocks.localeMessages = ja as Record<string, unknown>;
     mocks.oceanbaseLockRows = [];
     await mountOceanbasePanel();
-    processRow("21").querySelector<HTMLButtonElement>('button[title="锁详情"]')?.click();
-    await vi.waitFor(() => expect(root?.textContent).toContain("此会话没有可见的锁记录。"));
+    processRow("21").querySelector<HTMLButtonElement>('button[title="ロック詳細"]')?.click();
+    await vi.waitFor(() => expect(root?.textContent).toContain("このセッションの表示可能なロック行はありません。"));
   });
 
   it("clears a closed lock request and ignores its late response after reopening", async () => {
@@ -797,24 +797,24 @@ describe("ProcessListPanel batch terminate", () => {
   });
 
   it("does not report termination success when the truncated refresh omits the target", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     mocks.oceanbaseListTruncated = true;
     await mountOceanbasePanel();
-    processRow("21").querySelector<HTMLButtonElement>('button[title="终止会话"]')?.click();
+    processRow("21").querySelector<HTMLButtonElement>('button[title="セッションを終了"]')?.click();
     await nextTick();
-    findDialogButton("终止会话")?.click();
-    await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("终止请求结果不明。请刷新会话列表确认状态，不要重复提交。", 5000));
+    findDialogButton("セッションを終了")?.click();
+    await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("終了結果を確認できません。次の操作を決める前に一覧を更新してください。まだ再送信しないでください。", 5000));
     expect(mocks.toast).not.toHaveBeenCalledWith("processList.terminateSuccess:21", 2500);
   });
 
   it("uses the existing pending message when the terminated row remains in the refreshed list", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     mocks.oceanbaseKeepTerminatedRow = true;
     await mountOceanbasePanel();
-    processRow("21").querySelector<HTMLButtonElement>('button[title="终止会话"]')?.click();
+    processRow("21").querySelector<HTMLButtonElement>('button[title="セッションを終了"]')?.click();
     await nextTick();
-    findDialogButton("终止会话")?.click();
-    await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("终止请求已接受，会话仍在回滚或尚未退出。刷新以查看状态。", 4000));
+    findDialogButton("セッションを終了")?.click();
+    await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("終了要求は受理されました。セッションはロールバック中または切断処理中の可能性があります。更新して状態を確認してください。", 4000));
   });
 
   it("keeps an OceanBase list permission failure distinct from confirmed empty results", async () => {
@@ -1152,15 +1152,15 @@ describe("ProcessListPanel batch terminate", () => {
 
 describe("ProcessListPanel linked diagnostics", () => {
   it("labels retained waits with their original sample time while refreshed metrics succeed", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     const oldTime = "2026-10-21T10:00:00.000Z",
       newTime = "2026-10-21T11:00:00.000Z";
     const clock = vi.spyOn(Date.prototype, "toISOString").mockReturnValue(oldTime);
     try {
       await mountOraclePanel();
-      [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断")?.click();
-      await vi.waitFor(() => expect(findDialogButton("刷新")?.disabled).toBe(false), { timeout: 5000 });
-      const tab = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((value) => value.textContent?.trim() === "统计与等待");
+      [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断")?.click();
+      await vi.waitFor(() => expect(findDialogButton("更新")?.disabled).toBe(false), { timeout: 5000 });
+      const tab = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((value) => value.textContent?.trim() === "統計と待機");
       tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await vi.waitFor(() => expect(root?.textContent).toContain("fixture wait"));
       clock.mockReturnValue(newTime);
@@ -1169,54 +1169,53 @@ describe("ProcessListPanel linked diagnostics", () => {
         if (String(args[2]).includes("FROM GV$SESSION s WHERE")) throw new Error("ORA-01031: waits denied");
         return execute(...args);
       });
-      findDialogButton("刷新")?.click();
+      findDialogButton("更新")?.click();
       await vi.waitFor(() => expect(root?.textContent).toContain("ORA-01031: waits denied"));
-      await vi.waitFor(() => expect(findDialogButton("刷新")?.disabled).toBe(false));
+      await vi.waitFor(() => expect(findDialogButton("更新")?.disabled).toBe(false));
       const panel = root?.querySelector('[role="tabpanel"][data-state="active"]');
       expect(panel?.textContent).toContain("fixture wait");
-      expect(panel?.textContent).toContain("游标累计");
-      expect(panel?.textContent).toContain(zhCN.sessionDiagnostics.previousSample.replace("{time}", new Date(oldTime).toLocaleString()));
-      expect(panel?.textContent).not.toContain(zhCN.sessionDiagnostics.previousSample.replace("{time}", new Date(newTime).toLocaleString()));
+      expect(panel?.textContent).toContain("カーソル累積");
+      expect(panel?.textContent).toContain(ja.sessionDiagnostics.previousSample.replace("{time}", new Date(oldTime).toLocaleString()));
+      expect(panel?.textContent).not.toContain(ja.sessionDiagnostics.previousSample.replace("{time}", new Date(newTime).toLocaleString()));
     } finally {
       clock.mockRestore();
     }
   });
 
   it.each([
-    ["Oracle", oracleConnection, "游标累计"],
-    ["OceanBase Oracle", oceanbaseConnection, "计划缓存累计"],
+    ["Oracle", oracleConnection, "カーソル累積"],
+    ["OceanBase Oracle", oceanbaseConnection, "プラン キャッシュ累積"],
   ])("opens the complete %s diagnostic workflow from the existing session row", async (_label, connection, cumulativeLabel) => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     if (connection.db_type === "oracle") await mountOraclePanel();
     else await mountOceanbasePanel();
-    const open = [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断");
+    const open = [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断");
     expect(open?.disabled).toBe(false);
     open?.click();
     await vi.waitFor(() => expect(root?.querySelector("[data-dialog] pre")?.textContent, root?.textContent ?? "").toBe("SELECT 2"), { timeout: 5000 });
-    expect(root?.textContent).toContain("会话 21 诊断");
+    expect(root?.textContent).toContain("セッション 21 の診断");
     const selectTab = async (label: string) => {
       const button = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((tab) => tab.textContent?.trim() === label);
       expect(button).toBeDefined();
       button?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       await nextTick();
     };
-    await selectTab("已有计划");
-    await vi.waitFor(() => expect(root?.textContent).toContain(connection.db_type === "oracle" ? "已有游标计划" : "已关联原请求的缓存计划"));
+    await selectTab("既存プラン");
+    await vi.waitFor(() => expect(root?.textContent).toContain(connection.db_type === "oracle" ? "既存カーソルのプラン。行数とコストは推定値です。" : "元のリクエストに関連付けられたキャッシュ済みプラン。行数とコストは推定値です。"));
     await vi.waitFor(() => expect(root?.textContent).toContain(connection.db_type === "oracle" ? "ORACLE" : "OCEANBASE-ORACLE"), { timeout: 5000 });
     expect(root?.textContent).not.toContain("MYSQL");
-    await selectTab("统计与等待");
+    await selectTab("統計と待機");
     await vi.waitFor(() => expect(root?.textContent).toContain(cumulativeLabel));
-    expect(root?.textContent).toContain("等待与会话状态");
-    await selectTab("长操作");
-    await vi.waitFor(() => expect(root?.textContent).toContain("本次未观察到长操作"));
-    expect(root?.textContent).not.toContain("SQL 已完成");
+    expect(root?.textContent).toContain("待機とセッション状態");
+    await selectTab("長時間操作");
+    await vi.waitFor(() => expect(root?.textContent).toContain("このサンプルでは長時間操作は観測されませんでした。"));
     expect(mocks.executeMulti).not.toHaveBeenCalled();
     const calls = mocks.executeQuery.mock.calls.filter((call) => String((call[5] as { clientSessionId?: string })?.clientSessionId).startsWith("session-diagnostics:"));
     expect(calls.length).toBeGreaterThan(4);
     expect(calls.every((call) => String(call[2]).startsWith("SELECT "))).toBe(true);
     expect(calls.some((call) => call[2] === "SELECT 2")).toBe(false);
-    findDialogButton("关闭")?.click();
-    await vi.waitFor(() => expect(root?.textContent).not.toContain("会话 21 诊断"));
+    findDialogButton("閉じる")?.click();
+    await vi.waitFor(() => expect(root?.textContent).not.toContain("セッション 21 の診断"));
     expect(processRow("21").textContent).toContain("OTHER");
   });
 
@@ -1227,7 +1226,7 @@ describe("ProcessListPanel linked diagnostics", () => {
   });
 
   it("treats the exact-request placeholder as a prompt rather than an action that clears a bound request", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     const execute = mocks.executeQuery.getMockImplementation()!;
     mocks.executeQuery.mockImplementation(async (...args: unknown[]) => {
       const value = await execute(...args);
@@ -1237,21 +1236,21 @@ describe("ProcessListPanel linked diagnostics", () => {
       return { ...value, rows: [...value.rows, other] };
     });
     await mountOceanbasePanel();
-    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断")?.click();
+    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断")?.click();
     await vi.waitFor(() => expect(root?.querySelector("select")?.options.length).toBe(3), { timeout: 5000 });
-    await vi.waitFor(() => expect(findDialogButton("刷新")?.disabled).toBe(false));
+    await vi.waitFor(() => expect(findDialogButton("更新")?.disabled).toBe(false));
     const select = root?.querySelector("select")!;
     expect(select.options[0]?.disabled).toBe(true);
     select.value = select.options[1]!.value;
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await vi.waitFor(() => expect(root?.textContent).toContain("SYS.GV$OB_SQL_AUDIT.QUERY_SQL"));
-    await vi.waitFor(() => expect(findDialogButton("刷新")?.disabled).toBe(false));
+    await vi.waitFor(() => expect(findDialogButton("更新")?.disabled).toBe(false));
     expect(root?.querySelector("select")?.options[0]?.disabled).toBe(true);
     expect(root?.querySelector("select")?.value).toBe(select.options[1]!.value);
   });
 
   it("keeps explicit plan selection available when the captured audit narrows earlier cache candidates", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     let auditAvailable = false;
     const execute = mocks.executeQuery.getMockImplementation()!;
     mocks.executeQuery.mockImplementation(async (...args: unknown[]) => {
@@ -1268,43 +1267,43 @@ describe("ProcessListPanel linked diagnostics", () => {
       return { ...value, rows: [...other.rows, ...value.rows] };
     });
     await mountOceanbasePanel();
-    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断")?.click();
+    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断")?.click();
     await vi.waitFor(() => expect(root?.querySelector('[role="tab"]')).not.toBeNull(), { timeout: 5000 });
-    const tab = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((value) => value.textContent?.trim() === "已有计划");
+    const tab = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((value) => value.textContent?.trim() === "既存プラン");
     tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
     await vi.waitFor(() => expect(root?.querySelector("select")?.options.length).toBe(3));
     expect(root?.querySelector("select")?.options[0]?.disabled).toBe(true);
     const choose = (id: string) => {
       const select = root?.querySelector("select")!;
-      select.value = [...select.options].find((option) => option.textContent?.startsWith(`计划 ${id} ·`))!.value;
+      select.value = [...select.options].find((option) => option.textContent?.startsWith(`プラン ${id} ·`))!.value;
       select.dispatchEvent(new Event("change", { bubbles: true }));
     };
     choose("10");
-    await vi.waitFor(() => expect(root?.textContent).toContain("同 SQL 的缓存计划，未证实用于本次执行"));
-    await vi.waitFor(() => expect(findDialogButton("刷新")?.disabled).toBe(false));
+    await vi.waitFor(() => expect(root?.textContent).toContain("同じ SQL のキャッシュ済みプランですが、この実行で使われたことは確認されていません。行数とコストは推定値です。"));
+    await vi.waitFor(() => expect(findDialogButton("更新")?.disabled).toBe(false));
     auditAvailable = true;
-    findDialogButton("刷新")?.click();
-    await vi.waitFor(() => expect(root?.textContent).toContain("目标身份或缓存代际已变化"));
-    await vi.waitFor(() => expect(findDialogButton("刷新")?.disabled).toBe(false));
+    findDialogButton("更新")?.click();
+    await vi.waitFor(() => expect(root?.textContent).toContain("対象の識別情報またはキャッシュ世代が変わりました。"));
+    await vi.waitFor(() => expect(findDialogButton("更新")?.disabled).toBe(false));
     expect(root?.querySelector("select")?.options.length).toBe(2);
-    expect(root?.textContent).not.toContain("已关联原请求的缓存计划");
+    expect(root?.textContent).not.toContain("元のリクエストに関連付けられたキャッシュ済みプラン。行数とコストは推定値です。");
     choose("9");
-    await vi.waitFor(() => expect(root?.textContent).toContain("已关联原请求的缓存计划"));
+    await vi.waitFor(() => expect(root?.textContent).toContain("元のリクエストに関連付けられたキャッシュ済みプラン。行数とコストは推定値です。"));
     expect(mocks.executeMulti).not.toHaveBeenCalled();
   });
 
   it("shows the original missing SID and trace-level association for an OB long operation", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     const execute = mocks.executeQuery.getMockImplementation()!;
     mocks.executeQuery.mockImplementation(async (...args: unknown[]) =>
       String(args[2]).includes("FROM SYS.GV$SESSION_LONGOPS") ? diagnosticResult({ SID: "-1", TRACE_ID: "trace-1", SVR_IP: "127.0.0.1", SVR_PORT: "2882", OPNAME: "create index", TARGET: "table_id=42", ELAPSED_SECONDS: "2", TIME_REMAINING: "3" }) : execute(...args),
     );
     await mountOceanbasePanel();
-    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断")?.click();
-    await vi.waitFor(() => expect(root?.textContent).toContain("会话 21 诊断"), { timeout: 5000 });
-    const tab = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((value) => value.textContent?.trim() === "长操作");
+    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断")?.click();
+    await vi.waitFor(() => expect(root?.textContent).toContain("セッション 21 の診断"), { timeout: 5000 });
+    const tab = [...(root?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((value) => value.textContent?.trim() === "長時間操作");
     tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    await vi.waitFor(() => expect(root?.textContent).toContain("请求 trace 关联（未提供会话 ID）"));
+    await vi.waitFor(() => expect(root?.textContent).toContain("リクエスト trace の関連付け（セッション ID なし）"));
     const panel = root?.querySelector('[role="tabpanel"][data-state="active"]');
     expect(panel?.textContent).toContain("-1");
     expect(panel?.textContent).toContain("create index");
@@ -1313,7 +1312,7 @@ describe("ProcessListPanel linked diagnostics", () => {
   });
 
   it("stops local reading from the actual dialog while cancellation remains pending", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     let release!: () => void;
     mocks.diagnosticGate = () =>
       new Promise<void>((resolve) => {
@@ -1321,12 +1320,12 @@ describe("ProcessListPanel linked diagnostics", () => {
       });
     mocks.cancelQuery.mockReturnValue(new Promise(() => {}));
     await mountOraclePanel();
-    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断")?.click();
-    await vi.waitFor(() => expect(findDialogButton("停止读取")).toBeDefined());
-    findDialogButton("停止读取")?.click();
-    await vi.waitFor(() => expect(findDialogButton("停止读取")).toBeUndefined());
-    expect(root?.textContent).toContain("已停止本地读取");
-    expect(findDialogButton("刷新")?.disabled).toBe(false);
+    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断")?.click();
+    await vi.waitFor(() => expect(findDialogButton("読み取りを停止")).toBeDefined());
+    findDialogButton("読み取りを停止")?.click();
+    await vi.waitFor(() => expect(findDialogButton("読み取りを停止")).toBeUndefined());
+    expect(root?.textContent).toContain("ローカルの読み取りを停止しました。サーバーでキャンセルされたことは確認できていません。");
+    expect(findDialogButton("更新")?.disabled).toBe(false);
     expect(mocks.cancelQuery).toHaveBeenCalledOnce();
     release();
     await nextTick();
@@ -1335,17 +1334,17 @@ describe("ProcessListPanel linked diagnostics", () => {
   });
 
   it("closes diagnostics on connection changes without sampling the old row on the new connection", async () => {
-    mocks.localeMessages = zhCN as Record<string, unknown>;
+    mocks.localeMessages = ja as Record<string, unknown>;
     let release!: () => void;
     mocks.diagnosticGate = () =>
       new Promise<void>((resolve) => {
         release = resolve;
       });
     const connection = await mountReactivePanel(oracleConnection);
-    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "诊断")?.click();
-    await vi.waitFor(() => expect(findDialogButton("停止读取")).toBeDefined());
+    [...processRow("21").querySelectorAll("button")].find((button) => button.textContent?.trim() === "診断")?.click();
+    await vi.waitFor(() => expect(findDialogButton("読み取りを停止")).toBeDefined());
     connection.id = "oracle-next";
-    await vi.waitFor(() => expect(root?.textContent).not.toContain("会话 21 诊断"));
+    await vi.waitFor(() => expect(root?.textContent).not.toContain("セッション 21 の診断"));
     release();
     await nextTick();
     expect(mocks.executeQuery.mock.calls.filter((call) => String((call[5] as { clientSessionId?: string })?.clientSessionId).startsWith("session-diagnostics:")).every((call) => call[0] === "oracle-1")).toBe(true);

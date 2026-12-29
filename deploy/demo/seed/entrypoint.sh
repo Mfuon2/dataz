@@ -1,8 +1,8 @@
 #!/bin/sh
-# 演示容器入口：数据卷为空（首次启动或刚被 reset.sh 重置）时，先在一个
-# 未对外发布的端口上以普通模式短暂启动 dataz-web，通过 /api/connection/save
-# 写入预置连接，再以 DBX_DEMO_MODE 正式启动。播种端口 4555 不在 compose
-# 中发布，演示模式封锁面对外不可达。
+# Demo container entrypoint: when the data volume is empty (first start or just reset by reset.sh), first start
+# dataz-web briefly in normal mode on an unpublished port, write the preset connections through /api/connection/save,
+# then start for real with DBX_DEMO_MODE. The seeding port 4555 is not published in compose,
+# so the demo-mode lockdown cannot be bypassed from outside.
 set -e
 
 DATA_DIR="${DATAZ_DATA_DIR:-/app/data}"
@@ -10,7 +10,7 @@ SEED_PORT=4555
 
 if [ ! -f "$DATA_DIR/dataz.db" ]; then
     echo "[demo] empty data dir: seeding demo connections"
-    # 播种实例必须绕过演示封锁（否则 connection/save 会被拒），且只监听内部端口。
+    # The seeding instance must bypass the demo lockdown (or connection/save is rejected) and listen only on the internal port.
     DATAZ_PORT="$SEED_PORT" DATAZ_DISABLE_PASSWORD=1 DBX_DEMO_MODE=0 /usr/local/bin/dataz-web &
     SEED_PID=$!
 

@@ -128,10 +128,10 @@ function bumpTableColumnsInvalidationStamp(scopeKey: string): void {
   tableColumnsInvalidationStamps.set(scopeKey, (tableColumnsInvalidationStamps.get(scopeKey) ?? 0) + 1);
 }
 
-// 失效代数（按 scope key 隔离）：跨越失效边界的旧加载完成后不得写缓存——
-// 结构变更后 force 拉到的新值可能被保存前启动、最后返回的在途加载回填覆盖。
-// 只登记在途 scope 并只对匹配失效条件的 key 递增代数，避免失效表 A 时
-// 波及无关表 B 的在途去重与缓存写入
+// Invalidation generations (isolated per scope key): an old load that crosses an invalidation boundary must not write the cache,
+// otherwise a forced fresh value after a schema change could be overwritten by an in-flight load started before the save that returns last.
+// Only in-flight scopes are registered and only keys matching the invalidation are bumped, so invalidating table A
+// doesn't affect in-flight dedup and cache writes for unrelated table B
 interface InFlightTableMetadataScope {
   parts: ReturnType<typeof metadataScopeParts>;
   count: number;
@@ -154,8 +154,8 @@ function unregisterInFlightTableMetadataScope(scopeKey: string): void {
   entry.count--;
   if (entry.count > 0) return;
   inFlightTableMetadataScopes.delete(scopeKey);
-  // 代数只在加载的 start→end 窗口内比较，且失效只 bump 在途 key；
-  // 无在途加载时清掉代数，两张 Map 都随在途集合有界
+  // Generations are only compared within a load's start→end window, and invalidation only bumps in-flight keys;
+  // generations are cleared when nothing is in flight, so both Maps stay bounded by the in-flight set
   tableMetadataInvalidationStamps.delete(scopeKey);
 }
 
@@ -456,7 +456,7 @@ export async function loadTableMetadata(request: TableMetadataRequest): Promise<
       { force: request.force, kind: scope.kind },
     );
 
-    // 必须在 unregister 前比较：最后一个在途加载注销时会顺带清掉代数记录
+    // Must compare before unregister: unregistering the last in-flight load also clears the generation record
     if (metadata.rowIdentityResolved && invalidationStampAtStart === (tableMetadataInvalidationStamps.get(scopeKey) ?? 0)) {
       tableMetadataCache.set(scope, metadata, { cachedAt: metadata.cachedAt });
     }
@@ -472,10 +472,10 @@ export async function loadTableMetadata(request: TableMetadataRequest): Promise<
 }
 
 export function invalidateTableMetadataCache(match: MetadataCacheInvalidation): number {
-  // 只处理匹配失效条件的在途 scope，不波及其他表/连接的在途去重与缓存写入：
-  // 1) bump 该 scope 的失效代数——跨边界的旧加载完成后不得写缓存；
-  // 2) 甩掉该 scope 的在途登记——否则失效后启动的 non-force 调用会加入
-  //    失效前的旧加载，且其失效代数取自失效之后，完成时把旧结果写回缓存
+  // Only handle in-flight scopes matching the invalidation, leaving in-flight dedup and cache writes for other tables/connections alone:
+  // 1) bump the scope's invalidation generation, so old loads crossing the boundary don't write the cache;
+  // 2) drop the scope's in-flight registration, otherwise a non-force call started after invalidation would join
+  //    the pre-invalidation load with a post-invalidation generation and write the stale result back to the cache
   const matches = metadataCacheInvalidationMatcher(match);
   for (const [scopeKey, entry] of inFlightTableMetadataScopes) {
     if (!matches(entry.parts)) continue;

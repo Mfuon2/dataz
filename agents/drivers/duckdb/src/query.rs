@@ -240,7 +240,7 @@ mod tests {
         con.execute_batch("CREATE TABLE tab (val INTEGER); INSERT INTO tab VALUES (100);")
             .expect("create and insert table");
 
-        // Reproduces issue #12364: select (数值列+1.10) as 金额 from tab;
+        // Reproduces issue #12364: select (numeric_col+1.10) as 金额 from tab;
         let result = duckdb_execute(
             &con,
             "SELECT (val + 1.10) AS \"金额\", (val * 2)::BIGINT AS doubled, 'item_' || val::VARCHAR AS label, val > 50 AS is_high FROM tab",

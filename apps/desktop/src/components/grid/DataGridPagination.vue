@@ -26,7 +26,7 @@ const props = withDefaults(
     selectionSummaryMaxText: string;
     selectionSummaryCount?: number;
     selectionSummaryDistinctCount?: number;
-    // 拖拽选区期间聚合值只是占位符，父组件把该状态传下来，值不可复制
+    // During drag selection the aggregate value is only a placeholder; the parent passes this state down and the value can't be copied
     selectionSummaryPending?: boolean;
     loading: boolean;
     infiniteScrollEnabled: boolean;
@@ -94,7 +94,7 @@ const emit = defineEmits<{
   applyCustomPageSizeAndSetDefault: [raiseMaxRows?: boolean];
   applyCustomPageSizeAndSaveForTable: [];
   resetTablePageSizeDefault: [];
-  // 载荷是聚合值当前显示出来的文本，保证复制到的就是用户看到的那个数
+  // The payload is the aggregate's currently displayed text, so what gets copied is exactly the number the user sees
   copySelectionSummary: [text: string];
 }>();
 

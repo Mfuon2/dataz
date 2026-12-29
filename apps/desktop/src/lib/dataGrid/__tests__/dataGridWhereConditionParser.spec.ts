@@ -28,8 +28,8 @@ describe("parseDataGridWhereCondition (#15320)", () => {
     ]);
     expect(parse("status <> 'a' AND name NOT LIKE 'b%'")).toEqual([
       { id: "id-1", columnName: "status", mode: "not-equals", rawValue: "'a'", rawEndValue: "", conjunction: "AND" },
-      // NOT LIKE 的否定必须保留模式的形状：'b%' 是不以 b 开头（not-begins-with），
-      // 折叠成 contains 形的 not-like 会把 xbx 也错误排除（#15448 评审）。
+      // NOT LIKE negation must keep the pattern's shape: 'b%' means not-begins-with;
+      // collapsing it into a contains-style not-like would wrongly exclude xbx too (#15448 review).
       { id: "id-2", columnName: "name", mode: "not-begins-with", rawValue: "b", rawEndValue: "", conjunction: "AND" },
     ]);
     expect(parse("status IN ('a', 'b') OR status NOT IN ('c')")).toEqual([
@@ -53,10 +53,10 @@ describe("parseDataGridWhereCondition (#15320)", () => {
     expect(parse("name NOT LIKE '%x%'")?.[0]?.mode).toBe("not-like");
     expect(parse("name NOT LIKE 'x%'")?.[0]?.mode).toBe("not-begins-with");
     expect(parse("name NOT LIKE '%x'")?.[0]?.mode).toBe("not-ends-with");
-    // 正向三形保持既有归类
+    // The three positive shapes keep their existing classification
     expect(parse("name LIKE '%x%'")?.[0]?.mode).toBe("like");
     expect(parse("name LIKE '%x'")?.[0]?.mode).toBe("ends-with");
-    // `_` 是单字符通配符：后端会把值里的元字符转义成字面量，导入即漂移，拒绝
+    // `_` is a single-character wildcard: the backend escapes metacharacters in the value into literals, so importing would drift; reject
     expect(parse("name LIKE 'a_c%'")).toBeNull();
     expect(parse("name NOT LIKE 'a_c%'")).toBeNull();
     expect(parse("name LIKE 'a%c%'")).toBeNull();
@@ -67,17 +67,17 @@ describe("parseDataGridWhereCondition (#15320)", () => {
       const rules = parseDataGridWhereCondition(where, ["a", "b", "name"], () => "id-1");
       return rules === null ? null : rules.map((rule) => ({ columnName: rule.columnName, mode: rule.mode, rawValue: rule.rawValue }));
     }
-    // 引号字符串与数字字面量：重建后逐字节相同
+    // Quoted strings and numeric literals: byte-identical after rebuilding
     expect(parseValue("a = 'x'")).toEqual([{ columnName: "a", mode: "equals", rawValue: "'x'" }]);
     expect(parseValue("a = 1")).toEqual([{ columnName: "a", mode: "equals", rawValue: "1" }]);
     expect(parseValue("a = -1.5")).toEqual([{ columnName: "a", mode: "equals", rawValue: "-1.5" }]);
-    // 裸标识符是列间比较，重建会变成常量比较：拒绝导入
+    // A bare identifier is a column-to-column comparison that would rebuild as a constant comparison: reject the import
     expect(parseValue("a = b")).toBeNull();
     expect(parseValue("a > b")).toBeNull();
-    // 关键字同样不是可无损表达的值
+    // Keywords are not losslessly expressible values either
     expect(parseValue("a = true")).toBeNull();
     expect(parseValue("a = CURRENT_TIMESTAMP")).toBeNull();
-    // IN 列表逐元素判定
+    // IN lists are checked element by element
     expect(parseValue("a IN ('x', 2)")).toEqual([{ columnName: "a", mode: "in", rawValue: "'x', 2" }]);
     expect(parseValue("a IN (b)")).toBeNull();
     expect(parseValue("a IN ('x', b)")).toBeNull();
@@ -141,7 +141,7 @@ describe("parseDataGridWhereCondition (#15320)", () => {
       const rules = parseDataGridWhereCondition(where, withNotice, () => "id-1");
       return rules?.map((rule) => ({ columnName: rule.columnName, mode: rule.mode }));
     }
-    // 列名 notice 里的 "not" 不是 IS NOT NULL 的 NOT
+    // The "not" in the column name notice is not the NOT of IS NOT NULL
     expect(parseOn("notice IS NULL")).toEqual([{ columnName: "notice", mode: "is-null" }]);
     expect(parseOn("notice IS NOT NULL")).toEqual([{ columnName: "notice", mode: "is-not-null" }]);
     expect(parseOn("note IS NULL")).toEqual([{ columnName: "note", mode: "is-null" }]);
@@ -154,15 +154,15 @@ describe("parseDataGridWhereCondition (#15320)", () => {
       const rules = parseDataGridWhereCondition(where, typedColumns, { createId: () => "id-1", columnTypes, databaseType: "mysql" });
       return rules === null ? null : rules.map((rule) => ({ columnName: rule.columnName, mode: rule.mode }));
     }
-    // 文本列：正常导入（含否定形态）
+    // Text columns: import normally (including negated forms)
     expect(parseTyped("name LIKE 'abc%'")).toEqual([{ columnName: "name", mode: "begins-with" }]);
     expect(parseTyped("name NOT LIKE '%abc%'")).toEqual([{ columnName: "name", mode: "not-like" }]);
     expect(parseTyped("amount LIKE '1%'")).toEqual([{ columnName: "amount", mode: "begins-with" }]);
     expect(parseDataGridWhereCondition("amount LIKE '1%'", typedColumns, { columnTypes, databaseType: "postgres" })).toBeNull();
-    // 非 LIKE 条件不受列类型门控影响
+    // Non-LIKE conditions are not gated by column type
     expect(parseTyped("amount = 100")).toEqual([{ columnName: "amount", mode: "equals" }]);
     expect(parseTyped("amount IS NULL")).toEqual([{ columnName: "amount", mode: "is-null" }]);
-    // 不传 columnTypes 时保持旧行为（无法判断类型不做门控）
+    // Without columnTypes keep the old behaviour (type unknown, no gating)
     expect(parseDataGridWhereCondition("amount LIKE '1%'", typedColumns, () => "id-1")?.[0]?.mode).toBe("begins-with");
   });
 
@@ -287,12 +287,12 @@ describe("parseDataGridWhereCondition (#15320)", () => {
       const rules = parseDataGridWhereCondition(where, list, () => `id-${(seq += 1)}`);
       return rules === null ? null : rules.map((rule) => ({ mode: rule.mode, columnName: rule.columnName }));
     }
-    // 带引号标识符大小写敏感：精确命中才导入，不许折叠到大小写不同的兄弟列
+    // Quoted identifiers are case-sensitive: import only on an exact match, never fold onto a sibling column differing in case
     expect(parseOn(cased, `"Name" = 'x'`)).toEqual([{ mode: "equals", columnName: "Name" }]);
     expect(parseOn(cased, `"NAME" = 'x'`)).toBeNull();
     expect(parseOn(cased, "`Name` = 'x'")).toEqual([{ mode: "equals", columnName: "Name" }]);
     expect(parseOn(cased, "[Name] = 'x'")).toEqual([{ mode: "equals", columnName: "Name" }]);
-    // 未引号标识符不敏感匹配在 Name/name 并存时有歧义，拒绝导入
+    // Case-insensitive matching of an unquoted identifier is ambiguous when Name and name coexist: reject the import
     expect(parseOn(cased, "name = 'x'")).toBeNull();
     expect(parseOn(cased, "NAME = 'x'")).toBeNull();
   });

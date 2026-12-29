@@ -1219,7 +1219,7 @@ describe("ConnectionDialog deep-link edit confirmation", () => {
   });
 
   it("applies an id update link without waiting for confirmation when the mode allows updates", async () => {
-    // 「仅带 id 的更新链接」/「所有连接链接」两种模式下，带 id 的深链不再停在编辑弹窗。
+    // In both "update links with id only" and "all connection links" modes, a deep link with an id no longer stops at the edit dialog.
     settings.editorSettings.deepLinkConnectionConfirmMode = "update";
 
     await mountDialog(savedConnection(), "dataz://connection/new?id=saved-production&host=new.example.test");
@@ -1408,7 +1408,7 @@ describe("ConnectionDialog plugin connection deep links", () => {
 
     await mountNewDialog(undefined, sshDraft());
     await settle();
-    // 插件表还没返回：不能提前存一条没有 provider 的连接。
+    // The plugin list hasn't returned yet: must not save a connection without a provider early.
     expect(store.addConnection).not.toHaveBeenCalled();
 
     resolvePlugins([sshPlugin]);

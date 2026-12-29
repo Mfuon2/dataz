@@ -6736,7 +6736,7 @@ for line in sys.stdin:
     fn clickhouse_metadata_prefers_schema_qualifier() {
         assert_eq!(clickhouse_metadata_database("", "testdb"), "testdb");
         assert_eq!(clickhouse_metadata_database("testdb", ""), "testdb");
-        // 查询元数据流程：database 是 tab 当前库，schema 是 SQL 限定的真实库
+        // Query metadata flow: database is the tab's current database, schema is the real database qualified in the SQL
         assert_eq!(clickhouse_metadata_database("default", "testdb"), "testdb");
     }
 
@@ -13425,9 +13425,9 @@ fn sqlserver_object_type_filter(kind: &db::ObjectSourceKind) -> &'static str {
 pub fn sqlserver_object_source_sql(schema: &str, name: &str, kind: &db::ObjectSourceKind) -> String {
     let object_type_filter = sqlserver_object_type_filter(kind);
     if schema.trim().is_empty() {
-        // 保持历史语义：空 schema 不做“按默认 schema 解析”（OBJECT_ID 单参数形式），
-        // 仍然走 schema+name 文本等值，空字符串 schema 不可能匹配 sys.schemas，结果为空。
-        // 前端在打开源码前已用数据库名兜底 schema，因此调用方不会依赖默认 schema 解析。
+        // Keep historical semantics: an empty schema doesn't "resolve via the default schema" (single-argument OBJECT_ID form);
+        // it still uses schema+name text equality, and an empty schema can't match sys.schemas, so the result is empty.
+        // The frontend already falls back to the database name for schema before opening source, so callers don't rely on default schema resolution.
         format!(
             "SELECT m.definition FROM sys.sql_modules m \
              JOIN sys.objects o ON o.object_id = m.object_id \
@@ -13438,9 +13438,9 @@ pub fn sqlserver_object_source_sql(schema: &str, name: &str, kind: &db::ObjectSo
             object_type_filter
         )
     } else {
-        // 用 OBJECT_ID 解析限定名得到稳定 object_id 再关联 sys.sql_modules（与 DBeaver
-        // `sys.sql_modules WHERE object_id = ...` 模式一致），避免文本等值谓词依赖
-        // collation / 同名前缀对象的身份判定。schema 为空时不做默认 schema 解析。
+        // Resolve the qualified name with OBJECT_ID to a stable object_id, then join sys.sql_modules (same pattern as DBeaver's
+        // `sys.sql_modules WHERE object_id = ...`), avoiding text equality predicates whose identity matching depends on
+        // collation / objects sharing a name prefix. An empty schema doesn't use default schema resolution.
         format!(
             "SELECT m.definition FROM sys.sql_modules m \
              JOIN sys.objects o ON o.object_id = m.object_id \
@@ -15611,7 +15611,7 @@ async fn db2_table_comment(
     table: &str,
     timeout_duration: Option<Duration>,
 ) -> Option<String> {
-    // 优先使用原始值查询，支持 quoted/mixed-case 对象；如果查不到再 fallback 到大写
+    // Query with the original value first to support quoted/mixed-case objects; fall back to uppercase if nothing is found
     for (schema_name, table_name) in
         [(schema.trim(), table.trim()), (&schema.trim().to_uppercase(), &table.trim().to_uppercase())]
     {
@@ -15650,7 +15650,7 @@ async fn db2_column_comments(
     table: &str,
     timeout_duration: Option<Duration>,
 ) -> HashMap<String, String> {
-    // 优先使用原始值查询，支持 quoted/mixed-case 对象；如果查不到再 fallback 到大写
+    // Query with the original value first to support quoted/mixed-case objects; fall back to uppercase if nothing is found
     let mut comments = HashMap::new();
     for (schema_name, table_name) in
         [(schema.trim(), table.trim()), (&schema.trim().to_uppercase(), &table.trim().to_uppercase())]
@@ -16035,9 +16035,9 @@ mod object_source_tests {
 
     #[test]
     fn builds_sqlserver_object_source_sql_from_object_id_identity() {
-        // 同名前缀对象：请求名原样进入 QUOTENAME 限定名，由 OBJECT_ID 解析为单一
-        // object_id，杜绝 F_GetEnumName / F_GetEnumName1 / F_GetEnumName10 这类
-        // 名称互为前缀的对象被文本谓词误匹配。
+        // Objects sharing a name prefix: the requested name goes into the QUOTENAME-qualified name as is and OBJECT_ID resolves it to a single
+        // object_id, ruling out text predicates mismatching names that prefix each other, like
+        // F_GetEnumName / F_GetEnumName1 / F_GetEnumName10.
         for name in ["F_GetEnumName", "F_GetEnumName1", "F_GetEnumName10"] {
             assert_eq!(
                 sqlserver_object_source_sql("dbo", name, &ObjectSourceKind::Function),
@@ -16072,7 +16072,7 @@ mod object_source_tests {
 
     #[test]
     fn sqlserver_object_source_sql_scopes_identity_by_schema() {
-        // 相同对象名、不同 schema 必须解析到不同 identity（schema 进入限定名）。
+        // The same object name in different schemas must resolve to different identities (the schema is part of the qualified name).
         assert_eq!(
             sqlserver_object_source_sql("other_schema", "F_GetEnumName1", &ObjectSourceKind::Function),
             "SELECT m.definition FROM sys.sql_modules m JOIN sys.objects o ON o.object_id = m.object_id WHERE o.object_id = OBJECT_ID(QUOTENAME(N'other_schema') + N'.' + QUOTENAME(N'F_GetEnumName1')) AND o.type IN ('FN','IF','TF','FS','FT')"
@@ -16081,9 +16081,9 @@ mod object_source_tests {
 
     #[test]
     fn sqlserver_object_source_sql_keeps_historical_empty_schema_semantics() {
-        // 空 schema 不落入 OBJECT_ID 的单参数形式（那会按用户默认 schema 解析）：
-        // 保持 schema+name 文本等值，空字符串 schema 不可能存在于 sys.schemas，
-        // 因此结果恒为“未找到”，与历史行为一致，不引入默认 schema 解析。
+        // An empty schema doesn't fall into OBJECT_ID's single-argument form (which resolves against the user's default schema):
+        // keep schema+name text equality; an empty schema can't exist in sys.schemas,
+        // so the result is always "not found", matching historical behaviour without introducing default schema resolution.
         assert_eq!(
             sqlserver_object_source_sql("", "refresh_cache", &ObjectSourceKind::Procedure),
             "SELECT m.definition FROM sys.sql_modules m JOIN sys.objects o ON o.object_id = m.object_id JOIN sys.schemas s ON s.schema_id = o.schema_id WHERE s.name = '' AND o.name = 'refresh_cache' AND o.type IN ('P')"
@@ -16092,7 +16092,7 @@ mod object_source_tests {
 
     #[test]
     fn sqlserver_object_source_sql_escapes_object_identity_literals() {
-        // 单引号在 SQL literal 中双写；] 等 identifier 特殊字符交由 QUOTENAME 处理。
+        // Single quotes are doubled in the SQL literal; identifier special characters such as ] are handled by QUOTENAME.
         assert_eq!(
             sqlserver_object_source_sql("schema'with-quote", "function]name", &ObjectSourceKind::Function),
             "SELECT m.definition FROM sys.sql_modules m JOIN sys.objects o ON o.object_id = m.object_id WHERE o.object_id = OBJECT_ID(QUOTENAME(N'schema''with-quote') + N'.' + QUOTENAME(N'function]name')) AND o.type IN ('FN','IF','TF','FS','FT')"
@@ -17016,10 +17016,10 @@ mod ddl_tests {
                 .build()
                 .expect("build PostgreSQL test pool")
         };
-        // 会话级池（导出元数据池）只有一条连接：批量元数据必须顺序执行，
-        // 否则队尾 checkout 会排在同一个连接后面并超时（issue #10018）。
+        // A session-level pool (the export metadata pool) has only one connection: batched metadata must run sequentially,
+        // otherwise checkouts at the tail queue behind the same connection and time out (issue #10018).
         assert!(postgres_pool_serves_one_request_at_a_time(&postgres_pool(1)));
-        // 基础池是多连接池，保留并发批量取元数据的既有行为。
+        // The base pool has multiple connections; keep the existing concurrent batched metadata fetching.
         assert!(!postgres_pool_serves_one_request_at_a_time(&postgres_pool(10)));
     }
 
@@ -19110,20 +19110,20 @@ fn ensure_display_ddl_terminated(sql: String) -> String {
     }
 }
 
-/// 该 PostgreSQL 池一次只服务一条请求（会话级池只有一个物理连接）。
+/// This PostgreSQL pool serves only one request at a time (a session-level pool has a single physical connection).
 ///
-/// 这类池上并发 checkout 不会带来任何并行度，只会把请求排到同一条连接后面；
-/// 队尾等待时间随并发数线性增长，超过 checkout 超时后整批元数据都会以
-/// "Dataz metadata pool is busy; please retry" 失败（issue #10018）。
+/// Concurrent checkouts on such a pool add no parallelism, they just queue requests behind the same connection;
+/// tail wait time grows linearly with concurrency, and once it exceeds the checkout timeout the whole metadata batch fails with
+/// "Dataz metadata pool is busy; please retry" (issue #10018).
 fn postgres_pool_serves_one_request_at_a_time(pool: &deadpool_postgres::Pool) -> bool {
     pool.status().max_size <= 1
 }
 
-/// 在一个 PostgreSQL 池上批量取元数据：多连接池并发、单连接池顺序执行。
+/// Fetches metadata in batches on a PostgreSQL pool: concurrently on multi-connection pools, sequentially on single-connection pools.
 ///
-/// 两个分支返回同一组结果的元组，调用方无需关心池的形状。单连接池上顺序执行
-/// 与并发执行的端到端耗时相同（一条连接本来也只能串行处理），但不会产生排队
-/// 导致的 checkout 超时。
+/// Both branches return the same result tuple, so callers needn't care about the pool shape. Sequential execution on a single-connection pool
+/// takes the same end-to-end time as concurrent execution (one connection can only process serially anyway), but avoids
+/// checkout timeouts caused by queueing.
 macro_rules! postgres_metadata_batch {
     // Labeled form first: `("columns", future)` is also a valid tuple expression,
     // so the unlabeled arm below would otherwise swallow it. A vendor kernel can

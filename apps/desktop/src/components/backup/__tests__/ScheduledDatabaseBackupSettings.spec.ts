@@ -346,7 +346,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   mocks.desktop = true;
   mocks.preferredExportPath = "";
-  // 上次备份目录存于 localStorage，需在用例间清理，避免互相污染
+  // The last backup directory lives in localStorage; clear it between tests so they don't leak into each other
   window.localStorage.clear();
   mocks.sqlFileSource = null;
   mocks.prepareDatabaseBackupRestore.mockReset();
@@ -765,7 +765,7 @@ describe("ScheduledDatabaseBackupSettings schedule dialog", () => {
     expect(mocks.openDirectory).toHaveBeenCalledWith(expect.objectContaining({ directory: true, defaultPath: "/previous/backups" }));
     expect(window.localStorage.getItem(LAST_BACKUP_DIRECTORY_STORAGE_KEY)).toBe("/backups");
 
-    // 重新挂载后再次打开「立即备份」，默认目录应为上次选择的 /backups
+    // After remounting, reopening "Back up now" should default to the last chosen /backups
     for (const app of mountedApps.splice(0)) app.unmount();
     document.body.innerHTML = "";
     await mountSettings();

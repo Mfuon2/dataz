@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildPlDebugAnonymousBlockStartRequest, plSqlFirstKeyword, preparePlDebugAnonymousBlockSource, resolvePlDebugAnonymousBlockText, stripPlSqlComments } from "@/lib/debug/plDebugAnonymousBlock";
 
 /**
- * F2：匿名块调试入口的文本契约。
+ * F2: text contract of the anonymous block debug entry.
  *
- * 提交给 agent 的文本必须**逐字节**是用户写的那段（除了去掉尾部的 `/`），因为调试器
- * 把采集语句插到最后一个 `END` 之前 —— 行号即用户源码行号，gutter 断点靠它对齐。
- * 另一半是拒绝：不是匿名块的文本必须在启动之前就被挡掉，而不是留给服务器报 PLS 错误。
+ * The text sent to the agent must be **byte-for-byte** what the user wrote (apart from stripping the trailing `/`), because the debugger
+ * inserts its capture statement before the last `END`, so line numbers are the user's source line numbers and gutter breakpoints rely on them.
+ * The other half is rejection: text that isn't an anonymous block must be blocked before starting, not left for the server to report a PLS error.
  */
 
 describe("stripPlSqlComments", () => {
@@ -77,7 +77,7 @@ describe("resolvePlDebugAnonymousBlockText", () => {
 
 describe("buildPlDebugAnonymousBlockStartRequest", () => {
   it("sends the anonymous target with the block's own source and no parameters", () => {
-    // 形状由 mock invoke 的 store 测试再钉一次（这条是纯函数的视角）。
+    // The shape is pinned again by the store test with a mocked invoke (this one is the pure-function view).
     expect(buildPlDebugAnonymousBlockStartRequest({ schema: "APP", source: "BEGIN NULL; END;" })).toEqual({
       schema: "APP",
       objectType: "ANONYMOUS",

@@ -20,13 +20,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * GBase 8c 的元数据行为契约。
+ * GBase 8c metadata behaviour contract.
  *
- * <p>三条断言各自对应一次真机实测，注释里写了依据，改动前请先看
- * {@code docs/pips/plans/2026-10-16-gbase8c-support.md} 的附录 A。
+ * <p>Each of the three assertions comes from a test on a real server, with the reasoning in its comment; before changing them read
+ * appendix A of {@code docs/pips/plans/2026-10-16-gbase8c-support.md}.
  */
 class Gbase8cAgentMetadataTest {
-    /** 实测 getSchemas() 返回 19 个，其中 17 个是 openGauss/GaussDB 内部 schema。 */
+    /** getSchemas() returns 19 schemas on a real server, 17 of them openGauss/GaussDB internals. */
     private static final List<String> VENDOR_SCHEMAS = List.of(
         "auditadmin", "audituser", "blockchain", "coverage", "cstore", "db4ai",
         "dbe_perf", "dbe_pldebugger", "dbe_pldeveloper", "dbe_sql_util",
@@ -34,7 +34,7 @@ class Gbase8cAgentMetadataTest {
         "snapshot", "sqladvisor", "sysadmin", "dbx_smoke", "public"
     );
 
-    /** 实测 getTableTypes() 里含非标准项，其中 INDEX 会让索引变成「表」。 */
+    /** getTableTypes() includes non-standard entries; INDEX would turn indexes into "tables". */
     private static final List<String> VENDOR_TABLE_TYPES = List.of(
         "FOREIGN TABLE", "INDEX", "LOCAL TEMPORARY", "SEQUENCE", "SYSTEM INDEX",
         "SYSTEM TABLE", "SYSTEM TOAST INDEX", "SYSTEM TOAST TABLE", "SYSTEM VIEW",
@@ -43,7 +43,7 @@ class Gbase8cAgentMetadataTest {
 
     @Test
     void listsEveryDatabaseFromPgDatabaseInsteadOfTheSingleGetCatalogsRow() {
-        // 实测 getCatalogs() 只返回当前连接的库（1 行），而服务器上有 7 个库。
+        // getCatalogs() returns only the connected database (1 row) although the server has 7.
         List<String> statements = new ArrayList<>();
         Gbase8cAgent agent = new Gbase8cAgent();
         TestSupport.setPrivateConnection(
@@ -88,13 +88,13 @@ class Gbase8cAgentMetadataTest {
         List<String> visible = agent.listSchemas();
 
         Assertions.assertEquals(List.of("dbx_smoke", "public"), visible);
-        // 驱动拿到的 catalog 是连接上的库名；回退路径不应被触发。
+        // The driver's catalog is the connected database name; the fallback path should not trigger.
         Assertions.assertEquals(List.of("getSchemas:dbx_pg"), metadataRequests);
     }
 
     @Test
     void asksTheDriverOnlyForTablesAndViews() {
-        // 默认白名单含 SYSTEM TABLE / SYSTEM VIEW，实测跨 schema 会多出 331 个系统对象。
+        // The default allow-list includes SYSTEM TABLE / SYSTEM VIEW, which adds 331 system objects across schemas.
         List<String> requestedTypes = new ArrayList<>();
         List<String> statements = new ArrayList<>();
         Gbase8cAgent agent = new Gbase8cAgent();
@@ -152,14 +152,14 @@ class Gbase8cAgentMetadataTest {
             "jdbc:gbase8c://{host}:{port}/{database}",
             Gbase8cAgent.GBASE8C_PROFILE.getUrlTemplate()
         );
-        // 实测四种兼容模式的 getIdentifierQuoteString() 都是双引号，且双引号确实可用。
+        // getIdentifierQuoteString() is a double quote in all four compatibility modes, and double quotes do work.
         Assertions.assertEquals("\"", Gbase8cAgent.GBASE8C_PROFILE.getIdentifierQuote());
         Assertions.assertEquals("SET search_path TO", Gbase8cAgent.GBASE8C_PROFILE.getSchemaSwitchPrefix());
         Assertions.assertFalse(Gbase8cAgent.GBASE8C_PROFILE.getSkipExecutionContext());
         Assertions.assertFalse(Gbase8cAgent.GBASE8C_PROFILE.getNativeTableDdlSupported());
         Assertions.assertFalse(Gbase8cAgent.GBASE8C_PROFILE.getObjectSourceSupported());
         Assertions.assertFalse(Gbase8cAgent.GBASE8C_PROFILE.getTriggersSupported());
-        // 驱动行的 TABLE_CAT=null，schema 查询需要 catalog 回退兜底。
+        // Driver rows have TABLE_CAT=null, so the schema query needs the catalog fallback.
         Assertions.assertTrue(Gbase8cAgent.GBASE8C_PROFILE.getCatalogFallbackEnabled());
         Assertions.assertEquals(List.of("TABLE", "VIEW"), Gbase8cAgent.GBASE8C_PROFILE.getTableTypes());
         Assertions.assertEquals(Gbase8cAgent.GBASE8C_EXCLUDED_SCHEMAS, Gbase8cAgent.GBASE8C_PROFILE.getExcludedSchemas());
@@ -219,7 +219,7 @@ class Gbase8cAgentMetadataTest {
                     requestedTypes.add(String.join(",", (String[]) args[3]));
                     return tables;
                 case "getIdentifierQuoteString":
-                    // 厂商驱动在 A/B/C/PG 四种兼容模式下都返回这个值。
+                    // The vendor driver returns this in all four compatibility modes (A/B/C/PG).
                     return "\"";
                 default:
                     return defaultValue(method.getReturnType());

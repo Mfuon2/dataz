@@ -1041,7 +1041,7 @@ onUnmounted(() => {
   box-shadow: var(--monitor-shadow);
 }
 
-/* 桌面端不做位移/缩放按压反馈，仅靠颜色变化表达状态，避免按钮"抖动"观感 */
+/* No translate/scale press feedback on desktop; state is shown by colour only, so buttons don't look "jittery" */
 .btn-sm:active:not(:disabled) {
   background: var(--monitor-accent-soft);
   border-color: var(--monitor-accent);

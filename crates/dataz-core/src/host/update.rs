@@ -29,8 +29,8 @@ pub struct TauriRelease {
     pub jdbc_plugin: Option<JdbcPluginLatest>,
     #[serde(skip)]
     pub github: Option<GithubReleaseMetadata>,
-    // 英文 release notes，由 R2 latest-en.json 填充（latest.json 不含此字段）。
-    // 仅当用户界面非中文时拉取，build_update_info 优先用它作为 release_notes。
+    // English release notes, filled from R2 latest-en.json (latest.json lacks this field).
+    // build_update_info prefers it as release_notes.
     #[serde(skip)]
     pub notes_en: Option<String>,
 }
@@ -500,7 +500,7 @@ mod tests {
 
     #[test]
     fn update_info_prefers_english_notes_when_present() {
-        // 非中文界面用户：notes_en 命中时优先于 GitHub 中文 body，应用内更新提示展示英文
+        // When notes_en is present it takes precedence over the GitHub release body, so the in-app update prompt shows English
         let release = TauriRelease {
             version: "0.5.3".to_string(),
             channel: UpdateChannel::Stable,

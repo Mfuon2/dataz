@@ -346,9 +346,9 @@ interface OpenObjectSourceTabOptions {
 }
 
 /**
- * 请求身份：`objectSource.objectType` 要等 routine fallback 跑完才知道，所以
- * pending 去重只能按请求时的身份判定。请求身份必须含 objectType —— PACKAGE 与
- * PACKAGE_BODY 同名同 schema，仅靠 name+schema 会错误合并。
+ * Request identity: `objectSource.objectType` is only known after the routine fallback runs, so
+ * pending deduplication can only use the identity at request time. It must include objectType: PACKAGE and
+ * PACKAGE_BODY share name and schema, so name+schema alone would merge them wrongly.
  */
 interface ObjectSourceRequestIdentity {
   name: string;
@@ -365,24 +365,24 @@ interface OpenPendingObjectSourceTabOptions {
   initialEditing?: boolean;
   initialSection?: NonNullable<QueryTab["objectDetails"]>["section"];
   request: ObjectSourceRequestIdentity;
-  /** 源码落地后要定位到的包成员；见 `QueryTab.objectSourceFocusMember`。 */
+  /** Package member to place the cursor on once the source lands; see `QueryTab.objectSourceFocusMember`. */
   focusMember?: PackageMemberFocus;
 }
 
 /**
- * 拿到源码也没有可编辑形态的对象类型：只填内容，不挂 objectSource。
- * （`App.vue` 的 Ctrl+click 路径有一份少了 `JOB` 的旧副本，是既有不一致。）
- * TRIGGER 例外：MySQL 系走 DROP+CREATE 的可执行语句，Oracle 系走
- * `runOracleTriggerSourceAction`（#14489）；其余方言的保存语义未适配，保持只读。
+ * Object types that have no editable form even when the source is loaded: fill the content only, without attaching objectSource.
+ * (The Ctrl+click path in `App.vue` has an older copy missing `JOB`; that inconsistency predates this.)
+ * TRIGGER is an exception: the MySQL family uses executable DROP+CREATE statements and the Oracle family uses
+ * `runOracleTriggerSourceAction` (#14489); save semantics for other dialects are not adapted, so they stay read-only.
  */
 const OBJECT_SOURCE_READ_ONLY_TYPES: readonly ObjectSourceKind[] = ["SEQUENCE", "TRIGGER", "TYPE", "TYPE_BODY", "JOB"];
 
 /**
- * 「查看」与「编辑」拿到的文本本就不同的对象类型：OceanBase Oracle 的序列在查看态
- * 展示原生 `CREATE SEQUENCE`（信息量更大），编辑态才是可执行的 `ALTER SEQUENCE`，
- * 所以查看态不能落成可保存的源码 tab —— 否则 Ctrl+S 会把 `CREATE SEQUENCE` 当增量
- * 修改执行。其余类型（存储过程/函数/视图等）查看态与编辑态文本一致，查看态沿用
- * v0.6.17 行为，仍是带 objectSource 的可保存源码 tab。
+ * Object types whose "view" and "edit" text differ: OceanBase Oracle sequences show the native `CREATE SEQUENCE` when viewed
+ * (more informative) and the executable `ALTER SEQUENCE` only when edited,
+ * so the view state must not become a savable source tab, otherwise Ctrl+S would run `CREATE SEQUENCE` as an incremental
+ * change. Other types (procedures/functions/views, etc.) have the same text in both states, and the view state keeps the
+ * v0.6.17 behaviour: a savable source tab with objectSource.
  */
 function isViewOnlySourceWithoutEditablePayload(initialEditing: boolean | undefined, objectType: ObjectSourceKind): boolean {
   return initialEditing === false && objectType === "SEQUENCE";
@@ -390,7 +390,7 @@ function isViewOnlySourceWithoutEditablePayload(initialEditing: boolean | undefi
 
 interface UpdateExecutionTargetOptions {
   persistSavedSqlTarget?: boolean;
-  /** 用户显式选择了该 Schema（工具栏/对象选择器），允许 SQL Server 改写。 */
+  /** The user explicitly chose this schema (toolbar/object picker), so SQL Server rewriting is allowed. */
   schemaQualifiesSql?: boolean;
 }
 
@@ -561,8 +561,8 @@ function annotateQueryResultSources(results: QueryResult[], sql: string, databas
     if (customName) {
       result.sourceLabel = customName;
       result.sourceLabelKind = "comment";
-      // 保留结构化来源，方便“来源表名”模式在注释存在时仍显示表名。
-      // “注释”模式通过 sourceLabelKind 选择这个自定义名称。
+      // Keep the structured source so the "source table name" mode can still show the table name when a comment exists.
+      // The "comment" mode picks this custom name through sourceLabelKind.
     }
     const successfulUseDatabase = result.execution_error !== true ? useDatabaseFromStatement(statement.sql, databaseType) : undefined;
     if (successfulUseDatabase) {
@@ -820,7 +820,7 @@ function annotateQueryResultSource(result: QueryResult, sourceStatement: string,
   }
   const parts = databaseType ? queryResultSourceNameParts(sourceStatement, { database, databaseType }) : undefined;
   if (parts) {
-    // 同时保留结构化来源信息：结果集页签可以按设置只展示对象名，避免退化成字符串切割
+    // Also keep the structured source info: result tabs can show only the object name per settings instead of falling back to string splitting
     result.sourceQualifier = parts.qualifier;
     result.sourceName = parts.name;
     const label = parts.qualifier ? `${parts.qualifier}.${parts.name}` : parts.name;
@@ -1244,17 +1244,17 @@ export const useQueryStore = defineStore("query", () => {
         }
     },
   );
-  // 重名标签的编号同样在这里集中分配：编号只在标签首次重名时发一次，关闭标签不会
-  // 让幸存标签改名（#9938），新建的标签接着最大编号往后排。放在 store 的 watcher
-  // 里而不是渲染函数里，是为了避免在 computed 求值过程中写标签状态；getter 只读
-  // 参与标题计算的字段（id + 显示标题），分配编号本身不会再次触发它。
+  // Numbers for duplicate tab titles are also assigned centrally here: a number is issued only the first time a tab's title is duplicated, closing tabs does not
+  // rename surviving tabs (#9938), and new tabs continue after the highest number. This lives in a store watcher
+  // rather than in a render function to avoid writing tab state while a computed is evaluating; the getter reads only
+  // the fields that feed the title (id + display title), so assigning numbers does not retrigger it.
   watch(
     () => tabs.value.map((tab) => `${tab.id}\u0000${tab.mode || "query"}\u0000${tabDisplayTitle(tab, t)}\u0000${tab.titleSuffix ?? ""}`),
     () => syncTabTitleNumbers(tabs.value, t),
     { immediate: true, flush: "sync" },
   );
   // Default auto-commit for a fresh query tab follows the user's global
-  // "默认事务提交方式" setting (Settings > Editor), not a hard-coded constant.
+  // "Default transaction commit mode" setting (Settings > Editor), not a hard-coded constant.
   const defaultAutoCommitForDbTypeWithSetting = (dbType?: string) => defaultAutoCommitForDbType(dbType, settingsStore.editorSettings.defaultTransactionMode);
   // A stable Set of "connectionId\x00database" keys. Computed only from the
   // minimal tab identity fields so that it does NOT invalidate when other
@@ -1895,9 +1895,9 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * SQL Server 的 Schema 参数会触发后端把未限定表名改写为 `[schema].[table]`。
-   * 只有用户显式选择的 Schema 才能参与该改写；默认/恢复/保存的 Schema 继续用于
-   * 浏览与补全，但不再改变 SQL 语义。其它数据库原样返回。
+   * A SQL Server schema parameter makes the backend rewrite unqualified table names to `[schema].[table]`.
+   * Only a schema the user explicitly chose may take part in that rewrite; default/restored/saved schemas are still used for
+   * browsing and completion but no longer change SQL semantics. Other databases are returned unchanged.
    */
   function queryExecutionSchemaForTab(tab: QueryTab): string | undefined {
     if (!tab.schema) return undefined;
@@ -2041,7 +2041,7 @@ export const useQueryStore = defineStore("query", () => {
       if (result?.session_id === sessionId) {
         result.session_id = undefined;
         result.manual_transaction_session_id = undefined;
-        // 原地修改了负载，让持有它的 tab 与 run 的估算值都失效
+        // The payload was modified in place, so invalidate the estimates of the tab and run holding it
         invalidateResultEstimateForPayload(result);
       }
       if (!txnSessionId && resultClientSessionId && resultClientSessionId !== tab.id) {
@@ -2250,8 +2250,8 @@ export const useQueryStore = defineStore("query", () => {
     const handoffs = await api.listDetachedTabHandoffs().catch(() => []);
     for (const handoff of handoffs) {
       if (!handoff || handoff.schemaVersion !== 1 || !handoff.tabId || !handoff.tab || typeof handoff.tab.id !== "string" || handoff.tab.id !== handoff.tabId) continue;
-      // 与恢复持久化页签同理：带 detachedConnectionName 的非 SQL 页签是按删除策略特意保留的，
-      // 等新建同名连接后重绑，不能因为连接暂时不存在就丢弃。
+      // Same as restoring persisted tabs: non-SQL tabs with detachedConnectionName were kept on purpose by the deletion policy
+      // to be rebound once a connection with the same name is created, so do not drop them just because the connection is missing for now.
       if (validConnectionIds && handoff.tab.mode !== "query" && !handoff.tab.detachedConnectionName && !validConnectionIds.has(handoff.tab.connectionId)) continue;
       try {
         await adoptDetachedTab(handoff);
@@ -2730,11 +2730,11 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 对象源码 tab 的判重键。裁决点是**解析后**的 objectSource.objectType：
-   * routine fallback 会把 PROCEDURE↔FUNCTION、PACKAGE↔PACKAGE_BODY 归一，
-   * 因此「PROCEDURE foo」与「FUNCTION foo」应当共用一个 tab。pending 阶段
-   * 拿不到解析结果，只能做请求身份去重（见 openObjectSourceTabPending），
-   * 解析完成后再回到这里落定，避免改变既有语义。
+   * Dedup key for object source tabs. The deciding value is the **resolved** objectSource.objectType:
+   * the routine fallback normalizes PROCEDURE↔FUNCTION and PACKAGE↔PACKAGE_BODY,
+   * so "PROCEDURE foo" and "FUNCTION foo" should share one tab. The pending stage
+   * has no resolved result and can only dedupe by request identity (see openObjectSourceTabPending);
+   * once resolved it comes back here to settle, keeping the existing semantics.
    */
   function findMatchingObjectSourceTab(options: OpenObjectSourceTabOptions, excludeTabId?: string): QueryTab | undefined {
     return tabs.value.find(
@@ -2777,8 +2777,8 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 正在后台重新校验源码的 tab。非响应式：仅用于避免同一个 tab 上叠起多次
-   * 取源请求（Oracle 的 GET_DDL 正是慢的那一步）。
+   * Tabs whose source is being revalidated in the background. Not reactive: only used to avoid stacking several
+   * source requests on the same tab (Oracle's GET_DDL is the slow step).
    */
   const sourceRevalidateInFlight = new Set<string>();
 
@@ -2787,10 +2787,10 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 只读源码 tab（MySQL 触发器、序列等）加载完成后不挂 objectSource，
-   * findMatchingObjectSourceTab 永远匹配不到，只能靠 objectDetails 判重
-   * （issue #14517：否则每次双击触发器都新开一个 tab）。
-   * 查看态 SEQUENCE 展示 CREATE、编辑态才是 ALTER，编辑请求不能复用只读查看 tab。
+   * Read-only source tabs (MySQL triggers, sequences, etc.) do not attach objectSource after loading,
+   * so findMatchingObjectSourceTab never matches them and they can only be deduped by objectDetails
+   * (issue #14517: otherwise every double-click on a trigger opened a new tab).
+   * A viewed SEQUENCE shows CREATE and an edited one ALTER, so an edit request must not reuse a read-only view tab.
    */
   function findLoadedReadOnlySourceTab(options: OpenPendingObjectSourceTabOptions): QueryTab | undefined {
     if (options.request.objectType === "SEQUENCE" && options.initialEditing !== false) return undefined;
@@ -2825,15 +2825,15 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 立即建出源码 tab 并挂上加载态，再异步取源码（issue #9035）。
-   * 此前是「等连接 + 等源码都完成才建 tab」，等待期间没有任何可见 UI，
-   * 用户看到的是点击后毫无反应。
+   * Create the source tab immediately in a loading state, then fetch the source asynchronously (issue #9035).
+   * Previously the tab was created only after both the connection and the source were ready, with no visible UI meanwhile,
+   * so a click seemed to do nothing.
    */
   function openObjectSourceTabPending(options: OpenPendingObjectSourceTabOptions): string {
-    // 这个对象已经打开过：立刻切过去，再在后台重新校验源码。
-    // 两条弯路都要避开 —— 再建一个 pending tab 会让界面上多出一个转圈 tab，
-    // 随后又被交接逻辑关掉；而只切过去不校验，会让重开看到的是旧 DDL
-    // （改动前每次打开都会重新取源，源码 tab 没有其它刷新入口）。
+    // This object is already open: switch to it right away, then revalidate the source in the background.
+    // Both detours must be avoided: creating another pending tab would add a spinning tab to the UI
+    // that the handoff logic then closes, while only switching without revalidating would show stale DDL on reopen
+    // (before this change every open refetched the source, and source tabs have no other refresh entry point).
     const loaded = isViewOnlySourceWithoutEditablePayload(options.initialEditing, options.request.objectType)
       ? undefined
       : findMatchingObjectSourceTab({
@@ -2851,7 +2851,7 @@ export const useQueryStore = defineStore("query", () => {
       loaded.objectSourceFocusMember = options.focusMember;
       revealPendingPackageMember(loaded.id);
       switchTab(loaded.id);
-      // 这条路径不经过 ensureConnected，但树上的动作会把该连接设为当前连接
+      // This path skips ensureConnected, but tree actions make this connection the current one
       useConnectionStore().activeConnectionId = options.connectionId;
       void revalidateObjectSourceTab(loaded.id);
       return loaded.id;
@@ -2862,7 +2862,7 @@ export const useQueryStore = defineStore("query", () => {
       existing.objectDetails = sourceDetails(options, options.request, options.initialSection);
       existing.objectSourceFocusMember = options.focusMember;
       switchTab(existing.id);
-      // 再次点击同一对象 = 再试一次，不新开 tab、不重复占用一个 tab 位
+      // Clicking the same object again = retry; no new tab and no extra tab slot
       if (existing.sourceLoad?.error) retryObjectSourceTab(existing.id);
       return existing.id;
     }
@@ -2874,7 +2874,7 @@ export const useQueryStore = defineStore("query", () => {
       revealPendingPackageMember(readOnlyLoaded.id);
       switchTab(readOnlyLoaded.id);
       useConnectionStore().activeConnectionId = options.connectionId;
-      // 复用即刷新；有未保存修改时只切换，不覆盖用户内容
+      // Reuse means refresh; with unsaved changes only switch, never overwrite the user's content
       if (!isTabDirty(readOnlyLoaded)) {
         readOnlyLoaded.sourceLoad = { startedAt: Date.now(), initialEditing: options.initialEditing, request: { ...options.request } };
         void loadObjectSourceIntoTab(readOnlyLoaded.id);
@@ -2893,7 +2893,7 @@ export const useQueryStore = defineStore("query", () => {
     return id;
   }
 
-  /** 把光标移到指定行列（1-based），走编辑器既有的 reveal 通道。 */
+  /** Move the cursor to the given line/column (1-based) through the editor's existing reveal channel. */
   function revealEditorPosition(id: string, position: { line: number; column?: number }) {
     const tab = tabs.value.find((candidate) => candidate.id === id);
     if (!tab) return;
@@ -2901,8 +2901,8 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 记录/清除上一次保存该对象时数据库报回的编译错误。写入时带上对象标识，tab 被复用
-   * 去看别的对象时就能丢弃，避免把错误行指到无关的源码上。
+   * Record/clear the compile errors the database reported on the last save of this object. The object identity is stored with them, so when the tab
+   * is reused for another object they can be dropped instead of pointing error lines at unrelated source.
    */
   function setObjectSourceCompileErrors(id: string, errors: QueryTab["objectSourceCompileErrors"]) {
     const tab = tabs.value.find((candidate) => candidate.id === id);
@@ -2911,8 +2911,8 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 对象源码保存的进行态。保存串了校验、提交、读回三段后端往返，期间编辑器照常可见，
-   * 没有这个状态就只能干等；`stage` 为 undefined 表示保存结束（成功或失败都清掉）。
+   * In-progress state of saving object source. A save chains three backend round trips (validate, submit, read back) while the editor stays visible;
+   * without this state the user can only wait. `stage` undefined means the save ended (cleared on success and failure).
    */
   function setObjectSourceSaveStage(id: string, stage: NonNullable<QueryTab["objectSourceSave"]>["stage"] | undefined) {
     const tab = tabs.value.find((candidate) => candidate.id === id);
@@ -2925,12 +2925,12 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 把光标放到源码里那个包成员的子程序头上（树上选中包成员时才有定位意图）。
-   * 走编辑器既有的 reveal 通道，和全局搜索跳转同一条路。
+   * Put the cursor on the subprogram header of that package member in the source (only when a package member was selected in the tree).
+   * Uses the editor's existing reveal channel, the same path as global search navigation.
    *
-   * 一次性消费：定位发生后意图就清掉，否则这个 tab 之后的每次刷新、每次重新
-   * 挂载都会把用户自己挪开的光标重新拽回子程序头。源码还没到（`sql` 为空）时
-   * 保留意图，等取源落地后由 `applyLoadedObjectSource` 再调一次。
+   * Consumed once: the intent is cleared after positioning, otherwise every later refresh or
+   * remount of this tab would drag the cursor the user moved back to the subprogram header. While the source has not arrived (`sql` is empty)
+   * the intent is kept, and `applyLoadedObjectSource` calls this again once the source lands.
    */
   function revealPendingPackageMember(id: string) {
     const tab = tabs.value.find((candidate) => candidate.id === id);
@@ -2938,15 +2938,15 @@ export const useQueryStore = defineStore("query", () => {
     if (!tab || !focus || !tab.sql) return;
     tab.objectSourceFocusMember = undefined;
     const member = findOraclePackageMember(tab.sql, focus);
-    // 包里没有这个子程序（例如只拿到了包头、或者包体里是另一个重载）：停在文件
-    // 开头，不要把光标丢到一个猜出来的位置上——跳错比不跳更难发现。
+    // The package has no such subprogram (e.g. only the spec was loaded, or the body holds a different overload): stay at the
+    // start of the file instead of dropping the cursor at a guessed position; a wrong jump is harder to notice than none.
     if (!member) return;
     tab.editorRevealRequest = { id: ++contentRevealSeq, line: member.line, column: 1 };
   }
 
   /**
-   * 后台重新校验一个已加载源码 tab 的 DDL：不占用加载态、不打断编辑，
-   * 失败就保持原内容（用户并没有在等这次请求）。
+   * Revalidate the DDL of an already loaded source tab in the background: no loading state, no interrupting edits,
+   * and on failure keep the existing content (the user is not waiting for this request).
    */
   async function revalidateObjectSourceTab(id: string) {
     if (sourceRevalidateInFlight.has(id)) return;
@@ -2981,7 +2981,7 @@ export const useQueryStore = defineStore("query", () => {
         signature: objectSource.signature,
         identifierQuote: connectionStore.connectionIdentifierQuote?.(connectionId),
       });
-      // 期间 tab 可能被关闭、被复用或已被编辑：身份没变且用户没改过内容时才回填
+      // Meanwhile the tab may have been closed, reused or edited: write back only if the identity is unchanged and the user has not edited the content
       const current = tabs.value.find((candidate) => candidate.id === id);
       assertSourceIdentity(identity);
       if (current?.objectSource !== objectSource || resolvedType !== objectSource.objectType) return;
@@ -2992,7 +2992,7 @@ export const useQueryStore = defineStore("query", () => {
       updateSql(id, editableSource);
       markTabClean(current);
     } catch {
-      // 已有的源码依然可用，静默保留
+      // The existing source is still usable; keep it silently
     } finally {
       sourceRevalidateInFlight.delete(id);
     }
@@ -3130,7 +3130,7 @@ export const useQueryStore = defineStore("query", () => {
       const loadedTab = tabs.value.find((candidate) => candidate.id === id);
       if (loadedTab?.objectSource) sourceIdentities.set(loadedTab.objectSource, resolvedIdentity);
     } catch (e: any) {
-      // 就地显示错误 + Retry：用户此刻正看着这个 tab，比 toast 更可发现
+      // Show the error + Retry in place: the user is looking at this tab right now, which is more discoverable than a toast
       const failed = tabs.value.find((candidate) => candidate.id === id);
       if (failed?.sourceLoad === sourceLoad) failed.sourceLoad.error = e?.message || String(e);
     }
@@ -3154,7 +3154,7 @@ export const useQueryStore = defineStore("query", () => {
       triggerError?: string;
     },
   ) {
-    // 加载期间 tab 被关掉（用户放弃）或连接被断开：静默丢弃，不重建、不写库
+    // The tab was closed while loading (the user gave up) or the connection dropped: discard silently, no rebuild, no store writes
     const tab = tabs.value.find((candidate) => candidate.id === id);
     if (!tab?.sourceLoad) return;
     const keptTriggerDraft = loaded.resolvedType === "TRIGGER" && tab.objectSource?.objectType === "TRIGGER" && isTabDirty(tab) ? tab.sql : undefined;
@@ -3178,15 +3178,15 @@ export const useQueryStore = defineStore("query", () => {
         sql: loaded.editableSource,
         objectSource: { schema: loaded.schema, name: loaded.request.name, objectType: loaded.resolvedType, signature: loaded.request.signature },
       };
-      // 解析后的身份可能命中已存在的 tab（例：先按 FUNCTION 打开过，这次请求的是 PROCEDURE）。
-      // 有则交接给它并关掉 pending 占位，避免同一个对象出现两个 tab。
-      // 已有源码页签的显式刷新原地完成，不向另一个旧身份交接或丢失本页的恢复记录。
+      // The resolved identity may match an existing tab (e.g. it was opened as FUNCTION before and this request is for PROCEDURE).
+      // If so, hand off to it and close the pending placeholder so the same object does not get two tabs.
+      // An explicit refresh of an existing source tab completes in place, without handing off to another old identity or losing this tab's restore record.
       const existing = tab.objectSource ? undefined : findMatchingObjectSourceTab(options, id);
       if (existing) {
         const snapshot = getObjectSourceIdentitySnapshot(existing);
         if (snapshot) assertSourceIdentity(snapshot);
         clearObjectSourceLoad(tab);
-        // 定位意图跟着内容走：占位 tab 马上就被关掉，光标该落在接手的那个 tab 上。
+        // The positioning intent follows the content: the placeholder tab is about to close, so the cursor belongs on the tab taking over.
         if (tab.objectSourceFocusMember) existing.objectSourceFocusMember = tab.objectSourceFocusMember;
         closeTab(id);
         existing.sourceView = true;
@@ -3247,9 +3247,9 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 「先出 tab 再加载」（issue #9387）：为 pending 的 DDL 新标签取回 DDL 并回填。
-   * 加载在 store 侧进行，不依赖该 tab 是否处于激活状态；失败就地写入
-   * `ddlLoad.error`，由编辑区渲染错误 + Retry，而不是弹 toast。
+   * "Show the tab first, then load" (issue #9387): fetch the DDL for a pending new DDL tab and fill it in.
+   * Loading happens in the store and does not depend on whether the tab is active; on failure it writes
+   * `ddlLoad.error` in place for the editor area to render error + Retry, instead of showing a toast.
    */
   async function loadDdlViewerTab(id: string, force?: boolean) {
     const tab = tabs.value.find((candidate) => candidate.id === id);
@@ -3304,7 +3304,7 @@ export const useQueryStore = defineStore("query", () => {
             catalog: tab.catalog,
             separateIndexes,
           },
-          // 与弹框打开一致：默认优先使用缓存，开启「每次打开时刷新」才强制重查
+          // Same as opening the dialog: prefer the cache by default; only "refresh on every open" forces a requery
           { force: refresh },
         );
         if (!isCurrent()) return;
@@ -3323,7 +3323,7 @@ export const useQueryStore = defineStore("query", () => {
           }
           finalMode = currentDisplayMode(databaseType);
         }
-        // 加载期间 tab 被关掉，或 pending 状态已被一次重试取代：静默丢弃这次结果
+        // The tab was closed while loading, or the pending state was superseded by a retry: discard this result silently
         const current = tabs.value.find((candidate) => candidate.id === id);
         if (!isCurrent() || !current) return;
         const displaySource = finalMode === "formatted" ? (formattedSource ?? ddl) : ddl;
@@ -3426,7 +3426,7 @@ export const useQueryStore = defineStore("query", () => {
     }
   }
 
-  /** 就地重试失败的 DDL 加载；已完成加载的 DDL 标签走编辑区工具栏的刷新。 */
+  /** Retry a failed DDL load in place; DDL tabs that finished loading refresh through the editor toolbar. */
   function retryDdlViewerTab(id: string) {
     const tab = tabs.value.find((candidate) => candidate.id === id);
     if (!tab?.ddlLoad) return;
@@ -3529,8 +3529,8 @@ export const useQueryStore = defineStore("query", () => {
     const existing = tabs.value.find((tab) => tab.mode === "objects" && tab.connectionId === connectionId && tab.database === database && (tab.objectBrowser?.catalog || "") === (catalog || "") && (tab.objectBrowser?.schema || "") === (schema || ""));
     if (existing) {
       if (eventCreateRequestId !== undefined) {
-        // 新建事件：显式 CREATE 请求优先，并清掉可能残留的"编辑已有事件"状态，
-        // 保证同一 tab 被复用时每次点击都能重新进入 CREATE 编辑器（请求号单调递增）。
+        // New event: an explicit CREATE request wins, and any leftover "edit existing event" state is cleared,
+        // so every click re-enters the CREATE editor even when the same tab is reused (the request number increases monotonically).
         existing.objectBrowser = {
           ...existing.objectBrowser,
           eventName: undefined,
@@ -3560,8 +3560,8 @@ export const useQueryStore = defineStore("query", () => {
           ...(indexRequest?.view ? { initialViewTarget: indexRequest.view, initialViewRequestId: requestId, indexCreateRequestId: undefined } : {}),
         };
       } else if (initialObjectFilter) {
-        // 双击分组行复用同一个对象浏览器标签：改写入参并清掉已选分类，
-        // 让 ObjectBrowser 重新按 initialObjectFilter 选中目标分类。
+        // Double-clicking a group row reuses the same object browser tab: rewrite its params and clear the selected category,
+        // so ObjectBrowser reselects the target category from initialObjectFilter.
         existing.objectBrowser = { ...existing.objectBrowser, initialObjectFilter, filter: undefined };
       }
       switchTab(existing.id);
@@ -4947,8 +4947,8 @@ export const useQueryStore = defineStore("query", () => {
           // A user-initiated disconnect that closed these tabs already owns
           // the teardown — don't stack a second one on top of it.
           if (connectionStore.hasDisconnectInFlight(connectionId)) return;
-          // 系统侧释放（页签关闭触发的回收）不算用户关闭：写标记会让用户重新打开
-          // 这个插件页签时连不上。
+          // System-side release (reclaiming when the tab closes) is not a user close: setting the flag would make reopening
+          // this plugin tab fail to connect.
           await connectionStore.disconnect(connectionId, { markClosedByUser: false });
         } catch (error) {
           console.warn("[Dataz][plugin-tab-close:disconnect]", connectionId, error);
@@ -5621,10 +5621,10 @@ export const useQueryStore = defineStore("query", () => {
       let tableMeta = tableMetaForDataTab(tab);
       if (!tableMeta?.tableName) return false;
 
-      // 生命周期代次校验：disconnect / 关库 / 死池重连后的首次刷新必须先从
-      // 新连接源头重建结构，否则旧显式列列表会生成错误 SELECT（issue #6623 /
-      // PR #6640 review blocker 2）。reload 路径不读 tableMetaUpdatedAt 风干
-      // 判定、只读 tableMeta 本身，因此在这里显式强制重建。
+      // Lifecycle generation check: the first refresh after disconnect / closing the database / dead-pool reconnect must rebuild the structure
+      // from the new connection first, otherwise the old explicit column list produces a wrong SELECT (issue #6623 /
+      // PR #6640 review blocker 2). The reload path does not use the tableMetaUpdatedAt staleness
+      // check, only tableMeta itself, so a rebuild is forced explicitly here.
       const connectionGeneration = connStore.metadataGenerationFor(tab.connectionId, tab.database);
       if (isDataTabMetadataLifecycleStale(tab, connectionGeneration)) {
         const metadataGenerationAtStart = connectionGeneration;
@@ -5639,8 +5639,8 @@ export const useQueryStore = defineStore("query", () => {
           driverProfile: conn?.driver_profile,
           force: true,
         });
-        // 重建期间又跨越了一次连接生命周期边界 → 放弃本次刷新，避免旧结果
-        // 二次写回 tab（PR #6640 review blocker 1 的 tab-local 半边）
+        // Another connection lifecycle boundary was crossed during the rebuild, so drop this refresh to
+        // avoid writing stale results back to the tab a second time
         if (connStore.metadataGenerationFor(tab.connectionId, tab.database) !== metadataGenerationAtStart) return false;
         if (preparation.cancelled()) return false;
         if (options?.skipPendingChanges && hasDataTabPendingChanges(tab)) return false;
@@ -5656,8 +5656,8 @@ export const useQueryStore = defineStore("query", () => {
       const offset = tab.resultPageOffset ?? 0;
       const useDriverRowOffset = jdbcConnectionUsesDriverRowOffset(conn, effectiveDbType);
 
-      // #12647：首开路径同样尊重"该连接的行定位器已被引擎拒绝"的记忆，否则
-      // 被降级过的连接每次重新单击表都会再发一次注定失败的定位器查询。
+      // #12647: the first-open path also honours the memory that "the engine rejected this connection's row locator", otherwise
+      // a downgraded connection would send another doomed locator query every time a table is clicked.
       const locatorTableKey = rowIdLocatorTableKey(tab.connectionId, tableMeta.database, tableMeta.schema, tableMeta.catalog, tableMeta.tableName);
       const useRowId = shouldIncludeSyntheticRowId(effectiveDbType, primaryKeys, tableMeta.tableType, tableMeta.accessMethod) && !rowIdLocatorUnsupported(tab.connectionId, locatorTableKey) && !postgresTupleLocatorUnsupportedEngine(useConnectionStore().getConfig(tab.connectionId));
       const buildRefreshSql = (includeRowId: boolean) =>
@@ -5703,7 +5703,7 @@ export const useQueryStore = defineStore("query", () => {
       }
       const executedTab = tabs.value.find((candidate) => candidate.id === id);
       if (refreshExecuteError !== undefined && executedTab === tab && !executedTab.isExecuting && !executedTab.result && !(options?.skipPendingChanges && hasDataTabPendingChanges(executedTab))) {
-        // 执行失败以异常上抛且尚未落结果时，先转成标准错误结果再统一判定。
+        // When execution failed with a thrown error and no result was stored, turn it into a standard error result first, then evaluate it as usual.
         setErrorResult(id, refreshExecuteError);
       }
       if (refreshExecutePublished === false || executedTab !== tab || executedTab.isExecuting) return false;
@@ -5714,9 +5714,9 @@ export const useQueryStore = defineStore("query", () => {
         const current = tabs.value.find((candidate) => candidate.id === id);
         return current === executedTab && !current.isExecuting && current.executionId === undefined && current.result === failedResult && current.resultViewGeneration === failedResultGeneration;
       };
-      // 行定位器被引擎拒绝时的降级（#12647）：首开/刷新路径与 reload 路径保持
-      // 同一降级语义——去掉定位器重试一次，成功后才记住该连接；失败不更新
-      // 能力标记，让真实的服务端错误可见。
+      // Downgrade when the engine rejects the row locator (#12647): the first-open/refresh path keeps the same downgrade
+      // semantics as the reload path: retry once without the locator and remember the connection only on success; on failure the
+      // capability flag is not updated so the real server error stays visible.
       if (shouldRetryWithoutRowIdLocator(sql, failedResult)) {
         try {
           const fallbackSql = await buildRefreshSql(false);
@@ -5768,7 +5768,7 @@ export const useQueryStore = defineStore("query", () => {
     return refreshed;
   }
 
-  /** 释放单个页签的运行期状态：回滚事务、清空结果与执行态，但保留页签本身。 */
+  /** Release one tab's runtime state: roll back the transaction and clear results and execution state, but keep the tab itself. */
   function releaseTabRuntimeState(tab: QueryTab) {
     rollbackTabTransaction(tab, { resetAutoCommit: true });
     clearDataGridPendingSnapshotsForTab(tab.id);
@@ -5788,7 +5788,7 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 释放匹配的页签：关闭非 SQL 页签，并清空 SQL 页签的运行期状态（保留页签本身）。
+   * Release matching tabs: close non-SQL tabs and clear the runtime state of SQL tabs (keeping the tabs themselves).
    */
   function releaseTabsWhere(predicate: (tab: QueryTab) => boolean) {
     closeTabsWhere((tab) => predicate(tab) && tab.mode !== "query");
@@ -5800,26 +5800,26 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 删除连接时的页签处理：连接配置已从磁盘移除、无法再重连，因此策略与断开连接分开。
-   * - `none`：关闭该连接的全部页签（默认）
-   * - `sql`：保留全部 SQL 页签（`mode === "query"`），其余关闭
-   * - `pinned-sql`：只保留固定的 SQL 页签，其余关闭
-   * - `all`：不关闭任何页签，保留 SQL 文本与当前结果（与断开设置的「不关闭相关页签」一致）
+   * Tab handling when a connection is deleted: the config is already removed from disk and cannot reconnect, so the policy is separate from disconnecting.
+   * - `none`: close all of the connection's tabs (default)
+   * - `sql`: keep all SQL tabs (`mode === "query"`) and close the rest
+   * - `pinned-sql`: keep only pinned SQL tabs and close the rest
+   * - `all`: close no tabs, keeping SQL text and current results (same as the disconnect setting "don't close related tabs")
    *
-   * 关闭一律走非 force 路径（`closeScopedTabsWhere` → `beginBatchClose`）：干净页签立即关闭，
-   * 未保存的 SQL 草稿与表结构草稿都要经保存/放弃确认，删除连接不能静默丢改动。
+   * Closing always uses the non-force path (`closeScopedTabsWhere` → `beginBatchClose`): clean tabs close immediately,
+   * while unsaved SQL drafts and table structure drafts go through a save/discard prompt; deleting a connection must not silently drop changes.
    *
-   * 该连接下的**所有**页签都会记录原连接名（`detachedConnectionName`），便于新建同名连接后
-   * 重新绑定；包括因用户在确认框中选择取消而残留的页签。数据/结构等非 SQL 页签同样要标记：
-   * `keep-all-tabs` 会把它们一并保留，不标记就会一直指向已删除的连接
+   * **All** tabs of the connection record the original connection name (`detachedConnectionName`) so they can be rebound after a connection
+   * with the same name is created, including tabs left over because the user chose cancel in the prompt. Non-SQL tabs such as data/structure must be marked too:
+   * `keep-all-tabs` keeps them as well, and unmarked they would keep pointing at the deleted connection
    * （"Connection config not found"）。
    */
   function detachConnectionTabsForDelete(connectionId: string, options: { keep?: DeletedConnectionTabKeepMode; connectionName?: string } = {}) {
     const keepMode = options.keep ?? "none";
     const keep = keepMode === "all" ? () => true : keepMode === "pinned-sql" ? (tab: QueryTab) => tab.mode === "query" && tab.pinned === true : keepMode === "sql" ? (tab: QueryTab) => tab.mode === "query" : () => false;
     const connectionName = options.connectionName?.trim();
-    // 先给该连接下的页签打上脱离标记。关闭流程可能因为「未保存」确认被用户取消，
-    // 取消后残留的页签同样需要能按连接名重绑到新建的同名连接。
+    // Mark the connection's tabs as detached first. The close flow may be cancelled by the user at the "unsaved" prompt,
+    // and the tabs left after cancelling must also be rebindable by name to a new connection of the same name.
     if (connectionName) {
       for (const tab of tabs.value) {
         if (tab.connectionId !== connectionId) continue;
@@ -5827,7 +5827,7 @@ export const useQueryStore = defineStore("query", () => {
       }
     }
     if (keepMode === "all") {
-      // 连接已消失，任何未结束的事务都不可能再提交，但仍保留页签与已加载的结果。
+      // The connection is gone, so no open transaction can ever commit, but keep the tabs and loaded results.
       rollbackConnectionTransactions(connectionId);
       return;
     }
@@ -5836,11 +5836,11 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 新建同名连接后，把因删除连接而保留下来的 SQL 页签重新绑定到新连接。
-   * 返回重新绑定的页签数量；同名页签已指向该连接时只清除脱离标记。
+   * After a connection with the same name is created, rebind the SQL tabs kept from the deleted connection to it.
+   * Returns the number of rebound tabs; tabs of that name already pointing at this connection only get their detached flag cleared.
    *
-   * 页签自身记录的库优先——它可能指向该连接下的另一个库；只有页签没有库时才回落到
-   * 新连接的默认库，避免重绑把页签的执行上下文改掉。
+   * The tab's own database wins, since it may point at another database of the connection; only tabs without a database fall back to
+   * the new connection's default database, so rebinding does not change the tab's execution context.
    */
   function rebindDetachedTabs(connectionName: string, connectionId: string, database?: string): number {
     const name = connectionName.trim();
@@ -5863,11 +5863,11 @@ export const useQueryStore = defineStore("query", () => {
   }
 
   /**
-   * 连接生命周期边界（断开连接 / 关闭数据库连接 / 后端连接池失效重连）。
-   * 数据标签页的 tableMeta 为展示/编辑保留（不清除 UI、主键与编辑安全门控），
-   * 但清掉 freshness 戳：此后 openData 的 tab-local 暖缓存判定、激活路径的
-   * stale 判定、以及网格 reload 的 metadata age 判定全部按"冷缓存"处理，
-   * 即使位于 30s TTL 窗口内也会重新拉取结构（issue #6623）。
+   * Connection lifecycle boundary (disconnect / closing a database connection / backend pool invalidation and reconnect).
+   * Data tabs keep their tableMeta for display/editing (UI, primary keys and edit safety gating are not cleared),
+   * but the freshness stamp is cleared: from then on openData's tab-local warm cache check, the activation path's
+   * stale check, and the grid reload's metadata age check all treat it as a "cold cache",
+   * refetching the structure even inside the 30s TTL window (issue #6623).
    */
   function staleConnectionDataTabMetadata(connectionId: string, database?: string) {
     for (const tab of tabs.value) {
@@ -6464,7 +6464,7 @@ export const useQueryStore = defineStore("query", () => {
     const tab = tabs.value.find((t) => t.id === id);
     if (!tab) return;
     if (tab.schema === schema) {
-      // 同一个 Schema 再次被显式选择时，也要把它提升为执行作用域。
+      // When the same schema is explicitly selected again, it must also be promoted to the execution scope.
       if (schema !== undefined && options.schemaQualifiesSql) tab.schemaQualifiesSql = true;
       return;
     }
@@ -6483,8 +6483,8 @@ export const useQueryStore = defineStore("query", () => {
       clearExplain(tab);
     }
     tab.schema = schema;
-    // 只有显式选择才允许参与 SQL Server 的未限定表名改写；隐式来源（连接默认、
-    // 恢复的页签、保存的 SQL、外部文件）只更新浏览/补全上下文。
+    // Only explicit selection may take part in SQL Server's unqualified table name rewrite; implicit sources (connection default,
+    // restored tabs, saved SQL, external files) only update the browsing/completion context.
     tab.schemaQualifiesSql = schema !== undefined && options.schemaQualifiesSql === true ? true : undefined;
     if (tab.mode === "objects") tab.objectBrowser = { ...tab.objectBrowser, schema, filter: undefined, viewport: undefined };
     persistSavedSqlExecutionTarget(tab, options);
@@ -6550,16 +6550,16 @@ export const useQueryStore = defineStore("query", () => {
     if (tab) {
       if (options.rowIdentityPending) tab.tableMetaPending = true;
       tab.tableMeta = meta;
-      // 记录写入时的连接元数据代次：disconnect/关库/死池重连会使该代次递增，
-      // 代次失配视同冷缓存，即使位于 30s TTL 窗口内也会重建结构（issue #6623 /
-      // PR #6640）。同一代次内的多次写入与连接Store保持一致，无需额外入参。
+      // Record the connection metadata generation at write time: disconnect/closing the database/dead-pool reconnect bump it,
+      // and a mismatch counts as a cold cache, rebuilding the structure even inside the 30s TTL window (issue #6623 /
+      // PR #6640). Multiple writes within one generation stay consistent with connectionStore, so no extra parameter is needed.
       tab.tableMetaGeneration = useConnectionStore().metadataGenerationFor(tab.connectionId, tab.database) ?? 0;
       tab.tableMetaUpdatedAt = Date.now();
       if (meta.columns.length > 0) clearInvalidDataTabSortState(tab, meta.columns);
-      // 只有真实元数据（columns 非空）落地才结束行标识等待；多处调用方会先写
-      // columns/primaryKeys 为空的占位身份（如 useNavigationTargets），不得
-      // 借此提前解除编辑门控。失败/中止路径不清除——标签页保持只读是安全
-      // 兜底，刷新或重开表会重新加载元数据恢复
+      // Only real metadata (non-empty columns) ends the row identity wait; several callers first write
+      // placeholder identities with empty columns/primaryKeys (e.g. useNavigationTargets), which must not
+      // lift the edit gate early. Failure/abort paths do not clear it: keeping the tab read-only is the safe
+      // fallback, and refreshing or reopening the table reloads the metadata to recover
       if (meta.columns.length > 0 && !options.rowIdentityPending) tab.tableMetaPending = false;
     }
   }
@@ -7271,10 +7271,10 @@ export const useQueryStore = defineStore("query", () => {
       }
 
       if (!loaded) {
-        // 可编辑性所需的源表元数据加载，对所有数据库统一施加预算上限：慢元数据
-        // （如 SQLServer 只读账号、宽表、跨 schema 同义词）超时则先显示查询结果、
-        // 放弃本次结果可编辑；loadEditableQuerySource 仍在后台完成加载并写入缓存，
-        // 下次打开同一查询即可编辑（原先仅 Oracle/Xugu 有预算，其它库会被慢元数据阻塞）。
+        // Loading the source table metadata needed for editability is capped by a budget for all databases: if slow metadata
+        // (e.g. read-only SQL Server accounts, wide tables, cross-schema synonyms) times out, show the query results first
+        // and give up editability for this result; loadEditableQuerySource still finishes loading in the background and fills the cache,
+        // so the same query is editable next time (previously only Oracle/Xugu had a budget, and other databases were blocked by slow metadata).
         const loadedOrTimeout = await waitForQueryMetadataPreflight(loadEditableQuerySource(tab, analysis, source, conn, databaseType, executionDatabase, traceId, elapsed));
         if (loadedOrTimeout === QUERY_METADATA_PREFLIGHT_TIMEOUT) {
           queryExecutionLog("info", "metadata:preflight:timeout", {
@@ -8068,9 +8068,9 @@ export const useQueryStore = defineStore("query", () => {
         if (execution.cancelled()) return false;
       }
       const targetSchema = resumedExecutionTarget ? resumedExecutionTarget.schema : targetContext?.scope === "connection" ? undefined : (databaseTargetContext?.schema ?? executionTarget?.schema ?? tab.schema);
-      // SQL Server 没有会话级 Schema：schema 参数只用于把未限定表名改写成
-      // `[schema].[table]`。多库/批量恢复目标里的 schema 是上次真正下发过的值，
-      // 页签 schema 则必须由用户显式选择，避免默认/恢复的 schema 改变 SQL 语义。
+      // SQL Server has no session-level schema: the schema parameter only rewrites unqualified table names
+      // to `[schema].[table]`. In multi-database/batch restore targets the schema is the value actually sent last time;
+      // a tab schema must be chosen explicitly by the user, so a default or restored schema never changes SQL semantics.
       const schemaFromExplicitTarget = resumedExecutionTarget?.schema !== undefined || databaseTargetContext?.schema !== undefined || executionTarget?.schema !== undefined;
       const schemaQualifiesSql = schemaFromExplicitTarget || tab.schemaQualifiesSql === true;
       const executionSchema = connectionQueryExecutionSchema(conn, targetDatabase, sqlServerQualifiesSqlWithTabSchema(conn) && !schemaQualifiesSql ? undefined : targetSchema, tab.mode === "data");
@@ -9370,9 +9370,9 @@ export const useQueryStore = defineStore("query", () => {
       const successfulOracleSchemaChanges = usesOracleStickyTransactionState(effectiveDbType) ? results.filter((result) => result.execution_error !== true && isOracleCurrentSchemaStatement(result.sourceStatement)).length : 0;
       const successfulSapHanaSchemaChanges = effectiveDbType === "saphana" ? results.filter((result) => result.execution_error !== true && isSapHanaSetSchemaStatement(result.sourceStatement)).length : 0;
       const sqlServerUseDatabase = effectiveDbType === "sqlserver" ? annotatedResults.useDatabase : undefined;
-      // MySQL 家族（含 Doris/StarRocks）的 `USE db` 同样会切走会话的当前库，标签库名
-      // 要跟着走，否则工具栏、标签标题和侧栏仍指向旧库（#9941）。SQL Server 走上面的
-      // 分支，它有额外的事务与 reset 语义。
+      // In the MySQL family (including Doris/StarRocks), `USE db` also switches the session's current database, so the tab database
+      // must follow, otherwise the toolbar, tab title and sidebar still point at the old one (#9941). SQL Server takes the branch above
+      // because it has extra transaction and reset semantics.
       const mysqlUseDatabase = switchesDatabaseWithUseStatement(effectiveDbType) ? annotatedResults.useDatabase : undefined;
       if (hiddenPrimaryKeys.length > 0 && results.length === 1) {
         const hiddenIndexes = hiddenResultColumnIndexes(results[0]!.columns, hiddenPrimaryKeys);
@@ -10084,7 +10084,7 @@ export const useQueryStore = defineStore("query", () => {
     applyLocalSortView(tab);
     tab.resultTotalRowCount = undefined;
     tab.resultTotalRowCountLoading = false;
-    // results 数组未变，估算值与当前激活的 result 无关，可直接复用
+    // The results array is unchanged and the estimate does not depend on the active result, so it can be reused
     touchResult(tab, Date.now(), { reuseEstimatedBytes: true });
     tab.queryAnalysis = undefined;
     tab.querySourceColumns = undefined;
@@ -10524,8 +10524,8 @@ export const useQueryStore = defineStore("query", () => {
       if (assessment.risk !== "read" || assessment.statements.length !== 1 || (statement?.firstKeyword !== "select" && statement?.firstKeyword !== "with")) return cachedResultForExport();
     }
     const executionDatabase = location.database;
-    // main 引入全局查询超时：queryTimeoutSecsForConnection 现需传入全局默认值；
-    // settingsStore 取 defineStore 顶层声明的实例（本函数无局部覆盖）。
+    // main introduced a global query timeout: queryTimeoutSecsForConnection now takes the global default;
+    // settingsStore is the instance declared at the top level of defineStore (this function has no local override).
     const queryTimeoutSecs = queryTimeoutSecsForConnection(conn, settings.globalQueryTimeoutSecs);
     const useAgentCursor = usesAgentCursorForQuery(conn?.db_type, conn?.driver_profile);
     const queryBaseSql = effectiveDbType === "mysql" ? stripMysqlClientDisplayCommand(baseSql) : baseSql;

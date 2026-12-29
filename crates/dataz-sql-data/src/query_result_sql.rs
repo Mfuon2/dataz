@@ -847,9 +847,9 @@ pub fn build_sorted_query_sql(options: SortedQuerySqlOptions) -> QuerySqlBuildRe
         {
             return err("unsupported");
         }
-        // 词法扫描在标准串反斜杠、Oracle `q'...'` 字面量等场景会漏掉结尾
-        // ORDER BY；定位不到就无法安全剥离，追加第二个 ORDER BY 会被
-        // Oracle 系拒绝。
+        // The lexical scan misses a trailing ORDER BY with standard-string backslashes, Oracle `q'...'` literals and
+        // similar cases; if it cannot be located it cannot be stripped safely, and appending a second ORDER BY is
+        // rejected by the Oracle family.
         let order_by_index = find_top_level_trailing_order_by(statement);
         if order_by_index.is_none() && query.order_by.is_some() {
             return err("unsupported");
@@ -954,11 +954,11 @@ pub fn build_sorted_query_sql(options: SortedQuerySqlOptions) -> QuerySqlBuildRe
         && !has_top_level_select_top(statement)
         && !sql_server_ast_has_offset_or_fetch(statement)
     {
-        // 词法定位不到结尾 ORDER BY（`#` 临时表/反斜杠字符串）时无法把它从
-        // 派生表包装里剥掉，SQL Server 会拒绝包装后的语句。
-        // 例外：带 TOP 或 OFFSET/FETCH 的语句在派生表里允许保留 ORDER BY
-        // （T-SQL Msg 1033 的豁免条件），`sql_server_statement_for_derived_table`
-        // 对这类语句本就原样包装，无需剥除。
+        // When the lexer cannot locate the trailing ORDER BY (`#` temp tables / backslash strings) it cannot be
+        // stripped from the derived-table wrapper, and SQL Server rejects the wrapped statement.
+        // Exception: statements with TOP or OFFSET/FETCH may keep ORDER BY inside a derived table
+        // (the T-SQL Msg 1033 exemption); `sql_server_statement_for_derived_table`
+        // already wraps such statements unchanged, so nothing needs stripping.
         return err("unsupported");
     }
     let wrapped_statement = if options.database_type == Some(DatabaseType::SqlServer) {
@@ -1186,14 +1186,14 @@ fn has_top_level_select_into(sql: &str) -> bool {
 
 fn add_sql_server_offset_fetch(statement: &str, limit: usize, offset: usize) -> Option<String> {
     // FOR JSON/XML produces an unnamed result value and cannot be projected
-    // from a derived table used by Dataz pagination. 词法扫描在 `#` 临时表、
-    // 反斜杠字符串后会漏检顶层 FOR JSON/XML，AST 检测补位。
+    // from a derived table used by Dataz pagination. The lexical scan misses a top-level
+    // FOR JSON/XML after `#` temp tables or backslash strings; AST detection fills the gap.
     if has_top_level_for_output_clause(statement) || sql_server_ast_has_for_output_clause(statement) {
         return None;
     }
-    // 用户已写 OFFSET/FETCH 时必须原样保留，不能再注入 TOP（两者同块会被 SQL Server 拒绝）。
-    // 词法检测与 AST 检测任一命中即视为已有分页：词法扫描器在 # 临时表、
-    // 反斜杠字符串等场景会漏检，AST 检测负责把这些情况补上。
+    // A user-written OFFSET/FETCH must be kept as-is and TOP must not be injected (SQL Server rejects both in one block).
+    // Either lexical or AST detection counts as existing pagination: the lexical scanner misses # temp tables,
+    // backslash strings and similar cases, and AST detection covers them.
     if has_top_level_offset_fetch_next(statement) || sql_server_ast_has_offset_or_fetch(statement) {
         return (offset == 0).then(|| statement.to_string());
     }
@@ -1207,8 +1207,8 @@ fn add_sql_server_offset_fetch(statement: &str, limit: usize, offset: usize) -> 
 
     // TOP injected into the first SELECT only bounds that branch of a UNION /
     // INTERSECT / EXCEPT, so the combined result comes out wrong. Bound the
-    // whole statement instead. 词法扫描在 `#` 临时表、反斜杠字符串后会漏检
-    // set 操作符，AST 检测补位。
+    // whole statement instead. The lexical scan misses set operators after `#` temp tables
+    // or backslash strings; AST detection fills the gap.
     if has_top_level_set_operator(statement) || sql_server_ast_has_set_operator(statement) {
         return Some(add_sql_server_rowcount_pagination(statement, limit, offset));
     }
@@ -1222,9 +1222,9 @@ fn add_sql_server_offset_fetch(statement: &str, limit: usize, offset: usize) -> 
         return Some(inject_sql_server_top(statement, limit));
     }
 
-    // 词法扫描对 `#` 临时表、反斜杠字符串等会漏掉结尾 ORDER BY；此时 ROW_NUMBER
-    // 包装会把 ORDER BY 留在派生表里并被 SQL Server 拒绝，也不应按 (SELECT NULL)
-    // 排序。退回 ROWCOUNT 封顶执行，保留原语句和用户排序。
+    // The lexical scan misses a trailing ORDER BY after `#` temp tables, backslash strings, etc.; a ROW_NUMBER
+    // wrapper would then leave ORDER BY in the derived table, which SQL Server rejects, and ordering by (SELECT NULL)
+    // is wrong too. Fall back to a ROWCOUNT-capped run that keeps the original statement and the user's ordering.
     if order_by_index.is_none() && sql_server_ast_has_order_by(statement) {
         return Some(add_sql_server_rowcount_pagination(statement, limit, offset));
     }
@@ -2243,12 +2243,12 @@ fn sql_server_count_sql(statement: &str) -> Option<String> {
                 || query.fetch.is_some(),
         )
     };
-    // 词法扫描在 `#` 临时表、反斜杠字符串后会漏掉结尾 ORDER BY（见
-    // sql_server_ast_has_order_by）。定位不到就不能原样塞进派生表：SQL Server
-    // 拒绝派生表里的 ORDER BY。改走下面的 AST 重写分支，由它剥掉 ORDER BY。
-    // 例外：带 TOP 或 OFFSET/FETCH 的语句在派生表里允许保留 ORDER BY
-    // （T-SQL Msg 1033 的豁免条件），而且 AST 重写分支遇 TOP 会放弃精确计数，
-    // 因此这类语句仍走原样包装，保住精确行数。
+    // The lexical scan misses a trailing ORDER BY after `#` temp tables or backslash strings (see
+    // sql_server_ast_has_order_by). If it cannot be located the statement cannot go into a derived table as-is: SQL Server
+    // rejects ORDER BY in derived tables. Use the AST rewrite branch below, which strips the ORDER BY.
+    // Exception: statements with TOP or OFFSET/FETCH may keep ORDER BY inside a derived table
+    // (the T-SQL Msg 1033 exemption), and the AST rewrite branch gives up exact counts on TOP,
+    // so such statements still use the unchanged wrapper to keep the exact row count.
     let hidden_order_by = ast_has_order_by
         && find_top_level_trailing_order_by(statement).is_none()
         && !has_top_level_select_top(statement)
@@ -2445,10 +2445,10 @@ fn has_top_level_limit(sql: &str) -> bool {
     top_level_sql_tokens(sql).iter().any(|token| token.text == "LIMIT") || ast_top_level_limit(sql).is_some()
 }
 
-/// 词法扫描在字符串里的反斜杠（Postgres 标准串、SQLite 等）会让引号配对错乱，
-/// 漏掉顶层 LIMIT；AST 解析不受影响，作为 `has_top_level_limit` /
-/// `top_level_limit_row_count` 的补位。外层 `None` 表示没有顶层行数上限
-/// （单独的 `OFFSET` 不算），内层 `None` 表示有上限但行数不是字面量。
+/// Backslashes inside strings (Postgres standard strings, SQLite, etc.) break the lexical scan's quote pairing
+/// and it misses a top-level LIMIT; AST parsing is unaffected and backs up `has_top_level_limit` /
+/// `top_level_limit_row_count`. Outer `None` means no top-level row cap
+/// (a bare `OFFSET` does not count); inner `None` means there is a cap but the row count is not a literal.
 fn ast_top_level_limit(sql: &str) -> Option<Option<usize>> {
     let statements = Parser::parse_sql(&GenericDialect {}, sql).ok()?;
     let [Statement::Query(query)] = statements.as_slice() else {
@@ -2673,28 +2673,28 @@ fn has_top_level_offset_fetch_next(sql: &str) -> bool {
     has_offset && has_fetch_next
 }
 
-/// 用 sqlparser AST 判断 SQL Server 语句顶层是否已带 OFFSET 或 FETCH。
-/// 词法扫描器（top_level_sql_tokens）存在三类漏检：
-/// 1. 把 `#`/`##` 临时表前缀当成注释跳过到行尾，丢掉同一行后面的 OFFSET/FETCH；
-/// 2. 要求 OFFSET 与 FETCH NEXT 同时出现，漏掉只写 `OFFSET n ROWS` 的合法语句；
-/// 3. 把字符串里的反斜杠当转义符，引号配对错乱后丢失后续词法。
+/// Uses the sqlparser AST to check whether a SQL Server statement already has a top-level OFFSET or FETCH.
+/// The lexical scanner (top_level_sql_tokens) has three blind spots:
+/// 1. it treats the `#`/`##` temp-table prefix as a comment and skips to end of line, losing a later OFFSET/FETCH on that line;
+/// 2. it requires OFFSET and FETCH NEXT together, missing valid statements with only `OFFSET n ROWS`;
+/// 3. it treats backslashes in strings as escapes, so broken quote pairing loses the rest of the tokens.
 ///
-/// AST 解析不受这些影响，因此作为补充检测，避免向已有分页的语句注入 TOP。
+/// AST parsing is unaffected, so it serves as a supplementary check that avoids injecting TOP into already-paginated statements.
 fn sql_server_ast_has_offset_or_fetch(statement: &str) -> bool {
-    // 解析失败时返回 false，交由原有词法检测结果决定，不改变既有行为。
+    // On parse failure return false and let the existing lexical result decide; existing behaviour is unchanged.
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
     };
     let [Statement::Query(query)] = statements.as_slice() else {
         return false;
     };
-    // OFFSET 挂在 limit_clause 里（可能是 `OFFSET n ROWS` 单独出现，也可能与 FETCH 同时出现）。
+    // OFFSET lives in limit_clause (either `OFFSET n ROWS` alone or together with FETCH).
     let has_offset = matches!(&query.limit_clause, Some(LimitClause::LimitOffset { offset: Some(_), .. }));
     has_offset || query.fetch.is_some()
 }
 
-/// 词法扫描器对 `#` 临时表、反斜杠字符串等会漏掉结尾 ORDER BY，AST 解析不受影响。
-/// 用于判断这类语句是否带有无法定位的顶层 ORDER BY：定位不到就不能安全地包派生表。
+/// The lexical scanner misses a trailing ORDER BY after `#` temp tables, backslash strings, etc.; AST parsing is unaffected.
+/// Used to tell whether such a statement has a top-level ORDER BY that cannot be located: if so, it cannot safely be wrapped in a derived table.
 fn sql_server_ast_has_order_by(statement: &str) -> bool {
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
@@ -2705,8 +2705,8 @@ fn sql_server_ast_has_order_by(statement: &str) -> bool {
     query.order_by.is_some()
 }
 
-/// 词法扫描器对 `#` 临时表、反斜杠字符串等会漏掉顶层 set 操作符（UNION 等）；
-/// 此时给第一个分支注入 TOP 会返回错误的合并结果，AST 解析补位。
+/// The lexical scanner misses top-level set operators (UNION, etc.) after `#` temp tables, backslash strings, etc.;
+/// injecting TOP into the first branch would then return a wrong combined result, so AST parsing fills the gap.
 fn sql_server_ast_has_set_operator(statement: &str) -> bool {
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
@@ -2717,8 +2717,8 @@ fn sql_server_ast_has_set_operator(statement: &str) -> bool {
     matches!(query.body.as_ref(), SetExpr::SetOperation { .. })
 }
 
-/// 词法扫描器对 `#` 临时表、反斜杠字符串等会漏掉顶层 FOR JSON/XML；
-/// 这类语句与词法可见时一样不支持分页，AST 解析补位。
+/// The lexical scanner misses a top-level FOR JSON/XML after `#` temp tables, backslash strings, etc.;
+/// such statements are no more pageable than when the lexer sees them; AST parsing fills the gap.
 fn sql_server_ast_has_for_output_clause(statement: &str) -> bool {
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
@@ -3965,8 +3965,8 @@ mod tests {
         }
     }
 
-    // 词法扫描在标准串反斜杠、Oracle `q'...'` 字面量后会漏掉结尾 ORDER BY；
-    // 定位不到就不能追加第二个 ORDER BY（Oracle 系会直接拒绝）。
+    // The lexical scan misses a trailing ORDER BY after standard-string backslashes or Oracle `q'...'` literals;
+    // if it cannot be located a second ORDER BY must not be appended (the Oracle family rejects it outright).
     #[test]
     fn oceanbase_sort_rejects_lexically_hidden_order_by() {
         for sql in ["SELECT * FROM t WHERE p = 'C:\\' ORDER BY id", "SELECT * FROM t WHERE p = q'[it's]' ORDER BY id"] {
@@ -3985,8 +3985,8 @@ mod tests {
             assert_eq!(sorted.reason.as_deref(), Some("unsupported"), "{sql}");
         }
 
-        // 对照：完全没有 ORDER BY 时照常在末尾追加序号排序；这条路径就是
-        // `order_by_index.unwrap_or(statement.len())` 的 None 分支。
+        // Control case: with no ORDER BY at all, the index ordering is appended at the end as usual; this path is
+        // the None branch of `order_by_index.unwrap_or(statement.len())`.
         let sorted = build_sorted_query_sql(SortedQuerySqlOptions {
             original_sql: "SELECT * FROM t".into(),
             database_type: Some(DatabaseType::OceanbaseOracle),
@@ -4209,7 +4209,7 @@ mod tests {
 
     /// Query shape from issue #7832: a MySQL GROUP BY over a LEFT JOIN with an
     /// aggregated derived table, COUNT(DISTINCT IF(...)) in the projection, and
-    /// inline `-- 中文` line comments. Locks in the invariants that keep Dataz's
+    /// inline Chinese `--` line comments. Locks in the invariants that keep Dataz's
     /// derived page/count SQL row-count-identical to the user's statement:
     /// the statement splitter must keep it a single statement, the page SQL
     /// must preserve the GROUP BY while injecting deterministic pagination,
@@ -4298,7 +4298,7 @@ mod tests {
         assert_eq!(result.sql.unwrap(), "SELECT id, name FROM users LIMIT 100 OFFSET 200;");
     }
 
-    // 词法扫描在标准串（反斜杠）后漏掉顶层 LIMIT 时，不能再追加第二个 LIMIT。
+    // When the lexical scan misses a top-level LIMIT after a standard string (backslash), a second LIMIT must not be appended.
     #[test]
     fn postgres_hidden_limit_is_not_appended_twice() {
         for (offset, expected) in [
@@ -4317,7 +4317,7 @@ mod tests {
         }
     }
 
-    // 隐藏的 LIMIT 比页大小更宽时，与可见场景一致：包一层并保持页大小。
+    // A hidden LIMIT wider than the page size behaves like the visible case: wrap it and keep the page size.
     #[test]
     fn postgres_hidden_limit_over_page_size_is_wrapped() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -4334,7 +4334,7 @@ mod tests {
         );
     }
 
-    // 只有 OFFSET 的语句不算已限行，不能被 AST 补位误判成"已有分页"。
+    // A statement with only OFFSET is not row-limited and must not be misjudged by the AST fallback as "already paginated".
     #[test]
     fn postgres_offset_only_query_still_gets_a_limit() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -4479,7 +4479,7 @@ mod tests {
         }
     }
 
-    // 词法扫描漏检的 set 操作符同样不能被 TOP 只盖住第一个分支。
+    // Set operators missed by the lexical scan must not let TOP cover only the first branch either.
     #[test]
     fn sqlserver_hidden_set_operations_use_rowcount_instead_of_limiting_first_branch() {
         for (original, expected) in [
@@ -5035,8 +5035,8 @@ mod tests {
         }
     }
 
-    // 词法扫描漏检的结尾 ORDER BY 不能原样塞进 COUNT 派生表（SQL Server 拒绝），
-    // 走 AST 重写分支剥离后再计数。
+    // A trailing ORDER BY missed by the lexical scan cannot go into the COUNT derived table as-is (SQL Server rejects it);
+    // the AST rewrite branch strips it before counting.
     #[test]
     fn sqlserver_count_strips_lexically_hidden_order_by() {
         for (original, expected) in [
@@ -5058,8 +5058,8 @@ mod tests {
 
     #[test]
     fn sqlserver_count_wraps_top_with_lexically_hidden_order_by() {
-        // T-SQL 允许派生表在带 TOP / OFFSET-FETCH 时保留 ORDER BY（Msg 1033 豁免），
-        // 这类语句即使词法定位不到 ORDER BY 也应原样包装，保住精确行数。
+        // T-SQL lets a derived table keep ORDER BY when it has TOP / OFFSET-FETCH (the Msg 1033 exemption),
+        // so such statements should be wrapped as-is even when the lexer cannot locate ORDER BY, keeping the exact row count.
         for original in [
             "SELECT TOP (100) * FROM #Orders ORDER BY id",
             "SELECT * FROM #Orders ORDER BY id OFFSET 10 ROWS FETCH NEXT 20 ROWS ONLY",
@@ -5198,7 +5198,7 @@ mod tests {
         assert_eq!(plan.exact_query_row_bound, None);
     }
 
-    // 词法扫描漏检的顶层 FOR JSON/XML 与可见时一致：不包装、不分页（否则首页被 TOP 静默截断、后续页生成非法 SQL）。
+    // A top-level FOR JSON/XML missed by the lexical scan is handled like a visible one: no wrapping, no paging (otherwise TOP silently truncates the first page and later pages produce invalid SQL).
     #[test]
     fn sqlserver_hidden_json_output_also_skips_wrappers() {
         for original in ["SELECT * FROM #t FOR JSON PATH", "SELECT * FROM t WHERE p = 'C:\\' FOR JSON PATH"] {
@@ -5860,8 +5860,8 @@ WHERE u.id = picked.id;
         }
     }
 
-    // 临时表 #tmp 会让词法扫描器把同一行后面的 OFFSET/FETCH 当成注释丢掉，
-    // 必须靠 AST 检测拦住 TOP 注入，否则 SQL Server 报“TOP 不能与 OFFSET 同用”。
+    // A #tmp temp table makes the lexical scanner treat a later OFFSET/FETCH on the same line as a comment,
+    // so AST detection must block TOP injection, or SQL Server reports that TOP cannot be used with OFFSET.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_with_temp_table_on_same_line() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5875,7 +5875,7 @@ WHERE u.id = picked.id;
         assert_eq!(result.sql.unwrap(), "SELECT * FROM #tmp ORDER BY id OFFSET 0 ROWS FETCH NEXT 62000 ROWS ONLY");
     }
 
-    // 全局临时表 ##tmp 同样不能被注入 TOP。
+    // A global ##tmp temp table must not get TOP injected either.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_with_global_temp_table() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5889,7 +5889,7 @@ WHERE u.id = picked.id;
         assert_eq!(result.sql.unwrap(), "SELECT * FROM ##tmp ORDER BY id OFFSET 0 ROWS FETCH NEXT 62000 ROWS ONLY");
     }
 
-    // 只写 OFFSET 不写 FETCH NEXT 也是 SQL Server 合法分页写法，同样不能注入 TOP。
+    // OFFSET without FETCH NEXT is also valid SQL Server paging, so TOP must not be injected either.
     #[test]
     fn keeps_sqlserver_offset_without_fetch_next() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5903,7 +5903,7 @@ WHERE u.id = picked.id;
         assert_eq!(result.sql.unwrap(), "SELECT * FROM t ORDER BY id OFFSET 0 ROWS");
     }
 
-    // 字符串里的反斜杠会让词法扫描器引号配对错乱，AST 检测需补位。
+    // Backslashes in strings break the lexical scanner's quote pairing; AST detection fills the gap.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_with_backslash_string() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5921,8 +5921,8 @@ WHERE u.id = picked.id;
         );
     }
 
-    // `#` 临时表/反斜杠字符串让词法扫描漏掉结尾 ORDER BY 时，offset > 0 不能走
-    // ROW_NUMBER 派生表包装（SQL Server 拒绝派生表里的 ORDER BY），退回 ROWCOUNT 封顶。
+    // When `#` temp tables / backslash strings make the lexical scan miss the trailing ORDER BY, offset > 0 must not use
+    // the ROW_NUMBER derived-table wrapper (SQL Server rejects ORDER BY in derived tables); fall back to the ROWCOUNT cap.
     #[test]
     fn sqlserver_hidden_order_by_uses_bounded_rowcount_pagination() {
         for (original, expected) in [
@@ -5947,7 +5947,7 @@ WHERE u.id = picked.id;
         }
     }
 
-    // UNION 顶层的 OFFSET/FETCH 也不能被注入 TOP。
+    // A top-level OFFSET/FETCH on a UNION must not get TOP injected either.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_after_union() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -8795,7 +8795,7 @@ WHERE u.id = picked.id;
         );
     }
 
-    // 词法扫描漏检的结尾 ORDER BY 无法从排序包装里剥离，直接拒绝而不是生成非法 SQL。
+    // A trailing ORDER BY missed by the lexical scan cannot be stripped from the sort wrapper, so reject instead of generating invalid SQL.
     #[test]
     fn sqlserver_sort_rejects_lexically_hidden_order_by() {
         for original in ["SELECT * FROM t WHERE p = 'C:\\' ORDER BY id", "SELECT id FROM #t ORDER BY id"] {
@@ -8817,8 +8817,8 @@ WHERE u.id = picked.id;
 
     #[test]
     fn sqlserver_sort_wraps_top_with_lexically_hidden_order_by() {
-        // T-SQL 允许派生表在带 TOP / OFFSET-FETCH 时保留 ORDER BY（Msg 1033 豁免），
-        // 排序包装应照常生成而不是拒绝。
+        // T-SQL lets a derived table keep ORDER BY when it has TOP / OFFSET-FETCH (the Msg 1033 exemption),
+        // so the sort wrapper should be generated as usual instead of rejected.
         for original in [
             "SELECT TOP (100) * FROM #Orders ORDER BY id",
             "SELECT * FROM #Orders ORDER BY id OFFSET 10 ROWS FETCH NEXT 20 ROWS ONLY",

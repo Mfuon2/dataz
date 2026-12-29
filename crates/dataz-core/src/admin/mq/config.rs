@@ -465,7 +465,7 @@ mod tests {
         assert_eq!(tls.client_cert_path, "/certs/client.crt");
         assert_eq!(tls.client_key_path, "/certs/client.key");
 
-        // 没有 tls section 时字段缺省为 None，不影响旧连接反序列化。
+        // Without a tls section the field defaults to None, so older connections still deserialize.
         let legacy: MqAdminConfig =
             serde_json::from_value(serde_json::json!({ "systemKind": "kafka", "adminUrl": "" })).unwrap();
         assert!(legacy.tls.is_none());

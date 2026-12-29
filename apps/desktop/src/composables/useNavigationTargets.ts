@@ -110,20 +110,20 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
     columns: [],
     primaryKeys: [],
   });
-  // 占位身份的行标识未知：真实元数据落地（下方 getColumns 成功后的 setTableMeta）
-  // 前编辑/保存保持禁用，防止数据查询先返回时整行 WHERE 保存路径短暂可用（#3727）
+  // The placeholder identity has no known row identifier: until real metadata lands (setTableMeta after getColumns succeeds below),
+  // editing/saving stays disabled so the whole-row WHERE save path isn't briefly available if the data query returns first (#3727)
   if (targetTab) targetTab.tableMetaPending = true;
-  // 立即作废旧执行代次：旧导航在途的 executeTabSql 结果按 executionId 比对
-  // 落地，仅置 isExecuting 不会替换 executionId，旧结果仍可能写入本 tab。
-  // preparationId 同时参与 isCurrentTarget：用户在准备期点击停止会清掉
-  // executionId，后续异步返回后不得再启动查询（同 refreshPreparationId 模式）
+  // Invalidate the old execution generation immediately: in-flight executeTabSql results from the old navigation are matched
+  // by executionId, and only setting isExecuting doesn't replace executionId, so old results could still land in this tab.
+  // preparationId also takes part in isCurrentTarget: clicking Stop during preparation clears
+  // executionId, and later async returns must not start the query (same pattern as refreshPreparationId)
   const preparationId = uuid();
   queryStore.setExecutingWithId(tabId, preparationId);
-  // 侧边栏 openData 可能接管同一 tab：每次异步返回后必须校验（1）本次
-  // 导航仍是该 tab 的最新代次，（2）tab 未被其他流程改指别的
-  // 目标，（3）准备期 executionId 未被停止/接管清除。否则旧请求晚返回会用
-  // A 的元数据覆盖新目标 B 的占位并解除 pending，造成结果属于 B、写入目标
-  // 却是 A 的错位
+  // Sidebar openData may take over the same tab: after every async return check that (1) this
+  // navigation is still the tab's latest generation, (2) no other flow has pointed the tab at a different
+  // target, and (3) the preparation executionId hasn't been cleared by stop/takeover. Otherwise a late old request would
+  // overwrite new target B's placeholder with A's metadata and clear pending, leaving results from B written against
+  // target A
   const navigationToken = beginDataTabNavigation(tabId);
   const isCurrentTarget = () =>
     isCurrentDataTabNavigation(tabId, navigationToken) &&
@@ -137,17 +137,17 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
         tableName: target.tableName,
       },
     );
-  // 仅首次 executeTabSql 前有效：executeTabSql 会替换 executionId、完成后清空，
-  // 之后的落地点（元数据/fallback）回到 isCurrentTarget 判定。
-  // isCancelling 必须同查：停止请求先同步置 isCancelling，等 cancelQuery 返回
-  // 才清 executionId——这个窗口内准备流程不得启动查询
+  // Only valid before the first executeTabSql: executeTabSql replaces executionId and clears it when done,
+  // after which landing points (metadata/fallback) go back to isCurrentTarget.
+  // isCancelling must be checked too: a stop request sets isCancelling synchronously and only clears executionId
+  // once cancelQuery returns — the preparation flow must not start a query in that window
   const isPreparationCurrent = () => {
     const currentTab = queryStore.tabs.find((tab) => tab.id === tabId);
     return isCurrentTarget() && currentTab?.executionId === preparationId && !currentTab.isCancelling;
   };
-  // 区分外层 catch 的判定：准备期（首次 executeTabSql 前）reject 用
-  // isPreparationCurrent——停止/接管后的迟到错误不得写入；首次执行之后
-  // preparationId 正常失效，回到 isCurrentTarget，真实错误仍要展示
+  // Distinguishes the outer catch: during preparation (before the first executeTabSql) a reject uses
+  // isPreparationCurrent — late errors after stop/takeover must not be written; after the first execution
+  // preparationId normally expires and isCurrentTarget applies again, so real errors are still shown
   let firstExecuteStarted = false;
   options.onOpened?.(tabId);
 
@@ -200,8 +200,8 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
         targetTab.orderByInput = savedOrderBy ?? defaultSort.orderBy;
       }
       await queryStore.executeTabSql(tabId, sql, { pagination: { limit: pageLimit, offset: 0 } });
-      // 保存的默认筛选/排序随首查失败（列被删/改名，schema 漂移）：镜像 #12647
-      // 的降级契约——清掉过期默认值并不带它们重试一次，表仍能打开
+      // The saved default filter/sort failed with the first query (column dropped/renamed, schema drift): mirror #12647's
+      // fallback contract — clear the stale defaults and retry once without them so the table still opens
       if (savedQuery && isCurrentTarget() && shouldRetryWithoutTableDataQueryDefaults(savedQuery, queryStore.tabs.find((tab) => tab.id === tabId)?.result)) {
         removeTableDataQueryDefaults({ ...target, schema: tableSchema });
         const plainSql = await buildTableSelectSql({
@@ -289,8 +289,8 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
       primaryKeys: eagerPrimaryKeys,
     });
     firstExecuteStarted = true;
-    // 取消计数快照：isCancelling 是瞬态的（取消失败/查询先完成会被清掉），
-    // 比对计数才能跨越 executeTabSql 生命周期识别"执行期间用户请求过停止"
+    // Cancel-count snapshot: isCancelling is transient (cleared when cancel fails or the query finishes first);
+    // comparing counts identifies "user requested stop during execution" across the executeTabSql lifecycle
     const cancelCountBeforeExecute = queryStore.tabs.find((tab) => tab.id === tabId)?.cancelRequestCount ?? 0;
     if (targetTab) {
       if (savedQuery?.whereInput) targetTab.whereInput = savedQuery.whereInput;
@@ -298,18 +298,18 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
     }
     await queryStore.executeTabSql(tabId, sql, { pagination: { limit: pageLimit, offset: 0 } });
     if (!isCurrentTarget()) return;
-    // 首次查询被停止/失败（executeTabSql 以 Error 结果表达，不抛出）时，
-    // 后续不得自动启动第二次查询（synthetic row-id/TDengine 重查）——用户
-    // 停止了查询，流程不能替他再跑一次；元数据落地不受影响
+    // If the first query was stopped/failed (executeTabSql reports it as an Error result, not a throw),
+    // don't automatically start a second query (synthetic row-id/TDengine re-query) — the user
+    // stopped the query and the flow must not rerun it for them; metadata landing is unaffected
     const tabAfterFirstExecute = queryStore.tabs.find((tab) => tab.id === tabId);
     const firstResult = tabAfterFirstExecute?.result;
     const cancelRequestedDuringExecute = (tabAfterFirstExecute?.cancelRequestCount ?? 0) > cancelCountBeforeExecute;
     const firstQueryFailed = cancelRequestedDuringExecute || tabAfterFirstExecute?.isCancelling === true || (firstResult !== undefined && isQueryExecutionErrorResult(firstResult));
     if (!savedOrderBy && !firstQueryFailed && targetTab) applyTableDefaultSortResult(targetTab, defaultSort, queryStore.sortTabResultLocally);
-    // 引擎拒绝合成行定位器（Hologres 等无系统列的 PG 兼容引擎拒 tableoid/
-    // ctid/xmin，#12647）：首查 SQL 带 __DBX_ROWID 而失败时，去掉定位器重试
-    // 一次，表仍可打开（只读）；成功后记住该连接，后续打开直接跳过定位器。
-    // 与侧边栏打开/数据页签刷新路径同一降级契约；用户主动停止不重试。
+    // The engine rejects the synthetic row locator (PG-compatible engines without system columns, like Hologres, reject tableoid/
+    // ctid/xmin, #12647): if the first query with __DBX_ROWID fails, retry once without the locator
+    // so the table still opens (read-only); on success remember the connection and skip the locator on later opens.
+    // Same fallback contract as the sidebar open / data tab refresh paths; no retry when the user stopped it.
     if (!cancelRequestedDuringExecute && tabAfterFirstExecute?.isCancelling !== true && shouldRetryWithoutRowIdLocator(sql, firstResult)) {
       const fallbackSql = await buildTableSelectSql({ ...tableSelectSqlOptions, includeRowId: false });
       if (!isCurrentTarget() || !isCurrentGeneration()) return;
@@ -319,9 +319,9 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
       const retryTab = queryStore.tabs.find((tab) => tab.id === tabId);
       if (shouldKeepRowIdLocatorDisabled(retryTab?.result)) markRowIdLocatorUnsupportedForError(target.connectionId, locatorTableKey, queryResultErrorText(firstResult));
     }
-    // 保存的默认筛选/排序随首查执行失败（列被删/改名，schema 漂移）：镜像
-    // #12647 的降级契约——清掉过期默认值并不带它们重试一次，表仍能打开；
-    // 用户主动停止不重试（与上方行定位器降级同一取消判定）。
+    // The saved default filter/sort failed with the first query (column dropped/renamed, schema drift): mirror
+    // #12647's fallback contract — clear the stale defaults and retry once without them so the table still opens;
+    // no retry when the user stopped it (same cancel check as the row-locator fallback above).
     if (!cancelRequestedDuringExecute && tabAfterFirstExecute?.isCancelling !== true && shouldRetryWithoutTableDataQueryDefaults(savedQuery, firstResult)) {
       removeTableDataQueryDefaults({ ...target, schema: tableSchema });
       const plainSql = await buildTableSelectSql({ ...tableSelectSqlOptions, whereInput: undefined, orderBy: defaultSort.orderBy });
@@ -362,7 +362,7 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
       if (!isCurrentTarget()) return;
     }
     try {
-      // 复用共享表元数据缓存（30s TTL + in-flight 去重）
+      // Reuse the shared table metadata cache (30s TTL + in-flight dedup)
       const { metadata } = await loadTableMetadata({
         connectionId: target.connectionId,
         database: target.database,
@@ -375,8 +375,8 @@ async function openTableTarget(target: NavigationTarget, options: NavigationOpen
       });
       const columns = metadata.columns;
       const primaryKeys = metadata.primaryKeys;
-      // 异步窗口内 tab 可能已被复用为其他目标：旧请求的元数据不得落地、
-      // 不得解除新目标的 pending
+      // The tab may have been reused for another target during the async window: old metadata must not land
+      // or clear the new target's pending state
       if (!isCurrentTarget() || !isCurrentGeneration()) return;
       const useRowId = shouldIncludeSyntheticRowId(effectiveDbType, primaryKeys, targetTableType, metadata.accessMethod) && !rowIdLocatorUnsupported(target.connectionId, locatorTableKey) && !postgresTupleLocatorUnsupportedEngine(connectionStore.getConfig(target.connectionId));
       queryStore.setTableMeta(tabId, {
@@ -523,9 +523,9 @@ export function useNavigationTargets(dialogs: { showFieldLineageDialog: { value:
     connectionStore.invalidateCompletionTableCache(context.connectionId, context.database, context.tableName, context.schema, context.catalog);
     if (context.exactIdentity) queryStore.invalidateTableStructure(context.connectionId, context.database, context.schema, context.tableName, true, context.catalog);
     else queryStore.invalidateTableStructure(context.connectionId, context.database, context.schema, context.tableName);
-    // 结构已变更：无论是否有打开的 data tab 都必须作废共享元数据缓存，否则
-    // 其它 loadTableMetadata 消费者最长 30 秒拿到旧列。不带 schema/catalog
-    // 维度（宁可多废，schema 形态在各消费点可能不同）
+    // Structure changed: invalidate the shared metadata cache whether or not a data tab is open, otherwise
+    // other loadTableMetadata consumers can get stale columns for up to 30 seconds. Not keyed by schema/catalog
+    // (better to over-invalidate; schema shape may differ between consumers)
     invalidateTableMetadataCache({ connectionId: context.connectionId, database: context.database, tableName: context.tableName, ...(context.exactIdentity ? { schema: context.schema } : {}) });
     try {
       await connectionStore.refreshTableColumnsTree(context.connectionId, context.database, context.tableName, context.schema, context.catalog);
@@ -533,19 +533,19 @@ export function useNavigationTargets(dialogs: { showFieldLineageDialog: { value:
       toast(e instanceof Error ? e.message : String(e), 5000);
     }
     const matchingDataTabs = queryStore.tabs.filter((tab) => tab.mode === "data" && tab.connectionId === context.connectionId && tab.database === context.database && tab.tableMeta?.tableName === context.tableName && (tab.schema || tab.tableMeta.schema || "") === (context.schema || ""));
-    // 同一 catalog 只强制加载一次，结果分发给全部匹配 tab
+    // Force-load each catalog once and distribute the result to all matching tabs
     const loadedByCatalog = new Map<string, { columns: ColumnInfo[]; primaryKeys: string[] }>();
     for (const tab of matchingDataTabs) {
       try {
         const connection = connectionStore.getConfig(tab.connectionId);
-        // 捕获不可变目标身份：await 期间 tab 可能被导航复用改指其他表，
-        // 共享缓存结果落地前仍必须复核，不能解除新目标的 pending
+        // Capture the immutable target identity: the tab may be reused for another table during await,
+        // so recheck before the shared cache result lands, and never clear the new target's pending state
         const capturedMeta = tab.tableMeta!;
         const capturedSchema = tab.schema || capturedMeta.schema;
         const capturedTarget = { connectionId: tab.connectionId, database: tab.database, schema: capturedSchema, catalog: capturedMeta.catalog, tableName: capturedMeta.tableName };
         const metadataGenerationAtStart = connectionStore.metadataGenerationFor(tab.connectionId, tab.database);
         const metadataSchema = metadataSchemaForConnection(connection, tab.database, capturedSchema);
-        // 分组含 tableType：主键计算依赖它，不同 tableType 不能共享加载结果
+        // Group by tableType too: primary key computation depends on it, so different tableTypes can't share results
         const catalogKey = `${capturedMeta.catalog ?? ""}\u0000${capturedMeta.tableType ?? ""}`;
         let metadata = loadedByCatalog.get(catalogKey);
         if (!metadata) {

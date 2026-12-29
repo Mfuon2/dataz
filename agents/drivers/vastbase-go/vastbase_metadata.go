@@ -1393,8 +1393,8 @@ func (s *server) listIndexes(schema, table string) ([]indexInfo, error) {
 	defer rows.Close()
 	catalogIndexes := []vastbaseCatalogIndex{}
 	attributes := map[int]string{}
-	// UNION ALL 双分支各列可空性无法保证（Vastbase G100 在某些表/索引形态下会返回 NULL），
-	// 统一用可空类型扫描以容错 NULL，避免 convertAssign 崩溃（#5602）。
+	// Column nullability in the two UNION ALL branches is not guaranteed (Vastbase G100 returns NULL for some table/index shapes),
+	// so scan into nullable types to tolerate NULL and avoid convertAssign failures (#5602).
 	for rows.Next() {
 		var rowKind, attributeNumber sql.NullInt64
 		var name, kind, columnNumbers, column sql.NullString

@@ -41,9 +41,9 @@ describe("connectionStore metadata lifetime invalidation", () => {
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
 
-    // 被动断链会以 fire-and-forget 方式（void import）清 data-tab freshness。该
-    // deferred import 失败时——CI 上表现为「环境已销毁后 chunk 才请求失败」——必须
-    // 被吞掉，否则未处理的拒绝会让整个 frontend-test 分片失败。
+    // A passive disconnect clears data-tab freshness fire-and-forget (void import). If that
+    // deferred import fails (on CI: the chunk request fails after the environment is torn down), it must
+    // be swallowed, otherwise the unhandled rejection fails the whole frontend-test shard.
     store.markConnectionLost("mssql-1", new Error("back end pool is gone"));
 
     await vi.dynamicImportSettled();

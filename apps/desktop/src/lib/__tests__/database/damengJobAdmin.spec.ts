@@ -104,8 +104,8 @@ describe("damengJobAdmin", () => {
   });
 
   it("probes the job environment through SYSJOBS instead of a build-dependent view", () => {
-    // DM8 8.1.3.12 初始化后只有 DBA_JOBS / DBA_JOBS_RUNNING / USER_JOBS 三个视图；
-    // USER_JOBS_VIEW 到 8.1.3.62 才出现，用它判定会让旧构建永远显示“未初始化”。
+    // After DM8 8.1.3.12 initialization there are only three views: DBA_JOBS / DBA_JOBS_RUNNING / USER_JOBS;
+    // USER_JOBS_VIEW only appears in 8.1.3.62, so checking for it would make older builds always show "not initialized".
     expect(DAMENG_JOB_ENVIRONMENT_SQL).toContain("OWNER = 'SYSJOB'");
     expect(DAMENG_JOB_ENVIRONMENT_SQL).toContain("OBJECT_NAME = 'SYSJOBS'");
     expect(DAMENG_JOB_ENVIRONMENT_SQL).not.toContain("USER_JOBS_VIEW");

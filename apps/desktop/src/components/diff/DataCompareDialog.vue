@@ -949,35 +949,35 @@ function toggleShowAll(table: DataCompareTableResult, kind: DiffKind) {
   table.showAll[kind] = !table.showAll[kind];
 }
 
-/** 是否存在可导出的差异：至少一张表比对成功且带有 added/removed/modified 行。 */
+/** Whether there are exportable differences: at least one table compared successfully with added/removed/modified rows. */
 const canExportDiffs = computed(() => batchResults.value.some((item) => item.status === "different" && item.columns.length > 0 && (item.diff.added.length > 0 || item.diff.removed.length > 0 || item.diff.modified.length > 0)));
 
 /**
- * 按列名取差异行的单元格值：added/removed 行的整行值分散在 `values` 与
- * `keyValues` 两个 Record 里（键列不进 values），取不到时回退键值，最后兜底
- * null，保证导出行与列头逐列对齐。
+ * Get a diff row's cell value by column name: added/removed rows spread their values across the `values` and
+ * `keyValues` Records (key columns aren't in values); fall back to the key value, then
+ * null, so exported rows line up column by column with the header.
  */
 function compareRowCellValue(values: Record<string, DataCompareCellValue>, keyValues: Record<string, DataCompareCellValue>, column: string): DataCompareCellValue {
   const value = values[column] ?? keyValues[column];
   return value === undefined ? null : value;
 }
 
-/** modified 行导出源库整行；变更明细单独汇总在行尾的「变更明细」列。 */
+/** modified rows export the whole source row; change details go in a separate "Change details" column at the end. */
 function compareModifiedRowCellValue(row: DataCompareModifiedRow, column: string): DataCompareCellValue {
   const value = row.sourceValues[column] ?? row.keyValues[column];
   return value === undefined ? null : value;
 }
 
-/** 变更明细文案：`列名: 源值 => 目标值`，多字段用分号连接，便于离线核对。 */
+/** Change detail text: `column: source value => target value`, fields joined with semicolons, for offline checking. */
 function changedFieldsSummary(row: DataCompareModifiedRow): string {
   return row.changes.map((change) => `${change.column}: ${String(change.source ?? "")} => ${String(change.target ?? "")}`).join("; ");
 }
 
 /**
- * 把当前比对出的全部差异导出为 XLSX：每张有差异的表一个 worksheet，行首
- * 「差异类型」列区分新增/缺失/修改（文案随界面语言）；modified 行导出源库
- * 整行。注意导出的仍是预算内已比对的行，被截断舍弃的范围不会因此补全。
- * sheet 名交由写入端清洗去重（Tauri/Rust 与 Web 构建路径都有该逻辑）。
+ * Export all current differences as XLSX: one worksheet per table with differences, with a leading
+ * "Diff type" column for added/missing/modified (text follows the UI language); modified rows export the whole
+ * source row. Note this exports only rows compared within the budget; truncated ranges are not filled in.
+ * Sheet names are sanitised and deduplicated by the writer (both the Tauri/Rust and web build paths do this).
  */
 async function exportDiffResultsXlsx() {
   const tables = batchResults.value.filter((item) => item.status === "different" && item.columns.length > 0 && (item.diff.added.length > 0 || item.diff.removed.length > 0 || item.diff.modified.length > 0));

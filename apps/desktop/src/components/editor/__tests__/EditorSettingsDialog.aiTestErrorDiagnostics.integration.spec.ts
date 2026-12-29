@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
-// #15393：报告者反馈「报错信息看不出问题在哪」。本 spec 挂载真实设置对话框，
-// 进入 AI 配置编辑态后点击页脚的「测试」按钮，断言失败时展示的是可行动的
-// 分类说明（自建网关 5xx），而不是笼统的失败文本。
+// #15393: the reporter said "the error message doesn't show what's wrong". This spec mounts the real settings dialog,
+// enters AI config edit mode, clicks the footer "Test" button, and asserts that a failure shows an actionable
+// categorized explanation (self-hosted gateway 5xx) rather than generic failure text.
 
 import { createApp, defineComponent, h, nextTick, reactive, type App } from "vue";
 import { createPinia, setActivePinia } from "pinia";
@@ -50,7 +50,7 @@ let host: HTMLElement;
 
 const fixtureConfig: AiConfigItem = {
   id: "cfg-15393",
-  name: "自建网关",
+  name: "Self-hosted gateway",
   provider: "openai-compatible",
   apiKey: "sk-test",
   authMethod: "api-key",
@@ -70,7 +70,7 @@ beforeEach(async () => {
   backend.configs = [{ ...fixtureConfig }];
   backend.testError = null;
   localStorage.clear();
-  await setLocale("zh-CN");
+  await setLocale("en");
 });
 
 afterEach(() => {
@@ -113,11 +113,11 @@ async function openEditorAndTest() {
   dialogProps.open = true;
   await settle();
 
-  // 进入编辑态（真实入口：列表行的「编辑」按钮）
-  buttonWithText("编辑")?.click();
+  // Enter edit mode (real entry point: the row's "Edit" button)
+  buttonWithText("Edit")?.click();
   await settle();
-  // 页脚的「测试」按钮
-  buttonWithText("测试")?.click();
+  // The footer "Test" button
+  buttonWithText("Test")?.click();
   await settle();
 }
 
@@ -128,17 +128,17 @@ describe("AI config edit-mode connection test error diagnostics (#15393)", () =>
 
     const text = host.textContent ?? "";
     expect(text).toContain("HTTP 500");
-    // 分类说明：告诉用户这是服务端/网关问题，而不是笼统的失败
-    expect(text).toContain("服务端");
-    expect(text).not.toContain("未分类");
+    // Categorized explanation: tells the user this is a server/gateway problem, not a generic failure
+    expect(text).toContain("The server returned an error status");
+    expect(text).not.toContain("unclassified");
   });
 
   it("explains an authentication failure with the existing category", async () => {
-    backend.testError = new Error("[auth] 身份验证失败：网关返回 401 Unauthorized");
+    backend.testError = new Error("[auth] Authentication failed: gateway returned 401 Unauthorized");
     await openEditorAndTest();
 
     const text = host.textContent ?? "";
     expect(text).toContain("401");
-    expect(text).toContain("API Key");
+    expect(text).toContain("API key");
   });
 });

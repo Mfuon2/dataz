@@ -130,39 +130,39 @@ export function shellLineCommentTheme(EditorView: typeof import("@codemirror/vie
 const SUPPORTS_COLOR_MIX = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("color", "color-mix(in oklch, black 50%, white)");
 const SUPPORTS_OKLCH = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("color", "oklch(0.62 0.19 255)");
 
-// ==================== 自定义主题配置 ====================
-// 在这里修改你喜欢的颜色！
+// ==================== Custom theme settings ====================
+// Change the colors you like here!
 
 const customThemeColors = {
-  lineNumber: "#6c7086", // 行号颜色
-  lineNumberActive: "#cdd6f4", // 当前行号颜色
-  selection: "#313244", // 选中文本背景
-  cursor: "#f5e0dc", // 光标颜色
+  lineNumber: "#6c7086", // line number color
+  lineNumberActive: "#cdd6f4", // active line number color
+  selection: "#313244", // selected text background
+  cursor: "#f5e0dc", // cursor color
 
-  // 语法高亮颜色
-  keyword: "#cba6f7", // 关键字 (SELECT, FROM, WHERE 等)
-  string: "#a6e3a1", // 字符串
-  number: "#fab387", // 数字
-  comment: "#6c7086", // 注释
-  type: "#89b4fa", // 类型 (INTEGER, TEXT 等)
-  variable: "#f38ba8", // 变量
-  function: "#89dceb", // 函数
-  operator: "#89b4fa", // 运算符
-  punctuation: "#9399b2", // 标点符号
-  property: "#f9e2af", // 属性/字段名
-  tag: "#cba6f7", // XML/HTML 标签
-  attribute: "#fab387", // 属性名
-  className: "#f9e2af", // 类名
+  // syntax highlighting colors
+  keyword: "#cba6f7", // keywords (SELECT, FROM, WHERE, etc.)
+  string: "#a6e3a1", // strings
+  number: "#fab387", // numbers
+  comment: "#6c7086", // comments
+  type: "#89b4fa", // types (INTEGER, TEXT, etc.)
+  variable: "#f38ba8", // variables
+  function: "#89dceb", // functions
+  operator: "#89b4fa", // operators
+  punctuation: "#9399b2", // punctuation
+  property: "#f9e2af", // properties/field names
+  tag: "#cba6f7", // XML/HTML tags
+  attribute: "#fab387", // attribute names
+  className: "#f9e2af", // class names
 
-  // UI 元素
-  gutterBackground: "#181825", // 侧边栏背景
-  activeLine: "#313244", // 当前行高亮
-  matchingBracket: "#45475a", // 匹配括号背景
+  // UI elements
+  gutterBackground: "#181825", // gutter background
+  activeLine: "#313244", // active line highlight
+  matchingBracket: "#45475a", // matching bracket background
 
-  // 特殊
-  builtin: "#89dceb", // 内置函数
-  meta: "#cdd6f4", // 元信息
-  invalid: "#f38ba8", // 无效字符
+  // special
+  builtin: "#89dceb", // built-in functions
+  meta: "#cdd6f4", // meta information
+  invalid: "#f38ba8", // invalid characters
 };
 
 export function resolveCustomThemeBackgrounds(colors?: Pick<CustomThemeColors, "background" | "gutterBackground">, isDark: boolean = true): { background: string; gutterBackground: string } {
@@ -172,7 +172,7 @@ export function resolveCustomThemeBackgrounds(colors?: Pick<CustomThemeColors, "
   };
 }
 
-/** 创建自定义 CodeMirror 主题 */
+/** Creates a custom CodeMirror theme */
 function createCustomTheme(EditorView: typeof import("@codemirror/view").EditorView, colors?: CustomThemeColors, isDark: boolean = true): Extension {
   const colorEntries = Object.entries(colors ?? {})
     .filter(([, value]) => value !== undefined)
@@ -181,13 +181,13 @@ function createCustomTheme(EditorView: typeof import("@codemirror/view").EditorV
 }
 
 function buildCustomTheme(EditorView: CodeMirrorViewConstructor, colors: CustomThemeColors | undefined, isDark: boolean): Extension {
-  // 根据系统主题设置默认背景色和前景色
+  // Default background and foreground colors based on the system theme
   const backgrounds = resolveCustomThemeBackgrounds(colors, isDark);
   const defaultColors = { background: backgrounds.background, foreground: isDark ? "#cdd6f4" : "#242424" };
 
   const c = { ...defaultColors, ...customThemeColors, ...colors, gutterBackground: backgrounds.gutterBackground };
 
-  // 映射用户自定义属性名到 CodeMirror 内部属性名
+  // Map user-defined property names to CodeMirror's internal property names
   if (colors) {
     if (colors.field) {
       c.variable = colors.field;
@@ -259,7 +259,7 @@ function buildCustomTheme(EditorView: CodeMirrorViewConstructor, colors: CustomT
     { tag: tags.blockComment, color: c.comment, fontStyle: "italic" },
     { tag: tags.typeName, color: c.type },
     { tag: tags.typeOperator, color: c.type },
-    { tag: tags.name, color: c.variable }, // ← 添加：普通标识符（字段名、表名等）
+    { tag: tags.name, color: c.variable }, // ← added: plain identifiers (field names, table names, etc.)
     { tag: tags.variableName, color: c.variable },
     { tag: tags.definition(tags.variableName), color: c.variable },
     { tag: tags.function(tags.variableName), color: c.function },
@@ -908,11 +908,11 @@ export function buildEditorFontThemeRules(opts?: { fixedHeight?: boolean; scroll
     ".cm-selectionLayer .cm-selectionBackground": {
       display: "none",
     },
-    // 光标是零宽元素，可见部分只来自 border-left。在 WebView 页面缩放（uiScale）下
-    // 1 CSS px 不再映射为整数设备像素，1.2px 的小数边框加上 transform 造成的独立绘制层
-    // 会被 WebKit 舍入丢弃，表现为光标在部分列/部分窗口宽度下不显示。
-    // 因此：用 margin-top 代替 transform（不产生绘制层），并给边框整数宽度。
-    // 颜色仍由各主题的 borderLeftColor 提供，无需改动主题。
+    // The cursor is a zero-width element; its visible part comes only from border-left. Under WebView page zoom (uiScale)
+    // 1 CSS px no longer maps to whole device pixels, and a fractional 1.2px border plus the separate paint layer from transform
+    // gets rounded away by WebKit, so the cursor disappears at some columns/window widths.
+    // So: use margin-top instead of transform (no paint layer), and give the border an integer width.
+    // The color still comes from each theme's borderLeftColor; themes need no changes.
     ".cm-cursor": {
       height: "1.6em !important",
       marginTop: "-0.3em",

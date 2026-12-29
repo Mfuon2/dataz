@@ -2,7 +2,7 @@
 import { createApp, defineComponent, h, nextTick, ref } from "vue";
 import { createI18n } from "vue-i18n";
 import { expect, it } from "vitest";
-import zh from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import NativeJobArgumentValueEditor from "@/components/admin/NativeJobArgumentValueEditor.vue";
 import type { NativeJobValue } from "@/lib/database/nativeJobs";
 
@@ -10,8 +10,8 @@ function mount(initial: NativeJobValue, readonly = false) {
   const value = ref(initial);
   const root = document.createElement("div");
   document.body.append(root);
-  const app = createApp(defineComponent({ setup: () => () => h(NativeJobArgumentValueEditor, { modelValue: value.value, "onUpdate:modelValue": (next: NativeJobValue) => (value.value = next), anydata: true, readonly, label: "参数值" }) }));
-  app.use(createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zh } }));
+  const app = createApp(defineComponent({ setup: () => () => h(NativeJobArgumentValueEditor, { modelValue: value.value, "onUpdate:modelValue": (next: NativeJobValue) => (value.value = next), anydata: true, readonly, label: "Argument value" }) }));
+  app.use(createI18n({ legacy: false, locale: "ja", messages: { ja } }));
   app.mount(root);
   return {
     root,

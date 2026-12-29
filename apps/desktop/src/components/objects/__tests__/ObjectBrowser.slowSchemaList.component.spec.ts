@@ -106,7 +106,7 @@ async function mountBrowser() {
 
 describe("ObjectBrowser with a slow schema list", () => {
   it("loads the object list without waiting for listSchemas (#8665)", async () => {
-    // listSchemas 一直不返回，模拟达梦扫描庞大 SYS.SYSOBJECTS 的场景。
+    // listSchemas never returns, simulating DM scanning a huge SYS.SYSOBJECTS.
     mocks.listSchemas.mockReturnValue(new Promise<string[]>(() => {}));
 
     const host = await mountBrowser();

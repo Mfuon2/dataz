@@ -11,11 +11,10 @@ import ptBR from "../locales/pt-BR";
 import ru from "../locales/ru";
 import tr from "../locales/tr";
 import th from "../locales/th";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
-// SQL 文件面板顶部的小问号说明这一侧的内容来源（磁盘上的 .sql 文件），
-// SQL 库一侧已有自己的说明，所有语言都必须提供译文，避免回落到英文。
+// The help icon at the top of the SQL file panel explains where its content comes from
+// (.sql files on disk); the SQL library side has its own help. Every locale must translate
+// it rather than fall back to English.
 const KEY = "storageHelp";
 
 const locales: Array<[string, Record<string, unknown>]> = [
@@ -31,8 +30,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["ru", ru],
   ["tr", tr],
   ["th", th],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 function sqlFileTreeHelp(locale: Record<string, unknown>): unknown {
@@ -57,11 +54,5 @@ describe("SQL file panel storage help i18n messages", () => {
     const help = sqlFileTreeHelp(locale);
     expect(help, `${_name} sqlFileTree.storageHelp`).toBeTypeOf("string");
     expect(help, `${_name} sqlFileTree.storageHelp should not reuse the English text`).not.toBe(englishHelp);
-  });
-
-  it("zh-CN points at the Open Folder flow", () => {
-    const help = sqlFileTreeHelp(zhCN as Record<string, unknown>) as string;
-    expect(help).toContain("打开文件夹");
-    expect(help).toContain(".sql");
   });
 });

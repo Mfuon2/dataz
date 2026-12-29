@@ -1677,11 +1677,11 @@ async fn read_blocking_sql_source<R: StdRead + Send + 'static>(
     Ok(read)
 }
 
-/// 嗅探文件开头的字节序标记，存在时返回 BOM 对应的编码与长度。
+/// Sniff the byte order mark at the start of the file; if present, return its encoding and length.
 ///
-/// 表导入显式选择编码时也优先按 BOM 解码：与非流式 `Encoding::decode`
-/// 的行为保持一致，避免显式编码与 BOM 不匹配时把 BOM 字节解成
-/// 垃圾前缀黏在首条语句上。
+/// Table import prefers the BOM even when an encoding is chosen explicitly. This matches the non-streaming
+/// `Encoding::decode` behaviour and avoids decoding the BOM bytes into a garbage prefix on the first
+/// statement when the explicit encoding and the BOM disagree.
 async fn detect_file_bom(file_path: &Path) -> Result<(&'static encoding_rs::Encoding, usize), String> {
     let mut reader = SqlFileByteReader::open(file_path).await?;
     let mut prefix = [0u8; 3];
@@ -1727,11 +1727,11 @@ impl SqlFileStreamDecoder {
         Self::open_with_options(file_path, None, normalize_mysql_binary_literals, Some(bytes_read)).await
     }
 
-    /// 以调用方已经确定的编码打开解码器。
+    /// Open the decoder with an encoding the caller has already resolved.
     ///
-    /// 表导入会先解析用户的编码设置：显式选择了编码时不再自动探测，
-    /// 但文件带 BOM 时仍优先按 BOM 的编码解码并跳过，保持与旧的非流式
-    /// 实现一致的语义。
+    /// Table import resolves the user's encoding setting first: an explicit encoding disables auto-detection,
+    /// but a BOM still wins and is skipped, matching the old non-streaming
+    /// implementation.
     pub(crate) async fn open_for_import(
         file_path: &Path,
         encoding: Option<&'static encoding_rs::Encoding>,
@@ -1747,7 +1747,7 @@ impl SqlFileStreamDecoder {
             .await
     }
 
-    /// 解码器实际使用的文本编码（显式指定或自动探测的结果）。
+    /// Text encoding the decoder actually uses (explicit or auto-detected).
     pub(crate) fn encoding(&self) -> &'static encoding_rs::Encoding {
         self.encoding
     }

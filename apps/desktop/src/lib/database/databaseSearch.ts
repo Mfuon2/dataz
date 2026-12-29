@@ -30,7 +30,7 @@ const NUMBER_TYPES = ["int", "serial", "number", "numeric", "decimal", "float", 
 
 const SKIPPED_TYPES = ["blob", "binary", "bytea", "image", "geometry", "geography"];
 
-/** 文本/数值列判定只读 data_type,兼容批量取列的最小列结构。 */
+/** Text/numeric column detection reads only data_type, so it works with the minimal column shape from batch column loading. */
 type SearchableColumn = Pick<ColumnInfo, "data_type">;
 
 function normalizedType(column: SearchableColumn): string {

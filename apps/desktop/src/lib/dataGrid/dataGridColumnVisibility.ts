@@ -85,7 +85,7 @@ export function hiddenColumnIndexesAfterHiding(options: { columnIndexes: Iterabl
     return next;
   }
 
-  // 会隐藏全部可见列：保留最前面的一个可见列，其余全部隐藏。
+  // Would hide every visible column: keep the first visible column and hide the rest.
   const keptIndex = visibleIndexes[0];
   for (const index of visibleIndexes) {
     if (index !== keptIndex) next.add(index);
@@ -124,7 +124,7 @@ export function hiddenColumnIndexesAfterInverting(options: { columnIndexes: Iter
     else next.add(index);
   }
 
-  // 只有 targets 会由可见变为隐藏，所以“全部隐藏”时可从原本可见的 targets 中保留一列。
+  // Only targets go from visible to hidden, so for "hide all" one column can be kept from the originally visible targets.
   if (options.availableIndexes.length > 0 && options.availableIndexes.every((index) => next.has(index))) {
     const retainedIndex = options.availableIndexes.find((index) => targets.has(index) && !options.hiddenIndexes.has(index));
     if (retainedIndex !== undefined) next.delete(retainedIndex);
@@ -142,10 +142,10 @@ export function invertedHiddenColumnIndexes(availableIndexes: number[], hiddenIn
 
 export function allNullColumnIndexes(rows: ReadonlyArray<ReadonlyArray<unknown>>, availableIndexes: number[], includeEmptyStrings = false): number[] {
   if (rows.length === 0) return [];
-  // 单遍行扫描 + 候选原地压缩：列一旦见到非 null 即永久剔除，候选清空提前
-  // 返回。最坏复杂度同为 O(列×行)（全 null 时无法避免），改进在于常数项：
-  // 原实现逐列 rows.every 各自从头扫外层 rows 并逐格调用回调，这里每个
-  // 单元格至多访问一次且无闭包调用
+  // Single row pass + in-place candidate compaction: a column is dropped for good once a non-null is seen, returning early when
+  // candidates run out. Worst case is still O(columns×rows) (unavoidable when all null); the gain is in the constant:
+  // the old implementation ran rows.every per column, rescanning the outer rows and calling a callback per cell; here each
+  // cell is visited at most once with no closure calls
   const candidates = [...availableIndexes];
   let count = candidates.length;
   for (const row of rows) {

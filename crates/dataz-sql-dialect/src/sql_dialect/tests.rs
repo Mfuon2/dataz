@@ -1258,8 +1258,8 @@ fn builds_db2_table_data_large_value_previews_with_bounded_substr() {
         ..Default::default()
     });
 
-    // DB2 的 SUBSTR 第三参数越界会报 SQL0138N，故用 CASE WHEN LENGTH(..) 把预览长度
-    // 夹在实际长度内：CLOB → 文本预览、BLOB → 二进制预览，都不对短值报错。
+    // DB2 SUBSTR raises SQL0138N when the third argument is out of range, so CASE WHEN LENGTH(..) clamps the preview length
+    // to the actual length: CLOB → text preview, BLOB → binary preview, neither errors on short values.
     assert!(
         sql.contains(
             "SUBSTR(\"doc\", 1, CASE WHEN LENGTH(\"doc\") >= 4097 THEN 4097 ELSE LENGTH(\"doc\") END) AS \"doc\""
@@ -1272,7 +1272,7 @@ fn builds_db2_table_data_large_value_previews_with_bounded_substr() {
         "blob preview sql: {sql}"
     );
     assert!(sql.contains("'B:4096' AS "), "blob marker sql: {sql}");
-    // 主键列不做预览，且不得生成裸 SUBSTR(col,1,n)（会越界报错）
+    // Primary-key columns are not previewed, and a bare SUBSTR(col,1,n) must never be generated (it errors when out of range)
     assert!(!sql.contains("SUBSTR(\"id\""), "pk should not be previewed: {sql}");
     assert!(!sql.contains("SUBSTR(\"doc\", 1, 4097)"), "must not emit unbounded substr: {sql}");
 }
@@ -1291,9 +1291,9 @@ fn builds_oracle_table_data_large_value_previews_with_bounded_substr() {
         ..Default::default()
     });
 
-    // Oracle SQL 结果上限：VARCHAR2 4000 字节（4 字节/字符 → 999+1 字符）、RAW 2000 字节
-    // （RAWTOHEX 翻倍 + "0x" → 1998+1 字节）。外层 ROWNUM 分页按别名重选内层视图的列，
-    // marker 列必须透传到最外层，客户端才能剥离并登记大值单元格。
+    // Oracle SQL result limits: VARCHAR2 4000 bytes (4 bytes/char → 999+1 chars), RAW 2000 bytes
+    // (RAWTOHEX doubles + "0x" → 1998+1 bytes). Outer ROWNUM paging reselects inner-view columns by alias,
+    // so marker columns must pass through to the outermost level for the client to strip them and register large-value cells.
     assert!(
         sql.starts_with(
             "SELECT \"ID\", \"REQ_PAYLOAD\", \"__DBX_LARGE_VALUE_BYTES_T_1\", \"RESP_PAYLOAD\", \"__DBX_LARGE_VALUE_BYTES_T_2\", \"RAW_DATA\", \"__DBX_LARGE_VALUE_BYTES_B_3\" FROM"
@@ -1357,9 +1357,9 @@ fn builds_oracle_table_data_previews_for_rowid_keyed_tables() {
         ..Default::default()
     });
 
-    // 无主键基表：内层投影以合成键 ROWIDTOCHAR 开头、FROM 带别名 t，外层按别名重选
-    // __DBX_ROWID 与 marker 列，取全值时按同一合成键回查。marker 下标是结果集位置：
-    // __DBX_ROWID 占第 0 位，PAYLOAD 的 marker 因此是 _T_1（客户端剥离按此校验）。
+    // Base table without a primary key: the inner projection starts with the synthetic key ROWIDTOCHAR and FROM has alias t; the outer query reselects
+    // __DBX_ROWID and the marker columns by alias, and full values are fetched back by the same synthetic key. Marker indices are result-set positions:
+    // __DBX_ROWID is position 0, so PAYLOAD's marker is _T_1 (the client validates against this when stripping).
     assert!(
         sql.contains(
             "SELECT ROWIDTOCHAR(t.ROWID) AS \"__DBX_ROWID\", DBMS_LOB.SUBSTR(\"PAYLOAD\", 201, 1) AS \"PAYLOAD\", 'T:200:' || DBMS_LOB.GETLENGTH(\"PAYLOAD\") AS \"__DBX_LARGE_VALUE_BYTES_T_1\", \"CREATED_AT\" FROM \"keyless_logs\" t"
@@ -1386,7 +1386,7 @@ fn keeps_oracle_table_data_previews_on_later_pages() {
         ..Default::default()
     });
 
-    // 第二页起是三层嵌套；中间层 dbx_inner.* 必须把 marker 带到最外层投影。
+    // From page two there are three nesting levels; the middle dbx_inner.* layer must carry the markers to the outermost projection.
     assert!(sql.contains("\"__dbx_row_num\""), "row-number page: {sql}");
     assert!(
         sql.starts_with("SELECT \"ID\", \"BODY\", \"__DBX_LARGE_VALUE_BYTES_T_1\" FROM"),
@@ -1408,7 +1408,7 @@ fn skips_oracle_previews_for_columns_without_substr_support() {
         ..Default::default()
     });
 
-    // XMLTYPE / LONG 没有 DBMS_LOB.SUBSTR 重载，保持原样投影（与旧行为一致）。
+    // XMLTYPE / LONG have no DBMS_LOB.SUBSTR overload, so they are projected unchanged (same as before).
     assert!(!sql.contains("DBMS_LOB"), "no substr for xmltype/long: {sql}");
     assert!(!sql.contains("__DBX_LARGE_VALUE_BYTES_"), "no markers: {sql}");
     assert!(sql.contains("\"DOC\""), "xmltype column stays projected: {sql}");

@@ -487,7 +487,7 @@ describe("DocumentBrowser MongoDB query bar completion (issue #9427)", () => {
     expect(menuOpen()).toBe(false);
 
     // v-model withholds the model until the IME commits, so a refresh here
-    // would suggest against "{ createdAt" while the user is typing 收货地址.
+    // would suggest against "{ createdAt" while the user is typing a Chinese field name (收货地址).
     filter!.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     filter!.value = "{ 收";
     filter!.setSelectionRange(4, 4);

@@ -381,9 +381,9 @@ const sidebarFilterGuards = computed(() => resolveSidebarFilterGuards(showConnec
 // features stay available while operations requiring the full root list pause.
 const isTreeSearchFiltering = computed(() => sidebarFilterGuards.value.isTreeSearchFiltering);
 const isRootListPartial = computed(() => sidebarFilterGuards.value.isRootListPartial);
-// 全局搜索过滤中同样展示局部表搜索框（#15148）：局部查询与全局过滤在
-// filteredNodes 里本就叠加生效，过滤中隐藏输入框只会让用户无法在搜索
-// 结果的子树里继续缩小范围。
+// Also show the local table search box during global search filtering (#15148): the local query and global filter
+// already stack in filteredNodes, and hiding the input while filtering would only stop users from narrowing
+// further within the search result subtrees.
 function shouldRenderSidebarTableSearchControls(): boolean {
   return settingsStore.editorSettings.sidebarTableSearchEnabled;
 }
@@ -1205,8 +1205,8 @@ const sidebarTreeNaturalWidthItems = computed(() => {
     return {
       ...item,
       depth,
-      // 连接行的自然宽度需要涵盖 endpoint 文本与两字宽间隔（仅用于测量，渲染由 TreeItem 完成）。
-      // 全角空格近似 2em 间隔；endpoint 实际渲染字号更小（0.85em），测量按行字号略高估，安全。
+      // The connection row's natural width must cover the endpoint text plus a two-character gap (measurement only; TreeItem renders it).
+      // A full-width space approximates the 2em gap; the endpoint actually renders smaller (0.85em), so measuring at row size slightly overestimates, which is safe.
       label: node.type === "connection" && settingsStore.editorSettings.sidebarShowConnectionEndpoints ? [item.label, "　　", connectionEndpointUserLabel(config)].join("").trimEnd() : item.label,
       usesNaturalWidth: usesFullWidthTreeLabel(node.type, settingsStore.editorSettings.sidebarAllowHorizontalScroll),
       comment,
@@ -2005,14 +2005,14 @@ const pendingRenameNodeId = ref<string | null>(null);
 const highlightedNodeId = ref<string | null>(null);
 let highlightTimer: number | undefined;
 
-// 等待虚拟列表渲染后再高亮。
+// Wait for the virtual list to render before highlighting.
 function waitForSidebarRenderFrame(): Promise<void> {
   return new Promise((resolve) => {
     window.requestAnimationFrame(() => resolve());
   });
 }
 
-// 重新触发定位高亮，支持连续定位同一节点。
+// Retrigger the locate highlight so the same node can be located repeatedly.
 async function flashSidebarNode(nodeId: string) {
   window.clearTimeout(highlightTimer);
   highlightedNodeId.value = null;
@@ -2151,8 +2151,8 @@ async function startRenamingConnectionNode(connectionId: string) {
 function expandSidebarNodePath(nodePath: TreeNode[]): void {
   expandSidebarLocatePath(nodePath, store.canUseLoadedTreeNodeToggle);
 
-  // 表分组行同样是投影出的合成节点（不登记已加载子节点，上面的守卫会跳过），
-  // 折叠状态存在布局里，必须经布局 op 展开，否则下次投影又把它折叠回去。
+  // Table group rows are also projected synthetic nodes (no loaded children registered; the guard above skips them).
+  // Their collapsed state lives in the layout, so expand via a layout op, or the next projection collapses them again.
   for (const node of nodePath) {
     if (node.type !== "table-vgroup" || !node.vgroupId) continue;
     const group = store.tableVGroupLayoutFor(node)?.groups.find((current) => current.id === node.vgroupId);
@@ -2709,8 +2709,8 @@ async function openSidebarEventTriggerDetails(node: TreeNode) {
   sidebarEventTriggerDetailsTarget.value = createSidebarActionTarget(node);
   await nextTick();
   sidebarEventTriggerDetailsDialogRef.value?.show();
-  // 打开详情时静默拉取最新事件触发器数据，只更新当前节点的 meta 与对话框，
-  // 不重建整个侧边栏列表（避免每次打开都强制刷新触发器列表）。
+  // When opening details, silently fetch the latest event trigger data and update only this node's meta and the dialog,
+  // without rebuilding the whole sidebar list (avoids forcing a trigger list refresh on every open).
   if (!node.connectionId || !node.database) return;
   try {
     const triggers = await listEventTriggers(node.connectionId, node.database);
@@ -2720,7 +2720,7 @@ async function openSidebarEventTriggerDetails(node: TreeNode) {
       sidebarEventTriggerDetailsTarget.value = createSidebarActionTarget({ ...node, meta: fresh });
     }
   } catch {
-    // 拉取失败时保留首次打开的缓存值。
+    // On fetch failure keep the cached value from the first open.
   }
 }
 
@@ -2824,8 +2824,8 @@ function openSidebarObjectSource(node: TreeNode, initialEditing: boolean, initia
   if ((node.type === "type" || node.type === "type-body") && !supportsTypeObjectSource(store.getConfig(node.connectionId)?.db_type)) return;
   const target = createSidebarActionTarget(node);
   beginSidebarAction();
-  // issue #9035：弹窗立即挂载。此前先 await ensureConnected 再开弹窗，这段时间
-  // 界面上没有任何反馈；现在连接与取源都在弹窗自身的加载态之内完成。
+  // issue #9035: mount the dialog immediately. Previously we awaited ensureConnected before opening it, with no
+  // feedback in the meantime; now connecting and fetching the source both happen inside the dialog's loading state.
   sidebarObjectSourceTarget.value = { node: target, initialEditing, initialSection, createTrigger };
   sidebarObjectSourceOpen.value = true;
 }
@@ -3073,8 +3073,8 @@ watch(sidebarTableNameFilterOpen, (open) => {
 
 function collapseAllTreeNodes() {
   store.collapseAllTreeNodes();
-  // 与 onSearchToggle 一致：scope-only 过滤也要填充 searchCollapsedIds，
-  // 否则 filteredNodes 会用空集合把所有分组重建成展开态，“全部折叠”空操作。
+  // Same as onSearchToggle: scope-only filtering must also populate searchCollapsedIds,
+  // otherwise filteredNodes rebuilds every group as expanded from an empty set and "Collapse all" does nothing.
   if (isTreeSearchFiltering.value) {
     searchCollapsedIds.value = new Set(flatTreeIndex.value.expandableNodeIds);
   }

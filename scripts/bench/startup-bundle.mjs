@@ -21,8 +21,8 @@ const entry = chunks.find((chunk) => chunk.isEntry && chunk.facadeModuleId?.ends
 const gate = sourceChunk("/src/StartupGate.vue");
 const locale = sourceChunk("/src/i18n/index.ts");
 const app = sourceChunk("/src/App.vue");
-const chinese = sourceChunk("/src/i18n/locales/zh-CN.ts");
-if (!entry || !gate || !locale || !app || !chinese) throw new Error("Startup bundle entrypoints were not found");
+const japanese = sourceChunk("/src/i18n/locales/ja.ts");
+if (!entry || !gate || !locale || !app || !japanese) throw new Error("Startup bundle entrypoints were not found");
 
 function summarize(phase, seeds) {
   const visited = new Set();
@@ -49,7 +49,7 @@ console.log(
   JSON.stringify(
     {
       kind: "static-js-dependencies-not-startup-timing",
-      phases: [summarize("entry", [entry]), summarize("startup-gate-en", [entry, gate, locale]), summarize("startup-gate-zh-CN", [entry, gate, locale, chinese]), summarize("app-en", [entry, gate, locale, app]), summarize("app-zh-CN", [entry, gate, locale, app, chinese])],
+      phases: [summarize("entry", [entry]), summarize("startup-gate-en", [entry, gate, locale]), summarize("startup-gate-ja", [entry, gate, locale, japanese]), summarize("app-en", [entry, gate, locale, app]), summarize("app-ja", [entry, gate, locale, app, japanese])],
     },
     null,
     2,

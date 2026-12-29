@@ -960,7 +960,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       continue;
     }
 
-    // 块注释 /* ... */（含嵌套）
+    // Block comment /* ... */ (including nested)
     if (ch === "/" && next === "*") {
       const start = i;
       i += 2;
@@ -976,7 +976,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
           i++;
         }
       }
-      // 未闭合的块注释：原样保留剩余文本（不遮罩），避免破坏用户输入。
+      // Unclosed block comment: keep the remaining text as is (unmasked) so user input isn't damaged.
       if (depth > 0) {
         out += sql.slice(start);
         i = len;
@@ -986,7 +986,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       continue;
     }
 
-    // 行注释 -- ... / # ...（不跨行，但遮罩可防御未来变更）
+    // Line comment -- ... / # ... (doesn't span lines, but masking guards against future changes)
     const startsDashComment = ch === "-" && next === "-" && (dialect !== "mysql" || isMysqlDashComment(sql[i + 2]));
     if (startsDashComment || (dialect === "mysql" && ch === "#")) {
       const start = i;
@@ -997,7 +997,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       continue;
     }
 
-    // PostgreSQL dollar-quoted 字符串
+    // PostgreSQL dollar-quoted string
     if ((dialect === "postgres" || dialect === "duckdb") && ch === "$") {
       const tag = dollarQuoteTagAt(i);
       if (tag) {
@@ -1015,7 +1015,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       }
     }
 
-    // 单引号字符串（'' 转义；MySQL/PG E'...' 反斜杠转义）
+    // Single-quoted string ('' escape; MySQL/PG E'...' backslash escapes)
     if (ch === "'") {
       const start = i;
       i++;
@@ -1040,7 +1040,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       continue;
     }
 
-    // 双引号标识符（"" 转义）
+    // Double-quoted identifier ("" escape)
     if (ch === '"') {
       const start = i;
       i++;
@@ -1063,7 +1063,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       continue;
     }
 
-    // 反引号标识符（MySQL）
+    // Backtick identifier (MySQL)
     if (ch === "`") {
       const start = i;
       i++;
@@ -1073,7 +1073,7 @@ function maskStringAndCommentSpans(sql: string, dialect: SqlFormatDialect, prote
       continue;
     }
 
-    // SQL Server 方括号标识符 [...]（]] 为转义 ]）
+    // SQL Server bracket identifier [...] (]] escapes ])
     if (dialect === "sqlserver" && ch === "[") {
       const start = i;
       i++;
@@ -1112,8 +1112,8 @@ function restoreSpans(masked: string, spans: string[]): string {
 }
 
 function keepLogicalOperatorsOnSameLine(sql: string, dialect: SqlFormatDialect = "generic"): string {
-  // 先遮罩块注释/字符串/引号标识符，避免正则命中注释或字面量内部的 AND/OR/XOR
-  // （块注释内部跨行的 AND/OR 会被误折叠成空格，破坏用户多行注释格式）。
+  // Mask block comments/strings/quoted identifiers first so the regex doesn't hit AND/OR/XOR inside comments or literals
+  // (a multi-line AND/OR inside a block comment would be collapsed into a space, breaking the user's comment formatting).
   // A line comment's terminator is a code boundary, not optional layout whitespace.
   const { masked, spans } = maskStringAndCommentSpans(sql, dialect, true);
   const collapsed = masked.replace(/\n[ \t]*(AND|OR|XOR)\b/gi, " $1").replace(/\b(AND|OR|XOR)[ \t]*\n[ \t]*/gi, "$1 ");
@@ -1264,26 +1264,26 @@ export async function formatSqlForEditing(sql: string, dialect: SqlFormatDialect
 }
 
 /**
- * 压缩 SQL 时使用的方言。不同方言对引号、注释、转义的处理不同：
- * - `mysql`：保留 MySQL 可执行注释与 optimizer hint；单引号字符串支持反斜杠转义
- * - `tdengine`：字符串反斜杠转义同 `mysql`，但 `--` 注释不要求后随空白且不支持 `#` 注释
- * - `postgres`：支持 dollar-quoted 字符串
- * - `sqlserver`：支持方括号标识符
- * - `generic` / 其它：仅处理标准单/双引号与块/行注释
+ * Dialect used when compacting SQL. Dialects differ in how they handle quotes, comments and escapes:
+ * - `mysql`: keeps MySQL executable comments and optimizer hints; single-quoted strings support backslash escapes
+ * - `tdengine`: backslash string escapes as in `mysql`, but `--` comments need no following whitespace and `#` comments aren't supported
+ * - `postgres`: supports dollar-quoted strings
+ * - `sqlserver`: supports bracket identifiers
+ * - `generic` / others: only standard single/double quotes and block/line comments
  */
 export type SqlCompressDialect = SqlFormatDialect;
 
 /**
- * 将 SQL 压缩成一行可执行文本：折叠所有空白（含换行）为单个空格，
- * 移除普通行注释（-- ...）与普通块注释（/* ... *\/），
- * 同时按方言完整保留字符串字面量、引号标识符、可执行注释与 optimizer hint。
+ * Compact SQL into one executable line: collapse all whitespace (including newlines) into single spaces,
+ * remove ordinary line comments (-- ...) and ordinary block comments (/* ... *\/),
+ * while fully preserving string literals, quoted identifiers, executable comments and optimizer hints per dialect.
  *
- * 方言感知说明：
- * - MySQL：可执行注释作为可执行代码原样保留（仅折叠内部空白）；
- *   optimizer hint 原样保留；单引号字符串内反斜杠转义保留
- * - PostgreSQL：dollar-quoted 字符串原样保留（含标签形式）
- * - SQL Server：方括号标识符原样保留（双右括号为转义）
- * - 所有方言：单引号字符串、双引号标识符、反引号标识符均保留
+ * Dialect notes:
+ * - MySQL: executable comments are kept as executable code (only inner whitespace collapsed);
+ *   optimizer hints kept as is; backslash escapes inside single-quoted strings kept
+ * - PostgreSQL: dollar-quoted strings kept as is (including tagged form)
+ * - SQL Server: bracket identifiers kept as is (double closing bracket is the escape)
+ * - All dialects: single-quoted strings, double-quoted identifiers and backtick identifiers are kept
  */
 export function compressSqlText(sql: string, dialect: SqlCompressDialect = "generic"): string {
   if (!sql.trim()) return sql;
@@ -1317,7 +1317,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
     return sql[end] === "$" ? sql.slice(position, end + 1) : null;
   };
 
-  // 折叠一段空白为单个空格（仅在 out 非空且不以空格结尾时追加）
+  // Collapse a run of whitespace into one space (only appended when out is non-empty and doesn't end with a space)
   const collapseWhitespace = () => {
     let containsLineBreak = false;
     while (i < len && isWhitespace(sql[i])) i++;
@@ -1340,7 +1340,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
     const ch = sql[i];
     const next = sql[i + 1];
 
-    // 块注释 /* ... */ —— 需区分普通块注释、MySQL 可执行注释 /*! */、optimizer hint /*+ */
+    // Block comment /* ... */: distinguish ordinary block comments, MySQL executable comments /*! */ and optimizer hints /*+ */
     if (ch === "/" && next === "*") {
       const third = sql[i + 2];
       const isExecutableMysql = third === "!";
@@ -1363,7 +1363,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
         continue;
       }
 
-      // 普通块注释 —— 移除
+      // Ordinary block comment: remove
       const commentStart = i;
       i += 2;
       let depth = 1;
@@ -1395,7 +1395,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
       continue;
     }
 
-    // PostgreSQL dollar-quoted 字符串：$$...$$ 或 $tag$...$tag$
+    // PostgreSQL dollar-quoted string: $$...$$ or $tag$...$tag$
     if (dialect === "postgres" && ch === "$") {
       const tag = dollarQuoteTagAt(i);
       if (tag) {
@@ -1412,7 +1412,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
       }
     }
 
-    // 单引号字符串字面量（处理 '' 转义；MySQL 额外处理反斜杠转义）
+    // Single-quoted string literal (handles '' escape; MySQL also handles backslash escapes)
     if (ch === "'") {
       emit("'");
       i++;
@@ -1441,7 +1441,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
       continue;
     }
 
-    // 双引号标识符（处理 "" 转义）
+    // Double-quoted identifier (handles "" escape)
     if (ch === '"') {
       emit('"');
       i++;
@@ -1467,7 +1467,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
       continue;
     }
 
-    // 反引号标识符（MySQL）
+    // Backtick identifier (MySQL)
     if (ch === "`") {
       emit("`");
       i++;
@@ -1482,7 +1482,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
       continue;
     }
 
-    // SQL Server 方括号标识符 [...]（]] 为转义 ]）
+    // SQL Server bracket identifier [...] (]] escapes ])
     if (dialect === "sqlserver" && ch === "[") {
       emit("[");
       i++;
@@ -1503,7 +1503,7 @@ export function compressSqlText(sql: string, dialect: SqlCompressDialect = "gene
       continue;
     }
 
-    // 空白 —— 折叠为单个空格
+    // Whitespace: collapse into one space
     if (isWhitespace(ch)) {
       collapseWhitespace();
       continue;

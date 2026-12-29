@@ -85,8 +85,8 @@ function appendSqlHoverHorizontalScrollbar(root: HTMLElement, sqlContent: HTMLEl
     update();
   };
 
-  // 事件监听在构建时绑定即可，元素未挂载也不影响；ResizeObserver 必须等
-  // dom 进入文档后才能拿到正确尺寸，故放到 mount() 里启动。
+  // Event listeners can be bound at build time, even before the element is mounted; ResizeObserver has to wait until
+  // the dom is in the document to get correct sizes, so it starts in mount().
   sqlContent.addEventListener("scroll", update, { passive: true });
   sqlContent.addEventListener("wheel", handleWheel, { passive: false });
   track.addEventListener("pointerdown", handlePointerDown);

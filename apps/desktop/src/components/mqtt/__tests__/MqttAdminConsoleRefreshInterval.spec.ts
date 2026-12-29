@@ -72,8 +72,8 @@ beforeEach(async () => {
   mqttGetMessagesMock.mockReset().mockResolvedValue([messageAt(0)]);
   tabUiStateMock.track.mockClear();
   tabUiStateMock.initialState = {};
-  await loadLocaleMessages("zh-CN");
-  i18n.global.locale.value = "zh-CN";
+  await loadLocaleMessages("en");
+  i18n.global.locale.value = "en";
   vi.useFakeTimers();
 });
 
@@ -83,8 +83,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("MQTT 控制台前台刷新时间 (issue #12829)", () => {
-  it("默认以 1 秒（1000ms）间隔轮询最新消息并提供刷新间隔下拉选项", async () => {
+describe("MQTT console foreground refresh interval (issue #12829)", () => {
+  it("polls the latest messages every 1 second (1000ms) by default and offers a refresh interval dropdown", async () => {
     const container = await mountConsole();
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(1);
 
@@ -106,7 +106,7 @@ describe("MQTT 控制台前台刷新时间 (issue #12829)", () => {
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(3);
   });
 
-  it("切换刷新间隔至 2 秒后按新间隔进行消息轮询", async () => {
+  it("polls at the new interval after switching to 2 seconds", async () => {
     const container = await mountConsole();
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(1);
 
@@ -132,7 +132,7 @@ describe("MQTT 控制台前台刷新时间 (issue #12829)", () => {
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(2);
   });
 
-  it("恢复保存的 Tab UI State 中的刷新间隔配置", async () => {
+  it("restores the refresh interval from the saved Tab UI State", async () => {
     const container = await mountConsole({ pollingIntervalMs: 3000 });
     const intervalSelect = container.querySelector('[data-testid="mqtt-refresh-interval"]') as HTMLSelectElement | null;
     expect(intervalSelect).toBeTruthy();
@@ -146,7 +146,7 @@ describe("MQTT 控制台前台刷新时间 (issue #12829)", () => {
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(1);
   });
 
-  it("若 Tab UI State 中的刷新间隔无效则回退至默认 1 秒", async () => {
+  it("falls back to the default 1 second when the Tab UI State interval is invalid", async () => {
     const container = await mountConsole({ pollingIntervalMs: 9999 });
     const intervalSelect = container.querySelector('[data-testid="mqtt-refresh-interval"]') as HTMLSelectElement | null;
     expect(intervalSelect).toBeTruthy();

@@ -12,9 +12,9 @@ export interface IntentionAction {
   kind: "expand_wildcard" | "qualify_identifier" | "unqualify_identifier" | "batch_qualify_identifiers";
   span: { start: number; end: number };
   replacement: string;
-  /** batch_qualify_identifiers 专用：每个标识符的独立替换 */
+  /** batch_qualify_identifiers only: one replacement per identifier */
   replacements?: Array<{ span: { start: number; end: number }; replacement: string }>;
-  /** 自定义标签（多表限定场景显示 "Qualify with su" 等） */
+  /** Custom label (e.g. "Qualify with su" when several tables qualify) */
   label?: string;
 }
 
@@ -23,11 +23,11 @@ export interface IntentionActionContext {
   cursor: number;
   databaseType?: DatabaseType;
   dialect?: "mysql" | "postgres" | "sqlserver";
-  /** 选择区间，非空时优先走批量限定逻辑 */
+  /** Selection range; when non-empty, batch qualification takes precedence */
   selection?: { from: number; to: number };
 }
 
-// SQL 关键字集合（小写），用于批量限定时跳过
+// SQL keywords (lower case), skipped during batch qualification
 const SQL_KEYWORDS = new Set([
   "select",
   "from",
@@ -99,7 +99,7 @@ const SQL_KEYWORDS = new Set([
   "partition",
 ]);
 
-// 热循环中使用的正则常量，避免重复编译
+// Regex constants used in hot loops, to avoid recompiling them
 const WHITESPACE_RE = /\s/;
 const IDENT_START_RE = /[a-zA-Z_]/;
 const IDENT_PART_RE = /[a-zA-Z0-9_$]/;
@@ -107,7 +107,7 @@ const IDENT_PART_RE = /[a-zA-Z0-9_$]/;
 // ==================== Entry Point ====================
 
 export function analyzeIntentionActions(ctx: IntentionActionContext): IntentionAction[] {
-  // P0: 选中区间优先 → 批量限定
+  // P0: a selection takes precedence → batch qualification
   if (ctx.selection && ctx.selection.from < ctx.selection.to) {
     return buildBatchQualifyActions(ctx);
   }
@@ -144,7 +144,7 @@ export function analyzeIntentionActions(ctx: IntentionActionContext): IntentionA
 // ==================== Expand Wildcard ====================
 
 /**
- * 查找光标所在的 SELECT scope（用于通配符展开和上下文准备）。
+ * Finds the SELECT scope at the cursor (used for wildcard expansion and context preparation).
  */
 function findSelectScopeForCursor(model: SqlSemanticModel, cursorIntent: SqlSemanticCursorIntent) {
   return model.scopes.find((s) => {
@@ -194,24 +194,24 @@ export async function buildExpandWildcardReplacement(databaseType: DatabaseType 
 // ==================== Batch Qualify (P0) ====================
 
 /**
- * 在选中区间内扫描独立标识符，为未限定的标识符批量添加表前缀。
+ * Scans standalone identifiers in the selection and adds table prefixes to unqualified ones in bulk.
  */
 function buildBatchQualifyActions(ctx: IntentionActionContext): IntentionAction[] {
   const { sql, selection, databaseType, dialect } = ctx;
   if (!selection) return [];
 
-  // 用选中区间起点构建语义模型
+  // Build the semantic model from the selection start
   const model = buildSqlSemanticModel(sql, selection.from, {
     databaseType,
     dialect,
   });
 
-  // 检查是否为多表场景
+  // Check for a multi-table scope
   const scope = model.scopes.find((s) => s.rowSources.length > 0);
   const tableSources = scope?.rowSources.filter((rs) => rs.kind === "table" || rs.kind === "cte") ?? [];
   const isMultiTable = tableSources.length > 1;
 
-  // 单表场景：解析统一表源
+  // Single table: resolve the common table source
   let singleQualifier: string | null = null;
   if (!isMultiTable) {
     const tableTarget = resolveNavigationTarget(model, model.cursorIntent);
@@ -220,37 +220,37 @@ function buildBatchQualifyActions(ctx: IntentionActionContext): IntentionAction[
     singleQualifier = quote ? quoteTableIdentifier(databaseType, tableTarget.alias ?? tableTarget.name) : (tableTarget.alias ?? tableTarget.name);
   }
 
-  // 扫描选中区间内的标识符
+  // Scan identifiers in the selection
   const selectedText = sql.slice(selection.from, selection.to);
   const tokens = tokenizeSelectionIdentifiers(selectedText, databaseType);
   const replacements: NonNullable<IntentionAction["replacements"]> = [];
   const offset = selection.from;
 
-  // 收集当前 scope 的 projection 别名，用于跳过
+  // Collect projection aliases in the current scope, to skip them
   const aliasNames = collectProjectionAliasNames(model);
   const quote = supportsColumnNameQuoting(databaseType);
 
-  // 多表场景：一次性构建 column → qualifiers 映射，避免 N 次重复扫描全量 token
+  // Multiple tables: build the column → qualifiers map once instead of rescanning all tokens N times
   const qualifierMap = isMultiTable ? buildColumnQualifierMap(model) : undefined;
 
   for (const token of tokens) {
-    // 跳过已限定标识符
+    // Skip qualified identifiers
     if (token.qualified) continue;
-    // 跳过 SQL 关键字
+    // Skip SQL keywords
     if (SQL_KEYWORDS.has(token.text.toLowerCase())) continue;
-    // 跳过 projection 别名（P1-2）
+    // Skip projection aliases (P1-2)
     if (aliasNames.has(token.text.toLowerCase())) continue;
 
     let qualifier: string;
 
     if (isMultiTable) {
-      // 多表场景：为每个 token 独立解析表源（使用缓存的 qualifierMap）
+      // Multiple tables: resolve the table source per token (using the cached qualifierMap)
       const tokenModel = buildSqlSemanticModel(sql, offset + token.start, {
         databaseType,
         dialect,
       });
       const tokenTarget = resolveNavigationTarget(tokenModel, tokenModel.cursorIntent, qualifierMap);
-      if (!tokenTarget) continue; // 无法确定表源，跳过
+      if (!tokenTarget) continue; // Table source unknown, skip
       qualifier = quote ? quoteTableIdentifier(databaseType, tokenTarget.alias ?? tokenTarget.name) : (tokenTarget.alias ?? tokenTarget.name);
     } else {
       qualifier = singleQualifier!;
@@ -276,18 +276,18 @@ function buildBatchQualifyActions(ctx: IntentionActionContext): IntentionAction[
 }
 
 interface SelectionToken {
-  /** 在选中区间内的起始偏移 */
+  /** Start offset within the selection */
   start: number;
-  /** 在选中区间内的结束偏移 */
+  /** End offset within the selection */
   end: number;
-  /** 剥离引号后的标识符文本 */
+  /** Identifier text with quotes stripped */
   text: string;
-  /** 是否已限定（含 "." 分隔符） */
+  /** Whether it is qualified (contains a "." separator) */
   qualified: boolean;
 }
 
 /**
- * 在选中文本中扫描独立标识符，处理各种引号包裹方式。
+ * Scans standalone identifiers in the selected text, handling each quoting style.
  */
 function tokenizeSelectionIdentifiers(text: string, databaseType?: DatabaseType): SelectionToken[] {
   const tokens: SelectionToken[] = [];
@@ -297,21 +297,21 @@ function tokenizeSelectionIdentifiers(text: string, databaseType?: DatabaseType)
   while (i < text.length) {
     const ch = text[i];
 
-    // 跳过单行注释 --
+    // Skip line comments --
     if (ch === "-" && text[i + 1] === "-") {
       const nl = text.indexOf("\n", i);
       i = nl === -1 ? text.length : nl + 1;
       continue;
     }
 
-    // 跳过多行注释 /* */
+    // Skip block comments /* */
     if (ch === "/" && text[i + 1] === "*") {
       const end = text.indexOf("*/", i + 2);
       i = end === -1 ? text.length : end + 2;
       continue;
     }
 
-    // 跳过字符串字面量（单引号包裹，支持 '' 转义）
+    // Skip string literals (single-quoted, with '' escapes)
     if (ch === "'") {
       i++;
       while (i < text.length) {
@@ -328,25 +328,25 @@ function tokenizeSelectionIdentifiers(text: string, databaseType?: DatabaseType)
       continue;
     }
 
-    // 跳过双引号字符串字面量（当数据库不使用双引号作为标识符引用时）
+    // Skip double-quoted string literals (when the database does not quote identifiers with double quotes)
     if (ch === '"' && !doubleQuoteIsIdentifier) {
       const end = text.indexOf('"', i + 1);
       i = end === -1 ? text.length : end + 1;
       continue;
     }
 
-    // 跳过空白和标点（逗号、括号等）
+    // Skip whitespace and punctuation (commas, parentheses, etc.)
     if (WHITESPACE_RE.test(ch) || ch === "," || ch === "(" || ch === ")" || ch === ";" || ch === "*" || ch === "+" || ch === "-" || ch === "/" || ch === "=") {
       i++;
       continue;
     }
 
-    // 标识符起始：字母、下划线、反引号、双引号、方括号
+    // Identifier start: letter, underscore, backtick, double quote, square bracket
     const identStart = i;
     let parts: string[] = [];
     let qualified = false;
 
-    // 循环读取 qualified.identifier 形式
+    // Read qualified.identifier forms in a loop
     while (i < text.length) {
       const part = readIdentifierPart(text, i, databaseType, doubleQuoteIsIdentifier);
       if (!part) break;
@@ -354,7 +354,7 @@ function tokenizeSelectionIdentifiers(text: string, databaseType?: DatabaseType)
       parts.push(part.text);
       i = part.end;
 
-      // 检查后面是否紧跟 "."
+      // Check whether a "." follows
       if (text[i] === ".") {
         qualified = true;
         i++;
@@ -364,7 +364,7 @@ function tokenizeSelectionIdentifiers(text: string, databaseType?: DatabaseType)
     }
 
     if (parts.length > 0) {
-      // 取最后一个 part 作为列名（去掉引号后的文本）
+      // Use the last part as the column name (text without quotes)
       const lastPart = parts[parts.length - 1];
       if (lastPart.length > 0) {
         tokens.push({
@@ -383,8 +383,8 @@ function tokenizeSelectionIdentifiers(text: string, databaseType?: DatabaseType)
 }
 
 /**
- * 判断当前数据库是否使用双引号作为标识符引用。
- * PostgreSQL/Oracle/DB2 等使用双引号，MySQL/SQL Server 中双引号是字符串字面量。
+ * Whether the current database quotes identifiers with double quotes.
+ * PostgreSQL/Oracle/DB2 and others do; in MySQL/SQL Server double quotes delimit string literals.
  */
 function usesDoubleQuoteIdentifier(databaseType?: DatabaseType): boolean {
   if (!databaseType) return true;
@@ -392,20 +392,20 @@ function usesDoubleQuoteIdentifier(databaseType?: DatabaseType): boolean {
 }
 
 /**
- * 读取一个标识符分段（可能被引号包裹），返回剥离引号后的文本和结束位置。
- * `doubleQuoteIsIdentifier` 参数用于避免在热循环中重复调用 `usesDoubleQuoteIdentifier`。
+ * Reads one identifier segment (possibly quoted) and returns its unquoted text and end position.
+ * `doubleQuoteIsIdentifier` avoids calling `usesDoubleQuoteIdentifier` repeatedly in the hot loop.
  */
 function readIdentifierPart(text: string, start: number, databaseType?: DatabaseType, doubleQuoteIsIdentifier?: boolean): { text: string; end: number } | null {
   const ch = text[start];
 
-  // MySQL 反引号
+  // MySQL backticks
   if (ch === "`") {
     const end = text.indexOf("`", start + 1);
     if (end === -1) return null;
     return { text: text.slice(start + 1, end), end: end + 1 };
   }
 
-  // 双引号：仅在数据库使用双引号作为标识符引用时处理
+  // Double quotes: only when the database quotes identifiers with double quotes
   const dqIsIdent = doubleQuoteIsIdentifier ?? usesDoubleQuoteIdentifier(databaseType);
   if (ch === '"' && dqIsIdent) {
     const end = text.indexOf('"', start + 1);
@@ -413,14 +413,14 @@ function readIdentifierPart(text: string, start: number, databaseType?: Database
     return { text: text.slice(start + 1, end), end: end + 1 };
   }
 
-  // SQL Server 方括号
+  // SQL Server square brackets
   if (ch === "[") {
     const end = text.indexOf("]", start + 1);
     if (end === -1) return null;
     return { text: text.slice(start + 1, end), end: end + 1 };
   }
 
-  // 普通标识符：字母、数字、下划线
+  // Plain identifier: letters, digits, underscore
   if (IDENT_START_RE.test(ch)) {
     let i = start;
     while (i < text.length && IDENT_PART_RE.test(text[i])) i++;
@@ -431,7 +431,7 @@ function readIdentifierPart(text: string, start: number, databaseType?: Database
 }
 
 /**
- * 收集当前模型所有 scope 中的 projection 别名（小写），用于跳过别名列。
+ * Collects projection aliases (lower case) from all scopes of the model, to skip alias columns.
  */
 function collectProjectionAliasNames(model: SqlSemanticModel): Set<string> {
   const names = new Set<string>();
@@ -446,8 +446,8 @@ function collectProjectionAliasNames(model: SqlSemanticModel): Set<string> {
 }
 
 /**
- * 收集所有行源的表名和别名（小写），用于跳过表别名。
- * 表别名不是列名，不应提供限定操作。
+ * Collects table names and aliases (lower case) of all row sources, to skip table aliases.
+ * A table alias is not a column name and should not offer qualification actions.
  */
 function collectTableAliasNames(model: SqlSemanticModel): Set<string> {
   const names = new Set<string>();
@@ -459,18 +459,18 @@ function collectTableAliasNames(model: SqlSemanticModel): Set<string> {
 }
 
 /**
- * 将 token 标准化为小写无引号文本，用于跨引号风格的统一比较。
+ * Normalizes a token to unquoted lower-case text, for comparison across quoting styles.
  */
 function normalizeIdentifierToken(token: SqlSemanticToken): string {
   return unquoteSqlSemanticIdentifier(token).toLowerCase();
 }
 
 /**
- * 提取 qualifier 的完整文本（处理 schema.table.column 三段式标识符）。
- * 当 tokens[i] 前面还有 `schema.` 时，返回 `schema.table`，否则返回 `table`。
+ * Extracts the full qualifier text (handles three-part schema.table.column identifiers).
+ * When tokens[i] is preceded by `schema.`, returns `schema.table`; otherwise `table`.
  */
 function extractQualifier(tokens: readonly SqlSemanticToken[], i: number): string {
-  // 检查是否为 3-part: schema.table.column → qualifier = schema.table
+  // Check for 3-part: schema.table.column → qualifier = schema.table
   if (i >= 2 && tokens[i - 1]?.text === "." && tokenIsIdentifier(tokens[i - 2])) {
     return `${normalizeIdentifierToken(tokens[i - 2])}.${normalizeIdentifierToken(tokens[i])}`;
   }
@@ -478,8 +478,8 @@ function extractQualifier(tokens: readonly SqlSemanticToken[], i: number): strin
 }
 
 /**
- * 扫描 SQL 中的 `qualifier.column` 模式，收集引用指定列名的不同限定符。
- * 支持 2-part (table.column) 和 3-part (schema.table.column) 标识符。
+ * Scans `qualifier.column` patterns in the SQL and collects the distinct qualifiers referencing the given column.
+ * Supports 2-part (table.column) and 3-part (schema.table.column) identifiers.
  */
 function collectColumnQualifiers(model: SqlSemanticModel, columnName: string): Set<string> {
   const target = columnName.toLowerCase();
@@ -496,8 +496,8 @@ function collectColumnQualifiers(model: SqlSemanticModel, columnName: string): S
 }
 
 /**
- * 一次性构建 `column → qualifiers` 映射，避免批量场景中 N 次重复扫描全量 token。
- * 支持 2-part (table.column) 和 3-part (schema.table.column) 标识符。
+ * Builds the `column → qualifiers` map in one pass, instead of rescanning all tokens N times in batch mode.
+ * Supports 2-part (table.column) and 3-part (schema.table.column) identifiers.
  */
 function buildColumnQualifierMap(model: SqlSemanticModel): Map<string, Set<string>> {
   const map = new Map<string, Set<string>>();
@@ -518,14 +518,14 @@ function buildColumnQualifierMap(model: SqlSemanticModel): Map<string, Set<strin
 }
 
 /**
- * 检查取消限定后列名是否会产生歧义。
- * 1. 扫描 SQL 中的 qualifier.column 模式，检查同一列名是否被 2+ 个不同限定符引用
- * 2. 检查 rowSources 的 columns（CTE/子查询场景），列名是否出现在 2+ 个行源中
+ * Checks whether removing the qualifier would make the column name ambiguous.
+ * 1. Scan qualifier.column patterns in the SQL: is the same column referenced by 2+ distinct qualifiers?
+ * 2. Check rowSources columns (CTE/subquery cases): does the column appear in 2+ row sources?
  */
 function isColumnAmbiguous(model: SqlSemanticModel, columnName: string): boolean {
   const target = columnName.toLowerCase();
 
-  // 1. 检查 rowSources 的 columns（CTE/子查询有列信息时）
+  // 1. Check rowSources columns (when CTEs/subqueries carry column info)
   let sourcesWithColumn = 0;
   for (const rs of model.rowSources) {
     if (rs.columns?.some((c) => c.toLowerCase() === target)) {
@@ -534,18 +534,18 @@ function isColumnAmbiguous(model: SqlSemanticModel, columnName: string): boolean
   }
   if (sourcesWithColumn >= 2) return true;
 
-  // 2. 扫描 token 中的 qualifier.column 模式，收集不同限定符
+  // 2. Scan qualifier.column patterns in the tokens and collect distinct qualifiers
   const qualifiers = collectColumnQualifiers(model, columnName);
-  // 2+ 个不同限定符引用同一列名 → 取消限定后会产生歧义
+  // 2+ distinct qualifiers reference the same column → unqualifying would be ambiguous
   return qualifiers.size >= 2;
 }
 
 // ==================== Qualify / Unqualify Identifier ====================
 
 /**
- * 查找光标所在位置对应的完整标识符 token。
- * trailingIdentifier 为自动补全设计，replacementRange 只到光标位置。
- * 意图操作需要完整 token 的范围和文本。
+ * Finds the full identifier token at the cursor.
+ * trailingIdentifier is designed for completion, so its replacementRange stops at the cursor.
+ * Intention actions need the range and text of the whole token.
  */
 function findFullIdentifierToken(model: SqlSemanticModel, range: { start: number; end: number }): { prefix: string; replacementRange: { start: number; end: number } } | null {
   for (const token of model.tokens) {
@@ -562,8 +562,8 @@ function findFullIdentifierToken(model: SqlSemanticModel, range: { start: number
 function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSemanticCursorIntent, sql: string, databaseType?: DatabaseType): IntentionAction[] {
   let cursorIntent = cursorIntentIn;
 
-  // 修复：当光标在标识符中间时，trailingIdentifier 返回的 replacementRange 只到光标位置。
-  // 扩展到完整 token 的范围和文本。
+  // Fix: with the cursor inside an identifier, trailingIdentifier's replacementRange stops at the cursor.
+  // Extend it to the range and text of the whole token.
   const fullToken = findFullIdentifierToken(model, cursorIntent.replacementRange);
   if (fullToken) {
     cursorIntent = {
@@ -572,14 +572,14 @@ function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSeman
       replacementRange: fullToken.replacementRange,
     };
   }
-  // 组合 qualifierParts + prefix 形成完整标识符分段
-  // qualifierParts 仅含限定符（表别名），prefix 含列名
+  // Combine qualifierParts + prefix into the full identifier segments
+  // qualifierParts holds only qualifiers (table aliases); prefix holds the column name
   let parts = cursorIntent.qualifierParts;
   if (cursorIntent.prefix) {
     parts = [...parts, cursorIntent.prefix];
   }
 
-  // fallback：无 prefix 且无 qualifierParts 时从 SQL 文本提取
+  // Fallback: extract from the SQL text when there is neither prefix nor qualifierParts
   if (parts.length === 0 && sql && cursorIntent.replacementRange.start < cursorIntent.replacementRange.end) {
     const text = sql.slice(cursorIntent.replacementRange.start, cursorIntent.replacementRange.end);
     if (text.length > 0) {
@@ -592,41 +592,41 @@ function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSeman
   const actions: IntentionAction[] = [];
   const lastPart = parts[parts.length - 1] ?? "";
 
-  // P1-2: 跳过 projection 别名
+  // P1-2: skip projection aliases
   const aliasNames = collectProjectionAliasNames(model);
   if (aliasNames.has(lastPart.toLowerCase())) return [];
 
-  // 跳过表别名（su 是别名不是列名，不应提供限定）
+  // Skip table aliases (su is an alias, not a column, so no qualification)
   const tableAliasNames = collectTableAliasNames(model);
   if (tableAliasNames.has(lastPart.toLowerCase())) return [];
 
-  // 判断是否已限定：qualifierParts 非空，或 fallback 提取出多段
+  // Qualified if qualifierParts is non-empty or the fallback extracted several segments
   const isQualified = cursorIntent.qualifierParts.length > 0 || parts.length > 1;
 
   if (isQualified) {
-    // 检查取消限定后是否会产生歧义（多表 JOIN 同名列场景）
+    // Check whether unqualifying would be ambiguous (same-named columns across JOINed tables)
     if (isColumnAmbiguous(model, lastPart)) {
       return [];
     }
 
-    // 已限定 → 提供取消限定
-    // 扩展 span 覆盖完整限定标识符（如 `su`.`user_id` 而非仅 `user_id`）
+    // Qualified → offer unqualify
+    // Extend the span over the whole qualified identifier (e.g. `su`.`user_id`, not just `user_id`)
     let span = cursorIntent.replacementRange;
     if (cursorIntent.qualifierParts.length > 0) {
-      // 反向迭代查找 replacementRange 之前的 token（避免 filter 创建新数组）
+      // Iterate backwards for the token before replacementRange (avoids allocating with filter)
       let ti = model.tokens.length - 1;
       while (ti >= 0) {
         const t = model.tokens[ti];
         if (t.span.end <= cursorIntent.replacementRange.start && t.kind !== "comment" && t.kind !== "string") break;
         ti--;
       }
-      // 检查 replacementRange 前是否紧跟 "."
+      // Check whether a "." immediately precedes replacementRange
       if (ti >= 0 && model.tokens[ti].text === ".") {
         ti--;
-        // 向前查找限定符标识符
+        // Look backwards for the qualifier identifier
         while (ti >= 0) {
           const token = model.tokens[ti];
-          // 跳过 comment/string token
+          // Skip comment/string tokens
           if (token.kind === "comment" || token.kind === "string") {
             ti--;
             continue;
@@ -634,7 +634,7 @@ function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSeman
           if (token.kind === "word" || token.kind === "quoted_identifier") {
             span = { start: token.span.start, end: cursorIntent.replacementRange.end };
             ti--;
-            // 继续向前查找 schema.table.column 模式
+            // Keep looking back for a schema.table.column pattern
             if (ti >= 0 && model.tokens[ti].text === ".") {
               ti--;
               continue;
@@ -654,7 +654,7 @@ function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSeman
     return actions;
   }
 
-  // 未限定 → 提供限定
+  // Unqualified → offer qualify
   const target = resolveNavigationTarget(model, cursorIntent);
   if (target) {
     const quote = supportsColumnNameQuoting(databaseType);
@@ -668,7 +668,7 @@ function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSeman
     return actions;
   }
 
-  // 多表场景：无法自动推断所属表时，提供所有候选表的限定选项
+  // Multiple tables: when the owning table can't be inferred, offer qualification with every candidate table
   const scope = findScopeContainingCursor(model, cursorIntent.replacementRange.start);
   if (scope) {
     const tableSources = scope.rowSources.filter((rs) => rs.kind === "table" || rs.kind === "cte");
@@ -692,8 +692,8 @@ function buildQualifierActions(model: SqlSemanticModel, cursorIntentIn: SqlSeman
 }
 
 /**
- * 将 qualified identifier 文本拆分为分段，正确处理各种引号包裹方式。
- * 例如: `su`.`user_id` → ["su", "user_id"]
+ * Splits qualified identifier text into segments, handling each quoting style.
+ * For example: `su`.`user_id` → ["su", "user_id"]
  *       su.user_id → ["su", "user_id"]
  *       `user_id` → ["user_id"]
  */
@@ -710,7 +710,7 @@ function splitQualifiedIdentifier(text: string, databaseType?: DatabaseType): st
     parts.push(part.text);
     i = part.end;
 
-    // 跳过 "." 分隔符
+    // Skip the "." separator
     if (text[i] === ".") {
       i++;
       continue;
@@ -722,22 +722,22 @@ function splitQualifiedIdentifier(text: string, databaseType?: DatabaseType): st
 }
 
 /**
- * 查找包含光标位置的最内层 scope。
+ * Finds the innermost scope containing the cursor.
  *
- * 注意：clauseSpans 中每个子句的 end 只到下一个 token 的 start（非常窄），
- * 无法覆盖整个子句范围。因此优先使用 scope 的 statement span 判断光标归属，
- * 仅在 statement span 不可用时回退到 clauseSpans。
+ * Note: each clause's end in clauseSpans only reaches the next token's start (very narrow), so it
+ * cannot cover the whole clause. So the scope's statement span is preferred for deciding where the
+ * cursor belongs, falling back to clauseSpans only when the statement span is unavailable.
  */
 function findScopeContainingCursor(model: SqlSemanticModel, cursor: number) {
   let best: SqlSemanticScope | undefined;
   for (const s of model.scopes) {
     if (s.rowSources.length === 0) continue;
-    // 优先使用 statement span（覆盖整条语句，cursor 必在其中）
+    // Prefer the statement span (covers the whole statement, so the cursor must be inside it)
     if (cursor >= s.span.start && cursor <= s.span.end) {
-      best = s; // 取最后一个匹配的（最内层）
+      best = s; // Take the last match (innermost)
       continue;
     }
-    // 回退：检查 clauseSpans
+    // Fallback: check clauseSpans
     const spans = [s.clauseSpans.select, s.clauseSpans.from, s.clauseSpans.where, s.clauseSpans.having, s.clauseSpans.groupBy, s.clauseSpans.orderBy, s.clauseSpans.limit].filter(Boolean) as { start: number; end: number }[];
     if (spans.some((sp) => cursor >= sp.start && cursor <= sp.end)) {
       best = s;
@@ -747,13 +747,13 @@ function findScopeContainingCursor(model: SqlSemanticModel, cursor: number) {
 }
 
 function resolveNavigationTarget(model: SqlSemanticModel, cursorIntent: SqlSemanticCursorIntent, qualifierMap?: Map<string, Set<string>>): { name: string; alias?: string } | null {
-  // 1. 优先使用 semantic 的 targetSourceId
+  // 1. Prefer the semantic targetSourceId
   if (cursorIntent.targetSourceId) {
     const source = model.rowSources.find((rs) => rs.id === cursorIntent.targetSourceId);
     if (source) return { name: source.name, alias: source.alias };
   }
 
-  // 2. 尝试使用 resolveSqlSemanticNavigationTarget（适用于已限定标识符）
+  // 2. Try resolveSqlSemanticNavigationTarget (works for qualified identifiers)
   try {
     const target = resolveSqlSemanticNavigationTarget(model, cursorIntent.qualifierParts);
     if (target) return { name: target.name, alias: target.alias };
@@ -761,22 +761,22 @@ function resolveNavigationTarget(model: SqlSemanticModel, cursorIntent: SqlSeman
     // ignore
   }
 
-  // 3. 降级策略 — 查找包含光标的 scope
+  // 3. Fallback — find the scope containing the cursor
   const scope = findScopeContainingCursor(model, cursorIntent.replacementRange.start);
   if (scope) {
     const tableSources = scope.rowSources.filter((rs) => rs.kind === "table" || rs.kind === "cte");
-    // 3a. 单表场景 → 直接返回
+    // 3a. Single table → return it directly
     if (tableSources.length === 1) {
       return { name: tableSources[0].name, alias: tableSources[0].alias };
     }
 
-    // 3b. 多表场景 → 扫描 SQL 中同一列名的限定符引用
-    // 如果列名在 SQL 中被恰好 1 个限定符引用，则可推断其所属表
+    // 3b. Multiple tables → scan the SQL for qualifiers referencing the same column
+    // If exactly one qualifier references the column in the SQL, that is its table
     if (cursorIntent.prefix && tableSources.length > 1) {
       const qualifiers = qualifierMap?.get(cursorIntent.prefix.toLowerCase()) ?? collectColumnQualifiers(model, cursorIntent.prefix);
       if (qualifiers.size === 1) {
         const qualifier = [...qualifiers][0];
-        // 支持 schema.table 形式的限定符匹配
+        // Supports schema.table qualifiers
         const source = tableSources.find((rs) => {
           const alias = rs.alias?.toLowerCase();
           const name = rs.name.toLowerCase();

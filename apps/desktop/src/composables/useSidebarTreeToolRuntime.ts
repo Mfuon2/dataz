@@ -192,8 +192,8 @@ export function useSidebarTreeToolRuntime(options: SidebarTreeToolRuntimeOptions
   function openOracleDatapump(mode: "export" | "import") {
     const node = activeNode.value;
     if ((node.type !== "database" && node.type !== "schema") || !node.connectionId || !node.database) return;
-    // Oracle：选中的 schema（库节点则是当前连接用户）作为数据泵
-    // 对话框里导出 schema 的默认值。
+    // Oracle: the selected schema (or the connected user for a database node) is the default
+    // export schema in the Data Pump dialog.
     const schema = node.type === "schema" && node.schema ? node.schema : node.database;
     connectionStore.oracleDatapumpSource = { connectionId: node.connectionId, database: schema, mode };
   }

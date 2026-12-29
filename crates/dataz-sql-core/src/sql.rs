@@ -7775,7 +7775,7 @@ END;";
         // generates. The double-quoted name used to be dropped from the token stream, so the
         // block tokenized exactly like a transaction `BEGIN;` and was cut at its inner
         // semicolon — the server then rejected the fragment with 42000 + vendorCode -2007
-        // ("第 2 行, 第 32 列[]附近出现错误: 语法分析出错").
+        // (DM: "syntax analysis error near line 2, column 32").
         let sql = "BEGIN\n  \"DLJPLAT\".\"用户表脱敏\"();\nEND;";
         for db_type in [DatabaseType::Dameng, DatabaseType::Oracle, DatabaseType::Xugu, DatabaseType::Gaussdb] {
             assert_eq!(split_sql_statements_for_database(sql, db_type), vec![sql.to_string()], "{db_type:?}");
@@ -7801,7 +7801,7 @@ END;";
         // statement (the reporter's own client returned f = 1). Splitting at the first
         // declaration `;` sent the truncated `WITH FUNCTION ... v_start TIMESTAMP := SYSTIMESTAMP`
         // fragment, and DM rejected it with 42000 / vendorCode -2007
-        // ("第 2 行, 第 39 列[]附近出现错误: 语法分析出错").
+        // (DM: "syntax analysis error near line 2, column 39").
         let sql = "\
 WITH FUNCTION f RETURN NUMBER IS
     v_start TIMESTAMP := SYSTIMESTAMP;
@@ -7985,7 +7985,7 @@ SELECT mask_fn(x) FROM t;";
     #[test]
     fn argo_split_keeps_procedure_with_dash_line_comments() {
         // Mirrors the SP_ETL_LOG definition in the 2026-09-01 screenshot where each
-        // parameter row carries a trailing `--中文` line comment. The PL/SQL tokenizer must
+        // parameter row carries a trailing Chinese `--` line comment. The PL/SQL tokenizer must
         // still recognise the procedure as a block; otherwise the splitter emits the
         // parameter list, "COMMIT", and "END" as three separate statements (the failure
         // mode shown in the 21:22:59 screenshot).
@@ -8009,7 +8009,7 @@ END;";
     #[test]
     fn argo_split_handles_full_user_procedure_with_block_comment_and_at_meta() {
         // Mirrors the EXACT procedure text shown in the 2026-09-01 21:22:59 screenshot:
-        // - parameter list with trailing `--中文` comments
+        // - parameter list with trailing Chinese `--` comments
         // - block comment `/********...********/` containing `@AUTHOR:` and `#0.20150906-...`
         //   which are NOT standard SQL comment markers (ArgoDB/Hive ignores them, but the
         //   splitter must still treat them as part of the surrounding block comment)

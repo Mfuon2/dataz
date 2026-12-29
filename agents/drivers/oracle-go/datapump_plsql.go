@@ -1,6 +1,6 @@
-// 本文件约定：Go 注释用中文；但所有"会发往数据库的字符串字面量"（PL/SQL
-// 块及其内部的 -- 注释）必须保持英文——仓库守卫测试
-// TestPLDebugUserFacingStringsAreEnglish 禁止 CJK 出现在用户可见诊断里。
+// Every string literal sent to the database (PL/SQL blocks and the -- comments
+// inside them) must stay in English: the repository guard test
+// TestPLDebugUserFacingStringsAreEnglish forbids CJK in user-visible diagnostics.
 
 package main
 
@@ -12,10 +12,10 @@ import (
 	go_ora "github.com/sijms/go-ora/v2"
 )
 
-// OUT 参数绑定的双驱动适配（对齐 native_jobs.go 的做法）：
-// OUT 参数（数据库往里写值的参数）两种驱动注册方式不同——
-// thin 连接（go-ora）要声明缓冲区大小，OCI 连接（godror）走标准 sql.Out。
-// dest 传"盒子的地址"，驱动执行后把数据库返回值写进盒子。
+// OUT bind adapters for both drivers (same approach as native_jobs.go):
+// the two drivers register OUT parameters (written by the database) differently:
+// thin connections (go-ora) declare a buffer size, OCI connections (godror) use standard sql.Out.
+// dest is a pointer the driver fills with the returned value after execution.
 func datapumpNumberOut(dest *float64, oci bool) any {
 	if oci {
 		return sql.Out{Dest: dest}
@@ -30,14 +30,14 @@ func datapumpStringOut(dest *string, size int, oci bool) any {
 	return go_ora.Out{Dest: dest, Size: size}
 }
 
-// datapumpSQLLiteral 把校验过的标识符渲染成 SQL 字符串字面量（含 '' 转义）。
-// METADATA_FILTER 的 value 是 SQL 表达式文本，没法用绑定参数只能拼——
-// 所以校验层已拒绝引号，这里仍然做转义（纵深防御，防注入不押单点）。
+// datapumpSQLLiteral renders a validated identifier as an SQL string literal (with '' escaping).
+// METADATA_FILTER's value is SQL expression text that cannot be a bind parameter, so it is concatenated;
+// validation already rejects quotes, but this still escapes them (defence in depth against injection).
 func datapumpSQLLiteral(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }
 
-// datapumpNameListExpr 把多个名字拼成 IN ('A','B') 表达式。
+// datapumpNameListExpr joins names into an IN ('A','B') expression.
 func datapumpNameListExpr(values []string) string {
 	literals := make([]string, len(values))
 	for i, value := range values {
@@ -46,22 +46,22 @@ func datapumpNameListExpr(values []string) string {
 	return "IN (" + strings.Join(literals, ",") + ")"
 }
 
-// datapumpOpenScript 携带"从 OPEN 到 START_JOB"的匿名 PL/SQL 块和配套的
-// 参数组装器。为什么捆在一起：SQL 里有多少个 :占位符就得有多少个绑定值，
-// 捆在一个 struct 里返回就不可能配错（防呆设计）。
-// bindArgs 字段的类型是"函数"（≈ Java 的 BiFunction 字段）：基础参数构建时
-// 由闭包固定，handle OUT 绑定留到执行时追加。
+// datapumpOpenScript carries the anonymous PL/SQL block from OPEN to START_JOB together with its
+// argument builder. They are bundled because every :placeholder in the SQL needs a bind value,
+// and returning them in one struct means they cannot get out of step.
+// bindArgs is a function: the base arguments are fixed by the closure at build time,
+// and the handle OUT bind is appended at execution time.
 type datapumpOpenScript struct {
 	SQL string
-	// bindArgs 组装具名参数；handle 接收任务句柄（OUT 参数）。
+	// bindArgs builds the named arguments; handle receives the job handle (OUT parameter).
 	bindArgs func(handle *float64, oci bool) []any
 }
 
-// buildDatapumpOpenScript 构建启动块。整块跑在 pinned 连接上；
-// :handle 是唯一的 OUT 参数（任务名是我们传进去的，不需要读回来）。
+// buildDatapumpOpenScript builds the start block, which runs on the pinned connection;
+// :handle is the only OUT parameter (we pass the job name in, so it need not be read back).
 func buildDatapumpOpenScript(request datapumpStartRequest, logFile string) datapumpOpenScript {
 	var b strings.Builder
-	// 具名参数 ≈ MyBatis 的 #{param}
+	// Named parameters
 	args := []any{
 		sql.Named("operation", request.Kind),
 		sql.Named("job_mode", request.Mode),
@@ -71,8 +71,8 @@ func buildDatapumpOpenScript(request datapumpStartRequest, logFile string) datap
 		sql.Named("logfile", logFile),
 	}
 
-	// 注意：PL/SQL 字符串字面量内部的 -- 注释必须是英文——
-	// TestPLDebugUserFacingStringsAreEnglish 禁止中文进入用户可见诊断。
+	// Note: -- comments inside the PL/SQL string literal must be English;
+	// TestPLDebugUserFacingStringsAreEnglish forbids Chinese in user-visible diagnostics.
 	b.WriteString(`DECLARE
   h NUMBER;
 BEGIN
@@ -86,13 +86,13 @@ BEGIN
   -- log file inside the same DIRECTORY object
   SYS.DBMS_DATAPUMP.ADD_FILE(handle => h, filename => :logfile, directory => :directory, filetype => SYS.DBMS_DATAPUMP.KU$_FILE_TYPE_LOG_FILE);
 `)
-	// 按模式生成过滤条件：schema 模式选 schema，table 模式按表名。
+	// Build filters per mode: schema mode selects schemas, table mode selects table names.
 	if request.Mode == datapumpModeSchema {
 		expr := datapumpNameListExpr(request.Schemas)
 		b.WriteString("  SYS.DBMS_DATAPUMP.METADATA_FILTER(handle => h, name => 'SCHEMA_EXPR', value => " + datapumpSQLLiteral(expr) + ");\n")
 	} else {
-		// Oracle 标准做法：表模式拆成两个过滤器（NAME_EXPR 只放表名，
-		// SCHEMA_EXPR 放 schema），直接用 NAME_EXPR='IN(CMS.EMP)' 部分版本不认。
+		// Standard Oracle practice: table mode uses two filters (NAME_EXPR holds only table names,
+		// SCHEMA_EXPR the schemas); some versions reject NAME_EXPR='IN(CMS.EMP)'.
 		tableSchemas, tableNames := datapumpSplitTableNames(request.Tables)
 		nameExpr := datapumpNameListExpr(tableNames)
 		b.WriteString("  SYS.DBMS_DATAPUMP.METADATA_FILTER(handle => h, name => 'NAME_EXPR', value => " + datapumpSQLLiteral(nameExpr) + ");\n")
@@ -101,17 +101,17 @@ BEGIN
 			b.WriteString("  SYS.DBMS_DATAPUMP.METADATA_FILTER(handle => h, name => 'SCHEMA_EXPR', value => " + datapumpSQLLiteral(schemaExpr) + ");\n")
 		}
 	}
-	// 导入专属：schema 重映射（如 SCOTT → SCOTT2）。
+	// Import only: schema remap (e.g. SCOTT → SCOTT2).
 	if request.RemapSchemaFrom != "" {
 		args = append(args, sql.Named("remap_from", request.RemapSchemaFrom), sql.Named("remap_to", request.RemapSchemaTo))
 		b.WriteString("  SYS.DBMS_DATAPUMP.METADATA_REMAP(handle => h, name => 'REMAP_SCHEMA', old_value => :remap_from, value => :remap_to);\n")
 	}
-	// 导入专属：表已存在时的处理策略（先统一转大写再绑定）。
+	// Import only: action when the table already exists (upper-cased before binding).
 	if request.TableExistsAction != "" {
 		args = append(args, sql.Named("table_exists_action", strings.ToUpper(request.TableExistsAction)))
 		b.WriteString("  SYS.DBMS_DATAPUMP.SET_PARAMETER(handle => h, name => 'TABLE_EXISTS_ACTION', value => :table_exists_action);\n")
 	}
-	// 导出专属：压缩。
+	// Export only: compression.
 	if request.Compression {
 		b.WriteString("  SYS.DBMS_DATAPUMP.SET_PARAMETER(handle => h, name => 'COMPRESSION', value => 'ALL');\n")
 	}
@@ -123,48 +123,48 @@ END;`)
 
 	return datapumpOpenScript{
 		SQL: b.String(),
-		// 闭包 ≈ Java lambda：捕获上面的 args，执行时才追加 handle OUT 绑定。
+		// The closure captures args above and appends the handle OUT bind at execution time.
 		bindArgs: func(handle *float64, oci bool) []any {
 			return append(args, sql.Named("handle", datapumpNumberOut(handle, oci)))
 		},
 	}
 }
 
-// oracle_datapump_status RPC 返回给宿主的状态快照。
-// 数值字段用 float64：它们来自 Oracle NUMBER 类型的 OUT 绑定。
+// Status snapshot returned to the host by the oracle_datapump_status RPC.
+// Numeric fields are float64 because they come from Oracle NUMBER OUT binds.
 type datapumpStatusValues struct {
 	JobState  string  `json:"jobState"`
 	Percent   float64 `json:"percent"`
 	PhaseCode float64 `json:"phaseCode"`
-	// ErrorText 最多拼 datapumpStatusErrorLimit 条错误日志行（换行分隔）；
-	// ErrorCount 携带服务器端的完整错误条数（可能大于截断值）。
+	// ErrorText joins at most datapumpStatusErrorLimit error log lines (newline-separated);
+	// ErrorCount is the server's full error count (may exceed the truncated number).
 	ErrorText  string  `json:"errorText"`
 	ErrorCount float64 `json:"errorCount"`
 }
 
 const (
 	datapumpStatusErrorLimit = 20
-	// 32767 是 PL/SQL 里 VARCHAR2 的上限；OUT 绑定的大小在两种驱动上都不能超。
+	// 32767 is the PL/SQL VARCHAR2 limit; OUT bind sizes must not exceed it on either driver.
 	datapumpErrorTextMaxLen = 32767
 )
 
-// buildDatapumpStatusScript 构建状态轮询块——整个方案最核心的技巧。
+// buildDatapumpStatusScript builds the status poll block, the core trick of the design.
 //
-// GET_STATUS 的 OUT 参数 st 是 KU$_STATUS1020 复杂对象类型，go-ora 绑不了
-// Oracle 对象类型 → 让对象只活在 PL/SQL 块内部，块里把对象拆成标量
-// （百分比、阶段码、错误文本）再塞进绑定变量。跨驱动边界的全是标量。
+// GET_STATUS's OUT parameter st is the complex object type KU$_STATUS1020, and go-ora cannot bind
+// Oracle object types, so the object lives only inside the PL/SQL block, which splits it into scalars
+// (percent, phase, error text) and puts them in bind variables. Only scalars cross the driver boundary.
 //
-// GET_STATUS 的 timeout 语义是"等到状态变化或超时"：长时间导出中状态
-// 不变时它返回的 status 对象是空的（percent 变 NULL）。因此引擎侧把
-// timeout 绑定为 0（立即返回当前状态），轮询节奏由 Go 侧的 sleep 控制。
+// GET_STATUS's timeout means "wait for a status change or the timeout": during a long export with no
+// change it returns an empty status object (percent becomes NULL). So the engine binds
+// timeout to 0 (return the current status immediately) and the Go-side sleep sets the poll rate.
 //
-// 字段名已于 2026-11-14 在 19c 真机核对（dba_source 的类型定义）：
+// Field names verified on a real 19c server on 2026-11-14 (type definitions in dba_source):
 //   ku$_Status1020.job_status → ku$_JobStatus1020{percent_done, phase, state, ...}
 //   ku$_Status1020.error      → ku$_LogEntry1010 = TABLE OF ku$_LogLine1010{LogText, ...}
-// 注意是 percent_done（不是 percent），别"顺手"改回去。
+// Note it is percent_done (not percent); do not "fix" it.
 func buildDatapumpStatusScript(timeoutSecs int) (string, func(values *datapumpStatusValues, handle float64, oci bool) []any) {
-	// fmt.Sprintf ≈ String.format：把条数上限和长度上限填进 %d 占位符。
-	// （块内 -- 注释保持英文：见文件顶部说明）
+	// Fill the count limit and length limit into the %d placeholders.
+	// (-- comments inside the block stay English: see the top of the file)
 	script := fmt.Sprintf(`DECLARE
   h         NUMBER        := :handle;      -- handle supplied by the Go side
   st        SYS.KU$_STATUS1020;           -- complex object, block-local only
@@ -191,8 +191,8 @@ BEGIN
   :error_text  := err_text;
 END;`, datapumpStatusErrorLimit, datapumpErrorTextMaxLen)
 
-	// 返回的第二个值是个装配器函数：拿着快照对象的指针和句柄，
-	// 按驱动形态组装 7 个绑定参数（入参原样传，出参传地址）。
+	// The second return value is a builder that takes the snapshot pointer and handle and
+	// assembles the 7 bind arguments for the driver (inputs by value, outputs by address).
 	bindArgs := func(values *datapumpStatusValues, handle float64, oci bool) []any {
 		return []any{
 			sql.Named("handle", handle),
@@ -207,44 +207,44 @@ END;`, datapumpStatusErrorLimit, datapumpErrorTextMaxLen)
 	return script, bindArgs
 }
 
-// 取消：STOP_JOB 立即停（immediate=1），keep_master=0 顺带删掉 master table，
-// 服务器端干干净净无残留（对比路线 A 的 kill 进程）。
+// Cancel: STOP_JOB stops immediately (immediate=1) and keep_master=0 also drops the master table,
+// leaving nothing behind on the server (unlike killing the process in approach A).
 const datapumpStopScript = `BEGIN
   SYS.DBMS_DATAPUMP.STOP_JOB(handle => :handle, immediate => 1, keep_master => 0);
 END;`
 
-// 收尾脱离：本会话和任务脱钩（任务正常完成时用）。
+// Detach: unlink this session from the job (used when the job finishes normally).
 const datapumpDetachScript = `BEGIN
   SYS.DBMS_DATAPUMP.DETACH(handle => :handle);
 END;`
 
-// 预检查询（方案 §3.2.1）：OPEN 之前在 pinned 连接上跑的普通 SELECT，
-// 每条一个往返，把"跑几分钟后才炸"的问题提前到"点开始后 1 秒内报"。
+// Preflight queries (plan §3.2.1): plain SELECTs run on the pinned connection before OPEN,
+// one round trip each, so problems that would fail minutes in are reported within a second of clicking Start.
 const (
-	// 查 DIRECTORY 对象对应的服务器路径（查不到 = 对象不存在）。
+	// Server path of the DIRECTORY object (no row = the object does not exist).
 	datapumpPreflightDirectorySQL = `SELECT DIRECTORY_PATH FROM SYS.ALL_DIRECTORIES WHERE DIRECTORY_NAME = UPPER(:directory)`
 
-	// 当前用户对该目录的 READ/WRITE 权限数（直接授予 + 授予 PUBLIC + 经角色授予，合计 = 2 才算齐）。
-	// GRANTEE 过滤不可省：USER_TAB_PRIVS 也会列出"我作为授权人/属主授出去的"记录，
-	// 不过滤会把别人拿到的权限误算成自己的。
+	// Number of READ/WRITE privileges the current user has on the directory (direct + PUBLIC + via roles; 2 means both).
+	// The GRANTEE filter is required: USER_TAB_PRIVS also lists grants I made as grantor/owner,
+	// which would otherwise count other users' privileges as mine.
 	datapumpPreflightDirectoryPrivSQL = `SELECT
   (SELECT COUNT(DISTINCT PRIVILEGE) FROM SYS.USER_TAB_PRIVS WHERE TABLE_NAME = UPPER(:directory) AND PRIVILEGE IN ('READ','WRITE') AND GRANTEE IN (USER, 'PUBLIC')) +
   (SELECT COUNT(DISTINCT PRIVILEGE) FROM SYS.ROLE_TAB_PRIVS WHERE TABLE_NAME = UPPER(:directory) AND PRIVILEGE IN ('READ','WRITE') AND ROLE IN (SELECT GRANTED_ROLE FROM SYS.USER_ROLE_PRIVS))
 FROM SYS.DUAL`
 
-	// 是否持有导出/导入对应的 full 角色（跨 schema 操作需要），按操作类型分开查。
+	// Whether the user holds the full export/import role (needed across schemas), checked per operation type.
 	datapumpPreflightExportRoleSQL = `SELECT COUNT(*) FROM SYS.USER_ROLE_PRIVS WHERE GRANTED_ROLE = 'EXP_FULL_DATABASE'`
 	datapumpPreflightImportRoleSQL = `SELECT COUNT(*) FROM SYS.USER_ROLE_PRIVS WHERE GRANTED_ROLE = 'IMP_FULL_DATABASE'`
 
-	// 数据库版本（如 "19.0.0.0.0"），v1 要求 ≥ 11g。
+	// Database version (e.g. "19.0.0.0.0"); v1 requires ≥ 11g.
 	datapumpPreflightVersionSQL = `SELECT VERSION FROM SYS.PRODUCT_COMPONENT_VERSION WHERE PRODUCT LIKE 'Oracle Database%'`
 
-	// 当前登录用户（跨 schema 权限判断用）。
+	// Current user (for cross-schema privilege checks).
 	datapumpPreflightUserSQL = `SELECT SYS_CONTEXT('USERENV','SESSION_USER') FROM SYS.DUAL`
 
-	// 写探针：往目录里写一个临时文件再删掉。19c 的 ADD_FILE 对"数据库进程
-	// 实际写不进去"的路径只会抛误导性的 ORA-39001；这里提前用 UTL_FILE
-	// 探出真正原因（路径不存在 / oracle 系统用户无写权限）。
+	// Write probe: write a temporary file to the directory and delete it. On 19c, ADD_FILE only raises
+	// a misleading ORA-39001 for paths the database process cannot write; UTL_FILE
+	// finds the real cause up front (path missing / the oracle OS user cannot write).
 	datapumpPreflightProbeWriteSQL = `DECLARE
   f UTL_FILE.FILE_TYPE;
 BEGIN
@@ -255,8 +255,8 @@ BEGIN
 END;`
 )
 
-// datapumpSplitTableNames 拆解 SCHEMA.TABLE 列表为两个去重列表。
-// 有前缀的取前缀，无前缀的跳过 schema 列表（由外部补）。
+// datapumpSplitTableNames splits a SCHEMA.TABLE list into two de-duplicated lists.
+// Prefixed names contribute their schema; unprefixed ones are left out of the schema list (filled in by the caller).
 func datapumpSplitTableNames(tables []string) (schemas, names []string) {
 	seen := map[string]bool{}
 	for _, table := range tables {

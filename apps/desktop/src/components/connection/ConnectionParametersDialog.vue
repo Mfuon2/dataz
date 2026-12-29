@@ -15,7 +15,7 @@ import { parameterIsSecret, parseConnectionParameters, writeConnectionParameters
 const open = defineModel<boolean>("open", { default: false });
 const props = defineProps<{ modelValue?: string; context: ConnectionParameterContext; definitions?: ConnectionParameterDefinition[]; loading?: boolean; metadataError?: string }>();
 const emit = defineEmits<{ apply: [value: string] }>();
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const tr = (key: string, params: Record<string, unknown> = {}) => t(`connection.parameterEditor.${key}`, params);
 const syntax = computed(() => connectionParameterSyntax(props.context));
 const catalog = computed(() => {
@@ -49,7 +49,7 @@ const rows = computed<Row[]>(() => {
   const defaults = catalog.value.filter((definition) => !entries.value.some((entry) => parameterDefinitionForKey([definition], entry.key))).map((definition) => ({ id: `default:${definition.name}`, key: definition.name, value: "", definition }));
   return [...configured, ...defaults];
 });
-const description = (definition?: ConnectionParameterDefinition): string => (!definition ? tr("customDescription") : definition.descriptionKey ? t(definition.descriptionKey) : locale.value.startsWith("zh") ? definition.descriptionZh || definition.description : definition.description);
+const description = (definition?: ConnectionParameterDefinition): string => (!definition ? tr("customDescription") : definition.descriptionKey ? t(definition.descriptionKey) : definition.description);
 const filteredRows = computed(() => {
   const query = search.value.trim().toLowerCase();
   return rows.value.filter((row) => (filter.value !== "configured" || !!row.entry) && (filter.value !== "custom" || (!!row.entry && !row.definition)) && (!query || `${row.key} ${description(row.definition)}`.toLowerCase().includes(query)));

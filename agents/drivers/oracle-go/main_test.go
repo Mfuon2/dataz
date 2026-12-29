@@ -5798,7 +5798,7 @@ func TestRewriteOracleOpaqueObjectExplicitColumnKeepsLinkedAlias(t *testing.T) {
 	}
 }
 
-// OCI 模式的连接串解析：oci8 前缀、TNS 别名与 thin 形式共用同一套规则。
+// OCI connection string parsing: the oci8 prefix, TNS aliases and the thin form share the same rules.
 func TestParseOracleJDBCURLAcceptsOci8FormsAndTnsAliases(t *testing.T) {
 	cases := []struct {
 		name string

@@ -1015,7 +1015,7 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
     const sourceIndex = visibleColumnIndexes.value[columnIndex] ?? columnIndex;
     const [resolvedItem] = await resolveVisibleRowValues([item], [sourceIndex]);
     const val = resolvedItem?.data[columnIndex] ?? null;
-    // 外部剪贴板呈现文本型 MySQL VARBINARY（NULL 也按空串输出）；内部网格副本仍保留原 hex，保证回粘无损。
+    // The external clipboard gets text-form MySQL VARBINARY (NULL as empty string); the internal grid copy keeps the raw hex for lossless paste-back.
     const rawValue = options.cellClipboardText?.(val, sourceIndex) ?? clipboardCellValue(binaryClipboardCellValue(val, columnIndex));
     const shouldFormat = isOracleTemporalColumn(columnIndex, sourceIndex) || shouldApplyColumnFormatter(sourceIndex);
     const copyValue = shouldFormat ? (options.displayValue?.(val, sourceIndex) ?? rawValue) : rawValue;
@@ -1227,7 +1227,7 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
 
   async function copyAll() {
     const rows = (await resolveVisibleRowValues(displayItems.value.filter((item) => !item.isDraft))).map((item) => item.data);
-    // formatTsv 引用处理解码后文本中可能出现的制表符/换行；内部副本仍用原始 rows（hex）保证回粘无损。
+    // formatTsv quoting handles tabs/newlines that may appear in decoded text; the internal copy still uses the raw rows (hex) for lossless paste-back.
     const decodedRows = rows.map((row) => row.map((cell, index) => externalCellValue(binaryClipboardCellValue(cell, index), index)));
     const copied = await copyText(formatTsv(columns.value, decodedRows), { rows, header: columns.value });
     const partialLoadInfo = options.partialLoadCopyInfo?.value;
@@ -2163,17 +2163,17 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
     if (!isTauriRuntime()) return false;
     let sheets = (sheetsToExport ?? allExportResults?.value ?? []).filter((sheet) => sheet.result.columns.length > 0);
     if (!sheets.length) return true;
-    // 导出全部结果集（sheetsToExport === undefined）时，当前激活结果集可能只持
-    // 有当前页：SQL 分页会把 tab.result 替换为当前页，而 allExportResults 直接
-    // 引用它（snapshotResult === props.result === 激活结果集）。此时重跑一次查询
-    // 拉全量，避免"导出所有数据"实际只导出当前页（#13726）。
+    // When exporting all result sets (sheetsToExport === undefined), the active result set may only hold
+    // the current page: SQL paging replaces tab.result with the current page, and allExportResults references
+    // it directly (snapshotResult === props.result === active result set). In that case rerun the query
+    // to fetch everything, so "export all data" doesn't export only the current page (#13726).
     const completedResultResults = new Set<QueryResult>();
     if (sheetsToExport === undefined && fullExportResult && !hasCompleteLocalResult?.value) {
       const activeIndex = sheets.findIndex((sheet) => sheet.result === options.snapshotResult?.value);
       if (activeIndex >= 0) {
-        // 用户要求全部数据：补全查询失败（含取消）时中止导出而不是静默回退到
-        // 当前页快照，否则会产出残缺文件；错误向上传播，与单结果导出路径
-        // （resultToExport 中的 fullExportResult 调用）一致，由统一 toast 提示。
+        // The user asked for all data: if the completion query fails (including cancel), abort the export instead of silently falling back to
+        // the current page snapshot, which would produce an incomplete file; the error propagates, consistent with the single-result export path
+        // (the fullExportResult call in resultToExport), and is reported by the shared toast.
         const fullResult = await fullExportResult();
         if (fullResult?.columns.length) {
           sheets = sheets.map((sheet, index) => (index === activeIndex ? { ...sheet, result: fullResult } : sheet));
@@ -2181,10 +2181,10 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
         }
       }
     }
-    // 补全后的激活 sheet 是重建对象（result 替换为全量结果），不再与
-    // allExportResults 中任一原对象共享引用，但其"仍是当前激活结果集"已由
-    // sourceCurrent() 通过 snapshotResult 引用一致性保证，故在此豁免，避免
-    // 补全后误报 "Export result context changed"。
+    // The completed active sheet is a rebuilt object (result replaced with the full result) and no longer shares
+    // a reference with any original in allExportResults, but that it "is still the active result set" is already guaranteed by
+    // sourceCurrent() via snapshotResult reference equality, so it is exempted here to avoid
+    // a false "Export result context changed" after completion.
     const isSheetInAllExportResults = (sheet: DataGridExportSheet) => completedResultResults.has(sheet.result) || !!allExportResults?.value?.some((origin) => origin === sheet || origin.result === sheet.result);
     const sourceCurrent = captureExportConfirmationSource(true);
     const sources = sheets.map((sheet) => ({ sheet, result: sheet.result, rows: sheet.result.rows }));
@@ -2385,14 +2385,14 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
         let sheets = (sheetsToExport ?? allExportResults?.value ?? []).filter((sheet) => sheet.result.columns.length > 0);
         if (sheets.length === 0) return;
 
-        // 与 exportMemoryResultSheetsXlsx 相同：导出全部结果集且激活结果集分页
-        // 未完整时，重跑查询拉全量，避免只导出当前页（#13726）。
+        // Same as exportMemoryResultSheetsXlsx: when exporting all result sets and the active one is paged
+        // and incomplete, rerun the query to fetch everything, so only the current page isn't exported (#13726).
         const completedResultResults = new Set<QueryResult>();
         if (sheetsToExport === undefined && fullExportResult && !hasCompleteLocalResult?.value) {
           const activeIndex = sheets.findIndex((sheet) => sheet.result === options.snapshotResult?.value);
           if (activeIndex >= 0) {
-            // 与 exportMemoryResultSheetsXlsx 相同：补全失败（含取消）时中止导出，
-            // 不静默回退到当前页，错误由外层统一 toast 报错。
+            // Same as exportMemoryResultSheetsXlsx: abort the export if completion fails (including cancel),
+            // without silently falling back to the current page; the outer handler reports the error via toast.
             const fullResult = await fullExportResult();
             if (fullResult?.columns.length) {
               sheets = sheets.map((sheet, index) => (index === activeIndex ? { ...sheet, result: fullResult } : sheet));
@@ -2400,8 +2400,8 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
             }
           }
         }
-        // 补全后的激活 sheet 是重建对象，不再与 allExportResults 共享引用，但
-        // snapshotResult 引用一致性已保证其仍为当前激活结果集，故豁免成员检查。
+        // The completed active sheet is a rebuilt object that no longer shares a reference with allExportResults, but
+        // snapshotResult reference equality guarantees it is still the active result set, so the membership check is exempted.
         const isSheetInAllExportResults = (sheet: DataGridExportSheet) => completedResultResults.has(sheet.result) || !!allExportResults?.value?.some((origin) => origin === sheet || origin.result === sheet.result);
 
         let outputPath = exportFileName("query-results", "xlsx", { allResults: true });
@@ -2451,12 +2451,12 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
   }
 
   /**
-   * 把本次执行的全部结果集堆叠进同一个 XLSX worksheet（issue #13370）：每个结果
-   * 块输出「标题行 + 列头行 + 数据行」，块间以空行分隔，让数据来源一眼可见。
-   * 两条写入路径（Tauri/Rust 与 Web/本地构建）都按 columns.length 生成每行单元格，
-   * 因此标题/列头/数据行统一 pad 到最大列宽，columns 本身承载首个标题行。
-   * 合并表没有统一列语义，列头模式/自动筛选等 sheet 级选项不适用，故跳过
-   * 列头选项对话框，直接以纯行数据导出。
+   * Stack all result sets of this execution into one XLSX worksheet (issue #13370): each result
+   * block emits "title row + header row + data rows", with blank rows between blocks so each source is obvious.
+   * Both write paths (Tauri/Rust and Web/local build) generate cells per row from columns.length,
+   * so title/header/data rows are all padded to the widest column count, and columns itself carries the first title row.
+   * The merged sheet has no uniform column semantics, so sheet-level options like header mode/autofilter don't apply and
+   * the header options dialog is skipped; it exports plain row data.
    */
   async function exportAllResultsMergedXlsxResult(includeSqlSheet: boolean) {
     await runExclusiveExport(async () => {
@@ -2476,7 +2476,7 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
         }
 
         const exportPattern = useSettingsStore().editorSettings.globalDateTimeExportFormat;
-        // 先按各结果集自身的列类型做时间格式化，再统一 pad 进合并表
+        // Format temporal values by each result set's own column types first, then pad into the merged sheet
         const blocks: Array<{ title: string; header: string[]; rows: CellValue[][] }> = [];
         for (const [index, sheet] of sheets.entries()) {
           const sourceRows = sheet.result.rows;
@@ -2490,8 +2490,8 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
         }
 
         const width = blocks.reduce((width, block) => block.rows.reduce((width, row) => Math.max(width, row.length), Math.max(width, block.header.length)), 1);
-        // 列宽取所有块的最大列数；不足的行用 null 补齐成空单元格，
-        // 保证任一写入路径都不会把超宽行的尾部列截掉
+        // Width is the max column count across blocks; shorter rows are padded with null as empty cells,
+        // so neither write path truncates trailing columns of wider rows
         const padRow = (row: CellValue[]): CellValue[] => (row.length >= width ? row : [...row, ...Array<null>(width - row.length).fill(null)]);
         const mergedRows: CellValue[][] = [];
         for (const [index, block] of blocks.entries()) {
@@ -2527,7 +2527,7 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
     await exportAllResultsMergedXlsxResult(true);
   }
 
-  /** SQL 文件导出与 SQL INSERT 复制共用同一主键处理模式。 */
+  /** SQL file export and SQL INSERT copy share the same primary-key handling mode. */
   function sqlExportExcludedColumns(columnNames?: readonly string[]): string[] | undefined {
     return captureSqlExportExcludedColumns()(columnNames);
   }
@@ -2546,9 +2546,9 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
   }
 
   /**
-   * 导出列对应的原表 EXTRA 元数据（SQL Server/Dameng 的 identity 等）。后端据此
-   * 给导出的 INSERT 包上 `SET IDENTITY_INSERT`，否则回放时报 SQL Server 544。
-   * 拿不到表元数据时返回 undefined，后端保持“未知”语义，不额外查一次元数据。
+   * Source-table EXTRA metadata for the exported columns (SQL Server/Dameng identity etc.). The backend uses it
+   * to wrap exported INSERTs in `SET IDENTITY_INSERT`, otherwise replay fails with SQL Server 544.
+   * Returns undefined when table metadata is unavailable; the backend keeps "unknown" semantics without an extra metadata query.
    */
   function sqlExportColumnExtras(columnNames: string[]): Array<string | null> | undefined {
     const metaColumns = tableMeta.value?.columns;
@@ -2571,7 +2571,7 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
     return meta?.tableName || (context.value === "results" ? "query_result" : "table_name");
   }
 
-  /** 供 SQL 导出请求传递共享的主键模式和原表主键列表。 */
+  /** Passes the shared primary-key mode and source-table primary keys to SQL export requests. */
   function sqlExportPrimaryKeyOptions(format: string): { primaryKeyMode?: DataGridPrimaryKeyMode; primaryKeys?: string[] } {
     if (format !== "sql") return {};
     return {
@@ -3199,9 +3199,9 @@ export function useDataGridExport(options: UseDataGridExportOptions) {
     const exportColumnTypes = matchesVisibleColumns && snapshot.columnTypes?.length === result.columns.length ? snapshot.columnTypes : result.columnTypes?.length === result.columns.length ? result.columnTypes : undefined;
     const metaColumns = snapshot.tableMeta?.columns;
     const exportColumnExtras = metaColumns?.length ? exportColumns.map((column) => (column ? (findCopyColumnInfo(snapshot.databaseType, column, snapshot.tableMeta)?.extra ?? null) : null)) : undefined;
-    // SQL Server 的结果集列类型来自 TDS：rowversion 会报成 varbinary/binary，据此无法识别不可插入列；
-    // 表元数据（sys.columns）里才是 "timestamp"。与数据库级导出链同口径，SQL Server 的 INSERT 载荷
-    // 优先用表元数据类型、缺元数据时回退结果集类型（其它引擎维持结果集类型优先）。
+    // SQL Server result-set column types come from TDS: rowversion is reported as varbinary/binary, which can't identify non-insertable columns;
+    // only table metadata (sys.columns) says "timestamp". Consistent with the database-level export chain, SQL Server INSERT payloads
+    // prefer table metadata types and fall back to result-set types when metadata is missing (other engines keep result-set types first).
     const metadataTypeByColumn = snapshot.databaseType === "sqlserver" && metaColumns?.length ? new Map(metaColumns.map((meta) => [normalizeColumnName(meta.name), meta.data_type])) : undefined;
     const indexBySource = new Map(columnIndexes.map((item, index) => [item.index, index]));
     const spatialColumns = result.spatialColumns?.flatMap((column) => {
@@ -3327,13 +3327,13 @@ function isCopyInsertOmittedColumn(databaseType: DatabaseType | undefined, colum
   const columnInfo = findCopyColumnInfo(databaseType, column, tableMeta);
   const normalizedType = columnInfo?.data_type.trim().replace(/^"|"$/g, "").toLowerCase();
   if (databaseType === "postgres" && (normalizedType === "tsvector" || normalizedType?.endsWith(".tsvector"))) return true;
-  // SQL Server 的 timestamp/rowversion 是服务端计数器（TDS 上即 binary(8)），永远不能显式插入；
-  // 与 tsvector 同款无条件剔除（镜像 data_grid_sql 的 is_grid_insert_omitted_column）。
+  // SQL Server timestamp/rowversion is a server-side counter (binary(8) over TDS) and can never be inserted explicitly;
+  // dropped unconditionally like tsvector (mirrors is_grid_insert_omitted_column in data_grid_sql).
   const baseType = normalizedType?.split("(")[0]?.trim();
   if (databaseType === "sqlserver" && (baseType === "timestamp" || baseType === "rowversion")) return true;
   const extra = columnInfo?.extra?.toLowerCase() ?? "";
   const isAutoGenerated = isAutoGeneratedColumn(databaseType, column, tableMeta);
-  // SQL Server 计算列的 extra 是裸字符串 "computed"（sys.columns），与其它方言的 generated 关键字同样受「跳过计算列」开关控制。
+  // SQL Server computed columns have the bare string "computed" as extra (sys.columns), controlled by the "skip computed columns" switch like other dialects' generated keyword.
   const isComputed = (extra.includes("generated always as") || (databaseType === "sqlserver" && extra.trim() === "computed")) && !extra.includes("identity");
   const isPrimaryKey = isPrimaryKeyColumn(databaseType, column, tableMeta, knownColumns);
   return ((extractorOptions?.sql.skipGeneratedColumns ?? true) && isAutoGenerated && !isPrimaryKey) || ((extractorOptions?.sql.skipComputedColumns ?? true) && isComputed);

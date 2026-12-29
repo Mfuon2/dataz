@@ -17,7 +17,7 @@ describe("ConnectionDialog timeout controls", () => {
   });
 
   it("defaults auto-disconnect-when-idle to disabled and bounds its values", () => {
-    // 0 是合法值（不启用），必须与非法输入区分：只有非数字/NaN/负数才回落默认 0。
+    // 0 is valid (disabled) and must be distinguished from invalid input: only non-numeric/NaN/negative values fall back to the default 0.
     expect(normalizeIdleDisconnectSecs("")).toBe(DEFAULT_IDLE_DISCONNECT_SECS);
     expect(normalizeIdleDisconnectSecs(Number.NaN)).toBe(DEFAULT_IDLE_DISCONNECT_SECS);
     expect(normalizeIdleDisconnectSecs(-1)).toBe(DEFAULT_IDLE_DISCONNECT_SECS);

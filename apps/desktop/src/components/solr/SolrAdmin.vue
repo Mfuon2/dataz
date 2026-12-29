@@ -117,7 +117,7 @@ const loggingLevels = computed(() => {
     .sort((a, b) => a.name.localeCompare(b.name));
 });
 
-/* ---------- Overview（官方 UI 组合视图：luke index + STATUS + replication + ping + user.dir） ---------- */
+/* ---------- Overview (the official UI's combined view: luke index + STATUS + replication + ping + user.dir) ---------- */
 
 const overviewStats = ref<SolrIndexStats | null>(null);
 const overviewReplication = ref<SolrReplicationDetails | null>(null);
@@ -141,7 +141,7 @@ async function loadOverview() {
     solrAdminGet(props.connectionId, "/admin/info/properties"),
   ]);
   loading.value = false;
-  // luke 是 Statistics/Impl 的主数据源，失败则整页报错；其余块允许局部降级
+  // luke is the main data source for Statistics/Impl, so its failure fails the whole page; other blocks may degrade individually
   if (lukeRes.status === "rejected") {
     error.value = String(lukeRes.reason?.message ?? lukeRes.reason);
     return;
@@ -178,7 +178,7 @@ function replicationRows(r: SolrReplicationDetails | null) {
 
 const overviewReplicationRows = computed(() => replicationRows(overviewReplication.value));
 
-/* ---------- Replication 视图（官方布局：操作按钮 + Index 表 + Settings） ---------- */
+/* ---------- Replication view (official layout: action buttons + Index table + Settings) ---------- */
 
 const replicationDetails = ref<SolrReplicationDetails | null>(null);
 const replicationRowsComputed = computed(() => replicationRows(replicationDetails.value));
@@ -244,7 +244,7 @@ async function loadCores() {
     cores.value = parseCoreStatus(res.body);
     if (!selectedCore.value && cores.value.length) selectedCore.value = cores.value[0].name;
   } catch {
-    // core 列表失败不阻塞 server 视图；selector 为空时 core 视图提示选择
+    // A failed core list doesn't block the server view; with an empty selector the core view asks to pick one
   }
 }
 
@@ -260,7 +260,7 @@ async function load() {
     return;
   }
   if (view.view === "queryForm") {
-    // core 切换后 paramset 列表过期，结果属于旧 core，一并清掉
+    // After switching cores the paramset list is stale (it belongs to the old core), so clear it too
     queryResult.value = null;
     await loadParamsets();
     return;
@@ -300,7 +300,7 @@ function openDocuments() {
   queryStore.updateSql(tab, selectedCore.value);
 }
 
-/* ---------- Query Builder（对标官方 Admin UI Query 表单） ---------- */
+/* ---------- Query Builder (modelled on the official Admin UI Query form) ---------- */
 
 const queryForm = ref(defaultSolrQueryForm());
 const paramsetNames = ref<string[]>([]);
@@ -351,7 +351,7 @@ function removeQueryRow(list: unknown[], index: number) {
 
 async function runQueryForm() {
   if (!selectedCore.value) return;
-  // JSON 模式先本地校验，非法 JSON 直接提示不发请求
+  // In JSON mode validate locally first; invalid JSON shows an error without sending a request
   if (builtQuery.value.jsonMode) {
     try {
       JSON.parse(queryForm.value.jsonQuery);
@@ -586,7 +586,7 @@ onMounted(async () => {
         </div>
 
         <div v-else class="min-h-0 flex-1 overflow-y-auto p-4">
-          <!-- Dashboard（官方双栏：Instance / Versions / JVM + System/JVM-Memory 进度条） -->
+          <!-- Dashboard (official two-column layout: Instance / Versions / JVM + System/JVM-Memory bars) -->
           <template v-if="activeView.view === 'dashboard'">
             <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
               <div class="space-y-3">
@@ -796,7 +796,7 @@ onMounted(async () => {
             </div>
           </template>
 
-          <!-- Core Overview（官方布局：Statistics + Instance + Replication + Healthcheck） -->
+          <!-- Core Overview (official layout: Statistics + Instance + Replication + Healthcheck) -->
           <template v-else-if="activeView.view === 'overview'">
             <div class="grid grid-cols-1 gap-3 xl:grid-cols-2">
               <!-- Statistics -->
@@ -972,7 +972,7 @@ onMounted(async () => {
             </template>
           </template>
 
-          <!-- Query Builder（对标官方 Admin UI Query 表单） -->
+          <!-- Query Builder (modelled on the official Admin UI Query form) -->
           <template v-else-if="activeView.view === 'queryForm'">
             <div class="space-y-3 text-sm">
               <div class="grid grid-cols-2 gap-2">
@@ -1170,7 +1170,7 @@ onMounted(async () => {
                 <textarea v-model="queryForm.jsonQuery" rows="4" class="w-full rounded border bg-background p-2 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-ring" placeholder='{"query":"code:BLOMUS*","limit":20}'></textarea>
               </div>
 
-              <!-- 预览 + 执行 -->
+              <!-- Preview + execute -->
               <div class="rounded border bg-muted/40 p-2 font-mono text-[11px] break-all">{{ builtQuery.text }}</div>
               <div class="flex items-center gap-2">
                 <Button size="sm" class="h-8" :disabled="queryRunning || !selectedCore" @click="runQueryForm">
@@ -1184,7 +1184,7 @@ onMounted(async () => {
                 <pre class="whitespace-pre-wrap font-mono text-xs">{{ queryError }}</pre>
               </div>
 
-              <!-- 结果 -->
+              <!-- Results -->
               <div v-if="queryResult" class="space-y-2 border-t pt-2">
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                   <Badge v-if="queryNumFound != null" variant="secondary">numFound: {{ queryNumFound }}</Badge>
@@ -1240,7 +1240,7 @@ onMounted(async () => {
             </tbody>
           </table>
 
-          <!-- Replication（官方布局：操作按钮 + Index 表 + Settings） -->
+          <!-- Replication (official layout: action buttons + Index table + Settings) -->
           <template v-else-if="activeView.view === 'replication'">
             <div class="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" class="h-8" :disabled="loading" @click="loadReplication">
@@ -1301,14 +1301,14 @@ onMounted(async () => {
             <JsonTree v-if="responseBody" :value="responseBody" :initial-expanded-depth="1" virtualized class="mt-4" />
           </template>
 
-          <!-- 通用 JSON 视图（threads / metrics / paramsets / files / plugins 及兜底） -->
+          <!-- Generic JSON view (threads / metrics / paramsets / files / plugins and fallback) -->
           <JsonTree v-else-if="responseBody" :value="responseBody" :initial-expanded-depth="2" virtualized />
           <div v-else-if="response" class="text-sm text-muted-foreground">{{ t("solrAdmin.emptyBody") }}</div>
         </div>
       </div>
     </div>
 
-    <!-- 危险/写操作确认 -->
+    <!-- Confirmation for dangerous/write operations -->
     <Dialog
       :open="confirmAction !== null"
       @update:open="

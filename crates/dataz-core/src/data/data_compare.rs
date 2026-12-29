@@ -26,9 +26,9 @@ use super::sample_pairing::retain_shared_sample_rows_by_key;
 const DATA_SYNC_INSERT_BATCH_SIZE: usize = 500;
 const DATA_SYNC_CONDITION_BATCH_SIZE: usize = 200;
 
-/// 数据比对的查询选项：查询超时跟随连接配置（0 = 不限时），而不是
-/// `QueryExecutionOptions` 默认的 30 秒。大表比较（行计数、批量读取、采样）
-/// 常常超过 30 秒，用户调大连接的查询超时后即可完成（#13330）。
+/// Query options for data compare: the query timeout follows the connection setting (0 = no limit) instead of
+/// the 30-second `QueryExecutionOptions` default. Comparing large tables (row counts, batch reads, sampling)
+/// often takes longer than 30 seconds; raising the connection's query timeout lets it finish (#13330).
 async fn compare_query_options(
     state: &AppState,
     connection_id: &str,

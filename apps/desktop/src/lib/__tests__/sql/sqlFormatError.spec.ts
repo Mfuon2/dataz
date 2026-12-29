@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createI18n } from "vue-i18n";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import { formatSqlText } from "@/lib/sql/sqlFormatter";
 import { formatSqlFormatErrorReason, formatSqlFormatErrorToast, isFullWidthPunctuation, parseSqlFormatError } from "@/lib/sql/sqlFormatError";
 
-function makeTranslator(locale: "en" | "zh-CN") {
+function makeTranslator(locale: "en" | "ja") {
   const i18n = createI18n({
     legacy: false,
     locale,
-    messages: { en, "zh-CN": zhCN },
+    messages: { en, ja },
     missingWarn: false,
     fallbackWarn: false,
   });
@@ -18,7 +18,7 @@ function makeTranslator(locale: "en" | "zh-CN") {
 
 describe("sqlFormatError", () => {
   const tEn = makeTranslator("en");
-  const tZh = makeTranslator("zh-CN");
+  const tJa = makeTranslator("ja");
 
   it("identifies a full-width comma from real sql-formatter lexer errors (#16320)", async () => {
     const sql = ["SELECT GH.MENZH 住院号,", "       YB.JIESCZY 结账id，", "       dm.daimmc 医疗类别", "FROM GHXX GH;"].join("\n");
@@ -39,9 +39,9 @@ describe("sqlFormatError", () => {
       column: 23,
     });
     expect(isFullWidthPunctuation(detail.token!)).toBe(true);
-    expect(formatSqlFormatErrorToast(detail, tZh)).toBe('SQL 格式化失败（第 2 行，第 23 列）：存在全角字符 "，"');
+    expect(formatSqlFormatErrorToast(detail, tJa)).toBe('SQLのフォーマットに失敗しました（2 行 23 列）: 全角文字 "，" が含まれています');
     expect(formatSqlFormatErrorToast(detail, tEn)).toBe('Failed to format SQL (line 2, col 23): unexpected full-width character "，"');
-    expect(formatSqlFormatErrorReason(detail, tZh)).toBe('第 2 行，第 23 列：存在全角字符 "，"');
+    expect(formatSqlFormatErrorReason(detail, tJa)).toBe('2 行 23 列: 全角文字 "，" が含まれています');
   });
 
   it("isolates a single full-width punctuation character even when followed by code on the same line", () => {
@@ -54,7 +54,7 @@ describe("sqlFormatError", () => {
       line: 1,
       column: 14,
     });
-    expect(formatSqlFormatErrorToast(detail, tZh)).toBe('SQL 格式化失败（第 1 行，第 14 列）：存在全角字符 "（"');
+    expect(formatSqlFormatErrorToast(detail, tJa)).toBe('SQLのフォーマットに失敗しました（1 行 14 列）: 全角文字 "（" が含まれています');
   });
 
   it("keeps the first line snippet for non-full-width lexer errors such as unclosed strings", async () => {
@@ -72,7 +72,7 @@ describe("sqlFormatError", () => {
       line: 1,
       column: 8,
     });
-    expect(formatSqlFormatErrorToast(detail, tZh)).toBe('SQL 格式化失败（第 1 行，第 8 列）：无法解析 "\'hello"');
+    expect(formatSqlFormatErrorToast(detail, tJa)).toBe('SQLのフォーマットに失敗しました（1 行 8 列）: "\'hello" を解析できません');
     expect(formatSqlFormatErrorToast(detail, tEn)).toBe('Failed to format SQL (line 1, col 8): unexpected "\'hello"');
   });
 
@@ -91,8 +91,8 @@ describe("sqlFormatError", () => {
       line: 1,
       column: 9,
     });
-    const toast = formatSqlFormatErrorToast(detail, tZh);
-    expect(toast).toBe('SQL 格式化失败（第 1 行，第 9 列）：意外的语法标记 ")"');
+    const toast = formatSqlFormatErrorToast(detail, tJa);
+    expect(toast).toBe('SQLのフォーマットに失敗しました（1 行 9 列）: 予期しないトークン ")"');
     expect(toast).not.toContain("Instead, I was expecting");
   });
 
@@ -110,7 +110,7 @@ describe("sqlFormatError", () => {
       line: 1,
       column: 21,
     });
-    expect(formatSqlFormatErrorToast(detail, tZh)).toBe("SQL 格式化失败（第 1 行，第 21 列）：SQL 语句不完整或意外结束");
+    expect(formatSqlFormatErrorToast(detail, tJa)).toBe("SQLのフォーマットに失敗しました（1 行 21 列）: SQL 文が不完全か、予期せず終了しました");
     expect(formatSqlFormatErrorToast(detail, tEn)).toBe("Failed to format SQL (line 1, col 21): incomplete SQL or unexpected end of statement");
   });
 
@@ -133,7 +133,7 @@ describe("sqlFormatError", () => {
   });
 
   it("handles oversized SQL, invalid SQL, ambiguous grammar, and generic errors cleanly", () => {
-    expect(formatSqlFormatErrorToast(parseSqlFormatError(new Error("SQL is too large to format safely.")), tZh)).toBe("SQL 格式化失败：SQL 内容过长，无法安全格式化");
+    expect(formatSqlFormatErrorToast(parseSqlFormatError(new Error("SQL is too large to format safely.")), tJa)).toBe("SQLのフォーマットに失敗しました: SQL が大きすぎるため安全にフォーマットできません");
 
     const ambiguous = new Error('Parse error: Ambiguous grammar\n[{"type":"statement","huge":true}]');
     expect(formatSqlFormatErrorToast(parseSqlFormatError(ambiguous), tEn)).toBe("Failed to format SQL: invalid SQL syntax");

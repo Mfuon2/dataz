@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// 期望的公共尾部：显式时区（godror 的 DSN 解析器没有 prefetchRows/
-// fetchArraySize 键，取数批量是 per-statement 选项，不进连接串）
+// Expected common suffix: an explicit time zone (godror's DSN parser has no prefetchRows/
+// fetchArraySize keys; fetch batch size is a per-statement option, not part of the connection string)
 const ociDSNTail = ` timezone="Local"`
 
 func TestBuildOCIDSNDerivesDescriptorFromPlainParams(t *testing.T) {

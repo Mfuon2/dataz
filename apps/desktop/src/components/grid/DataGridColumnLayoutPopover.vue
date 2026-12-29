@@ -75,7 +75,7 @@ function applyColumnWidths(indexes: readonly number[]) {
 const matchedVisibleCount = computed(() => columnLayoutOptions.value.filter((option) => option.visible).length);
 const allMatchedColumnsVisible = computed(() => columnLayoutOptions.value.length > 0 && matchedVisibleCount.value === columnLayoutOptions.value.length);
 const someMatchedColumnsVisible = computed(() => matchedVisibleCount.value > 0 && !allMatchedColumnsVisible.value);
-// 只剩“唯一可见列”且它就在匹配集合里时，两个批量动作都会被“至少保留一列”兜底成 no-op，直接禁用。
+// When the only visible column is in the match set, both bulk actions become no-ops via the "keep at least one column" guard, so disable them.
 const matchedBatchDisabled = computed(() => columnLayoutOptions.value.length === 0 || (columnLayoutOptions.value.length === 1 && matchedVisibleCount.value === 1 && (props.grid?.visibleColumnCount ?? 0) <= 1));
 const columnReorderEnabled = computed(() => columnSearch.value.trim() === "");
 const virtualized = computed(() => columnLayoutOptions.value.length > DATA_GRID_COLUMN_LAYOUT_VIRTUAL_THRESHOLD);
@@ -131,8 +131,8 @@ function clearColumnSearch() {
   columnSearch.value = "";
 }
 
-// 批量操作只作用于当前筛选出的完整字段集合（columnLayoutOptions），
-// 不能用虚拟滚动窗口 renderedOptions，否则 80+ 字段时只会处理可见的十几行。
+// Bulk actions apply to the full filtered field set (columnLayoutOptions),
+// not the virtual-scroll window renderedOptions, otherwise with 80+ fields only the dozen or so visible rows would be handled.
 function toggleAllMatchedColumns() {
   const indexes = matchedColumnIndexes.value;
   if (indexes.length === 0) return;

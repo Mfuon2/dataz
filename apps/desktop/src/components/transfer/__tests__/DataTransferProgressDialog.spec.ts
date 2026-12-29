@@ -247,7 +247,7 @@ describe("DataTransferProgressDialog", () => {
       } as Parameters<typeof tracker.updateDataTransferTask>[1]);
 
     progress({ table: "users", tableIndex: 0, rowsTransferred: 10 });
-    // 同表的后续行块进度事件不重复记日志。
+    // Later row-chunk progress events for the same table aren't logged again.
     progress({ table: "users", tableIndex: 0, rowsTransferred: 120 });
     progress({ table: "orders", tableIndex: 1, rowsTransferred: 5 });
     progress({ table: "orders", tableIndex: 2, rowsTransferred: 99, status: "done", terminal: true });
@@ -281,7 +281,7 @@ describe("DataTransferProgressDialog", () => {
     expect(container.textContent).toContain("Transferring table users (1/1)");
     expect(container.textContent).toContain("Transfer finished: 1 table(s), 0 failed");
 
-    // 折叠走 v-show（display:none），textContent 仍包含文本，改查容器样式。
+    // Collapsing uses v-show (display:none), so textContent still contains the text; check the container style instead.
     const logBody = () => [...document.body.querySelectorAll<HTMLDivElement>("div")].find((div) => div.className.includes("font-mono"));
     expect(logBody()).toBeDefined();
     toggle!.click();

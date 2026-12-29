@@ -199,8 +199,8 @@ describe("sidebar connection deletion selection", () => {
     await confirmDelete();
 
     expect(store.removeConnections).toHaveBeenCalledWith(["conn-1", "conn-2"]);
-    // removeConnections 已按「删除连接」策略处理页签，disconnect 必须跳过断开策略，
-    // 否则会把刚保留下来的 SQL 页签又关掉。
+    // removeConnections already handled tabs per the "delete connection" policy, so disconnect must skip the disconnect policy,
+    // otherwise it would close the SQL tabs that were just kept.
     expect(store.disconnect.mock.calls).toEqual([
       ["conn-1", { skipTabHandling: true, markClosedByUser: false }],
       ["conn-2", { skipTabHandling: true, markClosedByUser: false }],
@@ -256,7 +256,7 @@ describe("sidebar connection group deletion selection", () => {
 
     expect(store.removeConnections).not.toHaveBeenCalled();
     expect(store.deleteConnectionGroups).toHaveBeenCalledWith(["group-1", "group-2"], true);
-    // 页签已由 deleteConnectionGroups 按「删除连接」策略处理，disconnect 只清会话。
+    // Tabs were already handled by deleteConnectionGroups per the "delete connection" policy; disconnect only clears sessions.
     expect(store.disconnect.mock.calls).toEqual([
       ["conn-1", { skipTabHandling: true, markClosedByUser: false }],
       ["conn-2", { skipTabHandling: true, markClosedByUser: false }],
