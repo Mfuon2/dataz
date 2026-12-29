@@ -571,7 +571,7 @@ describe("legacy WebView CSS fallbacks", () => {
     expect(fallback.slice(maximizedRule)).toContain("max-height: none !important;");
     expect(fallback.slice(maximizedRule)).toContain("border-radius: 0 !important;");
     expect(schemaDiffDialogSource).toContain("'flex flex-col overflow-hidden dbx-schema-diff-dialog'");
-    expect(schemaDiffDialogSource).toContain("isMaximized ? 'dbx-dialog-maximized min-w-0' : 'min-w-[800px] resize'");
+    expect(schemaDiffDialogSource).toContain("isMaximized ? 'dbx-dialog-maximized min-w-0' : 'min-w-[min(800px,calc(100vw-2rem))] resize'");
   });
 
   it("keeps settings field stacks spaced in legacy WebViews", () => {

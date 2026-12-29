@@ -53,7 +53,8 @@ describe("data generation table selection (#16989)", () => {
     await nextTick();
     expect(inputs("number").map((el) => el.value)).toEqual(["12"]);
     clickButton("nextStep");
-    await vi.waitFor(() => expect(document.body.textContent).toContain("dataGenerate.previewRowCount:12"));
+    // The preview step edits the row count in place.
+    await vi.waitFor(() => expect(document.querySelector<HTMLInputElement>("[data-generate-preview-row-count]")?.value).toBe("12"));
   });
 
   it("includes newly selected tables in preview even after the generation order was configured", async () => {

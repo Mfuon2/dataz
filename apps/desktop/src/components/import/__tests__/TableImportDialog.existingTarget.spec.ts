@@ -426,16 +426,13 @@ describe("TableImportDialog existing targets", () => {
     });
   });
 
-  it("defaults to creating a table and keeps the original table available without loading the table list", async () => {
+  it("defaults to the table it was opened from without loading the table list", async () => {
     i18n.global.locale.value = "en";
     await mountDialog({ prefillTable: "existing_target", schema: "main" });
     await selectWorkbook("new_target.csv");
-    expect(mocks.getColumns).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("SQLite / main / new_target");
-    await chooseExistingTable();
 
+    await vi.waitFor(() => expect(mocks.getColumns).toHaveBeenCalledWith("connection-1", "main", "main", "existing_target"));
     expect(mocks.listTables).not.toHaveBeenCalled();
-    expect(mocks.getColumns).toHaveBeenCalledWith("connection-1", "main", "main", "existing_target");
   });
 
   it("offers update only with primary-key metadata and serializes the explicit policy", async () => {

@@ -53,6 +53,8 @@ vi.mock("@/lib/metadata/objectDdlCache", () => ({ invalidateObjectDdlCache: vi.f
 vi.mock("@/lib/table/objectBrowserRowsCache", () => ({ invalidateObjectBrowserRowsCache: vi.fn() }));
 vi.mock("@/lib/backend/api", () => ({
   loadSchemaDiffRoutines: calls.load,
+  // The SQL Server catalog batch is optional; without it tables load one by one.
+  loadSchemaDiffMetadata: undefined,
   prepareSchemaDiff: calls.compare,
   prepareOracleRoutinePlan: calls.prepare,
   updateOracleRoutineOperationReferences: vi.fn(async () => {}),
