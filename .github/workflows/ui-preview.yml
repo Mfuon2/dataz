@@ -179,8 +179,8 @@ jobs:
         working-directory: ci/.github/ui-preview
         run: |
           sudo python3 ../scripts/ci-install-system-deps.py --group preview
-          npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps chromium
       - name: Record
         env:
           PLAN_FILE: ${{ github.workspace }}/preview-plan/plan.json

@@ -174,7 +174,7 @@ pub(super) fn run(arguments: Vec<String>) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../dev-host/dist/runtime.mjs"));
     if !runtime.is_file() {
-        return Err("Development runtime is missing. Install @dbx-app/plugin-cli, or run 'npm ci --prefix plugins/sdk/dev-host && npm run build --prefix plugins/sdk/dev-host' in a DBX checkout and set DATAZ_PLUGIN_DEV_RUNTIME to dist/runtime.mjs.".into());
+        return Err("Development runtime is missing. Install @dbx-app/plugin-cli, or run 'pnpm --dir plugins/sdk/dev-host install --frozen-lockfile && pnpm --dir plugins/sdk/dev-host run build' in a Dataz checkout and set DATAZ_PLUGIN_DEV_RUNTIME to dist/runtime.mjs.".into());
     }
     let node = std::env::var_os("DATAZ_PLUGIN_NODE").unwrap_or_else(|| "node".into());
     let version = Command::new(&node)

@@ -1,0 +1,1 @@
+# Standalone pnpm project: kept out of the root workspace so it installs on its own.

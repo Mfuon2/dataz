@@ -90,13 +90,13 @@ test("plugin checks run once before unchanged cross-platform verification", () =
   const checks = job(content, "checks");
   const tests = job(content, "test");
   assert.match(checks, /runs-on: ubuntu-24\.04/);
-  assert.match(checks, /npm run lint --prefix plugins\/sdk\/dev-host/);
-  assert.match(checks, /npm run fmt:check --prefix plugins\/sdk\/dev-host/);
+  assert.match(checks, /pnpm --dir plugins\/sdk\/dev-host run lint/);
+  assert.match(checks, /pnpm --dir plugins\/sdk\/dev-host run fmt:check/);
   assert.doesNotMatch(checks, /cargo|setup-go|rust-toolchain/);
   assert.match(tests, /needs: checks/);
   assert.match(tests, /os: \[ubuntu-24\.04, macos-15, windows-2022\]/);
-  assert.doesNotMatch(tests, /npm run (?:lint|fmt:check)/);
-  for (const command of ["npm test --prefix plugins/sdk/dev-host", "cargo nextest run", "cargo test --doc", "npm test --prefix packages/plugin-cli", "node scripts/verify-plugin-cli-package.mjs", "DATAZ_PLUGIN_CLI_VERIFY_NATIVE: '1'"]) {
+  assert.doesNotMatch(tests, /run (?:lint|fmt:check)/);
+  for (const command of ["pnpm --dir plugins/sdk/dev-host test", "cargo nextest run", "cargo test --doc", "pnpm --dir packages/plugin-cli test", "node scripts/verify-plugin-cli-package.mjs", "DATAZ_PLUGIN_CLI_VERIFY_NATIVE: '1'"]) {
     assert.ok(tests.includes(command), command);
   }
   assert.match(content, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\s+cancel-in-progress: true/);
