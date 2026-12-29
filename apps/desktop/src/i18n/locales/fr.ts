@@ -2035,7 +2035,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "Activer le repli par canal exec SSH (nc)",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "ProxyCommand OpenSSH facultative utilisée pour atteindre cet hôte, par exemple nc %h %p ou cloudflared access ssh --hostname %h. Utilitaires acceptés : nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "ProxyCommand OpenSSH facultative utilisée pour atteindre cet hôte, par exemple nc %h %p ou cloudflared access ssh --hostname %h. Utilitaires acceptés : nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "Délai SSH (secondes)",
     sshHops: "Couches de tunnel / proxy",
     sshHopAdd: "Ajouter une couche SSH",

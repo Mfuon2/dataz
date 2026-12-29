@@ -1896,7 +1896,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "Abilita il fallback del canale exec SSH (nc)",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "ProxyCommand OpenSSH opzionale per raggiungere questo host, ad esempio nc %h %p o cloudflared access ssh --hostname %h. Helper consentiti: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "ProxyCommand OpenSSH opzionale per raggiungere questo host, ad esempio nc %h %p o cloudflared access ssh --hostname %h. Helper consentiti: nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "Timeout SSH (secondi)",
     sshHops: "Livelli tunnel SSH / proxy",
     sshHopAdd: "Aggiungi livello SSH",

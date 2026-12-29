@@ -2118,7 +2118,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "Включить резервный вариант SSH exec-channel (nc)",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "Необязательный OpenSSH ProxyCommand для подключения к этому узлу, например nc %h %p или cloudflared access ssh --hostname %h. Допустимые команды: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "Необязательный OpenSSH ProxyCommand для подключения к этому узлу, например nc %h %p или cloudflared access ssh --hostname %h. Допустимые команды: nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "Тайм-аут SSH (секунды)",
     sshHops: "Слои туннеля / прокси",
     sshHopAdd: "Добавить слой SSH",
