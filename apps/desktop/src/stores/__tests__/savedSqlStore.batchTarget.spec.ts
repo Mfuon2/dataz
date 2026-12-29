@@ -27,6 +27,7 @@ vi.mock("@/lib/backend/api", () => ({
   loadSavedSqlFilesForSync: vi.fn(),
   loadSavedSqlFile: vi.fn(),
   saveSavedSqlFile: vi.fn(),
+  updateSavedSqlTargets: vi.fn(),
   syncSavedSqlDirectory: vi.fn(),
 }));
 
@@ -74,6 +75,8 @@ describe("savedSqlStore batch execution target changes", () => {
     mocks.tauri = false;
     mocks.getConfig.mockImplementation((id: string) => (id === "missing" ? undefined : { id, name: id, db_type: "mysql" }));
     vi.mocked(api.saveSavedSqlFile).mockImplementation(async (file) => ({ ...file }));
+    // Batches persist every target in one call; null marks a file as saved.
+    vi.mocked(api.updateSavedSqlTargets).mockImplementation(async (updates) => updates.map(() => null));
     vi.mocked(api.syncSavedSqlDirectory).mockResolvedValue(undefined);
   });
 
@@ -106,11 +109,14 @@ describe("savedSqlStore batch execution target changes", () => {
     expect(result.failures).toEqual([]);
     expect(result.updated.map((file) => file.id)).toEqual(["daily", "weekly"]);
     expect(api.loadSavedSqlFile).not.toHaveBeenCalled();
-    expect(api.saveSavedSqlFile).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(api.saveSavedSqlFile).mock.calls.map(([file]) => file)).toEqual([
-      expect.objectContaining({ id: "daily", connectionId: "target", database: "analytics", catalog: undefined, schema: undefined, folderId: "folder-1", orderIndex: 0, sql: "", sqlLoaded: false }),
-      expect.objectContaining({ id: "weekly", connectionId: "target", database: "analytics", catalog: undefined, schema: undefined, folderId: "folder-1", orderIndex: 1, sql: "", sqlLoaded: false }),
+    expect(api.saveSavedSqlFile).not.toHaveBeenCalled();
+    expect(api.updateSavedSqlTargets).toHaveBeenCalledOnce();
+    // Only target metadata is written, never the SQL bodies.
+    expect(vi.mocked(api.updateSavedSqlTargets).mock.calls[0]?.[0]).toEqual([
+      expect.objectContaining({ id: "daily", connectionId: "target", database: "analytics", catalog: undefined, schema: undefined, folderId: "folder-1", orderIndex: 0 }),
+      expect.objectContaining({ id: "weekly", connectionId: "target", database: "analytics", catalog: undefined, schema: undefined, folderId: "folder-1", orderIndex: 1 }),
     ]);
+    for (const update of vi.mocked(api.updateSavedSqlTargets).mock.calls[0]![0]) expect(update).not.toHaveProperty("sql");
     expect(store.getFile("daily")).toMatchObject({ id: "daily", name: "daily.sql", connectionId: "target", database: "analytics", folderId: "folder-1", orderIndex: 0, sqlLoaded: false });
     expect(mocks.syncTargets).toHaveBeenCalledOnce();
     expect(mocks.syncTargets.mock.calls[0]?.[0].map((file: SavedSqlFile) => file.id)).toEqual(["daily", "weekly"]);
@@ -121,10 +127,7 @@ describe("savedSqlStore batch execution target changes", () => {
       folders: [{ id: "folder-1", connectionId: "source", name: "Reports", orderIndex: 0, createdAt: timestamp, updatedAt: timestamp }],
       files: [savedFile({ id: "ok", folderId: "folder-1", name: "ok.sql" }), savedFile({ id: "failed", folderId: "folder-1", name: "failed.sql", orderIndex: 1 })],
     });
-    vi.mocked(api.saveSavedSqlFile).mockImplementation(async (file) => {
-      if (file.id === "failed") throw new Error("disk full");
-      return { ...file };
-    });
+    vi.mocked(api.updateSavedSqlTargets).mockImplementation(async (updates) => updates.map((update) => (update.id === "failed" ? "disk full" : null)));
 
     const result = await store.updateFilesExecutionTarget(["ok", "failed"], { connectionId: "target", database: "analytics" });
 
@@ -147,6 +150,7 @@ describe("savedSqlStore batch execution target changes", () => {
     expect(result.succeeded).toEqual([]);
     expect(result.failures[0]).toMatchObject({ fileId: source.id, fileName: source.name, error: expect.objectContaining({ code: "SAVED_SQL_NAME_CONFLICT" }) });
     expect(api.saveSavedSqlFile).not.toHaveBeenCalled();
+    expect(api.updateSavedSqlTargets).not.toHaveBeenCalled();
     expect(store.getFile(source.id)).toEqual(source);
     expect(mocks.syncTargets).not.toHaveBeenCalled();
   });
@@ -157,6 +161,7 @@ describe("savedSqlStore batch execution target changes", () => {
     await expect(store.updateFilesExecutionTarget([], { connectionId: "target", database: "analytics" })).resolves.toEqual({ succeeded: [], updated: [], failures: [] });
     await expect(store.updateFilesExecutionTarget(["file"], { connectionId: "missing", database: "analytics" })).resolves.toEqual({ succeeded: [], updated: [], failures: [] });
     expect(api.saveSavedSqlFile).not.toHaveBeenCalled();
+    expect(api.updateSavedSqlTargets).not.toHaveBeenCalled();
     expect(mocks.syncTargets).not.toHaveBeenCalled();
   });
 

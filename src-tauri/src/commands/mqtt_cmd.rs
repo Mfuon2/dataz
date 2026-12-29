@@ -243,7 +243,7 @@ where
     let _history_guard = client.lock_message_history().await;
     match state.storage.mqtt_message_history_cutoff_ms(&connection_id).await {
         Ok(cutoff_ms) => client.prune_messages_before(cutoff_ms).await,
-        Err(error) => log::warn!("读取 MQTT 消息保留时间失败: {error}"),
+        Err(error) => log::warn!("Failed to read the MQTT message retention: {error}"),
     }
     let live_messages = service::get_messages(&client, None, MQTT_LIVE_MESSAGE_LIMIT).await?;
     after_snapshot().await;

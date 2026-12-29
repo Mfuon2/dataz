@@ -72,7 +72,7 @@ describe("connectionStore MQTT sidebar tree", () => {
     setActivePinia(createPinia());
   });
 
-  it("stores a stable i18n key for the MQTT console node", async () => {
+  it("keeps the MQTT connection row a leaf: the console opens as a tab instead", async () => {
     mockApi();
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
@@ -93,12 +93,8 @@ describe("connectionStore MQTT sidebar tree", () => {
 
     await store.refreshTreeNode(node);
 
-    expect(node.children).toHaveLength(1);
-    expect(node.children?.[0]).toMatchObject({
-      id: `${connection.id}:mqtt-topic:__console__`,
-      type: "mqtt-topic",
-      label: "connection.mqttConsoleTitle",
-    });
+    expect(node.children).toEqual([]);
+    expect(node.isExpanded).toBe(false);
   });
 
   it("updates an existing MQTT tab title across locale changes and reopen", async () => {

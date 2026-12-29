@@ -13,7 +13,7 @@ export function historyEntryKey(entry: MqttPublishHistoryEntry): string {
   return JSON.stringify([entry.topic, entry.qos, entry.retain]);
 }
 
-/** 历史按连接隔离，按使用时间从旧到新排列。 */
+/** History is kept per connection, ordered from least to most recently used. */
 export function loadPublishHistory(connectionId: string): MqttPublishHistoryEntry[] {
   try {
     const parsed: unknown = JSON.parse(safeLocalStorageGet(storageKey(connectionId)) ?? "[]");
