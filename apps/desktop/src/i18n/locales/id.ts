@@ -3263,6 +3263,7 @@ export default withEnglishFallback({
     truncatedHint: "Hasil dipotong setelah memuat {count} baris. Gunakan paginasi footer untuk menelusuri data yang dimuat; mengekspor hasil penuh akan menjalankan ulang kueri database.",
     victoriaMetricsTruncatedHint: "Hasil melebihi batas pemuatan, sehingga hanya {count} baris pertama yang dimuat. Baris per halaman hanya memaginasi data yang dimuat; persempit rentang waktu atau tambahkan filter untuk mendapatkan hasil lengkap.",
     cut: "Potong",
+    appendNextPage: "Tambahkan halaman berikutnya",
   },
   exportProgress: {
     connectionChanged: "Koneksi ekspor berubah. Mulai ekspor baru.",
@@ -10960,6 +10961,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "Berjalan selagi Anda masih masuk. Komputer harus tetap menyala.",
     serverRuntime: "Server menjalankan pencadangan meski browser ditutup.",
     workerLastSeen: "Heartbeat worker terakhir: {time}",
+    desktopFallback: "Dataz Desktop sedang menjalankan pencadangan ini. Biarkan Dataz terbuka hingga selesai. Keluar akan membatalkan pencadangan.",
     workerStarting: "Menunggu worker pencadangan",
     serverDestination: "Root pencadangan server: {path}",
     timeZone: "Zona waktu (IANA)",
@@ -12934,7 +12936,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "Pemeriksaan terbaru memastikan bahwa data dan kunci sudah siap, sehingga Anda dapat masuk ke dataz. Namun, hasil lengkap keberhasilan pengaturan ulang tidak diterima. Simpan cadangan dan periksa kredensial yang terdampak.",
     recoveryTitle: "Kredensial tersimpan tidak dapat dibaca",
-    recoveryIntro: "Migrasi data selesai, tetapi kunci enkripsi asli tidak tersedia. Pengaturan koneksi tetap tersimpan; kata sandi dan kredensial lain yang tersimpan saat ini tidak dapat dibaca.",
+    recoveryIntro: "Kredensial tersimpan tidak dapat dibaca. Pengaturan koneksi tetap ada. Migrasi tidak diperlukan.",
+    openTemporary: "Buka ruang kerja sementara",
+    temporaryHint: "Hubungkan secara manual atau buka berkas SQL di jendela terpisah. Profil sementara dihapus saat keluar. Simpan berkas yang diperlukan di folder lain.",
+    temporaryNotice: "Ruang sementara · Data lokal dihapus saat keluar",
+    temporaryFailed: "Gagal memulai atau membersihkan ruang kerja. Periksa folder sementara sistem.",
     encryptedRecordCountLabel: "Jumlah rekaman terenkripsi yang terdampak:",
     encryptedRecordHint: "Satu rekaman terenkripsi dapat berisi beberapa kredensial; jumlah ini bukan jumlah kata sandi.",
     recoveryAccount: "Telah mengganti akun sistem atau perangkat? Coba buka dataz menggunakan akun asli pada perangkat asli.",

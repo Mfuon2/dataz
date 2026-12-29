@@ -2945,6 +2945,7 @@ export default withEnglishFallback({
     truncatedHint: "{count} sətir yükləndikdən sonra nəticələr kəsildi. Yüklənmiş məlumatlara baxmaq üçün aşağıdakı səhifələmədən istifadə edin; tam nəticənin ixracı verilənlər bazası sorğusunu yenidən işlədir.",
     victoriaMetricsTruncatedHint: "Nəticələr yükləmə limitini aşdığı üçün yalnız ilk {count} sətir yükləndi. Səhifə üzrə sətir sayı yalnız yüklənmiş məlumatları səhifələyir; tam nəticəni əldə etmək üçün vaxt aralığını qısaldın və ya süzgəclər əlavə edin.",
     cut: "Kəs",
+    appendNextPage: "Növbəti səhifəni əlavə et",
   },
   exportProgress: {
     connectionChanged: "İxrac bağlantısı dəyişdi. Yeni ixrac başlayın.",
@@ -10125,6 +10126,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "İstifadəçi sessiyası açıq olduqda işləyir. Kompüter oyaq qalmalıdır.",
     serverRuntime: "Brauzer bağlansa belə server ehtiyat nüsxələməni davam etdirir.",
     workerLastSeen: "İşçinin son cavabı: {time}",
+    desktopFallback: "Bu ehtiyat nüsxəni Dataz Desktop yaradır. Proses bitənədək Dataz-i açıq saxlayın. Çıxsanız, proses ləğv ediləcək.",
     workerStarting: "Ehtiyat nüsxələmə işçisi gözlənilir",
     serverDestination: "Server ehtiyat nüsxələrinin kök qovluğu: {path}",
     timeZone: "Saat qurşağı (IANA)",
@@ -12034,7 +12036,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "Son yoxlama məlumatların və açarın hazır olduğunu təsdiqləyir, buna görə dataz-ə daxil ola bilərsiniz. Lakin sıfırlamanın uğurla tamamlandığına dair tam nəticə alınmayıb. Ehtiyat nüsxəni saxlayın və təsirlənmiş kimlik məlumatlarını yoxlayın.",
     recoveryTitle: "Saxlanmış kimlik məlumatları oxuna bilmir",
-    recoveryIntro: "Məlumat köçürülməsi tamamlanıb, lakin ilkin şifrələmə açarı əlçatan deyil. Bağlantı parametrləri saxlanılıb; saxlanmış parollar və digər kimlik məlumatları hazırda oxuna bilmir.",
+    recoveryIntro: "Saxlanmış giriş məlumatlarını oxumaq olmur. Bağlantı parametrləri saxlanılıb. Köçürmə tələb olunmur.",
+    openTemporary: "Müvəqqəti iş sahəsi aç",
+    temporaryHint: "Ayrı pəncərədə əl ilə qoşulun və ya SQL fayllarını açın. Çıxışda müvəqqəti profil silinəcək. Lazımi faylları başqa qovluqda saxlayın.",
+    temporaryNotice: "Müvəqqəti sahə · Çıxışda yerli məlumatlar silinir",
+    temporaryFailed: "Başlatmaq və ya təmizləmək mümkün olmadı. Sistemin müvəqqəti qovluğunu yoxlayın.",
     encryptedRecordCountLabel: "Təsirlənmiş şifrəli qeydlərin sayı:",
     encryptedRecordHint: "Bir şifrəli qeyd bir neçə kimlik məlumatını ehtiva edə bilər; bu, parolların sayı deyil.",
     recoveryAccount: "Sistem hesabını və ya cihazı dəyişmisiniz? dataz-i ilkin cihazda ilkin hesabla açmağa çalışın.",

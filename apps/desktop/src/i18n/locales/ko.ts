@@ -3925,6 +3925,7 @@ export default withEnglishFallback({
     copyExtractorReplaceInto: "REPLACE INTO 사용(키 충돌 시 기존 레코드 대체)",
     filterBuilderLikePattern: "LIKE 패턴과 일치",
     filterBuilderNotLikePattern: "LIKE 패턴과 일치하지 않음",
+    appendNextPage: "다음 페이지 추가",
   },
   exportProgress: {
     recoveryTitle: "완료 여부가 확인되지 않은 내보내기를 삭제할까요?",
@@ -11848,6 +11849,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "로그인한 동안 실행됩니다. 컴퓨터가 절전 상태가 아니어야 합니다.",
     serverRuntime: "브라우저를 닫아도 서버에서 백업을 실행합니다.",
     workerLastSeen: "작업자의 마지막 응답: {time}",
+    desktopFallback: "Dataz 데스크톱에서 백업을 실행 중입니다. 완료될 때까지 DBX를 열어 두세요. 종료하면 백업이 취소됩니다.",
     workerStarting: "백업 작업자 대기 중",
     serverDestination: "서버 백업 루트: {path}",
     timeZone: "시간대 (IANA)",
@@ -13664,7 +13666,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "다시 확인한 결과 데이터와 키가 시작 조건을 충족하므로 dataz에 진입할 수 있습니다. 다만 완전한 재설정 성공 결과를 받지 못했습니다. 백업을 보관하고 영향을 받은 자격 증명을 확인하세요.",
     recoveryTitle: "저장된 자격 증명을 읽을 수 없습니다",
-    recoveryIntro: "데이터 마이그레이션은 완료되었지만 원래 암호화 키를 가져올 수 없습니다. 연결 설정은 유지되지만 저장된 비밀번호 등의 자격 증명은 현재 읽을 수 없습니다.",
+    recoveryIntro: "저장된 인증 정보를 읽을 수 없습니다. 연결 설정은 유지되며 마이그레이션은 필요하지 않습니다.",
+    openTemporary: "임시 작업 공간 열기",
+    temporaryHint: "별도 창에서 직접 연결하거나 SQL 파일을 열 수 있습니다. 종료 시 임시 데이터가 삭제되므로 필요한 파일은 다른 위치에 저장하세요.",
+    temporaryNotice: "임시 작업 공간 · 종료 시 로컬 데이터 삭제",
+    temporaryFailed: "시작 또는 정리에 실패했습니다. 시스템 임시 폴더를 확인하세요.",
     encryptedRecordCountLabel: "영향을 받는 암호화 레코드 수:",
     encryptedRecordHint: "암호화 레코드 하나에 여러 자격 증명이 포함될 수 있습니다. 이 수는 비밀번호 개수가 아닙니다.",
     recoveryAccount: "시스템 계정이나 기기를 변경했나요? 원래 기기에서 원래 계정으로 dataz를 열어 보세요.",

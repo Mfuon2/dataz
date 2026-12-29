@@ -24,10 +24,19 @@ import {
   MCP_HTTP_TOKEN_PLACEHOLDER,
   MCP_HTTP_VSCODE_TOKEN_INPUT_ID,
   mcpWebBackendUrl,
+  mcpProfileEnv,
   preferMcpNativeLaunch,
 } from "@/lib/mcp/mcpConfigTemplates";
 
 describe("MCP config templates", () => {
+  it("shares only the profile policy and data directory with local clients", () => {
+    expect(mcpProfileEnv(null)).toBeUndefined();
+    expect(mcpProfileEnv({ data_dir: "/legacy" })).toEqual({ DATAZ_DATA_DIR: "/legacy" });
+    expect(mcpProfileEnv({ local_key_policy: "platform" })).toEqual({ DATAZ_LOCAL_KEY_POLICY: "platform" });
+    const env = mcpProfileEnv({ data_dir: "/portable", local_key_policy: "managed" });
+    expect(env).toEqual({ DATAZ_DATA_DIR: "/portable", DATAZ_LOCAL_KEY_POLICY: "managed" });
+    expect(buildMcpJsonConfig({ command: "dataz-mcp", env })).toContain("DATAZ_LOCAL_KEY_POLICY");
+  });
   it.each(["/Users/Dataz User/.dataz/bin/dataz-mcp", "/home/dbx/.dataz/bin/dataz-mcp", "C:\\Users\\Dataz User\\.dataz\\bin\\dataz-mcp.exe"])("prefers native launch for every client: %s", (binary) => {
     const shim = { command: "node", args: ["/old/shim.js"], env: { DATAZ_DATA_DIR: "/custom/data" } };
     const native = preferMcpNativeLaunch(shim, binary);
