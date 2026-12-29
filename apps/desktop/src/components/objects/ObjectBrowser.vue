@@ -1059,7 +1059,7 @@ const showObjectFilter = computed(
 );
 // A scope that holds a single object kind makes "全部 14" and "表 14" the same number, so the
 // strip is dropped as redundant — which used to drop the only object count the toolbar could
-// show at all (t8y2/dbx#11624, the common MySQL "tables only" database). Keep that one kind's
+// show at all (Mfuon2/dataz#11624, the common MySQL "tables only" database). Keep that one kind's
 // count visible on its own instead; it stays a value, not a filter control, because with a
 // single kind there is no 全部 chip left for the user to reset the selection back to.
 const singleKindFilter = computed<ObjectFilter | null>(() => (!showObjectFilter.value && objectFilters.value.length === 2 ? (objectFilters.value.find((filter) => filter !== "all") ?? null) : null));

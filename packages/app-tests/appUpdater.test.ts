@@ -70,8 +70,8 @@ test("falls back conservatively when either version is not valid SemVer", () => 
 
 test("normalizes update download source", () => {
   assert.equal(normalizeUpdateDownloadSource("official"), "official");
-  assert.equal(normalizeUpdateDownloadSource("cnb"), "cnb");
-  assert.equal(normalizeUpdateDownloadSource("atomgit"), "cnb");
+  assert.equal(normalizeUpdateDownloadSource("cnb"), "official");
+  assert.equal(normalizeUpdateDownloadSource("atomgit"), "official");
   assert.equal(normalizeUpdateDownloadSource("unknown"), "official");
 });
 
@@ -82,9 +82,9 @@ test("normalizes release tag versions", () => {
 
 test("resolves release page URL from update download source", () => {
   const fallbackUrl = "https://github.com/Mfuon2/dataz/releases/latest";
-  assert.equal(resolveUpdateReleaseUrl(updateInfo({ latest_version: "0.5.39" }), "cnb", fallbackUrl), "https://github.com/Mfuon2/dataz/releases/tag/v0.5.39");
+  assert.equal(resolveUpdateReleaseUrl(updateInfo({ latest_version: "0.5.39" }), "official", fallbackUrl), "https://github.com/Mfuon2/dataz/releases/tag/v0.5.39");
   assert.equal(resolveUpdateReleaseUrl(updateInfo({ release_tag: "v0.5.39", release_url: "https://example.org/untrusted" }), "official", fallbackUrl), "https://github.com/Mfuon2/dataz/releases/tag/v0.5.39");
-  assert.equal(resolveUpdateReleaseUrl(null, "cnb", fallbackUrl), fallbackUrl);
+  assert.equal(resolveUpdateReleaseUrl(null, "official", fallbackUrl), fallbackUrl);
 });
 
 test("counts background and query tasks that must finish before updating", () => {

@@ -1,4 +1,4 @@
-// Regression tests for upstream issue t8y2/dbx#11956:
+// Regression tests for upstream issue Mfuon2/dataz#11956:
 // 「对查询表数据进行搜索时，数据存在但搜索不到」
 // The result-grid Ctrl+F search runs over the FORMATTED DISPLAY text of each
 // cell, which DataGrid.vue truncates with limitDataGridCellDisplay at

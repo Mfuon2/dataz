@@ -45,8 +45,9 @@ fn with_update_channel(builder: UpdaterBuilder, channel: UpdateChannel) -> Updat
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UpdateDownloadSource {
+    // Older frontends may still send "cnb" or "atomgit"; both use the official source.
+    #[serde(alias = "cnb", alias = "atomgit")]
     Official,
-    Cnb,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -406,7 +407,6 @@ impl UpdateDownloadSource {
     fn label(&self) -> &'static str {
         match self {
             Self::Official => "official",
-            Self::Cnb => "cnb",
         }
     }
 
@@ -1261,7 +1261,7 @@ mod tests {
 
     #[test]
     fn dataz_updates_use_the_application_release_repository() {
-        for source in [UpdateDownloadSource::Official, UpdateDownloadSource::Cnb] {
+        for source in [UpdateDownloadSource::Official] {
             assert_eq!(source.endpoints(None, UpdateChannel::Stable).unwrap(), [STABLE_UPDATE_ENDPOINT]);
             let tag = "v0.6.60-beta.20261028.1";
             assert_eq!(

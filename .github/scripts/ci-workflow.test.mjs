@@ -34,13 +34,13 @@ function concurrencySettings(github) {
 }
 
 function concurrencyContext({ authorId = 101, author = "contributor", actor = author, number = 100, ref = `refs/pull/${number}/merge`, eventName = "pull_request" } = {}) {
-  return { workflow: "CI", repository_owner: "t8y2", actor, ref, event_name: eventName, event: eventName === "pull_request" ? { pull_request: { number, user: { id: authorId, login: author } } } : {} };
+  return { workflow: "CI", repository_owner: "Mfuon2", actor, ref, event_name: eventName, event: eventName === "pull_request" ? { pull_request: { number, user: { id: authorId, login: author } } } : {} };
 }
 
 test("a contributor's PRs share two CI queues split by PR number parity, regardless of trigger actor", () => {
   const even = concurrencySettings(concurrencyContext());
   assert.deepEqual(even, { group: "CI-pr-author-101-even", "cancel-in-progress": false, queue: "max" });
-  for (const context of [concurrencyContext({ number: 202 }), concurrencyContext({ actor: "t8y2" }), concurrencyContext({ actor: "github-actions[bot]" }), concurrencyContext({ author: "renamed-contributor" })]) {
+  for (const context of [concurrencyContext({ number: 202 }), concurrencyContext({ actor: "Mfuon2" }), concurrencyContext({ actor: "github-actions[bot]" }), concurrencyContext({ author: "renamed-contributor" })]) {
     assert.deepEqual(concurrencySettings(context), even);
   }
   for (const number of [101, 11849, 11853, 7]) {
@@ -51,11 +51,11 @@ test("a contributor's PRs share two CI queues split by PR number parity, regardl
 });
 
 test("repository-owner PRs remain independent and superseded runs are cancelled only within a PR", () => {
-  const first = concurrencySettings(concurrencyContext({ authorId: 1, author: "t8y2" }));
-  const second = concurrencySettings(concurrencyContext({ authorId: 1, author: "t8y2", ref: "refs/pull/200/merge" }));
+  const first = concurrencySettings(concurrencyContext({ authorId: 1, author: "Mfuon2" }));
+  const second = concurrencySettings(concurrencyContext({ authorId: 1, author: "Mfuon2", ref: "refs/pull/200/merge" }));
   assert.deepEqual(first, { group: "CI-refs/pull/100/merge", "cancel-in-progress": true, queue: "single" });
   assert.notEqual(first.group, second.group);
-  assert.deepEqual(concurrencySettings(concurrencyContext({ authorId: 1, author: "t8y2", actor: "another-contributor" })), first);
+  assert.deepEqual(concurrencySettings(concurrencyContext({ authorId: 1, author: "Mfuon2", actor: "another-contributor" })), first);
 });
 
 test("dev pushes retain their independent cancellation group without PR context", () => {
@@ -65,7 +65,7 @@ test("dev pushes retain their independent cancellation group without PR context"
 });
 
 test("expanded author queues never combine max queuing with in-progress cancellation", () => {
-  for (const context of [concurrencyContext(), concurrencyContext({ author: "t8y2" }), concurrencyContext({ eventName: "push", ref: "refs/heads/dev" })]) {
+  for (const context of [concurrencyContext(), concurrencyContext({ author: "Mfuon2" }), concurrencyContext({ eventName: "push", ref: "refs/heads/dev" })]) {
     const settings = concurrencySettings(context);
     assert.ok(settings.queue === "single" || settings.queue === "max");
     assert.equal(settings.queue === "max" && settings["cancel-in-progress"], false);
@@ -93,7 +93,7 @@ test("contributor snapshot routing preserves docs deployment and mixed frontend 
   assert.match(job("changes"), /frontend:\s+- 'apps\/desktop\/\*\*'\s+- 'docs\/\*\*'/);
   const docsWorkflow = readFileSync(new URL("../workflows/docs.yml", import.meta.url), "utf8");
   assert.match(docsWorkflow, /paths: \["docs\/\*\*"\]/);
-  for (const file of ["contributors", "issue-automation", "notify", "plugin-dev-host"]) {
+  for (const file of ["contributors", "issue-automation", "plugin-dev-host"]) {
     assert.ok(job("changes").includes(`- '.github/workflows/${file}.yml'`));
   }
   for (const file of ["contributor-snapshot", "update-contributors"]) {

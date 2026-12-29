@@ -1709,7 +1709,7 @@ fn selects_hidden_postgres_tuple_identity_only_for_known_unkeyed_base_tables() {
 
 #[test]
 fn hologres_plugin_connections_receive_the_tableoid_locator_for_keyless_tables() {
-    // t8y2/dbx#12647: Hologres connects through the plain PostgreSQL plugin
+    // Hologres connects through the plain PostgreSQL plugin
     // type, so the frontend gate enables the keyless-table locator and the
     // click-to-open SELECT projects `tableoid`. Hologres' query translation
     // layer rejects `tableoid` ("Variable tableoid ... can't be found in query

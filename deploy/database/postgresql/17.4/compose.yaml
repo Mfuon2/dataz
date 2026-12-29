@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/postgres:17.4
+    image: postgres:17.4
     container_name: dbx-postgresql-17.4
     restart: always
     ports:

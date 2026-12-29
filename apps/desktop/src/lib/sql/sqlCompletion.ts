@@ -2401,7 +2401,7 @@ class SqlCompletionProvider {
         // Scope the candidates the way the regular tables arrive: a typed
         // schema qualifier narrows to that schema, otherwise the current one
         // applies. Without this the raw object list leaks TVFs from other
-        // schemas into `FROM dbo.` (t8y2/dbx#13394 review).
+        // schemas into `FROM dbo.`.
         const qualifierSchema = context.qualifierParts?.[context.qualifierParts.length - 1] ?? context.qualifier?.split(".").filter(Boolean).pop();
         const scope = qualifierSchema ?? this.input.currentSchema;
         const tableValuedFunctionObjects = (this.input.objects ?? []).filter((object) => object.type === "function" && object.dataType?.trim().toLowerCase() === "table" && (!scope || !object.schema || normalizeIdentifierPart(scope) === normalizeIdentifierPart(object.schema)));
@@ -2412,7 +2412,7 @@ class SqlCompletionProvider {
         const tableItems = buildTableItems(context, tableValuedFunctions, this.dialect, undefined, this.databaseType, this.input.currentSchema, schemaQualification, this.input.identifierCase, this.identifierDialect);
         // A table-valued function must be invoked as a call: even without a
         // signature the insert is `Name()`, never the bare name
-        // (t8y2/dbx#13394 review).
+        //.
         this.items.push(
           ...tableItems.map((item) => ({
             ...item,
@@ -3037,7 +3037,7 @@ function maskSqlForStructureScan(sql: string): string {
 }
 
 // Statements users type without a trailing semicolon: a line starting one of
-// these at top level begins a new statement block (t8y2/dbx#9370).
+// these at top level begins a new statement block.
 const STATEMENT_START_LINE_PATTERN = /^(?:select|with|insert|update|delete|create|drop|alter)\b/i;
 
 function currentSqlLikeLineBlockSpan(sql: string, cursor: number, activeStatementSpan: SqlSemanticSpan): SqlSemanticSpan | null {
@@ -4331,7 +4331,7 @@ function isInJoinConditionContext(beforeCursor: string): boolean {
 
 function lastStandaloneKeywordIndex(cleaned: string, keyword: string): number {
   // `\bhaving\b` — a bare `lastIndexOf("having")` also anchors on identifiers
-  // like `having_count` (t8y2/dbx#8953 review).
+  // like `having_count`.
   const pattern = new RegExp(`\\b${keyword}\\b`, "g");
   let last = -1;
   for (let match = pattern.exec(cleaned); match; match = pattern.exec(cleaned)) {
@@ -4352,7 +4352,7 @@ function isInOrderOrGroupByContext(beforeCursor: string, databaseType?: Database
   // so aliases stay visible there just like in ORDER BY/GROUP BY — but
   // confirmed rejecters (PostgreSQL family, SQL Server, DB2, Oracle family,
   // Trino, ...) hide them, and their "Unknown column" diagnostic keeps
-  // flagging those (t8y2/dbx#8953 review).
+  // flagging those.
   const lastHaving = lastStandaloneKeywordIndex(cleaned, "having");
   const lastContext = Math.max(lastOrderBy, lastGroupBy, lastHaving);
   if (lastContext < 0) return false;

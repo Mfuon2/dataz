@@ -1,13 +1,14 @@
-pub const R2_CDN_BASE: &str = "https://raw.githubusercontent.com/Mfuon2/dataz/main/";
+pub const R2_CDN_BASE: &str = "https://raw.githubusercontent.com/Mfuon2/dataz/stable/";
 pub const GITHUB_RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/Mfuon2/dataz/releases/download/";
-pub const CNB_RELEASE_DOWNLOAD_PREFIX: &str = GITHUB_RELEASE_DOWNLOAD_PREFIX;
 
 #[derive(Clone, Copy, Debug, Default, serde::Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum DownloadSource {
+    // Older releases saved "cnb" or "atomgit" as the mirror preference; both now
+    // mean the official GitHub download with the Cloudflare fallback.
     #[default]
+    #[serde(alias = "cnb", alias = "atomgit")]
     Official,
-    Cnb,
 }
 
 impl DownloadSource {
@@ -396,9 +397,7 @@ mod tests {
     #[test]
     fn release_downloads_use_only_the_requested_asset() {
         let url = "https://github.com/Mfuon2/dataz/releases/download/v1.0.0/dataz.dmg";
-        for source in [DownloadSource::Official, DownloadSource::Cnb] {
-            assert_eq!(source.download_candidate_urls(url, "unused").unwrap(), vec![url]);
-        }
+        assert_eq!(DownloadSource::Official.download_candidate_urls(url, "unused").unwrap(), vec![url]);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/redis:3.0.7-alpine
+    image: redis:3.0.7-alpine
     platform: linux/amd64
     container_name: dbx-redis-3.0.7
     restart: always

@@ -172,7 +172,7 @@ export type InterfaceLayout = "separated" | "classic";
 /** Content shown when no query tab is open. The intro mode keeps personal workspace data off the landing page. */
 export type WelcomePageMode = "intro" | "workspace";
 
-export type UpdateDownloadSource = "official" | "cnb";
+export type UpdateDownloadSource = "official";
 export type UpdateChannel = "stable" | "beta";
 export type SqlSemanticDiagnosticsMode = "auto" | "enabled" | "disabled";
 export type OpenTabsRestoreMode = "all" | "pinned" | "none";
@@ -2089,10 +2089,10 @@ function normalizeSidebarConnectionIconStyle(value: unknown): SidebarConnectionI
   return isSidebarConnectionIconStyle(value) ? value : DEFAULT_EDITOR_SETTINGS.sidebarConnectionIconStyle;
 }
 
-function normalizeUpdateDownloadSource(value: unknown): UpdateDownloadSource {
-  // Preserve the intent of users who previously selected the mainland-China mirror.
-  if (value === "atomgit") return "cnb";
-  return value === "cnb" ? "cnb" : DEFAULT_EDITOR_SETTINGS.updateDownloadSource;
+function normalizeUpdateDownloadSource(_value: unknown): UpdateDownloadSource {
+  // Older releases offered "cnb" and "atomgit" mirrors; every download now comes
+  // from GitHub with the Cloudflare fallback, so any saved value becomes official.
+  return DEFAULT_EDITOR_SETTINGS.updateDownloadSource;
 }
 
 function normalizeUpdateChannel(value: unknown): UpdateChannel {
@@ -3052,7 +3052,7 @@ export const useSettingsStore = defineStore("settings", () => {
           const savedUpdateDownloadSource = (saved as { updateDownloadSource?: unknown }).updateDownloadSource;
           const savedUpdateChannel = (saved as { updateChannel?: unknown }).updateChannel;
           if (
-            savedUpdateDownloadSource === "atomgit" ||
+            (savedUpdateDownloadSource !== undefined && savedUpdateDownloadSource !== "official") ||
             savedUpdateChannel !== normalizeUpdateChannel(savedUpdateChannel) ||
             needsExecuteModeDefaultMigration ||
             needsWelcomePageDefaultMigration ||

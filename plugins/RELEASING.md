@@ -15,7 +15,7 @@ The plugin author keeps the following in the plugin's own Git repository:
 - package scripts and GitHub Actions workflows;
 - public release notes and issue tracker links.
 
-The source may live inside `t8y2/dbx` for a tightly coupled official plugin or in an independent author repository. Official and verified submissions must give Dataz reviewers access to the corresponding source. Open-source plugins normally provide a public source URL; a future closed-source commercial flow may use private reviewer access.
+The source may live inside `Mfuon2/dataz` for a tightly coupled official plugin or in an independent author repository. Official and verified submissions must give Dataz reviewers access to the corresponding source. Open-source plugins normally provide a public source URL; a future closed-source commercial flow may use private reviewer access.
 
 Official plugin authors do not receive or maintain the Dataz Store signing key.
 
@@ -48,7 +48,7 @@ The official implementation publishes these assets from a protected `dbx-store` 
 
 ### Official store Git repository
 
-`t8y2/dbx-store` contains reviewed catalog inputs, publisher identities, repository public keys, revocations, and generated catalog JSON. It does not contain plugin source trees, private keys, or `.datazp` binaries.
+`Mfuon2/dataz` contains reviewed catalog inputs, publisher identities, repository public keys, revocations, and generated catalog JSON. It does not contain plugin source trees, private keys, or `.datazp` binaries.
 
 A store submission references:
 
@@ -90,12 +90,12 @@ The default native matrix covers `darwin-arm64`, `darwin-x64`, `windows-x64`, `l
 
 ## Official review and signing
 
-1. The author opens a Plugin submission Issue in `t8y2/dbx-store` with the source tag and `release-candidates.json` URL.
+1. The author opens a Plugin submission Issue in `Mfuon2/dataz` with the source tag and `release-candidates.json` URL.
 2. Review the source tag, Manifest, permissions, release notes, and candidate metadata.
 3. Verify every candidate URL is immutable and matches `release-candidates.json`.
 4. Run the protected `dbx-store` signing workflow with the expected plugin ID, version, target, output filename, and reviewed Dataz SDK ref.
 5. The workflow downloads the candidate, rejects pre-existing signatures, verifies Manifest identity, appends the Dataz Store signature, and publishes the signed asset plus final metadata.
-6. The author opens the final catalog PR against `t8y2/dbx-store:main`, adding the final artifact URL, size, SHA-256, and repository `signingKeyId`.
+6. The author opens the final catalog PR against `Mfuon2/dataz:dev`, adding the final artifact URL, size, SHA-256, and repository `signingKeyId`.
 7. Run store validation and complete maintainer review before making the version visible.
 
 The protected GitHub Environment must require reviewer approval and provide matching `DBX_STORE_SIGNING_KEY` secret and `DBX_STORE_SIGNING_KEY_ID` variable values. The public key must already exist in `signing-keys.json` and must not be revoked.

@@ -1,4 +1,4 @@
-module github.com/t8y2/dbx/agents/drivers/rocketmq
+module github.com/Mfuon2/dataz/agents/drivers/rocketmq
 
 go 1.26.0
 

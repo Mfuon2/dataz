@@ -6,8 +6,8 @@
   "version": "0.1.0",
   "publisher": "Dataz",
   "description": "Live host observation stream for debugging, performance analysis and audit: SQL execution, connection lifecycle, AI agent activity, transfers and plugin lifecycle.",
-  "source": "https://github.com/t8y2/dbx",
-  "homepage": "https://github.com/t8y2/dbx/tree/main/plugins/examples/activity-monitor",
+  "source": "https://github.com/Mfuon2/dataz",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/plugins/examples/activity-monitor",
   "engines": {
     "dbx": ">=0.6.0",
     "host_api": "^1.0"

@@ -178,10 +178,11 @@ test("Zsh completion delegates ordinary Make completion and handles DB selectors
   assert.match(result.stdout, /^mysql@8\.4$/m);
 });
 
-test("records the MySQL 5.7 CNB mirror as a multi-architecture image", () => {
+test("records the official MySQL 5.7 image as amd64-only", () => {
+  // Docker Hub's mysql:5.7.44 has no arm64 build; Apple silicon runs it under emulation.
   const recipe = discoverRecipes().find((item) => recipeSelector(item) === "mysql@5.7");
   assert.ok(recipe);
-  assert.deepEqual(recipe.platforms, ["linux/amd64", "linux/arm64"]);
+  assert.deepEqual(recipe.platforms, ["linux/amd64"]);
   assert.equal(recipe.notes, undefined);
 });
 
@@ -192,31 +193,31 @@ test("warns only when the current architecture is unsupported", () => {
   assert.match(architectureWarning(recipe, "arm64"), /does not support linux\/arm64/);
 });
 
-test("uses the approved CNB mirror images and matching recipe versions", () => {
+test("uses the approved official images and matching recipe versions", () => {
   const recipes = Object.fromEntries(discoverRecipes().map((recipe) => [recipeSelector(recipe), { version: recipe.version, image: recipe.image, platforms: recipe.platforms }]));
   assert.deepEqual(recipes, {
-    "clickhouse@24.8": { version: "24.8.14.39", image: "docker.cnb.cool/znb/images/clickhouse-server:24.8.14.39", platforms: ["linux/amd64", "linux/arm64"] },
-    "consul@2.0.2": { version: "2.0.2", image: "docker.cnb.cool/znb/images/consul:2.0.2", platforms: ["linux/amd64", "linux/arm64"] },
-    "elasticsearch@6.8": { version: "6.8", image: "docker.cnb.cool/znb/images/elasticsearch:6.8", platforms: ["linux/amd64", "linux/arm64"] },
+    "clickhouse@24.8": { version: "24.8.14.39", image: "clickhouse/clickhouse-server:24.8.14.39", platforms: ["linux/amd64", "linux/arm64"] },
+    "consul@2.0.2": { version: "2.0.2", image: "hashicorp/consul:2.0.2", platforms: ["linux/amd64", "linux/arm64"] },
+    "elasticsearch@6.8": { version: "6.8", image: "docker.elastic.co/elasticsearch/elasticsearch:6.8.23", platforms: ["linux/amd64"] },
     "etcd@3.5": { version: "3.5.21", image: "quay.io/coreos/etcd:v3.5.21", platforms: ["linux/amd64", "linux/arm64"] },
-    "etcd@3.7": { version: "3.7.0", image: "docker.cnb.cool/znb/images/etcd:v3.7.0", platforms: ["linux/amd64", "linux/arm64"] },
-    "kafka@4.3": { version: "4.3.1", image: "docker.cnb.cool/znb/images/kafka:4.3.1", platforms: ["linux/amd64", "linux/arm64"] },
-    "mariadb@10.11": { version: "10.11.11", image: "docker.cnb.cool/znb/images/mariadb:10.11.11", platforms: ["linux/amd64", "linux/arm64"] },
-    "mongodb@5.0": { version: "5.0.5", image: "docker.cnb.cool/znb/images/mongo:5.0.5", platforms: ["linux/amd64", "linux/arm64"] },
-    "mongodb@8.2": { version: "8.2.3", image: "docker.cnb.cool/znb/images/mongo:8.2.3-noble", platforms: ["linux/amd64", "linux/arm64"] },
-    "mysql@5.7": { version: "5.7.44", image: "docker.cnb.cool/znb/images/mysql:5.7.44", platforms: ["linux/amd64", "linux/arm64"] },
-    "mysql@8.4": { version: "8.4.6", image: "docker.cnb.cool/znb/images/mysql:8.4.6", platforms: ["linux/amd64", "linux/arm64"] },
-    "nacos@2.5": { version: "2.5.4", image: "docker.cnb.cool/znb/images/nacos-server:v2.5.4", platforms: ["linux/amd64", "linux/arm64"] },
-    "nacos@3.2": { version: "3.2.3", image: "docker.cnb.cool/znb/images/nacos-server:v3.2.3", platforms: ["linux/amd64", "linux/arm64"] },
-    "postgresql@14.23": { version: "14.23", image: "docker.cnb.cool/znb/images/postgres:14.23", platforms: ["linux/amd64", "linux/arm64"] },
-    "postgresql@17.4": { version: "17.4", image: "docker.cnb.cool/znb/images/postgres:17.4", platforms: ["linux/amd64", "linux/arm64"] },
-    "pulsar@4.2": { version: "4.2.3", image: "docker.cnb.cool/znb/images/pulsar:4.2.3", platforms: ["linux/amd64", "linux/arm64"] },
-    "qdrant@1.8": { version: "1.8.3", image: "docker.cnb.cool/znb/images/qdrant:v1.8.3", platforms: ["linux/amd64", "linux/arm64"] },
-    "redis@3.0.7": { version: "3.0.7", image: "docker.cnb.cool/znb/images/redis:3.0.7-alpine", platforms: ["linux/amd64"] },
-    "redis@7.4": { version: "7.4.9", image: "docker.cnb.cool/znb/images/redis:7.4.9-alpine", platforms: ["linux/amd64", "linux/arm64"] },
-    "rnacos@0.8": { version: "0.8.7", image: "docker.cnb.cool/znb/images/rnacos:v0.8.7", platforms: ["linux/amd64", "linux/arm64"] },
-    "sqlserver@2022": { version: "2022", image: "docker.cnb.cool/znb/images/server@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f", platforms: ["linux/amd64"] },
-    "zookeeper@3.9": { version: "3.9.5", image: "docker.cnb.cool/znb/images/zookeeper:3.9.5", platforms: ["linux/amd64", "linux/arm64"] },
+    "etcd@3.7": { version: "3.7.0", image: "quay.io/coreos/etcd:v3.7.0", platforms: ["linux/amd64", "linux/arm64"] },
+    "kafka@4.3": { version: "4.3.1", image: "apache/kafka:4.3.1", platforms: ["linux/amd64", "linux/arm64"] },
+    "mariadb@10.11": { version: "10.11.11", image: "mariadb:10.11.11", platforms: ["linux/amd64", "linux/arm64"] },
+    "mongodb@5.0": { version: "5.0.5", image: "mongo:5.0.5", platforms: ["linux/amd64", "linux/arm64"] },
+    "mongodb@8.2": { version: "8.2.3", image: "mongo:8.2.3-noble", platforms: ["linux/amd64", "linux/arm64"] },
+    "mysql@5.7": { version: "5.7.44", image: "mysql:5.7.44", platforms: ["linux/amd64"] },
+    "mysql@8.4": { version: "8.4.6", image: "mysql:8.4.6", platforms: ["linux/amd64", "linux/arm64"] },
+    "nacos@2.5": { version: "2.5.4", image: "nacos/nacos-server:v2.5.4", platforms: ["linux/amd64", "linux/arm64"] },
+    "nacos@3.2": { version: "3.2.3", image: "nacos/nacos-server:v3.2.3", platforms: ["linux/amd64", "linux/arm64"] },
+    "postgresql@14.23": { version: "14.23", image: "postgres:14.23", platforms: ["linux/amd64", "linux/arm64"] },
+    "postgresql@17.4": { version: "17.4", image: "postgres:17.4", platforms: ["linux/amd64", "linux/arm64"] },
+    "pulsar@4.2": { version: "4.2.3", image: "apachepulsar/pulsar:4.2.3", platforms: ["linux/amd64", "linux/arm64"] },
+    "qdrant@1.8": { version: "1.8.3", image: "qdrant/qdrant:v1.8.3", platforms: ["linux/amd64", "linux/arm64"] },
+    "redis@3.0.7": { version: "3.0.7", image: "redis:3.0.7-alpine", platforms: ["linux/amd64"] },
+    "redis@7.4": { version: "7.4.9", image: "redis:7.4.9-alpine", platforms: ["linux/amd64", "linux/arm64"] },
+    "rnacos@0.8": { version: "0.8.7", image: "qingpan/rnacos:v0.8.7", platforms: ["linux/amd64", "linux/arm64"] },
+    "sqlserver@2022": { version: "2022", image: "mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04", platforms: ["linux/amd64"] },
+    "zookeeper@3.9": { version: "3.9.5", image: "zookeeper:3.9.5", platforms: ["linux/amd64", "linux/arm64"] },
   });
   assert.equal(discoverRecipes().find((recipe) => recipeSelector(recipe) === "redis@3.0.7").connection.username, undefined);
 });

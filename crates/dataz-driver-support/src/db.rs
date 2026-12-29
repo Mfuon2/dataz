@@ -516,7 +516,7 @@ mod tls_tests {
         assert!(err.contains("Failed to read Cloudflare D1 CA certificate at /nonexistent/custom-ca.pem"));
     }
 
-    /// t8y2 review (PR #12534): the `SSL_CERT_FILE` environment fallback must stay
+    /// the `SSL_CERT_FILE` environment fallback must stay
     /// scoped to the per-driver helper — the legacy `apply_tls_certificates`
     /// wrapper (Elasticsearch/Solr/CouchDB) keeps its bundled-roots-only behavior
     /// when no CA is configured.

@@ -298,7 +298,7 @@ test("run searches and posts one idempotent comment", async (t) => {
 
   const client = new GitHubClient({
     token: "test-token",
-    repository: "t8y2/dbx",
+    repository: "Mfuon2/dataz",
     apiBase: `http://127.0.0.1:${address.port}`,
   });
   const candidates = await run({ issue: baseIssue, client });
@@ -311,7 +311,7 @@ test("run searches and posts one idempotent comment", async (t) => {
     const parameters = new URL(searchRequest.url, "http://localhost").searchParams;
     assert.equal(parameters.get("search_type"), "hybrid");
     assert.equal(parameters.get("per_page"), "20");
-    assert.match(parameters.get("q"), /^repo:t8y2\/dbx is:issue /u);
+    assert.match(parameters.get("q"), /^repo:Mfuon2\/dataz is:issue /u);
     assert.ok(parameters.get("q").length < 600);
   }
 });
