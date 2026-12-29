@@ -3,6 +3,8 @@ name: Agents Release
 on:
   push:
     tags: ["agents-v*"]
+  # Recover a tag whose push event did not start a run. Never retag a release.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,6 +17,9 @@ jobs:
   bump-versions:
     if: github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       versions: ${{ steps.bump.outputs.versions }}
       prev_versions: ${{ steps.bump.outputs.prev_versions }}
@@ -27,6 +32,9 @@ jobs:
       build_jre: ${{ steps.bump.outputs.build_jre }}
       reuse_jre: ${{ steps.bump.outputs.reuse_jre }}
     steps:
+      - name: Reject recovery outside upstream agent tags
+        if: github.event_name == 'workflow_dispatch' && (github.repository != 'Mfuon2/dataz' || github.ref_type != 'tag' || !startsWith(github.ref_name, 'agents-v'))
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -42,15 +50,31 @@ jobs:
             echo "::error::The agent release tag must point to a commit already promoted to stable."
             exit 1
           fi
-          PREV_TAG=$(git tag --merged HEAD --sort=-version:refname -l 'agents-v*' | grep -Fxv "$GITHUB_REF_NAME" | head -n 1 || true)
-          while [ -n "$PREV_TAG" ] && ! gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx 'agent-registry.signed.json' >/dev/null; do
-            echo "Ignoring agent tag without a published registry: $PREV_TAG"
-            PREV_TAG=$(git tag --merged HEAD --sort=-version:refname -l 'agents-v*' | awk -v tag="$PREV_TAG" '$0 == tag { after=1; next } after { print; exit }')
-          done
+          PREV_TAG=$(node --input-type=module -e '
+            import { previousAgentTag } from "./.github/scripts/agent-release-tags.mjs";
+            console.log(previousAgentTag(process.env.GITHUB_REF_NAME));
+          ')
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            git merge-base --is-ancestor HEAD origin/stable
+            if [[ "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" != "$GITHUB_SHA" || -z "$PREV_TAG" ||
+                  "$(git rev-parse "refs/tags/$PREV_TAG^{commit}")" != "$(git rev-parse 'refs/tags/agents-latest^{commit}')" ]]; then
+              echo "::error::Recovery requires the original tag commit and its predecessor at agents-latest."
+              exit 1
+            fi
+            git merge-base --is-ancestor "$PREV_TAG" HEAD
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/agents-release.yml/runs?head_sha=$GITHUB_SHA&event=push")
+            if [[ "$(jq -r --arg tag "$GITHUB_REF_NAME" 'any(.workflow_runs[]; .head_branch == $tag)' <<<"$runs")" != false ]]; then
+              echo "::error::A push run already exists for $GITHUB_REF_NAME. Retry that run instead."
+              exit 1
+            fi
+          fi
           if [ -z "$PREV_TAG" ]; then
             echo "Building every agent and runtime for the first Dataz agent release"
             PREV_TAG=$(git rev-list --max-parents=0 HEAD | head -n 1)
             ARGS=(--prev-tag "$PREV_TAG" --migrated-first-release true --skip-bump)
+          elif ! gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Previous release for $PREV_TAG is missing; all agent artifacts will be rebuilt from source."
+            ARGS=(--prev-tag "$PREV_TAG" --previous-release-missing true)
           else
             gh release download "$PREV_TAG" --repo "$GITHUB_REPOSITORY" \
               --pattern agent-registry.json --output "$RUNNER_TEMP/previous-agent-registry.json"

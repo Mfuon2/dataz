@@ -9832,6 +9832,7 @@ export default withEnglishFallback({
     supportInfoRuntimeWeb: "Web",
     supportInfoOperatingSystem: "İşletim Sistemi",
     supportInfoArchitecture: "Mimari",
+    supportInfoDesktopEnvironment: "Masaüstü Ortamı",
     supportInfoUnknown: "Bilinmiyor",
     qqGroup: "QQ Grubu",
     wechatGroup: "WeChat Grubu",
