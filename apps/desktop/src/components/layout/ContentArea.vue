@@ -1659,7 +1659,8 @@ watch(
     if (isExecuting && !wasExecuting) {
       const editor = queryEditorRef.value;
       executionCompletion = { tabId, sql: props.activeTab.sql, editor, cancelCount, executionId, revoked: false };
-      editor?.beginExecutionViewportTracking();
+      // An immediately executed tab can still have the async editor's loading component mounted.
+      editor?.beginExecutionViewportTracking?.();
     }
     const completion = executionCompletion;
     if (completion) {
@@ -1684,9 +1685,9 @@ watch(
           if (error) {
             if (!completion || completion.revoked || !completion.executionId || result.sourceExecutionId !== completion.executionId || props.activeTab.sql !== completion.sql || props.activeTab.result !== result) return;
             const mapped = sqlErrorEditorOffset(activeResultErrorOffsetOptions());
-            if (mapped) completion.editor?.scrollCursorIntoView(mapped.offset);
+            if (mapped) completion.editor?.scrollCursorIntoView?.(mapped.offset);
           } else {
-            (completion?.editor ?? queryEditorRef.value)?.scrollCursorIntoView();
+            (completion?.editor ?? queryEditorRef.value)?.scrollCursorIntoView?.();
           }
         });
       });
@@ -4239,7 +4240,22 @@ defineExpose({
     <!-- Document mode: MongoDB collections and Elasticsearch indices -->
     <template v-else-if="activeTab.mode === 'mongo'">
       <div class="flex-1 min-h-0">
-        <DocumentBrowser ref="documentBrowserRef" :key="`${activeTab.id}:${activeTab.sql}`" :connection-id="activeTab.connectionId" :database="activeTab.database" :collection="activeTab.sql" :database-type="activeEffectiveDatabaseType" :table-meta="activeTab.tableMeta" :state-key="activeTab.id" />
+        <DocumentBrowser
+          ref="documentBrowserRef"
+          :key="`${activeTab.id}:${activeTab.sql}`"
+          :connection-id="activeTab.connectionId"
+          :database="activeTab.database"
+          :collection="activeTab.sql"
+          :database-type="activeEffectiveDatabaseType"
+          :table-meta="activeTab.tableMeta"
+          :reveal-column-request="activeTab.gridRevealColumnRequest"
+          :state-key="activeTab.id"
+          @dismiss-column-reveal="
+            (requestId) => {
+              if (activeTab?.gridRevealColumnRequest?.id === requestId) activeTab.gridRevealColumnRequest = undefined;
+            }
+          "
+        />
       </div>
     </template>
 

@@ -1,3 +1,4 @@
+import { redisTransferEn as redisTransfer } from "./redisTransfer";
 import { postgresSequenceEn as postgresSequence } from "./postgresSequence";
 import { tableCopyTaskEn as tableCopyTask } from "./tableCopyTask";
 import { tableColumnPasteEn as tableColumnPaste } from "./tableColumnPaste";
@@ -746,6 +747,7 @@ export default {
     },
   },
   redisGrouping,
+  redisTransfer,
   customType: {
     kinds: {
       base: "Base",
@@ -2218,6 +2220,9 @@ export default {
     mqttDisconnected: "Disconnected",
     mqttRefresh: "Refresh",
     mqttRefreshInterval: "Refresh Interval",
+    mqttMessageRetention: "Message Retention",
+    mqttMessageRetentionMinutes: "Retention (minutes)",
+    mqttMessageRetentionHint: "Set 1–10,080 minutes for this connection, or 0 for no time limit. Older messages may be removed sooner when history reaches 1,000 messages or 8 MiB. Shortening retention deletes expired messages.",
     mqttClearMessages: "Clear messages",
     mqttCopyPayload: "Copy Payload",
     mqttCopyTopic: "Copy Topic",
@@ -2241,6 +2246,8 @@ export default {
     mqttDirectionFilterSent: "Sent",
     mqttRetained: "Retained",
     mqttTopic: "Topic",
+    mqttPublishHistory: "Publish history (last 50)",
+    mqttDeletePublishHistory: "Delete publish history: {topic}",
     mqttTopicExample: "e.g. sensors/temperature",
     mqttRetainMessage: "Retain message",
     mqttPayloadEncoding: "Payload encoding",
@@ -6134,8 +6141,11 @@ export default {
     createCollection: "Create Collection",
     createCollectionNamePlaceholder: "Collection name",
     createCollectionSuccess: 'Collection "{name}" created',
+    elasticsearchViewByAlias: "View Data by Alias",
     elasticsearchViewMapping: "View Mapping",
     elasticsearchViewSettings: "View Index Settings",
+    elasticsearchNewFieldHint: "Start with a letter or number. Use letters, numbers, underscores or hyphens. Review and run the request in the editor.",
+    elasticsearchFieldExists: "This field already exists. Choose another name.",
     elasticsearchViewStats: "View Index Stats",
     elasticsearchClearIndex: "Clear Index Data",
     elasticsearchClearIndexMessage: "This deletes every document in index {index}. The mapping, settings, and aliases are kept. Continue?",
@@ -8691,6 +8701,7 @@ export default {
     summarySize: "size",
   },
   redis: {
+    runCollectionInNewQuery: "Run in New Query",
     monitorStop: "Stop listening",
     monitorListening: "MONITOR listening · latest 1,000 entries · long entries truncated",
     setDatabaseAlias: "Set Database Alias",
@@ -8702,6 +8713,8 @@ export default {
     databaseAliasCleared: "Alias for db{db} cleared",
     selectKey: "Select a key to view its value",
     noKeys: "No keys found",
+    filterLoadedKeys: "Filter loaded keys",
+    noMatchingLoadedKeys: "No matching keys in the loaded results",
     noKeysInScanHint: "No keys found in current scan range",
     pattern: "pattern (e.g. user:*)",
     fuzzyPattern: "key contains...",
@@ -13535,6 +13548,9 @@ export default {
     partitionMinHint: "Partitions can only be increased, not decreased. Minimum: {min}",
     update: "Update",
     readOnly: "This connection is read-only and cannot perform write operations.",
+    kafkaConfigs: "Topic configuration (optional)",
+    kafkaConfigsHint: "Enter one key=value pair per line. Leave blank to use Kafka defaults.",
+    invalidKafkaConfigs: "Enter each setting as key=value and use each key only once.",
     topicNameRequired: "Topic name is required",
     currentPartitionsUnknown: "Current partition count is unknown, so partitions cannot be adjusted safely.",
     partitionMustIncrease: "New partition count must be greater than the current partition count.",
