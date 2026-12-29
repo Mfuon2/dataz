@@ -363,7 +363,8 @@ pub fn start(app_handle: AppHandle, state: Arc<AppState>, data_dir: PathBuf) {
         // published the same way as the port (same directory, same 0600 file
         // permissions) closes that gap: only something that can already read
         // Dataz's own data directory can read it.
-        let bridge_token: Arc<str> = Arc::from(format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple()));
+        let bridge_token: Arc<str> =
+            Arc::from(format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple()));
         if let Err(err) = write_token_file(&data_dir, &bridge_token) {
             log::warn!("MCP bridge failed to write token file in {}: {err}", data_dir.display());
         }

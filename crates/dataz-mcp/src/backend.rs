@@ -928,7 +928,10 @@ impl LocalBackend {
     /// bridge with the same Host/Content-Type headers an ordinary client
     /// sends and run queries against whatever connections it's scoped to.
     async fn bridge_token(&self) -> Option<String> {
-        tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-token")).await.ok().map(|token| token.trim().to_string())
+        tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-token"))
+            .await
+            .ok()
+            .map(|token| token.trim().to_string())
     }
 
     async fn notify_connections_changed(&self) {
