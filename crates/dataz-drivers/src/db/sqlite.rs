@@ -1087,6 +1087,26 @@ mod tests {
     }
 
     #[test]
+    fn normalize_scales_linearly_with_repeated_aliases() {
+        // Regression guard: normalize_sqlite_sql used to re-collect and re-lowercase the
+        // entire remaining suffix at every non-alphanumeric boundary, making it O(n^2) in
+        // the input length. A few thousand repeated alias calls used to take seconds; this
+        // must stay well under a second.
+        let mut sql = String::new();
+        for _ in 0..20_000 {
+            sql.push_str("SELECT if(x, 1, 2) FROM t WHERE substring(y, 1, 2) = 'z'; ");
+        }
+
+        let started = Instant::now();
+        let normalized = normalize_sqlite_sql(&sql);
+        assert!(started.elapsed() < std::time::Duration::from_millis(500), "normalize_sqlite_sql did not scale linearly");
+
+        assert!(normalized.contains("IIF(x, 1, 2)"));
+        assert!(normalized.contains("substr(y, 1, 2)"));
+        assert!(!normalized.contains("if(x"));
+    }
+
+    #[test]
     fn sqlite_unistr_decodes_documented_escapes() {
         assert_eq!(
             sqlite_unistr_text(r"a\0041\u0042\+000043\U00000044\\z").expect("decode unistr escapes"),
@@ -2888,18 +2908,18 @@ fn normalize_sqlite_sql(sql: &str) -> String {
         let boundary = !prev.is_alphanumeric() && prev != '_' && prev != '.';
 
         if boundary {
-            let remaining: String = chars[i..].iter().collect();
-            let remaining_lower = remaining.to_lowercase();
-
             let mut matched = false;
             for (source, replacement) in SQLITE_FUNCTION_ALIASES {
-                if remaining_lower.starts_with(*source) && chars.get(i + source.len()) != Some(&'_') {
-                    let mut j = i + source.len();
+                let source_len = source.len();
+                let prefix_matches = i + source_len <= len
+                    && source.chars().zip(&chars[i..i + source_len]).all(|(s, &c)| c.to_ascii_lowercase() == s);
+                if prefix_matches && chars.get(i + source_len) != Some(&'_') {
+                    let mut j = i + source_len;
                     while j < len && chars[j].is_whitespace() {
                         j += 1;
                     }
                     if j < len && chars[j] == '(' {
-                        let whitespace: String = chars[i + source.len()..j].iter().collect();
+                        let whitespace: String = chars[i + source_len..j].iter().collect();
                         result.push_str(replacement);
                         result.push_str(&whitespace);
                         i = j;
