@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { createEditorCompletionCachePool } from "@/lib/metadata/editorCompletionCache";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { reactive, ref, shallowRef } from "vue";
@@ -34,6 +35,8 @@ function createHarness(overrides: Partial<QueryEditorProps> = {}, semanticComple
   const currentView = new EditorView({ state: EditorState.create({ doc: props.modelValue }) });
   cleanups.push(() => currentView.destroy());
   const store = {
+    completionCacheRevision: vi.fn(() => 0),
+    acquireEditorCompletionCache: createEditorCompletionCachePool().acquire,
     getConfig: vi.fn(() => undefined),
     lookupLocalCompletionTables: vi.fn((): SqlCompletionTable[] => []),
     listCompletionTables: vi.fn<Options["connectionStore"]["listCompletionTables"]>(async () => []),

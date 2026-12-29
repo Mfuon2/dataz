@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { createEditorCompletionCachePool } from "@/lib/metadata/editorCompletionCache";
 import { CompletionContext, insertCompletionText, snippetCompletion } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -39,6 +40,8 @@ function createHarness(overrides: Partial<QueryEditorProps> = {}, configureMetad
   const currentView = new EditorView({ parent, state: EditorState.create({ doc: props.modelValue, selection: { anchor: props.modelValue.length } }) });
   const view = shallowRef<EditorView | null>(currentView);
   const store = {
+    completionCacheRevision: vi.fn(() => 0),
+    acquireEditorCompletionCache: createEditorCompletionCachePool().acquire,
     getConfig: vi.fn(() => undefined),
     lookupLocalCompletionTables: vi.fn((): SqlCompletionTable[] => []),
     lookupLocalCompletionColumns: vi.fn((): SqlCompletionColumn[] => []),
@@ -582,7 +585,7 @@ describe("QueryEditor completion provider ownership", () => {
     ["WHERE", "SELECT * FROM users WHERE"],
     ["AND", "SELECT * FROM users WHERE id = 1 AND"],
     ["ON", "SELECT * FROM users JOIN teams ON"],
-  ])("does not open SQL completion for a space after %s", async (_clause, sql) => {
+  ])("offers automatic completion after WHERE and ON and keeps AND manual (%s)", async (_clause, sql) => {
     const schema = "CREATE TABLE users (id INT, label TEXT);\nCREATE TABLE teams (team_id INT);\n";
     const { completion, currentView, provide, startCompletion } = createHarness({ modelValue: schema + sql, database: undefined }, undefined, true);
 
@@ -595,8 +598,12 @@ describe("QueryEditor completion provider ownership", () => {
     insert(" ");
     const implicit = provide(false);
     await vi.advanceTimersByTimeAsync(100);
-    expect(await implicit).toBeNull();
-    expect(startCompletion).not.toHaveBeenCalled();
+    if (_clause === "AND") {
+      expect(await implicit).toBeNull();
+      expect(startCompletion).not.toHaveBeenCalled();
+    } else {
+      expect((await implicit)?.options.length).toBeGreaterThan(0);
+    }
 
     expect(completion.triggerSqlCompletion(currentView)).toBe(true);
     const manual = provide();

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { createEditorCompletionCachePool } from "@/lib/metadata/editorCompletionCache";
 import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { reactive, shallowRef } from "vue";
@@ -25,6 +26,8 @@ afterEach(() => {
 function createHarness(overrides: Partial<QueryEditorProps> = {}) {
   const props = reactive<QueryEditorProps>({ modelValue: "SELECT id FROM users", databaseType: "postgres", dialect: "postgres", connectionId: "connection", database: "demo", schema: "public", ...overrides });
   const store = {
+    completionCacheRevision: vi.fn(() => 0),
+    acquireEditorCompletionCache: createEditorCompletionCachePool().acquire,
     getConfig: vi.fn(() => undefined),
     lookupLocalCompletionColumns: vi.fn((): SqlCompletionColumn[] => []),
     listCompletionColumns: vi.fn(async (): Promise<SqlCompletionColumn[]> => []),
@@ -239,7 +242,7 @@ describe("QueryEditor completion metadata ownership", () => {
   it("prefers local columns and shares successful loads with subsequent callers", async () => {
     const { metadata, store } = createHarness();
     store.lookupLocalCompletionColumns.mockReturnValue(columns);
-    expect(await metadata.ensureColumnsForTable({ name: "users" })).toBe(true);
+    expect(await metadata.ensureColumnsForTable({ name: "users" })).toEqual(columns);
     expect(metadata.cachedColumnsByTable.get("public.users")).toBe(columns);
     expect(metadata.loadedColumnsByTable.has("public.users")).toBe(true);
     expect(metadata.getInsertValueHintTableColumns("users")).toEqual(["id"]);
@@ -265,7 +268,7 @@ describe("QueryEditor completion metadata ownership", () => {
     metadata.cachedColumnsByTable.set("APP.ORDERS", orderColumns);
     metadata.loadedColumnsByTable.add("app.orders");
 
-    expect(await metadata.ensureColumnsForTable({ name: "orders", schema: "app" })).toBe(true);
+    expect(await metadata.ensureColumnsForTable({ name: "orders", schema: "app" })).toEqual(orderColumns);
     expect(store.listCompletionColumns).not.toHaveBeenCalled();
     expect(metadata.cachedColumnsByTable.get("APP.ORDERS")).toBe(orderColumns);
 
@@ -286,7 +289,7 @@ describe("QueryEditor completion metadata ownership", () => {
     metadata.cachedColumnsByTable.set("APP.ORDERS", []);
     store.listCompletionColumns.mockResolvedValue(orderColumns);
 
-    expect(await metadata.ensureColumnsForTable({ name: "orders", schema: "app" })).toBe(true);
+    expect(await metadata.ensureColumnsForTable({ name: "orders", schema: "app" })).toEqual(orderColumns);
     expect(store.listCompletionColumns).toHaveBeenCalledOnce();
     expect(metadata.cachedColumnsByTable.get("APP.ORDERS")).toBe(orderColumns);
   });
@@ -322,7 +325,7 @@ describe("QueryEditor completion metadata ownership", () => {
     expect(metadata.cachedTables).toEqual([{ name: "remote", schema: "public", database: "demo", catalog: "catalog" }]);
   });
 
-  it("clears shared maps in place and exposes replacement table arrays live", async () => {
+  it("replaces the cache on refresh and exposes replacement table arrays live", async () => {
     const { metadata, store } = createHarness();
     const cachedColumns = metadata.cachedColumnsByTable;
     store.lookupLocalCompletionColumns.mockReturnValue(columns);
@@ -334,8 +337,8 @@ describe("QueryEditor completion metadata ownership", () => {
     metadata.cachedCompletionObjectsByScope.set("scope", []);
     expect(metadata.cachedTables).toEqual([{ name: "users" }]);
     metadata.refreshCompletionCache();
-    expect(metadata.cachedColumnsByTable).toBe(cachedColumns);
-    expect(cachedColumns.size).toBe(0);
+    expect(metadata.cachedColumnsByTable).not.toBe(cachedColumns);
+    expect(metadata.cachedColumnsByTable.size).toBe(0);
     expect(metadata.lookupCachedPrefixColumns(table, undefined, "us")).toBeUndefined();
     expect(metadata.cachedForeignKeysByTable.size).toBe(0);
     expect(metadata.cachedCompletionObjectsByScope.size).toBe(0);
