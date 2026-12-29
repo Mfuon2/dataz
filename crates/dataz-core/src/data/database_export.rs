@@ -7618,11 +7618,12 @@ fn drop_table_if_exists_sql(
 
 /// Build the object DDL written to the export file.
 ///
-/// MySQL 系的对象定义（`SHOW CREATE VIEW/PROCEDURE/FUNCTION/TRIGGER/EVENT`）会带上
-/// `DEFINER=`user`@`host``：该账号在目标环境常常不存在（例如源库属主是 `root`@`%`，
-/// 目标库只有 `root`@`localhost`），导入时 MySQL 会因 definer 校验失败而拒绝创建对象
-/// （#12322）。因此这里与复制/传输路径保持一致，先剥离 definer 再写出；`SQL SECURITY
-/// DEFINER` 保留，导入后的 definer 即为执行导入的用户，与 Navicat 导出的行为一致。
+/// MySQL-family object definitions (`SHOW CREATE VIEW/PROCEDURE/FUNCTION/TRIGGER/EVENT`)
+/// carry `DEFINER=`user`@`host``. That account often doesn't exist on the target (the
+/// source owner is `root`@`%` while the target only has `root`@`localhost`), and MySQL
+/// then refuses to create the object on import (#12322). So, like the copy and transfer
+/// paths, the definer is stripped before writing. `SQL SECURITY DEFINER` is kept, which
+/// makes the importing user the definer, matching how Navicat exports behave.
 #[cfg(test)]
 fn build_database_export_object_source_sql(
     database_type: DatabaseType,
