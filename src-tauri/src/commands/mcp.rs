@@ -308,7 +308,8 @@ pub async fn check_mcp_server_status(app: AppHandle) -> Result<McpServerStatus, 
     // installation can leave a managed key beside an installed desktop DB.
     let local_key_policy = if profile.is_portable_mode() {
         Some("managed")
-    } else if data_dir.is_some() || dataz_core::persistence::secret_codec::managed_key_path(&profile.data_dir).exists() {
+    } else if data_dir.is_some() || dataz_core::persistence::secret_codec::managed_key_path(&profile.data_dir).exists()
+    {
         Some("platform")
     } else {
         None

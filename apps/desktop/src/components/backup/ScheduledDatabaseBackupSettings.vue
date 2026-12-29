@@ -942,7 +942,7 @@ async function restoreBackup(run: DatabaseBackupRun, file: DatabaseBackupFile) {
         <div class="min-w-0 space-y-1">
           <Label>{{ t("databaseBackup.backgroundWorker") }}</Label>
           <p v-if="desktopBackupRunning" class="text-xs font-medium">{{ t("databaseBackup.desktopFallback") }}</p>
-        <p v-else class="text-xs text-muted-foreground">{{ heartbeat ? t("databaseBackup.workerLastSeen", { time: formatDate(heartbeat) }) : t("databaseBackup.workerStarting") }}</p>
+          <p v-else class="text-xs text-muted-foreground">{{ heartbeat ? t("databaseBackup.workerLastSeen", { time: formatDate(heartbeat) }) : t("databaseBackup.workerStarting") }}</p>
           <p v-if="destinationRoot" class="break-all text-xs text-muted-foreground">{{ t("databaseBackup.serverDestination", { path: destinationRoot }) }}</p>
         </div>
         <Switch v-if="desktop" :model-value="backgroundEnabled" :disabled="backgroundBusy" :aria-label="t('databaseBackup.backgroundWorker')" @update:model-value="changeBackground" />
