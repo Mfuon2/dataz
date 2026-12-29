@@ -202,6 +202,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "autoOpenExportFolder",
   "applyColumnFormattersOnExport",
   "csvWithoutBom",
+  "csvLongIntegerAsText",
   "csvQuoteMode",
   "csvNullMode",
   "queryResultExportFileNameSource",

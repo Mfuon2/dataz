@@ -127,6 +127,14 @@ pub struct TableExportRequest {
     pub omit_database_qualifier: Option<bool>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableExportInvocation {
+    #[serde(flatten)]
+    pub request: TableExportRequest,
+    pub xlsx_font_family: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableExportProgress {
@@ -1035,7 +1043,11 @@ async fn close_table_export_cursor_if_open(
     }
 }
 
-async fn start_export_cancel_watcher(export_id: String, cancelled: Arc<AtomicBool>, token: CancellationToken) {
+pub(crate) async fn start_export_cancel_watcher(
+    export_id: String,
+    cancelled: Arc<AtomicBool>,
+    token: CancellationToken,
+) {
     loop {
         if is_export_cancelled(&export_id).await {
             cancelled.store(true, Ordering::SeqCst);
@@ -1046,7 +1058,7 @@ async fn start_export_cancel_watcher(export_id: String, cancelled: Arc<AtomicBoo
     }
 }
 
-async fn stream_native_table_rows(
+pub(crate) async fn stream_native_table_rows(
     state: &AppState,
     pool_key: &str,
     db_type: &DatabaseType,
@@ -1056,9 +1068,23 @@ async fn stream_native_table_rows(
     cancel_token: CancellationToken,
     on_row: impl FnMut(&[Value]) -> Result<(), String>,
 ) -> Result<bool, String> {
-    let pool_handle = state.pool_handle(pool_key).await;
-    match pool_handle.as_ref() {
-        Some(PoolKind::Mysql(pool, mode)) => {
+    let Some(pool_handle) = state.pool_handle(pool_key).await else {
+        return Ok(false);
+    };
+    stream_native_table_rows_on_pool(&pool_handle, db_type, sql, row_limit, cancelled, cancel_token, on_row).await
+}
+
+pub(crate) async fn stream_native_table_rows_on_pool(
+    pool_handle: &PoolKind,
+    db_type: &DatabaseType,
+    sql: &str,
+    row_limit: Option<usize>,
+    cancelled: &AtomicBool,
+    cancel_token: CancellationToken,
+    on_row: impl FnMut(&[Value]) -> Result<(), String>,
+) -> Result<bool, String> {
+    match pool_handle {
+        PoolKind::Mysql(pool, mode) => {
             let pool = pool.clone();
             let bare = *mode == MysqlMode::Bare;
             crate::db::mysql::stream_query_rows(
@@ -1073,12 +1099,12 @@ async fn stream_native_table_rows(
             .await?;
             Ok(true)
         }
-        Some(PoolKind::Postgres(pool)) => {
+        PoolKind::Postgres(pool) => {
             let pool = pool.clone();
             crate::db::postgres::stream_query_rows(&pool, sql, row_limit, cancelled, on_row).await?;
             Ok(true)
         }
-        Some(PoolKind::SqlServer(client)) => {
+        PoolKind::SqlServer(client) => {
             let client = client.clone();
             let mut on_row = on_row;
             let mut client = client.lock().await;
@@ -1201,10 +1227,34 @@ async fn try_export_native_table_stream(
     on_progress: &impl Fn(TableExportProgress),
     cancelled: Arc<AtomicBool>,
     cancel_token: CancellationToken,
+    xlsx_font_family: Option<&str>,
 ) -> Result<bool, String> {
     let sql = table_cursor_sql(request, sql_context, query_col_names, column_types, primary_keys);
     let mut rows_exported = 0_u64;
-    let progress_interval = batch_size.max(1) as u64;
+    let mut last_progress_rows = 0;
+    let mut last_progress_at = std::time::Instant::now();
+    let emit_running = |rows_exported| {
+        on_progress(TableExportProgress {
+            export_id: request.export_id.clone(),
+            table_name: request.table_name.clone(),
+            rows_exported,
+            total_rows,
+            status: ExportStatus::Running,
+            error_message: None,
+        });
+    };
+    let mut report_progress = |rows_exported| {
+        if crate::query_result_export::should_emit_stream_progress(
+            rows_exported,
+            last_progress_rows,
+            batch_size as u64,
+            last_progress_at.elapsed(),
+        ) {
+            emit_running(rows_exported);
+            last_progress_rows = rows_exported;
+            last_progress_at = std::time::Instant::now();
+        }
+    };
 
     let stream_result = match request.format.to_lowercase().as_str() {
         "csv" => {
@@ -1247,16 +1297,7 @@ async fn try_export_native_table_stream(
                         csv_null_literal(&request.null_literal),
                     )?;
                     rows_exported += 1;
-                    if rows_exported.is_multiple_of(progress_interval) {
-                        on_progress(TableExportProgress {
-                            export_id: request.export_id.clone(),
-                            table_name: request.table_name.clone(),
-                            rows_exported,
-                            total_rows,
-                            status: ExportStatus::Running,
-                            error_message: None,
-                        });
-                    }
+                    report_progress(rows_exported);
                     Ok(())
                 },
             )
@@ -1298,16 +1339,7 @@ async fn try_export_native_table_stream(
                         csv_null_literal(&request.null_literal),
                     )?;
                     rows_exported += 1;
-                    if rows_exported.is_multiple_of(progress_interval) {
-                        on_progress(TableExportProgress {
-                            export_id: request.export_id.clone(),
-                            table_name: request.table_name.clone(),
-                            rows_exported,
-                            total_rows,
-                            status: ExportStatus::Running,
-                            error_message: None,
-                        });
-                    }
+                    report_progress(rows_exported);
                     Ok(())
                 },
             )
@@ -1351,16 +1383,7 @@ async fn try_export_native_table_stream(
                     );
                     writer.write_row(formatted.as_ref()).map_err(|e| format!("Failed to write XLSX row: {e}"))?;
                     rows_exported += 1;
-                    if rows_exported.is_multiple_of(progress_interval) {
-                        on_progress(TableExportProgress {
-                            export_id: request.export_id.clone(),
-                            table_name: request.table_name.clone(),
-                            rows_exported,
-                            total_rows,
-                            status: ExportStatus::Running,
-                            error_message: None,
-                        });
-                    }
+                    report_progress(rows_exported);
                     Ok(())
                 },
             )
@@ -1374,8 +1397,8 @@ async fn try_export_native_table_stream(
                     status: ExportStatus::Writing,
                     error_message: None,
                 });
-                let mut xlsx_buf =
-                    finish_streaming_xlsx_workbook(writer).map_err(|e| format!("Failed to finalize XLSX file: {e}"))?;
+                let mut xlsx_buf = finish_streaming_xlsx_workbook(writer.with_font_family(xlsx_font_family))
+                    .map_err(|e| format!("Failed to finalize XLSX file: {e}"))?;
                 xlsx_buf.flush().map_err(|e| format!("Failed to flush XLSX file: {e}"))?;
             }
             result
@@ -1406,16 +1429,7 @@ async fn try_export_native_table_stream(
                     write_json_row_object(&mut file, col_names, formatted.as_ref())?;
                     is_first_row = false;
                     rows_exported += 1;
-                    if rows_exported.is_multiple_of(progress_interval) {
-                        on_progress(TableExportProgress {
-                            export_id: request.export_id.clone(),
-                            table_name: request.table_name.clone(),
-                            rows_exported,
-                            total_rows,
-                            status: ExportStatus::Running,
-                            error_message: None,
-                        });
-                    }
+                    report_progress(rows_exported);
                     Ok(())
                 },
             )
@@ -1457,16 +1471,7 @@ async fn try_export_native_table_stream(
                         wrote_rows = true;
                     }
                     rows_exported += 1;
-                    if rows_exported.is_multiple_of(progress_interval) {
-                        on_progress(TableExportProgress {
-                            export_id: request.export_id.clone(),
-                            table_name: request.table_name.clone(),
-                            rows_exported,
-                            total_rows,
-                            status: ExportStatus::Running,
-                            error_message: None,
-                        });
-                    }
+                    report_progress(rows_exported);
                     Ok(())
                 },
             )
@@ -1532,16 +1537,7 @@ async fn try_export_native_table_stream(
                         flush_pending(&mut file, &mut pending_rows)?;
                     }
                     rows_exported += 1;
-                    if rows_exported.is_multiple_of(progress_interval) {
-                        on_progress(TableExportProgress {
-                            export_id: request.export_id.clone(),
-                            table_name: request.table_name.clone(),
-                            rows_exported,
-                            total_rows,
-                            status: ExportStatus::Running,
-                            error_message: None,
-                        });
-                    }
+                    report_progress(rows_exported);
                     Ok(())
                 },
             )
@@ -1561,15 +1557,8 @@ async fn try_export_native_table_stream(
     match stream_result {
         Ok(false) => Ok(false),
         Ok(true) => {
-            if !rows_exported.is_multiple_of(progress_interval) {
-                on_progress(TableExportProgress {
-                    export_id: request.export_id.clone(),
-                    table_name: request.table_name.clone(),
-                    rows_exported,
-                    total_rows,
-                    status: ExportStatus::Running,
-                    error_message: None,
-                });
+            if rows_exported > last_progress_rows {
+                emit_running(rows_exported);
             }
             on_progress(TableExportProgress {
                 export_id: request.export_id.clone(),
@@ -1609,7 +1598,7 @@ pub async fn export_table_data_core(
     request: &TableExportRequest,
     on_progress: impl Fn(TableExportProgress),
 ) -> Result<(), String> {
-    export_table_data_with_cleanup(state, request, on_progress, false).await.result
+    export_table_data_with_cleanup(state, request, on_progress, false, None).await.result
 }
 
 pub struct ExportCompletion {
@@ -1622,14 +1611,15 @@ pub async fn export_table_data_core_with_completion(
     request: &TableExportRequest,
     on_progress: impl Fn(TableExportProgress),
 ) -> ExportCompletion {
-    export_table_data_with_cleanup(state, request, on_progress, true).await
+    export_table_data_with_cleanup(state, request, on_progress, true, None).await
 }
 
-async fn export_table_data_with_cleanup(
+pub async fn export_table_data_with_cleanup(
     state: &AppState,
     request: &TableExportRequest,
     on_progress: impl Fn(TableExportProgress),
     report_completion: bool,
+    xlsx_font_family: Option<&str>,
 ) -> ExportCompletion {
     if let Err(error) =
         crate::query::mysql_data_charset_policy::check_export(state, &request.connection_id, &request.format).await
@@ -1655,6 +1645,7 @@ async fn export_table_data_with_cleanup(
         cancel_token.clone(),
         &cleanup_error,
         &mut duckdb_snapshot,
+        xlsx_font_family,
     )
     .await;
     cancel_watcher.abort();
@@ -1714,6 +1705,7 @@ async fn export_table_data_core_inner(
     cancel_token: CancellationToken,
     cleanup_error: &std::sync::Mutex<Option<String>>,
     duckdb_snapshot: &mut Option<DuckDbExportSnapshot>,
+    xlsx_font_family: Option<&str>,
 ) -> Result<(), String> {
     // 1. Get database type
     let db_type = {
@@ -1906,6 +1898,7 @@ async fn export_table_data_core_inner(
         &on_progress,
         cancelled,
         cancel_token.clone(),
+        xlsx_font_family,
     )
     .await?
     {
@@ -2280,8 +2273,8 @@ async fn export_table_data_core_inner(
             // Explicitly flush the XLSX writer's BufWriter so IO errors
             // (e.g. disk-full) are surfaced rather than silently swallowed
             // by Drop.
-            let mut xlsx_buf =
-                finish_streaming_xlsx_workbook(writer).map_err(|e| format!("Failed to finalize XLSX file: {e}"))?;
+            let mut xlsx_buf = finish_streaming_xlsx_workbook(writer.with_font_family(xlsx_font_family))
+                .map_err(|e| format!("Failed to finalize XLSX file: {e}"))?;
             xlsx_buf.flush().map_err(|e| format!("Failed to flush XLSX file: {e}"))?;
         }
         "json" => {
