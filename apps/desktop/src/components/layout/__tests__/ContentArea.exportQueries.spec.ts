@@ -74,8 +74,8 @@ it("exports each selected statement to its own file in the picked folder", async
   expect(mocks.open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ directory: true, multiple: false }));
   expect(mocks.save).not.toHaveBeenCalled();
   expect(exportDirect.mock.calls).toEqual([
-    ["source-tab", "SELECT 1", "csv", expect.stringMatching(/^\/exports\/query-result-20260102-030405-\d{7,9}-1\.csv$/)],
-    ["source-tab", "SELECT 2", "csv", expect.stringMatching(/^\/exports\/query-result-20260102-030405-\d{7,9}-2\.csv$/)],
+    ["source-tab", "SELECT 1", "csv", expect.stringMatching(/^\/exports\/query-result-20260102-030405-\d{7,9}-1\.csv$/), undefined, undefined],
+    ["source-tab", "SELECT 2", "csv", expect.stringMatching(/^\/exports\/query-result-20260102-030405-\d{7,9}-2\.csv$/), undefined, undefined],
   ]);
 });
 
@@ -99,7 +99,7 @@ it("keeps the single-file save dialog for a single statement", async () => {
 
   await vi.waitFor(() => expect(exportDirect).toHaveBeenCalledOnce());
   expect(mocks.open).not.toHaveBeenCalled();
-  expect(exportDirect).toHaveBeenCalledWith("source-tab", "SELECT 1", "csv", "/exports/one.csv", undefined);
+  expect(exportDirect).toHaveBeenCalledWith("source-tab", "SELECT 1", "csv", "/exports/one.csv", undefined, undefined);
 });
 
 it("uses plain file names without a folder picker outside the desktop runtime", async () => {

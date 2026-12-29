@@ -178,7 +178,7 @@ describe("EditorToolbar consolidated object source Save to... & Write to Databas
     expect(libraryItem?.textContent?.trim()).toBe("SQL library");
     localItem!.click();
     await nextTick();
-    expect(onSaveObjectSourceLocal).toHaveBeenCalledExactlyOnceWith("tab-pkg-body");
+    expect(onSaveObjectSourceLocal).toHaveBeenCalledExactlyOnceWith("tab-pkg-body", undefined);
 
     // Reopen Save to... -> SQL Library
     saveToButtons[0]!.click();
