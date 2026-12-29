@@ -4011,7 +4011,6 @@ function onUiScaleChange(value: unknown) {
   editUiScale.value = next;
 }
 
-
 function onUpdateChannelChange(v: any) {
   if (v === "stable" || v === "beta") editUpdateChannel.value = v;
 }

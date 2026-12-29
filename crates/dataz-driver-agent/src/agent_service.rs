@@ -6663,10 +6663,12 @@ mod agent_registry_install_tests {
         let token_a_task = Arc::clone(&token_a);
         let token_b_task = Arc::clone(&token_b);
         let install_a = tokio::spawn(async move {
-            install_agent_driver_from_claimed(&manager_a, db_type, DownloadSource::Official, |_| {}, &token_a_task).await
+            install_agent_driver_from_claimed(&manager_a, db_type, DownloadSource::Official, |_| {}, &token_a_task)
+                .await
         });
         let install_b = tokio::spawn(async move {
-            install_agent_driver_from_claimed(&manager_b, db_type, DownloadSource::Official, |_| {}, &token_b_task).await
+            install_agent_driver_from_claimed(&manager_b, db_type, DownloadSource::Official, |_| {}, &token_b_task)
+                .await
         });
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 

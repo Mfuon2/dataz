@@ -546,7 +546,10 @@ fn github_agent_asset_urls_map_to_r2_paths_by_category() {
         "agents/drivers/dbx-agent-h2.jar"
     );
     assert_eq!(
-        github_url_to_r2_path("https://github.com/Mfuon2/dataz/releases/download/agents-v0.3.0/dbx-agent-h2.jar", "driver"),
+        github_url_to_r2_path(
+            "https://github.com/Mfuon2/dataz/releases/download/agents-v0.3.0/dbx-agent-h2.jar",
+            "driver"
+        ),
         "agents/drivers/dbx-agent-h2.jar"
     );
 }
@@ -1558,6 +1561,9 @@ fn native_binary_for_arch(aarch64: bool) -> Vec<u8> {
 #[test]
 fn saved_mirror_preferences_from_older_releases_mean_official() {
     for saved in ["\"official\"", "\"cnb\"", "\"atomgit\""] {
-        assert_eq!(serde_json::from_str::<dataz_core::DownloadSource>(saved).unwrap(), dataz_core::DownloadSource::Official);
+        assert_eq!(
+            serde_json::from_str::<dataz_core::DownloadSource>(saved).unwrap(),
+            dataz_core::DownloadSource::Official
+        );
     }
 }

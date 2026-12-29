@@ -427,7 +427,6 @@ function handleComponentDriverUpdatesChanged() {
   void Promise.allSettled([forceRefresh(), loadJdbcDrivers(), loadJdbcPluginStatus()]);
 }
 
-
 async function loadJavaRuntimeConfig() {
   const config = await api.getAgentJavaRuntimeConfig();
   javaRuntimeConfig.value = config;

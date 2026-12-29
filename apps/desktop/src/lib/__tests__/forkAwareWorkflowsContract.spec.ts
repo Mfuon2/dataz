@@ -45,9 +45,7 @@ function jobGuardLines(source: string, jobId: string): string[] {
  * fork fails them and mails the fork owner a failure notification on every run.
  * The guard keeps them running upstream only, where the secrets exist.
  */
-const GUARDED_JOBS = [
-  { file: "update-nix-pnpm-hash.yml", jobId: "update" },
-];
+const GUARDED_JOBS = [{ file: "update-nix-pnpm-hash.yml", jobId: "update" }];
 
 describe("fork-aware workflow contract", () => {
   for (const { file, jobId } of GUARDED_JOBS) {

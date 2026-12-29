@@ -137,6 +137,6 @@ pub use safety::write_unlock;
 pub use schema::table_structure_sql;
 
 pub use dataz_platform::download::{
-    download_candidate_urls, race_download, race_download_urls, DownloadSource,
-    GITHUB_RELEASE_DOWNLOAD_PREFIX, R2_CDN_BASE,
+    download_candidate_urls, race_download, race_download_urls, DownloadSource, GITHUB_RELEASE_DOWNLOAD_PREFIX,
+    R2_CDN_BASE,
 };
