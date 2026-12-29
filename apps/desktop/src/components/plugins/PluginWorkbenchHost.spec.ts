@@ -177,7 +177,7 @@ describe("PluginWorkbenchHost initialization", () => {
     const { frame } = await mountHost();
     // Without allow-forms the browser drops the submission before it dispatches
     // `submit`, so a plugin whose primary action is `<button type="submit">`
-    // looks dead with no error (t8y2/dbx#15935).
+    // looks dead with no error.
     expect(frame.getAttribute("sandbox")).toContain("allow-forms");
     const tokens = (frame.getAttribute("sandbox") ?? "").split(/\s+/);
     expect(tokens).not.toContain("allow-same-origin");

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Agent drivers for [Dataz](https://github.com/t8y2/dbx) — database support via JDBC and native database drivers.
+Agent drivers for [Dataz](https://github.com/Mfuon2/dataz) — database support via JDBC and native database drivers.
 
 Each agent runs as a standalone process and communicates with Dataz via stdin/stdout JSON-RPC 2.0.
 
@@ -170,4 +170,4 @@ Native driver / JDBC → Database
 
 ## License
 
-[AGPL-3.0](https://github.com/t8y2/dbx/blob/main/LICENSE)
+[AGPL-3.0](https://github.com/Mfuon2/dataz/blob/stable/LICENSE)

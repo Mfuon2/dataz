@@ -168,4 +168,4 @@ agent / java -jar dbx-agent-{type}.jar
 
 ## 许可证
 
-[AGPL-3.0](https://github.com/t8y2/dbx/blob/main/LICENSE)
+[AGPL-3.0](https://github.com/Mfuon2/dataz/blob/stable/LICENSE)

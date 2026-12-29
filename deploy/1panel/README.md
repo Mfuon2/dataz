@@ -16,6 +16,6 @@ Supported databases: MySQL, PostgreSQL, SQLite, Redis, MongoDB, DuckDB, ClickHou
 
 ## Links
 
-- GitHub: https://github.com/t8y2/dbx
+- GitHub: https://github.com/Mfuon2/dataz
 - Discord: https://discord.gg/W7NyVDRt6a
 - QQ 群: 244975070

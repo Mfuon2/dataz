@@ -3,7 +3,7 @@
   "name": "ZooKeeper",
   "version": "3.9.5",
   "displayVersion": "3.9",
-  "image": "docker.cnb.cool/znb/images/zookeeper:3.9.5",
+  "image": "zookeeper:3.9.5",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 2181,

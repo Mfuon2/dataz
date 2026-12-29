@@ -1,4 +1,4 @@
-// Regression test for t8y2/dbx #6190.
+// Regression test for Mfuon2/dataz #6190.
 //
 // The sidebar label matcher itself matches "erpncs"/"terpncs" against
 // "T_Erp_Nc_SuPlan_List" (via the separator-blind tiers). The reported bug is

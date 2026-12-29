@@ -1,4 +1,4 @@
-module github.com/t8y2/dbx/agents/drivers/cassandra-go
+module github.com/Mfuon2/dataz/agents/drivers/cassandra-go
 
 go 1.22
 

@@ -50,12 +50,12 @@ describe("plugin graphics engine section", () => {
 
   it("grants and revokes the plugin without touching other grants", async () => {
     mocks.state.editorSettings.pluginGraphicsEngineIds = ["io.dbx.other"];
-    mount(plugin("io.github.t8y2.s3", true));
+    mount(plugin("io.github.mfuon2.s3", true));
     const toggle = container.querySelector<HTMLElement>('[role="switch"]')!;
     expect(toggle.getAttribute("aria-checked")).toBe("false");
 
     toggle.click();
-    await vi.waitFor(() => expect(mocks.state.editorSettings.pluginGraphicsEngineIds).toEqual(["io.dbx.other", "io.github.t8y2.s3"]));
+    await vi.waitFor(() => expect(mocks.state.editorSettings.pluginGraphicsEngineIds).toEqual(["io.dbx.other", "io.github.mfuon2.s3"]));
     await vi.waitFor(() => expect(container.querySelector<HTMLElement>('[role="switch"]')!.getAttribute("aria-checked")).toBe("true"));
 
     container.querySelector<HTMLElement>('[role="switch"]')!.click();
@@ -63,7 +63,7 @@ describe("plugin graphics engine section", () => {
   });
 
   it("toasts when persisting the grant fails", async () => {
-    mount(plugin("io.github.t8y2.s3", true));
+    mount(plugin("io.github.mfuon2.s3", true));
     mocks.save.mockRejectedValueOnce(new Error("disk full"));
     container.querySelector<HTMLElement>('[role="switch"]')!.click();
     await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalled());

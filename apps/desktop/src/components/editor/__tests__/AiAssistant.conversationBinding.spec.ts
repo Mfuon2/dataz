@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Regression coverage for https://github.com/t8y2/dbx/issues/9902:
+// Regression coverage for https://github.com/Mfuon2/dataz/issues/9902:
 //
 // The AI panel used to take its connection from whatever editor tab was active
 // (App.vue passes `:connection="activeConnection"` / `:tab="activeTab"` into a

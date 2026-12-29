@@ -7,8 +7,8 @@
   "version": "1.0.0",
   "publisher": "Dataz",
   "description": "A complete Dataz plugin example with a native sidecar, events, workbench UI, connection provider, virtual filesystem provider, AI tools, and a result view that reads data through host.data:read.",
-  "source": "https://github.com/t8y2/dbx",
-  "homepage": "https://github.com/t8y2/dbx/tree/main/plugins/examples/hello-workbench",
+  "source": "https://github.com/Mfuon2/dataz",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/plugins/examples/hello-workbench",
   "engines": {
     "dbx": ">=0.5.68",
     "host_api": "^1.0"

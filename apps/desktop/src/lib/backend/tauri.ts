@@ -3908,7 +3908,7 @@ export interface UpdateInfo {
   promoted_from?: string;
 }
 
-export type UpdateDownloadSource = "official" | "cnb";
+export type UpdateDownloadSource = "official";
 export type UpdateChannel = "stable" | "beta";
 
 export interface DownloadedUpdate {

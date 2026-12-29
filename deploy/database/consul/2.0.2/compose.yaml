@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/consul:2.0.2
+    image: hashicorp/consul:2.0.2
     container_name: dbx-consul-2.0.2
     restart: unless-stopped
     command:

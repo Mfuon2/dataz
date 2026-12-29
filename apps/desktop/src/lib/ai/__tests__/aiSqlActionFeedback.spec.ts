@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aiSqlActionFeedback, type AiSqlActionOutcome } from "../aiSqlActionFeedback";
 
-// Regression coverage for https://github.com/t8y2/dbx/issues/11962.
+// Regression coverage for https://github.com/Mfuon2/dataz/issues/11962.
 //
 // An AI SQL action is delivered to an editor tab resolved from the
 // conversation's bound connection, and that tab is deliberately created without

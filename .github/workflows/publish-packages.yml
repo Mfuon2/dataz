@@ -6,11 +6,6 @@ on:
       tag:
         description: "Release tag (e.g. v0.3.10)"
         required: true
-      notify:
-        description: "Send release notification"
-        required: false
-        default: true
-        type: boolean
       notes:
         description: "Optional release notes body written during promotion (DBX-style sections; empty keeps the existing body)"
         required: false
@@ -437,7 +432,9 @@ jobs:
       - name: Mark promoted stable manifest
         run: node .github/scripts/prepare-channel-manifest.mjs assets/latest.json assets/latest.json stable "${{ steps.version.outputs.tag }}" true "${{ needs.validate-candidate.outputs.published_at }}"
 
-      - name: Rewrite latest.json download URLs to R2 CDN
+      # Download URLs stay on this repository's GitHub release; the tag query
+      # busts updater caches between promotions.
+      - name: Tag latest.json download URLs with the release
         run: |
           TAG="${{ steps.version.outputs.tag }}"
           # The manifest still points at the tag the Release lives under now.
@@ -450,14 +447,7 @@ jobs:
           echo "Before:"
           jq '.platforms[]?.url // empty' "$LATEST_JSON"
           jq --arg tag "$TAG" --arg source "$SOURCE_TAG" '
-            (.platforms[]?.url?) |= (
-              sub("\\?.*$"; "")
-              | if startswith("https://github.com/Mfuon2/dataz/releases/download/" + $source + "/")
-                then sub("https://github\\.com/Mfuon2/dataz/releases/download/" + $source + "/"; "https://dl.dbxio.com/releases/stable/" + $tag + "/")
-                else .
-                end
-              + "?v=" + $tag
-            )
+            (.platforms[]?.url?) |= (sub("\\?.*$"; "") + "?v=" + $tag)
           ' "$LATEST_JSON" > "$LATEST_JSON.tmp"
           mv "$LATEST_JSON.tmp" "$LATEST_JSON"
           echo "After:"
@@ -603,80 +593,42 @@ jobs:
             fi
           done < <(node .github/scripts/stable-asset-aliases.mjs pairs "$BETA_TAG")
 
-  sync-cnb:
-    name: Sync CNB mirror
-    # Runs in parallel with the other post-promotion jobs so a slow
-    # cross-border transfer to CNB cannot hold back Docker promotes, stable
-    # aliases or the version bump.
-    needs: [validate-candidate, promote-release]
-    if: ${{ !cancelled() && needs.promote-release.result == 'success' && needs.validate-candidate.outputs.is_beta == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Sync promoted release to CNB
-        env:
-          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.validate-candidate.outputs.stable_tag }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/github-release" "$RUNNER_TEMP/release-assets"
-          gh release view "$TAG" \
-            --repo "${{ github.repository }}" \
-            --json tagName,name,body,targetCommitish,isPrerelease,isDraft,assets \
-            > "$RUNNER_TEMP/github-release/release.json"
-          gh release download "$TAG" \
-            --repo "${{ github.repository }}" \
-            --dir "$RUNNER_TEMP/release-assets" \
-            --clobber
-          node .github/scripts/sync-cnb-release.mjs \
-            --github-release "$RUNNER_TEMP/github-release/release.json" \
-            --assets-dir "$RUNNER_TEMP/release-assets" \
-            --make-latest
-
   promote-docker:
     name: Promote Docker images
     # Beta builds push version-tagged images only. Promotion re-tags the same
     # immutable manifests as the stable version and latest without rebuilding.
     # Plain version tags already receive latest from the Release workflow.
+    # GHCR always works with the job token. Docker Hub's token is restricted to
+    # release tags (dataz-dockerhub), so Docker Hub channel tags move with the
+    # Release workflow.
     if: ${{ needs.validate-candidate.outputs.is_beta == 'true' }}
     needs: [validate-candidate, promote-release]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     env:
-      CNB_REPOSITORY: ${{ vars.DATAZ_CNB_REPOSITORY }}
-      CNB_REGISTRY: "docker.cnb.cool"
+      GHCR_IMAGE: ghcr.io/mfuon2/dataz
     steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Login to Docker Hub
+      - name: Login to GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
-      - name: Login to CNB Registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ${{ env.CNB_REGISTRY }}
-          username: cnb
-          password: ${{ secrets.CNB_TOKEN }}
-
-      - name: Tag promoted images
+      - name: Tag promoted images on GHCR
         env:
           TAG: ${{ needs.validate-candidate.outputs.tag }}
           STABLE_VERSION: ${{ needs.validate-candidate.outputs.version }}
-          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/dataz
-          CNB_IMAGE: ${{ env.CNB_REGISTRY }}/${{ env.CNB_REPOSITORY }}
         run: |
           set -euo pipefail
-          source_version="${TAG#v}"
-          for image in "${DOCKERHUB_REPOSITORY}" "${CNB_IMAGE}"; do
-            docker buildx imagetools inspect "${image}:${source_version}" >/dev/null
-            docker buildx imagetools create -t "${image}:${STABLE_VERSION}" -t "${image}:latest" "${image}:${source_version}"
-          done
+          docker buildx imagetools inspect "${GHCR_IMAGE}:${TAG}" >/dev/null
+          docker buildx imagetools create -t "${GHCR_IMAGE}:v${STABLE_VERSION}" -t "${GHCR_IMAGE}:stable" -t "${GHCR_IMAGE}:latest" "${GHCR_IMAGE}:${TAG}"
+
 
   sync-source-version:
     name: Sync source version to dev
@@ -803,11 +755,10 @@ jobs:
         run: |
           set -euo pipefail
           zone_id="${CLOUDFLARE_ZONE_ID:-}"
-          if [ -z "$zone_id" ]; then
-            zone_id="$(curl -fsSL -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
-              "https://api.cloudflare.com/client/v4/zones?name=dbxio.com" | jq -r '.result[0].id // empty')"
+          if [ -z "$zone_id" ] || [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::notice::CLOUDFLARE_ZONE_ID or CLOUDFLARE_API_TOKEN is not set; skipping the cache purge."
+            exit 0
           fi
-          test -n "$zone_id"
           curl -fsSL -X POST -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
             --data '{"purge_everything":true}' "https://api.cloudflare.com/client/v4/zones/${zone_id}/purge_cache" | jq -e '.success == true'
 
@@ -818,91 +769,3 @@ jobs:
     environment: release-promotion
     steps:
       - run: echo "Stable promotion approved for ${{ github.event.inputs.tag }}"
-
-  notify-qq:
-    name: QQ Notify
-    needs: [publish, validate-candidate]
-    if: ${{ !cancelled() && needs.publish.result == 'success' && inputs.notify }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build message
-        id: msg
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The promoted Release now lives under the plain version tag.
-          TAG: ${{ needs.validate-candidate.outputs.stable_tag }}
-        run: |
-          RELEASE_JSON=$(gh release view "${TAG}" --repo "${{ github.repository }}" --json tagName,name,url,body)
-          export RELEASE_TAG=$(echo "$RELEASE_JSON" | jq -r '.tagName')
-          export RELEASE_URL=$(echo "$RELEASE_JSON" | jq -r '.url')
-          export RELEASE_BODY=$(echo "$RELEASE_JSON" | jq -r '.body')
-
-          python3 - <<'PYEOF'
-          import os, re
-
-          tag = os.environ["RELEASE_TAG"]
-          url = os.environ["RELEASE_URL"]
-          body = os.environ.get("RELEASE_BODY", "")[:800]
-
-          body = re.sub(r'#{1,6}\s*', '', body)
-          body = re.sub(r'\*\*(.+?)\*\*', r'\1', body)
-          body = re.sub(r'\*(.+?)\*', r'\1', body)
-          body = re.sub(r'`(.+?)`', r'\1', body)
-          body = re.sub(r'\[(.+?)\]\(.+?\)', r'\1', body)
-          body = re.sub(r'\n{3,}', '\n\n', body)
-          body = body.strip()
-
-          msg = "\n".join([
-              "━━━━━━━━━━━━━━━",
-              f"🚀 新版本发布  {tag}",
-              "━━━━━━━━━━━━━━━",
-              "",
-              body,
-              "",
-              f"下载: {url}",
-              "━━━━━━━━━━━━━━━",
-          ])
-
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              delim = "EOF_MSG"
-              f.write(f"msg<<{delim}\n{msg}\n{delim}\n")
-          PYEOF
-
-      - name: Send to QQ group
-        continue-on-error: true
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          HOST: ${{ secrets.DEPLOY_HOST }}
-          ASTRBOT_API_KEY: ${{ secrets.ASTRBOT_API_KEY }}
-          MSG_CONTENT: ${{ steps.msg.outputs.msg }}
-        run: |
-          mkdir -p ~/.ssh
-          echo "$SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-
-          PAYLOAD=$(jq -nc --arg msg "$MSG_CONTENT" \
-            '{"umo": "default:GroupMessage:244975070", "message": $msg}')
-          printf '%s' "$PAYLOAD" | ssh "root@${HOST}" "curl -fsS -X POST http://localhost:6185/api/v1/im/message \
-            -H 'Authorization: Bearer ${ASTRBOT_API_KEY}' \
-            -H 'Content-Type: application/json' \
-            --data-binary @-"
-
-  notify-feishu:
-    name: Notify Feishu group
-    needs: [publish, validate-candidate]
-    if: ${{ !cancelled() && needs.publish.result == 'success' && inputs.notify }}
-    # Card sends after promotion so the title reflects the formal release.
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Send release card to Feishu
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
-          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
-          FEISHU_CHAT_ID: ${{ secrets.FEISHU_CHAT_ID }}
-        run: python3 scripts/notify_feishu.py "${{ needs.validate-candidate.outputs.stable_tag }}"

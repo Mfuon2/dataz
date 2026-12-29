@@ -37,7 +37,7 @@ func TestLiveIoTDBAgentTreeAndTable(t *testing.T) {
 
 	// 1.3.x servers order aggregate TsBlock columns by their own aggregate
 	// layout, not the SELECT list; values must still line up with the headers
-	// (https://github.com/t8y2/dbx/issues/7306).
+	// (https://github.com/Mfuon2/dataz/issues/7306).
 	aggregate, err := treeServer.executeQuery(queryOptions{
 		SQL:     "SELECT max_time(s1), avg(s1), max_value(s1), min_value(s1) FROM " + treeDevice,
 		MaxRows: 10,
@@ -162,7 +162,7 @@ func TestLiveIoTDBAgentTreeTimeAggregates(t *testing.T) {
 		t.Fatalf("tree time aggregate types = %#v, want %#v", result.ColumnTypes, wantTypes)
 	}
 
-	// https://github.com/t8y2/dbx/issues/15876: an alias replaces the column
+	// https://github.com/Mfuon2/dataz/issues/15876: an alias replaces the column
 	// name the aggregate was recognised by, so the SELECT list decides the type.
 	aliased, err := server.executeQuery(queryOptions{
 		SQL:     "SELECT max_time(s1) AS latest, max_by(time,s1) AS \"at max\", min_by(time,s1) AS `at``min`, max_by(s1,time) AS value_at, count(s1) AS n FROM " + device,

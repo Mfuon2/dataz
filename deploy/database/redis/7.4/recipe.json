@@ -3,7 +3,7 @@
   "name": "Redis",
   "version": "7.4.9",
   "displayVersion": "7.4",
-  "image": "docker.cnb.cool/znb/images/redis:7.4.9-alpine",
+  "image": "redis:7.4.9-alpine",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 6379,

@@ -8,7 +8,6 @@ import { evaluateAgentVersionBump, getAgentVersionChanges, isAgentPublishRelevan
 const REPO = "Mfuon2/dataz";
 const PACKAGES_WORKFLOW = "mcp-release.yml";
 const APP_PUBLISH_WORKFLOW = "publish-packages.yml";
-const APP_CNB_SYNC_WORKFLOW = "sync-cnb-release-assets.yml";
 const APP_DOCKER_ROLLBACK_WORKFLOW = "rollback-docker-latest.yml";
 const PACKAGE_TAG_PREFIX = "packages-v";
 const AGENT_TAG_PREFIX = "agents-v";
@@ -229,15 +228,13 @@ async function publishApp(tagInput) {
 
 async function rollbackApp(tagInput) {
   const releaseTag = resolveRollbackTag(tagInput ?? (await promptRollbackTag()));
-  const publishArgs = ["workflow", "run", APP_PUBLISH_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`, "-f", "notify=false"];
-  const cnbArgs = ["workflow", "run", APP_CNB_SYNC_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`];
+  const publishArgs = ["workflow", "run", APP_PUBLISH_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`];
   const dockerArgs = ["workflow", "run", APP_DOCKER_ROLLBACK_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`];
 
   console.log(kv("Release target", "Emergency app rollback", bold));
   console.log(kv("Rollback tag", releaseTag, yellow));
   console.log(yellow("This stops further rollout but does not downgrade clients that already installed a newer version."));
   console.log(kv("GitHub / R2 / Homebrew / Scoop", `gh ${publishArgs.join(" ")}`, dim));
-  console.log(kv("CNB release assets", `gh ${cnbArgs.join(" ")}`, dim));
   console.log(kv("Docker latest", `gh ${dockerArgs.join(" ")}`, dim));
 
   if (dryRun) {
@@ -245,7 +242,7 @@ async function rollbackApp(tagInput) {
     return;
   }
 
-  ensureGhWorkflowsReady([APP_PUBLISH_WORKFLOW, APP_CNB_SYNC_WORKFLOW, APP_DOCKER_ROLLBACK_WORKFLOW]);
+  ensureGhWorkflowsReady([APP_PUBLISH_WORKFLOW, APP_DOCKER_ROLLBACK_WORKFLOW]);
   const latestRelease = getGithubRelease();
   const rollbackRelease = getGithubRelease(releaseTag);
   validateRollbackRelease(rollbackRelease, latestRelease);
@@ -256,9 +253,8 @@ async function rollbackApp(tagInput) {
 
   // Dispatch existing credential-owning workflows instead of handling release secrets locally.
   run("gh", publishArgs, { stdio: "inherit" });
-  run("gh", cnbArgs, { stdio: "inherit" });
   run("gh", dockerArgs, { stdio: "inherit" });
-  console.log(green(`Triggered emergency rollback to ${releaseTag}. Monitor all three workflows before announcing completion.`));
+  console.log(green(`Triggered emergency rollback to ${releaseTag}. Monitor both workflows before announcing completion.`));
 }
 
 async function promptTarget() {

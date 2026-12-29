@@ -1231,7 +1231,7 @@ export class PluginHostBridge {
  * `MAX_PLUGIN_NETWORK_ORIGINS` in crates/dataz-plugin-runtime/src/plugins/manifest.rs:
  * the manifest validator rejects a plugin beyond that bound, so this only
  * mirrors it instead of silently dropping origins a plugin declared legally
- * (t8y2/dbx#14299 — 8 was too tight for bookmark collections).
+ * (Mfuon2/dataz#14299 — 8 was too tight for bookmark collections).
  */
 const MAX_PLUGIN_NETWORK_ORIGINS = 64;
 

@@ -5135,7 +5135,7 @@ func containsString(values []string, target string) bool {
 	return false
 }
 
-// Regression test for https://github.com/t8y2/dbx/issues/7681: a timezone-less
+// Regression test for https://github.com/Mfuon2/dataz/issues/7681: a timezone-less
 // "timestamp"/"date" column must not be labeled as an absolute UTC
 // instant (RFC3339Nano with a "Z"/offset suffix), or clients that convert it
 // to a display timezone will double-apply the shift.
@@ -5167,7 +5167,7 @@ func TestNormalizeValueKingbaseTimezoneLessDateTime(t *testing.T) {
 	}
 }
 
-// Regression test for https://github.com/t8y2/dbx/issues/12188: gokb decodes a
+// Regression test for https://github.com/Mfuon2/dataz/issues/12188: gokb decodes a
 // "time" column into a time.Time on Go's zero date, so the date part must not
 // reach the client. Showing it rendered every time of day as 0000-01-01T17:19:34.
 func TestNormalizeValueKingbaseTimeColumnKeepsTimeOfDay(t *testing.T) {

@@ -29,7 +29,7 @@ MCP connection access and execution permissions are configured centrally in **DB
 
 ## Suggested Learning Path
 
-1. Read [Getting Started](https://dbxio.com/en/docs/getting-started)
+1. Read [Getting Started](https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/getting-started.mdx)
 2. Try the CLI workflow in `cli/basic-workflow.sh`
 3. Copy an MCP config from `mcp/` into your project
 4. If you self-host DBX, use `docker/docker-compose.yml`
@@ -37,6 +37,6 @@ MCP connection access and execution permissions are configured centrally in **DB
 
 More docs:
 
-- [CLI reference](https://dbxio.com/en/docs/cli)
-- [MCP integration](https://dbxio.com/en/docs/mcp)
-- [Web API reference](https://dbxio.com/en/docs/web-api)
+- [CLI reference](https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/cli.mdx)
+- [MCP integration](https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/mcp.mdx)
+- [Web API reference](https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/web-api.mdx)

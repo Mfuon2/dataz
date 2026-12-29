@@ -1663,7 +1663,7 @@ mod tests {
     #[test]
     fn connection_params_rewrites_hostless_endpoint_only_for_static_tunnels() {
         let provider: PluginConnectionProviderContribution = serde_json::from_value(serde_json::json!({
-            "id": "io.github.t8y2.s3.connection",
+            "id": "io.github.mfuon2.s3.connection",
             "label": "S3 connection",
             "database_type": "s3",
             "fields": [
@@ -1695,8 +1695,8 @@ mod tests {
             "username": "minioadmin",
             "password": "",
             "database": null,
-            "plugin_id": "io.github.t8y2.s3",
-            "plugin_connection_provider": "io.github.t8y2.s3.connection",
+            "plugin_id": "io.github.mfuon2.s3",
+            "plugin_connection_provider": "io.github.mfuon2.s3.connection",
             "plugin_connection_type": "s3",
             "external_config": {
                 "endpoint_protocol": "http",

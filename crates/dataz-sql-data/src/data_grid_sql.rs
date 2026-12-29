@@ -11817,7 +11817,7 @@ mod tests {
 
     #[test]
     fn rejects_dameng_keyless_binary_lob_writes() {
-        // Regression test for https://github.com/t8y2/dbx/issues/8819: Dameng
+        // Regression test for https://github.com/Mfuon2/dataz/issues/8819: Dameng
         // rejects `"B" = '0x0102'` with `Data type mismatch` (code -6105), so a
         // keyless row predicate cannot carry a non-NULL binary LOB column.
         let result = prepare_data_grid_save(dameng_keyless_options(
@@ -12011,7 +12011,7 @@ mod tests {
 
     #[test]
     fn guards_sqlite_keyless_update_with_a_server_side_row_count() {
-        // Regression test for https://github.com/t8y2/dbx/issues/8321: a SQLite
+        // Regression test for https://github.com/Mfuon2/dataz/issues/8321: a SQLite
         // table with no primary key, two rows inserted with only `stat_date`
         // filled in. Editing row 0's `period` must not silently also rewrite
         // row 1, which has identical values in every column. Whether a second
@@ -14248,7 +14248,7 @@ mod tests {
 
     #[test]
     fn clickhouse_keyless_delete_matches_every_column_and_is_guarded() {
-        // Regression test for https://github.com/t8y2/dbx/issues/15206: without
+        // Regression test for https://github.com/Mfuon2/dataz/issues/15206: without
         // primary-key metadata the old code produced `DELETE WHERE ;`, and with
         // a non-unique sorting key it could delete a whole block of rows.
         let result = prepare_data_grid_save(DataGridSaveStatementOptions {

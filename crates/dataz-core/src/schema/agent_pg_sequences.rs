@@ -5,7 +5,7 @@
 //! `sys_catalog`/`pg_catalog` spellings are tried in turn because KingbaseES
 //! ships both while Vastbase only exposes the `pg_*` one, and older KingbaseES
 //! releases predate the `pg_sequence` catalog and are served from
-//! `information_schema.sequences` instead (t8y2/dbx#9016).
+//! `information_schema.sequences` instead.
 
 use crate::db;
 use crate::query::{agent_execute_query_params, QueryExecutionOptions};
@@ -137,7 +137,7 @@ fn sequence_last_values_sql(schema: &str, catalog: PgCatalog) -> String {
 ///
 /// The text is joined with `concat_ws()`/`concat()` because KingbaseES with
 /// `pipes_as_concat` off reads `||` as logical OR, which turned the statements
-/// into `t`/`f` (t8y2/dbx#15564). Separators are never empty (Oracle mode reads
+/// into `t`/`f`. Separators are never empty (Oracle mode reads
 /// `''` as NULL) and `concat()` keeps the two-argument form every mode accepts.
 fn sequence_source_sql(schema: &str, name: &str, catalog: PgCatalog) -> String {
     let catalog_name = catalog.catalog_name();
@@ -211,7 +211,7 @@ fn apply_sequence_last_values(sequences: &mut [db::SequenceInfo], result: db::Qu
 
 /// Lists sequences over an agent connection, degrading from the `sys`/`pg`
 /// sequence catalogs to `information_schema.sequences` for engines that ship
-/// neither (t8y2/dbx#9016).
+/// neither.
 pub(super) async fn list_sequences(
     client: Arc<db::agent_driver::PooledAgentClient>,
     database: &str,
@@ -365,7 +365,7 @@ mod tests {
     }
 
     /// With `pipes_as_concat` off KingbaseES evaluates `||` as logical OR, so any
-    /// `||` in the query exports `t`/`f` instead of the statement (t8y2/dbx#15564).
+    /// `||` in the query exports `t`/`f` instead of the statement.
     #[test]
     fn sequence_source_sql_avoids_the_boolean_or_reading() {
         for catalog in [PgCatalog::Sys, PgCatalog::Pg] {

@@ -343,7 +343,7 @@ export async function buildDuplicateTableStructurePlan(options: DuplicateTableSt
   }
 
   // `SELECT TOP 0 * INTO` copies columns and the IDENTITY property but drops constraints, so the
-  // cloned table silently loses its primary key (t8y2/dbx#8931). Load the source primary key and
+  // cloned table silently loses its primary key. Load the source primary key and
   // let the backend append an `ALTER TABLE ... ADD CONSTRAINT ... PRIMARY KEY` for it.
   if (options.databaseType === "sqlserver") {
     const [columns, indexes, tableComment] = await Promise.all([

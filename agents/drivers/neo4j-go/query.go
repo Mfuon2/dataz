@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	neo4j "github.com/t8y2/dbx/agents/drivers/neo4j-go/internal/neo4jcompat"
+	neo4j "github.com/Mfuon2/dataz/agents/drivers/neo4j-go/internal/neo4jcompat"
 )
 
 func (s *server) executeQuery(options queryOptions) (queryResult, error) {

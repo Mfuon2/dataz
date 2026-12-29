@@ -3884,7 +3884,7 @@ mod tests {
 
     #[test]
     fn kingbase_non_keyset_top_export_falls_back_to_single_execution() {
-        // Regression for t8y2/dbx#5910: a non-keyset Kingbase SQL Server compat
+        // Regression for a non-keyset Kingbase SQL Server compat
         // TOP query (e.g. a join) cannot be offset-paginated, so the export must
         // stream it in a single execution rather than reject it. This mirrors the
         // guard in export_query_result_core_inner: offset pagination says no, but

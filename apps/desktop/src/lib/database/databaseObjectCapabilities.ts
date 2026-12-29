@@ -27,14 +27,14 @@ const POSTGRES_NO_TYPE_OBJECTS: SidebarObjectKind[] = ["TABLE", "VIEW", "MATERIA
 
 // Kingbase and Vastbase agents support the same user-defined type listing via
 // their own metadata query, and their sequences are read from the PostgreSQL
-// catalogs over the agent connection (t8y2/dbx#9016). Kingbase additionally has
+// catalogs over the agent connection. Kingbase additionally has
 // a verified schema-trigger path; keep Vastbase separate until its Agent
 // exposes the same parent-table-aware metadata contract.
 const KINGBASE_OBJECTS: SidebarObjectKind[] = ["TABLE", "VIEW", "MATERIALIZED_VIEW", "PROCEDURE", "FUNCTION", "TRIGGER", "SEQUENCE", "TYPE"];
 const VASTBASE_OBJECTS: SidebarObjectKind[] = ["TABLE", "VIEW", "MATERIALIZED_VIEW", "PROCEDURE", "FUNCTION", "SEQUENCE", "TYPE"];
 // Vastbase G100 in Oracle-compatible mode keeps packages in gs_package, the same
 // catalog openGauss uses, so the A-mode tree advertises both package objects
-// (t8y2/dbx#15359).
+//.
 const VASTBASE_A_OBJECTS: SidebarObjectKind[] = [...VASTBASE_OBJECTS, "PACKAGE", "PACKAGE_BODY"];
 
 const POSTGRES_LIKE_OBJECTS: SidebarObjectKind[] = ["TABLE", "VIEW", "MATERIALIZED_VIEW", "PROCEDURE", "FUNCTION"];

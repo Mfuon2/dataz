@@ -392,7 +392,7 @@ function installedUnsupportedListingFor(pluginId: string): MarketplacePluginList
 }
 const customRepositories = computed(() => repositories.value.filter((repository) => !repository.managed));
 const showCustomRepositoryTrustSettings = computed(() => customRepositories.value.length > 0 || trustedKeys.value.length > 0);
-const pluginDevelopmentDocsUrl = computed(() => `https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/plugin-development${appLocale.value.startsWith("zh") ? ".cn" : ""}.mdx`);
+const pluginDevelopmentDocsUrl = computed(() => `https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/plugin-development${appLocale.value.startsWith("zh") ? ".cn" : ""}.mdx`);
 
 function marketplaceActionClass(listing: MarketplacePluginListing): string {
   if (listing.status === "update") return "bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 dark:bg-blue-400/10 dark:text-blue-400 dark:hover:bg-blue-400/20";

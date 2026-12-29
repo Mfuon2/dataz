@@ -3,7 +3,7 @@
   "name": "PostgreSQL",
   "version": "14.23",
   "displayVersion": "14.23",
-  "image": "docker.cnb.cool/znb/images/postgres:14.23",
+  "image": "postgres:14.23",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 5432,

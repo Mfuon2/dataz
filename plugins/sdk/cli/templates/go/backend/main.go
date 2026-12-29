@@ -5,7 +5,7 @@ import (
 	"log"
 	"sync"
 
-	dbxpluginsdk "github.com/t8y2/dbx/plugins/sdk/go/dbx-plugin-sdk"
+	dbxpluginsdk "github.com/Mfuon2/dataz/plugins/sdk/go/dbx-plugin-sdk"
 )
 
 type plugin struct {

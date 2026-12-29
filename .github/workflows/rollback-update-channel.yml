@@ -79,11 +79,10 @@ jobs:
         run: |
           set -euo pipefail
           zone_id="${CLOUDFLARE_ZONE_ID:-}"
-          if [ -z "$zone_id" ]; then
-            zone_id="$(curl -fsSL -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
-              "https://api.cloudflare.com/client/v4/zones?name=dbxio.com" | jq -r '.result[0].id // empty')"
+          if [ -z "$zone_id" ] || [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::notice::CLOUDFLARE_ZONE_ID or CLOUDFLARE_API_TOKEN is not set; skipping the cache purge."
+            exit 0
           fi
-          test -n "$zone_id"
           curl -fsSL -X POST -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
             --data '{"purge_everything":true}' "https://api.cloudflare.com/client/v4/zones/${zone_id}/purge_cache" \
             | jq -e '.success == true'

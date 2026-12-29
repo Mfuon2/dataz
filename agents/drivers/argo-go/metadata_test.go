@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/t8y2/dbx/agents/go-common/gohive"
+	"github.com/Mfuon2/dataz/agents/go-common/gohive"
 )
 
 func TestShowTablesRowName(t *testing.T) {
