@@ -1128,7 +1128,7 @@ fn build_connection_params(cfg: &MqAdminConfig) -> Result<serde_json::Value, Str
         params["management_url"] = serde_json::json!(cfg.admin_url);
     }
     if let Some(auth) = &cfg.management_auth {
-        //前置校验
+        // Validate before connecting.
         if auth.username.trim().is_empty() || auth.password.is_empty() {
             return Err("RabbitMQ Management API username and password are required".to_string());
         }

@@ -8,7 +8,7 @@ const ROCKETMQ_AUTH_KINDS = new Set<MqUiAuthKind>(["none", "basic"]);
 const RABBITMQ_AUTH_KINDS = new Set<MqUiAuthKind>(["none", "basic"]);
 
 export function buildRabbitMqManagementAuth(enabled: boolean, username: string, password: string, requiredMessage: string): MqAdminConfig["managementAuth"] {
-  //前置校验
+  // Validate before connecting.
   if (!enabled) return undefined;
   if (!username.trim() || !password) throw new Error(requiredMessage);
   return { username: username.trim(), password };

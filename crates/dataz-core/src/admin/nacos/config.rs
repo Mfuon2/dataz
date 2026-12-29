@@ -164,8 +164,9 @@ pub fn take_transient_passwords(config: &mut ConnectionConfig) -> NacosTransient
 pub struct NacosConnectOverride {
     pub host: String,
     pub port: u16,
-    /// 用户配置的逻辑地址（`host` 或 `host:port`）。设置后，请求的 `Host` 头保持该值，
-    /// 不会泄漏本地转发端口，依赖完整 Host 的网关和重定向因此不受影响。
+    /// The logical address the user configured (`host` or `host:port`). When set, requests
+    /// keep it as the `Host` header instead of leaking the local forwarding port, so gateways
+    /// and redirects that rely on the full Host keep working.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logical_authority: Option<String>,
 }

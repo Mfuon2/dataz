@@ -1983,7 +1983,9 @@ describe("connectionStore metadata loading", () => {
     databaseNode.isExpanded = false;
     await store.loadSchemas(connection.id, "app");
 
-    expect(loadSchemaCache.mock.calls.map(([key]) => key)).toEqual([`${connection.id}:app:schemas-v3:hide-system`, `${connection.id}:app:schemas-v3:show-system`]);
+    // Kingbase moved to schemas-v5 so children cached by older builds are reloaded.
+    const version = dbType === "kingbase" ? "schemas-v5" : "schemas-v3";
+    expect(loadSchemaCache.mock.calls.map(([key]) => key)).toEqual([`${connection.id}:app:${version}:hide-system`, `${connection.id}:app:${version}:show-system`]);
     expect(databaseNode.children?.filter((node) => node.type === "schema").map((node) => node.label)).toEqual(["information_schema", "pg_catalog", "public"]);
   });
 

@@ -4824,7 +4824,7 @@ mod tests {
         }
     }
 
-    // 仅用于本地 HTTPS 网关用例的自签测试证书（CN/SAN = nacos.example.com），不保护任何真实服务。
+    // Self-signed test certificate for the local HTTPS gateway case only (CN/SAN = nacos.example.com); it protects no real service.
     const GATEWAY_TEST_CERT: &str = "-----BEGIN CERTIFICATE-----\nMIIBjDCCATKgAwIBAgIUDvID2xSs+AWZz03zWVL3PsEAcMAwCgYIKoZIzj0EAwIw\nHDEaMBgGA1UEAwwRbmFjb3MuZXhhbXBsZS5jb20wIBcNMjYxMjE1MDcxNzIxWhgP\nMjEyNjExMjEwNzE3MjFaMBwxGjAYBgNVBAMMEW5hY29zLmV4YW1wbGUuY29tMFkw\nEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERmMqjVj4aZS+3gv7DD7iHFDDBEbJvGIT\nwATWlnl5N4xADMYukfeUZ/V9RTJ8N4Mcf11b0Wi9XgIvI94kWd4S4aNQME4wHQYD\nVR0OBBYEFAj7kFj0AFVJ7EQrOiprGMUeXYa7MA8GA1UdEwEB/wQFMAMBAf8wHAYD\nVR0RBBUwE4IRbmFjb3MuZXhhbXBsZS5jb20wCgYIKoZIzj0EAwIDSAAwRQIhAI+B\nyxKKcjsux5g8mOyKw/xm9J4qRIMDTH6psZWoj0WJAiBFcdwh18HBZHiWUFtlJlYc\niCCSDPH2/Dy+LvkBh+refA==\n-----END CERTIFICATE-----\n";
     const GATEWAY_TEST_KEY: &str = "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQghQuDrZrsdrdIgJ7c\nBVcXYDDcLjL8J4JbsJAE3yo8nSKhRANCAARGYyqNWPhplL7eC/sMPuIcUMMERsm8\nYhPABNaWeXk3jEAMxi6R95Rn9X1FMnw3gxx/XVvRaL1eAi8j3iRZ3hLh\n-----END PRIVATE KEY-----\n";
 
@@ -4841,7 +4841,7 @@ mod tests {
         tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(tls_config))
     }
 
-    /// 本地 HTTPS 网关：接受一条连接，返回 TLS 握手里的 SNI 与 HTTP 请求的 `Host` 头。
+    /// Local HTTPS gateway: accepts one connection and returns the TLS handshake SNI and the HTTP request `Host` header.
     async fn serve_one_https_request(
         listener: tokio::net::TcpListener,
         acceptor: tokio_rustls::TlsAcceptor,
@@ -4913,7 +4913,7 @@ mod tests {
         );
     }
 
-    /// 走传输层转发时：TCP 连到本地转发端口，TLS 仍使用原域名（SNI），HTTP `Host` 保持配置的逻辑地址。
+    /// With transport forwarding, TCP goes to the local forwarding port while TLS keeps the original domain (SNI) and HTTP `Host` keeps the configured logical address.
     async fn assert_forwarded_https_keeps_logical_host(server_addr: &str, expected_host: &str) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let forwarded_port = listener.local_addr().unwrap().port();
@@ -4921,7 +4921,7 @@ mod tests {
 
         let mut config = test_admin_config(server_addr.to_string());
         config.version_mode = Some(NacosVersionMode::V2);
-        // 测试证书是自签的，客户端无法按 CA 校验；SNI 由网关侧断言。
+        // The test certificate is self-signed, so the client can't verify it against a CA; the gateway side asserts the SNI.
         config.tls_skip_verify = true;
         let config = config.with_forwarded_endpoint("127.0.0.1", forwarded_port).unwrap();
         let admin = NacosOpenApiAdmin::new(config).unwrap();
@@ -4932,7 +4932,7 @@ mod tests {
         assert_eq!(host.as_deref(), Some(expected_host), "HTTP authority must stay the configured logical address");
     }
 
-    /// r-nacos 控制台请求发往另一个地址，`Host` 必须是控制台自己的地址，不能被主服务器的逻辑地址覆盖。
+    /// r-nacos console requests go to a different address, so `Host` must be the console's own address, not the main server's logical address.
     #[tokio::test]
     async fn forwarded_endpoint_keeps_rnacos_console_host() {
         let console = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -1,10 +1,10 @@
-# 人大金仓 kingbase golang driver - A pure Go postgres driver for Go's  package
+# Kingbase golang driver - A pure Go postgres driver for Go's  package
 
-## 安装
+## Install
 
 	go get gitea.com/kingbase/gokb
 
-## 实现
+## Implementation
 
 * SSL
 * Handles bad connections for `database/sql`
@@ -19,10 +19,10 @@
 * pgpass support
 * GSS (Kerberos) auth
 
-## 测试
+## Testing
 
 `go test` is used for testing.  See [TESTS.md](TESTS.md) for more details.
 
-## 修改
+## Changes
 
-修改自 github.com/lib/pq
+Modified from github.com/lib/pq
