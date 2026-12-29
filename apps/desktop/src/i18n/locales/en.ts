@@ -69,6 +69,19 @@ const consul = {
 };
 
 export default {
+  sundbSequence: {
+    properties: "Properties",
+    value: "Sequence value",
+    ordered: "Ordered",
+    undo: "Undo changes",
+    cache: "1 disables caching",
+    noValue: "Value unavailable. Check access to the dictionary views.",
+    restart: "Stored value: {from}. Resetting the next value to {to} may cause duplicate keys.",
+    conflict: "The definition, permissions or value to reset changed. Refresh and try again.",
+    invalidIncrement: "The increment must be nonzero and smaller in magnitude than the difference between the bounds.",
+    invalidCacheSize: "Use a positive cache size smaller than the cycle length when cycling.",
+    partial: "Statements apply separately. Some changes may persist if a later statement fails.",
+  },
   postgresSequence,
   oracleTrigger: {
     errorPositionUnavailable: "Source opened. The error location could not be verified; check the reported line and column.",
@@ -1689,6 +1702,8 @@ export default {
     createDuckDbFile: "Create DuckDB file",
     createSqliteFile: "Create SQLite database",
     memoryDatabasePathHint: "Use :memory: to create an in-memory SQLite or DuckDB database.",
+    duckdbEngine: "Engine version",
+    duckdbEnginePreviewHint: "Databases created by DuckDB 2.0.1 use the 2.0 storage format, which 1.x cannot open, and some SQL syntax and defaults differ from {defaultVersion}. Existing database files stay readable.",
     sqliteCipherKey: "SQLite Encryption Key",
     sqliteCipherKeyPlaceholder: "Leave empty for unencrypted SQLite",
     sqliteExtensions: "SQLite Extensions",
@@ -2298,7 +2313,7 @@ export default {
     mqttSubscriptionDelete: "Delete configuration",
     mqttSubscriptionOperationFailed: "Subscription operation failed: {error}. The configuration was kept.",
     searchDatabasePlaceholder: "Search database types",
-    polarDbPostgresPickerHint: "If you use PolarDB for PostgreSQL, select PostgreSQL.",
+    polarDbPostgresPickerHint: "Choose MySQL or PostgreSQL in the PolarDB connection settings.",
     searchResults: "Search results",
     databaseCategories: "Categories",
     databaseCategorySql: "Relational",
@@ -11556,6 +11571,8 @@ export default {
     sidebarBrowseObjectsOnDatabaseActivationDescription: 'When enabled, activating a database or schema node using the selected single- or double-click mode also opens the "Browse Objects" tab.',
     sidebarAutoExpandOnDatabaseActivation: "Automatically expand the sidebar when activating a database",
     sidebarAutoExpandOnDatabaseActivationDescription: "When browsing objects on database activation is enabled, also expand the sidebar using the selected single- or double-click mode. When disabled, open or focus Browse Objects and preserve the sidebar expansion state.",
+    sidebarPreloadSqlServerLinkedServers: "Preload SQL Server linked servers",
+    sidebarPreloadSqlServerLinkedServersDescription: "When disabled, linked servers are listed only after you expand their group in the sidebar.",
     openTabsRestoreMode: "Restore tabs on launch",
     openTabsRestoreModeDescription: "Choose how dataz restores tabs that were open last time.",
     openTabsRestoreModeAll: "Keep all tabs",

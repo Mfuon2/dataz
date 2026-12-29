@@ -88,7 +88,7 @@ test("foundation changes select transitive consumers and standalone DuckDB", () 
   for (const name of ["dataz-types", "dataz-sql", "dataz-drivers", "dataz-core", "dataz-web", "dataz-cli", "dataz-mcp", "dataz"]) {
     assert.ok(result.affected_packages.includes(name), name);
   }
-  assert.deepEqual(result.agent_rust.include, [{ driver: "duckdb" }]);
+  assert.deepEqual(result.agent_rust.include, [{ driver: "duckdb" }, { driver: "duckdb-2" }]);
   assert.equal(result.duckdb_changed, true);
   assert.equal(result.duckdb_windows, false);
   assert.equal(result.rust_groups_known, true);
@@ -353,7 +353,7 @@ test("Rust groups cover the actual workspace metadata, including extracted Tauri
   assert.equal(result.rust_groups_known, true);
   assert.equal(result.rust_full, false);
   assert.deepEqual(groups(result), ["application"]);
-  assert.deepEqual(result.agent_rust.include, [{ driver: "duckdb" }]);
+  assert.deepEqual(result.agent_rust.include, [{ driver: "duckdb" }, { driver: "duckdb-2" }]);
   assert.equal(result.agent_java, false);
   assert.equal(result.agent_go.include.length, 0);
   assert.equal(result.agent_integration.include.length, 0);

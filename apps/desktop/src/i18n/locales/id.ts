@@ -8,6 +8,19 @@ import { sqlServerTraceMessages as sqlServerTrace } from "./sqlServerTraceMessag
 import { meilisearchManagementId } from "./meilisearchManagement";
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Properti",
+    value: "Nilai sekuens",
+    ordered: "Berurutan",
+    undo: "Urungkan perubahan",
+    cache: "1 menonaktifkan cache",
+    noValue: "Nilai tidak tersedia. Periksa izin akses tampilan kamus.",
+    restart: "Nilai tersimpan {from}. Mengatur ulang nilai berikutnya ke {to} dapat menyebabkan kunci duplikat.",
+    conflict: "Definisi, izin, atau nilai berubah. Segarkan dan coba lagi.",
+    invalidIncrement: "Langkah tidak boleh nol dan nilai absolutnya harus kurang dari selisih batas.",
+    invalidCacheSize: "Ukuran cache harus positif dan lebih kecil dari panjang siklus jika siklus aktif.",
+    partial: "Pernyataan diterapkan satu per satu. Sebagian perubahan mungkin tetap berlaku jika terjadi kesalahan.",
+  },
   tableColumnPaste,
   objectDependencies: {
     dependencies: "Dependensi",
@@ -919,6 +932,8 @@ export default withEnglishFallback({
     createDuckDbFile: "Buat file DuckDB",
     createSqliteFile: "Buat database SQLite",
     memoryDatabasePathHint: "Gunakan :memory: untuk membuat database SQLite atau DuckDB in-memory.",
+    duckdbEngine: "Versi mesin",
+    duckdbEnginePreviewHint: "Basis data yang dibuat oleh DuckDB 2.0.1 memakai format penyimpanan 2.0 yang tidak dapat dibuka versi 1.x, dan sebagian sintaks serta nilai bawaan SQL berbeda dari {defaultVersion}. Berkas basis data yang ada tetap dapat dibaca.",
     sqliteCipherKey: "Kunci Enkripsi SQLite",
     sqliteCipherKeyPlaceholder: "Biarkan kosong untuk SQLite tanpa enkripsi",
     sqliteExtensions: "Ekstensi SQLite",
@@ -10785,6 +10800,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "Kolom non-null (NOT NULL)",
     duplicateTabTitleModeNone: "Tidak dibedakan",
     duplicateTabTitleModeNoneDescription: "Tidak menambahkan nomor urut atau akhiran nama koneksi secara otomatis, mempertahankan judul asli (akhiran kustom yang sudah diatur secara manual tetap ditampilkan).",
+    sidebarPreloadSqlServerLinkedServers: "Pramuat Server Tertaut SQL Server",
+    sidebarPreloadSqlServerLinkedServersDescription: 'Jika dinonaktifkan, saat memperluas koneksi SQL Server, enumerasi server tertaut akan dilewati; server tertaut dimuat saat memperluas grup "Server Tertaut".',
     searchFontStack: "Cari atau masukkan font, pisahkan dengan koma",
     queryResultsOnRight: "Tampilkan hasil kueri di sebelah kanan",
     queryResultsOnRightDescription: "Tampilkan hasil kueri di sisi kanan editor SQL. Jika dinonaktifkan, hasil akan ditampilkan di bawah editor.",

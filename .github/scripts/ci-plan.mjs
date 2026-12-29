@@ -118,7 +118,10 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
   if (allAgents) {
     for (const driver of nativeDrivers) nativeChanges.add(driver);
   }
-  if (affected.has("dataz-core")) nativeChanges.add("duckdb");
+  if (affected.has("dataz-core")) {
+    nativeChanges.add("duckdb");
+    nativeChanges.add("duckdb-2");
+  }
   const goMatrix = goAgents.filter((agent) => nativeChanges.has(agent.driver));
   const nativeRustMatrix = rustAgents.filter((driver) => nativeChanges.has(driver)).map((driver) => ({ driver }));
   const liveMatrix = integrationCases.filter((entry) => nativeChanges.has(entry.driver));
@@ -139,7 +142,7 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
     agent_go_changed: goMatrix.length > 0,
     agent_rust_changed: nativeRustMatrix.length > 0,
     agent_integration_changed: liveMatrix.length > 0,
-    duckdb_changed: nativeChanges.has("duckdb"),
+    duckdb_changed: nativeChanges.has("duckdb") || nativeChanges.has("duckdb-2"),
     duckdb_windows: sharedRust || files.some((file) => file.startsWith("agents/drivers/duckdb/")),
     windows_standard: windowsDesktopAffected || files.some((file) => file === ".github/scripts/assert-windows-stack-reserve.test.ps1" || file === ".github/scripts/test-windows-stack-reserve.ps1"),
     windows_standard_affected_packages: [...windowsAffected].sort(),

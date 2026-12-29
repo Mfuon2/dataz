@@ -63,6 +63,19 @@ const consul = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Właściwości",
+    value: "Wartość sekwencji",
+    ordered: "Uporządkowana",
+    undo: "Cofnij zmiany",
+    cache: "1 wyłącza bufor",
+    noValue: "Wartość niedostępna. Sprawdź dostęp do widoków słownika.",
+    restart: "Zapisana wartość to {from}. Ustawienie następnej wartości na {to} może powielić klucze.",
+    conflict: "Zmieniła się definicja, uprawnienia lub wartość. Odśwież i spróbuj ponownie.",
+    invalidIncrement: "Krok musi być niezerowy i mieć wartość bezwzględną mniejszą niż różnica granic.",
+    invalidCacheSize: "Rozmiar bufora musi być dodatni, a w trybie cyklicznym mniejszy od długości cyklu.",
+    partial: "Polecenia są wykonywane oddzielnie. Po błędzie część zmian może zostać zachowana.",
+  },
   tableColumnPaste,
   objectDependencies: {
     dependencies: "Zależności",
@@ -971,6 +984,8 @@ export default withEnglishFallback({
     createDuckDbFile: "Utwórz plik DuckDB",
     createSqliteFile: "Utwórz bazę danych SQLite",
     memoryDatabasePathHint: "Użyj :memory:, aby utworzyć bazę SQLite lub DuckDB w pamięci operacyjnej.",
+    duckdbEngine: "Wersja silnika",
+    duckdbEnginePreviewHint: "Bazy utworzone przez DuckDB 2.0.1 używają formatu 2.0, którego wersja 1.x nie otworzy, a część składni i domyślnych zachowań SQL różni się od {defaultVersion}. Istniejące pliki nadal są czytelne.",
     sqliteCipherKey: "Klucz szyfrowania SQLite",
     sqliteCipherKeyPlaceholder: "Pozostaw puste dla nieszyfrowanej bazy SQLite",
     sqliteExtensions: "Rozszerzenia SQLite",
@@ -10846,6 +10861,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "Kolumna NOT NULL",
     duplicateTabTitleModeNone: "Bez rozróżniania",
     duplicateTabTitleModeNoneDescription: "Nie dodawaj automatycznie numeru porządkowego ani sufiksu nazwy połączenia; zachowaj oryginalny tytuł (ręcznie ustawione sufiksy niestandardowe nadal będą wyświetlane).",
+    sidebarPreloadSqlServerLinkedServers: "Wstępne wczytywanie serwerów połączonych SQL Server",
+    sidebarPreloadSqlServerLinkedServersDescription: "Po wyłączeniu rozwijanie połączenia SQL Server pomija wyliczanie serwerów połączonych; ładuje je dopiero po rozwinięciu grupy „Serwery połączone”.",
     searchFontStack: "Wyszukaj lub wpisz czcionkę, oddzielając przecinkami",
     queryResultsOnRight: "Pokaż wyniki zapytań po prawej stronie",
     queryResultsOnRightDescription: "Wyświetlaj wyniki zapytań po prawej stronie edytora SQL. Po wyłączeniu będą wyświetlane pod edytorem.",

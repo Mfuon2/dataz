@@ -62,6 +62,19 @@ const consul = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Özellikler",
+    value: "Dizi değeri",
+    ordered: "Sıralı",
+    undo: "Değişiklikleri geri al",
+    cache: "1 önbelleği kapatır",
+    noValue: "Değer okunamadı. Sözlük görünümlerine erişimi kontrol edin.",
+    restart: "Kayıtlı değer {from}. Sonraki değeri {to} olarak ayarlamak yinelenen anahtarlara yol açabilir.",
+    conflict: "Tanım, izinler veya değer değişti. Yenileyip tekrar deneyin.",
+    invalidIncrement: "Artış sıfır olmamalı ve mutlak değeri sınırların farkından küçük olmalıdır.",
+    invalidCacheSize: "Önbellek boyutu pozitif olmalı ve döngü açıksa döngü uzunluğundan küçük olmalıdır.",
+    partial: "Komutlar ayrı ayrı uygulanır. Hata durumunda bazı değişiklikler kalıcı olabilir.",
+  },
   tableColumnPaste,
   objectDependencies: {
     dependencies: "Bağımlılıklar",
@@ -723,6 +736,8 @@ export default withEnglishFallback({
     createDuckDbFile: "DuckDB dosyası oluştur",
     createSqliteFile: "SQLite veritabanı oluştur",
     memoryDatabasePathHint: "Bellek içi SQLite veya DuckDB veritabanı oluşturmak için :memory: kullanın.",
+    duckdbEngine: "Motor sürümü",
+    duckdbEnginePreviewHint: "DuckDB 2.0.1 ile oluşturulan veritabanları 1.x'in açamayacağı 2.0 depolama biçimini kullanır; bazı SQL sözdizimi ve varsayılanları {defaultVersion}'ten farklıdır. Mevcut veritabanı dosyaları okunabilir.",
     sqliteCipherKey: "SQLite Şifreleme Anahtarı",
     sqliteCipherKeyPlaceholder: "Şifrelenmemiş SQLite için boş bırakın",
     sqliteExtensions: "SQLite Uzantıları",
@@ -9847,6 +9862,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "NULL olmayan (NOT NULL) sütun",
     duplicateTabTitleModeNone: "Ayrım yok",
     duplicateTabTitleModeNoneDescription: "Otomatik olarak sıra numarası veya bağlantı adı son eki eklemez; özgün başlığı korur (manuel olarak ayarlanmış özel son ekler yine de görüntülenir).",
+    sidebarPreloadSqlServerLinkedServers: "SQL Server Bağlı Sunucularını Önceden Yükle",
+    sidebarPreloadSqlServerLinkedServersDescription: "Kapatıldığında, SQL Server bağlantısı genişletilirken bağlı sunucu numaralandırması atlanır ve «Bağlı Sunucular» grubu genişletildiğinde yeniden yüklenir.",
     searchFontStack: "Yazı tiplerini arayın veya girin, virgülle ayrılmış",
     queryResultsOnRight: "Sorgu sonuçlarını sağ tarafta göster",
     queryResultsOnRightDescription: "Sorgu sonuçlarını SQL düzenleyicisinin sağ tarafında gösterir. Kapatıldığında düzenleyicinin altında gösterilir.",

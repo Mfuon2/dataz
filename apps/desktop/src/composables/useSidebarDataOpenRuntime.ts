@@ -444,7 +444,8 @@ export function useSidebarDataOpenRuntime() {
       // #12647: the first-open path also honors the memory that "this connection's row locator was rejected by the engine", otherwise
       // a downgraded connection sends a doomed locator query every time a table is clicked again.
       const locatorTableKey = rowIdLocatorTableKey(node.connectionId, node.database, tableSchema, node.catalog, node.label);
-      const includeRowId = shouldIncludeSyntheticRowId(effectiveDbType, primaryKeys, tableType, loadedTableMeta?.accessMethod) && !rowIdLocatorUnsupported(node.connectionId, locatorTableKey) && !postgresTupleLocatorUnsupportedEngine(connectionStore.getConfig(node.connectionId));
+      const resolvedTableType = effectiveDbType === "postgres" ? (loadedTableMeta?.tableType ?? tableType) : tableType;
+      const includeRowId = shouldIncludeSyntheticRowId(effectiveDbType, primaryKeys, resolvedTableType, loadedTableMeta?.accessMethod) && !rowIdLocatorUnsupported(node.connectionId, locatorTableKey) && !postgresTupleLocatorUnsupportedEngine(connectionStore.getConfig(node.connectionId));
       const buildOpenSql = (withRowId: boolean, withSavedDefaults = true) =>
         buildTableSelectSql({
           databaseType: effectiveDbType,
@@ -454,7 +455,7 @@ export function useSidebarDataOpenRuntime() {
           schema: connectionTableSqlSchema(config, tableSchema),
           database: node.database,
           tableName: node.label,
-          tableType,
+          tableType: resolvedTableType,
           catalog: node.catalog,
           columns: columns.map((column) => column.name),
           primaryKeys,

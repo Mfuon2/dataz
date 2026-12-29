@@ -62,6 +62,19 @@ const consul = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Xüsusiyyətlər",
+    value: "Ardıcıllığın dəyəri",
+    ordered: "Sıralı",
+    undo: "Dəyişiklikləri geri al",
+    cache: "1 keşi söndürür",
+    noValue: "Dəyər əlçatan deyil. Lüğət görünüşlərinə giriş icazəsini yoxlayın.",
+    restart: "Saxlanmış dəyər {from}. Növbəti dəyərin {to} olaraq təyin edilməsi təkrar açarlara səbəb ola bilər.",
+    conflict: "Tərif, icazələr və ya dəyər dəyişib. Yeniləyib təkrar cəhd edin.",
+    invalidIncrement: "Addım sıfırdan fərqli, modulu isə sərhədlər arasındakı fərqdən kiçik olmalıdır.",
+    invalidCacheSize: "Keş ölçüsü müsbət, dövr aktiv olduqda isə dövrün uzunluğundan kiçik olmalıdır.",
+    partial: "Əmrlər ayrı-ayrılıqda tətbiq olunur. Xəta baş verərsə, bəzi dəyişikliklər saxlanıla bilər.",
+  },
   tableColumnPaste,
   objectDependencies: {
     dependencies: "Asılılıqlar",
@@ -723,6 +736,8 @@ export default withEnglishFallback({
     createDuckDbFile: "DuckDB faylı yarat",
     createSqliteFile: "SQLite verilənlər bazası yarat",
     memoryDatabasePathHint: "Operativ yaddaşda SQLite və ya DuckDB verilənlər bazası yaratmaq üçün :memory: dəyərindən istifadə edin.",
+    duckdbEngine: "Mühərrik versiyası",
+    duckdbEnginePreviewHint: "DuckDB 2.0.1 ilə yaradılan verilənlər bazaları 1.x versiyasının aça bilmədiyi 2.0 saxlama formatından istifadə edir; bəzi SQL sintaksisi və standart dəyərlər {defaultVersion}-dən fərqlidir. Mövcud fayllar oxuna bilər.",
     sqliteCipherKey: "SQLite şifrələmə açarı",
     sqliteCipherKeyPlaceholder: "Şifrələnməmiş SQLite üçün boş saxlayın",
     sqliteExtensions: "SQLite genişlənmələri",
@@ -9952,6 +9967,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "Boş olmayan (NOT NULL) sütun",
     duplicateTabTitleModeNone: "Fərqləndirmə yoxdur",
     duplicateTabTitleModeNoneDescription: "Avtomatik olaraq nömrə və ya bağlantı adı şəkilçisi əlavə etmir və orijinal başlığı saxlayır (əl ilə təyin edilmiş fərdi şəkilçilər yenə də göstərilir).",
+    sidebarPreloadSqlServerLinkedServers: "SQL Server əlaqəli serverlərini əvvəlcədən yüklə",
+    sidebarPreloadSqlServerLinkedServersDescription: "Söndürüldükdə, SQL Server bağlantısını genişləndirərkən əlaqəli serverlərin siyahılanması atlanır və onlar yalnız «Əlaqəli serverlər» qrupunu genişləndirdikdə yüklənir.",
     searchFontStack: "Şrift axtarın və ya daxil edin, vergüllə ayırın",
     queryResultsOnRight: "Sorğu nəticələrini sağ tərəfdə göstər",
     queryResultsOnRightDescription: "Sorğu nəticələrini SQL redaktorunun sağ tərəfində göstər. Deaktiv edildikdə redaktorun altında göstərilir。",

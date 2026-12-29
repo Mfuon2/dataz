@@ -66,6 +66,19 @@ const consul = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "속성",
+    value: "시퀀스 값",
+    ordered: "순서 보장",
+    undo: "변경 취소",
+    cache: "1은 캐시 사용 안 함",
+    noValue: "값을 읽을 수 없습니다. 사전 뷰 권한을 확인하세요.",
+    restart: "저장된 값은 {from}입니다. 다음 값을 {to}(으)로 재설정하면 키가 중복될 수 있습니다.",
+    conflict: "정의, 권한 또는 값이 바뀌었습니다. 새로 고친 후 다시 시도하세요.",
+    invalidIncrement: "증가량은 0이 아니어야 하며 절댓값은 최댓값과 최솟값의 차보다 작아야 합니다.",
+    invalidCacheSize: "캐시 크기는 양의 정수이고 순환 시 주기보다 작아야 합니다.",
+    partial: "각 문은 개별 적용되므로 실패 시 일부 변경이 남을 수 있습니다.",
+  },
   oracleTrigger: {
     errorPositionUnavailable: "소스를 열었습니다. 오류 위치를 확인할 수 없으므로 표시된 행과 열을 확인하세요.",
     reconcileStructure: "적용된 변경 사항 대조",
@@ -1431,6 +1444,8 @@ export default withEnglishFallback({
     createDuckDbFile: "DuckDB 파일 만들기",
     createSqliteFile: "SQLite 데이터베이스 만들기",
     memoryDatabasePathHint: "인메모리 SQLite 또는 DuckDB 데이터베이스를 만들려면 :memory:를 사용하세요.",
+    duckdbEngine: "엔진 버전",
+    duckdbEnginePreviewHint: "DuckDB 2.0.1에서 만든 데이터베이스는 2.0 저장 형식을 사용하므로 1.x에서 열 수 없고, 일부 SQL 구문과 기본값도 {defaultVersion}와 다릅니다. 기존 데이터베이스 파일은 계속 읽을 수 있습니다.",
     sqliteCipherKey: "SQLite 암호화 키",
     sqliteCipherKeyPlaceholder: "암호화하지 않은 SQLite는 비워 두세요",
     sqliteExtensions: "SQLite 확장",
@@ -2322,7 +2337,7 @@ export default withEnglishFallback({
       revealRaw: "원본 텍스트 표시",
       apply: "적용",
     },
-    polarDbPostgresPickerHint: "PolarDB PostgreSQL 버전을 사용하는 경우 PostgreSQL을 선택하세요.",
+    polarDbPostgresPickerHint: "PolarDB 연결 설정에서 MySQL 또는 PostgreSQL을 선택하세요.",
     mysqlPasswordExpiredHint: "해당 MySQL 계정 비밀번호가 만료되었습니다. 팝업에서 새 비밀번호를 설정하거나 서버 측에서 비밀번호를 재설정한 후 다시 시도하세요.",
     expiredPasswordTitle: "비밀번호가 만료되었습니다",
     expiredPasswordMessage: "연결 “{connection}”의 데이터베이스 비밀번호가 만료되었습니다. 새 비밀번호를 설정한 후 계속하세요.",
@@ -11671,6 +11686,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "비어 있지 않은(NOT NULL) 열",
     duplicateTabTitleModeNone: "구분 안 함",
     duplicateTabTitleModeNoneDescription: "순번이나 연결 이름 접미사를 자동으로 추가하지 않고 원래 제목을 유지합니다(수동으로 설정한 사용자 지정 접미사는 계속 표시됩니다).",
+    sidebarPreloadSqlServerLinkedServers: "SQL Server 연결된 서버 미리 로드",
+    sidebarPreloadSqlServerLinkedServersDescription: "끄면 SQL Server 연결을 펼칠 때 연결된 서버 열거를 건너뛰고, '연결된 서버' 그룹을 펼칠 때 로드합니다.",
     searchFontStack: "글꼴 검색 또는 입력, 쉼표로 구분",
     queryResultsOnRight: "쿼리 결과를 오른쪽에 표시",
     queryResultsOnRightDescription: "쿼리 결과를 SQL 편집기 오른쪽에 표시합니다. 끄면 편집기 아래에 표시됩니다.",

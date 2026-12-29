@@ -1,3 +1,4 @@
+import { rustAgents } from "./ci-config.mjs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,7 +9,7 @@ export function lockfileManifests(plan) {
     // and are bumped by dependabot independently, so resolve them with the workspace.
     ...(plan.rust ? ["Cargo.toml", "plugins/sdk/packager/Cargo.toml", "plugins/sdk/cli/Cargo.toml"] : []),
     ...plan.agent_rust.include.map(({ driver }) => {
-      if (!["duckdb", "tdengine", "cnosdb"].includes(driver)) throw new Error(`Unknown native Rust driver: ${driver}`);
+      if (!rustAgents.includes(driver)) throw new Error(`Unknown native Rust driver: ${driver}`);
       return `agents/drivers/${driver}/Cargo.toml`;
     }),
   ];
