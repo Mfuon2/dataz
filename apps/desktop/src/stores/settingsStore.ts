@@ -864,7 +864,7 @@ export interface TabGroupCustomization {
   name?: string;
   color?: string;
 }
-const TAB_SORT_MODES = ["manual", "created-asc", "title-asc"] as const;
+const TAB_SORT_MODES = ["manual", "created-asc", "recent-desc", "title-asc"] as const;
 export type TabSortMode = (typeof TAB_SORT_MODES)[number];
 const TAB_GROUP_ROW_MODES = ["single", "two-row"] as const;
 export type TabGroupRowMode = (typeof TAB_GROUP_ROW_MODES)[number];
@@ -929,8 +929,9 @@ export type DeepLinkConnectionConfirmMode = (typeof DEEP_LINK_CONNECTION_CONFIRM
  * - `ordinal`：对象名 + 序号（`users 1`、`users 2`），历史默认行为
  * - `connection`：对象名 + 连接名（`users prod-db`）；当同一连接下存在多个同名
  *   标签，或标题本身已带连接名时，整组退回序号，避免仍然无法区分或出现重复文字
+ * - `none`：不区分，不自动添加序号或连接名后缀（手动设置的自定义后缀仍保留）
  */
-const DUPLICATE_TAB_TITLE_MODES = ["ordinal", "connection"] as const;
+const DUPLICATE_TAB_TITLE_MODES = ["ordinal", "connection", "none"] as const;
 export type DuplicateTabTitleMode = (typeof DUPLICATE_TAB_TITLE_MODES)[number];
 
 /**
@@ -1147,7 +1148,7 @@ export interface EditorSettings {
   hideProcedureTabSignatures: boolean;
   compactTabTitleDefaultVersion: number;
   crossWindowTabDragPreviewEnabled: boolean;
-  /** 重名标签页的区分方式：序号或连接名。见 {@link DuplicateTabTitleMode}。 */
+  /** 重名标签页的区分方式：序号、连接名或不区分。见 {@link DuplicateTabTitleMode}。 */
   duplicateTabTitleMode: DuplicateTabTitleMode;
   /** 数据库连接标签页中连接名称的显示格式：连接名或 `用户名@连接名`。见 {@link ConnectionTabTitleFormat}。 */
   connectionTabTitleFormat: ConnectionTabTitleFormat;
@@ -1165,6 +1166,7 @@ export interface EditorSettings {
   tabDoubleClickAction: "default" | "close" | "none";
   /** 分组标签在水平标签栏中的行数：single 为分组与标签混排一行，two-row 为分组独占一行。 */
   tabGroupRows: TabGroupRowMode;
+  tabGroupFollowsSidebar: boolean;
   appLayout: "separated" | "classic";
   webLogoPosition: WebLogoPosition;
   pageSize: number;
@@ -1265,6 +1267,7 @@ export interface EditorSettings {
   dataGridAutoTransposeSingleRow: boolean;
   dataGridCellDetailButtonVisible: boolean;
   dataGridCellDetailDialogDefault: boolean;
+  dataGridSqlPreviewDialogDefault: boolean;
   dataGridCrosshairHighlight: boolean;
   dataGridCrosshairRowBg: string;
   dataGridCrosshairColBg: string;
@@ -1358,6 +1361,7 @@ export interface EditorSettings {
   sidebarShowConnectionNotes: boolean;
   sidebarShowConnectionEndpoints: boolean;
   sidebarShowGroupConnectionCounts: boolean;
+  sidebarShowPinnedObjects: boolean;
   sidebarHoverEnabled: boolean;
   sidebarHoverDelay: number;
   sidebarShowTooltips: boolean;
@@ -1652,6 +1656,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   tabMaxWidth: 160,
   tabDoubleClickAction: "default",
   tabGroupRows: "single",
+  tabGroupFollowsSidebar: false,
   appLayout: "separated",
   webLogoPosition: "left",
   pageSize: 100,
@@ -1723,6 +1728,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   dataGridAutoTransposeSingleRow: false,
   dataGridCellDetailButtonVisible: true,
   dataGridCellDetailDialogDefault: false,
+  dataGridSqlPreviewDialogDefault: false,
   dataGridCrosshairHighlight: false,
   dataGridCrosshairRowBg: "",
   dataGridCrosshairColBg: "",
@@ -1806,7 +1812,8 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   sidebarSizeDefaultVersion: 1,
   sidebarShowConnectionNotes: false,
   sidebarShowConnectionEndpoints: false,
-  sidebarShowGroupConnectionCounts: false,
+  sidebarShowGroupConnectionCounts: true,
+  sidebarShowPinnedObjects: true,
   sidebarHoverEnabled: true,
   sidebarHoverDelay: SIDEBAR_HOVER_DELAY_DEFAULT,
   sidebarShowTooltips: true,
@@ -2153,7 +2160,7 @@ function normalizeDeepLinkConnectionConfirmMode(value: unknown, legacyAutoCreate
 }
 
 /** 重名标签页后缀策略：只接受白名单取值，其余一律回落默认（历史行为 = 序号）。 */
-function normalizeDuplicateTabTitleMode(value: unknown): DuplicateTabTitleMode {
+export function normalizeDuplicateTabTitleMode(value: unknown): DuplicateTabTitleMode {
   return DUPLICATE_TAB_TITLE_MODES.includes(value as DuplicateTabTitleMode) ? (value as DuplicateTabTitleMode) : DEFAULT_EDITOR_SETTINGS.duplicateTabTitleMode;
 }
 
@@ -2514,6 +2521,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     tabMaxWidth: normalizeTabMaxWidth(settings.tabMaxWidth),
     tabDoubleClickAction: normalizeTabDoubleClickAction(settings.tabDoubleClickAction),
     tabGroupRows: normalizeTabGroupRows(settings.tabGroupRows),
+    tabGroupFollowsSidebar: settings.tabGroupFollowsSidebar === true,
     appLayout: settings.appLayout ?? DEFAULT_EDITOR_SETTINGS.appLayout,
     webLogoPosition: normalizeWebLogoPosition(settings.webLogoPosition),
     pageSize: normalizeResultPageSize(settings.pageSize),
@@ -2585,6 +2593,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     dataGridAutoTransposeSingleRow: settings.dataGridAutoTransposeSingleRow === true,
     dataGridCellDetailButtonVisible: typeof settings.dataGridCellDetailButtonVisible === "boolean" ? settings.dataGridCellDetailButtonVisible : DEFAULT_EDITOR_SETTINGS.dataGridCellDetailButtonVisible,
     dataGridCellDetailDialogDefault: settings.dataGridCellDetailDialogDefault === true,
+    dataGridSqlPreviewDialogDefault: settings.dataGridSqlPreviewDialogDefault === true,
     dataGridCrosshairHighlight: typeof settings.dataGridCrosshairHighlight === "boolean" ? settings.dataGridCrosshairHighlight : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairHighlight,
     dataGridCrosshairRowBg: typeof settings.dataGridCrosshairRowBg === "string" ? settings.dataGridCrosshairRowBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairRowBg,
     dataGridCrosshairColBg: typeof settings.dataGridCrosshairColBg === "string" ? settings.dataGridCrosshairColBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairColBg,
@@ -2721,7 +2730,8 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     ),
     sidebarShowConnectionNotes: settings.sidebarShowConnectionNotes === true,
     sidebarShowConnectionEndpoints: settings.sidebarShowConnectionEndpoints === true,
-    sidebarShowGroupConnectionCounts: settings.sidebarShowGroupConnectionCounts === true,
+    sidebarShowGroupConnectionCounts: typeof settings.sidebarShowGroupConnectionCounts === "boolean" ? settings.sidebarShowGroupConnectionCounts : DEFAULT_EDITOR_SETTINGS.sidebarShowGroupConnectionCounts,
+    sidebarShowPinnedObjects: typeof settings.sidebarShowPinnedObjects === "boolean" ? settings.sidebarShowPinnedObjects : DEFAULT_EDITOR_SETTINGS.sidebarShowPinnedObjects,
     sidebarHoverEnabled: typeof settings.sidebarHoverEnabled === "boolean" ? settings.sidebarHoverEnabled : DEFAULT_EDITOR_SETTINGS.sidebarHoverEnabled,
     sidebarHoverDelay: normalizeSidebarHoverDelay(settings.sidebarHoverDelay),
     sidebarShowTooltips: settings.sidebarShowTooltips ?? DEFAULT_EDITOR_SETTINGS.sidebarShowTooltips,
@@ -3603,6 +3613,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.tabMaxWidth !== undefined) editorSettings.value.tabMaxWidth = normalizeTabMaxWidth(partial.tabMaxWidth);
     if (partial.tabDoubleClickAction !== undefined) editorSettings.value.tabDoubleClickAction = normalizeTabDoubleClickAction(partial.tabDoubleClickAction);
     if (partial.tabGroupRows !== undefined) editorSettings.value.tabGroupRows = normalizeTabGroupRows(partial.tabGroupRows);
+    if (partial.tabGroupFollowsSidebar !== undefined) editorSettings.value.tabGroupFollowsSidebar = partial.tabGroupFollowsSidebar === true;
     if (partial.appLayout !== undefined) editorSettings.value.appLayout = partial.appLayout;
     if (partial.webLogoPosition !== undefined) editorSettings.value.webLogoPosition = normalizeWebLogoPosition(partial.webLogoPosition);
     if (partial.pageSize !== undefined) editorSettings.value.pageSize = normalizeResultPageSize(partial.pageSize);
@@ -3682,6 +3693,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.dataGridAutoTransposeSingleRow !== undefined) editorSettings.value.dataGridAutoTransposeSingleRow = partial.dataGridAutoTransposeSingleRow === true;
     if (partial.dataGridCellDetailButtonVisible !== undefined) editorSettings.value.dataGridCellDetailButtonVisible = typeof partial.dataGridCellDetailButtonVisible === "boolean" ? partial.dataGridCellDetailButtonVisible : DEFAULT_EDITOR_SETTINGS.dataGridCellDetailButtonVisible;
     if (partial.dataGridCellDetailDialogDefault !== undefined) editorSettings.value.dataGridCellDetailDialogDefault = partial.dataGridCellDetailDialogDefault === true;
+    if (partial.dataGridSqlPreviewDialogDefault !== undefined) editorSettings.value.dataGridSqlPreviewDialogDefault = partial.dataGridSqlPreviewDialogDefault === true;
     if (partial.dataGridCrosshairHighlight !== undefined) editorSettings.value.dataGridCrosshairHighlight = typeof partial.dataGridCrosshairHighlight === "boolean" ? partial.dataGridCrosshairHighlight : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairHighlight;
     if (partial.dataGridCrosshairRowBg !== undefined) editorSettings.value.dataGridCrosshairRowBg = typeof partial.dataGridCrosshairRowBg === "string" ? partial.dataGridCrosshairRowBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairRowBg;
     if (partial.dataGridCrosshairColBg !== undefined) editorSettings.value.dataGridCrosshairColBg = typeof partial.dataGridCrosshairColBg === "string" ? partial.dataGridCrosshairColBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairColBg;
@@ -3779,6 +3791,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.sidebarShowConnectionNotes !== undefined) editorSettings.value.sidebarShowConnectionNotes = partial.sidebarShowConnectionNotes === true;
     if (partial.sidebarShowConnectionEndpoints !== undefined) editorSettings.value.sidebarShowConnectionEndpoints = partial.sidebarShowConnectionEndpoints === true;
     if (partial.sidebarShowGroupConnectionCounts !== undefined) editorSettings.value.sidebarShowGroupConnectionCounts = partial.sidebarShowGroupConnectionCounts === true;
+    if (partial.sidebarShowPinnedObjects !== undefined) editorSettings.value.sidebarShowPinnedObjects = partial.sidebarShowPinnedObjects === true;
     if (partial.sidebarHoverEnabled !== undefined) editorSettings.value.sidebarHoverEnabled = partial.sidebarHoverEnabled === true;
     if (partial.sidebarHoverDelay !== undefined) editorSettings.value.sidebarHoverDelay = normalizeSidebarHoverDelay(partial.sidebarHoverDelay);
     if (partial.sidebarShowTooltips !== undefined) editorSettings.value.sidebarShowTooltips = partial.sidebarShowTooltips;

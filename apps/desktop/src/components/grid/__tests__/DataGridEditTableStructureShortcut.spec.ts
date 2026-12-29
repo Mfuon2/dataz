@@ -52,7 +52,7 @@ const RecycleScroller = defineComponent({
       h(
         "div",
         attrs,
-        props.items.map((item) => slots.default?.({ item })),
+        props.items.map((item, index) => slots.default?.({ item, index })),
       );
   },
 });

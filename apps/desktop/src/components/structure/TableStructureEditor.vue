@@ -1219,6 +1219,7 @@ const selectedTriggerId = ref<string | null>(null);
 const selectedTrigger = computed(() => triggers.value.find((trigger) => trigger.id === selectedTriggerId.value) ?? null);
 const triggerEditorExpanded = ref(false);
 const triggerSourceOpen = ref(false);
+const triggerSourceDirty = ref(false);
 const triggerSourceDialog = ref<InstanceType<typeof ObjectSourceDialog>>();
 const triggerSourceTarget = shallowRef<{ draftId: string; loadedDraft: string; dirtyAtOpen: boolean; didWrite: boolean; tableKey: string; target: OracleTriggerTarget }>();
 const triggerSourceRefreshRequired = ref(new Set<string>());
@@ -1258,16 +1259,38 @@ watch(
     }
   },
 );
+function syncPendingTriggerSourceDraft(dirty: boolean) {
+  if (!props.originTabId) return;
+  const tab = queryStore.tabs?.find((candidate) => candidate.id === props.originTabId);
+  if (tab?.mode === "structure") tab.hasPendingNestedDraft = dirty || undefined;
+}
+watch(
+  [triggerSourceDirty, () => props.originTabId],
+  ([dirty], [, previousTabId]) => {
+    if (previousTabId && previousTabId !== props.originTabId) {
+      const previousTab = queryStore.tabs?.find((candidate) => candidate.id === previousTabId);
+      if (previousTab?.mode === "structure") previousTab.hasPendingNestedDraft = undefined;
+    }
+    syncPendingTriggerSourceDraft(dirty);
+  },
+  { immediate: true, flush: "sync" },
+);
 watch(triggerStructureKey, () => {
   triggerSourceOpen.value = false;
+  triggerSourceDirty.value = false;
   triggerSourceRefreshRequired.value.clear();
+});
+onBeforeUnmount(() => {
+  syncPendingTriggerSourceDraft(false);
 });
 
 function openTriggerFullSource(trigger: EditableStructureTrigger) {
   const metadata = exactOracleTriggerMetadata(trigger.original);
   if (!metadata || !oracleTriggerReadOptions(databaseType.value)) return;
   const next = { connectionId: props.connectionId, database: props.database, catalog: props.catalog, owner: metadata.owner, name: metadata.name, executionSchema: props.schema || metadataSchema.value };
-  if (triggerSourceTarget.value && triggerSourceKey(triggerSourceTarget.value.target) !== triggerSourceKey(next) && triggerSourceDialog.value?.hasUnsavedDraft() && !window.confirm(t("objects.refreshDiscardConfirm"))) return;
+  const switchingTarget = !!triggerSourceTarget.value && triggerSourceKey(triggerSourceTarget.value.target) !== triggerSourceKey(next);
+  if (switchingTarget && triggerSourceDialog.value?.hasUnsavedDraft() && !window.confirm(t("objects.refreshDiscardConfirm"))) return;
+  if (switchingTarget) triggerSourceDirty.value = false;
   triggerSourceTarget.value = { draftId: trigger.id, loadedDraft: JSON.stringify(trigger), dirtyAtOpen: triggerChanged(trigger), didWrite: false, tableKey: triggerStructureKey(), target: next };
   triggerSourceOpen.value = true;
 }
@@ -6279,6 +6302,20 @@ function openColumnContextMenu(event: MouseEvent, column: EditableStructureColum
   openContextMenu(event, items);
 }
 
+function openColumnWorkspaceContextMenu(event: MouseEvent, openContextMenu: (event: MouseEvent, itemsOverride?: ContextMenuItem[]) => void) {
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest("table, [data-column-id], button, input, textarea, [contenteditable]")) return;
+
+  const items: ContextMenuItem[] = [];
+  if (!isCreateMode.value) {
+    items.push({ label: t("structureEditor.refresh"), icon: RefreshCw, disabled: loading.value || saving.value || ddlLoading.value, action: reloadStructureFromDatabase });
+  }
+  if (canAddColumn.value) {
+    items.push({ label: t("structureEditor.addColumn"), icon: Plus, disabled: loading.value || saving.value, action: () => addColumn() });
+  }
+  openContextMenu(event, items);
+}
+
 function clearColumnContextMenuTarget() {
   columnContextMenuTarget.value = null;
 }
@@ -9031,6 +9068,7 @@ watch(
       :dialect="codeMirrorSqlDialect(databaseType)"
       :format-dialect="sqlFormatDialectForDbType(databaseType)"
       initial-editing
+      @dirty-change="triggerSourceDirty = $event"
       @trigger-read="mergeTriggerSourceSnapshot"
       @trigger-result="recordTriggerSourceResult"
     />
@@ -9544,6 +9582,7 @@ watch(
                   tabindex="-1"
                   @keydown="onColumnGridKeydown"
                   @paste="onColumnGridPaste"
+                  @contextmenu="openColumnWorkspaceContextMenu($event, columnContextMenuSlot.onContextMenu)"
                   @scroll.passive="onStructureContentScroll('columns', $event)"
                   @update="onColumnVirtualRowsUpdated"
                 >

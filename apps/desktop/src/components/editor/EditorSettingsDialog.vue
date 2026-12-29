@@ -355,6 +355,7 @@ import {
   buildMcpWorkBuddyConfig,
   buildMcpAntigravityConfig,
   mcpWebBackendUrl,
+  mcpProfileEnv,
   type McpHttpClientTab,
   type McpLaunchConfig,
   preferMcpNativeLaunch,
@@ -388,6 +389,7 @@ import {
   resolveSqlShortcutBody,
   SQL_SHORTCUT_TABLE_TOKEN,
   sqlShortcutDisplaySql,
+  sqlShortcutListDisplaySql,
   deriveSqlShortcutDatabaseTypes,
 } from "@/lib/sql/sqlShortcutActions";
 import { applySqlShortcutBodyToAllSelected, buildSqlShortcutBodiesForSave, clearSqlShortcutFormDatabaseTypes as clearSqlShortcutFormBodies, switchSqlShortcutEditingDatabaseType, toggleSqlShortcutFormDatabaseType, type SqlShortcutFormBodies } from "@/lib/sql/sqlShortcutFormBodies";
@@ -444,7 +446,6 @@ import {
 import { SETTINGS_SEARCH_DEFINITIONS, TOOLBAR_VISIBILITY_ITEMS, createShortcutSettingsSearchDefinitions, resolveSettingsCategory, resolveSettingsSearchEntries, searchSettings, visibleToolbarVisibilityItems, type SettingsCategory, type SettingsSearchEntry } from "@/lib/settings/settingsSearch";
 import { findSettingsSearchHighlightTarget } from "@/lib/settings/settingsSearchHighlight";
 import { LOCALE_OPTIONS } from "@/lib/app/localeOptions";
-import LocaleFlag from "@/components/icons/LocaleFlag.vue";
 import {
   DEFAULT_WEB_DAV_AUTO_UPLOAD_INTERVAL_MINUTES,
   DEFAULT_WEB_DAV_REMOTE_PATH,
@@ -952,6 +953,7 @@ const editTabSortMode = ref<TabSortMode>(settingsStore.editorSettings.tabSortMod
 const editTabMaxWidth = ref<number>(settingsStore.editorSettings.tabMaxWidth);
 const editTabDoubleClickAction = ref<EditorSettings["tabDoubleClickAction"]>(settingsStore.editorSettings.tabDoubleClickAction);
 const editTabGroupRows = ref<TabGroupRowMode>(settingsStore.editorSettings.tabGroupRows);
+const editTabGroupFollowsSidebar = ref(settingsStore.editorSettings.tabGroupFollowsSidebar);
 const editLinuxFloatingFrameEnabled = ref(settingsStore.desktopSettings.linux_floating_frame_enabled ?? true);
 const editShowTrayIcon = ref(settingsStore.desktopSettings.show_tray_icon);
 const editQuitOnClose = ref(settingsStore.desktopSettings.quit_on_close);
@@ -995,6 +997,7 @@ const editDefaultExplainView = ref<DefaultExplainView>(settingsStore.editorSetti
 const editDataGridAutoTransposeSingleRow = ref(settingsStore.editorSettings.dataGridAutoTransposeSingleRow);
 const editDataGridCellDetailButtonVisible = ref(settingsStore.editorSettings.dataGridCellDetailButtonVisible);
 const editDataGridCellDetailDialogDefault = ref(settingsStore.editorSettings.dataGridCellDetailDialogDefault);
+const editDataGridSqlPreviewDialogDefault = ref(settingsStore.editorSettings.dataGridSqlPreviewDialogDefault);
 const editDataGridCrosshairHighlight = ref(settingsStore.editorSettings.dataGridCrosshairHighlight);
 const editDataGridCrosshairRowBg = ref(settingsStore.editorSettings.dataGridCrosshairRowBg);
 const editDataGridCrosshairColBg = ref(settingsStore.editorSettings.dataGridCrosshairColBg);
@@ -1185,6 +1188,7 @@ const editSidebarObjectInfoMode = ref<SidebarObjectInfoMode>(settingsStore.edito
 const editSidebarAllowHorizontalScroll = ref(settingsStore.editorSettings.sidebarAllowHorizontalScroll);
 const editSidebarShowConnectionEndpoints = ref(settingsStore.editorSettings.sidebarShowConnectionEndpoints);
 const editSidebarShowGroupConnectionCounts = ref(settingsStore.editorSettings.sidebarShowGroupConnectionCounts);
+const editSidebarShowPinnedObjects = ref(settingsStore.editorSettings.sidebarShowPinnedObjects);
 const editSidebarHoverEnabled = ref(settingsStore.editorSettings.sidebarHoverEnabled);
 const editSidebarHoverDelay = ref(settingsStore.editorSettings.sidebarHoverDelay);
 const editSidebarShowTooltips = ref(settingsStore.editorSettings.sidebarShowTooltips);
@@ -1277,7 +1281,16 @@ const deepLinkConnectionConfirmModeDescriptionKey = computed(() => {
 
   return "deepLinkConnectionConfirmModeAlwaysDescription";
 });
-const duplicateTabTitleModeDescriptionKey = computed(() => (editDuplicateTabTitleMode.value === "connection" ? "duplicateTabTitleModeConnectionDescription" : "duplicateTabTitleModeOrdinalDescription"));
+const duplicateTabTitleModeDescriptionKey = computed(() => {
+  switch (editDuplicateTabTitleMode.value) {
+    case "connection":
+      return "duplicateTabTitleModeConnectionDescription";
+    case "none":
+      return "duplicateTabTitleModeNoneDescription";
+  }
+
+  return "duplicateTabTitleModeOrdinalDescription";
+});
 const connectionTabTitleFormatDescriptionKey = computed(() => (editConnectionTabTitleFormat.value === "user-at-connection" ? "connectionTabTitleFormatUserAtConnectionDescription" : "connectionTabTitleFormatConnectionDescription"));
 const normalizedEditTableColumnTemplateFields = computed(() => tableColumnTemplateRowsToSettings(editTableColumnTemplateRows.value));
 const presetHiddenCommonColumnNames = computed(() => resolveHiddenCommonColumnNames({ tableColumnTemplateFields: normalizedEditTableColumnTemplateFields.value }).join("\n"));
@@ -1518,6 +1531,7 @@ function currentEditorSettingsDraft(): EditorSettingsDraft {
     tabMaxWidth: editTabMaxWidth.value,
     tabDoubleClickAction: editTabDoubleClickAction.value,
     tabGroupRows: editTabGroupRows.value,
+    tabGroupFollowsSidebar: editTabGroupFollowsSidebar.value,
     showColumnCommentsInHeader: editShowColumnCommentsInHeader.value,
     dataGridColumnCommentsInInfoArea: editDataGridColumnCommentsInInfoArea.value,
     showColumnTypesInHeader: editShowColumnTypesInHeader.value,
@@ -1546,6 +1560,7 @@ function currentEditorSettingsDraft(): EditorSettingsDraft {
     dataGridAutoTransposeSingleRow: editDataGridAutoTransposeSingleRow.value,
     dataGridCellDetailButtonVisible: editDataGridCellDetailButtonVisible.value,
     dataGridCellDetailDialogDefault: editDataGridCellDetailDialogDefault.value,
+    dataGridSqlPreviewDialogDefault: editDataGridSqlPreviewDialogDefault.value,
     dataGridCrosshairHighlight: editDataGridCrosshairHighlight.value,
     dataGridCrosshairRowBg: editDataGridCrosshairRowBg.value,
     dataGridCrosshairColBg: editDataGridCrosshairColBg.value,
@@ -1616,6 +1631,7 @@ function currentEditorSettingsDraft(): EditorSettingsDraft {
     sidebarAllowHorizontalScroll: editSidebarAllowHorizontalScroll.value,
     sidebarShowConnectionEndpoints: editSidebarShowConnectionEndpoints.value,
     sidebarShowGroupConnectionCounts: editSidebarShowGroupConnectionCounts.value,
+    sidebarShowPinnedObjects: editSidebarShowPinnedObjects.value,
     sidebarHoverEnabled: editSidebarHoverEnabled.value,
     sidebarHoverDelay: editSidebarHoverDelay.value,
     sidebarShowTooltips: editSidebarShowTooltips.value,
@@ -2116,7 +2132,7 @@ const sqlShortcutFormPreviewSql = computed(() =>
 );
 
 function sqlShortcutListSql(action: SqlShortcutAction): string {
-  return sqlShortcutDisplaySql(action);
+  return sqlShortcutListDisplaySql(action);
 }
 
 function sqlShortcutDatabaseTypesLabel(action: SqlShortcutAction): string {
@@ -2397,6 +2413,7 @@ function syncEditorSettingsDraftFromStore() {
   editTabMaxWidth.value = settingsStore.editorSettings.tabMaxWidth;
   editTabDoubleClickAction.value = settingsStore.editorSettings.tabDoubleClickAction;
   editTabGroupRows.value = settingsStore.editorSettings.tabGroupRows;
+  editTabGroupFollowsSidebar.value = settingsStore.editorSettings.tabGroupFollowsSidebar;
   editShowColumnCommentsInHeader.value = settingsStore.editorSettings.showColumnCommentsInHeader;
   editDataGridColumnCommentsInInfoArea.value = settingsStore.editorSettings.dataGridColumnCommentsInInfoArea;
   editShowColumnTypesInHeader.value = settingsStore.editorSettings.showColumnTypesInHeader;
@@ -2425,6 +2442,7 @@ function syncEditorSettingsDraftFromStore() {
   editDataGridAutoTransposeSingleRow.value = settingsStore.editorSettings.dataGridAutoTransposeSingleRow;
   editDataGridCellDetailButtonVisible.value = settingsStore.editorSettings.dataGridCellDetailButtonVisible;
   editDataGridCellDetailDialogDefault.value = settingsStore.editorSettings.dataGridCellDetailDialogDefault;
+  editDataGridSqlPreviewDialogDefault.value = settingsStore.editorSettings.dataGridSqlPreviewDialogDefault;
   editDataGridCrosshairHighlight.value = settingsStore.editorSettings.dataGridCrosshairHighlight;
   editDataGridCrosshairRowBg.value = settingsStore.editorSettings.dataGridCrosshairRowBg;
   editDataGridCrosshairColBg.value = settingsStore.editorSettings.dataGridCrosshairColBg;
@@ -2500,6 +2518,7 @@ function syncEditorSettingsDraftFromStore() {
   editSidebarAllowHorizontalScroll.value = settingsStore.editorSettings.sidebarAllowHorizontalScroll;
   editSidebarShowConnectionEndpoints.value = settingsStore.editorSettings.sidebarShowConnectionEndpoints;
   editSidebarShowGroupConnectionCounts.value = settingsStore.editorSettings.sidebarShowGroupConnectionCounts;
+  editSidebarShowPinnedObjects.value = settingsStore.editorSettings.sidebarShowPinnedObjects;
   editSidebarHoverEnabled.value = settingsStore.editorSettings.sidebarHoverEnabled;
   editSidebarHoverDelay.value = settingsStore.editorSettings.sidebarHoverDelay;
   editSidebarShowTooltips.value = settingsStore.editorSettings.sidebarShowTooltips;
@@ -2611,6 +2630,7 @@ const editorSettingsDraftRefs: EditorSettingsDraftRefMap = {
   tabMaxWidth: editTabMaxWidth,
   tabDoubleClickAction: editTabDoubleClickAction,
   tabGroupRows: editTabGroupRows,
+  tabGroupFollowsSidebar: editTabGroupFollowsSidebar,
   showColumnCommentsInHeader: editShowColumnCommentsInHeader,
   dataGridColumnCommentsInInfoArea: editDataGridColumnCommentsInInfoArea,
   showColumnTypesInHeader: editShowColumnTypesInHeader,
@@ -2639,6 +2659,7 @@ const editorSettingsDraftRefs: EditorSettingsDraftRefMap = {
   dataGridAutoTransposeSingleRow: editDataGridAutoTransposeSingleRow,
   dataGridCellDetailButtonVisible: editDataGridCellDetailButtonVisible,
   dataGridCellDetailDialogDefault: editDataGridCellDetailDialogDefault,
+  dataGridSqlPreviewDialogDefault: editDataGridSqlPreviewDialogDefault,
   dataGridCrosshairHighlight: editDataGridCrosshairHighlight,
   dataGridCrosshairRowBg: editDataGridCrosshairRowBg,
   dataGridCrosshairColBg: editDataGridCrosshairColBg,
@@ -2705,6 +2726,7 @@ const editorSettingsDraftRefs: EditorSettingsDraftRefMap = {
   sidebarAllowHorizontalScroll: editSidebarAllowHorizontalScroll,
   sidebarShowConnectionEndpoints: editSidebarShowConnectionEndpoints,
   sidebarShowGroupConnectionCounts: editSidebarShowGroupConnectionCounts,
+  sidebarShowPinnedObjects: editSidebarShowPinnedObjects,
   sidebarHoverEnabled: editSidebarHoverEnabled,
   sidebarHoverDelay: editSidebarHoverDelay,
   sidebarShowTooltips: editSidebarShowTooltips,
@@ -3337,6 +3359,7 @@ function resetDefaultsForTab(tab: SettingsCategory) {
     editTabMaxWidth.value = DEFAULT_EDITOR_SETTINGS.tabMaxWidth;
     editTabDoubleClickAction.value = DEFAULT_EDITOR_SETTINGS.tabDoubleClickAction;
     editTabGroupRows.value = DEFAULT_EDITOR_SETTINGS.tabGroupRows;
+    editTabGroupFollowsSidebar.value = DEFAULT_EDITOR_SETTINGS.tabGroupFollowsSidebar;
     editShowTrayIcon.value = DEFAULT_DESKTOP_SETTINGS.show_tray_icon;
     editLinuxFloatingFrameEnabled.value = DEFAULT_DESKTOP_SETTINGS.linux_floating_frame_enabled ?? true;
     editQuitOnClose.value = DEFAULT_DESKTOP_SETTINGS.quit_on_close;
@@ -3380,6 +3403,7 @@ function resetDefaultsForTab(tab: SettingsCategory) {
     editSidebarAllowHorizontalScroll.value = DEFAULT_EDITOR_SETTINGS.sidebarAllowHorizontalScroll;
     editSidebarShowConnectionEndpoints.value = DEFAULT_EDITOR_SETTINGS.sidebarShowConnectionEndpoints;
     editSidebarShowGroupConnectionCounts.value = DEFAULT_EDITOR_SETTINGS.sidebarShowGroupConnectionCounts;
+    editSidebarShowPinnedObjects.value = DEFAULT_EDITOR_SETTINGS.sidebarShowPinnedObjects;
     editSidebarHoverEnabled.value = DEFAULT_EDITOR_SETTINGS.sidebarHoverEnabled;
     editSidebarHoverDelay.value = DEFAULT_EDITOR_SETTINGS.sidebarHoverDelay;
     editSidebarShowTooltips.value = DEFAULT_EDITOR_SETTINGS.sidebarShowTooltips;
@@ -3420,6 +3444,7 @@ function resetDefaultsForTab(tab: SettingsCategory) {
     editDataGridAutoTransposeSingleRow.value = DEFAULT_EDITOR_SETTINGS.dataGridAutoTransposeSingleRow;
     editDataGridCellDetailButtonVisible.value = DEFAULT_EDITOR_SETTINGS.dataGridCellDetailButtonVisible;
     editDataGridCellDetailDialogDefault.value = DEFAULT_EDITOR_SETTINGS.dataGridCellDetailDialogDefault;
+    editDataGridSqlPreviewDialogDefault.value = DEFAULT_EDITOR_SETTINGS.dataGridSqlPreviewDialogDefault;
     editDataGridCrosshairHighlight.value = DEFAULT_EDITOR_SETTINGS.dataGridCrosshairHighlight;
     editDataGridCrosshairRowBg.value = DEFAULT_EDITOR_SETTINGS.dataGridCrosshairRowBg;
     editDataGridCrosshairColBg.value = DEFAULT_EDITOR_SETTINGS.dataGridCrosshairColBg;
@@ -3586,6 +3611,7 @@ function resetAllDefaults() {
   editDataGridAutoTransposeSingleRow.value = DEFAULT_EDITOR_SETTINGS.dataGridAutoTransposeSingleRow;
   editDataGridCellDetailButtonVisible.value = DEFAULT_EDITOR_SETTINGS.dataGridCellDetailButtonVisible;
   editDataGridCellDetailDialogDefault.value = DEFAULT_EDITOR_SETTINGS.dataGridCellDetailDialogDefault;
+  editDataGridSqlPreviewDialogDefault.value = DEFAULT_EDITOR_SETTINGS.dataGridSqlPreviewDialogDefault;
   editDataGridCrosshairHighlight.value = DEFAULT_EDITOR_SETTINGS.dataGridCrosshairHighlight;
   editDataGridCrosshairRowBg.value = DEFAULT_EDITOR_SETTINGS.dataGridCrosshairRowBg;
   editDataGridCrosshairColBg.value = DEFAULT_EDITOR_SETTINGS.dataGridCrosshairColBg;
@@ -3655,6 +3681,7 @@ function resetAllDefaults() {
   editSidebarAllowHorizontalScroll.value = DEFAULT_EDITOR_SETTINGS.sidebarAllowHorizontalScroll;
   editSidebarShowConnectionEndpoints.value = DEFAULT_EDITOR_SETTINGS.sidebarShowConnectionEndpoints;
   editSidebarShowGroupConnectionCounts.value = DEFAULT_EDITOR_SETTINGS.sidebarShowGroupConnectionCounts;
+  editSidebarShowPinnedObjects.value = DEFAULT_EDITOR_SETTINGS.sidebarShowPinnedObjects;
   editSidebarHoverEnabled.value = DEFAULT_EDITOR_SETTINGS.sidebarHoverEnabled;
   editSidebarHoverDelay.value = DEFAULT_EDITOR_SETTINGS.sidebarHoverDelay;
   editSidebarShowTooltips.value = DEFAULT_EDITOR_SETTINGS.sidebarShowTooltips;
@@ -5811,7 +5838,7 @@ const mcpLaunchConfig = computed<McpLaunchConfig | undefined>(() => {
       },
     };
   }
-  const env = mcpStatus.value?.data_dir ? { DATAZ_DATA_DIR: mcpStatus.value.data_dir } : undefined;
+  const env = mcpProfileEnv(mcpStatus.value);
   if (mcpStatus.value?.native_bin_path) {
     return preferMcpNativeLaunch({ command: "dataz-mcp-server", env }, mcpStatus.value.native_bin_path);
   }
@@ -9022,7 +9049,7 @@ onUnmounted(() => {
                       :model-value="editFontFamily"
                       :options="systemFontOptions"
                       :placeholder="t('settings.selectFont')"
-                      :search-placeholder="t('settings.searchFont')"
+                      :search-placeholder="t('settings.searchFontStack')"
                       :empty-text="t('settings.noFontsFound')"
                       :loading-text="t('settings.loadingFonts')"
                       allow-custom
@@ -9993,7 +10020,6 @@ onUnmounted(() => {
                       <SelectTrigger class="h-8 w-full gap-2 px-2.5" :aria-label="t('settings.languageTitle')">
                         <SelectValue>
                           <span v-if="selectedLocaleOption" class="flex min-w-0 items-center gap-1.5">
-                            <LocaleFlag :option="selectedLocaleOption" />
                             <span class="truncate">{{ selectedLocaleOption.label }}</span>
                           </span>
                         </SelectValue>
@@ -10001,7 +10027,6 @@ onUnmounted(() => {
                       <SelectContent class="w-[150px]" @pointerleave="restoreLocaleOptionPreview">
                         <SelectItem v-for="locale in LOCALE_OPTIONS" :key="locale.value" :value="locale.value" :text-value="locale.label" @pointerenter="scheduleLocaleOptionPreview(locale.value)" @focus="previewLocaleOption(locale.value)">
                           <div class="flex items-center gap-1">
-                            <LocaleFlag :option="locale" />
                             <span>{{ locale.label }}</span>
                           </div>
                         </SelectItem>
@@ -10183,7 +10208,7 @@ onUnmounted(() => {
                       :model-value="editUiFontFamily"
                       :options="uiFontOptions"
                       :placeholder="t('settings.selectFont')"
-                      :search-placeholder="t('settings.searchFont')"
+                      :search-placeholder="t('settings.searchFontStack')"
                       :empty-text="t('settings.noFontsFound')"
                       :loading-text="t('settings.loadingFonts')"
                       allow-custom
@@ -10230,7 +10255,7 @@ onUnmounted(() => {
                       :model-value="editTableFontFamily"
                       :options="tableFontOptions"
                       :placeholder="t('settings.selectFont')"
-                      :search-placeholder="t('settings.searchFont')"
+                      :search-placeholder="t('settings.searchFontStack')"
                       :empty-text="t('settings.noFontsFound')"
                       :loading-text="t('settings.loadingFonts')"
                       allow-custom
@@ -10356,6 +10381,10 @@ onUnmounted(() => {
                       </SelectContent>
                     </Select>
                   </div>
+                  <div v-if="editTabGroupRows === 'two-row' && (editTabGroupMode === 'connection' || editTabGroupMode === 'sidebar') && (editTabPlacement === 'top' || editTabPlacement === 'bottom')" class="settings-item flex items-center justify-between gap-4">
+                    <Label for="tab-group-follows-sidebar">{{ t("settings.tabGroupFollowsSidebar") }}</Label>
+                    <Switch id="tab-group-follows-sidebar" v-model="editTabGroupFollowsSidebar" />
+                  </div>
                   <div class="min-w-0">
                     <Label>{{ t("settings.tabSort") }}</Label>
                     <Select :model-value="editTabSortMode" @update:model-value="setTabSortMode($event as TabSortMode)">
@@ -10363,6 +10392,7 @@ onUnmounted(() => {
                       <SelectContent>
                         <SelectItem value="manual">{{ t("settings.tabSortManual") }}</SelectItem>
                         <SelectItem value="created-asc">{{ t("settings.tabSortCreated") }}</SelectItem>
+                        <SelectItem value="recent-desc">{{ t("settings.tabSortRecent") }}</SelectItem>
                         <SelectItem value="title-asc">{{ t("settings.tabSortTitle") }}</SelectItem>
                       </SelectContent>
                     </Select>
@@ -11102,6 +11132,7 @@ onUnmounted(() => {
                     <SelectContent>
                       <SelectItem value="ordinal">{{ t("settings.duplicateTabTitleModeOrdinal") }}</SelectItem>
                       <SelectItem value="connection">{{ t("settings.duplicateTabTitleModeConnection") }}</SelectItem>
+                      <SelectItem value="none">{{ t("settings.duplicateTabTitleModeNone") }}</SelectItem>
                     </SelectContent>
                   </Select>
                   <p class="text-xs text-muted-foreground">
@@ -11173,6 +11204,15 @@ onUnmounted(() => {
                     </HelpTooltip>
                   </div>
                   <Switch id="sidebar-show-connection-endpoints" v-model="editSidebarShowConnectionEndpoints" />
+                </div>
+                <div data-settings-search-id="sidebar-show-pinned-objects" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('sidebar-show-pinned-objects')]">
+                  <div class="flex items-center gap-2">
+                    <Label for="sidebar-show-pinned-objects">{{ t("settings.sidebarShowPinnedObjects") }}</Label>
+                    <HelpTooltip :label="t('settings.sidebarShowPinnedObjects')">
+                      {{ t("settings.sidebarShowPinnedObjectsDescription") }}
+                    </HelpTooltip>
+                  </div>
+                  <Switch id="sidebar-show-pinned-objects" v-model="editSidebarShowPinnedObjects" />
                 </div>
                 <div data-settings-search-id="sidebar-show-group-connection-counts" :class="['settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2', settingsSearchTargetClass('sidebar-show-group-connection-counts')]">
                   <div class="flex items-center gap-2">
@@ -11965,6 +12005,17 @@ onUnmounted(() => {
                     </p>
                   </div>
                   <Switch id="data-grid-cell-detail-dialog-default" v-model="editDataGridCellDetailDialogDefault" />
+                </div>
+                <div data-settings-search-id="data-data-grid-sql-preview-dialog-default" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
+                  <div class="space-y-1">
+                    <Label for="data-grid-sql-preview-dialog-default">
+                      {{ t("settings.dataGridSqlPreviewDialogDefault") }}
+                    </Label>
+                    <p class="text-xs text-muted-foreground">
+                      {{ t("settings.dataGridSqlPreviewDialogDefaultDescription") }}
+                    </p>
+                  </div>
+                  <Switch id="data-grid-sql-preview-dialog-default" v-model="editDataGridSqlPreviewDialogDefault" />
                 </div>
                 <div data-settings-search-id="data-grid-crosshair" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">
                   <div class="space-y-1">

@@ -28,6 +28,10 @@ async function mount() {
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   const regexMode = ref(false);
   const bindings = {
+    // "Search only the selected database" is off and nothing is selected.
+    selectedSearchDatabase: ref(undefined),
+    searchOnlySelectedDatabase: ref(false),
+    activeSearchDatabase: ref(undefined),
     computed,
     settingsStore,
     regexMode,

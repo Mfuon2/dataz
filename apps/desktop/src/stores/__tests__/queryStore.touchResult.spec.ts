@@ -106,14 +106,18 @@ describe("queryStore touchResult estimated bytes reuse", () => {
     expect(tab.resultEstimatedBytes).toBeLessThan(999_999);
   });
 
-  it("clears grouped results and refreshes the estimate when the connection may be lost", async () => {
-    // notifyConnectionMayBeLost 会初始化 connectionStore，其 setup 读取 localStorage
-    const data = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: vi.fn((key: string) => data.get(key) ?? null),
-      setItem: vi.fn((key: string, value: string) => data.set(key, value)),
-      removeItem: vi.fn((key: string) => data.delete(key)),
-    });
+  it("preserves grouped results and estimates while refreshing connections after a background pause", async () => {
+    const refreshConnections = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@/lib/backend/api", async (original) => ({ ...(await original<typeof import("@/lib/backend/api")>()), refreshConnections }));
+    let listener!: () => void;
+    const doc = {
+      hidden: true,
+      addEventListener: (_: string, cb: () => void) => {
+        listener = cb;
+      },
+    };
+    vi.stubGlobal("document", doc);
+    vi.doMock("vue", async (original) => ({ ...(await original<typeof import("vue")>()), onMounted: (fn: () => void) => fn(), onUnmounted: vi.fn() }));
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
 
@@ -125,13 +129,24 @@ describe("queryStore touchResult estimated bytes reuse", () => {
     tab.resultEstimatedBytes = 4_000_000;
     tab.isExecuting = true;
 
-    store.notifyConnectionMayBeLost();
-
-    // 分组结果必须清空：否则错误结果不会展示，估算也会继续按旧 results 计算
-    expect(tab.results).toBeUndefined();
-    expect(tab.result?.columns).toContain("Error");
-    expect(tab.resultEstimatedBytes).toBeGreaterThan(0);
-    expect(tab.resultEstimatedBytes).toBeLessThan(4_000_000);
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const { useVisibilityChange } = await import("@/composables/useVisibilityChange");
+      useVisibilityChange();
+      listener();
+      doc.hidden = false;
+      now.mockReturnValue(32000);
+      listener();
+      expect(refreshConnections).toHaveBeenCalledOnce();
+      expect(tab.isExecuting).toBe(true);
+      expect(tab.results).toHaveLength(2);
+      expect(tab.resultEstimatedBytes).toBe(4_000_000);
+    } finally {
+      now.mockRestore();
+      vi.unstubAllGlobals();
+      vi.doUnmock("vue");
+      vi.doUnmock("@/lib/backend/api");
+    }
   });
 
   it("invalidates run estimates when a full snapshot is restored from disk", async () => {

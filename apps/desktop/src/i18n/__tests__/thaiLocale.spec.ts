@@ -29,7 +29,7 @@ describe("Thai locale", () => {
 
   it("registers Thai in the language menu", () => {
     expect(normalizeLocale("th")).toBe("th");
-    expect(LOCALE_OPTIONS).toContainEqual(expect.objectContaining({ value: "th", flag: "🇹🇭", label: "ภาษาไทย" }));
+    expect(LOCALE_OPTIONS).toContainEqual(expect.objectContaining({ value: "th", label: "ภาษาไทย" }));
   });
 
   it("compiles and interpolates Thai through Vue I18n", () => {

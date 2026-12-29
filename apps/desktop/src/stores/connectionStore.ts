@@ -1,3 +1,5 @@
+import { sidebarDatabaseAlias } from "@/lib/sidebar/sidebarDatabaseAlias";
+import { constraintsForConstraintsTab } from "@/lib/table/constraintPresentation";
 import { defineStore } from "pinia";
 import { cancelSchemaDiffTasksForConnection } from "@/lib/schema/schemaDiffCancellation";
 import type { SqlFilePreview } from "@/lib/backend/api";
@@ -70,6 +72,7 @@ import {
   connectionIdsInGroups as connectionIdsInGroupsOp,
   toggleGroupCollapsed as toggleGroupCollapsedOp,
   expandGroups as expandGroupsOp,
+  collapseGroupSubtree as collapseGroupSubtreeOp,
   collapseAllGroups as collapseAllGroupsOp,
   moveConnectionToGroup as moveConnectionToGroupOp,
   mergeSidebarLayout,
@@ -162,7 +165,7 @@ import { createSidebarActionTarget, findSidebarActionTarget } from "@/lib/sideba
 import { sidebarIndexedObjectGroupTypes } from "@/lib/sidebar/sidebarGlobalSearchIndex";
 import { invalidateSidebarTableSearchBuild, loadOrBuildSidebarTableSearchIndex } from "@/lib/sidebar/sidebarTableSearchIndex";
 import { findDatabaseTreeNode } from "@/lib/sidebar/treeRefreshTarget";
-import { simpleModeEmptyShellNeedsConfirmedLoad, treeNodeLoadedChildrenContentPresent } from "@/lib/sidebar/treeLoadedChildrenMarker";
+import { isTableDetailGroupNode, simpleModeEmptyShellNeedsConfirmedLoad, treeNodeLoadedChildrenContentPresent } from "@/lib/sidebar/treeLoadedChildrenMarker";
 import { shouldMarkDisconnected } from "@/lib/connection/connectionHealth";
 import { notifyConnectionStateChanged } from "@/lib/connection/connectionStateEvents";
 import { connectionAttemptOriginalErrorMessage, connectionAttemptTimeoutMessage, connectionAttemptTimeoutMs } from "@/lib/connection/connectionAttemptTimeout";
@@ -263,7 +266,7 @@ import { useToast } from "@/composables/useToast";
 import type { MqAdminConfig } from "@/types/mq";
 import type { MqttSavedTopic } from "@/types/mqtt";
 import { RABBITMQ_MQ_TENANT, resolveMqSystemKindFromConnection } from "@/lib/mq/mqConsoleDefaults";
-import { applySidebarDatabaseStorage, applySidebarTableStorage, sidebarDatabaseNames, supportsSidebarDatabaseStorage, supportsSidebarTableStorage, type SidebarTableStorageScope } from "@/lib/sidebar/sidebarDatabaseStorage";
+import { applySidebarDatabaseStorage, applySidebarTableStorage, indexSidebarTableStorage, sidebarDatabaseNames, sidebarTableStorageScopeForNode, supportsSidebarDatabaseStorage, supportsSidebarTableStorage, type SidebarTableStorageScope } from "@/lib/sidebar/sidebarDatabaseStorage";
 import { connectionHasConfiguredSidebarVisibleFilter, nacosVisibleNamespaceSummary, sidebarVisibleFilterSummary } from "@/lib/sidebar/sidebarVisibleFilterSummary";
 import { connectionCanConfigureSidebarVisibleDatabases } from "@/lib/sidebar/sidebarVisibleFilterMenu";
 import { isTdengineStableTableType } from "@/lib/table/tableEditing";
@@ -582,7 +585,8 @@ export const useConnectionStore = defineStore("connection", () => {
     maxEntries: SIDEBAR_DATABASE_STORAGE_CACHE_MAX_ENTRIES,
   });
   const sidebarDatabaseStorageInFlight = new Map<string, Promise<DatabaseStorageInfo[]>>();
-  const sidebarTableStorageCache = new MetadataResultCache<ObjectStatistics[]>({
+  const sidebarTableStorageRevision = ref(0);
+  const sidebarTableStorageCache = new MetadataResultCache<Map<string, number | null>>({
     ttlMs: SIDEBAR_DATABASE_STORAGE_CACHE_TTL_MS,
     maxEntries: SIDEBAR_TABLE_STORAGE_CACHE_MAX_ENTRIES,
   });
@@ -783,11 +787,12 @@ export const useConnectionStore = defineStore("connection", () => {
     allDatabases?: boolean;
   } | null>(null);
   const sidebarLayout = ref<SidebarLayout>(emptyLayout());
+  const sidebarLayoutJson = computed(() => JSON.stringify(sidebarLayout.value));
   const tableVGroupLayouts = ref<Record<string, TableVGroupLayout>>({});
   /** Child lists too large for the tree, by parent node id; only their projected page lives in treeNodes. */
   const pagedTreeLists = new Map<string, PagedTreeList>();
   /** The sidebar search as a label predicate, so hidden matches can be mounted. */
-  let pagedTreeSearch: ((label: string) => boolean) | null = null;
+  let pagedTreeSearch: ((label: string, node: TreeNode) => boolean) | null = null;
   /** Children brought into view past the page, by parent node id: located, created, or new since the previous list. */
   const requestedPagedTreeNodeIds = new Map<string, Set<string>>();
   /** Requests for children of a list that is not loaded yet (a created database, a page restored from cache), consumed by the next load. */
@@ -2216,7 +2221,7 @@ export const useConnectionStore = defineStore("connection", () => {
   // recurse into raw objects, its `meta` too), mirroring the markRaw() treatment
   // queryStore already applies to result rows. Containers stay reactive so their
   // children / isExpanded / isLoading mutations still drive the UI.
-  const LEAF_TREE_NODE_TYPES = new Set<TreeNode["type"]>(["column", "index", "fkey", "trigger", "event", "type-member"]);
+  const LEAF_TREE_NODE_TYPES = new Set<TreeNode["type"]>(["column", "index", "fkey", "trigger", "constraint", "event", "type-member"]);
 
   function markRawLeafTreeNodes(nodes: TreeNode[]): TreeNode[] {
     for (const node of nodes) {
@@ -2387,6 +2392,37 @@ export const useConnectionStore = defineStore("connection", () => {
           if (old?.isExpanded) {
             return { ...child, isExpanded: true, children: old.children, objectCount: child.objectCount ?? old.objectCount };
           }
+          // A partitioned table is rebuilt with its fresh `group-partitions`
+          // child even while the collapsed table keeps loaded detail groups
+          // such as columns and indexes. Preserve those loaded groups instead
+          // of replacing the table with only the fresh partition placeholder.
+          if (old && child.type === "table" && child.children?.some((item) => item.type === "group-partitions")) {
+            const freshChildIds = new Set(child.children.map((item) => item.id));
+            const preservedChildren = old.children?.filter((item) => !freshChildIds.has(item.id) && loadedTreeNodeChildrenIds.value.has(item.id));
+            if (preservedChildren?.length) {
+              return {
+                ...child,
+                children: [...child.children, ...preservedChildren],
+                objectCount: child.objectCount ?? old.objectCount,
+              };
+            }
+          }
+          // Preserve loaded children on collapsed same-id placeholders whose
+          // loaded marker is intentionally kept (table detail groups, tables/views,
+          // object groups, extensions/event-triggers, packages). Dropping
+          // `old.children` while keeping `loadedTreeNodeChildrenIds` turns a
+          // collapsed loaded node into a "loaded with 0 children" shell and hides
+          // its expander on the next parent re-expand (#17458).
+          const isCollapsedShellType = old && (old.type === "database" || old.type === "schema" || old.type === "linked-server-schema");
+          if (old && !isCollapsedShellType && loadedTreeNodeChildrenIds.value.has(old.id) && !filteredObjectGroupChildrenIds.has(old.id) && (child.children?.length ?? 0) === 0) {
+            const preservedHiddenChildren = child.hiddenChildren ?? old.hiddenChildren;
+            return {
+              ...child,
+              children: old.children ?? [],
+              ...(preservedHiddenChildren !== undefined ? { hiddenChildren: preservedHiddenChildren } : {}),
+              objectCount: child.objectCount ?? old.objectCount,
+            };
+          }
           if (old && objectTypesForGroupNode(old.type)) {
             return { ...child, objectCount: child.objectCount ?? old.objectCount };
           }
@@ -2394,7 +2430,7 @@ export const useConnectionStore = defineStore("connection", () => {
           // prior confirmed-empty markers belong to the discarded instance and must not skip
           // the next expand reload. Do not do this for tables/groups — load-more and list
           // refresh must preserve nested loaded markers (columns, etc.).
-          if (old && !options?.reprojectingPagedList && (old.type === "database" || old.type === "schema" || old.type === "linked-server-schema")) {
+          if (old && !options?.reprojectingPagedList && isCollapsedShellType) {
             forgetTreeNodeLoadState(child.id, { deletePersisted: false });
             discardedIds.push(child.id);
           }
@@ -2440,6 +2476,32 @@ export const useConnectionStore = defineStore("connection", () => {
 
   function setTableDetailChildren(parent: TreeNode, children: TreeNode[]) {
     if (findSidebarSearchDetailNode(parent) === parent) {
+      if (parent.children?.length) {
+        const oldMap = new Map(parent.children.map((child) => [child.id, child] as const));
+        children = children.map((child) => {
+          const old = oldMap.get(child.id);
+          if (!old) return child;
+          if (old.isLoading) {
+            const isExpanded = old.isExpanded;
+            const isLoading = old.isLoading;
+            const oldChildren = old.children;
+            const objectCount = child.objectCount ?? old.objectCount;
+            Object.assign(old, child);
+            old.isExpanded = isExpanded;
+            old.isLoading = isLoading;
+            old.children = oldChildren;
+            old.objectCount = objectCount;
+            return old;
+          }
+          if (old.isExpanded) {
+            return { ...child, isExpanded: true, children: old.children, objectCount: child.objectCount ?? old.objectCount };
+          }
+          if (isTableDetailGroupNode(old) && ((old.children?.length ?? 0) > 0 || old.objectCount !== undefined) && (child.children?.length ?? 0) === 0) {
+            return { ...child, children: old.children ?? [], objectCount: child.objectCount ?? old.objectCount };
+          }
+          return child;
+        });
+      }
       parent.children = markRawLeafTreeNodes(children);
     } else {
       setChildren(parent, children);
@@ -3341,7 +3403,14 @@ export const useConnectionStore = defineStore("connection", () => {
   async function revealSidebarPagedSearchMatches(query: string, options: SidebarSearchMatcherOptions) {
     const trimmed = query.trim();
     const matcher = trimmed ? createSidebarLabelMatcher(trimmed, options) : null;
-    pagedTreeSearch = matcher ? (label) => matcher(label) !== null : null;
+    const exactNameOnly = options.matchMode === "exact" && !options.regexMode;
+    pagedTreeSearch = matcher
+      ? (label, node) => {
+          if (matcher(label)) return true;
+          const alias = !exactNameOnly && sidebarDatabaseAlias(node);
+          return !!alias && !!matcher(alias);
+        }
+      : null;
     if (pagedTreeSearch) {
       // A page restored from the persisted tree cache has no full list to search
       // yet; loading it applies the search while projecting.
@@ -3647,8 +3716,11 @@ export const useConnectionStore = defineStore("connection", () => {
         : markPackageNodesExpandable(buildSimpleObjectTreeNodes({ nodeId: node.id, connectionId, database: node.database!, schema: effectiveSchema, catalog: node.catalog, objects, databaseType: effectiveDatabaseTypeForConnection(config) }));
       return children.map((child) => ({ ...child, catalog: node.catalog, linkedServer: node.linkedServer, linkedCatalog: node.linkedCatalog, linkedSchema: node.linkedSchema }));
     };
+    let published: TreeNode[] | undefined;
     const publish = () => {
-      if (!signal.aborted) onProgress?.(childrenFromObjects());
+      if (signal.aborted || !onProgress) return;
+      published = childrenFromObjects();
+      onProgress(published);
     };
     for (const request of requestGroups) {
       if (!request.objectTypes.length) continue;
@@ -3696,20 +3768,20 @@ export const useConnectionStore = defineStore("connection", () => {
       let offset = 0;
       let refreshFromStart = false;
 
-      // Publish consecutive cached pages immediately. A stale page remains useful
-      // as the first paint. Any cached snapshot is then revalidated from zero so
-      // a fresh-but-incomplete cache cannot hide objects added outside the app.
+      // All cached pages are read synchronously. Project the complete prefix once
+      // before the first await instead of sorting and building every prefix.
+      // Revalidate from zero even on a fresh but incomplete cache hit.
       while (!signal.aborted && connectedIds.value.has(connectionId)) {
         const cached = metadataListPageCache.get(pageScope(offset), { allowStale: true });
         if (!cached) break;
         refreshFromStart = true;
         objects.push(...(cached.value as ObjectInfo[]));
-        publish();
         if (cached.stale || cached.value.length < pageSize) break;
         offset += cached.value.length;
       }
 
       if (refreshFromStart) {
+        publish();
         objects.splice(groupStart);
         offset = 0;
       }
@@ -3723,7 +3795,8 @@ export const useConnectionStore = defineStore("connection", () => {
       }
     }
     if (signal.aborted || !connectedIds.value.has(connectionId)) return [];
-    return childrenFromObjects();
+    // Every successful live page, including an empty one, publishes its snapshot.
+    return published ?? childrenFromObjects();
   }
 
   async function loadPagedSimpleTableChildren(options: {
@@ -6889,7 +6962,7 @@ export const useConnectionStore = defineStore("connection", () => {
 
   function clearSidebarStorageCaches(connectionId: string, database?: string) {
     if (database === undefined) sidebarDatabaseStorageCache.invalidate({ connectionId });
-    sidebarTableStorageCache.invalidate(database === undefined ? { connectionId } : { connectionId, database });
+    if (sidebarTableStorageCache.invalidate(database === undefined ? { connectionId } : { connectionId, database })) sidebarTableStorageRevision.value++;
     const connectionPrefix = `${connectionId}\0`;
     if (database === undefined) {
       for (const key of sidebarDatabaseStorageInFlight.keys()) {
@@ -6944,6 +7017,15 @@ export const useConnectionStore = defineStore("connection", () => {
     return `${scope.connectionId}\0${scope.database}\0${scope.schema}`;
   }
 
+  function sidebarTableSizeBytes(node: TreeNode): number | null | undefined {
+    if (node.sizeBytes !== undefined) return node.sizeBytes;
+    const scope = sidebarTableStorageScopeForNode(node);
+    if (!scope || !connectedIds.value.has(scope.connectionId)) return;
+    // Search results can represent tables that have not been loaded into the live tree.
+    void sidebarTableStorageRevision.value;
+    return sidebarTableStorageCache.get(sidebarTableStorageCacheScope(scope), { allowStale: true })?.value.get(node.label);
+  }
+
   async function loadSidebarTableStorage(scope: SidebarTableStorageScope, options?: { force?: boolean }): Promise<void> {
     if ((settingsStore.editorSettings.sidebarObjectInfoMode !== "size" && settingsStore.editorSettings.sidebarObjectInfoMode !== "comment-and-size") || !connectedIds.value.has(scope.connectionId)) return;
     if (!supportsSidebarTableStorage(getConfig(scope.connectionId))) return;
@@ -6963,8 +7045,10 @@ export const useConnectionStore = defineStore("connection", () => {
     try {
       const statistics = await request;
       if (sidebarTableStorageInFlight.get(requestKey) !== request || !connectedIds.value.has(scope.connectionId)) return;
-      sidebarTableStorageCache.set(cacheScope, statistics);
-      applySidebarTableStorage(treeNodes.value, scope, statistics);
+      const sizes = indexSidebarTableStorage(scope, statistics);
+      sidebarTableStorageCache.set(cacheScope, sizes);
+      sidebarTableStorageRevision.value++;
+      applySidebarTableStorage(treeNodes.value, scope, sizes);
     } catch (error) {
       console.debug("[Dataz][sidebar-table-storage:unavailable]", { ...scope, error });
     } finally {
@@ -9322,20 +9406,6 @@ export const useConnectionStore = defineStore("connection", () => {
       const isXugu = effectiveDbType === "xugu";
       const supportsXuguChildMetadata = isXugu && node.type === "table" && (await supportsXuguTableChildMetadata());
       load = reclaimTreeNodeLoad(load, node);
-      if (supportsXuguChildMetadata) {
-        children.push({
-          id: `${parentId}:__constraints`,
-          label: "tree.constraints",
-          type: "group-constraints",
-          connectionId,
-          database,
-          schema,
-          catalog,
-          tableName: table,
-          isExpanded: false,
-          children: [],
-        });
-      }
       const isMongoView = node.type === "mongo-collection" && mongoCollectionKindFromNode(node) === "view";
       if ((node.type === "table" || node.type === "mongo-collection") && !isMongoView && !parseSqlServerLinkedSchema(schema)) {
         if (metadataCapabilities.indexes && !isXugu) {
@@ -9362,6 +9432,20 @@ export const useConnectionStore = defineStore("connection", () => {
             id: `${parentId}:__fkeys`,
             label: "tree.foreignKeys",
             type: "group-fkeys",
+            connectionId,
+            database,
+            schema,
+            catalog,
+            tableName: table,
+            isExpanded: false,
+            children: [],
+          });
+        }
+        if (metadataCapabilities.constraints || supportsXuguChildMetadata) {
+          children.push({
+            id: `${parentId}:__constraints`,
+            label: "tree.constraints",
+            type: "group-constraints",
             connectionId,
             database,
             schema,
@@ -9676,7 +9760,9 @@ export const useConnectionStore = defineStore("connection", () => {
     if (!node) return;
     const load = beginTreeNodeLoad(node);
     try {
-      const constraints = await api.listConstraints(connectionId, database, metadataQuerySchema(connectionId, database, schema), table, catalog);
+      const databaseType = effectiveDatabaseTypeForConnection(getConfig(connectionId));
+      const metadataCapabilities = getTableMetadataCapabilities(databaseType);
+      const constraints = constraintsForConstraintsTab(await api.listConstraints(connectionId, database, metadataQuerySchema(connectionId, database, schema), table, catalog), metadataCapabilities.foreignKeys);
       const targetNode = treeNodeLoadTarget(load);
       if (!targetNode) return;
       setLoadedTableMetadataChildren(
@@ -12271,7 +12357,7 @@ export const useConnectionStore = defineStore("connection", () => {
   async function syncSidebarLayoutOnce(): Promise<void> {
     if (sidebarLayoutSyncInFlight || sidebarLayoutDeletionEdits.size || layoutPersistTimer || sidebarLayoutPersistInFlight) return;
     const revision = sidebarLayoutRevision;
-    const local = JSON.stringify(sidebarLayout.value);
+    const local = sidebarLayoutJson.value;
     if (sidebarLayoutPersisted !== null && local !== sidebarLayoutPersisted) return;
     sidebarLayoutSyncInFlight = true;
     try {
@@ -13148,11 +13234,17 @@ export const useConnectionStore = defineStore("connection", () => {
         // 整体覆盖内存布局前，先落盘窗口内未写盘的分组编辑（防止 300ms 防抖窗口
         // 内的编辑被备份轮询/重载带回的旧快照静默回滚）。
         await flushTableVGroupPersist();
-        const [pinnedOrder, saved, , loadedTableVGroups] = await Promise.all([loadPinnedTreeNodeOrder(), api.loadConnections(settingsStore.editorSettings.sidebarShowUserAdmin !== false), tunnelProfileStore.init(), api.loadTableVGroups()]);
+        // A save pending at the start can finish before the read returns
+        // without bumping the revision. Protect that local edit as well.
+        const layoutRevisionBeforeRead = sidebarLayoutRevision;
+        const layoutWritePending = () => sidebarLayoutDeletionEdits.size > 0 || layoutPersistTimer !== null || sidebarLayoutPersistInFlight !== null;
+        const writingAtStart = layoutWritePending();
+        const [pinnedOrder, saved, , loadedTableVGroups, savedLayout] = await Promise.all([loadPinnedTreeNodeOrder(), api.loadConnections(settingsStore.editorSettings.sidebarShowUserAdmin !== false), tunnelProfileStore.init(), api.loadTableVGroups(), api.loadSidebarLayout()]);
         setPinnedTreeNodeOrder(pinnedOrder);
         await migrateTimeoutInheritance(saved);
+        const currentById = new Map(connections.value.map((connection) => [connection.id, connection]));
         const loadedConnections = saved.map(normalizeConnection).map((loadedConfig) => {
-          const currentConfig = connections.value.find((connection) => connection.id === loadedConfig.id);
+          const currentConfig = currentById.get(loadedConfig.id);
           const startingFingerprint = startingConfigFingerprints.get(loadedConfig.id);
           if (currentConfig && (startingFingerprint === undefined || connectionConfigFingerprint(currentConfig) !== startingFingerprint)) {
             return currentConfig;
@@ -13180,12 +13272,8 @@ export const useConnectionStore = defineStore("connection", () => {
         syncTimeoutInheritanceBackup();
         // 旧版本写下的行可能缺字段（如 version），一律归一化后再进内存，避免脏数据被原样写回。
         tableVGroupLayouts.value = Object.fromEntries(Object.entries(loadedTableVGroups ?? {}).map(([scopeKey, layout]) => [scopeKey, normalizeTableVGroupLayoutOp(layout)]));
-        // The read below can span an edit and its save; capture the revision so a
-        // snapshot that predates either is not adopted as the truth on disk.
-        const layoutRevisionBeforeRead = sidebarLayoutRevision;
-        const savedLayout = await api.loadSidebarLayout();
         const currentLayout = sidebarLayout.value.groups.length || sidebarLayout.value.order.length ? sidebarLayout.value : null;
-        const hasPendingLayoutWrite = sidebarLayoutDeletionEdits.size > 0 || layoutPersistTimer !== null || sidebarLayoutPersistInFlight !== null;
+        const hasPendingLayoutWrite = writingAtStart || layoutWritePending();
         const editedWhileReading = layoutRevisionBeforeRead !== sidebarLayoutRevision;
         sidebarLayout.value =
           hasPendingLayoutWrite || editedWhileReading
@@ -13203,7 +13291,7 @@ export const useConnectionStore = defineStore("connection", () => {
           sidebarLayoutRevision += 1;
         } else {
           sidebarLayoutRevision += 1;
-          sidebarLayoutPersisted = JSON.stringify(sidebarLayout.value);
+          sidebarLayoutPersisted = sidebarLayoutJson.value;
         }
         rebuildTreeNodes();
         // Reloaded layouts must also replace projections retained by connection state merging.
@@ -13371,6 +13459,7 @@ export const useConnectionStore = defineStore("connection", () => {
     loadDatabases,
     loadSidebarDatabaseStorage,
     loadSidebarTableStorage,
+    sidebarTableSizeBytes,
     loadRedisDatabases,
     refreshRedisDbKeyCounts,
     loadEtcdRoot,
@@ -13551,6 +13640,28 @@ export const useConnectionStore = defineStore("connection", () => {
         return;
       }
       if (nextLayout !== sidebarLayout.value) updateLayoutAndRebuild(nextLayout);
+    },
+    setConnectionGroupSubtreeExpanded(groupId: string, expanded: boolean) {
+      const group = findNode(treeNodes.value, groupId);
+      if (group?.type !== "connection-group") return;
+      if (!expanded) {
+        collapseExpandedTreeNodes([group]);
+        const nextLayout = collapseGroupSubtreeOp(sidebarLayout.value, groupId);
+        if (nextLayout !== sidebarLayout.value) updateLayoutWithoutRebuild(nextLayout);
+        return;
+      }
+
+      const expandedGroups: string[] = [];
+      function expandGroup(node: TreeNode) {
+        if (node.type !== "connection-group" || !node.children?.length) return;
+        node.isExpanded = true;
+        expandedGroups.push(node.id);
+        for (const child of node.children) expandGroup(child);
+      }
+      // Connection groups are already loaded. Leave database connections as they are.
+      expandGroup(group);
+      const nextLayout = expandGroupsOp(sidebarLayout.value, expandedGroups);
+      if (nextLayout !== sidebarLayout.value) updateLayoutWithoutRebuild(nextLayout);
     },
     moveConnectionToGroup(connectionId: string, groupId: string | null) {
       markSidebarLayoutPlacementsEdited([connectionId]);

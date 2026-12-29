@@ -55,15 +55,17 @@ vi.mock("vue-virtual-scroller", () => ({
 vi.mock("@/components/ui/CustomContextMenu.vue", () => ({
   default: defineComponent({
     props: ["items"],
-    setup:
-      (props, { slots }) =>
-      () =>
+    setup: (props, { slots, expose }) => {
+      // ObjectBrowser opens its workspace menu through the exposed handler.
+      expose({ onContextMenu: () => {} });
+      return () =>
         slots.default?.({
           onContextMenu: () => {
             mocks.menu = typeof props.items === "function" ? props.items() : props.items;
           },
           isOpen: false,
-        }),
+        });
+    },
   }),
 }));
 vi.mock("@/components/ui/searchable-select", () => ({ SearchableSelect: { render: () => null } }));

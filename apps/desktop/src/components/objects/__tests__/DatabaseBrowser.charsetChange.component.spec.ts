@@ -49,6 +49,8 @@ vi.mock("@/lib/backend/api", () => ({
 
 vi.mock("@/stores/connectionStore", () => ({
   useConnectionStore: () => ({
+    orderByPinnedTreeNodes: <T>(items: readonly T[]) => [...items],
+    sidebarTableSizeBytes: (node: { sizeBytes?: number | null }) => node.sizeBytes,
     ensureConnected: vi.fn().mockResolvedValue(undefined),
     loadDatabases: (...args: unknown[]) => mocks.loadDatabases(...args),
     connectionIdentifierQuote: () => "`",

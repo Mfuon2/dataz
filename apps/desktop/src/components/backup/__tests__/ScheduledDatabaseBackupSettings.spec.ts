@@ -62,6 +62,7 @@ vi.mock("@/stores/settingsStore", () => ({
 
 vi.mock("@/composables/useScheduledDatabaseBackups", () => ({
   useScheduledDatabaseBackups: () => ({
+    runStatus: (run: { status: string }) => run.status,
     schedules: { __v_isRef: true, value: mocks.schedules },
     runs: { __v_isRef: true, value: mocks.runs },
     activeScheduleIds: new Set<string>(),

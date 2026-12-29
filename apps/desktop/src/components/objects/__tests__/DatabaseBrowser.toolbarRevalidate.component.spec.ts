@@ -26,7 +26,7 @@ vi.mock("@/lib/backend/api", () => ({
   listSchemas: (...args: unknown[]) => mocks.listSchemas(...args),
 }));
 vi.mock("@/stores/connectionStore", () => ({
-  useConnectionStore: () => ({ setDefaultDatabase: vi.fn(), clearDefaultDatabase: vi.fn() }),
+  useConnectionStore: () => ({ orderByPinnedTreeNodes: <T>(items: readonly T[]) => [...items], sidebarTableSizeBytes: (node: { sizeBytes?: number | null }) => node.sizeBytes, setDefaultDatabase: vi.fn(), clearDefaultDatabase: vi.fn() }),
 }));
 vi.mock("@/stores/queryStore", () => ({
   useQueryStore: () => ({ openObjectBrowser: vi.fn(), createTab: vi.fn() }),
