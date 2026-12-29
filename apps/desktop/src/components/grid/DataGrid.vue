@@ -54,6 +54,7 @@ import {
   ListTree,
   Maximize2,
   RefreshCw,
+  Plus,
   TableProperties,
   Network,
   UserRound,
@@ -17207,6 +17208,16 @@ function currentGridContextMenuItems(): ContextMenuItem[] {
   return arranged;
 }
 
+function openGridSurfaceContextMenu(event: MouseEvent, openContextMenu: (event: MouseEvent, itemsOverride?: ContextMenuItem[]) => void) {
+  const target = event.target;
+  const blankTableArea = props.context === "table-data" && !contextCell.value && !contextHeaderColumn.value && target instanceof Element && !!target.closest(".data-grid-scroller, .transpose-grid-scroller");
+  if (blankTableArea && canInsertRows.value) {
+    openContextMenu(event, [{ label: t("grid.addRow"), icon: Plus, disabled: isSaving.value, action: addRow }, { label: "", separator: true }, ...currentGridContextMenuItems()]);
+    return;
+  }
+  openContextMenu(event);
+}
+
 function gridSnapshotVisibleColumnIndexes(): number[] {
   if (selectedCellMatrix.value) return selectedCellMatrix.value.columnIndexes.slice();
   if (selectedCellKeys.value.size > 0) {
@@ -17277,7 +17288,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
       </div>
     </div>
     <CustomContextMenu :items="currentGridContextMenuItems" @open="onGridContextMenuOpen" @close="onGridContextMenuClose" v-slot="{ onContextMenu }">
-      <div v-if="hasData || canShowWhereSearch" class="flex-1 flex flex-col overflow-hidden" @mousedown="gridScrollbarsRuntime.startRightDrag($event, isTransposeMode ? transposeScrollElement() : undefined)" @contextmenu="onContextMenu">
+      <div v-if="hasData || canShowWhereSearch" class="flex-1 flex flex-col overflow-hidden" @mousedown="gridScrollbarsRuntime.startRightDrag($event, isTransposeMode ? transposeScrollElement() : undefined)" @contextmenu="openGridSurfaceContextMenu($event, onContextMenu)">
         <!-- Search bar -->
         <!-- Leave real vertical space around the 28px controls instead of fitting them against the border. -->
         <div
@@ -19283,7 +19294,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                 ref="ddlPreRef"
                 data-native-clipboard
                 tabindex="0"
-                class="flex-1 min-w-0 text-xs font-mono p-3 overflow-auto ddl-code leading-5 select-text outline-none"
+                class="flex-1 min-w-0 text-xs dbx-editor-font-family p-3 overflow-auto ddl-code leading-5 select-text outline-none"
                 :class="settingsStore.editorSettings.tableDdlWordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'"
                 v-html="highlightedDdlContent"
                 @keydown="onDdlKeydown"
@@ -20180,7 +20191,6 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
 .data-grid-topbar {
   --data-grid-topbar-transition-duration: 340ms;
   --data-grid-topbar-transition-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --data-grid-condition-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   width: 100%;
   min-width: 0;
   transition: min-width var(--data-grid-topbar-transition-duration) var(--data-grid-topbar-transition-easing);
@@ -20751,39 +20761,6 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   color: rgb(39 132 213);
   color: oklch(0.6 0.15 250);
   font-weight: 600;
-}
-
-/* Unified scrollbar look for the DDL tab (matches the other Table Info tabs). */
-.ddl-code::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.ddl-code::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.ddl-code::-webkit-scrollbar-thumb {
-  background: rgba(82, 82, 82, 0.3);
-  background: color-mix(in oklab, var(--foreground) 30%, transparent);
-  border: 3px solid transparent;
-  background-clip: padding-box;
-  border-radius: 999px;
-}
-
-.ddl-code::-webkit-scrollbar-thumb:hover {
-  background: rgba(82, 82, 82, 0.48);
-  background: color-mix(in oklab, var(--foreground) 48%, transparent);
-  border-width: 2px;
-  background-clip: padding-box;
-}
-
-html.dbx-legacy-webview.dark .ddl-code::-webkit-scrollbar-thumb {
-  background: rgba(212, 212, 216, 0.3);
-}
-
-html.dbx-legacy-webview.dark .ddl-code::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 212, 216, 0.48);
 }
 
 .ddl-code :deep(.ddl-ident) {

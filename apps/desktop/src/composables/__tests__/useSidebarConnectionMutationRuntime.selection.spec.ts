@@ -416,7 +416,7 @@ describe("sidebar connection group disconnect", () => {
     await disconnectConnectionGroup();
 
     expect(store.disconnect.mock.calls).toEqual([["conn-1"], ["conn-2"]]);
-    expect(mocks.toast).toHaveBeenCalledWith('connection.disconnectSelectedPartial:{"succeeded":1,"failed":1}', 5000);
+    expect(mocks.toast).toHaveBeenCalledWith('connection.disconnectSelectedPartialFailures:{"succeeded":1,"failed":1,"failures":"conn-1: failed"}', 6000);
   });
 });
 
@@ -464,7 +464,7 @@ describe("sidebar connection disconnect selection", () => {
     await disconnectConnection();
 
     expect(store.disconnect).toHaveBeenCalledTimes(2);
-    expect(mocks.toast).toHaveBeenCalledWith('connection.disconnectSelectedPartial:{"succeeded":1,"failed":1}', 5000);
+    expect(mocks.toast).toHaveBeenCalledWith('connection.disconnectSelectedPartialFailures:{"succeeded":1,"failed":1,"failures":"conn-1: failed"}', 6000);
   });
 
   it("disconnects only the right-clicked connection outside the current selection", async () => {
