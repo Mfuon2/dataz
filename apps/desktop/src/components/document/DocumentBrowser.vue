@@ -31,7 +31,8 @@ import { SnapshotCompletionError, type ExportReadControl } from "@/lib/export/sn
 import type { DynamoDbIndexInfo, DynamoDbTableDescription } from "@/lib/backend/api";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { connectionConfigFingerprint } from "@/lib/connection/connectionDatabaseInfo";
-import { getDataGridConditionSuggestionPosition, type DataGridConditionSuggestionPosition } from "@/lib/dataGrid/dataGridConditionSuggestionPosition";
+import { documentQueryMenuPosition } from "@/lib/mongo/documentQueryMenu";
+import type { DataGridConditionSuggestionPosition } from "@/lib/dataGrid/dataGridConditionSuggestionPosition";
 import { loadDataGridConditionHistory, rememberDataGridConditionHistory } from "@/lib/dataGrid/dataGridConditionHistory";
 import { clampSearchSplitWidth } from "@/lib/dataGrid/dataGridSearchSplit";
 import { documentViewerFontStyle } from "@/lib/document/documentViewerFontStyle";
@@ -63,6 +64,7 @@ import {
   elasticsearchStructuredFilter,
   formatDocumentQueryInput,
   searchElasticsearchFieldPathTree,
+  walkDocumentFieldPaths,
   type DocumentFieldPathNode,
   type DocumentFilterMode,
   type DocumentFilterRule,
@@ -1026,12 +1028,11 @@ function handleDocumentFilterValueKeydown(event: KeyboardEvent, ruleId: string) 
 
 function visibleDocumentFilterFieldRows(nodes: readonly DocumentFieldPathNode[], depth = 0): DocumentFilterFieldTreeRow[] {
   const rows: DocumentFilterFieldTreeRow[] = [];
-  for (const node of nodes) {
-    rows.push({ ...node, depth });
-    if (node.children.length > 0 && expandedDocumentFilterFieldPaths.value.has(node.path)) {
-      rows.push(...visibleDocumentFilterFieldRows(node.children, depth + 1));
-    }
-  }
+  walkDocumentFieldPaths(
+    nodes,
+    (node, relativeDepth) => rows.push({ ...node, depth: depth + relativeDepth }),
+    (node) => expandedDocumentFilterFieldPaths.value.has(node.path),
+  );
   return rows;
 }
 
@@ -1351,11 +1352,7 @@ async function refreshDocumentQueryCompletions(target: DocumentQueryCompletionTa
 function updateDocumentQueryCompletionPosition(target: DocumentQueryCompletionTarget) {
   const input = documentQueryCompletionInputEl(target);
   if (!input) return;
-  documentQueryCompletionPosition.value = getDataGridConditionSuggestionPosition(input.getBoundingClientRect(), {
-    viewportWidth: window.innerWidth,
-    minWidth: 240,
-    maxWidth: 460,
-  });
+  documentQueryCompletionPosition.value = documentQueryMenuPosition(input.getBoundingClientRect(), window.innerWidth, documentQueryCompletionItems.value);
 }
 
 // Teleported out of the input's box, the menu cannot follow it on its own: the
