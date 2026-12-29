@@ -1,6 +1,6 @@
 module github.com/Mfuon2/dataz/agents/drivers/zookeeper
 
-go 1.23.0
+go 1.25.0
 
 require (
 	github.com/beltran/gosasl v1.0.0
@@ -17,8 +17,8 @@ require (
 	github.com/jcmturner/gokrb5 v8.4.4+incompatible // indirect
 	github.com/jcmturner/gokrb5/v8 v8.4.4 // indirect
 	github.com/jcmturner/rpc/v2 v2.0.3 // indirect
-	golang.org/x/crypto v0.6.0 // indirect
-	golang.org/x/net v0.7.0 // indirect
+	golang.org/x/crypto v0.52.0 // indirect
+	golang.org/x/net v0.54.0 // indirect
 )
 
 replace github.com/beltran/gosasl => ../../go-common/gosasl
