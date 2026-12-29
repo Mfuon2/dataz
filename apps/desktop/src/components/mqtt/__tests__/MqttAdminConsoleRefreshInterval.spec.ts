@@ -14,6 +14,25 @@ const { mqttGetMessagesMock, tabUiStateMock } = vi.hoisted(() => ({
   },
 }));
 
+// A native select stands in for LightDropdown: same props, same update event.
+vi.mock("@/components/ui/LightDropdown.vue", async () => {
+  const { defineComponent, h } = await import("vue");
+  return {
+    default: defineComponent({
+      props: { modelValue: { type: String, default: "" }, items: { type: Array, default: () => [] }, ariaLabel: { type: String, default: "" } },
+      emits: ["update:modelValue"],
+      setup(props, { emit }) {
+        return () =>
+          h(
+            "select",
+            { "aria-label": props.ariaLabel, value: props.modelValue, onChange: (event: Event) => emit("update:modelValue", (event.target as HTMLSelectElement).value) },
+            (props.items as { value: string; label: string }[]).map((item) => h("option", { value: item.value, selected: item.value === props.modelValue }, item.label)),
+          );
+      },
+    }),
+  };
+});
+
 vi.mock("@/lib/tabs/tabUiState", () => ({
   useTabUiState: () => tabUiStateMock,
 }));
@@ -88,7 +107,7 @@ describe("MQTT console foreground refresh interval (issue #12829)", () => {
     const container = await mountConsole();
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(1);
 
-    const intervalSelect = container.querySelector('[data-testid="mqtt-refresh-interval"]') as HTMLSelectElement | null;
+    const intervalSelect = container.querySelector('select[aria-label="Refresh Interval"]') as HTMLSelectElement | null;
     expect(intervalSelect).toBeTruthy();
     expect(intervalSelect!.value).toBe("1000");
 
@@ -110,7 +129,7 @@ describe("MQTT console foreground refresh interval (issue #12829)", () => {
     const container = await mountConsole();
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(1);
 
-    const intervalSelect = container.querySelector('[data-testid="mqtt-refresh-interval"]') as HTMLSelectElement | null;
+    const intervalSelect = container.querySelector('select[aria-label="Refresh Interval"]') as HTMLSelectElement | null;
     expect(intervalSelect).toBeTruthy();
 
     intervalSelect!.value = "2000";
@@ -134,7 +153,7 @@ describe("MQTT console foreground refresh interval (issue #12829)", () => {
 
   it("restores the refresh interval from the saved Tab UI State", async () => {
     const container = await mountConsole({ pollingIntervalMs: 3000 });
-    const intervalSelect = container.querySelector('[data-testid="mqtt-refresh-interval"]') as HTMLSelectElement | null;
+    const intervalSelect = container.querySelector('select[aria-label="Refresh Interval"]') as HTMLSelectElement | null;
     expect(intervalSelect).toBeTruthy();
     expect(intervalSelect!.value).toBe("3000");
 
@@ -148,7 +167,7 @@ describe("MQTT console foreground refresh interval (issue #12829)", () => {
 
   it("falls back to the default 1 second when the Tab UI State interval is invalid", async () => {
     const container = await mountConsole({ pollingIntervalMs: 9999 });
-    const intervalSelect = container.querySelector('[data-testid="mqtt-refresh-interval"]') as HTMLSelectElement | null;
+    const intervalSelect = container.querySelector('select[aria-label="Refresh Interval"]') as HTMLSelectElement | null;
     expect(intervalSelect).toBeTruthy();
     expect(intervalSelect!.value).toBe("1000");
 

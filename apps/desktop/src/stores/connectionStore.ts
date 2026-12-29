@@ -5490,7 +5490,7 @@ export const useConnectionStore = defineStore("connection", () => {
     node.isLoading = true;
     try {
       await ensureConnected(connectionId);
-      // 订阅状态由连接打开的工作台管理，侧栏不再保留控制台子节点。
+      // Subscriptions belong to the console the connection opens; the sidebar keeps no console child.
       setChildren(node, []);
       node.isExpanded = false;
     } catch (e) {

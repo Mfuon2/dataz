@@ -1076,7 +1076,7 @@ async function toggle(requestId = beginNavigationRequest()) {
     }
     return;
   }
-  // 从 MQTT 连接行直接打开工作台，不再生成控制台子节点。
+  // An MQTT connection row opens the console directly instead of growing a console child.
   if (node.type === "connection" && node.connectionId && currentDatabaseType() === "mqtt") {
     try {
       await connectionStore.loadMqttTopics(node.connectionId);

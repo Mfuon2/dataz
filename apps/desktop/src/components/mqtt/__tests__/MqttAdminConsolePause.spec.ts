@@ -166,8 +166,12 @@ describe("MQTT console selects messages while paused (issue #8353)", () => {
 
     mqttGetMessagesMock.mockClear();
     mqttGetMessagesMock.mockResolvedValue([messageAt(1, "device/other")]);
-    const messageRow = Array.from(container.querySelectorAll(".cursor-pointer")).find((element) => element.textContent?.includes("payload-0"));
+    const messageRow = Array.from(container.querySelectorAll('[data-testid="mqtt-message"]')).find((element) => element.textContent?.includes("payload-0"));
     expect(messageRow).toBeTruthy();
+    // Filtering by topic happens on the topic button, which pausing disables.
+    const topicButton = Array.from(messageRow!.querySelectorAll("button")).find((button) => button.textContent?.trim() === "device/other");
+    expect(topicButton?.disabled).toBe(true);
+    topicButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     messageRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await Promise.resolve();
     await Promise.resolve();

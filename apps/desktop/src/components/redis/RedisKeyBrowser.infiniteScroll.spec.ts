@@ -69,6 +69,10 @@ vi.mock("@/lib/backend/api", () => ({
   saveHistory: mocks.saveHistory,
 }));
 
+vi.mock("@/stores/queryStore", () => ({
+  // Only used to open a command in a query tab.
+  useQueryStore: () => ({ createTab: vi.fn(() => "query-tab"), executeTabSql: vi.fn() }),
+}));
 vi.mock("@/stores/connectionStore", () => ({
   useConnectionStore: () => ({
     ensureConnected: mocks.ensureConnected,

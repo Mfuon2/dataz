@@ -91,6 +91,10 @@ vi.mock("@/lib/redis/redisKeyTree", async (importOriginal) => {
   };
 });
 
+vi.mock("@/stores/queryStore", () => ({
+  // Only used to open a command in a query tab.
+  useQueryStore: () => ({ createTab: vi.fn(() => "query-tab"), executeTabSql: vi.fn() }),
+}));
 vi.mock("@/stores/connectionStore", () => ({
   useConnectionStore: () => ({
     ensureConnected: vi.fn().mockResolvedValue(undefined),
@@ -1677,15 +1681,14 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
       return Promise.resolve({ cursor: batch * 100, keys: [], total_keys: batch === 1 ? 200_000 : 0 });
     });
 
-    // DBSIZE 200k → 200 SCAN iterations of keyspace-aware budget: the
-    // automatic first page keeps scanning (8 backend calls) until the sparse
-    // match at iteration 64 instead of stopping after the old 50-iteration
-    // shared-budget slice (7 calls), so the match surfaces without a manual
+    // DBSIZE 200k → a keyspace-aware budget of 20 SCAN calls at COUNT 10,000.
+    // The automatic first page keeps scanning past the sparse match in call 8
+    // until the budget is spent, so the match surfaces without a manual
     // load-more click (#12412).
     await submitKeySearch("issue5012:target");
     await vi.waitFor(() => expect(groupRowOrUndefined("issue5012")).toBeDefined());
     await settle();
-    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(8);
+    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(20);
     expect(document.body.textContent).not.toContain("target");
 
     groupRow("issue5012").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
@@ -1695,13 +1698,13 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
       expect(labels).toContain("target");
     });
 
-    // The cursor handed back with the matching page is preserved: the manual
-    // continuation resumes from cursor 801 and scans its own keyspace-aware
-    // page (200 iterations = 25 backend calls) past the end of the mock.
+    // The cursor handed back with the matching batch is preserved (call 9
+    // resumes from 801), and the manual continuation scans its own
+    // keyspace-aware page of another 20 calls.
     clickButtonWithText("redis.fetchMoreKeys");
-    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(33));
+    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(40));
     await settle();
-    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(33);
+    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(40);
     expect(mocks.redisScanKeysBatch.mock.calls[8]?.[2]).toBe(801);
     expect(mocks.redisScanKeysBatch.mock.calls.every((call) => call[3] === "*issue5012:target*")).toBe(true);
   });
@@ -1720,27 +1723,26 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
       return Promise.resolve({ cursor: batch, keys: [], total_keys: batch === 1 ? 5_000_000 : 0 });
     });
 
-    // DBSIZE 5M → keyspace-aware budget = 1M COUNT = 1000 SCAN iterations, so
-    // the automatic first page spends up to 1000 iterations (125 backend calls
-    // at 8 iterations each) instead of the old shared 50-iteration slice (7
-    // calls), then stops with the cursor saved (#12412).
+    // DBSIZE 5M → the keyspace-aware budget caps at 1M COUNT, i.e. 100 SCAN
+    // calls at COUNT 10,000; the automatic first page then stops with the
+    // cursor saved (#12412).
     await submitKeySearch("missing-key");
-    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(125));
+    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(100));
     await settle();
 
-    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(125);
-    expect(mocks.redisScanKeysBatch.mock.calls[124]?.[2]).toBe(124);
+    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(100);
+    expect(mocks.redisScanKeysBatch.mock.calls[99]?.[2]).toBe(99);
     expect(document.body.textContent).toContain("redis.noKeysInScanHint");
     expect(Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.includes("redis.fetchMoreKeys"))).toBe(true);
 
     // The manual continuation resumes from the saved cursor with the same
-    // keyspace-aware per-page budget (another 1000 iterations) instead of
-    // falling back to the old 50k COUNT floor.
+    // keyspace-aware per-page budget (another 100 calls) instead of falling
+    // back to the 50k COUNT floor.
     clickButtonWithText("redis.fetchMoreKeys");
-    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(250));
+    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(200));
 
-    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(250);
-    expect(mocks.redisScanKeysBatch.mock.calls[125]?.[2]).toBe(125);
+    expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(200);
+    expect(mocks.redisScanKeysBatch.mock.calls[100]?.[2]).toBe(100);
     expect(document.body.textContent).toContain("redis.noKeysInScanHint");
   });
 
@@ -1758,7 +1760,9 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
     mocks.redisScanKeysBatch.mockImplementation((_connectionId: string, _db: number, cursor: number) => {
       if (cursor === 0) return Promise.resolve({ cursor: 1, keys: [first], total_keys: 200_000 });
       continuationBatch += 1;
-      if (continuationBatch === 8) return Promise.resolve({ cursor: 0, keys: [next], total_keys: 0 });
+      // The first page spends 20 calls (1 + 19 continuation batches); the
+      // next match sits 8 batches into the manual continuation.
+      if (continuationBatch === 27) return Promise.resolve({ cursor: 0, keys: [next], total_keys: 0 });
       return Promise.resolve({ cursor: continuationBatch + 1, keys: [], total_keys: 0 });
     });
 
@@ -1768,16 +1772,18 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
     groupRow("issue5012").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     await settle();
     await vi.waitFor(() => expect(document.body.textContent).toContain("first"));
+    // Let the automatic first page spend its 20-call budget before continuing.
+    await vi.waitFor(() => expect(mocks.redisScanKeysBatch).toHaveBeenCalledTimes(20));
+    await settle();
     expect(requiredElement<HTMLElement>(".redis-key-count").textContent).toBe("1+ keys");
 
-    // One continuation click now scans the keyspace-aware budget (200k keys →
-    // 200 iterations) and reaches the next sparse match while keeping the
-    // already found key; previously the same click was cut off at the old
-    // 50-iteration slice just short of the match and needed a second click (#12412).
+    // One continuation click scans another keyspace-aware budget (200k keys →
+    // 20 calls) and reaches the next sparse match while keeping the already
+    // found key (#12412).
     clickButtonWithText("redis.fetchMoreKeys");
     await vi.waitFor(() => expect(document.body.textContent).toContain("next"));
 
-    expect(continuationBatch).toBe(8);
+    expect(continuationBatch).toBe(27);
     expect(document.body.textContent).toContain("first");
     expect(requiredElement<HTMLElement>(".redis-key-count").textContent).toBe("2 keys");
   });
@@ -1853,27 +1859,13 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
       return Promise.resolve({ cursor: 0, keys: [], total_keys: 0 });
     });
 
+    // Each automatic first page keeps scanning until its budget is spent, so
+    // both searches reach their pending continuation without a manual click.
     await submitKeySearch("old");
-    await vi.waitFor(() => expect(mocks.redisScanKeysBatch.mock.calls.filter((call) => call[2] === 0 && call[3] === "*old*")).toHaveLength(1));
-    clickButtonWithText("redis.fetchMoreKeys");
     await vi.waitFor(() => expect(mocks.redisScanKeysBatch.mock.calls.some((call) => call[2] === 11)).toBe(true));
 
     await submitKeySearch("new");
-    await vi.waitFor(() => expect(mocks.redisScanKeysBatch.mock.calls.filter((call) => call[2] === 0 && call[3] === "*new*")).toHaveLength(1));
-    const firstCurrentLoadMore = await vi.waitFor(() => {
-      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).filter((candidate) => candidate.textContent?.includes("redis.fetchMoreKeys"));
-      const button = buttons.find((candidate) => !candidate.disabled);
-      expect(button).toBeDefined();
-      return button!;
-    });
-    firstCurrentLoadMore.click();
     await vi.waitFor(() => expect(mocks.redisScanKeysBatch.mock.calls.filter((call) => call[2] === 21)).toHaveLength(1));
-    const secondCurrentLoadMore = await vi.waitFor(() => {
-      const button = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((candidate) => candidate.textContent?.includes("redis.fetchMoreKeys") && !candidate.disabled);
-      expect(button).toBeDefined();
-      return button!;
-    });
-    secondCurrentLoadMore.click();
     await vi.waitFor(() => expect(mocks.redisScanKeysBatch.mock.calls.filter((call) => call[2] === 22)).toHaveLength(1));
 
     oldContinuation.resolve({ cursor: 12, keys: [], total_keys: 0 });
@@ -2048,7 +2040,11 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
   it("keeps a selected fuzzy group partial when a later SCAN page adds matching keys", async () => {
     const firstPageKeys = [{ key_display: "user:one", key_raw: "dXNlci1vbmU=", key_type: "string", ttl: -1 }];
     const laterPageKeys = [{ key_display: "user:two", key_raw: "dXNlci10d28=", key_type: "string", ttl: -1 }];
-    mocks.redisScanKeysBatch.mockImplementation((_connectionId: string, _db: number, cursor: number) => Promise.resolve(cursor === 0 ? { cursor: 7, keys: firstPageKeys, total_keys: 2 } : { cursor: 0, keys: laterPageKeys, total_keys: 0 }));
+    // A 2-key database gets the minimum 5-call budget; the matching key on the
+    // next page only arrives through a manual continuation.
+    mocks.redisScanKeysBatch.mockImplementation((_connectionId: string, _db: number, cursor: number) =>
+      Promise.resolve(cursor === 0 ? { cursor: 1, keys: firstPageKeys, total_keys: 2 } : cursor < 5 ? { cursor: cursor + 1, keys: [], total_keys: 0 } : { cursor: 0, keys: laterPageKeys, total_keys: 0 }),
+    );
     mocks.redisDeleteKeys.mockResolvedValue(1);
     mountBrowser();
     await settle();
@@ -2057,6 +2053,8 @@ describe("RedisKeyBrowser fuzzy key hierarchy", () => {
     clickButtonWithText("redis.fuzzyMatch");
     await settle();
 
+    // Selection unlocks once the automatic first page has spent its budget.
+    await vi.waitFor(() => expect((groupCheckbox("user") as HTMLInputElement).disabled).toBe(false));
     await selectGroup("user");
     clickButtonWithText("redis.fetchMoreKeys");
     await settle();
