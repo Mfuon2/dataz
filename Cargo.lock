@@ -2296,6 +2296,7 @@ dependencies = [
  "rumqttc",
  "rusqlite",
  "rustls 0.23.43",
+ "rustls-native-certs 0.8.4",
  "rustls-pemfile 2.2.0",
  "secret-service",
  "serde",
@@ -2310,7 +2311,9 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-postgres",
+ "tokio-rustls 0.26.4",
  "tokio-util",
+ "url",
  "uuid",
  "webpki-roots 0.26.11",
  "windows-sys 0.61.2",
@@ -5965,7 +5968,7 @@ dependencies = [
 [[package]]
 name = "mysql-common-derive"
 version = "0.32.2"
-source = "git+https://github.com/Mfuon2/rust_mysql_common.git?rev=47740d85a8277167a5717afac785d37b46a36296#47740d85a8277167a5717afac785d37b46a36296"
+source = "git+https://github.com/Mfuon2/rust_mysql_common.git?rev=1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990#1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990"
 dependencies = [
  "darling 0.23.0",
  "heck 0.5.0",
@@ -6011,7 +6014,7 @@ dependencies = [
 [[package]]
 name = "mysql_common"
 version = "0.38.0"
-source = "git+https://github.com/Mfuon2/rust_mysql_common.git?rev=47740d85a8277167a5717afac785d37b46a36296#47740d85a8277167a5717afac785d37b46a36296"
+source = "git+https://github.com/Mfuon2/rust_mysql_common.git?rev=1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990#1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990"
 dependencies = [
  "base64 0.22.1",
  "bitflags 2.13.1",

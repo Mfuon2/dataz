@@ -540,6 +540,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: dataz_core::models::connection::default_idle_timeout_secs(),
             manual_transaction_timeout_secs: dataz_core::models::connection::default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: dataz_core::models::connection::default_idle_disconnect_secs(),
             keepalive_interval_secs: dataz_core::models::connection::default_keepalive_interval_secs(),
             ssl: false,
@@ -2427,8 +2428,7 @@ async fn test_connection_with_info_impl(
                     // a live cached MQ agent for this connection id (same pattern as Nacos).
                     let mqc = state.mq_admin_config_for_connection(connection_id, &config).await?;
                     let agent_launch = dataz_core::mq::service::resolve_mq_agent_launch_spec(&mqc, state);
-                    let adapter = state.mq_registry.build_transient_config(mqc, agent_launch).await?;
-                    let info = adapter.test_connection().await?;
+                    let info = state.mq_registry.test_transient_config(mqc, agent_launch).await?;
                     database_info = Some(DatabaseConnectionInfo {
                         product_name: Some(
                             match info.system_kind {

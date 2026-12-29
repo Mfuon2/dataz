@@ -46,7 +46,7 @@ mysql_async = { git = "https://github.com/Mfuon2/mysql_async.git", rev = "9841c7
 # The pinned mysql_async commit declares rust_mysql_common by its original
 # repository; point it at the Mfuon2 fork (same commit) so there is one copy.
 [patch."https://github.com/t8y2/rust_mysql_common.git"]
-mysql_common = { git = "https://github.com/Mfuon2/rust_mysql_common.git", rev = "47740d85a8277167a5717afac785d37b46a36296" }
+mysql_common = { git = "https://github.com/Mfuon2/rust_mysql_common.git", rev = "1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990" }
 
 [profile.release]
 panic = "abort"
