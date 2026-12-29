@@ -13,8 +13,8 @@ Requires Node.js 22+. Pure frontend projects do not need Rust or Go. Native proj
 From the Dataz repository:
 
 ```bash
-npm ci --prefix plugins/sdk/dev-host
-npm run build --prefix plugins/sdk/dev-host
+pnpm --dir plugins/sdk/dev-host install --frozen-lockfile
+pnpm --dir plugins/sdk/dev-host run build
 cargo run --manifest-path plugins/sdk/cli/Cargo.toml -- dev --path /path/to/plugin
 ```
 
@@ -114,9 +114,9 @@ Pass `nextAfter` and `instanceId` on the next poll, retaining the same filter. `
 - `browser-bridge.mjs`, `ui/`: sandbox API, forms, tabs, themes and reload controls.
 
 ```bash
-npm test --prefix plugins/sdk/dev-host
+pnpm --dir plugins/sdk/dev-host test
 cargo test --locked --manifest-path plugins/sdk/cli/Cargo.toml
-npm test --prefix packages/plugin-cli
+pnpm --dir packages/plugin-cli test
 DATAZ_PLUGIN_CLI_VERIFY_NATIVE=1 node scripts/verify-plugin-cli-package.mjs
 ```
 

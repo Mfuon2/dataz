@@ -19,12 +19,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
-      - run: npm ci --prefix plugins/sdk/dev-host
-      - run: npm run lint --prefix plugins/sdk/dev-host
-      - run: npm run fmt:check --prefix plugins/sdk/dev-host
+      - run: pnpm --dir plugins/sdk/dev-host install --frozen-lockfile
+      - run: pnpm --dir plugins/sdk/dev-host run lint
+      - run: pnpm --dir plugins/sdk/dev-host run fmt:check
   test:
     needs: checks
     strategy:
@@ -34,6 +35,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
@@ -44,15 +46,15 @@ jobs:
         with:
           go-version: '1.27'
           cache: false
-      - run: npm ci --prefix plugins/sdk/dev-host
-      - run: npm test --prefix plugins/sdk/dev-host
+      - run: pnpm --dir plugins/sdk/dev-host install --frozen-lockfile
+      - run: pnpm --dir plugins/sdk/dev-host test
         timeout-minutes: 5
       - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-nextest@0.9.137
       - run: cargo nextest run --locked --manifest-path plugins/sdk/cli/Cargo.toml --no-fail-fast
       - run: cargo test --doc --locked --manifest-path plugins/sdk/cli/Cargo.toml
-      - run: npm test --prefix packages/plugin-cli
+      - run: pnpm --dir packages/plugin-cli test
       - run: node scripts/verify-plugin-cli-package.mjs
         env:
           DATAZ_PLUGIN_CLI_VERIFY_NATIVE: '1'
