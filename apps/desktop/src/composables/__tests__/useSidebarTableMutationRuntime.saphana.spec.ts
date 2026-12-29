@@ -149,7 +149,7 @@ describe("useSidebarTableMutationRuntime SAP HANA schema-scoped actions", () => 
 
     await feature[action]();
 
-    expect(mocks.refreshMutatedTableDataTabsForNode).toHaveBeenCalledWith(node);
+    expect(mocks.refreshMutatedTableDataTabsForNode).toHaveBeenCalledWith(node, { skipPendingChanges: true });
   });
 
   it.each(actions)("preserves $action for a non-empty database context", async ({ action, sql }) => {
@@ -263,7 +263,7 @@ describe("useSidebarTableMutationRuntime SAP HANA schema-scoped actions", () => 
     expect(sidebarDangerRunningCancel.value).toBeTypeOf("function");
   });
 
-  it("shows a cancelled toast when the user explicitly cancels the running query", async () => {
+  it("reports an unknown outcome when the user cancels a query that already reached the database", async () => {
     const { feature } = runtime("");
     mocks.cancelQuery.mockResolvedValueOnce(true);
     mocks.executeWithProductionGuard.mockImplementationOnce(async (_node: unknown, _sql: unknown, options: { markDispatched: () => void }) => {
@@ -275,7 +275,7 @@ describe("useSidebarTableMutationRuntime SAP HANA schema-scoped actions", () => 
     await feature.confirmEmptyTable();
 
     expect(mocks.cancelQuery).toHaveBeenCalledOnce();
-    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationCancelled", 3000);
+    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationOutcomeUnknown", 6000);
     expect(mocks.toast).not.toHaveBeenCalledWith("contextMenu.tableOperationTimedOut", { persistent: true });
     expect(mocks.toast).not.toHaveBeenCalledWith("contextMenu.tableOperationFailed", { persistent: true });
     expect(sidebarDangerRunningExecutionId.value).toBe("");
@@ -309,7 +309,7 @@ describe("useSidebarTableMutationRuntime SAP HANA schema-scoped actions", () => 
     resolveCancel(true);
     await operationPromise;
 
-    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationCancelled", 3000);
+    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationOutcomeUnknown", 6000);
     expect(mocks.toast).not.toHaveBeenCalledWith("contextMenu.tableOperationCancelUnconfirmed", { persistent: true });
     expect(mocks.toast).not.toHaveBeenCalledWith("contextMenu.tableOperationCancelPending", 6000);
     expect(sidebarDangerRunningExecutionId.value).toBe("");
@@ -374,7 +374,7 @@ describe("useSidebarTableMutationRuntime SAP HANA schema-scoped actions", () => 
     mocks.cancelQuery.mockResolvedValueOnce(true);
     await sidebarDangerRunningCancel.value?.();
 
-    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationCancelled", 3000);
+    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationOutcomeUnknown", 6000);
     expect(sidebarDangerRunningExecutionId.value).toBe("");
     expect(sidebarDangerRunningCancel.value).toBeNull();
   });
@@ -452,7 +452,7 @@ describe("useSidebarTableMutationRuntime SAP HANA schema-scoped actions", () => 
       vi.useRealTimers();
     }
 
-    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationCancelled", 3000);
+    expect(mocks.toast).toHaveBeenCalledWith("contextMenu.tableOperationOutcomeUnknown", 6000);
     expect(sidebarDangerRunningExecutionId.value).toBe("");
   });
 

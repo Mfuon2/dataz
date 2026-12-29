@@ -75,7 +75,9 @@ vi.mock("@/components/ui/ToolbarOverflowMenu.vue", () => ({ default: { render: (
 vi.mock("@/components/ui/CustomContextMenu.vue", () => ({
   default: defineComponent({
     props: { items: { type: [Array, Function], default: () => [] } },
-    setup(props, { slots }) {
+    setup(props, { slots, expose }) {
+      // ObjectBrowser opens its workspace menu through the exposed handler.
+      expose({ onContextMenu: () => {} });
       return () =>
         slots.default?.({
           onContextMenu: () => {

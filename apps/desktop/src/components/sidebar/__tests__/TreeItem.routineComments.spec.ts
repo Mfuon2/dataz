@@ -11,6 +11,8 @@ const commentMode = ref("comment-inline");
 const allowHorizontalScroll = ref(false);
 
 const connectionStore = {
+  orderByPinnedTreeNodes: <T>(items: readonly T[]) => [...items],
+  sidebarTableSizeBytes: (node: { sizeBytes?: number | null }) => node.sizeBytes,
   activeConnectionId: "connection-1",
   connectedIds: new Set(["connection-1"]),
   connectingIds: new Set<string>(),

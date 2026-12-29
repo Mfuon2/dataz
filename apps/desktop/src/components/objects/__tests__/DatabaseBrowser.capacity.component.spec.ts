@@ -30,10 +30,7 @@ vi.mock("@/lib/backend/api", () => ({
 }));
 
 vi.mock("@/stores/connectionStore", () => ({
-  useConnectionStore: () => ({
-    setDefaultDatabase: vi.fn(),
-    clearDefaultDatabase: vi.fn(),
-  }),
+  useConnectionStore: () => ({ orderByPinnedTreeNodes: <T>(items: readonly T[]) => [...items], sidebarTableSizeBytes: (node: { sizeBytes?: number | null }) => node.sizeBytes, setDefaultDatabase: vi.fn(), clearDefaultDatabase: vi.fn() }),
 }));
 
 vi.mock("@/stores/queryStore", () => ({
