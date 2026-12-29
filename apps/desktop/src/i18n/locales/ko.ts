@@ -2046,7 +2046,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "SSH exec 채널 대체(nc) 활성화",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "이 호스트에 연결할 때 사용하는 선택적 OpenSSH ProxyCommand입니다(예: nc %h %p, cloudflared access ssh --hostname %h). 허용되는 도우미: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "이 호스트에 연결할 때 사용하는 선택적 OpenSSH ProxyCommand입니다(예: nc %h %p, cloudflared access ssh --hostname %h). 허용되는 도우미: nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "SSH 제한 시간 (초)",
     sshHops: "터널 / 프록시 계층",
     sshHopAdd: "SSH 계층 추가",

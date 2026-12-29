@@ -2518,7 +2518,7 @@ export default {
     sshAllowExecChannelProxy: "Enable SSH exec-channel fallback (nc)",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "Optional OpenSSH ProxyCommand used to reach this host, for example nc %h %p or cloudflared access ssh --hostname %h. Accepted helpers: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "Optional OpenSSH ProxyCommand used to reach this host, for example nc %h %p or cloudflared access ssh --hostname %h. Accepted helpers: nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "SSH Timeout (seconds)",
     sshHops: "Tunnel / Proxy Layers",
     sshHopAdd: "Add SSH layer",

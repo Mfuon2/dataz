@@ -2288,7 +2288,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "เปิดใช้ทางเลือก SSH Exec-channel (nc)",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "OpenSSH ProxyCommand ที่เป็นตัวเลือกสำหรับเข้าถึง Host นี้ เช่น nc %h %p หรือ cloudflared access ssh --hostname %h Helper ที่ยอมรับ: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh",
+    sshProxyCommandHint: "OpenSSH ProxyCommand ที่เป็นตัวเลือกสำหรับเข้าถึง Host นี้ เช่น nc %h %p หรือ cloudflared access ssh --hostname %h Helper ที่ยอมรับ: nc, ncat, netcat, cloudflared, socat, connect, corkscrew",
     sshConnectTimeout: "Timeout SSH (วินาที)",
     sshHops: "ชั้น Tunnel / Proxy",
     sshHopAdd: "เพิ่มชั้น SSH",

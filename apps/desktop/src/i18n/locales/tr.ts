@@ -1416,7 +1416,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "SSH exec-channel yedeğini (nc) etkinleştir",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "Bu ana bilgisayara ulaşmak için isteğe bağlı OpenSSH ProxyCommand, örn. nc %h %p veya cloudflared access ssh --hostname %h. İzin verilen yardımcılar: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "Bu ana bilgisayara ulaşmak için isteğe bağlı OpenSSH ProxyCommand, örn. nc %h %p veya cloudflared access ssh --hostname %h. İzin verilen yardımcılar: nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "SSH Zaman Aşımı (saniye)",
     sshHops: "Tünel / Proxy Katmanları",
     sshHopAdd: "SSH katmanı ekle",
