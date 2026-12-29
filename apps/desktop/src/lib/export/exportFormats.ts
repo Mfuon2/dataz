@@ -1,12 +1,14 @@
 import type { DatabaseType, QueryResult } from "@/types/database";
 import * as api from "@/lib/backend/api";
-import { escapeCsvField, type CsvQuoteMode } from "@/lib/export/csvQuoteMode";
+import { escapeCsvField, type CsvQuoteMode, type CsvExportMode } from "@/lib/export/csvQuoteMode";
 import { DEFAULT_CSV_NULL_LITERAL } from "@/lib/export/csvNullMode";
 import type { SqlInsertDialect, SqlInsertMode } from "@/lib/export/sqlInsertMode";
 
 export type ExportCellValue = string | number | boolean | null;
 
-export function formatCsv(columns: string[], rows: ExportCellValue[][], quoteMode: CsvQuoteMode = "all", nullLiteral: string = DEFAULT_CSV_NULL_LITERAL): string {
+export function formatCsv(columns: string[], rows: ExportCellValue[][], mode: CsvExportMode = "all", nullLiteral: string = DEFAULT_CSV_NULL_LITERAL): string {
+  const excel = mode === "allExcel" || mode === "necessaryExcel";
+  const quoteMode: CsvQuoteMode = mode === "necessary" || mode === "necessaryExcel" ? "necessary" : "all";
   const header = columns.map((column) => escapeCsvField(column, quoteMode)).join(",");
   // Write NULL as a distinct literal and empty strings as empty fields, otherwise importers can't tell them apart
   // (empty strings would be turned back into NULL when written to NOT NULL DEFAULT '' columns).
@@ -15,7 +17,18 @@ export function formatCsv(columns: string[], rows: ExportCellValue[][], quoteMod
   // string and errors on integer columns), and ClickHouse's CSV reader fails on `\N` inside quotes; only a bare `\N` is
   // the NULL they share with MySQL. The literal is quoted only when it contains the delimiter, quotes or newlines.
   const nullField = nullLiteral ? escapeCsvField(nullLiteral, "necessary") : "";
-  const body = rows.map((row) => row.map((cell) => (cell === null ? nullField : escapeCsvField(String(cell), quoteMode))).join(",")).join("\n");
+  const body = rows
+    .map((row) =>
+      row
+        .map((cell) => {
+          if (cell === null) return nullField;
+          const text = String(cell);
+          if (excel && text.length <= 255 && /^-?[0-9]{12,}$/.test(text)) return `"=""${text}"""`;
+          return escapeCsvField(text, quoteMode);
+        })
+        .join(","),
+    )
+    .join("\n");
   return `${header}\n${body}`;
 }
 

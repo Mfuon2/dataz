@@ -1205,6 +1205,7 @@ const editDamengClientBinDir = ref(settingsStore.editorSettings.damengClientBinD
 const editAutoOpenExportFolder = ref(settingsStore.editorSettings.autoOpenExportFolder);
 const editApplyColumnFormattersOnExport = ref(settingsStore.editorSettings.applyColumnFormattersOnExport);
 const editCsvWithoutBom = ref(settingsStore.editorSettings.csvWithoutBom);
+const editCsvLongIntegerAsText = ref(settingsStore.editorSettings.csvLongIntegerAsText);
 const editCsvQuoteMode = ref<CsvQuoteMode>(settingsStore.editorSettings.csvQuoteMode);
 const editCsvNullMode = ref<CsvNullMode>(settingsStore.editorSettings.csvNullMode);
 const editQueryResultExportFileNameSource = ref<QueryResultExportFileNameSource>(settingsStore.editorSettings.queryResultExportFileNameSource);
@@ -1655,6 +1656,7 @@ function currentEditorSettingsDraft(): EditorSettingsDraft {
     autoOpenExportFolder: editAutoOpenExportFolder.value,
     applyColumnFormattersOnExport: editApplyColumnFormattersOnExport.value,
     csvWithoutBom: editCsvWithoutBom.value,
+    csvLongIntegerAsText: editCsvLongIntegerAsText.value,
     csvQuoteMode: editCsvQuoteMode.value,
     csvNullMode: editCsvNullMode.value,
     queryResultExportFileNameSource: editQueryResultExportFileNameSource.value,
@@ -2538,6 +2540,7 @@ function syncEditorSettingsDraftFromStore() {
   editAutoOpenExportFolder.value = settingsStore.editorSettings.autoOpenExportFolder;
   editApplyColumnFormattersOnExport.value = settingsStore.editorSettings.applyColumnFormattersOnExport;
   editCsvWithoutBom.value = settingsStore.editorSettings.csvWithoutBom;
+  editCsvLongIntegerAsText.value = settingsStore.editorSettings.csvLongIntegerAsText;
   editCsvQuoteMode.value = settingsStore.editorSettings.csvQuoteMode;
   editCsvNullMode.value = settingsStore.editorSettings.csvNullMode;
   editQueryResultExportFileNameSource.value = settingsStore.editorSettings.queryResultExportFileNameSource;
@@ -2753,6 +2756,7 @@ const editorSettingsDraftRefs: EditorSettingsDraftRefMap = {
   autoOpenExportFolder: editAutoOpenExportFolder,
   applyColumnFormattersOnExport: editApplyColumnFormattersOnExport,
   csvWithoutBom: editCsvWithoutBom,
+  csvLongIntegerAsText: editCsvLongIntegerAsText,
   csvQuoteMode: editCsvQuoteMode,
   csvNullMode: editCsvNullMode,
   queryResultExportFileNameSource: editQueryResultExportFileNameSource,
@@ -3487,6 +3491,7 @@ function resetDefaultsForTab(tab: SettingsCategory) {
     editAutoOpenExportFolder.value = DEFAULT_EDITOR_SETTINGS.autoOpenExportFolder;
     editApplyColumnFormattersOnExport.value = DEFAULT_EDITOR_SETTINGS.applyColumnFormattersOnExport;
     editCsvWithoutBom.value = DEFAULT_EDITOR_SETTINGS.csvWithoutBom;
+    editCsvLongIntegerAsText.value = DEFAULT_EDITOR_SETTINGS.csvLongIntegerAsText;
     editCsvQuoteMode.value = DEFAULT_EDITOR_SETTINGS.csvQuoteMode;
     editCsvNullMode.value = DEFAULT_EDITOR_SETTINGS.csvNullMode;
     editQueryResultExportFileNameSource.value = DEFAULT_EDITOR_SETTINGS.queryResultExportFileNameSource;
@@ -3706,6 +3711,7 @@ function resetAllDefaults() {
   editAutoOpenExportFolder.value = DEFAULT_EDITOR_SETTINGS.autoOpenExportFolder;
   editApplyColumnFormattersOnExport.value = DEFAULT_EDITOR_SETTINGS.applyColumnFormattersOnExport;
   editCsvWithoutBom.value = DEFAULT_EDITOR_SETTINGS.csvWithoutBom;
+  editCsvLongIntegerAsText.value = DEFAULT_EDITOR_SETTINGS.csvLongIntegerAsText;
   editCsvQuoteMode.value = DEFAULT_EDITOR_SETTINGS.csvQuoteMode;
   editCsvNullMode.value = DEFAULT_EDITOR_SETTINGS.csvNullMode;
   editQueryResultExportFileNameSource.value = DEFAULT_EDITOR_SETTINGS.queryResultExportFileNameSource;
@@ -12349,6 +12355,13 @@ onUnmounted(() => {
                 <div class="flex items-center justify-between gap-4">
                   <Label for="csv-without-bom">{{ t("settings.csvWithoutBom") }}</Label>
                   <Switch id="csv-without-bom" v-model="editCsvWithoutBom" />
+                </div>
+                <div class="flex items-start justify-between gap-4">
+                  <div class="min-w-0 space-y-0.5">
+                    <Label for="csv-long-integer-as-text">{{ t("settings.csvLongIntegerAsText") }}</Label>
+                    <p class="text-xs text-muted-foreground">{{ t("settings.csvLongIntegerAsTextDescription") }}</p>
+                  </div>
+                  <Switch id="csv-long-integer-as-text" v-model="editCsvLongIntegerAsText" />
                 </div>
                 <div class="flex items-start justify-between gap-4">
                   <div class="min-w-0 space-y-0.5">

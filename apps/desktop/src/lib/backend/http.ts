@@ -285,7 +285,7 @@ import type { QueryEditability } from "@/lib/sql/sqlAnalysis";
 import type { PluginTableMetadata, PluginTableMetadataRequest } from "@/types/pluginSchemaMetadata";
 import type { PluginDataGrant, PluginDataQueryRequest, PluginDataQueryResult } from "@/types/pluginData";
 import type { PluginToolPreview } from "@/types/pluginAiTools";
-import type { CsvQuoteMode } from "@/lib/export/csvQuoteMode";
+import type { CsvExportMode } from "@/lib/export/csvQuoteMode";
 import type { MigrationPreflight, MigrationReport, CredentialResetPreparation, CredentialResetReport } from "./migration";
 export type { MigrationPreflight, MigrationReport } from "./migration";
 export const openTemporaryWorkspace = (): Promise<void> => Promise.reject(new Error("Temporary workspaces require Dataz Desktop"));
@@ -1955,7 +1955,7 @@ export interface SnapshotExportRequest {
   columns: string[];
   rows: unknown[][];
   cells: Array<{ rowIndex: number; columnIndex: number; valueRef: string }>;
-  quoteMode?: "all" | "necessary";
+  quoteMode?: CsvExportMode;
   nullLiteral?: string | null;
 }
 
@@ -4210,7 +4210,7 @@ export async function createQueryResultTempFile(_extension = "xlsx"): Promise<st
   throw new Error("Opening query results in an external application is only available in the desktop app");
 }
 
-export async function exportQueryResultCsv(filePath: string, columns: string[], rows: readonly (readonly XlsxCellValue[])[], csvQuoteMode: CsvQuoteMode = "all", nullLiteral?: string, csvWithoutBom = false): Promise<void> {
+export async function exportQueryResultCsv(filePath: string, columns: string[], rows: readonly (readonly XlsxCellValue[])[], csvQuoteMode: CsvExportMode = "all", nullLiteral?: string, csvWithoutBom = false): Promise<void> {
   const { formatCsv } = await import("@/lib/export/exportFormats");
   const content = formatCsv(columns, rows as (string | number | boolean | null)[][], csvQuoteMode, nullLiteral);
   const fileName = filePath.split(/[\\/]/).pop() || "export.csv";
@@ -4256,19 +4256,23 @@ export async function exportQueryResultXlsx(
   _dateTimeFormat?: string,
   headerCommentRows?: boolean,
   bigintAsText?: boolean,
+  fontFamily?: string,
 ): Promise<void> {
   const { buildXlsxWorkbook } = await import("@/lib/export/xlsxExport");
-  const workbook = buildXlsxWorkbook({
-    sheetName: sheetName || "Export",
-    columns,
-    columnTypes,
-    columnComments,
-    rows,
-    numericColumnRightAlign,
-    autoFilter,
-    headerCommentRows,
-    bigintAsText,
-  });
+  const workbook = buildXlsxWorkbook(
+    {
+      sheetName: sheetName || "Export",
+      columns,
+      columnTypes,
+      columnComments,
+      rows,
+      numericColumnRightAlign,
+      autoFilter,
+      headerCommentRows,
+      bigintAsText,
+    },
+    fontFamily,
+  );
   const fileName = filePath.split(/[\\/]/).pop() || "export.xlsx";
   const blob = new Blob([new Uint8Array(workbook)], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -4296,9 +4300,13 @@ export async function exportQueryResultsXlsx(
   autoFilter?: boolean,
   _dateTimeFormat?: string,
   bigintAsText?: boolean,
+  fontFamily?: string,
 ): Promise<void> {
   const { buildXlsxWorkbookMulti } = await import("@/lib/export/xlsxExport");
-  const workbook = buildXlsxWorkbookMulti(worksheets.map((worksheet) => ({ ...worksheet, autoFilter: worksheet.autoFilter ?? autoFilter, bigintAsText })));
+  const workbook = buildXlsxWorkbookMulti(
+    worksheets.map((worksheet) => ({ ...worksheet, autoFilter: worksheet.autoFilter ?? autoFilter, bigintAsText })),
+    fontFamily,
+  );
   const fileName = filePath.split(/[\\/]/).pop() || "export.xlsx";
   const blob = new Blob([new Uint8Array(workbook)], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

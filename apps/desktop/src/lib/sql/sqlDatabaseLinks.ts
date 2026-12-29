@@ -41,10 +41,15 @@ function collectSqlXmlKeywordPositions(tokens: readonly SqlSemanticToken[]): Set
   return keywords;
 }
 
+export interface SqlDatabaseLinkRange {
+  start: number;
+  end: number;
+}
+
 // For SQL parsing only; doesn't extend Oracle metadata or UI features. Scans once per batch and keeps original positions so
 // parameter substitution and @set expansion both protect object links, and a loose prefix check can't swallow expressions or DDL parameters.
-export function collectSqlDatabaseLinkStarts(sql: string, databaseType?: DatabaseType): Set<number> {
-  const links = new Set<number>();
+export function collectSqlDatabaseLinkRanges(sql: string, databaseType?: DatabaseType): SqlDatabaseLinkRange[] {
+  const links: SqlDatabaseLinkRange[] = [];
   if ((databaseType !== "oracle" && databaseType !== "oceanbase-oracle" && databaseType !== "dameng") || !sql.includes("@")) return links;
   const isReservedKeyword = databaseType === "dameng" ? isDamengReservedKeyword : isOracleReservedKeyword;
   const tokens = tokenizeSqlSemantic(sql, "oracle")
@@ -106,7 +111,13 @@ export function collectSqlDatabaseLinkStarts(sql: string, databaseType?: Databas
         }
       }
     }
-    if (objectContext) links.add(token.span.start);
+    if (!objectContext) continue;
+    const quotedLink = token.text === "@" ? tokens[i + 1] : undefined;
+    links.push({ start: token.span.start, end: quotedLink?.kind === "quoted_identifier" ? quotedLink.span.end : token.span.end });
   }
   return links;
+}
+
+export function collectSqlDatabaseLinkStarts(sql: string, databaseType?: DatabaseType): Set<number> {
+  return new Set(collectSqlDatabaseLinkRanges(sql, databaseType).map((range) => range.start));
 }

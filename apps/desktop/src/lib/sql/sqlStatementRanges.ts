@@ -813,8 +813,9 @@ export function splitSqlStatementRanges(sql: string, databaseType?: DatabaseType
         const isOraclePlSql = typeof resolvedOraclePlSqlStatementEnd === "number";
         const isSapHanaScriptBlock = isSapHanaScriptBlockDatabase(databaseType) && statementStart !== -1 && startsWithSapHanaScriptBlock(sql.slice(statementStart, i), databaseType);
         const isFirebirdRoutineBlock = isFirebirdRoutineBlockDatabase(databaseType) && statementStart !== -1 && startsWithFirebirdRoutineBlock(sql.slice(statementStart, i));
+        const isSqliteTriggerBlock = isSqliteTriggerBlockDatabase(databaseType) && statementStart !== -1 && startsWithSqliteTriggerBlock(sql.slice(statementStart, i));
         const isDb2RoutineBlock = isDb2RoutineBlockDatabase(databaseType) && statementStart !== -1 && db2RoutineBlockStartsUpTo(i);
-        if (isOraclePlSql || isSapHanaScriptBlock || isFirebirdRoutineBlock || isDb2RoutineBlock) {
+        if (isOraclePlSql || isSapHanaScriptBlock || isFirebirdRoutineBlock || isSqliteTriggerBlock || isDb2RoutineBlock) {
           markContent(i);
           if (isOraclePlSql && i + 1 < resolvedOraclePlSqlStatementEnd) {
             i += 1;
@@ -825,6 +826,10 @@ export function splitSqlStatementRanges(sql: string, databaseType?: DatabaseType
             continue;
           }
           if (isFirebirdRoutineBlock && !firebirdRoutineBlockIsComplete(sql.slice(statementStart, i + 1))) {
+            i += 1;
+            continue;
+          }
+          if (isSqliteTriggerBlock && !sqliteTriggerBlockIsComplete(sql.slice(statementStart, i + 1))) {
             i += 1;
             continue;
           }
@@ -973,6 +978,7 @@ function splitStatementRangeAtSoftStarts(sql: string, statement: RawStatement, d
   if (keepsOracleStyleBlockTogether(statement.sql, databaseType, parameterOptions)) return [statement];
   if (isSapHanaScriptBlockStatement(statement.sql, databaseType)) return [statement];
   if (isFirebirdRoutineBlockStatement(statement.sql, databaseType)) return [statement];
+  if (isSqliteTriggerBlockDatabase(databaseType) && startsWithSqliteTriggerBlock(statement.sql)) return [statement];
   if (isDb2RoutineBlockStatement(statement.sql, databaseType)) return [statement];
   // Routine bodies contain top-level-looking SET/INSERT/SELECT lines that are not independent statements.
   if (isMysqlRoutineBlockDatabase(databaseType) && startsWithMysqlRoutineBlock(statement.sql, parameterOptions, databaseType)) return [statement];
@@ -1043,6 +1049,10 @@ function splitStatementRangeAtSoftStarts(sql: string, statement: RawStatement, d
       continue;
     }
 
+    if (isInsertUpsertActionContinuation(sql, boundaries[boundaries.length - 1].from, lineStart.from, lineStart.keyword, databaseType, parameterOptions)) {
+      continue;
+    }
+
     if (currentBodyKeyword === "ALTER" && isClickHouseAlterTableUpdateContinuation(sql, boundaries[boundaries.length - 1].from, lineStart.from, lineStart.keyword, databaseType)) {
       // ClickHouse mutations use UPDATE as the first ALTER TABLE action, not as
       // a standalone statement. Keep this dialect-specific to preserve soft boundaries elsewhere.
@@ -1050,6 +1060,10 @@ function splitStatementRangeAtSoftStarts(sql: string, statement: RawStatement, d
     }
 
     if (currentBodyKeyword === "ALTER" && isMysqlAlterTableTruncatePartitionContinuation(sql, boundaries[boundaries.length - 1].from, lineStart.from, lineStart.keyword, databaseType)) {
+      continue;
+    }
+
+    if (currentBodyKeyword === "ALTER" && isAlterTableReplaceContinuation(sql, boundaries[boundaries.length - 1].from, lineStart.from, lineStart.keyword, databaseType)) {
       continue;
     }
 
@@ -1554,6 +1568,15 @@ function isMysqlAlterTableTruncatePartitionContinuation(sql: string, statementFr
   return nextSqlWord(sql, lineStartFrom + keyword.length, databaseType) === "PARTITION";
 }
 
+function isAlterTableReplaceContinuation(sql: string, statementFrom: number, lineStartFrom: number, keyword: string, databaseType?: DatabaseType): boolean {
+  if ((databaseType !== "doris" && databaseType !== "starrocks") || keyword !== "REPLACE") return false;
+  if (!startsWithSqlWords(sql, statementFrom, ["ALTER", "TABLE"], databaseType)) return false;
+  // `REPLACE INTO` stays a statement of its own. StarRocks swaps tables with `SWAP WITH`,
+  // so only Doris has `REPLACE WITH`.
+  const next = nextSqlWord(sql, lineStartFrom + keyword.length, databaseType);
+  return next === "PARTITION" || (next === "WITH" && databaseType === "doris");
+}
+
 function isMergeActionContinuation(sql: string, statementFrom: number, lineStartFrom: number, keyword: string, databaseType?: DatabaseType, parameterOptions?: SqlParameterOptions): boolean {
   // Oracle (and friends) allow each MERGE action on its own line after
   // `WHEN ... MATCHED THEN`, e.g. `UPDATE SET ...` (#9516); only INSERT was
@@ -1563,6 +1586,76 @@ function isMergeActionContinuation(sql: string, statementFrom: number, lineStart
   const words = topLevelWordsBefore(sql, statementFrom, lineStartFrom, 5, databaseType, parameterOptions);
   if (keyword === "SET") return words[words.length - 1] === "UPDATE" && words.includes("THEN") && words.includes("MATCHED");
   return words[words.length - 1] === "THEN" && words.includes("WHEN") && words.includes("MATCHED");
+}
+
+function isInsertUpsertActionContinuation(sql: string, statementFrom: number, lineStartFrom: number, keyword: string, databaseType?: DatabaseType, parameterOptions?: SqlParameterOptions): boolean {
+  // INSERT ... ON CONFLICT / ON DUPLICATE KEY clauses may put SET/DO/UPDATE on
+  // its own line; those lines are part of the INSERT, not a new statement (#17195).
+  if (keyword !== "DO" && keyword !== "UPDATE" && keyword !== "SET") return false;
+  if (!/\b(?:CONFLICT|DUPLICATE)\b/i.test(sql.slice(statementFrom, lineStartFrom))) return false;
+  const { words, ends } = topLevelWordsInRange(sql, statementFrom, lineStartFrom, databaseType, parameterOptions);
+  if (!words.includes("INSERT")) return false;
+
+  let markerIndex = -1;
+  let duplicateKey = false;
+  for (let index = words.length - 1; index >= 0; index -= 1) {
+    if (words[index] === "CONFLICT" && words[index - 1] === "ON") {
+      // A JOIN predicate such as ON conflict.id = x.id has the same first
+      // two words. Check the original tokens before suppressing a boundary.
+      if (skipSqlTrivia(sql, ends[index - 1], ends[index], databaseType, parameterOptions) !== ends[index] - words[index].length) continue;
+      const target = skipSqlTrivia(sql, ends[index], sql.length, databaseType, parameterOptions);
+      if (sql[target] !== "(" && !startsWithSqlWords(sql, target, ["ON", "CONSTRAINT"], databaseType, parameterOptions) && !startsWithSqlWords(sql, target, ["DO", "NOTHING"], databaseType, parameterOptions) && !startsWithSqlWords(sql, target, ["DO", "UPDATE"], databaseType, parameterOptions))
+        continue;
+      markerIndex = index;
+      break;
+    }
+    if (words[index] === "KEY" && words[index - 1] === "DUPLICATE" && words[index - 2] === "ON") {
+      markerIndex = index;
+      duplicateKey = true;
+      break;
+    }
+  }
+  if (markerIndex === -1) return false;
+
+  const clauseWords = words.slice(markerIndex + 1);
+  if (duplicateKey) return keyword === "UPDATE" && !clauseWords.includes("UPDATE");
+
+  // Only the clause's own DO/UPDATE words advance the phase; identifiers in a
+  // conflict-target WHERE predicate (e.g. `WHERE set IS TRUE`) are ignored.
+  // A `DO` opens the action clause only when an action keyword follows it. The
+  // segment that ends at the line break is not where the token stream ends, so
+  // a bare trailing `DO` counts as the keyword only when the next line starts
+  // with `UPDATE`/`NOTHING` (`ON CONFLICT (id) DO\nUPDATE SET ...`); otherwise
+  // it is the last identifier of the predicate (`WHERE x = do\nDO NOTHING`, #17212).
+  let phase: "target" | "do" | "do_update" | "nothing" = "target";
+  let actionSetSeen = false;
+  // A `SET` in the conflict clause counts only when it opens an assignment
+  // (`SET col = ...`): the token scan crosses line breaks and comments, so a
+  // predicate identifier named `set` never qualifies, and a trailing `set` is
+  // judged by the next line's first token (#17212). A quoted or parenthesized
+  // target list stays classified as the clause keyword as before, because
+  // `identifier =` cannot be verified there without parsing the target.
+  const opensAssignment = (clauseIndex: number): boolean => {
+    const from = ends[markerIndex + 1 + clauseIndex];
+    const next = nextNonWhitespaceChar(sql, from);
+    if (next === "(" || next === '"' || next === "`" || next === "[") return true;
+    const target = nextSqlWordToken(sql, from, databaseType, parameterOptions);
+    return target !== null && nextNonWhitespaceChar(sql, target.end) === "=";
+  };
+  for (let index = 0; index < clauseWords.length; index += 1) {
+    const word = clauseWords[index];
+    if (phase === "target" && word === "DO") {
+      const next = clauseWords[index + 1] ?? keyword;
+      if (next === "UPDATE" || next === "NOTHING") phase = "do";
+    } else if (phase === "do" && word === "UPDATE") phase = "do_update";
+    else if (phase === "do" && word === "NOTHING") phase = "nothing";
+    else if (phase === "do_update" && word === "SET") actionSetSeen = true;
+    else if (phase === "target" && word === "SET" && opensAssignment(index)) actionSetSeen = true;
+  }
+  if (keyword === "DO") return phase === "target";
+  if (keyword === "UPDATE") return phase === "do";
+  if (phase === "do_update") return !actionSetSeen;
+  return phase === "target" && !actionSetSeen;
 }
 
 function startsWithMysqlCreateTable(sql: string, statementFrom: number): boolean {
@@ -2306,6 +2399,10 @@ function isFirebirdRoutineBlockDatabase(databaseType?: DatabaseType): boolean {
   return databaseType === "firebird";
 }
 
+function isSqliteTriggerBlockDatabase(databaseType?: DatabaseType): boolean {
+  return databaseType === "sqlite" || databaseType === "rqlite" || databaseType === "turso" || databaseType === "cloudflare-d1";
+}
+
 function isFirebirdRoutineBlockStatement(sql: string, databaseType?: DatabaseType): boolean {
   return isFirebirdRoutineBlockDatabase(databaseType) && startsWithFirebirdRoutineBlock(sql);
 }
@@ -2759,8 +2856,25 @@ function startsWithFirebirdRoutineBlock(sql: string): boolean {
 }
 
 function firebirdRoutineBlockIsComplete(sql: string): boolean {
-  if (!startsWithFirebirdRoutineBlock(sql)) return false;
+  return startsWithFirebirdRoutineBlock(sql) && beginEndBlockIsClosed(sql);
+}
 
+/** SQLite `CREATE [TEMP | TEMPORARY] TRIGGER ...`; its body is `BEGIN ... END`. */
+function startsWithSqliteTriggerBlock(sql: string): boolean {
+  const [first, second, third] = oraclePlSqlWords(sql);
+  if (first !== "CREATE") return false;
+  return second === "TRIGGER" || ((second === "TEMP" || second === "TEMPORARY") && third === "TRIGGER");
+}
+
+function sqliteTriggerBlockIsComplete(sql: string): boolean {
+  // Match sqlite3_complete(): a WHEN expression may end with CASE ... END just before BEGIN.
+  const tokens = oraclePlSqlTokens(sql, undefined, true);
+  const n = tokens.length;
+  return tokens[n - 3]?.kind === "semicolon" && tokens[n - 2]?.value === "END" && tokens[n - 1]?.kind === "semicolon";
+}
+
+/** Whether a Firebird BEGIN ... END body (including CASE expressions) has closed. */
+function beginEndBlockIsClosed(sql: string): boolean {
   const tokens = oraclePlSqlTokens(sql);
   let blockDepth = 0;
   let caseDepth = 0;
@@ -3129,7 +3243,7 @@ function oraclePlSqlWordValues(tokens: readonly OraclePlSqlToken[]): string[] {
   return tokens.filter((token) => token.kind === "word").map((token) => token.value);
 }
 
-function oraclePlSqlTokens(sql: string, databaseType?: DatabaseType): OraclePlSqlToken[] {
+function oraclePlSqlTokens(sql: string, databaseType?: DatabaseType, sqliteQuotes = false): OraclePlSqlToken[] {
   const tokens: OraclePlSqlToken[] = [];
   let state: QuoteState | "lineComment" = "none";
   let i = 0;
@@ -3186,6 +3300,17 @@ function oraclePlSqlTokens(sql: string, databaseType?: DatabaseType): OraclePlSq
     }
     if (ch === '"') {
       state = "double";
+      i += 1;
+      continue;
+    }
+    if (sqliteQuotes && ch === "[") {
+      const close = sql.indexOf("]", i + 1);
+      i = close === -1 ? sql.length : close + 1;
+      continue;
+    }
+    if (sqliteQuotes && ch === "`") {
+      i += 1;
+      while (i < sql.length && (sql[i] !== "`" || sql[i + 1] === "`")) i += sql[i] === "`" ? 2 : 1;
       i += 1;
       continue;
     }

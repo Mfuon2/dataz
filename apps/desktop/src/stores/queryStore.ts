@@ -2,6 +2,7 @@ import { cloneBatchSqlExecution, touchResult, clearResultRuns, activeResultRunOw
 import { clearResultNavigationState, publishResultGeneration, applyLocalSortView, type ResultPublicationOrigin } from "@/lib/query/results/resultViewState";
 import { markQueryResultRowsRaw, markQueryResultsRowsRaw, assignDisplayedResult, releaseTabResultObjectPayloads } from "@/lib/query/results/resultPayload";
 import { createResultLifecycle } from "@/lib/query/results/resultLifecycle";
+import { csvExportMode } from "@/lib/export/csvQuoteMode";
 import { shouldReportOracleCompilationErrors } from "@/lib/query/oracleCompilationErrors";
 import { hasShortDataGridSqlPage } from "@/lib/dataGrid/dataGridPagination";
 import { createQueryRequestTiming } from "@/lib/queryRequestTiming";
@@ -134,6 +135,7 @@ import {
   jdbcConnectionUsesDriverRowOffset,
   metadataSchemaForConnection,
   sqlServerQualifiesSqlWithTabSchema,
+  isMaxComputeJdbcConnection,
 } from "@/lib/database/jdbcDialect";
 import { frontendDeadlineForConnection, queryTimeoutSecsForConnection } from "@/lib/sql/queryTimeout";
 import { queryResultNameFromPreamble, queryResultSourceLabel, queryResultSourceNameParts } from "@/lib/sql/queryResultSource";
@@ -10209,24 +10211,48 @@ export const useQueryStore = defineStore("query", () => {
     return fetchCapturedTabResultForExport(tab, onProgress, probeRowLimit);
   }
 
-  function captureTabResultForExport(id: string) {
+  function captureTabResultForExport(id: string, batchResult?: QueryResult) {
     const source = tabs.value.find((tab) => tab.id === id);
     if (!source?.result) return undefined;
+    const location = queryResultExecutionLocation(source);
+    const connStore = useConnectionStore();
+    if (batchResult) {
+      // Never fall back to the editor or replay an entire script to fill a sheet.
+      if (source.mode !== "query" || !source.results?.includes(batchResult) || !batchResult.sourceStatement?.trim() || exportTxnSessionId(source) || source.autoCommitOpenTransaction || batchResult.manual_transaction_session_id) return undefined;
+      const run = source.resultRuns?.find((entry) => entry.id === source.activeResultRunId);
+      const batch = source.batchSqlExecution;
+      if (batch?.executionTarget && batch.executionId === batchResult.sourceExecutionId) Object.assign(location, batch.executionTarget);
+      else if (run?.connectionId && !activeResultExecutionTarget(id) && run.connectionId !== location.connectionId) return undefined;
+      const databaseType = effectiveDatabaseTypeForConnection(connStore.getConfig(location.connectionId));
+      const damengSchema = damengResultSchemas.get(toRaw(batchResult));
+      if (damengSchema) location.schema = damengSchema.schema;
+      for (const previous of source.results) {
+        if (previous === batchResult) break;
+        if (!previous.execution_error && previous.sourceStatement) location.database = useDatabaseFromStatement(previous.sourceStatement, databaseType) ?? location.database;
+      }
+      const sql = (source.result === batchResult && source.resultSortedSql) || batchResult.sourceStatement;
+      const assessment = classifySqlRisk(databaseType === "mysql" ? stripMysqlClientDisplayCommand(sql) : sql, { dialect: databaseType });
+      if (assessment.risk !== "read" || assessment.statements.length !== 1 || !["select", "with"].includes(assessment.statements[0]?.firstKeyword ?? "")) return undefined;
+    }
     const tab: QueryTab = {
       ...source,
-      result: cloneTabDraft(source.result),
-      tableMeta: source.tableMeta ? cloneTabDraft(source.tableMeta) : undefined,
-      queryAnalysis: source.queryAnalysis ? cloneTabDraft(source.queryAnalysis) : undefined,
+      // A batch reader always starts at offset zero. Keep only its own query
+      // metadata, never the active sheet's rows, sort, count or page state.
+      result: batchResult ? { ...batchResult, rows: [] } : cloneTabDraft(source.result),
+      resultSortedSql: !batchResult || source.result === batchResult ? source.resultSortedSql : undefined,
+      resultPageLimit: batchResult ? batchResult.sqlPage?.limit : source.resultPageLimit,
+      resultTotalRowCount: batchResult ? undefined : source.resultTotalRowCount,
+      tableMeta: !batchResult && source.tableMeta ? cloneTabDraft(source.tableMeta) : undefined,
+      queryAnalysis: !batchResult && source.queryAnalysis ? cloneTabDraft(source.queryAnalysis) : undefined,
     };
-    const location = { ...queryResultExecutionLocation(source) };
     const settings = { ...settingsStore.editorSettings };
-    const connStore = useConnectionStore();
     const config = connStore.getConfig(location.connectionId);
     const fingerprint = config ? connectionConfigFingerprint(config) : undefined;
     const txnSessionId = exportTxnSessionId(source);
     const transactionEpoch = manualTransactionTargetEpoch(source);
     const capture = {
       location,
+      batch: !!batchResult,
       settings,
       clientSessionId: `${tabClientSessionId(tab, "export")}:${uuid()}`,
       assertCurrent() {
@@ -10259,7 +10285,7 @@ export const useQueryStore = defineStore("query", () => {
     tab: QueryTab,
     onProgress?: (info: { rowsExported: number; totalRows: number | null }) => void,
     probeRowLimit = false,
-    capture?: { location: ReturnType<typeof queryResultExecutionLocation>; settings: typeof settingsStore.editorSettings; clientSessionId: string; assertCurrent: () => void; control?: ExportReadControl },
+    capture?: { location: ReturnType<typeof queryResultExecutionLocation>; batch: boolean; settings: typeof settingsStore.editorSettings; clientSessionId: string; assertCurrent: () => void; control?: ExportReadControl },
   ): Promise<QueryResult | undefined> {
     if (!tab.result) return undefined;
     const settings = capture?.settings ?? settingsStore.editorSettings;
@@ -10457,6 +10483,7 @@ export const useQueryStore = defineStore("query", () => {
     // can use another session and see a different table behind a temporary name.
     // Appended segments retain resultPageOffset=0, so inspect their last page.
     const sourceSnapshotComplete =
+      !capture?.batch &&
       sourceResult.has_more === false &&
       sourceResult.page_has_more !== true &&
       !sourceResult.truncated &&
@@ -10532,7 +10559,7 @@ export const useQueryStore = defineStore("query", () => {
     const exportSettings = settings;
     // Database transfers read one extra row to distinguish a complete result at
     // the limit from a partial export, without relying on a cached COUNT.
-    const exportRowLimit = exportSettings.exportRowLimitEnabled ? exportSettings.exportRowLimit + (probeRowLimit ? 1 : 0) : Number.POSITIVE_INFINITY;
+    const exportRowLimit = exportSettings.exportRowLimitEnabled ? exportSettings.exportRowLimit + (probeRowLimit || capture?.batch ? 1 : 0) : Number.POSITIVE_INFINITY;
 
     if (effectiveDbType === "mongodb") {
       let mongoCommand;
@@ -10665,6 +10692,7 @@ export const useQueryStore = defineStore("query", () => {
         sessionId = nextSessionId;
         results.forEach(validateResult);
         check();
+        if (capture?.batch && results.length !== 1) throw new Error(i18n.global.t("grid.exportDatabaseIncomplete"));
         if (probeRowLimit && (result.execution_error || result.server_message || result.large_value_cells?.length)) throw new Error(i18n.global.t("grid.exportDatabaseIncomplete"));
         if ((probeRowLimit || capture) && columns.length > 0 && (result.columns.length !== columns.length || result.columns.some((column, index) => column !== columns[index]))) throw new Error(i18n.global.t("grid.exportDatabaseIncomplete"));
         if ((probeRowLimit || capture) && columnTypes.length > 0 && result.column_types?.length && (columnTypes.length !== result.column_types.length || result.column_types.some((type, index) => type !== columnTypes[index]))) throw new Error(i18n.global.t("grid.exportDatabaseIncomplete"));
@@ -10679,7 +10707,7 @@ export const useQueryStore = defineStore("query", () => {
         rows.push(...result.rows);
         executionTimeMs += result.execution_time_ms ?? 0;
         onProgress?.({ rowsExported: rows.length, totalRows });
-        const shouldFetchNextPage = plan.useAgentResultSession ? result.has_more === true : result.rows.length >= plan.pageLimit || (probeRowLimit && result.has_more === true);
+        const shouldFetchNextPage = plan.useAgentResultSession ? result.has_more === true : result.rows.length >= plan.pageLimit || ((probeRowLimit || capture?.batch) && result.has_more === true);
         if (!shouldFetchNextPage || rows.length >= exportRowLimit) break;
         offset += result.rows.length;
       }
@@ -10705,6 +10733,7 @@ export const useQueryStore = defineStore("query", () => {
       }
     }
 
+    if (capture?.batch && exportSettings.exportRowLimitEnabled && rows.length > exportSettings.exportRowLimit) throw new Error(i18n.global.t("grid.exportDatabaseRowLimit", { limit: exportSettings.exportRowLimit }));
     if (capture && incomplete) throw new Error(i18n.global.t("grid.exportDatabaseIncomplete"));
     return resultForTransfer({
       columns: columns.length ? columns : sourceResult.columns,
@@ -10732,10 +10761,9 @@ export const useQueryStore = defineStore("query", () => {
     const fingerprint = originalConfig ? connectionConfigFingerprint(originalConfig) : undefined;
     const settings = { ...useSettingsStore().editorSettings };
     const baseSql = queryResultBaseSql(tab);
-    const resultStatementIndex = sourceResult.statement_index;
+    const resultStatementIndex = sourceResult.statement_index ?? 0;
     const batchSql = tab.resultBaseSql ?? tab.lastExecutedSql ?? tab.sql;
     const sourceStatement = sourceResult.sourceStatement;
-    const truncated = sourceResult.truncated;
     const sourceTotalRows = tab.resultTotalRowCount;
     const exportClientSessionPrefix = tabClientSessionId(tab, "export");
     const sourceClientSessionId = tab.resultClientSessionId ?? tabClientSessionId(tab);
@@ -10761,11 +10789,17 @@ export const useQueryStore = defineStore("query", () => {
       const useAgentCursor = usesAgentCursorForQuery(conn?.db_type, conn?.driver_profile);
       const executableSql = effectiveDbType === "mysql" ? stripMysqlClientDisplayCommand(sql) : sql;
       const queryBaseSql = effectiveDbType === "mysql" ? stripMysqlClientDisplayCommand(baseSql) : baseSql;
-      // The export runs on its own session, so replay earlier statements of the batch: PostgreSQL
-      // temp tables, MySQL user variables (#13111). The backend keeps only side-effect-free ones.
-      const replaysBatchSetup = effectiveDbType === "postgres" || effectiveDbType === "mysql";
-      const batchStatements = replaysBatchSetup && truncated === true && Number.isInteger(resultStatementIndex) && resultStatementIndex! > 0 ? splitSqlStatementRanges(batchSql, effectiveDbType) : [];
-      const setupSql = batchStatements[resultStatementIndex!]?.sql === sourceStatement ? batchStatements.slice(0, resultStatementIndex).map((statement) => statement.sql) : undefined;
+      // SQL pagination can return a full page without setting driver truncation.
+      // The backend filters the original batch prefix for supported MySQL
+      // variable assignments, PostgreSQL temporary-table setup, or MaxCompute settings.
+      const replaysBatchSetup = effectiveDbType === "mysql" || effectiveDbType === "postgres" || isMaxComputeJdbcConnection(conn);
+      let setupSql: string[] | undefined;
+      if (replaysBatchSetup && sourceStatement && Number.isInteger(resultStatementIndex) && resultStatementIndex > 0) {
+        const batchStatements = splitSqlStatementRanges(batchSql, effectiveDbType);
+        if (batchStatements[resultStatementIndex]?.sql === sourceStatement) {
+          setupSql = batchStatements.slice(0, resultStatementIndex).map((statement) => statement.sql);
+        }
+      }
       const rowLimit = settings.exportRowLimitEnabled ? settings.exportRowLimit : null;
       const totalRows = typeof sourceTotalRows === "number" ? (rowLimit === null ? sourceTotalRows : Math.min(sourceTotalRows, rowLimit)) : null;
       const clientSessionId = `${exportClientSessionPrefix}:${options.exportId}`;
@@ -10791,7 +10825,7 @@ export const useQueryStore = defineStore("query", () => {
         timeoutSecs: queryTimeoutSecsForConnection(conn, settings.globalQueryTimeoutSecs),
         keysetOptimizationEnabled: settings.queryExportKeysetOptimizationEnabled,
         csvWithoutBom: settings.csvWithoutBom,
-        csvQuoteMode: settings.csvQuoteMode,
+        csvQuoteMode: csvExportMode(settings),
         clientSessionId,
         ...(conn?.db_type === "mysql" && effectiveDbType === "mysql" && !useAgentCursor && !txnSessionId ? { sourceClientSessionId } : {}),
         txnSessionId,
@@ -10811,7 +10845,7 @@ export const useQueryStore = defineStore("query", () => {
     return captureQueryResultExportRequest(id)?.(options);
   }
 
-  async function exportQuerySqlDirect(id: string, sql: string, format: "csv" | "xlsx" | "txt", filePath: string, columnComments?: (string | null)[]) {
+  async function exportQuerySqlDirect(id: string, sql: string, format: "csv" | "xlsx" | "txt", filePath: string, columnComments?: (string | null)[], setupSql?: string[]) {
     const source = tabs.value.find((item) => item.id === id);
     if (!source || source.mode !== "query" || !sql.trim()) return;
     const tab = source;
@@ -10832,6 +10866,7 @@ export const useQueryStore = defineStore("query", () => {
       schema: queryExecutionSchemaForTab(tab),
       sql: executableSql,
       queryBaseSql: executableSql,
+      setupSql,
       databaseType: effectiveDbType,
       useAgentCursor: usesAgentCursorForQuery(conn?.db_type, conn?.driver_profile),
       filePath,
@@ -10842,7 +10877,7 @@ export const useQueryStore = defineStore("query", () => {
       timeoutSecs: queryTimeoutSecsForConnection(conn, settingsStore.editorSettings.globalQueryTimeoutSecs),
       keysetOptimizationEnabled: settings.queryExportKeysetOptimizationEnabled,
       csvWithoutBom: settings.csvWithoutBom,
-      csvQuoteMode: settings.csvQuoteMode,
+      csvQuoteMode: csvExportMode(settings),
       clientSessionId: `${tabClientSessionId(tab, "export")}:${exportId}`,
       txnSessionId: exportTxnSessionId(tab),
       nullLiteral: format === "csv" ? queryResultCsvNullLiteral() : csvNullLiteralForMode(settings.csvNullMode),
