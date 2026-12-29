@@ -3,7 +3,10 @@ import { refreshSavedSqlEditorPositions } from "@/lib/app/savedSqlEditorPosition
 import { useTableCopyTaskStore } from "@/stores/tableCopyTaskStore";
 import { uuid } from "@/lib/common/utils";
 import { computed, defineAsyncComponent, nextTick, watch, onBeforeUnmount, onScopeDispose, inject, reactive, ref, shallowRef } from "vue";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { sidebarDatabaseAlias, sidebarDatabaseAliasKey, saveSidebarDatabaseAlias } from "@/lib/sidebar/sidebarDatabaseAlias";
 import PluginWorkbenchHost from "@/components/plugins/PluginWorkbenchHost.vue";
 import type { PluginWorkbenchContext } from "@/lib/plugins/pluginHostBridge";
 import { createRoutedSidebarDialogController, routedCanSetCreateDatabaseCharset } from "./sidebarDialogControllerRouting";
@@ -34,6 +37,7 @@ import {
   Braces,
   Database,
   ChevronsDown,
+  ChevronsUp,
   FolderOpen,
   Trash2,
   TerminalSquare,
@@ -329,7 +333,7 @@ import { createSidebarActionRequest, createSidebarActionTarget, findSidebarActio
 import { collapseSubtreeDescendants } from "@/lib/sidebar/sidebarTreeCollapse";
 import { createSidebarMenuContext, normalizeSidebarMenuDescriptors } from "@/lib/sidebar/sidebarTreeMenuDescriptors";
 import { driverProfileDatabaseWorkspace } from "@/lib/database/driverProfileExtensions";
-import type { SidebarDangerDialogRequest } from "@/lib/sidebar/sidebarDangerDialog";
+import { canPrepareSidebarTableMutation, type SidebarDangerDialogRequest } from "@/lib/sidebar/sidebarDangerDialog";
 import {
   fallbackCreateDatabaseCharset,
   sidebarTreeDialogOwner,
@@ -3528,7 +3532,7 @@ function openObjectSourceDialog(initialEditing: boolean, viewPackageBody = false
     queryStore.openDatabaseJobAdmin(node.connectionId, node.schema && currentDatabaseType() !== "dameng" ? { kind: "scheduler", owner: node.schema, name: node.objectName || node.label } : undefined);
     return;
   }
-  if (!node.connectionId || !node.database) return;
+  if (!hasNodeDatabaseContext(node)) return;
   if (viewPackageBody && (node.type !== "package" || node.xuguPackageBodyAvailable !== true || currentDatabaseType() !== "xugu")) return;
   const sourceNode: TreeNode = viewPackageBody ? { ...node, type: "package-body" } : node;
   // TYPE/TYPE_BODY source is available for Oracle-family databases and Xugu;
@@ -3565,7 +3569,7 @@ function openObjectSourceDialog(initialEditing: boolean, viewPackageBody = false
 
 function openProcedureExecution() {
   const node = activeNode.value;
-  if (node.type !== "procedure" || !node.connectionId || !node.database) return;
+  if (node.type !== "procedure" || !hasNodeDatabaseContext(node)) return;
   emit("open-procedure", node);
 }
 
@@ -4002,19 +4006,22 @@ function droppedTableObjectTypeForNode(node: TreeNode): "TABLE" | "VIEW" | "MATE
   return null;
 }
 
-function closeDroppedTableObjectTabsForNode(node: TreeNode) {
+function closeDroppedTableObjectTabsForNode(node: TreeNode, options?: { skipPendingChanges?: boolean }) {
   const objectType = droppedTableObjectTypeForNode(node);
   if (!objectType || !node.connectionId || !node.database) return;
   const config = connectionStore.getConfig(node.connectionId);
   const dataTabSchema = connectionObjectTreeNodeSchema(config, node.database, node.schema);
-  queryStore.closeDroppedTableObjectTabs({
-    connectionId: node.connectionId,
-    database: node.database,
-    schema: dataTabSchema,
-    schemaCandidates: [node.schema, dataTabSchema],
-    name: node.label,
-    objectType,
-  });
+  queryStore.closeDroppedTableObjectTabs(
+    {
+      connectionId: node.connectionId,
+      database: node.database,
+      schema: dataTabSchema,
+      schemaCandidates: [node.schema, dataTabSchema],
+      name: node.label,
+      objectType,
+    },
+    options,
+  );
 }
 
 function tableDataRefreshTargetForNode(node: TreeNode) {
@@ -4031,11 +4038,11 @@ function tableDataRefreshTargetForNode(node: TreeNode) {
   };
 }
 
-async function refreshMutatedTableDataTabsForNode(node: TreeNode) {
+async function refreshMutatedTableDataTabsForNode(node: TreeNode, options?: { skipPendingChanges?: boolean }) {
   const target = tableDataRefreshTargetForNode(node);
   if (!target) return;
   try {
-    await queryStore.refreshDataTabsForTable(target);
+    await queryStore.refreshDataTabsForTable(target, options);
   } catch (error) {
     console.warn("[Dataz][table-data-refresh-after-mutation:error]", { target, error });
   }
@@ -4260,6 +4267,7 @@ function requestBatchDrop() {
   const selected = selectedBatchDropTargets();
   if (!selected.length) return;
   const targets = selected.some((target) => !!exactOracleTriggerNodeMetadata(target)) ? selected.map(createSidebarActionTarget) : selected.slice();
+  if (!canPrepareSidebarTableMutation(activeNode.value, targets)) return;
   const managed = targets.filter(isManagedTypeNode);
   if (managed.length) {
     void (async () => {
@@ -4268,7 +4276,7 @@ function requestBatchDrop() {
       );
       for (const node of unique) if (!(await manageTypeDropNode(node))) return;
       const remaining = targets.filter((node) => !managed.includes(node));
-      if (!remaining.length) return;
+      if (!remaining.length || !canPrepareSidebarTableMutation(activeNode.value, remaining)) return;
       batchDropTargets.value = remaining;
       batchDropCascade.value = false;
       batchForeignKeyChecks.value = "default";
@@ -4288,7 +4296,7 @@ function requestBatchDrop() {
 
 function requestBatchTruncate() {
   const targets = selectedBatchTruncateTargets();
-  if (!targets.length) return;
+  if (!targets.length || !canPrepareSidebarTableMutation(activeNode.value, targets)) return;
   batchTruncateTargets.value = targets.slice();
   batchTruncateCascade.value = false;
   batchForeignKeyChecks.value = "default";
@@ -4298,7 +4306,7 @@ function requestBatchTruncate() {
 
 function requestBatchEmpty() {
   const targets = selectedBatchEmptyTargets();
-  if (!targets.length) return;
+  if (!targets.length || !canPrepareSidebarTableMutation(activeNode.value, targets)) return;
   batchEmptyTargets.value = targets.slice();
   batchEmptyPreviewSql.value = "";
   batchForeignKeyChecks.value = "default";
@@ -4348,7 +4356,7 @@ async function refreshBatchMysqlAutoIncrementPreviewSql() {
 
 function requestBatchMysqlAutoIncrement() {
   const targets = selectedBatchMysqlAutoIncrementTargets();
-  if (!targets.length) return;
+  if (!targets.length || !canPrepareSidebarTableMutation(activeNode.value, targets)) return;
   batchMysqlAutoIncrementTargets.value = targets.slice();
   mysqlAutoIncrementValue.value = "1";
   batchMysqlAutoIncrementPreviewSql.value = "";
@@ -7346,6 +7354,7 @@ routeDangerDialog(showEmptyTableConfirm, () =>
 
 routeDangerDialog(showBatchEmptyConfirm, () =>
   dangerRequest({
+    targets: batchEmptyTargets.value.map(createSidebarActionTarget),
     title: batchEmptyConfirmTitle(),
     message: batchEmptyConfirmMessage(),
     get sql() {
@@ -7451,6 +7460,7 @@ routeDangerDialog(showMysqlAutoIncrementConfirm, () =>
 
 routeDangerDialog(showBatchMysqlAutoIncrementConfirm, () =>
   dangerRequest({
+    targets: batchMysqlAutoIncrementTargets.value.map(createSidebarActionTarget),
     title: t("contextMenu.batchMysqlAutoIncrementTitle", { count: batchMysqlAutoIncrementTargets.value.length }),
     message: t("contextMenu.batchMysqlAutoIncrementMessage", { count: batchMysqlAutoIncrementTargets.value.length }),
     detailsText: t("contextMenu.mysqlAutoIncrementNonemptyHint"),
@@ -7500,6 +7510,7 @@ routeDangerDialog(showDropTableChildObjectConfirm, () =>
 
 routeDangerDialog(showBatchDropConfirm, () =>
   dangerRequest({
+    targets: batchDropTargets.value.map(createSidebarActionTarget),
     title: batchDropConfirmTitle(),
     message: batchDropConfirmMessage(),
     get sql() {
@@ -7542,6 +7553,7 @@ routeDangerDialog(showBatchDropConfirm, () =>
 
 routeDangerDialog(showBatchTruncateConfirm, () =>
   dangerRequest({
+    targets: batchTruncateTargets.value.map(createSidebarActionTarget),
     title: batchTruncateConfirmTitle(),
     message: batchTruncateConfirmMessage(),
     get sql() {
@@ -8350,6 +8362,8 @@ function buildConnectionSidebarMenu(context: SidebarMenuFactoryContext): boolean
   // 3. Connection Group
   if (node.type === "connection-group") {
     items.push({ label: t("contextMenu.copyName"), action: copyName, icon: Copy, shortcut: shortcutCopyName.value });
+    items.push({ label: t("contextMenu.expandAll"), action: () => connectionStore.setConnectionGroupSubtreeExpanded(node.id, true), icon: ChevronsDown });
+    items.push({ label: t("contextMenu.collapseAll"), action: () => connectionStore.setConnectionGroupSubtreeExpanded(node.id, false), icon: ChevronsUp });
     items.push({ label: "", separator: true });
     items.push({ label: t("toolbar.newConnection"), action: newConnectionInGroup, icon: Plus });
     items.push({ label: t("connectionGroup.newGroup"), action: newSubgroup, icon: FolderPlus });
@@ -8408,6 +8422,19 @@ function openCreateTableVGroupDialog(node: TreeNode) {
   showTableVGroupDialog.value = true;
 }
 
+const aliasDialog = ref<{ key: string; name: string; value: string; error: boolean } | null>(null);
+
+function confirmSidebarAlias() {
+  const dialog = aliasDialog.value;
+  if (!dialog) return;
+  try {
+    saveSidebarDatabaseAlias(dialog.key, dialog.value);
+    aliasDialog.value = null;
+  } catch {
+    dialog.error = true;
+  }
+}
+
 function buildDatabaseSidebarMenu(context: SidebarMenuFactoryContext): boolean {
   const { node, items } = context;
   appendTableVGroupContainerItems(node, items);
@@ -8424,6 +8451,17 @@ function buildDatabaseSidebarMenu(context: SidebarMenuFactoryContext): boolean {
         shortcut: shortcutRefresh.value,
       });
       return true;
+    }
+    const aliasKey = sidebarDatabaseAliasKey(node);
+    if (aliasKey) {
+      items.push({
+        sidebarActionId: "contextMenu.setSidebarAlias",
+        label: t("contextMenu.setSidebarAlias"),
+        icon: Pencil,
+        action: () => {
+          aliasDialog.value = { key: aliasKey, name: node.label, value: sidebarDatabaseAlias(node) ?? "", error: false };
+        },
+      });
     }
     if (currentDatabaseType() === "hbase") {
       items.push({ sidebarActionId: "contextMenu.copyName", label: t("contextMenu.copyName"), action: copyName, icon: Copy, shortcut: shortcutCopyName.value });
@@ -9249,7 +9287,7 @@ function buildObjectSidebarMenu(context: SidebarMenuFactoryContext): boolean {
     return true;
   }
 
-  if (node.type === "index" || node.type === "fkey" || (node.type === "trigger" && !!node.tableName)) {
+  if (node.type === "index" || node.type === "fkey" || node.type === "constraint" || (node.type === "trigger" && !!node.tableName)) {
     items.push(node.type === "trigger" || node.type === "index" ? copyNameMenuItem() : { label: t("contextMenu.copyName"), action: copyName, icon: Copy, shortcut: shortcutCopyName.value });
     if (node.type === "trigger") {
       items.push({ label: t("contextMenu.viewSource"), action: () => openObjectSourceDialog(false), icon: Code2 });
@@ -9269,6 +9307,10 @@ function buildObjectSidebarMenu(context: SidebarMenuFactoryContext): boolean {
     if (node.type === "index" && canOpenStructureEditor.value) {
       items.push({ label: "", separator: true });
       items.push({ label: t("contextMenu.editIndex"), action: openStructureEditor, icon: PencilRuler });
+    }
+    if (node.type === "constraint" && canOpenStructureEditor.value) {
+      items.push({ label: "", separator: true });
+      items.push({ label: t("contextMenu.editStructure"), action: openStructureEditor, icon: PencilRuler });
     }
     if (node.type === "index" && canDropMongoIndex.value) {
       items.push({ label: "", separator: true });
@@ -9502,6 +9544,10 @@ function buildObjectGroupSidebarMenu(context: SidebarMenuFactoryContext): boolea
   appendTableVGroupContainerItems(node, items);
   // 9. Group Labels (group-columns, group-tables, etc.)
   if (isGroupLabel(node)) {
+    const objectFilter = objectBrowserFilterForGroupNode(node.type, node.tableName);
+    if (objectFilter && hasTreeNodeDatabaseContext(node) && supportsObjectBrowserTreeNode(rawDatabaseType(), node.schema != null ? "schema" : "database")) {
+      items.push({ sidebarActionId: "contextMenu.openObjectBrowser", label: t("contextMenu.openObjectBrowser"), action: () => openObjectBrowser(false, false, false, objectFilter), icon: TableProperties });
+    }
     const objectTemplate = node.connectionId ? sidebarObjectTemplateForGroup(connectionStore.getConfig(node.connectionId), node) : null;
     const hasMongoCreateIndexAction = node.type === "group-indexes" && canCreateMongoIndex.value;
     const hasMongoDropAllIndexesAction = node.type === "group-indexes" && canDropAllMongoIndexes.value;
@@ -10116,6 +10162,29 @@ defineExpose({
   <ModelGenerateDialog v-if="modelGenerationTarget" :key="modelGenerationTarget.id" :target="modelGenerationTarget" @close="modelGenerationTarget = null" />
   <SqlTemplateInsertRowsDialog v-model:open="insertTemplateRowsOpen" @confirm="confirmInsertTemplateRows" />
   <OracleTableGrantsDialog v-if="oracleTableGrantsTarget" :target="oracleTableGrantsTarget" @close="oracleTableGrantsTarget = null" />
+  <Dialog
+    :open="!!aliasDialog"
+    @update:open="
+      (open) => {
+        if (!open) aliasDialog = null;
+      }
+    "
+  >
+    <DialogContent v-if="aliasDialog" class="max-w-md">
+      <DialogHeader>
+        <DialogTitle class="break-all">{{ t("contextMenu.setSidebarAlias") }} · {{ aliasDialog.name }}</DialogTitle>
+        <DialogDescription>{{ t("contextMenu.sidebarAliasHint") }}</DialogDescription>
+      </DialogHeader>
+      <form class="space-y-4" @submit.prevent="confirmSidebarAlias">
+        <Input v-model="aliasDialog.value" :aria-label="t('contextMenu.setSidebarAlias')" @input="aliasDialog.error = false" />
+        <p v-if="aliasDialog.error" role="alert" class="text-sm text-destructive">{{ t("contextMenu.sidebarAliasSaveFailed") }}</p>
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="aliasDialog = null">{{ t("common.cancel") }}</Button>
+          <Button type="submit">{{ t("common.save") }}</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>
   <Dialog
     :open="!!pluginDialog"
     @update:open="

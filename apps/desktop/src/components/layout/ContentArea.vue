@@ -2510,6 +2510,7 @@ function locateExecutionSummaryError(item: ExecutionSummaryItem) {
 defineExpose({
   copyActiveResult,
   focusSqlEditor,
+  focusDataGrid: () => props.activeTab.mode === "data" && (dataGridRef.value?.focusGrid() ?? false),
   focusResultGrid,
   cancelResultGridFocus,
   focusSearch,

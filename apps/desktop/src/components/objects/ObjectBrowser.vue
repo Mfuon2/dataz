@@ -63,6 +63,7 @@ import {
   Play,
   Package,
   PanelRight,
+  Plus,
   RefreshCw,
   RotateCcw,
   Scissors,
@@ -231,6 +232,7 @@ import { executeWithProductionSqlGuard } from "@/lib/database/productionExecutio
 import { exactOracleTriggerMetadata, oracleTriggerObjectReadOptions, oracleTriggerReadOptions } from "@/lib/database/oracleTriggerIdentity";
 import { tablePageRowAnchorKey } from "@/lib/table/tableTree";
 import { connectionIsEffectivelyReadOnly } from "@/lib/database/readOnlyWriteAccess";
+import { getTableStructureCapabilities, hasTableStructureDatabaseContext } from "@/lib/table/tableStructureCapabilities";
 import { mysqlDataCharsetEnabled } from "@/lib/connection/mysqlDataCharset";
 import { buildXuguCompileSql } from "@/lib/database/xuguCompileSql";
 import { buildDamengCompileViewSql } from "@/lib/database/damengCompileSql";
@@ -6964,6 +6966,28 @@ watch(
   { immediate: true },
 );
 
+const workspaceContextMenu = ref<InstanceType<typeof CustomContextMenu>>();
+
+function objectWorkspaceMenuItems(): ContextMenuItem[] {
+  const items: ContextMenuItem[] = [{ label: t("grid.refresh"), action: refresh, icon: RefreshCw, disabled: loadingObjects.value }];
+  const schema = selectedSchema.value;
+  const type = tableStructureDatabaseType.value;
+  if ((objectFilter.value === "tables" || objectFilter.value === "all") && !connectionIsEffectivelyReadOnly(props.connection) && hasTableStructureDatabaseContext(type, props.database, schema) && getTableStructureCapabilities(type, props.connection.db_type).createTable) {
+    items.push({
+      label: t("contextMenu.createTable"),
+      icon: Plus,
+      action: () => queryStore.openTableStructure(props.connection.id, props.database, schema, "", undefined, undefined, props.catalog),
+    });
+  }
+  return items;
+}
+
+function onObjectWorkspaceContextMenu(event: MouseEvent) {
+  const target = event.target;
+  if (!(target instanceof Element) || !target.closest(".object-browser-scroller, .object-browser-grid-wrapper, [data-object-workspace-empty]") || target.closest("input, textarea, button, [contenteditable]")) return;
+  workspaceContextMenu.value?.onContextMenu(event);
+}
+
 // ---- CustomContextMenu helpers ----
 watch(() => props.propertyRequest?.requestId, openRequestedProperties, { immediate: true, flush: "post" });
 
@@ -7424,12 +7448,12 @@ function getObjectBrowserMenuItems(item: ObjectBrowserRow): ContextMenuItem[] {
       }
     "
   />
-  <div ref="rootRef" data-object-browser-root class="flex h-full min-h-0 min-w-0 flex-col bg-background outline-none" tabindex="0" @focusin="onObjectTableFocus" @keydown="onObjectBrowserKeydown">
+  <div ref="rootRef" data-object-browser-root class="flex h-full min-h-0 min-w-0 flex-col bg-background outline-none" tabindex="0" @focusin="onObjectTableFocus" @keydown="onObjectBrowserKeydown" @contextmenu="onObjectWorkspaceContextMenu">
+    <CustomContextMenu ref="workspaceContextMenu" :items="objectWorkspaceMenuItems" />
     <SidebarMenuPreferencesDialog v-if="sidebarMenuPreferences" v-model:open="sidebarMenuPreferencesOpen" :scope="sidebarMenuPreferences.scope" :items="sidebarMenuPreferences.items" />
     <div v-if="!isEventEditor" ref="toolbarRef" data-toolbar-row class="flex h-10 shrink-0 items-center gap-2 overflow-hidden border-b px-3">
       <Button v-if="effectiveDatabaseType === 'firebird'" variant="outline" size="sm" @click="firebirdManagerOpen = true">{{ t("tree.firebirdObjectManager") }}</Button>
-      <Button v-if="canCreateSchemaIndex" data-create-schema-index variant="outline" size="sm" class="h-7 shrink-0 gap-1 px-2 text-xs" @click="createSchemaIndex"> <CopyPlus class="h-3.5 w-3.5" />{{ t("structureEditor.addIndex") }} </Button>
-      <Button v-if="oracleInvalidObjectsSupported" variant="ghost" size="sm" class="h-7 gap-1.5 px-2 text-xs" @click="setOracleInvalidObjectsOpen(true)">{{ t("processList.oracleInvalidObjects.title") }}</Button>
+      <Button v-if="oracleInvalidObjectsSupported" variant="outline" size="sm" class="h-7 shrink-0 px-2 text-xs" @click="setOracleInvalidObjectsOpen(true)">{{ t("processList.oracleInvalidObjects.title") }}</Button>
       <div class="flex min-w-12 items-center gap-2" :class="{ 'shrink-0': showDatabaseChip }">
         <span class="max-w-[14rem] min-w-0 truncate rounded border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium" :title="selectedSchema || props.database">
           {{ selectedSchema || props.database }}
@@ -7477,6 +7501,7 @@ function getObjectBrowserMenuItems(item: ObjectBrowserRow): ContextMenuItem[] {
         content-class="w-56"
         @update:model-value="onSchemaChange"
       />
+      <Button v-if="canCreateSchemaIndex && objectFilter === 'indexes'" data-create-schema-index variant="outline" size="sm" class="h-7 shrink-0 gap-1 px-2 text-xs" @click="createSchemaIndex"> <CopyPlus class="h-3.5 w-3.5" />{{ t("structureEditor.addIndex") }} </Button>
       <Button v-if="canCreateOracleTrigger && objectFilter === 'triggers'" variant="outline" size="sm" class="h-7 shrink-0 px-2 text-xs" @click="openCreateOracleTrigger">{{ t("contextMenu.createTrigger") }}</Button>
       <!-- Sort selector -->
       <div v-if="showInlineSortAndView && !usesServerObjectPaging" class="flex h-7 shrink-0 items-center rounded border bg-muted/20 p-0.5">
@@ -7738,7 +7763,7 @@ function getObjectBrowserMenuItems(item: ObjectBrowserRow): ContextMenuItem[] {
     <div v-else-if="error && !isSchemaIndexInfo" class="flex flex-1 items-center justify-center px-6 text-center text-sm text-destructive">
       {{ error }}
     </div>
-    <div v-else-if="filteredRows.length === 0 && !isEventEditor && !isSchemaIndexInfo && !(usesServerObjectPaging && hasMoreObjects)" class="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+    <div v-else-if="filteredRows.length === 0 && !isEventEditor && !isSchemaIndexInfo && !(usesServerObjectPaging && hasMoreObjects)" class="flex flex-1 items-center justify-center text-sm text-muted-foreground" data-object-workspace-empty>
       {{ t("objects.empty") }}
     </div>
     <div v-else class="flex min-h-0 min-w-0 flex-1" :class="{ 'event-editor-layout': isEventEditor }">

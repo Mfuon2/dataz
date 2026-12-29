@@ -161,6 +161,7 @@ import {
   isCloseOtherTabsShortcut,
   isCloseTabShortcut,
   isReopenClosedTabShortcut,
+  isOpenRecentTabsShortcut,
   isOpenRecentTablesShortcut,
   isCloseWindowShortcut,
   isCommitTransactionShortcut,
@@ -566,7 +567,19 @@ const isSpecialPageActive = computed(() => !isDetachedWindowContext && (driverSt
 const showQuickOpen = ref(false);
 const quickOpenForceContent = ref(false);
 const showTabSwitcher = ref(false);
-const showRecentTables = ref(false);
+const recentNavigationMode = ref<"tabs" | "tables">();
+const recentNavigationOpen = ref(false);
+function openRecentNavigation(mode: "tabs" | "tables") {
+  recentNavigationMode.value = mode;
+  recentNavigationOpen.value = true;
+}
+
+async function focusRecentTab(tabId: string) {
+  await nextTick();
+  if (!recentNavigationOpen.value && queryStore.activeTabId === tabId) {
+    contentAreaRef.value?.focusActiveTabSurface(tabId);
+  }
+}
 const tabSwitcherIndex = ref(0);
 const agentDriverUpdateCount = ref(0);
 const showHistory = ref(false);
@@ -1500,9 +1513,8 @@ provide(EDITOR_TOOLBAR_ACTIONS, {
   saveObjectSourcePayloadToLibrary: (payload: ObjectSourceSavePayload) => openObjectSourceSaveToLibraryDialog(payload),
   saveRoutineToDatabase: (tabId: string) => void saveRoutineToDatabase(tabId),
   saveAllTabs: (tabIds?: string[]) => void handleSaveAllTabs(tabIds),
-  openRecentTables: () => {
-    showRecentTables.value = true;
-  },
+  openRecentTabs: () => openRecentNavigation("tabs"),
+  openRecentTables: () => openRecentNavigation("tables"),
   openSqlFile,
   importResultArchive,
   pasteSqlInCondition: pasteClipboardAsSqlInCondition,
@@ -5603,12 +5615,13 @@ async function handleKeydown(e: KeyboardEvent) {
     await closeActiveSurface();
     return;
   }
-  if (isOpenRecentTablesShortcut(e, shortcuts) && authenticated.value && !e.isComposing && !e.repeat && (workspaceRendered() || isZenMode.value)) {
+  const openRecentTabs = isOpenRecentTabsShortcut(e, shortcuts);
+  if ((openRecentTabs || isOpenRecentTablesShortcut(e, shortcuts)) && authenticated.value && !e.isComposing && !e.repeat && (workspaceRendered() || isZenMode.value)) {
     const target = e.target instanceof Element ? e.target : null;
     if (!target?.closest('[role="dialog"], [role="alertdialog"]')) {
       e.preventDefault();
       e.stopPropagation();
-      showRecentTables.value = true;
+      openRecentNavigation(openRecentTabs ? "tabs" : "tables");
       return;
     }
   }
@@ -6251,7 +6264,7 @@ onUnmounted(() => {
                 @mousedown="rememberSidebarSearchSurface"
                 @focusin="rememberSidebarSearchSurface"
               />
-              <div v-show="showLeftSqlFilesDock && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized" ref="leftSqlFilesDockTarget" class="dbx-panel h-2/5 min-h-0 shrink-0 overflow-hidden bg-background" />
+              <div v-show="showLeftSqlFilesDock && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized" ref="leftSqlFilesDockTarget" class="dbx-panel [contain:inline-size] h-2/5 min-h-0 shrink-0 overflow-hidden bg-background" />
             </div>
           </SidebarReveal>
 
@@ -6778,7 +6791,7 @@ onUnmounted(() => {
         <BackgroundTasksClosePromptDialog v-if="isDesktop && showBackgroundTasksClosePrompt" v-model:open="showBackgroundTasksClosePrompt" :count="activeBackgroundTaskCount" @cancel="cancelPendingAppClose" @quit="confirmQuitWithActiveBackgroundTasks" />
         <QuickOpenDialog :open="showQuickOpen" :initial-content-mode="quickOpenForceContent" @update:open="showQuickOpen = $event" @select="handleQuickOpenSelect" />
         <OracleTypeManagementDialog v-if="oracleTypeManagementRequest" />
-        <RecentClosedTabsDialog v-if="showRecentTables" v-model:open="showRecentTables" tables-only />
+        <RecentClosedTabsDialog v-if="recentNavigationMode" v-model:open="recentNavigationOpen" :include-open-tabs="recentNavigationMode === 'tabs'" :tables-only="recentNavigationMode === 'tables'" @focus-tab="focusRecentTab" />
         <TabSwitcherDialog
           :open="showTabSwitcher"
           :tabs="tabSwitcherTabs"
