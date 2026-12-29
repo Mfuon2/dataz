@@ -1910,6 +1910,8 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Wprowadzone hasła nie są zgodne.",
     expiredPasswordSubmit: "Zaktualizuj hasło i połącz",
     expiredPasswordSubmitting: "Aktualizowanie hasła...",
+    agentStartupTrustDirHint:
+      "Uruchomienie komponentu Agent nie powiodło się — być może oprogramowanie zabezpieczające skanuje lub blokuje pliki komponentu Agent aplikacji DBX. Dodaj poniższy katalog do zaufanych obszarów (listy dozwolonych) w oprogramowaniu zabezpieczającym, a następnie spróbuj ponownie: {dir}",
     disconnectSelectedPartialFailures: "Rozłączono {succeeded} połączeń; niepowodzenia ({failed}): {failures}",
     disconnectAllFailed: "Rozłączenie nie powiodło się: {failures}",
   },
@@ -3945,6 +3947,9 @@ export default withEnglishFallback({
     apinebulaSponsored: "10% zniżki na doładowanie",
     apinebulaDescription:
       "APINebula to korporacyjna platforma agregująca AI od Galaxy Recording Bureau: Claude, GPT, Gemini i inne modele w pełnej mocy przez jedno API, stabilnie i korzystnie cenowo, od 60% ceny katalogowej, z wysoką współbieżnością, formalną umową, płatnością firmową i fakturami.\n🎁 Zarejestruj się przez ten link i wpisz kod promocyjny dataz przy doładowaniu, aby uzyskać 10% zniżki.",
+    modelgoSponsored: "DeepSeek −50%",
+    modelgoDescription:
+      "Jeden klucz API ModelGo zapewnia dostęp do Claude, GPT, Gemini, DeepSeek i najnowszych modeli obrazu, mowy i wideo. Usługa obsługuje API OpenAI i Anthropic oraz współpracuje z Claude Code, Codex i Cursor. Oferuje dostępność na poziomie 99,99% i całodobowe wsparcie techniczne. W panelu sprawdzisz koszt każdego żądania i ustawisz budżety oraz limity wydatków. 🎁 Zarejestruj się, aby uzyskać 50% zniżki na DeepSeek V4.1 Flash 1214 i do 25 USD premii przy pierwszym doładowaniu.",
     x6aiSponsored: "kupon -20%",
     x6aiDescription:
       "x6.ai łączy Claude, GPT, Gemini, Grok i ponad 100 popularnych modeli, w tym wiodące modele chińskie, jednym kluczem, z gwarantowanym współczynnikiem trafień w pamięć podręczną na poziomie co najmniej 91%. Klient pobiera się i loguje jednym kliknięciem, bez konfiguracji; abonament od 5 USD miesięcznie, obsługa Alipay, Visa i Mastercard.",
@@ -3971,6 +3976,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Wprowadź wartość wysiłku",
     effortUnsupported: "Ten model nie obsługuje regulacji poziomu wysiłku",
     configNameEmpty: "Nazwa konfiguracji nie może być pusta",
+    apiKeyRequired: "Ten dostawca wymaga klucza API Key. W przypadku samodzielnie hostowanego endpointu bez uwierzytelniania wybierz OpenAI Compatible.",
     configNameExists: "Konfiguracja o nazwie „{name}” już istnieje",
     deepLinkInvalid: "Nie można otworzyć odnośnika konfiguracji AI: {message}",
     deepLinkClipboardTitle: "Importuj klucz API",

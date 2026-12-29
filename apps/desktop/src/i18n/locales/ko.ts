@@ -2351,6 +2351,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "두 번 입력한 비밀번호가 일치하지 않습니다.",
     expiredPasswordSubmit: "비밀번호 업데이트 후 연결",
     expiredPasswordSubmitting: "비밀번호 업데이트 중...",
+    agentStartupTrustDirHint: "Agent 시작에 실패한 것은 보안 소프트웨어가 DBX의 Agent 파일을 검사하거나 차단하고 있기 때문일 수 있습니다. 아래 디렉터리를 보안 소프트웨어의 신뢰 영역(화이트리스트)에 추가한 후 다시 시도하세요: {dir}",
     disconnectSelectedPartialFailures: "연결 {succeeded}개를 해제했고 {failed}개가 실패했습니다: {failures}",
     disconnectAllFailed: "연결 해제 실패: {failures}",
   },
@@ -4564,6 +4565,9 @@ export default withEnglishFallback({
     hualongDescription: "🐉 헤비 AI 개발자를 위한 공식 직결 릴레이! Codex/Claude 시리즈 100% 공식 소스, 토큰 단위 명세 검증, 기업 계약 및 인보이스 지원. \n🎉프로모 코드 dataz&HUALONG 로 가입하면 $2 크레딧 증정!",
     apinebulaSponsored: "충전 10% 할인",
     apinebulaDescription: "APINebula는 Galaxy Recording Bureau가 운영하는 기업용 AI 통합 플랫폼으로, Claude, GPT, Gemini 등 풀 성능 모델을 하나의 API로 안정적이고 합리적인 가격에 제공합니다(정가의 최저 60%). 높은 동시 처리, 정식 계약, 법인 결제와 세금계산서 발행을 지원합니다.",
+    modelgoSponsored: "DeepSeek 50% 할인",
+    modelgoDescription:
+      "ModelGo에서는 API 키 하나로 Claude, GPT, Gemini, DeepSeek와 최신 이미지, 음성, 동영상 모델을 사용할 수 있습니다. OpenAI 및 Anthropic API를 지원하며 Claude Code, Codex, Cursor와 연동됩니다. 가동률은 99.99%이며 연중무휴 24시간 기술 지원을 제공합니다. 대시보드에서 요청별 비용을 확인하고 예산과 지출 한도를 설정하세요. 🎁 가입 시 DeepSeek V4.1 Flash 1214를 50% 할인받고 첫 충전 시 최대 25달러의 보너스를 받으세요.",
     x6aiSponsored: "20% 할인 쿠폰",
     x6aiDescription:
       "x6.ai는 하나의 키로 Claude, GPT, Gemini, Grok 및 중국 주요 모델 등 100개 이상의 모델에 연결되며 캐시 적중률을 최소 91% 보장합니다. 클라이언트는 한 번의 클릭으로 다운로드 및 로그인되고 별도 설정이 필요 없으며, 멤버십은 월 $5부터 시작합니다. Alipay, Visa, Mastercard를 지원합니다.",
@@ -4593,6 +4597,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "노력도 값 입력",
     effortUnsupported: "이 모델은 노력도 설정을 지원하지 않습니다",
     configNameEmpty: "구성 이름은 비워둘 수 없습니다",
+    apiKeyRequired: "이 공급자에는 API Key가 필요합니다. 인증이 없는 자체 호스팅 엔드포인트를 사용하는 경우 OpenAI Compatible을 선택하세요.",
     configNameExists: "구성 이름 '{name}'이(가) 이미 존재합니다",
     ccSwitchProvider: "AI 구성 가져오기",
     ccSwitchProviderDescription: "CC-SWITCH 또는 Magpie에서 dataz로 AI 구성을 가져옵니다.",

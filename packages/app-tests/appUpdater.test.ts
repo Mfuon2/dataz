@@ -87,6 +87,15 @@ test("resolves release page URL from update download source", () => {
   assert.equal(resolveUpdateReleaseUrl(null, "official", fallbackUrl), fallbackUrl);
 });
 
+test("opening a cached release always uses the official source", () => {
+  const tag = "v0.6.60-beta.20261028.1";
+  const official = `https://github.com/Mfuon2/dataz/releases/tag/${tag}`;
+  const stale = `https://example.invalid/releases/tag/${tag}`;
+  const cached = updateInfo({ latest_version: "0.6.60", release_tag: tag, release_url: stale });
+  assert.equal(resolveUpdateReleaseUrl(cached, "official", ""), official);
+  assert.equal(resolveUpdateReleaseUrl({ ...cached, release_url: official }, "official", ""), official);
+});
+
 test("counts background and query tasks that must finish before updating", () => {
   assert.equal(countActiveUpdateBlockingTasks(2, [{ isExecuting: true }, { explainExecutionId: "explain-1" }, { isExecuting: true, explainExecutionId: "explain-2" }, { isExecuting: false, explainExecutionId: "" }]), 5);
   assert.equal(countActiveUpdateBlockingTasks(-1, []), 0);

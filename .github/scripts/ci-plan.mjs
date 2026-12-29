@@ -144,7 +144,7 @@ export function planCi({ files, metadata, root, eventName = "pull_request", rust
     agent_integration_changed: liveMatrix.length > 0,
     duckdb_changed: nativeChanges.has("duckdb") || nativeChanges.has("duckdb-2"),
     duckdb_windows: sharedRust || files.some((file) => file.startsWith("agents/drivers/duckdb/")),
-    windows_standard: windowsDesktopAffected || files.some((file) => file === ".github/scripts/assert-windows-stack-reserve.test.ps1" || file === ".github/scripts/test-windows-stack-reserve.ps1"),
+    windows_standard: windowsDesktopAffected || files.some((file) => file === "docs/public/install-mcp.cmd" || file === ".github/scripts/install-mcp-cmd.test.mjs" || file === ".github/scripts/assert-windows-stack-reserve.test.ps1" || file === ".github/scripts/test-windows-stack-reserve.ps1"),
     windows_standard_affected_packages: [...windowsAffected].sort(),
     windows_standard_reasons: windowsStandardReasons,
     fast: rust || agents || ciChanged,

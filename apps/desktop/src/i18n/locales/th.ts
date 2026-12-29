@@ -2575,6 +2575,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "รหัสผ่านที่กรอกทั้งสองครั้งไม่ตรงกัน",
     expiredPasswordSubmit: "อัปเดตรหัสผ่านและเชื่อมต่อ",
     expiredPasswordSubmitting: "กำลังอัปเดตรหัสผ่าน...",
+    agentStartupTrustDirHint: "Agent อาจเริ่มทำงานไม่สำเร็จ เนื่องจากซอฟต์แวร์ความปลอดภัยกำลังสแกนหรือบล็อกไฟล์ Agent ของ DBX โปรดเพิ่มไดเรกทอรีต่อไปนี้ในพื้นที่ที่เชื่อถือได้ (รายการขาว) ของซอฟต์แวร์ความปลอดภัย แล้วลองอีกครั้ง: {dir}",
     disconnectSelectedPartialFailures: "ตัดการเชื่อมต่อแล้ว {succeeded} รายการ ล้มเหลว {failed} รายการ: {failures}",
     disconnectAllFailed: "ตัดการเชื่อมต่อล้มเหลว: {failures}",
   },
@@ -4898,6 +4899,9 @@ export default withEnglishFallback({
     apinebulaSponsored: "ส่วนลดเติมเงิน 10%",
     apinebulaDescription:
       "APINebula คือแพลตฟอร์มรวม AI ระดับองค์กรจาก Galaxy Recording Bureau ให้เข้าถึง Claude, GPT, Gemini และโมเดลเต็มประสิทธิภาพอื่น ๆ ผ่าน API เดียว เสถียรและคุ้มค่า ราคาเริ่มต้นเพียง 60% ของราคาปกติ รองรับการใช้งานพร้อมกันสูง สัญญาอย่างเป็นทางการ การชำระเงินแบบองค์กร และใบกำกับภาษี\n🎁 สมัครผ่านลิงก์นี้และกรอกโค้ดโปรโมชั่น dataz ตอนเติมเงินรับส่วนลด 10%",
+    modelgoSponsored: "DeepSeek ลด 50%",
+    modelgoDescription:
+      "ModelGo ให้คุณใช้ Claude, GPT, Gemini, DeepSeek และโมเดลภาพ เสียง และวิดีโอล่าสุดได้ด้วยคีย์ API เดียว รองรับ API ของ OpenAI และ Anthropic และใช้งานร่วมกับ Claude Code, Codex และ Cursor ได้ บริการพร้อมใช้งาน 99.99% พร้อมทีมช่วยเหลือทางเทคนิคตลอด 24 ชั่วโมง ตรวจสอบค่าใช้จ่ายรายคำขอ ตั้งงบประมาณและวงเงินใช้จ่ายได้จากแดชบอร์ด 🎁 ลงทะเบียนเพื่อรับส่วนลด 50% สำหรับ DeepSeek V4.1 Flash 1214 และโบนัสสูงสุด 25 ดอลลาร์สหรัฐเมื่อเติมเงินครั้งแรก",
     x6aiSponsored: "คูปองลด 20%",
     x6aiDescription: "x6.ai เชื่อมต่อ Claude, GPT, Gemini, Grok และโมเดลยอดนิยมกว่า 100 รุ่น (รวมถึงโมเดลจีนชั้นนำ) ด้วยคีย์เดียว รับประกันอัตราแคชฮิตอย่างน้อย 91% ไคลเอนต์ดาวน์โหลดและเข้าสู่ระบบได้ในคลิกเดียวโดยไม่ต้องตั้งค่า สมาชิกราคาเริ่มต้น $5/เดือน รองรับ Alipay, Visa และ Mastercard",
     astraflowDescription: "AstraFlow by UCloud ให้เข้าถึงโมเดล AI กระแสหลักกว่า 200 รายการด้วย API Key เดียว และเข้ากันได้กับ OpenAI API",
@@ -4955,6 +4959,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "ป้อนค่าความพยายาม",
     effortUnsupported: "โมเดลนี้ไม่รองรับการกำหนดค่าความพยายาม",
     configNameEmpty: "ชื่อ Config ต้องไม่ว่าง",
+    apiKeyRequired: "ผู้ให้บริการนี้ต้องใช้ API Key สำหรับ endpoint ที่โฮสต์เองและไม่มีการยืนยันตัวตน ให้เลือก OpenAI Compatible",
     configNameExists: "มีชื่อ Config '{name}' อยู่แล้ว",
     deepLinkInvalid: "เปิดลิงก์การกำหนดค่า AI ไม่ได้: {message}",
     deepLinkClipboardTitle: "นำเข้า API Key",

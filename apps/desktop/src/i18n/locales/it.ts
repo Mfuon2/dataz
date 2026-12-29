@@ -2424,6 +2424,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Le password inserite non coincidono.",
     expiredPasswordSubmit: "Aggiorna la password e connetti",
     expiredPasswordSubmitting: "Aggiornamento della password in corso...",
+    agentStartupTrustDirHint: "L'avvio dell'Agent potrebbe non riuscire perché un software di sicurezza sta scansionando o bloccando i file Agent di DBX. Aggiungi la seguente directory all'area di fiducia (whitelist) del software di sicurezza, quindi riprova: {dir}",
     disconnectSelectedPartialFailures: "Disconnesse {succeeded} connessioni, {failed} non riuscite: {failures}",
     disconnectAllFailed: "Disconnessione non riuscita: {failures}",
   },
@@ -4608,6 +4609,9 @@ export default withEnglishFallback({
     apinebulaSponsored: "10% di sconto sulle ricariche",
     apinebulaDescription:
       "APINebula è una piattaforma aziendale di aggregazione IA di Galaxy Recording Bureau: Claude, GPT, Gemini e altri modelli a piena capacità tramite una sola API, stabile e conveniente, fino al 60% del prezzo di listino, con alta concorrenza, contratto formale, pagamento aziendale e fatturazione.\n🎁 Registrati tramite questo link e inserisci il codice promozionale dataz alla ricarica per il 10% di sconto.",
+    modelgoSponsored: "DeepSeek −50%",
+    modelgoDescription:
+      "Con una sola chiave API, ModelGo offre accesso a Claude, GPT, Gemini, DeepSeek e ai più recenti modelli per immagini, voce e video. Supporta le API di OpenAI e Anthropic e funziona con Claude Code, Codex e Cursor. Offre una disponibilità del 99,99% e assistenza tecnica 24 ore su 24. Dal pannello puoi verificare i costi per richiesta e impostare budget e limiti di spesa. 🎁 Registrati per ottenere il 50% di sconto su DeepSeek V4.1 Flash 1214 e fino a 25 USD di bonus sulla prima ricarica.",
     x6aiSponsored: "coupon -20%",
     x6aiDescription:
       "x6.ai collega Claude, GPT, Gemini, Grok e oltre 100 modelli diffusi, compresi i principali modelli cinesi, con un'unica chiave, con una percentuale di cache hit garantita di almeno il 91%. Il client si scarica e accede con un clic senza configurazione; l'abbonamento parte da $5 al mese e supporta Alipay, Visa e Mastercard.",
@@ -4637,6 +4641,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Inserisci valore di intensità",
     effortUnsupported: "Questo modello non supporta un'intensità configurabile",
     configNameEmpty: "Il nome della configurazione non può essere vuoto",
+    apiKeyRequired: "Questo provider richiede una API Key. Per un endpoint self-hosted senza autenticazione, scegli OpenAI Compatible.",
     configNameExists: "Il nome della configurazione '{name}' esiste già",
     ccSwitchProvider: "Importazione configurazioni AI",
     ccSwitchProviderDescription: "Importa le configurazioni AI da CC-SWITCH o Magpie in dataz.",
