@@ -82,7 +82,7 @@ async function openBrowser() {
     render: () => h(TooltipProvider, {}, { default: () => h(RedisKeyBrowser, { connectionId, db: 0, stateKey, blockDangerousRedisCommands: true }) }),
   });
   app.use(pinia);
-  app.use(createI18n({ legacy: false, locale: "en", messages: { "en": en }, missingWarn: false, fallbackWarn: false }));
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en: en }, missingWarn: false, fallbackWarn: false }));
   app.mount(host);
   await waitElement(rowSelector("order-other"));
 }
