@@ -8616,7 +8616,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "データベースを選択または新しい名前を入力",
     createDatabaseHint: "確認するとプレビュー前にデータベースを作成します。転送を中止しても残ります。",
     preparingReview: "転送計画を準備中",
-    reviewBeforeStart: "「転送開始」で転送内容を確認できます。データの書き込みは確認後に始まります。",
+    reviewBeforeStart: "データは確認後にのみ書き込まれます。",
     log: {
       title: "実行ログ",
       tableStarted: "テーブル {table} を転送中（{index}/{total}）",
@@ -8744,6 +8744,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "バックエンドから構造 SQL プレビューが返らなかったため、転送は開始されていません。構造プレビューに対応したバックエンドで再試行してください。",
     previewFailed: "転送を準備できませんでした: {message}",
     start: "転送開始",
+    autoCloseOnStart: "転送開始時にウィンドウを自動的に閉じる",
     startConfirmTitle: "転送の開始確認",
     startConfirmMessage: "{source} で選択した {count} 個のオブジェクトを {target} に転送します。開始しますか？",
     cancel: "キャンセル",
@@ -8998,6 +8999,8 @@ export default withEnglishFallback({
     templateApplied: "テンプレート「{name}」を適用しました: {total} 列中 {matched} 列をマッピングしました",
     templateInUse: "テンプレート: {name}",
     templateDelete: "テンプレートを削除",
+    previewCreateTableSql: "テーブル作成SQLをプレビュー",
+    copyCreateTableSql: "SQLをコピー",
   },
   dataGenerate: {
     title: "データ生成",
@@ -9347,6 +9350,7 @@ export default withEnglishFallback({
     mysqlDisableAutocommitHint: "大量の書き込みを高速化します。実行終了後、dataz は未コミットの変更をコミットします。ファイル内の DDL および COMMIT は依然として早期にコミットされる可能性があります。",
   },
   diff: {
+    findInResults: "オブジェクト名、列名、コメントを検索",
     additionalSchemas: "これらのスキーマも比較",
     additionalSchemasHint: "それぞれターゲットの同名スキーマと比較し、個別に確認してデプロイします。",
     schemaResults: "スキーマごとの結果",
@@ -9668,6 +9672,7 @@ export default withEnglishFallback({
     configName: "設定名",
     tableFilter: "テーブルフィルター",
     tableFilterHelp: "テーブルフィルターのヘルプ",
+    tableFilterLines: "1 行に 1 つずつ入力します。各欄でいずれかの行に一致すれば対象になります。",
     tableFilterHelpRule: "完全なテーブル名に一致します。/.../ は入力しません。",
     tableFilterHelpBlank: "包含が空なら全テーブル、スキップが空なら除外なしです。",
     tableFilterHelpExample: "^user_ は user_ で始まる名前、_bak$ は _bak で終わる名前、a|b は a または b を表します。除外ルールはカンマで区切り、文字としてのカンマは \\, とエスケープしてください。",
@@ -9814,6 +9819,8 @@ export default withEnglishFallback({
     exportDiffKind: "差分タイプ",
     exportChangedFields: "変更列",
     exportDiffSuccess: "差分のエクスポートが完了しました: {path}",
+    sideBySideDiff: "左右比較",
+    noRowOnSide: "レコードなし",
   },
   settings: {
     snippetsImport: "インポート",

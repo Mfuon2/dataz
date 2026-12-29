@@ -463,6 +463,12 @@ function normalizeTransferStatus(status: api.TransferProgress["status"], termina
   return "Running";
 }
 
+export function dataTransferTableNumber(task: ExportTask): number {
+  const total = task.totalTables ?? 0;
+  if (task.status === "Done") return total;
+  return Math.min(total, (task.tableIndex ?? 0) + (task.currentTable ? 1 : 0));
+}
+
 function finishDataTransferTask(task: ExportTask) {
   // Preserve the first terminal timestamp so later completion events cannot change the displayed duration.
   task.finishedAt ??= Date.now();
@@ -475,7 +481,7 @@ function finishDataTransferTask(task: ExportTask) {
   if (task.status === "Done") {
     appendTaskLogLine(task, "transfer.log.completed", "success", { total: task.totalTables ?? 0, failed: task.transferFailures?.length ?? 0 });
   } else if (task.status === "Cancelled") {
-    appendTaskLogLine(task, "transfer.log.cancelled", "info", { index: (task.tableIndex ?? 0) + 1, total: task.totalTables ?? 0 });
+    appendTaskLogLine(task, "transfer.log.cancelled", "info", { index: dataTransferTableNumber(task), total: task.totalTables ?? 0 });
   } else if (task.status === "Error") {
     appendTaskLogLine(task, "transfer.log.failed", "error", { error: task.errorMessage || "" });
   }
@@ -1011,7 +1017,8 @@ export function useExportTracker() {
     task.totalTables = progress.totalTables;
     // Log "Transfer started" when the table changes (#13281): progress events may fire several times for the same table
     // (as row chunks advance), so only log when the table name changes to avoid flooding the log.
-    if (progress.table && progress.table !== task.currentTable) {
+    const tableChanged = progress.table && progress.table !== task.currentTable;
+    if (tableChanged) {
       appendTaskLogLine(task, "transfer.log.tableStarted", "info", { table: progress.table, index: progress.tableIndex + 1, total: progress.totalTables || "?" });
     }
     task.currentTable = progress.table || task.currentTable;
@@ -1019,7 +1026,16 @@ export function useExportTracker() {
     if (!packageEvent && (progress.table || progress.rowsTransferred > 0 || task.rowsExported === 0)) {
       task.rowsExported = progress.rowsTransferred;
     }
-    task.totalRows = progress.totalRows ?? task.totalRows;
+    if (!packageEvent) task.totalRows = progress.totalRows ?? (tableChanged ? null : task.totalRows);
+
+    // tableIndex is zero-based. Each table gets an equal share of the bar.
+    // Metadata events can carry object counts in the row fields.
+    if (task.status === "Done") task.overallPercent = 100;
+    else if (!packageEvent && progress.totalTables && progress.table && (!task.dataTransferRequest || task.dataTransferRequest.tables.includes(progress.table))) {
+      const fraction = progress.status === "tableDone" ? 1 : task.totalRows ? Math.min(1, task.rowsExported / task.totalRows) : 0;
+      const units = progress.tableIndex + fraction;
+      task.overallPercent = units || task.totalRows ? Math.min(99, Math.round((units / progress.totalTables) * 100)) : undefined;
+    }
     // Finish only after all fields are updated: finishDataTransferTask writes errorMessage and
     // table counts into the final log line, so calling it earlier would record stale values.
     if (isTerminalTransferProgress(progress)) finishDataTransferTask(task);

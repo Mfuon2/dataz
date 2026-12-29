@@ -8883,6 +8883,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "Le backend n'a pas fourni d'aperçu SQL de la structure. Le transfert n'a pas démarré ; actualisez l'aperçu avec un backend qui prend en charge les aperçus de structure.",
     previewFailed: "Impossible de préparer le transfert : {message}",
     start: "Démarrer le transfert",
+    autoCloseOnStart: "Fermer la fenêtre au démarrage du transfert",
     startConfirmTitle: "Confirmer le transfert",
     startConfirmMessage: "Transférer {count} objets sélectionnés de {source} vers {target}. Démarrer maintenant ?",
     cancel: "Annuler",
@@ -8958,7 +8959,7 @@ export default withEnglishFallback({
       title: "Journal d'exécution",
     },
     reexecute: "Réexécuter",
-    reviewBeforeStart: "Sélectionnez Démarrer le transfert pour consulter le plan de transfert et confirmer avant toute écriture de données.",
+    reviewBeforeStart: "Les données ne seront écrites qu'après confirmation.",
     tableRenameClear: "Réinitialiser le nom",
     tableRenameCollision: "Une autre table sélectionnée utilise déjà ce nom : « {table} ».",
     tableRenameEdit: "Nom cible",
@@ -9133,6 +9134,8 @@ export default withEnglishFallback({
     templateSaved: "Modèle d'association « {name} » enregistré",
     titleDatabase: "Importer des données",
     valueSource: "Source de la valeur",
+    previewCreateTableSql: "Prévisualiser le SQL de création de table",
+    copyCreateTableSql: "Copier le SQL",
   },
   dataGenerate: {
     title: "Génération de données",
@@ -9615,6 +9618,7 @@ export default withEnglishFallback({
     warnings: "Avertissements",
   },
   diff: {
+    findInResults: "Rechercher un nom d’objet, de colonne ou un commentaire",
     progress: {
       loadingObjects: "Lecture des objets des bases de données source et cible...",
       loadingSourceDetails: "Lecture des structures de tables de la base de données source",
@@ -9936,6 +9940,7 @@ export default withEnglishFallback({
     configName: "Nom de la configuration",
     tableFilter: "Filtre de tables",
     tableFilterHelp: "Aide sur le filtre de tables",
+    tableFilterLines: "Une règle par ligne. Il suffit qu’une des règles du champ corresponde.",
     tableFilterHelpRule: "Correspond aux noms de table complets. Ne saisissez pas /.../.",
     tableFilterHelpBlank: "Une inclusion vide signifie toutes les tables. Une exclusion vide signifie aucune exclusion.",
     tableFilterHelpExample: "^user_ signifie commence par user_ ; _bak$ signifie finit par _bak ; a|b signifie a ou b. Séparez les règles d'exclusion par des virgules ; échappez une virgule littérale avec \\,.",
@@ -10083,6 +10088,8 @@ export default withEnglishFallback({
     ignoredColumnsPerTableHint: "Chaque table ajoute ses propres colonnes ignorées en plus de la liste globale.",
     ignoredColumnsSelectPlaceholder: "Sélectionner les colonnes ignorées",
     ignoredOnlySummary: "{count} lignes supplémentaires ne diffèrent que dans les colonnes ignorées et sont comptées comme identiques",
+    sideBySideDiff: "Comparaison côte à côte",
+    noRowOnSide: "Aucun enregistrement",
   },
   settings: {
     historyRetentionLimit: "Conservation de l'historique des requêtes",

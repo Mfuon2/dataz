@@ -7667,6 +7667,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "Backend tidak menyediakan pratinjau SQL struktur. Transfer belum dimulai; segarkan pratinjau dengan backend yang mendukung pratinjau struktur.",
     previewFailed: "Tidak dapat menyiapkan transfer: {message}",
     start: "Mulai Transfer",
+    autoCloseOnStart: "Tutup jendela saat transfer dimulai",
     startConfirmTitle: "Konfirmasi transfer",
     startConfirmMessage: "Transfer {count} objek terpilih dari {source} ke {target}. Mulai sekarang?",
     cancel: "Batal",
@@ -7864,6 +7865,8 @@ export default withEnglishFallback({
     editorTargetReadOnly: "Koneksi ini bersifat hanya-baca. Buka kunci akses tulis sebelum mengimpor data.",
     editorTargetUnsupported: "Impor data tidak didukung untuk koneksi ini.",
     editorTargetVerifyFailed: "Gagal memverifikasi tabel target: {message}",
+    previewCreateTableSql: "Pratinjau SQL Pembuatan Tabel",
+    copyCreateTableSql: "Salin SQL",
   },
   dataGenerate: {
     title: "Pembuatan Data",
@@ -8302,6 +8305,7 @@ export default withEnglishFallback({
     fileFilterHint: "Gunakan pola glob seperti *.sql atau *.sh, atau ekspresi reguler seperti {regex}.",
   },
   diff: {
+    findInResults: "Cari nama objek, nama kolom, atau komentar",
     additionalSchemas: "Bandingkan juga skema ini",
     additionalSchemasHint: "Masing-masing dibandingkan dengan skema bernama sama di target, lalu ditinjau dan di-deploy secara terpisah.",
     schemaResults: "Hasil skema",
@@ -8578,6 +8582,7 @@ export default withEnglishFallback({
     configName: "Nama Konfigurasi",
     tableFilter: "Filter tabel",
     tableFilterHelp: "Bantuan filter tabel",
+    tableFilterLines: "Satu aturan per baris. Cukup cocok dengan salah satu baris di setiap kolom.",
     tableFilterHelpRule: "Mencocokkan nama tabel lengkap. Jangan ketik /.../.",
     tableFilterHelpBlank: "Kosongkan sertakan berarti semua tabel. Kosongkan lewati berarti tidak ada pengecualian.",
     tableFilterHelpExample: "^user_ berarti diawali dengan user_; _bak$ berarti diakhiri dengan _bak; a|b berarti a atau b. Pisahkan aturan lewati dengan koma; escape koma literal sebagai \\,.",
@@ -8715,6 +8720,8 @@ export default withEnglishFallback({
     exportDiffKind: "Jenis Perbedaan",
     exportChangedFields: "Kolom yang Berubah",
     exportDiffSuccess: "Perbedaan diekspor: {path}",
+    sideBySideDiff: "Perbandingan Berdampingan",
+    noRowOnSide: "Tidak ada catatan",
   },
   settings: {
     historyRetentionLimit: "Retensi riwayat kueri",

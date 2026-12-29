@@ -10052,7 +10052,7 @@ export default withEnglishFallback({
     selectOrCreateDatabase: "เลือกฐานข้อมูลหรือป้อนชื่อใหม่",
     createDatabaseHint: "เมื่อยืนยัน ระบบจะสร้างฐานข้อมูลก่อนแสดงตัวอย่างและเก็บไว้แม้ยกเลิกการถ่ายโอน",
     preparingReview: "กำลังเตรียมแผนการถ่ายโอน",
-    reviewBeforeStart: "เลือกเริ่มถ่ายโอนเพื่อตรวจสอบแผนและยืนยันก่อนเขียนข้อมูล",
+    reviewBeforeStart: "ข้อมูลจะถูกเขียนหลังยืนยันเท่านั้น",
     log: {
       title: "บันทึกการทำงาน",
       tableStarted: "กำลังถ่ายโอนตาราง {table} ({index}/{total})",
@@ -10194,6 +10194,7 @@ export default withEnglishFallback({
     structurePreviewUnavailable: "Backend ไม่ได้ให้ตัวอย่าง SQL ของ Structure การถ่ายโอนยังไม่เริ่ม รีเฟรชตัวอย่างด้วย Backend ที่รองรับ Structure Preview",
     previewFailed: "เตรียมการถ่ายโอนไม่ได้: {message}",
     start: "เริ่มถ่ายโอน",
+    autoCloseOnStart: "ปิดหน้าต่างอัตโนมัติเมื่อเริ่มถ่ายโอน",
     startConfirmTitle: "ยืนยันการโอน",
     startConfirmMessage: "ถ่ายโอน Objects ที่เลือก {count} รายการจาก {source} ไปยัง {target} เริ่มตอนนี้หรือไม่",
     cancel: "ยกเลิก",
@@ -10434,6 +10435,8 @@ export default withEnglishFallback({
     templateApplied: "ใช้เทมเพลต「{name}」แล้ว: แมปแล้ว {matched} จาก {total} คอลัมน์",
     templateInUse: "เทมเพลต: {name}",
     templateDelete: "ลบเทมเพลต",
+    previewCreateTableSql: "ดูตัวอย่าง SQL สร้างตาราง",
+    copyCreateTableSql: "คัดลอก SQL",
   },
   dataGenerate: {
     title: "การสร้างข้อมูล",
@@ -10917,6 +10920,7 @@ export default withEnglishFallback({
     warnings: "คำเตือน",
   },
   diff: {
+    findInResults: "ค้นหาชื่อออบเจ็กต์ ชื่อคอลัมน์ หรือความคิดเห็น",
     additionalSchemas: "เปรียบเทียบ Schema เหล่านี้ด้วย",
     additionalSchemasHint: "แต่ละรายการจะถูกเปรียบเทียบกับ Schema ชื่อเดียวกันบนปลายทาง แล้วตรวจสอบและปรับใช้แยกกัน",
     schemaResults: "ผลลัพธ์ตาม Schema",
@@ -11238,6 +11242,7 @@ export default withEnglishFallback({
     configName: "ชื่อ Config",
     tableFilter: "ตัวกรองตาราง",
     tableFilterHelp: "ความช่วยเหลือตัวกรองตาราง",
+    tableFilterLines: "ใส่หนึ่งกฎต่อบรรทัด แต่ละช่องถือว่าตรงเงื่อนไขหากตรงกับบรรทัดใดบรรทัดหนึ่ง",
     tableFilterHelpRule: "จับคู่ชื่อตารางแบบเต็ม ห้ามพิมพ์ /.../",
     tableFilterHelpBlank: "include ว่างหมายถึงทุกตาราง ส่วน skip ว่างหมายถึงไม่มีข้อยกเว้น",
     tableFilterHelpExample: "^user_ หมายถึงขึ้นต้นด้วย user_; _bak$ หมายถึงลงท้ายด้วย _bak; a{'|'}b หมายถึง a หรือ b คั่นกฎ skip ด้วยจุลภาค และ escape จุลภาคจริงด้วย \\,",
@@ -11384,6 +11389,8 @@ export default withEnglishFallback({
     exportDiffKind: "ประเภทความแตกต่าง",
     exportChangedFields: "ฟิลด์ที่เปลี่ยนแปลง",
     exportDiffSuccess: "ส่งออกความแตกต่างแล้ว: {path}",
+    sideBySideDiff: "เปรียบเทียบแบบเคียงข้าง",
+    noRowOnSide: "ไม่มีเรกคอร์ด",
   },
   settings: {
     snippetsImport: "นำเข้า",
