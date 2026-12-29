@@ -4229,6 +4229,7 @@ export default withEnglishFallback({
     copyExtractorReplaceInto: "ใช้ REPLACE INTO (แทนที่ระเบียนเดิมเมื่อเกิดการขัดแย้งของคีย์)",
     filterBuilderLikePattern: "ตรงกับรูปแบบ LIKE",
     filterBuilderNotLikePattern: "ไม่ตรงกับรูปแบบ LIKE",
+    appendNextPage: "ต่อท้ายหน้าถัดไป",
   },
   exportProgress: {
     recoveryTitle: "ลบการส่งออกที่ยังยืนยันไม่ได้ว่าสิ้นสุดแล้วหรือไม่",
@@ -13706,6 +13707,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "ทำงานขณะที่คุณเข้าสู่ระบบ คอมพิวเตอร์ต้องยังเปิดอยู่",
     serverRuntime: "Server จะสำรองข้อมูลแม้ปิด Browser",
     workerLastSeen: "Heartbeat ของ Worker ล่าสุด: {time}",
+    desktopFallback: "Dataz Desktop กำลังสำรองข้อมูลนี้ โปรดเปิด Dataz ไว้จนกว่าจะเสร็จ หากออกจากโปรแกรม การสำรองข้อมูลจะถูกยกเลิก",
     workerStarting: "กำลังรอ Backup Worker",
     serverDestination: "Root ของการสำรองข้อมูล Server: {path}",
     timeZone: "เขตเวลา (IANA)",
@@ -15707,7 +15709,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "การตรวจสอบล่าสุดยืนยันว่าข้อมูลและคีย์พร้อมแล้ว คุณจึงเข้าสู่ dataz ได้ แต่ยังไม่ได้รับผลยืนยันความสำเร็จของการรีเซ็ตอย่างครบถ้วน โปรดเก็บข้อมูลสำรองและตรวจสอบข้อมูลรับรองที่ได้รับผลกระทบ",
     recoveryTitle: "ไม่สามารถอ่านข้อมูลรับรองที่บันทึกไว้ได้",
-    recoveryIntro: "การย้ายข้อมูลเสร็จสิ้นแล้ว แต่ไม่สามารถเข้าถึงคีย์เข้ารหัสเดิมได้ การตั้งค่าการเชื่อมต่อยังคงอยู่ แต่ขณะนี้ไม่สามารถอ่านรหัสผ่านและข้อมูลรับรองอื่นที่บันทึกไว้ได้",
+    recoveryIntro: "อ่านข้อมูลรับรองที่บันทึกไว้ไม่ได้ การตั้งค่าการเชื่อมต่อยังคงอยู่ ไม่ต้องย้ายข้อมูล",
+    openTemporary: "เปิดพื้นที่ทำงานชั่วคราว",
+    temporaryHint: "เชื่อมต่อด้วยตนเองหรือเปิดไฟล์ SQL ในหน้าต่างแยก โปรไฟล์ชั่วคราวจะถูกลบเมื่อออก โปรดบันทึกไฟล์ที่ต้องการเก็บไว้ในโฟลเดอร์อื่น",
+    temporaryNotice: "พื้นที่ชั่วคราว · ลบข้อมูลในเครื่องเมื่อออก",
+    temporaryFailed: "เริ่มหรือล้างพื้นที่ไม่สำเร็จ โปรดตรวจสอบโฟลเดอร์ชั่วคราวของระบบ",
     encryptedRecordCountLabel: "จำนวนระเบียนที่เข้ารหัสที่ได้รับผลกระทบ:",
     encryptedRecordHint: "ระเบียนที่เข้ารหัสหนึ่งรายการอาจมีข้อมูลรับรองหลายรายการ จำนวนนี้ไม่ใช่จำนวนรหัสผ่าน",
     recoveryAccount: "เคยเปลี่ยนบัญชีระบบหรืออุปกรณ์หรือไม่? ลองเปิด dataz ด้วยบัญชีเดิมบนอุปกรณ์เดิม",

@@ -95,7 +95,7 @@ function mountGrid(databaseType: DatabaseType = "mysql") {
         return () =>
           h(
             "div",
-            props.items?.map((item: unknown) => slots.default?.({ item })),
+            props.items?.map((item: unknown, index) => slots.default?.({ item, index })),
           );
       },
     }),

@@ -127,7 +127,7 @@ describe("migration failure actions", () => {
       expect(clipboard.copy).toHaveBeenCalledOnce();
       expect(clipboard.copy.mock.calls[0][0]).toContain("User interaction is not allowed.");
       expect(root.textContent).toContain("migration.agentPromptCopied");
-      expect(root.querySelector("textarea")?.value).toContain("User interaction is not allowed.");
+      expect(root.querySelector("textarea")?.value).not.toContain("User interaction is not allowed.");
     } finally {
       app.unmount();
     }

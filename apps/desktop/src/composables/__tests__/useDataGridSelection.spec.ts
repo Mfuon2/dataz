@@ -1,3 +1,4 @@
+import { createGridRowModel } from "@/lib/dataGrid/gridDisplayRows";
 import { computed, ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { useDataGridSelection } from "@/composables/useDataGridSelection";
@@ -30,7 +31,8 @@ function createSelection(options?: {
 
   return useDataGridSelection({
     columns,
-    displayItems,
+    rowModel: computed(() => createGridRowModel({ source: displayItems.value.map((row) => row.id), filter: "all", newRowMeta: [], newRowCount: 0, statusAt: () => "clean" })),
+    rowDataAt: (index) => displayItems.value[index]?.data,
     editingCell: ref(null),
     showTranspose: ref(false),
     transposeRowIndex: ref(null),

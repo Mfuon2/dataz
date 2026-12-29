@@ -19,7 +19,7 @@ vi.mock("vue-virtual-scroller", async () => {
           h(
             "div",
             attrs,
-            props.items.slice(0, 20).map((item) => slots.default?.({ item })),
+            props.items.slice(0, 20).map((item, index) => slots.default?.({ item, index })),
           );
       },
     }),

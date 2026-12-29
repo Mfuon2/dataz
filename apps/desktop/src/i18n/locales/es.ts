@@ -4100,6 +4100,7 @@ export default withEnglishFallback({
     copyExtractorReplaceInto: "Usar REPLACE INTO (reemplazar el registro original cuando haya conflicto de clave)",
     filterBuilderLikePattern: "Coincide con el patrón LIKE",
     filterBuilderNotLikePattern: "No coincide con el patrón LIKE",
+    appendNextPage: "Añadir página siguiente",
   },
   exportProgress: {
     recoveryTitle: "¿Eliminar la exportación cuyo final no se ha confirmado?",
@@ -14339,6 +14340,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "Funciona durante la sesión del usuario. El equipo debe permanecer activo.",
     serverRuntime: "El servidor ejecuta las copias aunque se cierre el navegador.",
     workerLastSeen: "Última respuesta del proceso: {time}",
+    desktopFallback: "Dataz Desktop está realizando esta copia de seguridad. Mantén Dataz abierto hasta que termine. Si sales, se cancelará.",
     workerStarting: "Esperando al proceso de copia",
     serverDestination: "Directorio raíz de copias del servidor: {path}",
     timeZone: "Zona horaria (IANA)",
@@ -14869,7 +14871,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "La última comprobación confirma que los datos y la clave están listos, por lo que puede entrar en dataz. No se recibió un resultado completo de restablecimiento satisfactorio. Conserve la copia de seguridad y revise las credenciales afectadas.",
     recoveryTitle: "No se pueden leer las credenciales guardadas",
-    recoveryIntro: "La migración de datos ha finalizado, pero la clave de cifrado original no está disponible. La configuración de las conexiones se conserva; las contraseñas y otras credenciales guardadas no se pueden leer en este momento.",
+    recoveryIntro: "No se pueden leer las credenciales guardadas. Se conserva la configuración de conexión. No se requiere migración.",
+    openTemporary: "Abrir espacio temporal",
+    temporaryHint: "Conéctate manualmente o abre archivos SQL en otra ventana. El perfil temporal se elimina al salir. Guarda los archivos que quieras conservar en otra carpeta.",
+    temporaryNotice: "Espacio temporal · Se borran los datos locales al salir",
+    temporaryFailed: "No se pudo iniciar o limpiar el espacio. Revisa la carpeta temporal del sistema.",
     encryptedRecordCountLabel: "Registros cifrados afectados:",
     encryptedRecordHint: "Un registro cifrado puede contener varias credenciales; esta cifra no es el número de contraseñas.",
     recoveryAccount: "¿Ha cambiado de cuenta del sistema o de dispositivo? Intente abrir dataz con la cuenta original en el dispositivo original.",

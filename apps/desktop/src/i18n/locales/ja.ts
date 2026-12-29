@@ -4273,6 +4273,7 @@ export default withEnglishFallback({
     copyExtractorReplaceInto: "REPLACE INTO を使用（キー衝突時に元のレコードを置換）",
     filterBuilderLikePattern: "LIKE パターンに一致",
     filterBuilderNotLikePattern: "LIKE パターンに一致しない",
+    appendNextPage: "次のページを追加",
   },
   exportProgress: {
     recoveryTitle: "終了が確認できていないエクスポートを削除しますか？",
@@ -14108,6 +14109,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "ログイン中に動作します。コンピューターをスリープさせないでください。",
     serverRuntime: "ブラウザーを閉じてもサーバーでバックアップを実行します。",
     workerLastSeen: "ワーカーの最終応答: {time}",
+    desktopFallback: "Dataz デスクトップでバックアップを実行中です。完了まで Dataz を開いたままにしてください。終了するとバックアップがキャンセルされます。",
     workerStarting: "バックアップワーカーを待機中",
     serverDestination: "サーバーのバックアップルート: {path}",
     timeZone: "タイムゾーン (IANA)",
@@ -14638,7 +14640,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "再確認の結果、データとキーは起動条件を満たしており、dataz を使用できます。ただし、リセット成功の完全な結果は受信できませんでした。バックアップを保持し、影響を受けた認証情報を確認してください。",
     recoveryTitle: "保存済みの認証情報を読み取れません",
-    recoveryIntro: "データ移行は完了していますが、元の暗号化キーを取得できません。接続設定は保持されていますが、保存済みのパスワードなどの認証情報は現在読み取れません。",
+    recoveryIntro: "保存済みの認証情報を読み取れません。接続設定は残っています。移行は不要です。",
+    openTemporary: "一時ワークスペースを開く",
+    temporaryHint: "別ウィンドウで手動接続や SQL ファイルの表示ができます。終了時に一時データが削除されるため、必要なファイルは別の場所に保存してください。",
+    temporaryNotice: "一時ワークスペース · 終了時にローカルデータを削除",
+    temporaryFailed: "起動または削除に失敗しました。一時フォルダーを確認してください。",
     encryptedRecordCountLabel: "影響を受ける暗号化レコード数:",
     encryptedRecordHint: "1 件の暗号化レコードに複数の認証情報が含まれる場合があります。パスワードの数ではありません。",
     recoveryAccount: "システムアカウントや端末を変更しましたか？元の端末で元のアカウントを使用して dataz を開いてみてください。",

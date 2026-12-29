@@ -4099,6 +4099,7 @@ export default withEnglishFallback({
     copyExtractorReplaceInto: "Usar REPLACE INTO (substitui o registro original em caso de conflito de chave)",
     filterBuilderLikePattern: "Corresponde ao padrão LIKE",
     filterBuilderNotLikePattern: "Não corresponde ao padrão LIKE",
+    appendNextPage: "Adicionar próxima página",
   },
   exportProgress: {
     recoveryTitle: "Excluir a exportação cuja conclusão não foi confirmada?",
@@ -14093,6 +14094,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "Funciona durante a sessão do usuário. O computador deve permanecer ativo.",
     serverRuntime: "O servidor executa os backups mesmo com o navegador fechado.",
     workerLastSeen: "Última resposta do processo: {time}",
+    desktopFallback: "O Dataz Desktop está fazendo este backup. Mantenha o Dataz aberto até o fim. Sair cancela o backup.",
     workerStarting: "Aguardando o processo de backup",
     serverDestination: "Diretório raiz dos backups no servidor: {path}",
     timeZone: "Fuso horário (IANA)",
@@ -14623,7 +14625,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "A última verificação confirma que os dados e a chave estão prontos, então você pode entrar no dataz. Não foi recebido um resultado completo de redefinição bem-sucedida. Mantenha o backup e verifique as credenciais afetadas.",
     recoveryTitle: "Não é possível ler as credenciais salvas",
-    recoveryIntro: "A migração dos dados foi concluída, mas a chave de criptografia original está indisponível. As configurações de conexão foram mantidas; as senhas e outras credenciais salvas não podem ser lidas no momento.",
+    recoveryIntro: "Não foi possível ler as credenciais salvas. As configurações de conexão foram mantidas. Nenhuma migração é necessária.",
+    openTemporary: "Abrir espaço temporário",
+    temporaryHint: "Conecte-se manualmente ou abra arquivos SQL em outra janela. O perfil temporário será removido ao sair. Salve os arquivos que quiser manter em outra pasta.",
+    temporaryNotice: "Espaço temporário · Dados locais apagados ao sair",
+    temporaryFailed: "Falha ao iniciar ou limpar o espaço. Verifique a pasta temporária do sistema.",
     encryptedRecordCountLabel: "Registros criptografados afetados:",
     encryptedRecordHint: "Um registro criptografado pode conter várias credenciais; esse número não representa a quantidade de senhas.",
     recoveryAccount: "Mudou de conta do sistema ou de dispositivo? Tente abrir o dataz com a conta original no dispositivo original.",

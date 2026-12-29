@@ -295,12 +295,13 @@ describe("QueryEditor completion metadata ownership", () => {
     const { metadata } = createHarness();
     const table = { name: "users", schema: "public" };
     expect(metadata.completionCacheKey({ ...table, nameQuoted: true })).not.toBe(metadata.completionCacheKey(table));
-    metadata.cachedPrefixColumnsByTable.set(metadata.completionPrefixCacheKey(table, undefined, "us"), [
+    metadata.cachePrefixColumns(metadata.completionPrefixCacheKey(table, undefined, "us"), [
       { name: "user_id", table: "users" },
       { name: "username", table: "users" },
     ]);
-    expect(metadata.lookupCachedPrefixColumns(table, undefined, " USER_ ")).toEqual([{ name: "user_id", table: "users" }]);
-    expect(metadata.lookupCachedPrefixColumns({ ...table, schema: "archive" }, undefined, "user_")).toBeUndefined();
+    expect(metadata.lookupCachedPrefixColumns(table, undefined, " US ")).toHaveLength(2);
+    expect(metadata.lookupCachedPrefixColumns(table, undefined, " USER_ ")).toBeUndefined();
+    expect(metadata.lookupCachedPrefixColumns({ ...table, schema: "archive" }, undefined, "us")).toBeUndefined();
   });
 
   it("returns local tables within the latency budget but still merges scoped remote metadata", async () => {
@@ -327,14 +328,15 @@ describe("QueryEditor completion metadata ownership", () => {
     store.lookupLocalCompletionColumns.mockReturnValue(columns);
     await metadata.ensureColumnsForTable({ name: "users" });
     metadata.cachedTables = [{ name: "users" }];
-    metadata.cachedPrefixColumnsByTable.set("prefix", columns);
+    const table = { name: "users" };
+    metadata.cachePrefixColumns(metadata.completionPrefixCacheKey(table, undefined, "us"), columns);
     metadata.cachedForeignKeysByTable.set("table", []);
     metadata.cachedCompletionObjectsByScope.set("scope", []);
     expect(metadata.cachedTables).toEqual([{ name: "users" }]);
     metadata.refreshCompletionCache();
     expect(metadata.cachedColumnsByTable).toBe(cachedColumns);
     expect(cachedColumns.size).toBe(0);
-    expect(metadata.cachedPrefixColumnsByTable.size).toBe(0);
+    expect(metadata.lookupCachedPrefixColumns(table, undefined, "us")).toBeUndefined();
     expect(metadata.cachedForeignKeysByTable.size).toBe(0);
     expect(metadata.cachedCompletionObjectsByScope.size).toBe(0);
     expect(metadata.loadedColumnsByTable.size).toBe(0);

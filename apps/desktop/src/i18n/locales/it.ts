@@ -3962,6 +3962,7 @@ export default withEnglishFallback({
     copyExtractorReplaceInto: "Utilizza REPLACE INTO (sostituisce il record originale in caso di conflitto di chiave)",
     filterBuilderLikePattern: "Corrisponde al modello LIKE",
     filterBuilderNotLikePattern: "Non corrisponde al modello LIKE",
+    appendNextPage: "Aggiungi pagina successiva",
   },
   exportProgress: {
     recoveryTitle: "Eliminare l'esportazione di cui non è stata confermata la fine?",
@@ -13646,6 +13647,7 @@ export default withEnglishFallback({
     backgroundLoginScope: "Funziona durante la sessione utente. Il computer deve restare attivo.",
     serverRuntime: "Il server esegue i backup anche quando il browser è chiuso.",
     workerLastSeen: "Ultima risposta del processo: {time}",
+    desktopFallback: "Dataz Desktop sta eseguendo questo backup. Tieni aperto Dataz fino al termine. Se esci, il backup verrà annullato.",
     workerStarting: "In attesa del processo di backup",
     serverDestination: "Directory principale dei backup sul server: {path}",
     timeZone: "Fuso orario (IANA)",
@@ -14176,7 +14178,11 @@ export default withEnglishFallback({
   migration: {
     resetReadyAfterFailure: "L'ultima verifica conferma che i dati e la chiave sono pronti, quindi è possibile accedere a dataz. Non è stato ricevuto un risultato completo di reimpostazione riuscita. Conserva il backup e controlla le credenziali interessate.",
     recoveryTitle: "Impossibile leggere le credenziali salvate",
-    recoveryIntro: "La migrazione dei dati è completata, ma la chiave di crittografia originale non è disponibile. Le impostazioni delle connessioni sono conservate; le password e le altre credenziali salvate non possono essere lette al momento.",
+    recoveryIntro: "Impossibile leggere le credenziali salvate. Le impostazioni di connessione sono intatte. Nessuna migrazione richiesta.",
+    openTemporary: "Apri area temporanea",
+    temporaryHint: "Connettiti manualmente o apri file SQL in una finestra separata. Il profilo temporaneo verrà eliminato alla chiusura. Salva altrove i file da conservare.",
+    temporaryNotice: "Area temporanea · Dati locali eliminati alla chiusura",
+    temporaryFailed: "Avvio o pulizia non riusciti. Controlla la cartella temporanea di sistema.",
     encryptedRecordCountLabel: "Record crittografati interessati:",
     encryptedRecordHint: "Un record crittografato può contenere più credenziali; questo non è il numero di password.",
     recoveryAccount: "Hai cambiato account di sistema o dispositivo? Prova ad aprire dataz con l'account originale sul dispositivo originale.",
