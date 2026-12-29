@@ -922,6 +922,15 @@ fn local_key_policy(
 }
 
 impl LocalBackend {
+    /// Shared secret published by the desktop app's MCP bridge alongside its
+    /// port file (same directory, same 0600 permissions). Required on every
+    /// bridge request: without it, any other local process could reach the
+    /// bridge with the same Host/Content-Type headers an ordinary client
+    /// sends and run queries against whatever connections it's scoped to.
+    async fn bridge_token(&self) -> Option<String> {
+        tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-token")).await.ok().map(|token| token.trim().to_string())
+    }
+
     async fn notify_connections_changed(&self) {
         // Persistence has already succeeded. A closed or unresponsive desktop
         // must not turn the mutation into an error (or block headless MCP).
@@ -1348,11 +1357,13 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| "SQL_BLOCKED: Dataz desktop is not running.".to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(100))
             .build()
             .map_err(|error| error.to_string())?
             .post(format!("http://127.0.0.1:{}/approve-high-risk-sql", port.trim()))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(&json!({ "connection_id": connection_id, "database": database, "sql": sql }))
             .send()
             .await
@@ -1381,11 +1392,13 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| "TOOL_BLOCKED: Dataz desktop is not running, so the call cannot be confirmed.".to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(100))
             .build()
             .map_err(|error| error.to_string())?
             .post(format!("http://127.0.0.1:{}/approve-high-risk-tool", port.trim()))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(request)
             .send()
             .await
@@ -1407,11 +1420,13 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| "SQL_BLOCKED: Dataz desktop is not running.".to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()
             .map_err(|error| error.to_string())?
             .post(format!("http://127.0.0.1:{}/consume-high-risk-sql-approval", port.trim()))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(&json!({ "token": token, "connection_id": connection_id, "database": database, "sql": sql }))
             .send()
             .await
@@ -2055,8 +2070,10 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| DBX_NOT_RUNNING_MESSAGE.to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::new()
             .post(format!("http://127.0.0.1:{}{}", port.trim(), path))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(&body)
             .send()
             .await
@@ -4034,6 +4051,40 @@ mod tests {
         assert!(backend.add_connection_for_mcp(mutation_test_connection()).await.is_err());
         assert!(backend.remove_connection_for_mcp("source").await.is_err());
         assert!(received.try_recv().is_err());
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn bridge_requests_carry_the_token_published_in_the_data_dir() {
+        // The bridge's Host/Origin check alone can't tell a legitimate local
+        // client from another local process sending the same headers; the
+        // shared-secret token is what actually gates access. Verify the
+        // client reads it from disk and sends it, not just that a request
+        // goes out.
+        let data_dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(data_dir.path().join("mcp-bridge-token"), "expected-secret").await.unwrap();
+        let backend = connection_mutation_backend(data_dir.path()).await;
+        let (sent, mut received) = tokio::sync::mpsc::unbounded_channel();
+        let app = axum::Router::new().route(
+            "/reload-connections",
+            axum::routing::post(move |headers: axum::http::HeaderMap| {
+                let sent = sent.clone();
+                async move {
+                    let token = headers.get("x-dataz-bridge-token").and_then(|v| v.to_str().ok()).map(str::to_string);
+                    sent.send(token).unwrap();
+                    axum::http::StatusCode::OK
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        tokio::fs::write(data_dir.path().join("mcp-bridge-port"), listener.local_addr().unwrap().port().to_string())
+            .await
+            .unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        backend.add_connection_for_mcp(mutation_test_connection()).await.unwrap();
+
+        assert_eq!(received.try_recv().unwrap().as_deref(), Some("expected-secret"));
         server.abort();
     }
 
