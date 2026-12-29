@@ -742,7 +742,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            deploy/dockerhub
       - name: Ensure Skopeo is available
         run: |
           if ! command -v skopeo >/dev/null; then
@@ -783,3 +785,16 @@ jobs:
           for channel in "${channels[@]}"; do
             skopeo copy --all --preserve-digests "$source" "docker://$HUB:$channel"
           done
+      # The Docker Hub token only reaches release tags (dataz-dockerhub allows v*), so
+      # the overview is refreshed here from the released README. A failure must never
+      # fail the release: the image is already published by this point.
+      - name: Publish the Docker Hub overview
+        if: steps.login.outputs.ready == 'true' && !contains(github.ref_name, '-beta.')
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: mfuon2/dataz
+          short-description: Self-hosted Dataz Web, a database IDE for 89 database types
+          readme-filepath: ./deploy/dockerhub/README.md

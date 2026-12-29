@@ -306,8 +306,7 @@ const AGENT_ASSET_URL_PATTERN = /^https:\/\/github\.com\/Mfuon2\/dataz\/releases
 /**
  * Streams GitHub agents-release assets through the site because GitHub release
  * downloads send no CORS headers; the browser custom-bundle builder on the
- * drivers page fetches tar.zst driver packages through this route. CNB stays
- * the primary source — this is the fallback for networks where CNB is slow.
+ * drivers page fetches tar.zst driver packages through this route.
  */
 async function agentReleaseAsset(request: Request): Promise<Response> {
   const target = new URL(request.url).searchParams.get("url") ?? "";

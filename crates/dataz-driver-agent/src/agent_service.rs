@@ -5136,7 +5136,7 @@ mod agent_registry_install_tests {
     }
 
     async fn cache_test_registry(registry: AgentRegistry) {
-        REGISTRY_CACHE.lock().await.insert(DownloadSource::Cnb, (std::time::Instant::now(), registry));
+        REGISTRY_CACHE.lock().await.insert(DownloadSource::Official, (std::time::Instant::now(), registry));
     }
 
     fn mongodb_registry_with_jre(
@@ -5181,7 +5181,7 @@ mod agent_registry_install_tests {
         write_cached_jre_download(&manager, DEFAULT_JRE_KEY, jre_version, jre_url, None, None, &jre_archive);
         cache_test_registry(registry).await;
 
-        ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Cnb).await.unwrap();
+        ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Official).await.unwrap();
 
         assert!(manager.is_driver_jar_valid("mongodb"));
         assert!(manager.is_jre_installed(DEFAULT_JRE_KEY));
@@ -5220,7 +5220,7 @@ mod agent_registry_install_tests {
         );
         cache_test_registry(registry).await;
 
-        let error = ensure_agent_driver_ready_from(&manager, db_type, DownloadSource::Cnb).await.unwrap_err();
+        let error = ensure_agent_driver_ready_from(&manager, db_type, DownloadSource::Official).await.unwrap_err();
 
         assert!(error.contains("No driver artifact available"), "{error}");
         assert!(
@@ -5256,7 +5256,7 @@ mod agent_registry_install_tests {
 
         tokio::time::timeout(
             std::time::Duration::from_millis(100),
-            ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Cnb),
+            ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Official),
         )
         .await
         .expect("ready Agent path must not wait for the registry cache")
@@ -5294,7 +5294,7 @@ mod agent_registry_install_tests {
         write_cached_jre_download(&manager, DEFAULT_JRE_KEY, jre_version, jre_url, None, None, &jre_archive);
         cache_test_registry(registry).await;
 
-        ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Cnb).await.unwrap();
+        ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Official).await.unwrap();
 
         assert!(manager.is_jre_installed(DEFAULT_JRE_KEY));
         assert_eq!(std::fs::read(&driver_path).unwrap(), old_driver_bytes);
@@ -5330,8 +5330,8 @@ mod agent_registry_install_tests {
         write_cached_jre_download(&manager, DEFAULT_JRE_KEY, jre_version, jre_url, None, None, &jre_archive);
         cache_test_registry(registry).await;
 
-        let first = ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Cnb);
-        let second = ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Cnb);
+        let first = ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Official);
+        let second = ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Official);
         let (first, second) = tokio::join!(first, second);
 
         first.unwrap();
@@ -5364,7 +5364,7 @@ mod agent_registry_install_tests {
         );
         cache_test_registry(registry).await;
 
-        let error = ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Cnb)
+        let error = ensure_agent_driver_ready_from(&manager, "mongodb", DownloadSource::Official)
             .await
             .expect_err("corrupt driver install must fail");
 
@@ -5460,7 +5460,7 @@ mod agent_registry_install_tests {
         try_delta_artifact(
             &manager,
             &|_| {},
-            DownloadSource::Cnb,
+            DownloadSource::Official,
             &artifact,
             &delta,
             &base_path,
@@ -6663,10 +6663,10 @@ mod agent_registry_install_tests {
         let token_a_task = Arc::clone(&token_a);
         let token_b_task = Arc::clone(&token_b);
         let install_a = tokio::spawn(async move {
-            install_agent_driver_from_claimed(&manager_a, db_type, DownloadSource::Cnb, |_| {}, &token_a_task).await
+            install_agent_driver_from_claimed(&manager_a, db_type, DownloadSource::Official, |_| {}, &token_a_task).await
         });
         let install_b = tokio::spawn(async move {
-            install_agent_driver_from_claimed(&manager_b, db_type, DownloadSource::Cnb, |_| {}, &token_b_task).await
+            install_agent_driver_from_claimed(&manager_b, db_type, DownloadSource::Official, |_| {}, &token_b_task).await
         });
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 

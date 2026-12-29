@@ -75,13 +75,13 @@ See [Homebrew tap trust](https://docs.brew.sh/Tap-Trust) for how Homebrew resolv
 
 After desktop publication the same workflow builds `ghcr.io/mfuon2/dataz` for Linux amd64 and arm64. It publishes the exact version tag, checks both architectures, then updates `beta` for prereleases or `stable` and `latest` for production. For the first publication, open the package settings and verify public visibility before sharing the pull command. A private package requires an owner to change visibility.
 
-To run the stable image locally, set a strong login password in your shell's `DATAZ_PASSWORD` environment variable and run the following command.
+To run the stable image locally, set a strong login password in your shell's `DATAZ_PASSWORD` environment variable and run the following command. It publishes the container on host port 4225, because the Dataz desktop app already uses 4224.
 
 ```sh
-docker run --rm -p 127.0.0.1:4224:4224 -e DATAZ_PASSWORD -v dataz-data:/app/data ghcr.io/mfuon2/dataz:stable
+docker run --rm -p 127.0.0.1:4225:4224 -e DATAZ_PASSWORD -v dataz-data:/app/data ghcr.io/mfuon2/dataz:stable
 ```
 
-Open [Dataz Web](http://127.0.0.1:4224). Use a separate volume when testing beta. If the web job fails after desktop publication, rerun the failed job to retry only the package.
+Open [Dataz Web](http://127.0.0.1:4225). The full Docker guide, including Docker Desktop and troubleshooting, is in [`deploy/dockerhub/README.md`](../deploy/dockerhub/README.md). Use a separate volume when testing beta. If the web job fails after desktop publication, rerun the failed job to retry only the package.
 
 ## 1. Check your Mac and accounts
 

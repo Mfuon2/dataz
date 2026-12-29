@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn filters_plugin_install_deep_links() {
         let links = plugin_install_deep_links_from_args([
-            "dataz://plugins/install?url=https%3A%2F%2Fdl.dbxio.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp",
+            "dataz://plugins/install?url=https%3A%2F%2Fdownloads.example.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp",
             "--flag",
             "dataz://plugins/installed?url=https://example.com/plugin.datazp",
             "dataz://plugins/installation?url=https://example.com/plugin.datazp",
@@ -192,7 +192,7 @@ mod tests {
 
         assert_eq!(
             links,
-            vec!["dataz://plugins/install?url=https%3A%2F%2Fdl.dbxio.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp".to_string()]
+            vec!["dataz://plugins/install?url=https%3A%2F%2Fdownloads.example.com%2Fplugins%2Fio.dbx.ssh%2F0.4.73%2Fio.dbx.ssh-0.4.73-darwin-arm64.dbxp".to_string()]
         );
     }
 

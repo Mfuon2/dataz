@@ -10,7 +10,6 @@ const repoRoot = new URL("..", import.meta.url).pathname;
 const releaseScript = join(repoRoot, "scripts/release.mjs");
 const releaseWorkflow = join(repoRoot, ".github/workflows/release.yml");
 const appPublishWorkflow = join(repoRoot, ".github/workflows/publish-packages.yml");
-const dailyBetaWorkflow = join(repoRoot, ".github/workflows/daily-beta-release.yml");
 const packagesWorkflow = join(repoRoot, ".github/workflows/mcp-release.yml");
 const vsignConfigPath = join(repoRoot, "src-tauri/tauri.vsign.conf.json");
 const appImageBundlerSetup = join(repoRoot, ".github/scripts/prepare-appimage-bundler.sh");
@@ -68,8 +67,9 @@ test("rollback dry-run prints all affected channels without invoking GitHub", ()
 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Emergency app rollback/);
-  assert.match(result.stdout, /publish-packages\.yml.*notify=false/);
-  assert.match(result.stdout, /sync-cnb-release-assets\.yml/);
+  assert.match(result.stdout, /publish-packages\.yml.*tag=/);
+  assert.doesNotMatch(result.stdout, /notify=/);
+  assert.doesNotMatch(result.stdout, /cnb/i);
   assert.match(result.stdout, /rollback-docker-latest\.yml/);
   assert.match(result.stdout, /does not downgrade clients/);
 });
@@ -77,7 +77,6 @@ test("rollback dry-run prints all affected channels without invoking GitHub", ()
 test("app release workflows preserve beta tags and stable package URLs", () => {
   const release = readFileSync(releaseWorkflow, "utf8");
   const publish = readFileSync(appPublishWorkflow, "utf8");
-  const daily = readFileSync(dailyBetaWorkflow, "utf8");
 
   assert.ok(release.includes("$version = $tagVersion -replace '-beta\\..*$', ''"));
   assert.match(release, /--draft=false --prerelease/);
@@ -115,18 +114,6 @@ test("app release workflows preserve beta tags and stable package URLs", () => {
   assert.match(release, /if \(\$msiInstallers\.Count -eq 0\)/);
   assert.match(publish, /stable-asset-aliases\.mjs pairs/);
   assert.match(publish, /stable-asset-aliases\.mjs apply/);
-  assert.match(daily, /schedule:/);
-  assert.match(daily, /gh release create "\$tag"/);
-  assert.match(daily, /-beta\.\$\{date_suffix\}\.\$\{sequence\}/);
-  assert.match(daily, /gh workflow run release\.yml/);
-  assert.match(daily, /MCP_RELEASE_TOKEN/);
-  assert.match(daily, /matches stable; publishing a daily beta build/);
-  assert.match(daily, /next_patch="\$\{BASH_REMATCH\[1\]\}\.\$\{BASH_REMATCH\[2\]\}\.\$\(\(BASH_REMATCH\[3\] \+ 1\)\)"/);
-  assert.match(daily, /sort -V \| tail -n 1/);
-  assert.match(daily, /force:[\s\S]+type: boolean/);
-  assert.match(daily, /compare\/\$\{built_tag\}\.\.\.\$\{GITHUB_SHA\}/);
-  assert.match(daily, /contains\("\[skip ci\]"\) \| not/);
-  assert.match(daily, /No new commits since \$\{built_tag\}; skipping the daily beta build/);
   assert.match(release, /workflow_dispatch:/);
   assert.match(release, /release_tag:/);
   assert.match(release, /RELEASE_TAG:/);
@@ -156,7 +143,6 @@ test("promoting a beta moves its Release to the plain version tag", () => {
   // Everything user-facing follows the Release to its new tag.
   has("TAG: ${{ needs.validate-candidate.outputs.stable_tag }}");
   has('stable-asset-aliases.mjs pairs "$BETA_TAG"');
-  has('notify_feishu.py "${{ needs.validate-candidate.outputs.stable_tag }}"');
   // inputs.tag only identifies the build; nothing after validation may link to it.
   const uses = publish.split("\n").filter((line) => line.includes("github.event.inputs.tag"));
   assert.deepEqual(uses.map((line) => line.trim()), ['- run: echo "Stable promotion approved for ${{ github.event.inputs.tag }}"']);
@@ -173,7 +159,7 @@ test("rollback dispatches each distribution workflow after validation", () => {
 
   assert.equal(result.status, 0, result.stderr);
   const commands = readFileSync(logPath, "utf8").trim().split("\n");
-  assert.deepEqual(commands, ["workflow run publish-packages.yml --repo Mfuon2/dataz -f tag=v0.5.63 -f notify=false", "workflow run sync-cnb-release-assets.yml --repo Mfuon2/dataz -f tag=v0.5.63", "workflow run rollback-docker-latest.yml --repo Mfuon2/dataz -f tag=v0.5.63"]);
+  assert.deepEqual(commands, ["workflow run publish-packages.yml --repo Mfuon2/dataz -f tag=v0.5.63", "workflow run rollback-docker-latest.yml --repo Mfuon2/dataz -f tag=v0.5.63"]);
 });
 
 test("rollback rejects a target that is not older than latest", () => {
@@ -201,7 +187,7 @@ test("rollback accepts releases that ship the aarch64 dmg asset", () => {
 
   assert.equal(result.status, 0, result.stderr);
   const commands = readFileSync(logPath, "utf8").trim().split("\n");
-  assert.equal(commands.length, 3);
+  assert.equal(commands.length, 2);
 });
 
 test("rollback rejects a release missing both arm64 dmg asset names", () => {

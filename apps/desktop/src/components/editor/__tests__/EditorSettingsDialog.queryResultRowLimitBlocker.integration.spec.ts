@@ -184,7 +184,7 @@ beforeEach(() => {
   };
 });
 
-// Regression for https://github.com/t8y2/dbx/issues/9994: with an
+// Regression for https://github.com/Mfuon2/dataz/issues/9994: with an
 // already-persisted cap < page size pair, hasBlockingQueryResultRowLimit made
 // every Apply button dead for the rest of the session. Users could not save
 // any unrelated setting (the report was a font change) and got no hint about

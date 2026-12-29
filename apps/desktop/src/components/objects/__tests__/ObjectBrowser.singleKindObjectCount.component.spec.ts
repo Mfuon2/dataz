@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// t8y2/dbx#11624: a scope holding a single object kind (the common MySQL "tables only"
+// a scope holding a single object kind (the common MySQL "tables only"
 // database) used to render no object count at all, because the per-kind strip is dropped
 // whenever "全部 N" and "<kind> N" would repeat the same number. These specs pin the
 // replacement: that one kind's count stays visible, stays read-only, and still follows the

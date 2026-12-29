@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/server@sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
     platform: linux/amd64
     container_name: dbx-sqlserver-2022
     hostname: dbx-sqlserver-2022

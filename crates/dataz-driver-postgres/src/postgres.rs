@@ -14654,8 +14654,9 @@ mod tests {
     }
 
     async fn relay_docker_postgres(listener: TcpListener, container: String) {
-        // CNB's Docker service can run in a different network namespace. Open
-        // the database socket inside the container and carry it over Docker exec.
+        // A remote Docker daemon (for example a CI Docker service) can run in a
+        // different network namespace. Open the database socket inside the
+        // container and carry it over Docker exec.
         let mut connections = tokio::task::JoinSet::new();
         loop {
             tokio::select! {
@@ -14775,7 +14776,7 @@ cat >&3"#,
 
         let mut container =
             DockerPostgres { name: format!("dataz-postgres-enum-{}", uuid::Uuid::new_v4()), port: 0, relay: None };
-        let use_relay = std::env::var_os("CNB_BUILD_ID").is_some();
+        let use_relay = std::env::var_os("DATAZ_TEST_DOCKER_RELAY").is_some();
 
         let mut run = Command::new("docker");
         run.args(["run", "-d", "--rm", "--name", &container.name]).args(extra_args).args([

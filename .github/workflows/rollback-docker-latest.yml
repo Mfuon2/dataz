@@ -1,5 +1,10 @@
 name: Rollback Docker Latest
 
+# Points the `latest` image tags back at an earlier stable release without
+# rebuilding. GHCR always moves. Docker Hub's token only reaches release tags
+# (dataz-dockerhub allows v*), so run this workflow from the release tag itself
+# (`gh workflow run rollback-docker-latest.yml --ref v1.2.3 -f tag=v1.2.3`) to
+# also move Docker Hub.
 on:
   workflow_dispatch:
     inputs:
@@ -11,51 +16,69 @@ on:
 permissions:
   contents: read
 
-env:
-  CNB_REPOSITORY: ${{ vars.DATAZ_CNB_REPOSITORY }}
-  CNB_REGISTRY: "docker.cnb.cool"
-
 jobs:
-  rollback-docker-latest:
+  validate:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Validate version tag
         id: version
-        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          tag="${{ inputs.tag }}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag '$tag' must use stable vX.Y.Z format."
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' must use stable vX.Y.Z format."
             exit 1
           fi
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+  ghcr:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GHCR_IMAGE: ghcr.io/mfuon2/dataz
+      TAG: ${{ needs.validate.outputs.tag }}
+    steps:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - name: Login to Docker Hub
+      - name: Login to GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
-      - name: Login to CNB Registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ${{ env.CNB_REGISTRY }}
-          username: cnb
-          password: ${{ secrets.CNB_TOKEN }}
-
-      - name: Point latest tags to rollback version
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          DOCKERHUB_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/dataz
-          CNB_IMAGE: ${{ env.CNB_REGISTRY }}/${{ env.CNB_REPOSITORY }}
+      # Reuse immutable version manifests; an emergency rollback must not rebuild source.
+      - name: Point GHCR latest tags to the rollback version
         run: |
           set -euo pipefail
-          # Reuse immutable version manifests; an emergency rollback must not rebuild source.
-          docker buildx imagetools inspect "${DOCKERHUB_REPOSITORY}:${VERSION}" >/dev/null
-          docker buildx imagetools inspect "${CNB_IMAGE}:${VERSION}" >/dev/null
-          docker buildx imagetools create -t "${DOCKERHUB_REPOSITORY}:latest" "${DOCKERHUB_REPOSITORY}:${VERSION}"
-          docker buildx imagetools create -t "${CNB_IMAGE}:latest" "${CNB_IMAGE}:${VERSION}"
+          docker buildx imagetools inspect "${GHCR_IMAGE}:${TAG}" >/dev/null
+          docker buildx imagetools create -t "${GHCR_IMAGE}:latest" -t "${GHCR_IMAGE}:stable" "${GHCR_IMAGE}:${TAG}"
+
+  docker-hub:
+    needs: validate
+    # The Docker Hub token is only released to v* tag refs.
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment: dataz-dockerhub
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.validate.outputs.tag }}
+    steps:
+      - name: Point Docker Hub latest tags to the rollback version
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$DOCKERHUB_TOKEN" | skopeo login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin
+          source="docker://docker.io/mfuon2/dataz:${TAG}"
+          skopeo inspect --raw "$source" >/dev/null
+          for channel in latest stable; do
+            skopeo copy --all --preserve-digests "$source" "docker://docker.io/mfuon2/dataz:${channel}"
+          done

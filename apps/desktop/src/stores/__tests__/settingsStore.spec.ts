@@ -817,9 +817,9 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ appCloseUnsavedTabsMode: "invalid" as any }).appCloseUnsavedTabsMode).toBe("keep-drafts");
   });
 
-  it("preserves CNB, migrates AtomGit to CNB, and rejects invalid values", () => {
-    expect(normalizeEditorSettings({ updateDownloadSource: "cnb" }).updateDownloadSource).toBe("cnb");
-    expect(normalizeEditorSettings({ updateDownloadSource: "atomgit" as any }).updateDownloadSource).toBe("cnb");
+  it("migrates retired CNB and AtomGit mirror preferences to the official source", () => {
+    expect(normalizeEditorSettings({ updateDownloadSource: "cnb" as any }).updateDownloadSource).toBe("official");
+    expect(normalizeEditorSettings({ updateDownloadSource: "atomgit" as any }).updateDownloadSource).toBe("official");
     expect(normalizeEditorSettings({ updateDownloadSource: "mirror" as any }).updateDownloadSource).toBe("official");
   });
 
@@ -2752,13 +2752,13 @@ describe("settingsStore editor settings persistence", () => {
     expect(saveEditorSettings).toHaveBeenCalledTimes(2);
     expect(saveEditorSettings.mock.calls[0][0]).toEqual(
       expect.objectContaining({
-        updateDownloadSource: "cnb",
+        updateDownloadSource: "official",
         customColumnFormatters: {},
       }),
     );
     expect(saveEditorSettings.mock.calls[1][0]).toEqual(
       expect.objectContaining({
-        updateDownloadSource: "cnb",
+        updateDownloadSource: "official",
         customColumnFormatters: { fmt_pre_init: formatter },
       }),
     );

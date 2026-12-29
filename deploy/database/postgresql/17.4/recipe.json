@@ -3,7 +3,7 @@
   "name": "PostgreSQL",
   "version": "17.4",
   "displayVersion": "17.4",
-  "image": "docker.cnb.cool/znb/images/postgres:17.4",
+  "image": "postgres:17.4",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 5432,

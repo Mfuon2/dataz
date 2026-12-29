@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const UPSTREAM_REPOSITORY = "t8y2/dbx";
+const UPSTREAM_REPOSITORY = "Mfuon2/dataz";
 const GUARD = `github.repository == '${UPSTREAM_REPOSITORY}'`;
 
 /** Read a workflow file with CRLF normalized so line-based matching is checkout-independent. */
@@ -46,8 +46,6 @@ function jobGuardLines(source: string, jobId: string): string[] {
  * The guard keeps them running upstream only, where the secrets exist.
  */
 const GUARDED_JOBS = [
-  { file: "daily-beta-release.yml", jobId: "create-beta" },
-  { file: "dockerhub-description.yml", jobId: "update" },
   { file: "update-nix-pnpm-hash.yml", jobId: "update" },
 ];
 
@@ -57,8 +55,7 @@ describe("fork-aware workflow contract", () => {
       const workflow = readWorkflow(file);
       const guardLines = jobGuardLines(workflow, jobId);
       expect(guardLines, `job ${jobId} has a repository guard`).toHaveLength(1);
-      const expectedGuard = file === "update-nix-pnpm-hash.yml" ? "github.repository == 'Mfuon2/dataz'" : GUARD;
-      expect(guardLines[0]?.trim()).toBe(`if: ${expectedGuard}`);
+      expect(guardLines[0]?.trim()).toBe(`if: ${GUARD}`);
       // Job-level condition: the `if:` sits directly on the job, not inside a step.
       expect(guardLines[0], `job ${jobId} guard is job-level`).toMatch(/^ {4}if:/);
     });
@@ -84,23 +81,14 @@ describe("fork-aware workflow contract", () => {
     // must not change the number of guards the job is considered to have.
     // The fixture is built inline: this exercises the parsing helpers, so it
     // must not depend on the wording of a real workflow file.
-    const jobWithGuardOnly = ["", "jobs:", "  update:", "    if: github.repository == 't8y2/dbx'", "    steps:", "      - uses: actions/checkout@v7", ""].join("\n");
+    const jobWithGuardOnly = ["", "jobs:", "  update:", "    if: github.repository == 'Mfuon2/dataz'", "    steps:", "      - uses: actions/checkout@v7", ""].join("\n");
     expect(jobGuardLines(jobWithGuardOnly, "update"), "the job has one guard").toHaveLength(1);
 
-    const jobWithStepCondition = ["", "jobs:", "  update:", "    if: github.repository == 't8y2/dbx'", "    steps:", "      - uses: actions/checkout@v7", "        if: github.ref == 'refs/heads/main'", ""].join("\n");
+    const jobWithStepCondition = ["", "jobs:", "  update:", "    if: github.repository == 'Mfuon2/dataz'", "    steps:", "      - uses: actions/checkout@v7", "        if: github.ref == 'refs/heads/main'", ""].join("\n");
     expect(jobGuardLines(jobWithStepCondition, "update"), "the job still has one guard").toHaveLength(1);
   });
 
   it("preserves the triggers, permissions, and destinations of the guarded workflows", () => {
-    const dailyBeta = readWorkflow("daily-beta-release.yml");
-    // Triggers: the daily schedule and a manual dispatch.
-    expect(dailyBeta).toContain('cron: "15 18 * * *"');
-    expect(dailyBeta).toContain("workflow_dispatch:");
-    expect(dailyBeta).toContain("contents: write");
-    expect(dailyBeta).toContain("group: daily-beta-release");
-    // The beta tag is still dispatched through the upstream release workflow.
-    expect(dailyBeta).toContain("secrets.MCP_RELEASE_TOKEN");
-
     const docs = readWorkflow("docs.yml");
     expect(docs).toContain('paths: ["docs/**"]');
     expect(docs).toContain("workflow_run:");
@@ -110,14 +98,8 @@ describe("fork-aware workflow contract", () => {
     // The Cloudflare Workers deployment target is unchanged.
     expect(docs).toContain("pnpm dlx wrangler@4 deploy");
     expect(docs).toContain("secrets.CLOUDFLARE_API_TOKEN");
-
-    const dockerHub = readWorkflow("dockerhub-description.yml");
-    expect(dockerHub).toContain('"deploy/dockerhub/README.md"');
-    expect(dockerHub).toContain("workflow_dispatch:");
-    expect(dockerHub).toContain("contents: read");
-    // The description still points at the upstream Docker Hub account.
-    expect(dockerHub).toContain("secrets.DOCKERHUB_USERNAME");
-    expect(dockerHub).toMatch(/peter-evans\/dockerhub-description@[a-f0-9]{40}\b/);
+    // Without credentials the site is built but the deployment is skipped, not failed.
+    expect(docs).toContain("if: steps.cloudflare.outputs.enabled == 'true'");
 
     const nixHash = readWorkflow("update-nix-pnpm-hash.yml");
     expect(nixHash).toContain("'package.json'");

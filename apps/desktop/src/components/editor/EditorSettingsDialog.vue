@@ -4011,9 +4011,6 @@ function onUiScaleChange(value: unknown) {
   editUiScale.value = next;
 }
 
-function onUpdateDownloadSourceChange(v: any) {
-  if (v === "official" || v === "cnb") editUpdateDownloadSource.value = v;
-}
 
 function onUpdateChannelChange(v: any) {
   if (v === "stable" || v === "beta") editUpdateChannel.value = v;
@@ -5869,8 +5866,8 @@ const mcpStatusLabel = computed(() => {
 const mcpCommand = computed(() => {
   if (!mcpStatus.value) {
     return isWindows()
-      ? "Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.ps1 -OutFile install-mcp.ps1"
-      : "curl -qfsSL --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.sh -o install-mcp.sh";
+      ? "Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Mfuon2/dataz/stable/docs/public/install-mcp.ps1 -OutFile install-mcp.ps1"
+      : "curl -qfsSL --proto '=https' --proto-redir '=https' https://raw.githubusercontent.com/Mfuon2/dataz/stable/docs/public/install-mcp.sh -o install-mcp.sh";
   }
   return mcpStatus.value.installed ? mcpStatus.value.update_command : mcpStatus.value.install_command;
 });
@@ -13266,7 +13263,7 @@ onUnmounted(() => {
                         <Cloud class="h-4 w-4 text-muted-foreground" />
                         {{ t("settings.syncSnippetTitle") }}
                       </div>
-                      <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/cloud-sync${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
+                      <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-xs" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/cloud-sync${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
                         <ExternalLink class="mr-1 h-3 w-3" />
                         {{ t("settings.syncSnippetGuide") }}
                       </Button>
@@ -15211,19 +15208,6 @@ onUnmounted(() => {
                 </Select>
               </div>
 
-              <div class="settings-surface flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="min-w-0 space-y-1">
-                  <Label>{{ t("settings.updateDownloadSource") }}</Label>
-                  <p class="text-sm text-muted-foreground">{{ t("settings.updateDownloadSourceDescription") }}</p>
-                </div>
-                <Select :model-value="editUpdateDownloadSource" @update:model-value="onUpdateDownloadSourceChange">
-                  <SelectTrigger class="h-9 w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="official">{{ t("settings.updateDownloadSourceOfficial") }}</SelectItem>
-                    <SelectItem value="cnb">{{ t("settings.updateDownloadSourceCnb") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <ChangelogPanel class="settings-surface" :checking-updates="props.checkingUpdates" @check-updates="emit('check-updates')" />
             </section>
 
@@ -15354,7 +15338,7 @@ onUnmounted(() => {
                     <ExternalLink class="mr-1 h-3.5 w-3.5" />
                     {{ t("settings.openSource") }}
                   </Button>
-                  <Button variant="outline" @click="openExternalUrl('https://github.com/Mfuon2/dataz/blob/main/README.md')">
+                  <Button variant="outline" @click="openExternalUrl('https://github.com/Mfuon2/dataz/blob/stable/README.md')">
                     <ExternalLink class="mr-1 h-3.5 w-3.5" />
                     {{ t("settings.officialDocs") }}
                   </Button>
@@ -15456,7 +15440,7 @@ onUnmounted(() => {
           <RefreshCw v-else class="mr-1 h-3 w-3" />
           {{ t("settings.mcpRefresh") }}
         </Button>
-        <Button variant="outline" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/mcp${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
+        <Button variant="outline" @click="openExternalUrl(`https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/mcp${currentLocale() === 'zh-CN' ? '.cn' : ''}.mdx`)">
           <ExternalLink class="mr-1 h-3 w-3" />
           {{ t("settings.mcpGuide") }}
         </Button>

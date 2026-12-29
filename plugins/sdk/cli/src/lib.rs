@@ -1214,7 +1214,7 @@ fn build_go_backend(
             .arg("-modfile")
             .arg(&mod_file)
             .arg(format!(
-                "-replace=github.com/t8y2/dbx/plugins/sdk/go/dbx-plugin-sdk={}",
+                "-replace=github.com/Mfuon2/dataz/plugins/sdk/go/dbx-plugin-sdk={}",
                 go_work_path(&sdk)
             ));
         run_command(&mut replace, "Go module setup")?;
@@ -1615,7 +1615,7 @@ fn go_sdk_replace(sdk_root: Option<&Path>) -> Result<String, String> {
             if !path.join("go.mod").is_file() {
                 return Err(format!("Go plugin SDK was not found at {}", path.display()));
             }
-            Ok(format!("replace github.com/t8y2/dbx/plugins/sdk/go/dbx-plugin-sdk => {}", path.display()))
+            Ok(format!("replace github.com/Mfuon2/dataz/plugins/sdk/go/dbx-plugin-sdk => {}", path.display()))
         }
         None => Ok(String::new()),
     }
@@ -2319,11 +2319,11 @@ mod tests {
                 .is_file());
             assert!(directory.join(".github/workflows/plugin-release.yml").is_file());
             let readme = std::fs::read_to_string(directory.join("README.md")).unwrap();
-            assert!(readme.contains("autoUpdate: true"));
+            assert!(readme.contains("plugins/catalog/index.json"));
             assert!(readme.contains("submission Issue is not required"));
-            assert!(readme.contains("https://dbxio.com/en/docs/plugin-development"));
-            assert!(readme.contains("t8y2/dbx-store:main"));
-            assert!(readme.contains("Do not submit ordinary plugin source to `t8y2/dbx`"));
+            assert!(readme.contains("https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/plugin-development.mdx"));
+            assert!(readme.contains("Mfuon2/dataz:dev"));
+            assert!(readme.contains("Do not submit ordinary plugin source to `Mfuon2/dataz`"));
             assert!(std::fs::read_to_string(directory.join(".gitignore"))
                 .unwrap()
                 .contains(".dbx-repository-signing-key.env"));

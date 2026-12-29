@@ -1,9 +1,9 @@
-# DBX for fnOS
+# Dataz for fnOS
 
-This directory packages the existing DBX Web container as a native fnOS
+This directory packages the existing Dataz Web container as a native fnOS
 application package. The FPK contains the application metadata and Docker
-Compose integration; the DBX image is pulled from the CNB registry when the
-application is installed.
+Compose integration; the Dataz image is pulled from GitHub Container Registry
+(`ghcr.io/mfuon2/dataz`) when the application is installed.
 
 ## Build
 
@@ -24,7 +24,7 @@ Optional overrides:
 
 ```bash
 DATAZ_FNOS_VERSION=0.6.25 \
-DATAZ_FNOS_IMAGE=docker.cnb.cool/dbxio.com/dbx:0.6.25 \
+DATAZ_FNOS_IMAGE=ghcr.io/mfuon2/dataz:v0.6.81 \
 DATAZ_FNOS_CHANGELOG='升级至 DBX 0.6.25。' \
 FNPACK_BIN=/path/to/fnpack \
 ./deploy/fnos/build.sh
@@ -54,8 +54,8 @@ Before submitting a release to the fnOS application center, validate on a
 clean fnOS device:
 
 1. Install the generated FPK.
-2. Confirm the versioned CNB image is pulled for the device architecture.
-3. Open DBX from the desktop and set the initial password.
+2. Confirm the versioned Dataz image is pulled for the device architecture.
+3. Open Dataz from the desktop and set the initial password.
 4. Create and reconnect to a database connection.
 5. Restart DBX and confirm connections persist.
 6. Upgrade from the previous FPK and confirm data remains intact.

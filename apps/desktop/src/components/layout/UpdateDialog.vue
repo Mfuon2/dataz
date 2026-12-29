@@ -4,7 +4,6 @@ import { useI18n } from "vue-i18n";
 import { AlertTriangle, CheckCircle2, ChevronDown, Download, Loader2, RefreshCw, X } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAppVersion, type UpdateInfo } from "@/lib/backend/api";
 import type { AgentDriverInfo, McpServerStatus, UpdateDownloadSource } from "@/lib/backend/tauri";
 import type { JdbcPluginStatus } from "@/types/database";
@@ -84,7 +83,6 @@ const emit = defineEmits<{
   restart: [];
   "ignore-version": [];
   "restore-ignored-version": [];
-  "change-download-source": [source: UpdateDownloadSource];
   "install-component-updates": [category: ComponentUpdateCategory];
   "update-all": [];
 }>();
@@ -353,7 +351,7 @@ watch(
         image: ({ text }) => escapeHtml(text),
       },
     });
-    // 已发布正文里的 HTML 注释（如 CNB 镜像幂等标记）在 GitHub 上不可见，转义前先剥离，避免以字面文本露出
+    // HTML comments in published release notes are invisible on GitHub; strip them before escaping so they never show as literal text.
     renderedNotes.value = marked.parse(notes.replace(/<!--[\s\S]*?-->/g, "")) as string;
   },
   { immediate: true },
@@ -585,18 +583,6 @@ watch(
         </div>
 
         <DialogFooter v-if="selectedTab === 'app'" data-update-footer class="mx-0 mb-0 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0 shrink-0 rounded-none border-t px-[22px] pb-2.5 pt-2.5 justify-end sm:gap-1">
-          <div v-if="!updateReady && !isInstallingUpdate && !updateDownloaded && (updateInfo?.update_available || updateCheckFailed)" class="flex flex-none items-center gap-1.5 whitespace-nowrap self-start sm:mr-auto sm:self-center">
-            <span class="text-xs text-muted-foreground">{{ t("updates.source") }}</span>
-            <Select :model-value="updateDownloadSource" :disabled="checkingUpdates || isIgnoringUpdate" @update:model-value="(value) => value && emit('change-download-source', value as UpdateDownloadSource)">
-              <SelectTrigger class="h-8 w-[124px] shrink-0 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="official">{{ t("updates.sourceOfficial") }}</SelectItem>
-                <SelectItem value="cnb">{{ t("updates.sourceCnb") }}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
           <template v-if="hasAppUpdate">
             <div v-if="updateInfo?.update_available" class="flex min-w-0 flex-wrap items-center gap-1 sm:justify-end">
               <Button v-if="canIgnoreVersion" variant="ghost" class="shrink-0 px-2" :disabled="isIgnoringUpdate" @click="emit('ignore-version')">

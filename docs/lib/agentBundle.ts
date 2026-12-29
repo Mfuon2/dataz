@@ -461,8 +461,8 @@ function mergeDriverEntry(target: Record<string, PackageDriverEntry>, extracted:
 }
 
 /**
- * Downloads the planned packages in parallel (CNB first with a silent fallback
- * handled by the injected `fetchPackage`), unpacks and verifies each raw
+ * Downloads the planned packages in parallel (with any fallback handled by the
+ * injected `fetchPackage`), unpacks and verifies each raw
  * artifact, then assembles the driver-manager compatible ZIP. The first
  * failing package stops the pool; in-flight downloads still settle.
  */

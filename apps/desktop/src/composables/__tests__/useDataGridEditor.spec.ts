@@ -2012,7 +2012,7 @@ describe("useDataGridEditor saveChanges reload", () => {
     expect(editor.newRows.value).toHaveLength(1);
   });
 
-  // https://github.com/t8y2/dbx/issues/8321: without a primary key the row is
+  // https://github.com/Mfuon2/dataz/issues/8321: without a primary key the row is
   // addressed by matching every column value, and the loaded page cannot show
   // whether another physical row matches the same condition.
   const keylessGuard = {

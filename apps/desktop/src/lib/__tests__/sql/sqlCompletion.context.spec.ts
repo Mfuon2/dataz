@@ -2994,7 +2994,7 @@ describe("line block statement boundary", () => {
   });
 
   it("stops the active block at a top-level statement line without a semicolon", () => {
-    // t8y2/dbx#9370: two semicolon-free SELECT lines — completion at the first
+    // two semicolon-free SELECT lines — completion at the first
     // statement's WHERE must not pull the second statement's table in.
     const sql = "select * from CT_Nation where\nselect * from CT_CityArea";
     const cursor = sql.indexOf("where") + "where".length;

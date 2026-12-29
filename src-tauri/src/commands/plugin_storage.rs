@@ -289,8 +289,8 @@ mod tests {
             assert!(data_dir(&registry, plugin_id).is_err(), "plugin id {plugin_id:?} must be rejected");
         }
         assert_eq!(
-            data_dir(&registry, "io.github.t8y2.s3").unwrap(),
-            PathBuf::from("/data/plugin-data/io.github.t8y2.s3")
+            data_dir(&registry, "io.github.mfuon2.s3").unwrap(),
+            PathBuf::from("/data/plugin-data/io.github.mfuon2.s3")
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

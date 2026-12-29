@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Regression coverage for https://github.com/t8y2/dbx/issues/10058.
+// Regression coverage for https://github.com/Mfuon2/dataz/issues/10058.
 //
 // The editor's "Send to AI" entry used to paste the selected SQL into the
 // composer as prompt text (`setPrompt`) and every external entry resolved its

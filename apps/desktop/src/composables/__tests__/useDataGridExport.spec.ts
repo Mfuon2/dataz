@@ -798,7 +798,7 @@ describe("useDataGridExport prepared row statements", () => {
     );
   });
 
-  // Regression test for https://github.com/t8y2/dbx/issues/6519
+  // Regression test for https://github.com/Mfuon2/dataz/issues/6519
   it("uses every selected cell for a WHERE clause when right-clicking inside an existing multi-cell selection", async () => {
     const matrix: CellSelectionMatrix = {
       rowIndexes: [0],
@@ -845,7 +845,7 @@ describe("useDataGridExport prepared row statements", () => {
     expect(state.canCopyWithExtractor("where-clause")).toBe(false);
   });
 
-  // Regression test for https://github.com/t8y2/dbx/issues/6519
+  // Regression test for https://github.com/Mfuon2/dataz/issues/6519
   it("uses every selected cell for a SELECT when right-clicking inside an existing multi-cell selection", async () => {
     const matrix: CellSelectionMatrix = {
       rowIndexes: [0],
@@ -870,7 +870,7 @@ describe("useDataGridExport prepared row statements", () => {
     );
   });
 
-  // Regression test for https://github.com/t8y2/dbx/issues/6519
+  // Regression test for https://github.com/Mfuon2/dataz/issues/6519
   it("joins a same-column multi-row SELECT selection with OR", async () => {
     const selectedRows = [
       [7, "Ada"],
@@ -979,7 +979,7 @@ describe("useDataGridExport prepared row statements", () => {
     expect(createExportState({ ...editableTable, tableName: "" }, ["id", "name"], matrix, [7, "Ada"]).canCopyWithExtractor("sql-select")).toBe(false);
   });
 
-  // Regression tests for https://github.com/t8y2/dbx/issues/6272
+  // Regression tests for https://github.com/Mfuon2/dataz/issues/6272
   it("enables SELECT copy when sourceColumns is undefined by falling back to display names", () => {
     const matrix: CellSelectionMatrix = {
       rowIndexes: [0],

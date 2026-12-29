@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/mongo:8.2.3-noble
+    image: mongo:8.2.3-noble
     container_name: dbx-mongodb-8.2
     restart: always
     ports:
