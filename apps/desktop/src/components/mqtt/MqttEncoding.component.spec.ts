@@ -58,7 +58,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   app = createApp(MqttAdminConsole, { connectionId: "encoding-test", initialTopic: "test/encoding" });
-  const en = enMessages as { connection: Record<string, string>; common: Record<string, string> };
+  const en = enMessages;
   app.use(createI18n({ legacy: false, locale: "en", messages: { "en": { connection: en.connection, common: en.common } } }));
   app.mount(host);
   await vi.waitFor(() => expect(host.textContent).toContain("Hello"));

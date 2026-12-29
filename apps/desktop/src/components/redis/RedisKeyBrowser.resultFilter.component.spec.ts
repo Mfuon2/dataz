@@ -44,7 +44,7 @@ vi.mock("@/components/redis/RedisJsonEditor.vue", async () => {
   };
 });
 
-const en = enMessages as { redis: Record<string, string>; common: Record<string, string> };
+const en = enMessages;
 const stateKey = "redis-result-filter";
 const connectionId = "temporary-redis";
 const examples = [
