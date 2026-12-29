@@ -6119,6 +6119,7 @@ WHERE u.id = picked.id;
             database_type: Some(DatabaseType::Oracle),
             pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
             use_agent_cursor: true,
+            force_agent_cursor: false,
             first_page_uses_actual_sql: true,
             execution_hint: None,
             server_version: None,
