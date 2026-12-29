@@ -200,7 +200,7 @@ describe("databaseObjectCapabilities", () => {
       expect(sidebarObjectKindsForDatabase("vastbase", mode), String(mode)).not.toContain("PACKAGE");
     }
     // A-mode packages are read back from gs_package, so their source actions
-    // must stay available (t8y2/dbx#15359).
+    // must stay available.
     expect(databaseObjectCapabilities("vastbase", "A").sourceReadable).toEqual(expect.arrayContaining(["PACKAGE", "PACKAGE_BODY"]));
   });
 

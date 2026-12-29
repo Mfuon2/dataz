@@ -2427,7 +2427,7 @@ fn oracle_timestamp_default_precedes_nullability_in_modify_sql() {
 fn oracle_create_table_places_default_before_not_null() {
     // Oracle's column grammar is `col type [DEFAULT expr] [NOT NULL]`. Cloning a table whose
     // NOT NULL column carries a default used to emit `NOT NULL DEFAULT ...`, which the server
-    // rejects with ORA-00907 (t8y2/dbx#9477).
+    // rejects with ORA-00907.
     let mut id = column("ID");
     id.data_type = "NUMBER(10)".to_string();
     id.is_primary_key = true;
@@ -2479,7 +2479,7 @@ fn oracle_create_table_places_default_before_not_null() {
 #[test]
 fn oracle_add_column_keeps_not_null_after_default() {
     // `ADD (...)` used to drop NOT NULL entirely for Oracle, so a column the user marked
-    // not nullable was created nullable without any error (t8y2/dbx#11234).
+    // not nullable was created nullable without any error.
     let cases = [
         (
             "QTY",
@@ -2747,7 +2747,7 @@ fn oracle_create_table_extracts_single_line_trigger_source_into_the_body() {
     let mut id = column("id");
     id.data_type = "NUMBER".to_string();
     // Oracle returns ALL_SOURCE verbatim when a trigger is written on a single line, so the
-    // declaration must be stripped before it is appended after `FOR EACH ROW`. t8y2/dbx#9731.
+    // declaration must be stripped before it is appended after `FOR EACH ROW`. Mfuon2/dataz#9731.
     let cloned_trigger = trigger(
         "DBX_V1_TRG_COPY_TRG1",
         "BEFORE",

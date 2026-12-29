@@ -3851,17 +3851,17 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let plugins_dir = dir.path().join("plugins");
-        let plugin_dir = plugins_dir.join("io.github.t8y2.s3");
+        let plugin_dir = plugins_dir.join("io.github.mfuon2.s3");
         std::fs::create_dir_all(&plugin_dir).unwrap();
         std::fs::write(plugin_dir.join("unused.exe"), b"").unwrap();
         std::fs::write(
             plugin_dir.join("manifest.json"),
             json!({
                 "manifest_version": 1,
-                "id": "io.github.t8y2.s3",
+                "id": "io.github.mfuon2.s3",
                 "name": "S3 Browser",
                 "version": "0.1.19",
-                "publisher": "t8y2",
+                "publisher": "mfuon2",
                 "engines": { "dataz": ">=0.1.0", "host_api": "^1.0" },
                 "entrypoints": { "backend": {
                     "protocol_versions": [1],
@@ -3870,7 +3870,7 @@ mod tests {
                 } },
                 "contributions": [{
                     "type": "connection-provider",
-                    "id": "io.github.t8y2.s3.connection",
+                    "id": "io.github.mfuon2.s3.connection",
                     "database_type": "s3",
                     "capabilities": ["test", "connect", "disconnect"],
                     "fields": [
@@ -3909,8 +3909,8 @@ mod tests {
         config.db_type = DatabaseType::Plugin;
         config.host = String::new();
         config.port = 0;
-        config.plugin_id = Some("io.github.t8y2.s3".to_string());
-        config.plugin_connection_provider = Some("io.github.t8y2.s3.connection".to_string());
+        config.plugin_id = Some("io.github.mfuon2.s3".to_string());
+        config.plugin_connection_provider = Some("io.github.mfuon2.s3.connection".to_string());
         config.plugin_connection_type = Some("s3".to_string());
         config.external_config = Some(json!({
             "endpoint_protocol": "http",

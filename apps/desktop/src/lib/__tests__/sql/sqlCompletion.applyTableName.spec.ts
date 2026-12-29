@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSqlCompletionItems } from "@/lib/sql/sqlCompletion";
 
-// Regression test for https://github.com/t8y2/dbx/issues/13829
+// Regression test for https://github.com/Mfuon2/dataz/issues/13829
 // A table named `apply` collided with the CROSS/OUTER APPLY operator trigger:
 // after `FROM apply `, clause keywords (WHERE/ORDER…) were never suggested.
 describe("table named apply must not suppress clause keywords (#13829)", () => {

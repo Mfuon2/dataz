@@ -1,6 +1,7 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/elasticsearch:6.8
+    image: docker.elastic.co/elasticsearch/elasticsearch:6.8.23
+    platform: linux/amd64
     container_name: dbx-elasticsearch-6.8
     restart: always
     ports:

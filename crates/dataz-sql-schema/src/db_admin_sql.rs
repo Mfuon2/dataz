@@ -1079,7 +1079,7 @@ pub fn build_duplicate_table_structure_sql(options: DuplicateTableStructureSqlOp
     }
 
     // `SELECT ... INTO` copies the IDENTITY property but not constraints, so the cloned table
-    // would silently lose its primary key (t8y2/dbx#8931). Recreate it from the source metadata.
+    // would silently lose its primary key. Recreate it from the source metadata.
     let mut constraint_sql = Vec::new();
     if options.database_type == Some(DatabaseType::SqlServer) && !options.primary_key_columns.is_empty() {
         let raw_constraint_name: String = match options.primary_key_constraint_name.as_deref() {
@@ -3269,7 +3269,7 @@ mod tests {
 
     #[test]
     fn duplicate_table_structure_vastbase_keeps_constraints_and_indexes() {
-        // Regression for t8y2/dbx#10345: Vastbase G100 used to clone through
+        // Regression for Vastbase G100 used to clone through
         // `CREATE TABLE ... AS SELECT ... WHERE 1=0`, which silently dropped the primary key,
         // unique constraints and secondary indexes. `LIKE ... INCLUDING ALL` copies all of them
         // (verified against a live Vastbase G100 3.0.9 instance).
@@ -3501,7 +3501,7 @@ mod tests {
         // Regression for #9950: the generic fallback used `WHERE 0`. PostgreSQL-family
         // engines require a boolean there, so cloning a HighGo/Kingbase table failed with
         // "argument of WHERE must be type boolean, not type integer". Vastbase now clones
-        // through `LIKE ... INCLUDING ALL` (t8y2/dbx#10345) and no longer hits this branch.
+        // through `LIKE ... INCLUDING ALL` and no longer hits this branch.
         for database_type in [DatabaseType::Highgo, DatabaseType::Kingbase, DatabaseType::DuckDb, DatabaseType::Sqlite]
         {
             assert_eq!(

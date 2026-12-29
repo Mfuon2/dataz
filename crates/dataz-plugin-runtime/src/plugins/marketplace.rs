@@ -29,7 +29,7 @@ pub const MAX_PLUGIN_CATALOG_BYTES: usize = 4 * 1024 * 1024;
 
 const REPOSITORIES_FILE: &str = ".repositories.json";
 const REPOSITORIES_LOCK_FILE: &str = ".repositories.lock";
-const OFFICIAL_CATALOG_URL: &str = "https://raw.githubusercontent.com/Mfuon2/dataz/main/plugins/catalog/index.json";
+const OFFICIAL_CATALOG_URL: &str = "https://raw.githubusercontent.com/Mfuon2/dataz/stable/plugins/catalog/index.json";
 const ADDITIONAL_OFFICIAL_TRUSTED_KEYS_JSON: Option<&str> = option_env!("DATAZ_PLUGIN_MARKETPLACE_TRUSTED_KEYS_JSON");
 const BUILTIN_OFFICIAL_TRUSTED_KEYS: &[(&str, &str)] =
     &[("dataz-store-release-2026", "vQA+wXZm3pfWlpCG7wZYxfhmHuQHz+fRIlRl6stgG5E=")];

@@ -52,7 +52,7 @@ describe("SQL Server table-valued function completion (#13131)", () => {
 
   it("inserts a call for zero-argument and signature-less table-valued functions", () => {
     // A TVF is a relation source only in call form: even without a signature
-    // the insert is `TotalSales()`, never the bare name (t8y2/dbx#13394).
+    // the insert is `TotalSales()`, never the bare name.
     const item = itemsFor("SELECT * FROM TotalSal").find((entry) => entry.label === "TotalSales");
     expect(item?.apply).toBe("TotalSales()");
   });
@@ -60,7 +60,7 @@ describe("SQL Server table-valued function completion (#13131)", () => {
   it("keeps TVFs of other schemas out of a schema-qualified FROM", () => {
     // dbo.DboRows and archive.ArchiveOnly live in different schemas with
     // different signatures; `FROM dbo.` must offer and insert only the dbo
-    // one, with dbo's signature (t8y2/dbx#13394 review).
+    // one, with dbo's signature.
     const scoped = [...objects, { name: "DboRows", schema: "dbo", type: "function" as const, dataType: "table", signature: "@top INT" }, { name: "ArchiveOnly", schema: "archive", type: "function" as const, dataType: "table", signature: "@from DATE" }];
     const item = buildSqlCompletionItems("SELECT * FROM dbo.", 20, {
       databaseType: "sqlserver",
@@ -81,7 +81,7 @@ describe("SQL Server table-valued function completion (#13131)", () => {
 
   it("inserts the dbo signature when the same TVF name exists in two schemas", () => {
     // The schema scope above also keeps the signature lookup from crossing
-    // schemas when names collide (t8y2/dbx#13394 review).
+    // schemas when names collide.
     const colliding = [
       { name: "SplitCsv", schema: "dbo", type: "function" as const, dataType: "table", signature: "@csv NVARCHAR(MAX)" },
       { name: "SplitCsv", schema: "archive", type: "function" as const, dataType: "table", signature: "@legacy INT" },

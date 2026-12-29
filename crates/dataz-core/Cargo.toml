@@ -107,7 +107,7 @@ dataz-drivers = { path = "../dataz-drivers", default-features = false, features 
 dataz-plugin-runtime = { path = "../dataz-plugin-runtime", features = ["test-support"] }
 dataz-platform = { path = "../dataz-platform", features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
-mysql_common = { git = "https://github.com/t8y2/rust_mysql_common.git", rev = "47740d85a8277167a5717afac785d37b46a36296", default-features = false }
+mysql_common = { git = "https://github.com/Mfuon2/rust_mysql_common.git", rev = "47740d85a8277167a5717afac785d37b46a36296", default-features = false }
 
 [target.'cfg(all(unix, not(target_os = "redox")))'.dependencies]
 nix = { version = "0.31.3", features = ["user"] }

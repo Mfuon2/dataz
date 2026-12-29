@@ -3,7 +3,7 @@
   "name": "etcd",
   "version": "3.7.0",
   "displayVersion": "3.7",
-  "image": "docker.cnb.cool/znb/images/etcd:v3.7.0",
+  "image": "quay.io/coreos/etcd:v3.7.0",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 2379,

@@ -570,12 +570,12 @@ describe("UpdateDialog release notes safety", () => {
     expect(Array.from(document.body.querySelectorAll("a")).every((anchor) => anchor.href.startsWith("https://"))).toBe(true);
   });
 
-  it("hides HTML comments such as the CNB mirror marker instead of rendering them as text", async () => {
-    await mountDialog(0, { releaseNotes: "### 安装\n- 条目\n\n<!-- dbx-cnb-mirror -->\n> 国内下载：[CNB 镜像](https://github.com/Mfuon2/dataz/releases)" });
+  it("hides HTML comments such as release markers instead of rendering them as text", async () => {
+    await mountDialog(0, { releaseNotes: "### 安装\n- 条目\n\n<!-- dataz-release-marker -->\n> 下载：[GitHub](https://github.com/Mfuon2/dataz/releases)" });
     await vi.waitFor(() => {
       expect(document.body.querySelector('a[href="https://github.com/Mfuon2/dataz/releases"]')).not.toBeNull();
     });
-    expect(document.body.textContent).not.toContain("dbx-cnb-mirror");
+    expect(document.body.textContent).not.toContain("dataz-release-marker");
     expect(document.body.textContent).not.toContain("<!--");
   });
 });

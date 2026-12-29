@@ -338,8 +338,8 @@ describe("PluginContributionsPanel external links", () => {
   it("hands GitHub and homepage clicks to the desktop shell without selecting the card", async () => {
     const linkedCatalog = catalog("first", ["linked"]);
     Object.assign(linkedCatalog.catalog!.plugins[0], {
-      source: "https://github.com/dbxio/linked",
-      homepage: "https://dbxio.com/plugins/linked",
+      source: "https://github.com/example/linked",
+      homepage: "https://example.com/plugins/linked",
     });
     state.catalogResults = [linkedCatalog];
     state.marketplaceViewMode = "grid";
@@ -356,7 +356,7 @@ describe("PluginContributionsPanel external links", () => {
     homepageButton.click();
     await vi.waitFor(() => expect(mocks.openExternal).toHaveBeenCalledTimes(2));
 
-    expect(mocks.openExternal.mock.calls).toEqual([["https://github.com/dbxio/linked"], ["https://dbxio.com/plugins/linked"]]);
+    expect(mocks.openExternal.mock.calls).toEqual([["https://github.com/example/linked"], ["https://example.com/plugins/linked"]]);
     expect(cardClick).not.toHaveBeenCalled();
   });
 });

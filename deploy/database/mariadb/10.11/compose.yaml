@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/mariadb:10.11.11
+    image: mariadb:10.11.11
     container_name: dbx-mariadb-10.11
     restart: always
     ports:

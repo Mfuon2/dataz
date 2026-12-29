@@ -1009,7 +1009,7 @@ onBeforeUnmount(() => {
            `allow-forms` restores `submit` event dispatch for `<form>` elements:
            without it the browser drops the submission before firing `submit`, so
            a plugin whose primary action is `<button type="submit">` looks dead
-           with no error (t8y2/dbx#15935). The sandbox document pins CSP
+           with no error. The sandbox document pins CSP
            `form-action 'none'`, so navigating submissions stay blocked while
            `submit` handlers (with `preventDefault()`) still run. -->
       <iframe ref="iframe" :title="title" :srcdoc="source" sandbox="allow-scripts allow-forms" allow="clipboard-write; fullscreen" referrerpolicy="no-referrer" class="size-full border-0 bg-transparent" @load="onFrameLoad" />

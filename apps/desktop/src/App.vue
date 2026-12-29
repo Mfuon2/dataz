@@ -411,7 +411,6 @@ const {
   openUrl,
   checkUpdates,
   openLatestRelease,
-  changeUpdateDownloadSource,
   ignoreCurrentVersion,
   restoreIgnoredVersion,
   ignoredReleaseVersion,
@@ -4304,7 +4303,7 @@ function openGitHub() {
   openUrl("https://github.com/Mfuon2/dataz");
 }
 function openMcpGuide() {
-  openUrl("https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/mcp.mdx");
+  openUrl("https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/mcp.mdx");
 }
 function openDatazWebsite() {
   openUrl("https://github.com/Mfuon2/dataz");
@@ -6760,7 +6759,6 @@ onUnmounted(() => {
           :is-updating-all="updatingAllUpdates || componentUpdates.updating.value"
           @check-updates="checkAllUpdates"
           @open-latest-release="openLatestRelease"
-          @change-download-source="changeUpdateDownloadSource"
           @download-in-background="downloadUpdateInBackground"
           @cancel-download="cancelDownload"
           @install-downloaded="installDownloadedUpdateWithComponentUpdates"

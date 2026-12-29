@@ -22,7 +22,7 @@ keys that matched no menu accelerator before they reached the WKWebView
 content (iframe-based apps included); Option-modified keys stay untouched for
 dead-key/compose input. This matches the proposal in upstream
 tauri-apps/wry#1711 (see also tauri-apps/wry#1175, #1177) and unblocks
-in-app shortcuts such as the table structure editor (t8y2/dbx#7245,
+in-app shortcuts such as the table structure editor (Mfuon2/dataz#7245,
 landed via PR #8650).
 
 On macOS, DBX also adds `WryWebViewParent.dbxUpdateTrafficLightInsetX:y:` and

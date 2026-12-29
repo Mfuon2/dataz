@@ -93,11 +93,11 @@ afterEach(() => {
 describe("older version release pages", () => {
   it("opens the GitHub beta release on the Dataz repository", () => {
     const releaseUrl = "https://github.com/Mfuon2/dataz/releases/tag/v1.1.0-beta.20261028.1";
-    expect(resolveUpdateReleaseUrl({ ...info, channel: "beta", release_tag: "v1.1.0-beta.20261028.1", release_url: releaseUrl }, "cnb", "fallback")).toBe(releaseUrl);
+    expect(resolveUpdateReleaseUrl({ ...info, channel: "beta", release_tag: "v1.1.0-beta.20261028.1", release_url: releaseUrl }, "official", "fallback")).toBe(releaseUrl);
   });
 
   it("uses the original beta tag after promotion to stable", () => {
-    expect(resolveUpdateReleaseUrl({ ...info, channel: "stable", release_tag: "v1.1.0-beta.20261028.1" }, "cnb", "fallback")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v1.1.0-beta.20261028.1");
+    expect(resolveUpdateReleaseUrl({ ...info, channel: "stable", release_tag: "v1.1.0-beta.20261028.1" }, "official", "fallback")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v1.1.0-beta.20261028.1");
   });
 
   it("maps a historical version to the matching GitHub release page", () => {
@@ -105,7 +105,7 @@ describe("older version release pages", () => {
     expect(resolveReleaseTagUrl("v0.5.59", "official")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v0.5.59");
   });
 
-  it("keeps a legacy mirror preference on the Dataz repository", () => {
+  it("keeps a retired mirror preference on the Dataz repository", () => {
     expect(resolveReleaseTagUrl("v0.5.59", "cnb")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v0.5.59");
   });
 
@@ -455,7 +455,7 @@ describe("silent update lifecycle", () => {
     mocks.cancelUpdateDownload.mockImplementation(async () => {
       mocks.getUpdateDownloadState.mockResolvedValue({ state: "idle" });
     });
-    await updater.changeUpdateDownloadSource("cnb");
+    await updater.cancelDownload();
     expect(updater.isDownloadingUpdate.value).toBe(false);
     expect(mocks.cancelUpdateDownload).toHaveBeenCalledExactlyOnceWith(active.attempt_id);
   });
@@ -757,13 +757,6 @@ describe("silent update lifecycle", () => {
     expect(updater.showUpdateDialog.value).toBe(false);
     expect(mocks.toast).not.toHaveBeenCalled();
   });
-  it("changing source keeps an already prepared package", async () => {
-    const updater = mount();
-    await updater.checkUpdates({ silent: true });
-    await updater.changeUpdateDownloadSource("cnb");
-    expect(mocks.downloadUpdate).toHaveBeenCalledOnce();
-    expect(mocks.checkForUpdates).toHaveBeenCalledOnce();
-  });
   it("rechecks immediately when the persisted update channel changes", async () => {
     mocks.checkForUpdates.mockResolvedValue({ ...info, update_available: false });
     const updater = mount();
@@ -838,14 +831,13 @@ describe("silent update lifecycle", () => {
     expect(updater.updateDownloaded.value).toBe(true);
   });
 
-  it("cannot install or switch sources while an ignore setting is being persisted", async () => {
+  it("cannot install while an ignore setting is being persisted", async () => {
     const persist = deferred<void>();
     mocks.persist.mockReturnValue(persist.promise);
     const updater = mount();
     await updater.checkUpdates({ silent: true });
     const ignoring = updater.ignoreCurrentVersion();
     await updater.installDownloadedUpdate();
-    await updater.changeUpdateDownloadSource("cnb");
     await updater.checkUpdates({ silent: true });
     await updater.downloadUpdateInBackground();
     expect(mocks.checkForUpdates).toHaveBeenCalledTimes(1);

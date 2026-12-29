@@ -4,7 +4,6 @@
 services:
   dbx-demo:
     build: .
-    # 中国大陆构建基镜像可改用：docker.cnb.cool/dbxio.com/dbx:latest（见 Dockerfile）
     ports:
       - "4224:4224"
     environment:

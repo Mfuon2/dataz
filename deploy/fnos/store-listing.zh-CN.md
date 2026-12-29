@@ -5,12 +5,12 @@
 - 应用名称：DBX
 - 应用标识：`dbx`
 - 应用类别：开发工具
-- 开发者：t8y2
-- 发布者：t8y2
-- 官方网站：https://dbxio.com
-- 隐私政策：https://dbxio.com/cn/privacy
-- 技术支持：https://github.com/t8y2/dbx/issues/new/choose
-- 源代码：https://github.com/t8y2/dbx
+- 开发者：Mfuon2
+- 发布者：Mfuon2
+- 官方网站：https://github.com/Mfuon2/dataz
+- 隐私政策：https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/data-security-migration.mdx
+- 技术支持：https://github.com/Mfuon2/dataz/issues/new/choose
+- 源代码：https://github.com/Mfuon2/dataz
 - 开源许可证：Apache License 2.0
 - 支持架构：x86、ARM
 - 交付方式：Docker 应用
@@ -78,8 +78,8 @@ DBX 首次登陆飞牛 fnOS 应用中心，提供基于浏览器的数据库管�
 ## 提交前待确认
 
 - [x] 应用名称：DBX
-- [x] 开发者与发布者：t8y2
-- [x] 官方网站：dbxio.com
+- [x] 开发者与发布者：Mfuon2
+- [x] 官方网站：github.com/Mfuon2/dataz
 - [x] 技术支持：GitHub Issues
 - [ ] 飞牛实机安装、启动、停止、升级和卸载验证
 - [ ] x86 架构验证

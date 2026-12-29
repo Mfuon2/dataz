@@ -1408,7 +1408,7 @@ fn mysql_auto_increment_from_query_result(result: db::QueryResult) -> Result<Opt
 
 // Must not contain "connection": `is_connection_error` matches that substring, and the
 // metadata retry would then rebuild and drop the shared pool under concurrent requests
-// (t8y2/dbx#14067).
+//.
 const TABLE_COMMENT_UNSUPPORTED_ERROR: &str = "Table comment lookup is not supported for this database type";
 
 async fn get_table_comment_core_with_pool_key(
@@ -7735,7 +7735,7 @@ done
     }
 
     /// `DBMS_METADATA` has no table DDL for a synonym, so the table DDL of a synonym comes
-    /// from the object the column reader resolved it to (t8y2/dbx#14733). A synonym whose
+    /// from the object the column reader resolved it to. A synonym whose
     /// target cannot be resolved keeps the driver error.
     #[cfg(unix)]
     #[tokio::test]
@@ -8487,7 +8487,7 @@ done
     fn unsupported_table_comment_is_not_treated_as_a_connection_error() {
         // StarRocks/Doris editors fetch the table comment alongside indexes; a
         // misclassified error rebuilt the shared metadata pool and emptied the
-        // concurrent index lookup (t8y2/dbx#14067).
+        // concurrent index lookup.
         assert!(!crate::query::is_connection_error(TABLE_COMMENT_UNSUPPORTED_ERROR));
         for retried in [false, true] {
             assert_eq!(
@@ -9511,7 +9511,7 @@ async fn list_objects_once(
             }
             // KingbaseES/Vastbase agents list relations, routines and types but
             // never sequences, so their pg_class-backed sequence list is merged
-            // into whatever the agent returns (t8y2/dbx#9016).
+            // into whatever the agent returns.
             let sequence_objects = if db_config.as_ref().is_some_and(is_agent_pg_sequence_config)
                 && object_types_include_sequences(object_types)
             {
@@ -12730,7 +12730,7 @@ fn is_opengauss_constraint_config(config: &ConnectionConfig) -> bool {
 
 /// KingbaseES and Vastbase run through Agent pools but expose PostgreSQL's
 /// sequence catalogs, so their sequence metadata is queried over the agent
-/// connection (t8y2/dbx#9016). HighGo/UXDB stay on their existing paths.
+/// connection. HighGo/UXDB stay on their existing paths.
 fn is_agent_pg_sequence_config(config: &ConnectionConfig) -> bool {
     matches!(config.db_type, DatabaseType::Kingbase | DatabaseType::Vastbase)
 }

@@ -198,11 +198,11 @@ pub(super) fn install_command() -> String {
     let checksum = format!("{:x}", Sha256::digest(INSTALLER_SCRIPT.as_bytes()));
     if cfg!(windows) {
         format!(
-            r#"$file = [IO.Path]::GetTempFileName(); try {{ Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.ps1 -OutFile $file; if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne '{checksum}') {{ throw 'Installer differs from this dataz release. Use the in-app installer.' }}; & ([scriptblock]::Create((Get-Content -Raw -LiteralPath $file))) }} finally {{ Remove-Item -LiteralPath $file }}"#
+            r#"$file = [IO.Path]::GetTempFileName(); try {{ Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Mfuon2/dataz/stable/docs/public/install-mcp.ps1 -OutFile $file; if ((Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -ne '{checksum}') {{ throw 'Installer differs from this dataz release. Use the in-app installer.' }}; & ([scriptblock]::Create((Get-Content -Raw -LiteralPath $file))) }} finally {{ Remove-Item -LiteralPath $file }}"#
         )
     } else {
         format!(
-            r#"sh -c 'file=$(mktemp) || exit 1; trap "rm -f -- \"$file\"" EXIT; curl -qfsSL --proto "=https" --proto-redir "=https" https://raw.githubusercontent.com/Mfuon2/dataz/main/docs/public/install-mcp.sh -o "$file" || exit 1; hash=$(openssl dgst -sha256 -r "$file") || exit 1; if [ "${{hash%% *}}" != "{checksum}" ]; then echo "Installer differs from this dataz release. Use the in-app installer." >&2; exit 1; fi; sh "$file"'"#
+            r#"sh -c 'file=$(mktemp) || exit 1; trap "rm -f -- \"$file\"" EXIT; curl -qfsSL --proto "=https" --proto-redir "=https" https://raw.githubusercontent.com/Mfuon2/dataz/stable/docs/public/install-mcp.sh -o "$file" || exit 1; hash=$(openssl dgst -sha256 -r "$file") || exit 1; if [ "${{hash%% *}}" != "{checksum}" ]; then echo "Installer differs from this dataz release. Use the in-app installer." >&2; exit 1; fi; sh "$file"'"#
         )
     }
 }

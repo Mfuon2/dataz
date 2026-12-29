@@ -3,7 +3,7 @@
   "name": "ClickHouse",
   "version": "24.8.14.39",
   "displayVersion": "24.8",
-  "image": "docker.cnb.cool/znb/images/clickhouse-server:24.8.14.39",
+  "image": "clickhouse/clickhouse-server:24.8.14.39",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 8123,

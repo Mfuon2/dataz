@@ -17,8 +17,8 @@ additionalProperties:
   crossVersionUpdate: true
   limit: 0
   recommend: 0
-  website: https://github.com/t8y2/dbx
-  github: https://github.com/t8y2/dbx
-  document: https://github.com/t8y2/dbx#readme
+  website: https://github.com/Mfuon2/dataz
+  github: https://github.com/Mfuon2/dataz
+  document: https://github.com/Mfuon2/dataz#readme
   architectures:
     - amd64

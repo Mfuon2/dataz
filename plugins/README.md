@@ -10,7 +10,7 @@ Install the precompiled development CLI without cloning or compiling Dataz:
 npm install --global @dataz-app/plugin-cli
 ```
 
-Marketplace listing pull requests go to `t8y2/dbx-store`. Plugin host, SDK, CLI, schema, documentation, and official-example changes go to `t8y2/dbx`. Ordinary plugin source stays in the plugin author's own repository.
+Marketplace listings, the plugin host, SDK, CLI, schemas, documentation, and official examples all live in `Mfuon2/dataz`; listing pull requests change `plugins/catalog/index.json`. Ordinary plugin source stays in the plugin author's own repository.
 
 The platform contract is manifest v1 + Host API 1.x + sidecar protocol v1. The source code for a plugin may live in this repository or in a separate repository; Dataz installs only the built package.
 
@@ -62,7 +62,7 @@ The Plugin Center separates three concerns:
 Repository configuration is persisted under the plugin store in `.repositories.json`. Dataz always exposes one managed `dbx-official` repository backed by the official catalog:
 
 ```text
-https://raw.githubusercontent.com/t8y2/dbx-store/main/catalog/index.json
+https://raw.githubusercontent.com/Mfuon2/dataz/stable/plugins/catalog/index.json
 ```
 
 The official URL is part of the Dataz client contract and cannot be edited in Plugin Center settings. Official repository signing public keys are built into Dataz; release builds may append rotation keys with `DBX_PLUGIN_MARKETPLACE_TRUSTED_KEYS_JSON`. Custom repositories use user-managed repository keys. The official repository accepts only DBX-managed keys, so adding a custom key cannot impersonate an official package.
@@ -91,10 +91,10 @@ Review alone cannot protect an already approved download URL from later replacem
 
 ### Recommended repository ownership
 
-Keep the host, SDK, schemas, packager, and minimal examples in `t8y2/dbx`. The official catalog and review metadata live in the separate [`t8y2/dbx-store`](https://github.com/t8y2/dbx-store) repository:
+The host, SDK, schemas, packager, minimal examples, and the official catalog all live in `Mfuon2/dataz`. The catalog is [`plugins/catalog/index.json`](https://github.com/Mfuon2/dataz/blob/stable/plugins/catalog/index.json). If the marketplace grows, its review metadata can move to a dedicated repository with this layout:
 
 ```text
-t8y2/dbx-store
+dataz-plugin-store/
 ├── plugins/              # reviewed metadata submissions
 ├── publishers/           # publisher identity and review records
 ├── revoked.json          # revoked versions or signing keys

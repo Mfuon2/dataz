@@ -1,4 +1,4 @@
-module github.com/t8y2/dbx/agents/drivers/nebula-go
+module github.com/Mfuon2/dataz/agents/drivers/nebula-go
 
 go 1.24
 
