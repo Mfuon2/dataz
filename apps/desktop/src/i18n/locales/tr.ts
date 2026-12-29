@@ -8072,7 +8072,7 @@ export default withEnglishFallback({
     loadingFonts: "Yazı tipleri yükleniyor...",
     noFontsFound: "Yazı tipi bulunamadı",
     useCustomFont: "“{font}” kullan",
-    languageTitle: "Dil / 语言",
+    languageTitle: "Dil / Language",
     fontSize: "Yazı Tipi Boyutu",
     sqlLineHeight: "Satır Yüksekliği",
     toolbarTitle: "Araç çubuğu",

@@ -1,16 +1,16 @@
 import type { CellValue } from "@/lib/dataGrid/cellValue";
 
 type RowLowerTextEntry = {
-  /** 每列缓存时的源值引用：单元格被原地编辑后引用不再相等，仅重算该格 */
+  /** Source value reference per cached column: after an in-place cell edit the reference differs, so only that cell is recomputed */
   values: CellValue[];
   lowers: (string | undefined)[];
 };
 
 /**
- * 搜索用小写文本缓存，按行数组身份挂 WeakMap：
- * - 工作集天然等于当前在内存中的结果行（行数组是 markRaw 的稳定引用），
- *   不存在固定容量 LRU 在全量顺序扫描下的零命中抖动，GC 自动回收旧结果；
- * - 展示格式化器/列类型变化时由调用方 clear() 整体失效。
+ * Lowercase text cache for search, keyed by row array identity in a WeakMap:
+ * - the working set naturally equals the result rows in memory (row arrays are stable markRaw references),
+ *   with no zero-hit thrashing of a fixed-capacity LRU under full sequential scans; GC reclaims old results;
+ * - the caller invalidates everything with clear() when display formatters/column types change.
  */
 export function createRowLowerTextCache(format: (value: CellValue, columnIndex: number) => string) {
   let cache = new WeakMap<object, RowLowerTextEntry>();

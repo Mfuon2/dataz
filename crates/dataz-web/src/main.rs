@@ -622,7 +622,7 @@ async fn serve() -> Result<(), String> {
     let public_base_path = normalize_public_base_path(std::env::var("DATAZ_PUBLIC_BASE_PATH").ok());
 
     // `DATAZ_WEB_CAPTCHA` pins the policy for managed deployments; otherwise the
-    // value saved from `设置 → 安全` wins, and `auto` is the default.
+    // value saved from `Settings → Security` wins, and `auto` is the default.
     let captcha_env_raw = std::env::var("DATAZ_WEB_CAPTCHA").ok();
     let captcha_env_locked = captcha_env_raw.as_deref().is_some_and(|raw| !raw.trim().is_empty());
     let captcha_mode = match captcha_env_raw.as_deref().filter(|raw| !raw.trim().is_empty()) {

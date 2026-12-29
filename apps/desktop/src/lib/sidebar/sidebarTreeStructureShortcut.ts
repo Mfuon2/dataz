@@ -5,8 +5,8 @@ import { getTableMetadataCapabilities } from "@/lib/table/tableMetadataCapabilit
 import { hasTableStructureDatabaseContext } from "@/lib/table/tableStructureCapabilities";
 
 /**
- * 侧边栏中支持“编辑表结构”的节点类型与条件，与右键菜单的
- * “编辑表结构”菜单项可见条件保持一致。
+ * Sidebar node types and conditions that support "Edit table structure", kept consistent
+ * with the visibility rules of the "Edit table structure" context menu item.
  */
 export function sidebarNodeSupportsStructureEdit(node: TreeNode, dbType?: DatabaseType): boolean {
   const editableNode = node.type === "table" || ((node.type === "column" || node.type === "index" || node.type === "constraint") && !!node.tableName);

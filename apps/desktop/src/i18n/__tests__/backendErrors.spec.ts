@@ -15,8 +15,6 @@ import ptBR from "@/i18n/locales/pt-BR";
 import ru from "@/i18n/locales/ru";
 import tr from "@/i18n/locales/tr";
 import th from "@/i18n/locales/th";
-import zhCN from "@/i18n/locales/zh-CN";
-import zhTW from "@/i18n/locales/zh-TW";
 import { PHOENIX_DRIVER_NOT_INSTALLED_ERROR, PHOENIX_JDBC_PLUGIN_NOT_INSTALLED_ERROR } from "@/lib/database/phoenixConnection";
 
 const LOCALES = {
@@ -32,8 +30,6 @@ const LOCALES = {
   ru,
   th,
   tr,
-  "zh-CN": zhCN,
-  "zh-TW": zhTW,
 } as const;
 
 type LocaleKey = keyof typeof LOCALES;
@@ -76,9 +72,9 @@ const CASES: { name: string; message: string; key: string; params?: Record<strin
   },
   {
     name: "plugin uninstall blocked by saved plugin connections",
-    message: "Cannot uninstall plugin 'com.lwai.todo' while these connections still use it: 待办 Todo, Todo (Copy)",
+    message: "Cannot uninstall plugin 'com.lwai.todo' while these connections still use it: Tâches Todo, Todo (Copy)",
     key: "pluginPlatform.uninstallBlockedByConnections",
-    params: { plugin: "com.lwai.todo", labels: "待办 Todo, Todo (Copy)" },
+    params: { plugin: "com.lwai.todo", labels: "Tâches Todo, Todo (Copy)" },
   },
   {
     name: "plugin update waits for active operations",
@@ -312,9 +308,7 @@ describe("backend error translation", () => {
     expect(lookup(en as unknown as Record<string, unknown>, key)).toEqual(expect.any(String));
   });
 
-  // zh-CN is the locale that regressed when these messages were switched from
-  // hardcoded Chinese to hardcoded English, so it is covered explicitly
-  // alongside the other non-English locales.
+  // Every non-English locale must carry the structured catalog keys.
   const localeKeys = Object.keys(LOCALES) as LocaleKey[];
 
   test.each(localeKeys)("all structured catalog keys exist in %s", (locale) => {
@@ -343,12 +337,12 @@ describe("backend error translation", () => {
   });
 
   test("unknown backend messages are passed through untouched", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     expect(translateBackendError(t, "some driver specific failure")).toBe("some driver specific failure");
   });
 
   test("hides internal Agent error data from user-facing messages", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const message = 'Agent RPC error (-1): driver: bad connection\nDBX_AGENT_ERROR_DATA:{"category":null,"retryable":null,"sessionDisposition":null,"stage":null,"operationOutcome":null,"agentSessionId":"e1a4d0a2907947b8adf31abb10c4dff9"}';
     const expected = "Agent RPC error (-1): driver: bad connection";
 
@@ -365,7 +359,7 @@ describe("backend error translation", () => {
   });
 
   test("hides internal Agent error data that precedes appended fallback context", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const message =
       'Agent RPC error (-1): ORA-12514: TNS:listener does not currently know of service requested in connect descriptor\nDBX_AGENT_ERROR_DATA:{"category":null,"retryable":null,"sessionDisposition":null,"stage":null,"operationOutcome":null,"agentSessionId":null}\n\nFallback with alternate Oracle descriptor failed: Agent RPC error (-1): ORA-12505';
     const expected = "Agent RPC error (-1): ORA-12514: TNS:listener does not currently know of service requested in connect descriptor\n\nFallback with alternate Oracle descriptor failed: Agent RPC error (-1): ORA-12505";
@@ -404,7 +398,7 @@ describe("backend error translation", () => {
   });
 
   test("normalizes Error and structural message objects before translation", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const message = "file does not exist: /tmp/missing.sqlite";
     const expected = t("common.fileNotFound", { path: "/tmp/missing.sqlite" });
 
@@ -413,7 +407,7 @@ describe("backend error translation", () => {
   });
 
   test("preserves and translates structured BackendError envelopes", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const error = {
       version: 1,
       code: "DBX-JDBC-2002",
@@ -431,7 +425,7 @@ describe("backend error translation", () => {
   });
 
   test("shows the database detail after an unclassified Agent summary", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const error = {
       version: 1,
       code: "DBX-JDBC-9001",
@@ -463,7 +457,7 @@ describe("backend error translation", () => {
   });
 
   test("hides internal Agent error data from structured error details", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const detail = 'driver: bad connection\nDBX_AGENT_ERROR_DATA:{"category":null,"agentSessionId":"session-1"}';
     const error = {
       version: 1,
@@ -514,7 +508,7 @@ describe("backend error translation", () => {
 
     expect(error?.errorPosition).toEqual({ line: 2, column: 6, offset: 12 });
 
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     expect(translateBackendError(t, error)).toBe(`${t("backendErrors.jdbc.sqlFailed", { stage: "execute" })}\n\nERROR: relation "missing" does not exist`);
   });
 
@@ -554,7 +548,7 @@ describe("backend error translation", () => {
   });
 
   test("falls back to legacy text for plain HTTP and Tauri failures", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const error = new BackendErrorException("legacy backend failure");
     expect(error.backendError.code).toBe("DBX-LEGACY-0001");
     expect(translateBackendError(t, error)).toBe(`${t("backendErrors.legacy")}\n\nlegacy backend failure`);
@@ -563,7 +557,7 @@ describe("backend error translation", () => {
   // Tauri wraps every backend rejection in a legacy envelope, so a message the catalog knows must
   // still be phrased by the catalog rather than surfaced as raw English under a generic summary.
   test("phrases a known message that arrived inside a legacy envelope", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const wrap = (message: string) => new BackendErrorException(message);
 
     expect(translateBackendError(t, wrap("row 1: MongoDB Legacy Agent does not support insertMany; upgrade or reinstall the MongoDB Legacy driver"))).toBe(t("mongo.import.legacyInsertUnsupported"));
@@ -572,7 +566,7 @@ describe("backend error translation", () => {
   });
 
   test("keeps an explicit original detail when a structured legacy error omits detail", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const error = {
       version: 1 as const,
       code: "DBX-LEGACY-0001",
@@ -598,7 +592,7 @@ describe("backend error translation", () => {
       detail,
     });
 
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["ja", "en"] as const) {
       const t = translatorFor(locale);
       expect(translateBackendError(t, error)).toBe(`${t("backendErrors.legacy")}\n\n${detail}`);
       expect(translateBackendError(t, new Error(error))).toBe(`${t("backendErrors.legacy")}\n\n${detail}`);
@@ -606,7 +600,7 @@ describe("backend error translation", () => {
   });
 
   test("does not append the generic transport fallback to a structured error", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const error = {
       version: 1 as const,
       code: "DBX-LEGACY-0001",
@@ -620,7 +614,7 @@ describe("backend error translation", () => {
   });
 
   test("does not duplicate the summary when the fallback already carries it", () => {
-    const t = translatorFor("zh-CN");
+    const t = translatorFor("ja");
     const error = {
       version: 1 as const,
       code: "DBX-LEGACY-0001",

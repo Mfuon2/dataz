@@ -150,9 +150,9 @@ jobs:
           name: oracle-native
           path: "release-native/dbx-agent-oracle-*"
 
-  # Oracle OCI（thick）变体：同一个 oracle-go 模块加上 `oci` 构建标记，用 CGO 链接
-  # Oracle 客户端，因此需要 gcc（MinGW-w64）与 Instant Client 的 SDK（头文件 + 导入库）。
-  # Instant Client 是分平台的，本任务只产出 Windows x64（当前 OCI 模式仅支持 Windows）。
+  # Oracle OCI (thick) variant: the same oracle-go module with the `oci` build tag, linking
+  # the Oracle client through CGO, so it needs gcc (MinGW-w64) and the Instant Client SDK (headers + import libs).
+  # Instant Client is per-platform; this job only produces Windows x64 (OCI mode currently supports Windows only).
   build-oracle-oci-native:
     needs: [bump-versions]
     if: ${{ contains(fromJSON(needs.bump-versions.outputs.native_modules), 'oracle-oci') }}
@@ -161,7 +161,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          # godror 需要 Go >= 1.25；thin 的 Windows 7 兼容线使用 go.mod（Go 1.20），OCI 变体使用独立的 go.oci.mod。
+          # godror needs Go >= 1.25; the thin Windows 7-compatible line uses go.mod (Go 1.20), the OCI variant its own go.oci.mod.
           go-version: "1.27.x"
           cache-dependency-path: agents/drivers/oracle-go/go.oci.sum
       - name: Prepare MinGW-w64 and the Oracle Instant Client
@@ -226,7 +226,7 @@ jobs:
         run: |
           mkdir -p ../../../release-native
           output="../../../release-native/dbx-agent-oracle-oci-windows-x64.exe"
-          # OCI 变体使用独立的 go.oci.mod / go.oci.sum，避免将高版本 godror 引入 Go 1.20 的 thin 依赖图。
+          # The OCI variant uses its own go.oci.mod / go.oci.sum so the newer godror stays out of the Go 1.20 thin dependency graph.
           go build -mod=readonly -modfile=go.oci.mod -tags oci -trimpath -ldflags="-s -w" -o "$output" .
           ls -lh ../../../release-native
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

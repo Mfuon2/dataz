@@ -1673,7 +1673,7 @@ const MANTICORESEARCH_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["SECOND", ["timestamp"]],
 ]);
 
-// 同一 SQL 方言族的兼容库共享一张函数表（以及函数插入模板），避免为每个兼容库重复维护同一份数据
+// Compatible databases in the same SQL dialect family share one function table (and insert templates) instead of each keeping a copy
 const MYSQL_COMPAT_FUNCTION_DATABASES = new Set<DatabaseType>(["mysql", "goldendb", "gbase"]);
 const POSTGRES_COMPAT_FUNCTION_DATABASES = new Set<DatabaseType>(["postgres", "redshift", "kingbase", "highgo", "uxdb", "vastbase", "gaussdb", "opengauss", "sundb"]);
 const ORACLE_COMPAT_FUNCTION_DATABASES = new Set<DatabaseType>(["oracle", "oceanbase-oracle", "dameng", "yashandb", "oscar", "xugu"]);
@@ -1681,8 +1681,8 @@ const HIVE_SPARK_COMPAT_FUNCTION_DATABASES = new Set<DatabaseType>(["hive", "spa
 const TRINO_COMPAT_FUNCTION_DATABASES = new Set<DatabaseType>(["trino", "prestosql"]);
 
 /**
- * Apache Doris / StarRocks 有意兼容 MySQL 语法，因此以 MySQL 函数表作为基线，
- * 再叠加 Doris / StarRocks 特有的分析/位图/HLL/数组函数（同名函数以 Doris 表为准）。
+ * Apache Doris / StarRocks deliberately follow MySQL syntax, so the MySQL function table is the baseline,
+ * with Doris / StarRocks-specific analytic/bitmap/HLL/array functions layered on top (the Doris table wins for duplicate names).
  */
 const DORIS_COMPAT_FUNCTION_SIGNATURES = new Map<string, string[]>([...MYSQL_FUNCTION_SIGNATURES, ...DORIS_FUNCTION_SIGNATURES]);
 
@@ -1699,7 +1699,7 @@ const DATABASE_FUNCTION_SIGNATURES: Partial<Record<DatabaseType, Map<string, str
   saphana: SAPHANA_FUNCTION_SIGNATURES,
 };
 
-// 方言族注册：MySQL 兼容库、PostgreSQL 兼容库、Oracle 兼容库、Hive/Spark 兼容库、Trino/Presto
+// Dialect family registration: MySQL-, PostgreSQL-, Oracle- and Hive/Spark-compatible databases, Trino/Presto
 for (const [databaseTypes, signatures] of [
   [MYSQL_COMPAT_FUNCTION_DATABASES, MYSQL_FUNCTION_SIGNATURES],
   [POSTGRES_COMPAT_FUNCTION_DATABASES, POSTGRES_FUNCTION_SIGNATURES],
@@ -1711,9 +1711,9 @@ for (const [databaseTypes, signatures] of [
 }
 
 /**
- * 取当前方言的「函数插入模板」：EXTRACT / POSITION / LISTAGG / PERCENTILE_CONT 这类函数的参数
- * 不是逗号列表，必须按模板插入；模板与签名表同源于方言族。DuckDB 沿用 PG 风格语法，共用 PG 模板。
- * Doris 和 StarRocks 沿用 MySQL 风格语法，共用 MySQL 模板。
+ * Get the current dialect's function insert template: functions such as EXTRACT / POSITION / LISTAGG / PERCENTILE_CONT take arguments
+ * that are not a comma list and must be inserted from a template; templates come from the same dialect family as the signature tables. DuckDB follows PG syntax and shares the PG templates.
+ * Doris and StarRocks follow MySQL syntax and share the MySQL templates.
  */
 function functionApplyTemplate(databaseType: DatabaseType | undefined, name: string): string | undefined {
   if (!databaseType) return undefined;
@@ -7185,8 +7185,8 @@ export function selectStarResultColumnsMatch(options: { currentSql: string; targ
   const hasSourceTo = typeof options.sourceTo === "number";
   if (hasSourceFrom !== hasSourceTo) return false;
   if (!hasSourceFrom || !hasSourceTo) return options.statementSql === options.sourceStatement;
-  // 词边界检查：已执行语句可能是当前内容的真前缀（如 `FROM users` → `FROM users_backup`），
-  // 此时 slice 仍与 sourceStatement 相等，会用旧表列回退到新表。要求 sourceTo 落在标识符边界。
+  // Word boundary check: the executed statement may be a strict prefix of the current text (e.g. `FROM users` → `FROM users_backup`);
+  // the slice would still equal sourceStatement and fall back to the old table's columns for the new table. Require sourceTo to be at an identifier boundary.
   const sourceToAtBoundary = !/[\w$]/.test(options.currentSql[options.sourceTo!] ?? "");
   return options.targetFrom >= options.sourceFrom! && options.targetTo <= options.sourceTo! && sourceToAtBoundary && options.currentSql.slice(options.sourceFrom, options.sourceTo) === options.sourceStatement;
 }

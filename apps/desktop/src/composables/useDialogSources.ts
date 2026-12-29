@@ -379,9 +379,9 @@ export function useDialogSources() {
         oracleDatapumpPrefillConnectionId.value = source.connectionId;
         oracleDatapumpPrefillDatabase.value = source.database;
         oracleDatapumpMode.value = source.mode;
-        // 已打开（可能处于最小化态）时先脉冲 false→true 强制重挂载，
-        // 否则 open 不变化、resetConfigure 不触发、用户永远进不了新表单。
-        // 任务状态在 composable 里，重挂载不丢失。
+        // If already open (possibly minimized), pulse false→true to force a remount,
+        // otherwise open doesn't change, resetConfigure doesn't fire, and the user never reaches the new form.
+        // Task state lives in the composable, so remounting loses nothing.
         if (showOracleDatapumpDialog.value) {
           showOracleDatapumpDialog.value = false;
           nextTick(() => {
@@ -540,7 +540,7 @@ export function useDialogSources() {
     try {
       const result = await connectionStore.exportConnectionsToFile({ mode: "encrypted", passphrase }, pendingExportConnectionIds.value);
       if (result === "cancelled") return;
-      // 仅在文件写入成功后才记住密码短语，供同一会话内下次导出对话框回显（仅内存，不落盘）
+      // Only remember the passphrase after the file is written, so the export dialog can prefill it next time in this session (memory only, never persisted)
       rememberExportPassphrase(passphrase);
       showConfigPassphraseDialog.value = false;
       clearPendingExportState();

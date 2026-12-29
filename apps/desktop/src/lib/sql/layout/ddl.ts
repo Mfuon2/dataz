@@ -8,7 +8,7 @@ import { CREATE_TABLE_KEYWORD, endsWithLineComment, keywordText, renderInline, s
  * every column — name, type, nullability/default — line up, which is what makes
  * a wide table readable:
  *
- *     `id`                varchar(20)  PRIMARY KEY NOT NULL COMMENT '主键',
+ *     `id`                varchar(20)  PRIMARY KEY NOT NULL COMMENT 'primary key',
  *     `delivery_type_ids` varchar(512)    DEFAULT NULL COMMENT '…',
  *     `update_time`       datetime                    NOT NULL COMMENT '…'
  *

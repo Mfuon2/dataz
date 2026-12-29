@@ -3,7 +3,7 @@ import i18n, { setLocale } from "@/i18n";
 import { formatShortcutDisplay } from "@/lib/editor/shortcutDisplay";
 
 // https://github.com/Mfuon2/dataz/issues/6199
-// "设置为 Windows 但编辑器提示仍为 Mac" — the toolbar's Execute-button tooltip and the
+// "Set to Windows but the editor hint still shows Mac": the toolbar's Execute-button tooltip and the
 // Editor Settings "Execute Mode" label hardcode "(Cmd+Enter)" in every locale, including
 // English, so the hints can disagree with both the current platform and a customized binding.
 
@@ -25,10 +25,10 @@ describe("execute-shortcut hints reflect the configured binding", () => {
     expect(i18n.global.t("settings.executeMode")).toBe("Execute mode");
     expect(i18n.global.t("settings.executeModeDescription", { shortcut })).toBe("Run SQL shortcut: Ctrl + Shift + ↵. Controls whether it executes all SQL or the statement at the cursor by default.");
 
-    await setLocale("zh-CN");
-    expect(i18n.global.t("toolbar.executeShortcut", { shortcut })).toBe("执行选中/全部 (Ctrl + Shift + ↵)");
-    expect(i18n.global.t("settings.executeMode")).toBe("执行模式");
-    expect(i18n.global.t("settings.executeModeDescription", { shortcut })).toBe("执行 SQL 快捷键：Ctrl + Shift + ↵。用于控制默认执行全部 SQL 或光标所在语句。");
+    // Translations interpolate the same formatted shortcut instead of a hardcoded "(Cmd+Enter)".
+    await setLocale("ja");
+    expect(i18n.global.t("toolbar.executeShortcut", { shortcut })).toContain("Ctrl + Shift + ↵");
+    expect(i18n.global.t("settings.executeModeDescription", { shortcut })).toContain("Ctrl + Shift + ↵");
     await setLocale("en");
   });
 });

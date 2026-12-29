@@ -50,7 +50,7 @@ try {
     await request("/api/nacos/configs/publish", { connectionId, req: { ...key, content: `url=${oldValue}\nreplica=${oldValue}`, configType: "properties" } });
     created.push(key);
   }
-  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1366, height: 900 } });
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1366, height: 900 } });
   const page = await context.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => {
@@ -69,7 +69,7 @@ try {
     import Dialog from '/src/components/nacos/NacosContentReplaceDialog.vue';
     import i18n,{loadLocaleMessages} from '/src/i18n/index.ts';
     import '/src/styles/globals.css';
-    await loadLocaleMessages('zh-CN'); i18n.global.locale.value='zh-CN';
+    await loadLocaleMessages('en'); i18n.global.locale.value='en';
     const open=ref(true); window.setTestOpen=value=>open.value=value;
     const app=createApp({setup:()=>()=>h(Dialog,{open:open.value,connectionId:${JSON.stringify(connectionId)},currentNamespace:'','onUpdate:open':value=>open.value=value})});
     app.use(createPinia()); app.use(i18n); app.mount('#test-root'); window.testReady=true;
@@ -93,7 +93,7 @@ try {
   await page.getByTestId("nacos-replace-preview").click();
   await page.getByTestId("nacos-replace-apply").waitFor({ timeout: 60000 });
   await page.getByTestId("nacos-replace-apply").click();
-  await page.getByText("成功替换 2 个，冲突 0 个，失败 0 个", { exact: true }).waitFor({ timeout: 60000 });
+  await page.getByText("2 replaced, 0 conflicts, 0 failed", { exact: true }).waitFor({ timeout: 60000 });
   for (const key of keys) assert.equal((await request("/api/nacos/configs/get", { connectionId, key })).content, `url=${newValue}\nreplica=${newValue}`);
   await page.evaluate(() => window.setTestOpen(false));
   await page.locator('[role="dialog"]').waitFor({ state: "hidden" });
@@ -135,16 +135,16 @@ try {
   );
   assert.deepEqual(secureStorage, { count: 1, extractable: false, plaintext: false, foreign: false });
   await page.getByTestId("nacos-replace-history-rollback").click();
-  await page.getByRole("button", { name: "回滚已替换配置", exact: true }).last().waitFor();
+  await page.getByRole("button", { name: "Rollback replaced configs", exact: true }).last().waitFor();
   await page.screenshot({ path: path.join(outputDir, "rollback-confirmation.png") });
   assert.equal((await request("/api/nacos/configs/get", { connectionId, key: keys[0] })).content, `url=${newValue}\nreplica=${newValue}`, "Rollback must wait for confirmation");
-  await page.getByRole("button", { name: "回滚已替换配置", exact: true }).last().click();
-  await page.getByText("回滚结果：已恢复 2 个，冲突 0 个，失败 0 个", { exact: true }).waitFor({ timeout: 60000 });
+  await page.getByRole("button", { name: "Rollback replaced configs", exact: true }).last().click();
+  await page.getByText("Rollback: 2 restored, 0 conflicts, 0 failed", { exact: true }).waitFor({ timeout: 60000 });
   for (const key of keys) assert.equal((await request("/api/nacos/configs/get", { connectionId, key })).content, `url=${oldValue}\nreplica=${oldValue}`);
   await page.reload();
   await page.waitForFunction(() => window.testReady);
   await page.getByTestId("nacos-replace-history-tab").click();
-  await page.getByText("回滚结果：已恢复 2 个，冲突 0 个，失败 0 个", { exact: true }).waitFor();
+  await page.getByText("Rollback: 2 restored, 0 conflicts, 0 failed", { exact: true }).waitFor();
   await page.getByTestId("nacos-replace-history-details").click();
   assert.equal(await page.getByTestId("nacos-replace-history-rollback").isDisabled(), true);
   assert.deepEqual(pageErrors, []);

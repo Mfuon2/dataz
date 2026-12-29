@@ -152,9 +152,9 @@ const groupNodeObjectBrowserFilters: Partial<Record<TreeNodeType, ObjectBrowserF
   "group-events": "events",
 };
 
-/** 分组节点对应的对象浏览器分类：双击分组行时对象浏览器直接选中该分类。
- *  `group-triggers` 同时用于数据库级与表级分组；表级分组属于具体表节点，
- *  双击时应保持展开行为，而不是跳转到数据库范围的对象浏览器。 */
+/** Object browser category for a group node: double-clicking a group row selects that category in the object browser.
+ *  `group-triggers` is used for both database-level and table-level groups; a table-level group belongs to a specific
+ *  table node, so double-clicking it should keep the expand behaviour instead of jumping to the database-scoped object browser. */
 export function objectBrowserFilterForGroupNode(type: TreeNodeType, tableName?: string | null): ObjectBrowserFilter | undefined {
   if (type === "group-triggers" && tableName) return undefined;
   return groupNodeObjectBrowserFilters[type];
@@ -185,13 +185,13 @@ export interface TreeNodeObjectSourceTarget {
 }
 
 /**
- * 包成员打开的是**包体**：实现在那里，光标才能落到子程序上（DataGrip 同行为）。
- * 只有包头、没有包体的包（纯常量/类型声明）由取源的 PACKAGE_BODY→PACKAGE 回退
- * 兜底（`loadObjectSourceWithRoutineFallback`），不会因此打不开。
+ * Package members open the **package body**: that's where the implementation is, so the cursor can land on the subprogram (same as DataGrip).
+ * Packages with a spec but no body (pure constants/type declarations) are covered by the source loader's PACKAGE_BODY→PACKAGE
+ * fallback (`loadObjectSourceWithRoutineFallback`), so they still open.
  *
- * 成员签名**不进**取源身份：它描述的是成员而不是这个包体，带上去既会让后端按
- * 重载去匹配一个不存在的独立子程序，又会让同一个包体的每个成员各开一个 tab。
- * 成员身份另走 `packageMemberFocusForTreeNode`，只用于把光标放到实现上。
+ * The member signature is **not** part of the source identity: it describes the member, not the package body. Including it would
+ * make the backend match a non-existent standalone subprogram by overload, and open a separate tab per member of the same body.
+ * Member identity goes through `packageMemberFocusForTreeNode` and is only used to place the cursor on the implementation.
  */
 export function objectSourceTargetForTreeNode(node: TreeNode): TreeNodeObjectSourceTarget | null {
   if ((node.type === "procedure" || node.type === "function") && node.parentType === "package" && node.parentName) {
@@ -211,7 +211,7 @@ export function objectSourceTargetForTreeNode(node: TreeNode): TreeNodeObjectSou
   };
 }
 
-/** 树上选中的包成员身份；非包成员返回 null。打开包体后据此把光标放到实现上。 */
+/** Package member identity selected in the tree; null for non-members. Used to place the cursor on the implementation after opening the body. */
 export function packageMemberFocusForTreeNode(node: TreeNode): PackageMemberFocus | null {
   if ((node.type !== "procedure" && node.type !== "function") || node.parentType !== "package" || !node.parentName) return null;
   const name = node.objectName || node.label;
@@ -275,8 +275,8 @@ export function treeNodeRowDoubleClickAction(
   // sequence. Most rows have no trailing action, while field/index rows have
   // an explicit structure-editor action in either activation mode.
   if (type === "table") return activation === "double" ? "activate-data" : "none";
-  // 双击激活模式下，双击连接节点应当展开树（与单击模式下单击展开一致），
-  // “打开数据库浏览”只保留给单击激活模式下的双击手势。
+  // In double-click activation mode, double-clicking a connection node expands the tree (like single-click in single-click mode);
+  // "Open database browser" is kept only for the double-click gesture in single-click activation mode.
   if (type === "connection" && canOpenDatabaseBrowser && activation !== "double") return "open-database-browser";
   // Field, index and constraint rows have an explicit double-click action regardless of
   // the sidebar activation preference. Single-click field navigation remains

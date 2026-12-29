@@ -228,9 +228,9 @@ export function useQueryEditorObjectNavigation(options: QueryEditorObjectNavigat
           }
         }
 
-        // 0b. Oracle 包源码：包里的名字先问这个包自己。包头的 `PROCEDURE X(...);` 是声明、
-        //     包体的 `PROCEDURE X(...) IS` 是实现，都不是一个叫 X 的独立过程；拿裸名去查
-        //     数据字典只会落空，然后乐观地开出一个空的 `PROCEDURE X` 源码 tab。
+        // 0b. Oracle package source: names inside a package are resolved against that package first. `PROCEDURE X(...);` in the spec is a declaration,
+        //     and `PROCEDURE X(...) IS` in the body is the implementation; neither is a standalone procedure called X. Looking up the bare name
+        //     in the data dictionary would only miss and then optimistically open an empty `PROCEDURE X` source tab.
         if (props.packageSource) {
           const packageNavigation = resolveOraclePackageMemberNavigation({ source: doc, position: pos, identity, context: props.packageSource });
           if (packageNavigation?.kind === "document") {

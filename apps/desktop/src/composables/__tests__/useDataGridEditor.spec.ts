@@ -2852,7 +2852,7 @@ describe("useDataGridEditor pending-row cancel and cell revert", () => {
 
     editor.newRows.value = [];
     editor.addRows(1);
-    // 未触碰的新行整行都是 NULL，没有可回退的内容
+    // An untouched new row is NULL throughout, so there's nothing to revert
     expect(editor.restoreCellValue(-1, 0)).toBe(false);
     editor.applyCellValue(-1, 0, "typed");
     expect(editor.restoreCellValue(-1, 0)).toBe(true);
@@ -2863,12 +2863,12 @@ describe("useDataGridEditor pending-row cancel and cell revert", () => {
     editor.newRows.value = [];
     editor.addRows(2);
 
-    // 已落库的行不是「新增行」，取消新增不适用于它
+    // A persisted row isn't a "new row", so cancel-insert doesn't apply to it
     expect(editor.cancelUntouchedPendingRow(0)).toBe(false);
     expect(editor.cancelUntouchedPendingRow(-1)).toBe(true);
     expect(editor.newRows.value).toHaveLength(1);
 
-    // 填写过再清空的行不再是「未触碰」，必须留在网格与保存预览里
+    // A row that was filled in and then cleared is no longer "untouched" and must stay in the grid and save preview
     editor.applyCellValue(-1, 0, "kept");
     editor.restoreCellValue(-1, 0);
     expect(editor.cancelUntouchedPendingRow(-1)).toBe(false);

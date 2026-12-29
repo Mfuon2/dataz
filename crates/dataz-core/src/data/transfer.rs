@@ -1247,7 +1247,7 @@ pub fn validate_transfer_request(request: &TransferRequest) -> Result<(), String
     validate_transfer_target_table_names(request)?;
     let selection_mode = request.object_selection_mode();
     if matches!(request.content, TransferContent::DataOnly) && !selection_mode.selections().is_empty() {
-        return Err("仅数据模式不传输非表对象".to_string());
+        return Err("Data-only mode does not transfer non-table objects".to_string());
     }
     if request.drop_target_before_create
         && (matches!(request.content, TransferContent::DataOnly) || !request.create_table)
@@ -1315,10 +1315,10 @@ pub fn validate_transfer_database_pair(
         return Err("Package transfer requires actual Oracle or OceanBase Oracle endpoints; the Oracle family alone does not establish package support".into());
     }
     if transfer_support_level(source_db_type).is_none() {
-        return Err(format!("{} 暂未声明数据传输兼容级别", source_db_type.as_str()));
+        return Err(format!("{} has no declared data transfer compatibility level yet", source_db_type.as_str()));
     }
     if transfer_support_level(target_db_type).is_none() {
-        return Err(format!("{} 暂未声明数据传输兼容级别", target_db_type.as_str()));
+        return Err(format!("{} has no declared data transfer compatibility level yet", target_db_type.as_str()));
     }
     if !matches!(source_db_type, DatabaseType::Xugu)
         && !matches!(target_db_type, DatabaseType::Xugu)
@@ -1342,7 +1342,7 @@ pub fn validate_transfer_database_pair(
             (Some(TransferObjectFamily::Mysql), Some(TransferObjectFamily::Mysql))
         )
     {
-        return Err("结构-only 的“存在则替换”当前仅支持 MySQL 同族的非表对象".to_string());
+        return Err("Structure-only \"replace if exists\" supports only MySQL-family non-table objects".to_string());
     }
     if !matches!(source_db_type, DatabaseType::Xugu) && !matches!(target_db_type, DatabaseType::Xugu) {
         return Ok(());
@@ -1353,7 +1353,7 @@ pub fn validate_transfer_database_pair(
         && !mysql_to_xugu
         && !oracle_to_xugu
     {
-        return Err("虚谷数据传输当前仅支持虚谷到虚谷，以及 MySQL / Oracle 到虚谷的表传输".to_string());
+        return Err("Xugu data transfer supports only Xugu to Xugu, or tables from MySQL / Oracle to Xugu".to_string());
     }
     if (mysql_to_xugu || oracle_to_xugu)
         && request.objects.as_ref().is_some_and(|objects| {
@@ -1362,24 +1362,26 @@ pub fn validate_transfer_database_pair(
                 .any(|selection| selection.object_type != TransferObjectKind::Table && !selection.names.is_empty())
         })
     {
-        return Err("MySQL / Oracle 到虚谷当前仅支持表结构和表数据".into());
+        return Err("MySQL / Oracle to Xugu currently supports only table structure and table data".into());
     }
     if request.objects.as_ref().is_some_and(|objects| {
         objects.iter().any(|selection| !xugu_objects::supported_kinds().contains(&selection.object_type))
     }) {
-        return Err("虚谷数据传输不支持所选对象类型".to_string());
+        return Err("Xugu data transfer does not support the selected object types".to_string());
     }
     if request.mode == TransferMode::Upsert || request.drop_target_before_create {
-        return Err("虚谷数据传输当前仅支持追加或覆盖，暂不支持更新插入或重建".to_string());
+        return Err("Xugu data transfer currently supports only append or overwrite, not upsert or rebuild".to_string());
     }
     if !request.preserves_column_names() {
-        return Err("虚谷数据传输当前要求保留源字段名大小写".to_string());
+        return Err("Xugu data transfer currently requires preserving source column name case".to_string());
     }
     if request.create_table
         && !matches!(request.content, TransferContent::DataOnly)
         && request.target_table_name_case != TransferTableNameCase::Preserve
     {
-        return Err("虚谷结构传输当前要求保留源表名大小写，以避免外键引用错位".to_string());
+        return Err(
+            "Xugu structure transfer requires preserving source table name case so foreign keys resolve".to_string()
+        );
     }
     Ok(())
 }
@@ -4033,7 +4035,8 @@ async fn sync_xugu_identity_sequences(
         }
         if matched_tables.len() > 1 {
             return Err(format!(
-                "虚谷标识列同步匹配到多个仅大小写不同的表 {schema}.{table}，请使用数据字典中的模式名和表名"
+                "Xugu identity column sync matched several tables differing only in case for {schema}.{table}; \
+                 use the schema and table names from the data dictionary"
             ));
         }
         folded.rows
@@ -5402,7 +5405,7 @@ pub fn map_column_type(source_type: &str, source_db: &DatabaseType, target_db: &
             // so passing the source spelling through fails CREATE TABLE outright on
             // Oracle, OceanBase's Oracle mode and Dameng alike (#12453: a PostgreSQL
             // to Dameng transfer failed every table holding a boolean column with
-            // "无效的数据类型"). NUMBER(1) is the family's boolean stand-in and pairs
+            // "invalid data type"). NUMBER(1) is the family's boolean stand-in and pairs
             // with the 1/0 boolean literals escape_value_typed writes for these
             // targets, so structure and data agree without per-engine special cases.
             DatabaseType::Oracle | DatabaseType::OceanbaseOracle | DatabaseType::Dameng => "NUMBER(1)".into(),
@@ -11418,7 +11421,10 @@ where
         .map(|selection| format!("{:?}", selection.object_type))
         .collect();
     if !unsupported.is_empty() {
-        return Err(format!("跨库非表对象传输暂不支持该类型，不支持: {}", unsupported.join(", ")));
+        return Err(format!(
+            "Cross-database transfer does not support these non-table object types: {}",
+            unsupported.join(", ")
+        ));
     }
     let source_family = transfer_object_family(&source_db_type).ok_or("unsupported source family")?;
     let target_family = transfer_object_family(&target_db_type).ok_or("unsupported target family")?;
@@ -11470,7 +11476,7 @@ where
                 TransferObjectFamily::SqlServer => sqlserver_object_source_query(&kind, &source_schema, &name)?,
                 TransferObjectFamily::Oracle => oracle_object_source_query(&kind, &source_schema, &name)?,
                 TransferObjectFamily::Postgres => {
-                    return Err(format!("跨库传输暂不支持 Postgres 源: {name}"));
+                    return Err(format!("Cross-database transfer does not support this Postgres source yet: {name}"));
                 }
             };
             let result = execute_on_pool(state, source_pool_key, &query).await?;
@@ -11487,7 +11493,7 @@ where
                     .ok_or_else(|| format!("No DDL returned for Oracle {:?} {name}", kind))?
                     .to_string(),
                 TransferObjectFamily::Postgres => {
-                    return Err(format!("跨库传输暂不支持 Postgres 源: {name}"));
+                    return Err(format!("Cross-database transfer does not support this Postgres source yet: {name}"));
                 }
             };
             let ddl = convert_cross_family_object_ddl(
@@ -11507,7 +11513,10 @@ where
                     let e = if kind == TransferObjectKind::View
                         && (e.contains("无效的表或视图名") || e.contains("table or view does not exist"))
                     {
-                        format!("{e}（视图引用的基表可能未在目标库中，请同时选择视图依赖的表或先传输这些表）")
+                        format!(
+                            "{e} (the view's base tables may be missing in the target database; \
+                             select the tables the view depends on as well, or transfer them first)"
+                        )
                     } else {
                         e
                     };
@@ -13099,14 +13108,17 @@ async fn ensure_xugu_spatial_transfer_supported(
     };
     match (source_error, target_error) {
         (None, None) => Ok(()),
-        (Some(error), None) => {
-            Err(format!("虚谷空间表 {table} 需要源库支持空间函数 ST_GeomFromText/ST_AsEWKB：{error}"))
-        }
-        (None, Some(error)) => {
-            Err(format!("虚谷空间表 {table} 需要目标库支持空间函数 ST_GeomFromText/ST_AsEWKB：{error}"))
-        }
+        (Some(error), None) => Err(format!(
+            "Xugu spatial table {table} requires the source database to support the spatial functions \
+             ST_GeomFromText/ST_AsEWKB: {error}"
+        )),
+        (None, Some(error)) => Err(format!(
+            "Xugu spatial table {table} requires the target database to support the spatial functions \
+             ST_GeomFromText/ST_AsEWKB: {error}"
+        )),
         (Some(source), Some(target)) => Err(format!(
-            "虚谷空间表 {table} 需要源和目标都支持空间函数 ST_GeomFromText/ST_AsEWKB。源：{source} 目标：{target}"
+            "Xugu spatial table {table} requires both source and target to support the spatial functions \
+             ST_GeomFromText/ST_AsEWKB. Source: {source} Target: {target}"
         )),
     }
 }
@@ -17700,7 +17712,7 @@ CREATE TABLE "Other"."prefix""Source"."NAME" ("ID" INT);"#;
 
             let err =
                 validate_transfer_database_pair(&request, &DatabaseType::Xugu, &DatabaseType::Postgres).unwrap_err();
-            assert!(err.contains("虚谷到虚谷"), "{err}");
+            assert!(err.contains("Xugu to Xugu"), "{err}");
             assert!(validate_transfer_database_pair(&request, &DatabaseType::Mysql, &DatabaseType::Xugu).is_ok());
             assert!(validate_transfer_database_pair(&request, &DatabaseType::Xugu, &DatabaseType::Mysql).is_err());
             assert!(validate_transfer_database_pair(&request, &DatabaseType::Doris, &DatabaseType::Xugu).is_err());
@@ -17728,7 +17740,7 @@ CREATE TABLE "Other"."prefix""Source"."NAME" ("ID" INT);"#;
             assert!(validate_transfer_database_pair(&upsert, &DatabaseType::Oracle, &DatabaseType::Xugu).is_err());
             assert!(validate_transfer_database_pair(&upsert, &DatabaseType::Xugu, &DatabaseType::Xugu)
                 .unwrap_err()
-                .contains("追加或覆盖"));
+                .contains("append or overwrite"));
             let rebuild = TransferRequest { drop_target_before_create: true, ..request.clone() };
             assert!(validate_transfer_database_pair(&rebuild, &DatabaseType::Oracle, &DatabaseType::Xugu).is_err());
             assert!(validate_transfer_database_pair(&rebuild, &DatabaseType::Xugu, &DatabaseType::Xugu).is_err());
@@ -17809,7 +17821,7 @@ CREATE TABLE "Other"."prefix""Source"."NAME" ("ID" INT);"#;
             let request = TransferRequest { target_table_name_case: TransferTableNameCase::Upper, ..base_request() };
             assert!(validate_transfer_database_pair(&request, &DatabaseType::Xugu, &DatabaseType::Xugu)
                 .unwrap_err()
-                .contains("保留源表名"));
+                .contains("preserving source table name"));
 
             let request = TransferRequest {
                 objects: Some(vec![TransferObjectSelection {
@@ -26060,7 +26072,7 @@ SELECT 1 FROM dual"#
     #[test]
     fn map_column_type_uses_number1_for_boolean_on_oracle_family_targets() {
         // Issue #12453: a PostgreSQL to Dameng transfer failed every table that held a
-        // boolean column with "无效的数据类型". The old `_ => "BOOLEAN"` fallback passed
+        // boolean column with "invalid data type". The old `_ => "BOOLEAN"` fallback passed
         // the source spelling through, and no engine in the Oracle family accepts it
         // (Oracle only gained BOOLEAN in 23ai). NUMBER(1) is the family stand-in and
         // pairs with the 1/0 boolean literals escape_value_typed writes for these

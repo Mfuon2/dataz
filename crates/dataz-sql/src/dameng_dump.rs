@@ -88,7 +88,7 @@ pub fn userid_field_error(user: &str, password: &str) -> Option<&'static str> {
 /// Dameng validates FILE/LOG as *file names*: its documentation lists `/` and `:`
 /// among the characters such a name may not contain. On Windows the tool does not
 /// treat a forward slash as a directory separator, so a normalised
-/// `D:/data/target.dmp` is rejected as "无效的文件路径" (#13585), while the native
+/// `D:/data/target.dmp` is rejected as an invalid file path (#13585), while the native
 /// `D:\data\target.dmp` used in every documented Windows example is accepted.
 /// Windows-shaped paths therefore get the native separator back.
 ///
@@ -194,8 +194,8 @@ pub struct DamengDumpOutcome {
     pub error: Option<String>,
 }
 
-/// Interpret a dexp/dimp log body. Success is signalled by "成功终止导出/导入" (or the
-/// English "terminated successfully"); a per-line "[警告]" marks warnings; "DMException"
+/// Interpret a dexp/dimp log body. Success is signalled by the Chinese "export/import terminated successfully" marker (or the
+/// English "terminated successfully"); a per-line "[warning]" tag marks warnings; "DMException"
 /// or a missing success marker with an error line marks failure.
 pub fn parse_dump_log(text: &str, kind: DamengDumpKind) -> DamengDumpOutcome {
     let success_zh = match kind {
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn command_restores_backslashes_on_forward_slash_windows_paths() {
         // #13585: the PARFILE path normaliser produced D:/data/... and dexp answered
-        // "无效的文件路径". The command line must carry the native form instead.
+        // that the file path was invalid. The command line must carry the native form instead.
         let mut r = req(DamengDumpKind::Import);
         r.file_path = "D:/dumps/dcss.dmp".to_string();
         let argv = build_command(&r, "/tmp/task.par");

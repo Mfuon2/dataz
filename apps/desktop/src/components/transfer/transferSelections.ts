@@ -31,28 +31,28 @@ export function buildTransferObjectSelections(selectedObjects: Partial<Record<Tr
 }
 
 /**
- * 「批量录入」可匹配的对象分组：kind 为对象类型，items 是该类型下的全部对象名。
- * 与 ObjectSelectionTree 的 ObjectTreeGroup 结构保持一致，只取匹配需要的字段。
+ * Object groups that "bulk entry" can match: kind is the object type, items are all object names of that type.
+ * Mirrors ObjectSelectionTree's ObjectTreeGroup, keeping only the fields matching needs.
  */
 export interface BulkObjectNameGroup {
   kind: string;
   items: string[];
 }
 
-/** 「批量录入」的匹配结果 */
+/** "Bulk entry" match result */
 export interface BulkObjectNameMatchResult {
-  /** 命中的对象：kind -> 名称列表（使用清单中的原始拼写，顺序与清单一致） */
+  /** Matched objects: kind -> name list (original spelling from the list, in list order) */
   matched: Record<string, string[]>;
-  /** 实际勾选的对象数量，即 matched 中所有名称之和 */
+  /** Number of objects actually checked, i.e. the total names in matched */
   matchedCount: number;
-  /** 未匹配上的名称，保留用户输入的原始拼写，按输入顺序去重 */
+  /** Unmatched names, keeping the user's original spelling, deduplicated in input order */
   unmatchedNames: string[];
 }
 
-// 批量录入支持的分隔符：换行、逗号、分号、制表符
+// Separators supported by bulk entry: newline, comma, semicolon, tab
 const BULK_NAME_SEPARATOR = /[\r\n,;\t]+/;
 
-// 成对包裹标识符的引号，兼容 "orders" / 'orders' / `orders` / [orders]
+// Quotes that wrap identifiers in pairs: "orders" / 'orders' / `orders` / [orders]
 const IDENTIFIER_WRAPPERS: Array<[string, string]> = [
   ['"', '"'],
   ["'", "'"],
@@ -65,8 +65,8 @@ function identifierWrapper(value: string): [string, string] | undefined {
 }
 
 /**
- * 去掉标识符两侧成对的引号。只有首尾引号成对匹配时才剥离，
- * 避免把 a."b 这类不完整输入误处理成别的名称。
+ * Strip paired quotes around an identifier. Only strips when the leading and trailing quotes match,
+ * so incomplete input like a."b isn't turned into a different name.
  */
 function stripIdentifierQuotes(value: string): string {
   const trimmed = value.trim();
@@ -75,15 +75,15 @@ function stripIdentifierQuotes(value: string): string {
 }
 
 /**
- * 按引号与大小写无关的方式归一化名称，用于批量匹配的比较。
+ * Normalize a name ignoring quotes and case, for bulk-match comparison.
  */
 function normalizeBulkName(value: string): string {
   return stripIdentifierQuotes(value).toLowerCase();
 }
 
 /**
- * 把「批量录入」文本切分为名称列表：支持换行、逗号、分号、制表符分隔，
- * 自动忽略空行与首尾空白。
+ * Split "bulk entry" text into names: newline, comma, semicolon and tab separated,
+ * ignoring blank lines and surrounding whitespace.
  */
 export function parseBulkObjectNames(text: string): string[] {
   return text
@@ -93,17 +93,17 @@ export function parseBulkObjectNames(text: string): string[] {
 }
 
 interface BulkNameToken {
-  /** 用户输入的原始拼写（trim 后），用于未匹配提示 */
+  /** The user's original spelling (trimmed), for the unmatched hint */
   raw: string;
-  /** 归一化后的对象名；前缀 schema 不被接受时为 null（视为未匹配） */
+  /** Normalized object name; null when the schema prefix isn't accepted (treated as unmatched) */
   key: string | null;
 }
 
 /**
- * 解析单个输入项。支持 schema.table / catalog.schema.table 前缀：
- * 取最后一段作为对象名，前缀需与当前源库/schema 匹配（忽略大小写与引号）；
- * 若调用方没有提供任何可用的前缀（例如源 schema 为空），则放宽为按对象名匹配。
- * 整体被引号包裹时（如 "my.table"）视为字面名称，不再拆分前缀。
+ * Parse one input item. Supports schema.table / catalog.schema.table prefixes:
+ * the last segment is the object name, and the prefix must match the current source database/schema (ignoring case and quotes);
+ * if the caller provides no usable prefix (e.g. empty source schema), fall back to matching by object name.
+ * When wholly quoted (e.g. "my.table"), it is treated as a literal name and the prefix is not split.
  */
 function resolveBulkToken(token: string, qualifiers: readonly string[]): BulkNameToken {
   const raw = token.trim();
@@ -128,7 +128,7 @@ function resolveBulkToken(token: string, qualifiers: readonly string[]): BulkNam
 }
 
 /**
- * 判断前缀段（db / schema / catalog）是否与当前源库信息一致。
+ * Whether a prefix segment (db / schema / catalog) matches the current source.
  */
 function qualifierMatches(segment: string, qualifiers: readonly string[]): boolean {
   const normalized = normalizeBulkName(segment);
@@ -137,23 +137,23 @@ function qualifierMatches(segment: string, qualifiers: readonly string[]): boole
 }
 
 /**
- * 把「批量录入」的文本匹配到对象清单上，得到需要勾选的对象。
+ * Match "bulk entry" text against the object list to get the objects to check.
  *
- * 匹配规则：
- * - 忽略大小写与成对引号；
- * - 支持 schema.table / catalog.schema.table 前缀，前缀与当前源库/schema 不一致的条目按未匹配处理；
- * - 同名对象只在清单中首个命中的分组里勾选（避免表与视图重名时被重复勾选）；
- * - 禁用（当前传输不支持）的对象类型不参与匹配。
+ * Matching rules:
+ * - ignore case and paired quotes;
+ * - schema.table / catalog.schema.table prefixes are supported; entries whose prefix doesn't match the current source database/schema are unmatched;
+ * - a name is checked only in the first matching group of the list (so tables and views with the same name aren't both checked);
+ * - disabled object types (unsupported by the current transfer) are skipped.
  *
- * @param text 用户粘贴的原始文本
- * @param groups 完整的对象清单（不受当前搜索过滤影响）
- * @param disabledKinds 当前传输不支持、需要跳过的对象类型
- * @param qualifiers 可接受的对象名前缀（当前源的 catalog / 库 / schema）
+ * @param text raw text pasted by the user
+ * @param groups the full object list (unaffected by the current search filter)
+ * @param disabledKinds object types unsupported by the current transfer, to skip
+ * @param qualifiers accepted object-name prefixes (current source catalog / database / schema)
  */
 export function matchBulkObjectNames(text: string, groups: BulkObjectNameGroup[], disabledKinds: readonly string[] = [], qualifiers: readonly string[] = []): BulkObjectNameMatchResult {
   const tokens = parseBulkObjectNames(text).map((token) => resolveBulkToken(token, qualifiers));
 
-  // 归一化名称 -> 输入中的首个原始拼写；匹配到即从 pending 中移除，用于去重与判定未匹配
+  // Normalized name -> first original spelling in the input; removed from pending once matched, for dedup and unmatched detection
   const pending = new Map<string, string>();
   for (const token of tokens) {
     if (token.key !== null && !pending.has(token.key)) pending.set(token.key, token.raw);
@@ -173,7 +173,7 @@ export function matchBulkObjectNames(text: string, groups: BulkObjectNameGroup[]
     }
   }
 
-  // 未匹配 = 前缀被拒绝的条目 + 清单中找不到的条目，按输入顺序去重
+  // Unmatched = entries with rejected prefixes + entries not in the list, deduplicated in input order
   const unmatchedNames: string[] = [];
   const seenUnmatched = new Set<string>();
   for (const token of tokens) {

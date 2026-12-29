@@ -361,7 +361,7 @@ const gotoLinePanelRef = ref<InstanceType<typeof EditorGotoLinePanel>>();
 const { intentionPopup, closeIntentionPopup, executeIntentionAction, handleSqlIntentionActions } = useQueryEditorIntentions({ props, view, sqlBehaviorDialect, focusEditor });
 
 const selectedSql = ref("");
-// 右键菜单打开处的文档位置：导出只取该处的单条语句，避免把多语句整篇文档交给后端。
+// Document position where the context menu opened: export takes only the single statement there, so a whole multi-statement document isn't sent to the backend.
 const contextMenuPosition = ref<number | null>(null);
 const {
   delimitedListOpen,
@@ -1062,7 +1062,7 @@ function syncContextMenuStateAtEvent(currentView: EditorViewType, event: MouseEv
   const pos = currentView.posAtCoords({ x: event.clientX, y: event.clientY });
   contextMenuPosition.value = pos ?? currentView.state.selection.main.head;
   clearScheduledPreviewContextRefresh();
-  // 预览按“右键点击处”解析当前语句（执行按光标处），右键处与光标一致时才直觉一致。
+  // Preview resolves the statement at the right-click position (execution uses the cursor); it feels consistent only when both match.
   syncContextMenuState(currentView, pos ?? undefined, pos ?? undefined);
   contextObjectOrigin.value = null;
   contextObjectIsRoutineCall.value = false;
@@ -1193,8 +1193,8 @@ function explainFromContextMenu() {
   focusEditor();
 }
 
-// 右键导出与「执行」「预览变更」保持同一语句范围：选区优先，否则只导出右键处的单条语句。
-// 把整篇多语句文档交给导出后端会被判定为不可流式导出（#1894）。
+// Context-menu export uses the same statement range as "Execute" and "Preview changes": selection first, otherwise only the single statement at the right-click position.
+// Handing a whole multi-statement document to the export backend is judged non-streamable (#1894).
 async function contextMenuExportSql(): Promise<string> {
   const currentView = view.value;
   const position = contextMenuPosition.value ?? currentView?.state.selection.main.head ?? null;
@@ -1216,8 +1216,8 @@ async function exportQueryFromContextMenu(format: "csv" | "xlsx" | "txt") {
   emit("exportQuery", { sql, format, columnComments: undefined, statements: statements.length ? statements : undefined });
 }
 
-// 与「执行」使用同一套候选解析：选区优先，否则取 position（右键点击处）/ 光标处的单条语句。
-// 注意：不跟随 executeAllOnBlankLine 回退到“整篇文档”（那会包含多条语句）。
+// Uses the same candidate resolution as "Execute": selection first, otherwise the single statement at position (right-click) / the cursor.
+// Note: does not follow executeAllOnBlankLine's fallback to the "whole document" (which would contain multiple statements).
 function resolvePreviewDmlCandidate(position?: number): string {
   const currentView = view.value;
   if (!currentView) return "";
@@ -1244,10 +1244,10 @@ function emitModelValue(currentView: EditorViewType): string {
   return sql;
 }
 
-// 「预览变更」：把当前 DML 语句改写为只读 SELECT，作为新结果标签执行（干跑，不写库）。
+// "Preview changes": rewrite the current DML statement into a read-only SELECT and run it as a new result tab (dry run, no writes).
 async function requestPreviewChanges(stackSql?: string) {
   let sql = (stackSql ?? "").trim();
-  // 永远只预览“单条语句”：禁用整篇文档回退（那会包含多条语句）。
+  // Always preview a single statement only: the whole-document fallback is disabled (it would contain multiple statements).
   if (!sql) sql = resolvePreviewDmlCandidate();
   if (!sql) {
     toast(t("editor.previewChangesNoStatement"), 3000);
@@ -1255,9 +1255,9 @@ async function requestPreviewChanges(stackSql?: string) {
   }
   try {
     const identifierQuote = props.connectionId ? connectionStore.connectionIdentifierQuote?.(props.connectionId) : undefined;
-    // 第一次：生成基础预览 SELECT，并拿到目标表引用。
+    // First pass: generate the base preview SELECT and get the target table reference.
     let preview = await api.buildDmlChangePreviewSql({ sql, databaseType: props.databaseType, identifierQuote });
-    // 单表 UPDATE：拉取目标表列元数据，让「新值」列紧跟其原值列（交错展开）。
+    // Single-table UPDATE: fetch the target table's column metadata so each "new value" column follows its original column (interleaved).
     if (preview.tables.length === 1 && props.connectionId && props.database) {
       const tableRef = preview.tables[0];
       if (tableRef.table) {
@@ -1270,11 +1270,11 @@ async function requestPreviewChanges(stackSql?: string) {
         }
       }
     }
-    // 前置注释标注干跑预览（引擎会忽略注释），并在新结果标签中展示受影响行 + 新值列。
+    // A leading comment marks the dry-run preview (engines ignore comments); the new result tab shows affected rows + new-value columns.
     emit("executeInNewResultTab", `/* ${t("editor.previewChangesComment", { operation: preview.operation })} */\n${preview.sql}`);
     return true;
   } catch (error: any) {
-    // http 层抛 BackendErrorException（Error），tauri 层拒绝时是 String。
+    // The http layer throws BackendErrorException (Error); the tauri layer rejects with a String.
     const message = error instanceof Error ? error.message : typeof error === "string" ? error : t("editor.previewChangesFailed");
     toast(message, 4000);
     return false;
@@ -1297,15 +1297,15 @@ function resyncCaretAfterPaste(view: EditorViewType) {
 }
 
 /**
- * 粘贴时尝试把「源码里的字符串拼接 SQL」（Java/JS/Python 等）还原为普通 SQL。
- * 命中后自行插入并阻止默认粘贴；未命中返回 false，交给原有粘贴流程处理。
+ * On paste, try to restore "SQL built by string concatenation in source code" (Java/JS/Python etc.) to plain SQL.
+ * On a match it inserts the text itself and prevents the default paste; otherwise returns false and the normal paste flow handles it.
  */
 function tryRestoreSqlFromSourcePaste(event: ClipboardEvent, currentView: EditorViewType): boolean {
   if (props.readOnly || !settingsStore.editorSettings.restoreSqlFromSourcePasteEnabled) return false;
   if (currentView.state.selection.ranges.length !== 1) return false;
   const eventText = event.clipboardData?.getData("text/plain") ?? "";
   if (!eventText) return false;
-  // Tauri 下超长文本会被 WebView 截断、之后异步补写后半段，这里不参与还原以免破坏片段边界
+  // Under Tauri, very long text is truncated by the WebView and the rest is written asynchronously later; skip restoring it so fragment boundaries aren't broken
   if (shouldRecoverLargeTauriPaste(eventText, isTauriRuntime())) return false;
 
   const restored = restoreSqlFromSourcePaste(eventText);
@@ -1461,8 +1461,8 @@ function selectSqlLineFromGutter(currentView: EditorViewType, line: { from: numb
 }
 
 /**
- * 选中光标所在的当前可执行语句（与「执行当前语句」共用同一套范围计算，
- * 边界行为保持一致）；属于纯选区操作，不改文档，因此只读编辑器同样可用。
+ * Select the executable statement at the cursor (shares range computation with "Execute current statement",
+ * so boundaries match); a pure selection operation that doesn't change the document, so it works in read-only editors too.
  */
 function selectCurrentStatementFromView(currentView: EditorViewType): boolean {
   const range = executableStatementRangeAtPosition(currentView, currentView.state.selection.main.head);
@@ -1483,8 +1483,8 @@ function selectCurrentStatementFromContextMenu(): void {
 }
 
 /**
- * 复制光标所在的当前可执行语句（与「选中当前语句」共用同一套范围计算），
- * 方便在不选中、不执行的前提下把当前语句带走（issue #13261）。
+ * Copy the executable statement at the cursor (shares range computation with "Select current statement"),
+ * so the current statement can be taken without selecting or executing it (issue #13261).
  */
 async function copyCurrentStatementFromContextMenu(): Promise<void> {
   const currentView = view.value;
@@ -1501,7 +1501,7 @@ async function copyCurrentStatementFromContextMenu(): Promise<void> {
 
 /**
  * Move the caret between executable statements without changing the document.
- * Reuses the same statement ranges as 「执行当前语句」/「选中当前语句」 so the
+ * Reuses the same statement ranges as "Execute current statement"/"Select current statement" so the
  * navigation boundaries always match what execution would run.
  */
 function navigateStatementFromView(currentView: EditorViewType, direction: StatementNavigationDirection): boolean {
@@ -1636,16 +1636,16 @@ let lastEditLocations: QueryEditorLastEditLocations | null = null;
 function runKeymapExtension(codeMirrorKeymap: (typeof import("@codemirror/view"))["keymap"]) {
   const shortcuts = normalizeShortcutSettings(settingsStore.editorSettings.shortcuts);
   const Prec = codeMirrorRuntime.codeMirrorPrec;
-  // Shift+字母绑定在 Caps Lock 下会被 CodeMirror 的 keymap 解析成无 Shift 的同名键（#16559），
-  // 这里留一份副本交给下面的 DOM 处理器按键位语义先分派。
+  // Under Caps Lock, Shift+letter bindings are resolved by CodeMirror's keymap as the same key without Shift (#16559);
+  // keep a copy here for the DOM handler below to dispatch by key position first.
   const capsLockShiftBindings: CapsLockShiftShortcutBinding[] = [];
   const binding = (shortcut: string, run: (view: EditorViewType) => boolean, preventDefault = true) => {
     if (!shortcut) return [];
     if (needsCapsLockShiftGuard(shortcut)) capsLockShiftBindings.push({ shortcut, run, preventDefault });
     return [{ key: shortcutToCodeMirrorKey(shortcut), preventDefault, run }];
   };
-  // 大小写类快捷键用 `KeyBinding.any` 按物理键位匹配，而 `any` 只在 keymap 名字探测全部失败后才运行：
-  // Caps Lock 开启时 Alt+Shift+U 会先被 Alt-u 抢走，所以它们也要进 Caps Lock 处理器。
+  // Case shortcuts use `KeyBinding.any` to match physical keys, but `any` only runs after all keymap name lookups fail:
+  // with Caps Lock on, Alt+Shift+U is grabbed by Alt-u first, so these also go into the Caps Lock handler.
   const selectionCaseBindings = (shortcut: string, run: (view: EditorViewType) => boolean) => {
     if (shortcut && needsCapsLockShiftGuard(shortcut)) capsLockShiftBindings.push({ shortcut, run, preventDefault: true });
     return createQueryEditorSelectionCaseShortcutBindings(shortcut, run);
@@ -2273,7 +2273,7 @@ function compressCurrentSql() {
  * document when there is none (issue #11828).
  *
  * The toolbar flips `keywordCase` at the same time, so this must agree with
- * what a later 格式化 would produce for keywords — hence the keyword spans come
+ * what a later Format would produce for keywords — hence the keyword spans come
  * from sql-formatter's own lexer ({@link loadSqlKeywordSpans}) rather than a
  * word list. When the input cannot be classified the document is left as-is:
  * `convertSqlSelectionCase` remains the explicit "convert everything" command

@@ -19,8 +19,8 @@ class Gbase8cAgentTest extends JdbcFakeExecutionBehaviorTest {
 
     @Test
     void buildsTheVendorJdbcUrlFromTheConnectionFields() {
-        // 厂商驱动只认 jdbc:gbase8c:// 与 com.gbase8c.Driver（实测 jdbc:postgresql:// 会被
-        // 拒绝、jar 内也没有 Maven 坐标），所以 URL 模板与驱动类是这套集成的对外契约。
+        // The vendor driver only accepts jdbc:gbase8c:// and com.gbase8c.Driver (jdbc:postgresql:// is
+        // rejected and the jar has no Maven coordinates), so the URL template and driver class are this integration's public contract.
         ConnectParams params = new ConnectParams("10.1.2.3", 5432, "warehouse", "gbase", "secret", "", "", false);
 
         Assertions.assertEquals("jdbc:gbase8c://10.1.2.3:5432/warehouse", Gbase8cAgent.GBASE8C_PROFILE.buildUrl(params));

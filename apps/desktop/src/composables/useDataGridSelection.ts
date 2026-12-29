@@ -164,7 +164,7 @@ export function useDataGridSelection(options: UseDataGridSelectionOptions) {
     );
   });
 
-  // 选区计数/是否有选区不走 selectedCells 物化：框选拖拽时每帧都会读这些值
+  // Selection count / has-selection don't materialize selectedCells: these are read every frame during drag selection
   const selectedCellCount = computed(() => {
     if (hasColumnSelection.value) {
       const colCount = selectedColumnIndexes.value.size;
@@ -185,7 +185,7 @@ export function useDataGridSelection(options: UseDataGridSelectionOptions) {
     return selectableCount(range.startRow, range.endRow) * colCount;
   });
 
-  // hasCellSelection 跟随计数语义：仅选中草稿行/草稿单元格时视为无选区
+  // hasCellSelection follows the count semantics: selecting only draft rows/cells counts as no selection
   const hasCellSelection = computed(() => selectedCellCount.value > 0);
 
   function firstSelectedCellPosition(): CellPosition | null {
@@ -712,7 +712,7 @@ export function useDataGridSelection(options: UseDataGridSelectionOptions) {
 
   function columnIsSelected(colIndex: number): boolean {
     if (hasColumnSelection.value) return selectedColumnIndexes.value.has(colIndex);
-    // Ctrl/Cmd+A 是"选中数据区"：复制只包含单元格，不含表头与行号，所以表头不跟着高亮。
+    // Ctrl/Cmd+A means "select the data area": copy includes only cells, not headers or row numbers, so headers aren't highlighted.
     if (isSelectingAll.value) return false;
     const range = selectedRange.value;
     if (!range) return false;

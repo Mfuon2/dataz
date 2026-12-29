@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
-// issue #13233：侧边栏连接/取数失败时，若错误属于「连接超时」，失败 toast 必须附带
-// 「修改超时时间」动作；点击动作后经 open-connection-settings 事件抛出连接 ID（由
-// App.vue 打开该连接的编辑对话框高级页）。非超时错误保持原有纯提示行为（无动作）。
+// issue #13233: when a sidebar connect/fetch fails with a "connection timeout" error, the failure toast must include
+// a "Change timeout" action; clicking it emits the connection ID via the open-connection-settings event (and
+// App.vue opens the advanced page of that connection's edit dialog). Non-timeout errors keep the plain hint (no action).
 import { createApp, defineComponent, h, ref, type App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
@@ -19,7 +19,7 @@ const connectionStore = {
   releaseCollapsedTreeNodeChildren: vi.fn(),
   getConfig: vi.fn<() => Partial<ConnectionConfig>>(() => ({ db_type: "mysql", name: "connection" })),
   ensureConnected: vi.fn(async () => undefined),
-  // 数据库节点展开即触发连接/建表清单加载；由用例注入超时或普通错误。
+  // Expanding a database node triggers connection/table list loading; each test injects a timeout or ordinary error.
   loadTables: vi.fn(async () => undefined),
   loadDatabases: vi.fn(async () => undefined),
 };
@@ -85,8 +85,8 @@ afterEach(() => {
   connectionStore.loadDatabases.mockResolvedValue(undefined);
 });
 
-// 挂载宿主并让 database 节点展开失败（loadTables/loadDatabases 抛出用例注入的错误），
-// 返回捕获 open-connection-settings 事件的监听器，供动作点击断言使用。
+// Mount the host and make the database node expansion fail (loadTables/loadDatabases throw the injected error),
+// returning the listener that captures open-connection-settings events, for asserting the action click.
 async function mountAndFailExpand(error: unknown, openConnectionSettings: (connectionId: string) => void) {
   const database: TreeNode = {
     id: "mysql:dbx_test",

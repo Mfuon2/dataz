@@ -1,19 +1,19 @@
 import type { CellPosition } from "@/lib/dataGrid/gridSelection";
 
 /**
- * 行列十字高亮目标。只解析「原始选择状态」，不做转置投影（转置是纯展示层映射，
- * 由 DataGrid 在渲染时把 x/y 轴互换）。供 Canvas / 常规 DOM / 转置 DOM 三个渲染分支共享。
+ * Row/column crosshair highlight target. Resolves only the raw selection state, with no transpose projection (transpose is a pure display mapping;
+ * DataGrid swaps the x/y axes when rendering). Shared by the Canvas / regular DOM / transposed DOM render branches.
  *
- * 坐标约定：
- * - rowIndex 为原始行（displayIndex）；
- * - visibleColIdx 为可见列下标（selectionFocus.colIndex 语义，与 cellIsSelected 一致）；
- * - actualColIdx 为 visibleColumnIndexes[visibleColIdx] 对应的真实列下标。
+ * Coordinate conventions:
+ * - rowIndex is the raw row (displayIndex);
+ * - visibleColIdx is the visible column index (selectionFocus.colIndex semantics, matching cellIsSelected);
+ * - actualColIdx is the real column index at visibleColumnIndexes[visibleColIdx].
  */
 export interface CrosshairTarget {
-  rowIndex: number; // 原始行（displayIndex）
-  visibleColIdx: number; // selectionFocus.colIndex（可见列）
+  rowIndex: number; // raw row (displayIndex)
+  visibleColIdx: number; // selectionFocus.colIndex (visible column)
   actualColIdx: number; // visibleColumnIndexes[visibleColIdx]
-  rowCrosshair: boolean; // 这一轴是否绘制（非"是否焦点格"）
+  rowCrosshair: boolean; // whether this axis is drawn (not "is this the focus cell")
   columnCrosshair: boolean;
 }
 
@@ -23,9 +23,9 @@ export interface ResolveCrosshairTargetOptions {
   hasRowSelection: boolean;
   hasColumnSelection: boolean;
   visibleColumnIndexes: readonly number[];
-  /** 整行选中且无单元格焦点时派生行（DataGrid 从 lastClickedRowIndex / 首个 selectedRowId 推导） */
+  /** Derived row for a whole-row selection with no cell focus (DataGrid derives it from lastClickedRowIndex / the first selectedRowId) */
   fallbackRowIndex?: number | null;
-  /** 整列选中且无单元格焦点时派生列（DataGrid 从首个 selectedColumnIndexes 推导） */
+  /** Derived column for a whole-column selection with no cell focus (DataGrid derives it from the first selectedColumnIndexes) */
   fallbackColumnIndex?: number | null;
 }
 
@@ -35,8 +35,8 @@ export function resolveCrosshairTarget(options: ResolveCrosshairTargetOptions): 
   if (selectionFocus) {
     const actualColIdx = visibleColumnIndexes[selectionFocus.colIndex];
     if (actualColIdx === undefined) return null;
-    // 整行/整列选中会清空 focus（selectRow / selectColumns），因此普通格或多格范围
-    // 的 focus 必不与其他整行/整列选中并存；但防御性处理：若共存，只亮对应轴。
+    // Whole-row/column selection clears focus (selectRow / selectColumns), so a focus on a plain cell or multi-cell range
+    // never coexists with a whole-row/column selection; defensively, if they do, light only the matching axis.
     const rowCrosshair = !hasColumnSelection;
     const columnCrosshair = !hasRowSelection;
     return {
@@ -48,7 +48,7 @@ export function resolveCrosshairTarget(options: ResolveCrosshairTargetOptions): 
     };
   }
 
-  // selectRow / handleRowClick 会调用 clearCellSelection() 清空 focus，整行选中时只能派生行。
+  // selectRow / handleRowClick call clearCellSelection() to clear focus, so a whole-row selection can only derive a row.
   if (hasRowSelection) {
     if (options.fallbackRowIndex === null || options.fallbackRowIndex === undefined) return null;
     const actualColIdx = visibleColumnIndexes[0];
@@ -62,7 +62,7 @@ export function resolveCrosshairTarget(options: ResolveCrosshairTargetOptions): 
     };
   }
 
-  // selectColumns 会清空 anchor/focus，整列选中时只能派生列。
+  // selectColumns clears anchor/focus, so a whole-column selection can only derive a column.
   if (hasColumnSelection) {
     if (options.fallbackColumnIndex === null || options.fallbackColumnIndex === undefined) return null;
     const actualColIdx = visibleColumnIndexes[options.fallbackColumnIndex];
@@ -76,6 +76,6 @@ export function resolveCrosshairTarget(options: ResolveCrosshairTargetOptions): 
     };
   }
 
-  // 无焦点、加载中、空结果不绘制。
+  // Nothing is drawn with no focus, while loading, or for an empty result.
   return null;
 }

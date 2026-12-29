@@ -5,7 +5,7 @@
  * component would never match the other's DOM.
  */
 
-/* 多行平铺模式：覆盖滚动相关样式，让标签换行展示 */
+/* Multi-row tile mode: override scroll styles so tabs wrap */
 .app-tab-scroll.wrap-mode {
   height: auto !important;
   width: 100%;
@@ -17,7 +17,7 @@
   flex-wrap: wrap;
 }
 
-/* 父级 strip 容器在包含 wrap-mode 时也需要解除高度约束和裁剪 */
+/* The parent strip container also drops height constraints and clipping when it contains wrap-mode */
 .app-tab-strip:has(.wrap-mode) {
   width: 100%;
   max-width: 100%;
@@ -26,7 +26,7 @@
   overflow: visible !important;
 }
 
-/* 标签栏行容器（直接子 div）在包含 wrap-mode 时解除固定高度和裁剪 */
+/* The tab bar row container (direct child div) drops its fixed height and clipping when it contains wrap-mode */
 .app-tab-bar > div:has(.wrap-mode) {
   width: 100%;
   max-width: 100%;
@@ -35,7 +35,7 @@
   overflow: visible !important;
 }
 
-/* 标签栏本身也解除裁剪，让换行内容自然撑高 */
+/* The tab bar itself also drops clipping so wrapped content grows naturally */
 .app-tab-bar:has(.wrap-mode) {
   max-width: 100%;
   overflow: visible !important;
@@ -311,7 +311,7 @@
   scroll-margin-inline-end: 1px;
 }
 
-/* 经典布局 + 多行模式：优化多行标签显示 */
+/* Classic layout + multi-row mode: improve multi-row tab display */
 .app-tab-scroll.classic-wrap {
   row-gap: 0.25rem;
   padding-top: 0;
@@ -325,7 +325,7 @@
   row-gap: 0.25rem !important;
 }
 
-/* 经典布局下 h-full 在 height:auto 容器中失效，改为固定高度 */
+/* In the classic layout h-full doesn't work inside a height:auto container, so use a fixed height */
 .app-tab-scroll.classic-wrap .tab-group-entry {
   height: 2rem;
 }

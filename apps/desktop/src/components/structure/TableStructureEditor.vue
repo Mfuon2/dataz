@@ -2624,8 +2624,8 @@ const tableStoresCaseSensitiveIdentifiers = computed(() => {
   if (isCreateMode.value) return false;
   const databaseInfo = connection.value?.database_info;
   const requiresQuotesForIdentity = (name: string | null | undefined) => !!name && tableStructureIdentifierComparisonKey(name, databaseType.value, databaseInfo).startsWith("quoted:");
-  // 外键的引用侧（被引用 schema/表/列）与约束名一样进入生成的 REFERENCES
-  // 子句，同样需要纳入大小写敏感扫描，否则会被折叠改写身份。
+  // The foreign key's referenced side (referenced schema/table/columns), like the constraint name, goes into the generated REFERENCES
+  // clause, so it also needs the case-sensitivity scan, otherwise case folding would change its identity.
   const foreignKeyIdentifiers = foreignKeys.value.flatMap((foreignKey) => {
     const original = foreignKey.original;
     return original ? [original.name, original.ref_schema, original.ref_table, original.ref_column] : [];
@@ -11661,7 +11661,7 @@ watch(
 
 /* Same thumb model as the data grid (`.data-grid-horizontal-scrollbar`): a 10px
    track whose thumb grows from the inset look to the full track on hover/drag, so
-   the hover feedback in the structure editor matches 表右键 → 查看数据 (#15585). */
+   the hover feedback in the structure editor matches table context menu → View data (#15585). */
 .structure-horizontal-scrollbar {
   position: relative;
   height: var(--dbx-workspace-scrollbar-size);

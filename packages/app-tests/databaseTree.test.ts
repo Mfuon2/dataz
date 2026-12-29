@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildDatabaseTreeNodes, sortSidebarNames } from "../../apps/desktop/src/lib/database/databaseTree.ts";
 
-test("数据库节点按自然名称排序", () => {
+test("database nodes sort by natural name order", () => {
   const nodes = buildDatabaseTreeNodes("conn-1", [{ name: "db10" }, { name: "db2" }, { name: "campaign_data" }, { name: "cms" }, { name: "mk_campaign" }]);
 
   assert.deepEqual(
@@ -16,7 +16,7 @@ test("sidebar name sorting uses numeric-aware ordering", () => {
   assert.deepEqual(sortSidebarNames(["db10", "db2", "db1"]), ["db1", "db2", "db10"]);
 });
 
-test("数据库节点保留名称首尾空格并忽略纯空白名称", () => {
+test("database nodes keep leading/trailing spaces in names and ignore whitespace-only names", () => {
   const nodes = buildDatabaseTreeNodes("conn-1", [{ name: " analytics" }, { name: "analytics" }, { name: "archive " }, { name: "   " }]);
 
   assert.deepEqual(

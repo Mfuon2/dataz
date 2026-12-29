@@ -3,11 +3,11 @@ import type { PlDebugTargetSignature } from "@/lib/debug/plDebugProtocol";
 import type { CompositeRoot } from "@/lib/debug/plDebugComposite";
 
 /**
- * PL/SQL 调试（Oracle）。
+ * PL/SQL debugging (Oracle).
  *
- * 后端由 Java agent 的双连接（debuggee + debugger）与 DBMS_DEBUG 承载；
- * 这里的接口一一对应 Tauri 命令。resume/step/abort 为阻塞调用：它们直到
- * 程序在下一次停止点挂起才返回，界面在等待期间应保持按钮忙碌态。
+ * The backend is the Java agent's two connections (debuggee + debugger) plus DBMS_DEBUG;
+ * each function here maps to one Tauri command. resume/step/abort block: they don't return
+ * until the program suspends at the next stop, and the UI should keep the button busy meanwhile.
  */
 
 /**
@@ -69,7 +69,7 @@ export interface PlDebugStartRequest {
   objectType: string;
   objectName?: string | null;
   packageName?: string | null;
-  /** 匿名块源码（objectType = ANONYMOUS 时必填） */
+  /** Anonymous block source (required when objectType = ANONYMOUS) */
   source?: string | null;
   params?: PlDebugParam[];
   targetSignature?: PlDebugTargetSignature;
@@ -200,9 +200,9 @@ export interface PlDebugStatus {
   error?: string | null;
   expired?: boolean;
   message?: string;
-  /** DBMS_DEBUG.GET_VALUES 的原始 JSON 文本（OceanBase）或 `*name*type*value` 文本（Oracle） */
+  /** Raw DBMS_DEBUG.GET_VALUES JSON text (OceanBase) or `*name*type*value` text (Oracle) */
   scalarValues?: string;
-  /** 后端统一解析后的变量列表（两种格式都已摊平） */
+  /** Variable list parsed by the backend (both formats flattened) */
   variables?: Array<{ name: string; value: string; type?: string }>;
   backtrace?: string;
   dbmsStatus?: number;
@@ -219,9 +219,9 @@ export interface PlDebugStatus {
    */
   stoppedOnException?: boolean;
   /**
-   * 超时后 DBMS_DEBUG 对目标做的事（`SET_TIMEOUT_BEHAVIOUR`）：2 = `nodebug_on_timeout`
-   * （超时即调用 `debug_off` 让程序退出调试继续跑），0 = 未知/未设置（服务器默认
-   * `continue_on_timeout`）。diagnostic 字段，界面不显示。
+   * What DBMS_DEBUG does to the target on timeout (`SET_TIMEOUT_BEHAVIOUR`): 2 = `nodebug_on_timeout`
+   * (calls `debug_off` on timeout so the program leaves debugging and keeps running), 0 = unknown/unset (server default
+   * `continue_on_timeout`). Diagnostic field, not shown in the UI.
    */
   timeoutBehaviour?: number | null;
   /**
@@ -231,13 +231,13 @@ export interface PlDebugStatus {
    */
   exceptionResumeTruncated?: boolean;
   /**
-   * agent 在 step_in 实际没进入子程序时给出的解释（可能包含「本行没有可进入的调用」
-   * 这种正常情形）；文本由后端作者撰写，前端原样记录，不改写。
+   * The agent's explanation when step_in didn't actually enter a subprogram (may include the normal case
+   * "no call to step into on this line"); written by the backend, logged as is by the frontend.
    */
   stepHint?: string;
   /**
-   * `resumeIgnoreBreakpoints` 没能跑到结束（有断点禁不掉或续跑次数到顶），
-   * `message` 带原因；此时程序是"停住"而非"跑完"。
+   * `resumeIgnoreBreakpoints` didn't run to completion (a breakpoint couldn't be disabled or the resume limit was hit);
+   * `message` gives the reason; the program is then "stopped", not "finished".
    */
   runToEndIncomplete?: boolean;
   /**
@@ -259,10 +259,10 @@ export async function plDebugStart(connectionId: string, database: string, reque
 }
 
 /**
- * 断点增删的返回体在两种 agent 下形状不同：Java（oceanbase-oracle，现居
- * `feature/ob-oracle-pl-debug` 分支）回 `{ok, breakpoints}`，Go（oracle）直接回
- * 数组。调用方只关心断点列表，这里统一摊平成数组，避免两种后端下 store 的本地
- * 缓存一个有一个没有。
+ * The breakpoint add/remove response differs between agents: Java (oceanbase-oracle, currently on the
+ * `feature/ob-oracle-pl-debug` branch) returns `{ok, breakpoints}`, Go (oracle) returns the array
+ * directly. Callers only need the breakpoint list, so flatten it to an array here, so the store's local
+ * cache behaves the same with either backend.
  */
 function normalizeBreakpointResponse(response: unknown): PlDebugBreakpoint[] {
   if (Array.isArray(response)) return response as PlDebugBreakpoint[];
@@ -283,52 +283,52 @@ export async function plDebugListBreakpoints(debugId: string): Promise<PlDebugBr
 }
 
 /**
- * `pl_debug_set_breakpoint_enabled` 的返回体：在服务端原地开关一个已存在的
- * 断点（DBMS_DEBUG ENABLE_BREAKPOINT / DISABLE_BREAKPOINT），不再删除重设。
+ * Response of `pl_debug_set_breakpoint_enabled`: toggles an existing breakpoint in place on the server
+ * (DBMS_DEBUG ENABLE_BREAKPOINT / DISABLE_BREAKPOINT) instead of deleting and re-adding it.
  *
- * `serverSupported = false` 是能力哨兵而非错误：服务器没有该原语，调用方应回退到
- * 客户端兜底路径（删除 + 重设）。`result = 0` 表示成功，非 0 时 `message` 由后端
- * 写明原因（例如断点号不存在 error_no_such_breakpt），前端原样展示、不要改写。
+ * `serverSupported = false` is a capability sentinel, not an error: the server lacks the primitive and callers should fall back to
+ * the client-side path (delete + re-add). `result = 0` means success; otherwise `message` comes from the backend
+ * with the reason (e.g. error_no_such_breakpt), shown as is by the frontend.
  */
 export interface PlDebugBreakpointEnabledResult {
   ok: boolean;
   result: number;
-  /** 服务器是否提供 enable/disable 原语；false 时前端必须走兜底路径。 */
+  /** Whether the server supports the enable/disable primitive; when false the frontend must use the fallback path. */
   serverSupported: boolean;
-  /** 后端作者的说明（断点号不存在 / 不支持原语），原样展示。 */
+  /** Backend explanation (no such breakpoint / primitive unsupported), shown as is. */
   message?: string;
   breakpointNumber?: number | null;
   enabled?: boolean;
 }
 
-/** 原地开关一个已存在的服务端断点；`serverSupported = false` 时回退到删除 + 重设。 */
+/** Toggle an existing server breakpoint in place; falls back to delete + re-add when `serverSupported = false`. */
 export async function plDebugSetBreakpointEnabled(debugId: string, breakpointNumber: number, enabled: boolean): Promise<PlDebugBreakpointEnabledResult> {
   return invoke("pl_debug_set_breakpoint_enabled", { debugId, breakpointNumber, enabled });
 }
 
 /**
- * SET_VALUE 的 agent 响应信封。与 step/resume 的扁平 `PlDebugStatus` 不同，这一层包装
- * 不会在 Rust 侧摊平：实机（19c）响应是 `{ok, result, message, assignmentSemicolon,
- * snapshot}`，停止位置（`reason` 等）只在 `snapshot` 里，顶层没有这些字段。
+ * Agent response envelope for SET_VALUE. Unlike the flat `PlDebugStatus` of step/resume, this wrapper
+ * isn't flattened on the Rust side: the real (19c) response is `{ok, result, message, assignmentSemicolon,
+ * snapshot}`; the stop position (`reason` etc.) is only inside `snapshot`, not at the top level.
  */
 export interface PlDebugSetValueResult {
   ok?: boolean;
-  /** DBMS_DEBUG.SET_VALUE 的返回码（0 = success）。 */
+  /** DBMS_DEBUG.SET_VALUE return code (0 = success). */
   result?: number;
-  /** 可直接记录的说明（例如“补了结尾分号后重试成功”）。 */
+  /** Message ready to log (e.g. "succeeded after retrying with a trailing semicolon"). */
   message?: string;
-  /** 赋值补上结尾分号后才成功：DBMS_DEBUG 要求一段完整的赋值语句。 */
+  /** The assignment only succeeded after adding a trailing semicolon: DBMS_DEBUG needs a complete assignment statement. */
   assignmentSemicolon?: boolean;
-  /** 赋值后的会话快照；`reason`（如 6 = reason_enter）等停止位置字段都在这里。 */
+  /** Session snapshot after the assignment; stop-position fields like `reason` (e.g. 6 = reason_enter) live here. */
   snapshot?: PlDebugStatus;
 }
 
 /**
- * 在 **debuggee 会话**里执行一条语句的结果（`DBMS_DEBUG.EXECUTE`）。
+ * Result of running a statement in the **debuggee session** (`DBMS_DEBUG.EXECUTE`).
  *
- * 这是唯一能看到调试会话未提交状态（未提交的行、包状态）的通道：调试器连接是另一个
- * 会话，读一致性隔离看不到那些改动。`rows` 是服务器返回的行文本，`error` 是服务器
- * 自己的拒绝理由（例如没有停靠点、ORA-00942）。
+ * This is the only way to see the debug session's uncommitted state (uncommitted rows, package state): the debugger connection is a
+ * separate session and read consistency hides those changes. `rows` are row texts returned by the server; `error` is the server's
+ * own rejection reason (e.g. not stopped, ORA-00942).
  */
 export interface PlDebugExecuteResult {
   ok?: boolean;
@@ -342,22 +342,22 @@ export interface PlDebugExecuteResult {
 }
 
 /**
- * 在 debuggee 会话的全局上下文执行语句（frame# = -1），不使用选中帧的局部作用域；
- * PL/SQL 块（DECLARE/BEGIN）会把 `:1` 集合的内容作为结果行返回，纯 SQL 语句不返回行。
+ * Runs a statement in the debuggee session's global context (frame# = -1), not the selected frame's local scope;
+ * PL/SQL blocks (DECLARE/BEGIN) return the contents of the `:1` collection as result rows; plain SQL returns no rows.
  */
 export async function plDebugExecute(debugId: string, sql: string, maxRows = 0): Promise<PlDebugExecuteResult> {
   return invoke("pl_debug_execute", { debugId, sql, maxRows });
 }
 
 /**
- * DBMS_DEBUG.SET_VALUE：修改变量/参数的值。frame/index 分别定位栈帧与同名
- * 变量展开项的下标（复合类型字段），两者省略时后端按 0 处理。
+ * DBMS_DEBUG.SET_VALUE: change a variable/parameter value. frame/index locate the stack frame and the index of
+ * the expanded item with that name (composite type field); the backend treats both as 0 when omitted.
  */
 export async function plDebugSetValue(debugId: string, name: string, frame: number, index: number, value: string): Promise<PlDebugSetValueResult> {
   return invoke("pl_debug_set_value", { debugId, name, frame, index, value });
 }
 
-/** 异常断点开关：开启后调试器在任何异常抛出点挂起。 */
+/** Exception breakpoint toggle: when on, the debugger suspends wherever an exception is raised. */
 export async function plDebugSetExceptionBreakpoint(debugId: string, enabled: boolean): Promise<PlDebugStatus> {
   return invoke("pl_debug_set_exception_breakpoint", { debugId, enabled });
 }
@@ -366,7 +366,7 @@ export async function plDebugResume(debugId: string): Promise<PlDebugStatus> {
   return invoke("pl_debug_resume", { debugId });
 }
 
-/** 忽略断点运行到结束（ODC 的 resumeIgnoreBreakpoints）。阻塞调用，直到解释器退出。 */
+/** Run to the end ignoring breakpoints (ODC's resumeIgnoreBreakpoints). Blocks until the interpreter exits. */
 export async function plDebugResumeIgnoreBreakpoints(debugId: string): Promise<PlDebugStatus> {
   return invoke("pl_debug_resume_ignore_breakpoints", { debugId });
 }

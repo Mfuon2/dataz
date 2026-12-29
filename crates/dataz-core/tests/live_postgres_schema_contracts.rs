@@ -207,8 +207,8 @@ async fn postgres_legacy_table_ddl_uses_compatible_partition_probe() {
     let partition_info =
         get_table_partition_info(&pool, &schema, "child").await.expect("classify PostgreSQL 9.x inherited table");
     let ddl = dataz_core::schema::pg_ddl(&pool, &schema, "child").await;
-    // 查看表 DDL（DISPLAY 路径）在 9.x 上不能因 relispartition 报错，
-    // INHERITS 子表也不能被当成声明式分区渲染。
+    // Viewing table DDL (the DISPLAY path) must not fail on relispartition on 9.x,
+    // and INHERITS child tables must not be rendered as declarative partitions.
     // The view-DDL path must not fail on the missing relispartition
     // column pre-10, and INHERITS children must render as plain tables.
     let ddl_with_partitions = dataz_core::schema::pg_ddl_with_partitions(&pool, &schema, "child").await;
@@ -239,7 +239,7 @@ async fn postgres_legacy_table_ddl_uses_compatible_partition_probe() {
     assert!(!ddl.contains("PARTITION OF"), "ddl: {ddl}");
     assert!(ddl_with_partitions.contains("CREATE TABLE"), "ddl_with_partitions: {ddl_with_partitions}");
     assert!(!ddl_with_partitions.contains("PARTITION OF"), "ddl_with_partitions: {ddl_with_partitions}");
-    // 9.x 没有声明式分区：父表的分区树只含父表自身（子表按普通表）。
+    // 9.x has no declarative partitioning: the parent's partition tree contains only the parent itself (children are plain tables).
     assert_eq!(parent_ddl.matches("CREATE TABLE").count(), 1, "parent_ddl: {parent_ddl}");
     assert!(!parent_ddl.contains("PARTITION OF"), "parent_ddl: {parent_ddl}");
 }

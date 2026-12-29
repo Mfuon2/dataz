@@ -32,9 +32,9 @@ export function isColumnNameCopySeparator(value: unknown): value is ColumnNameCo
   return typeof value === "string" && value in COLUMN_NAME_COPY_SEPARATOR_VALUES;
 }
 
-// SQL 执行能力是产品能力，不代表数据库支持 SQL 标识符引用。
+// SQL execution is a product capability; it doesn't mean the database supports SQL identifier quoting.
 const NON_SQL_DATABASE_TYPES = new Set<DatabaseType>(["redis", "mongodb", "elasticsearch", "easysearch", "meilisearch", "solr", "couchdb", "qdrant", "milvus", "weaviate", "chromadb", "etcd", "zookeeper", "consul", "mq", "nacos", "victoriametrics", "salesforce"]);
-// quoteTableIdentifier 对 jdbc/iotdb 原样返回（无引用字符可用）。
+// quoteTableIdentifier returns jdbc/iotdb names as-is (no quote character available).
 const UNQUOTABLE_DATABASE_TYPES = new Set<DatabaseType>(["jdbc", "iotdb"]);
 
 export function supportsColumnNameQuoting(databaseType?: DatabaseType): boolean {
@@ -42,18 +42,18 @@ export function supportsColumnNameQuoting(databaseType?: DatabaseType): boolean 
 }
 
 export interface ColumnNamesForCopyOptions {
-  /** 结果集的全部列名，可能包含网格内部的辅助列。 */
+  /** All column names of the result set; may include grid-internal helper columns. */
   allColumnNames: readonly string[];
   /**
-   * 网格实际展示的列索引（`displayableColumnIndexes`）。
+   * Column indexes the grid actually displays (`displayableColumnIndexes`).
    *
-   * 「全部列名」按这份索引取，而不是直接铺开结果集：结果集里可能夹着网格内部
-   * 辅助列——可编辑行定位用的 `__DBX_PK_*` 别名（#10464）、Neo4j 元素 id、补充的
-   * 行号列——它们不在界面上，也不该出现在用户复制的列名里。用户自己隐藏的列仍在
-   * 「全部列名」范围内，只是不出现在「选中/可见列名」里。
+   * "All column names" uses these indexes instead of spreading the result set: the result set may contain grid-internal
+   * helper columns (`__DBX_PK_*` aliases for editable row location (#10464), Neo4j element ids, an added
+   * row-number column) that aren't in the UI and shouldn't appear in copied column names. Columns the user hid are still
+   * within "all column names", just not in "selected/visible column names".
    */
   displayableIndexes: readonly number[];
-  /** 当前可见（未被用户隐藏）的列名。 */
+  /** Column names currently visible (not hidden by the user). */
   visibleColumnNames: readonly string[];
   scope: "all" | "visible";
 }

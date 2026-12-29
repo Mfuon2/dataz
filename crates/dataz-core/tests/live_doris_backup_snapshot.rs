@@ -5,7 +5,7 @@
 //! rejected with ER_UNKNOWN_ERROR 1105 (`mismatched input ',' ...`), and
 //! `SET TRANSACTION READ ONLY` silently does nothing. Before this regression
 //! test the database export aborted with
-//! `导出失败: START TRANSACTION failed: Server error: 'ERROR 1105 (HY000): ...'`.
+//! `Export failed: START TRANSACTION failed: Server error: 'ERROR 1105 (HY000): ...'`.
 //!
 //! Requires a live Doris reachable through `DBX_LIVE_DORIS_*` env vars:
 //! `DBX_LIVE_DORIS_HOST`, `DBX_LIVE_DORIS_PORT` (default 9030),

@@ -34,8 +34,8 @@ describe("connection root lookup", () => {
     const conn = (store.treeNodes[0]!.children ?? [])[0]!;
     conn.isLoading = true;
 
-    // markConnectionLost → clearConnectionNodeLoading 经连接根查找定位节点：
-    // 分组内的连接必须能被找到并清除 loading
+    // markConnectionLost → clearConnectionNodeLoading locates the node via the connection-root lookup:
+    // a connection inside a group must be found and its loading cleared
     store.markConnectionLost("pg-1", new Error("connection lost"));
     await vi.dynamicImportSettled();
     expect(conn.isLoading).toBe(false);
@@ -44,7 +44,7 @@ describe("connection root lookup", () => {
   it("does not mistake a colliding deep node id for a connection root", async () => {
     const { useConnectionStore } = await import("@/stores/connectionStore");
     const store = useConnectionStore();
-    // 深层节点 id 与连接 id 相同（构造性碰撞）：连接查找不得命中深层节点
+    // A deep node id equals the connection id (constructed collision): the connection lookup must not hit the deep node
     const collidingDeepNode: TreeNode = { id: "pg-1", label: "deep-collision", type: "schema", connectionId: "other" } as TreeNode;
     store.treeNodes = [
       { id: "other", label: "Other", type: "connection", connectionId: "other", children: [collidingDeepNode] },
@@ -57,7 +57,7 @@ describe("connection root lookup", () => {
 
     store.markConnectionLost("pg-1", new Error("connection lost"));
     await vi.dynamicImportSettled();
-    // 真正的连接根被清除 loading；深层碰撞节点不受影响
+    // The real connection root has its loading cleared; the colliding deep node is unaffected
     expect(realRoot.isLoading).toBe(false);
     expect((collidingDeepNode as { isLoading?: boolean }).isLoading).toBe(true);
   });

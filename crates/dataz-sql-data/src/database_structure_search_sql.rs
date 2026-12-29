@@ -92,7 +92,7 @@ pub fn build_database_structure_search_sql(
             )
         }
         DatabaseType::SqlServer => sqlserver_structure_search_sql(options.schema.as_deref(), &pattern_literal, limit),
-        // TDengine 没有 ESCAPE 语法，无法复用上面的转义模式，单独构造 "%term%"。
+        // TDengine has no ESCAPE syntax, so the escaping pattern above cannot be reused; build "%term%" separately.
         DatabaseType::Tdengine => {
             tdengine_structure_search_sql(&options.database, &tdengine_like_pattern_literal(&term), limit)
         }
@@ -174,11 +174,11 @@ fn mysql_family_structure_search_sql(
     let pattern_literal = string_literal(pattern);
     let comment_match = format!(" OR LOWER(COLUMN_COMMENT) LIKE LOWER({}) ESCAPE '~'", pattern_literal);
     let system_schemas = "NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys')";
-    // 表注释分支单独限额，避免字段命中占满共享 LIMIT 后把表注释命中挤掉。
+    // The table-comment branch has its own limit so field hits filling the shared LIMIT cannot crowd out table-comment hits.
     let table_limit = table_comment_search_limit(limit);
-    // 结构搜索同时覆盖「字段名/字段注释」与「表自身注释」两类命中：
-    // 字段命中来自 information_schema.COLUMNS，表注释命中单独走 information_schema.TABLES，
-    // 两个分支各自用子查询限额后再用 UNION ALL 合并统一排序，表级命中行的 column_name 为 NULL。
+    // Structure search covers two kinds of hits: "column name / column comment" and "table comment":
+    // column hits come from information_schema.COLUMNS, table-comment hits from information_schema.TABLES;
+    // each branch is limited in its own subquery, then merged with UNION ALL and sorted together; table-level hit rows have column_name NULL.
     format!(
         "SELECT * FROM ( \
          SELECT c.TABLE_SCHEMA AS object_schema, c.TABLE_NAME AS object_name, c.COLUMN_NAME AS column_name, \
@@ -228,7 +228,7 @@ fn postgres_family_structure_search_sql(schema: Option<&str>, pattern_literal: &
     } else {
         " AND n.nspname NOT IN ('pg_catalog', 'information_schema')".to_string()
     };
-    // 表注释分支单独限额，避免字段命中占满共享 LIMIT 后把表注释命中挤掉。
+    // The table-comment branch has its own limit so field hits filling the shared LIMIT cannot crowd out table-comment hits.
     let table_limit = table_comment_search_limit(limit);
     format!(
         "SELECT * FROM ( \
@@ -320,9 +320,9 @@ fn sqlite_search_namespace<'a>(database: &'a str, schema: Option<&'a str>) -> &'
 }
 
 fn clickhouse_structure_search_sql(database: &str, pattern_literal: &str, limit: usize) -> String {
-    // ClickHouse 的 ORDER BY/LIMIT 只作用于最近的 SELECT，因此各分支先各自排序限额外，
-    // 再把 UNION 结果包一层子查询做统一排序与总限量。
-    // 这里用空串代替 NULL，避免 Nullable(Nothing) 参与 UNION 时的类型兼容问题。
+    // ClickHouse ORDER BY/LIMIT applies only to the nearest SELECT, so besides sorting and limiting each branch,
+    // the UNION result is wrapped in a subquery for the overall sort and total limit.
+    // Empty strings stand in for NULL here to avoid type compatibility problems with Nullable(Nothing) in the UNION.
     let table_limit = table_comment_search_limit(limit);
     format!(
         "SELECT * FROM ( \
@@ -384,7 +384,7 @@ fn oracle_family_structure_search_sql(
     let owner = schema.filter(|value| !value.trim().is_empty()).unwrap_or(database);
     let owner_literal = sql_string_literal(owner);
     let name_expr = "LOWER(c.COLUMN_NAME)";
-    // 表注释分支单独限额；Oracle 的 ROWNUM 需在排序后的子查询外层生效，因此各分支先排序再取头 N 条。
+    // The table-comment branch has its own limit; Oracle ROWNUM must apply outside the sorted subquery, so each branch sorts first and then takes the top N.
     let table_limit = table_comment_search_limit(limit);
     format!(
         "SELECT * FROM ( \
@@ -424,8 +424,8 @@ fn sqlserver_structure_search_sql(schema: Option<&str>, pattern_literal: &str, l
     } else {
         " AND c.TABLE_SCHEMA NOT IN ('sys', 'INFORMATION_SCHEMA')".to_string()
     };
-    // SQL Server 的 TOP 不能直接作用在 UNION 的单个分支上，因此每个分支先在子查询内取 TOP，
-    // 再由外层对并集统一排序并取总 TOP。
+    // SQL Server TOP cannot apply to a single UNION branch, so each branch takes TOP inside a subquery,
+    // then the outer query sorts the union and takes the total TOP.
     let sys_schema_filter = if let Some(schema) = schema.filter(|value| !value.trim().is_empty()) {
         format!(" AND s.name = {}", sql_string_literal(schema))
     } else {
@@ -471,13 +471,13 @@ fn sqlserver_structure_search_sql(schema: Option<&str>, pattern_literal: &str, l
 }
 
 fn tdengine_structure_search_sql(database: &str, pattern_literal: &str, limit: usize) -> String {
-    // TDengine 的表注释来自 information_schema.ins_tables（普通表/子表）与 ins_stables（超级表）。
-    // 这里要遵守 TDengine 的三条语法约束：
-    // 1. LIMIT 只能出现在完整 query_expression（顶层语句或带括号的子查询）上，裸的 UNION 分支
-    //    不能各自带 LIMIT，因此每个分支都写成 `( SELECT ... LIMIT n )` 子查询；
-    // 2. 语法里没有 ESCAPE 子句，无法转义 %/_，模式直接使用 "%term%"（%/_ 按通配符处理），
-    //    精确匹配由前端在结果集上二次过滤，避免过度裁剪真实命中；
-    // 3. ins_columns 没有 note 列，TDengine 也没有列注释，因此列命中只匹配 col_name。
+    // TDengine table comments come from information_schema.ins_tables (normal tables/subtables) and ins_stables (supertables).
+    // Three TDengine syntax constraints apply here:
+    // 1. LIMIT may only appear on a complete query_expression (top-level statement or parenthesized subquery); bare UNION branches
+    //    cannot carry their own LIMIT, so every branch is written as a `( SELECT ... LIMIT n )` subquery;
+    // 2. there is no ESCAPE clause, so %/_ cannot be escaped and the pattern is "%term%" as-is (%/_ act as wildcards);
+    //    exact matching is done by a second filter on the frontend, to avoid over-trimming real hits;
+    // 3. ins_columns has no note column and TDengine has no column comments, so column hits match col_name only.
     let table_limit = table_comment_search_limit(limit);
     let db = sql_string_literal(database);
     format!(
@@ -508,8 +508,8 @@ fn tdengine_structure_search_sql(database: &str, pattern_literal: &str, limit: u
     )
 }
 
-/// TDengine 的 LIKE 语法没有 ESCAPE 子句，无法转义 `%`/`_`，因此直接使用 `%term%` 模式，
-/// 让 `%`/`_` 按通配符处理；精确匹配由前端在结果集上二次过滤，避免把带通配符的词条误判为精确子串。
+/// TDengine LIKE has no ESCAPE clause, so `%`/`_` cannot be escaped; the `%term%` pattern is used directly
+/// with `%`/`_` as wildcards. Exact matching is a second filter on the frontend, so terms with wildcards are not mistaken for exact substrings.
 fn tdengine_like_pattern_literal(term: &str) -> String {
     sql_string_literal(&format!("%{}%", clean_term(term).to_ascii_lowercase()))
 }
@@ -520,7 +520,7 @@ fn snowflake_structure_search_sql(schema: Option<&str>, pattern_literal: &str, l
     } else {
         String::new()
     };
-    // 表注释分支单独限额，避免字段命中占满共享 LIMIT 后把表注释命中挤掉。
+    // The table-comment branch has its own limit so field hits filling the shared LIMIT cannot crowd out table-comment hits.
     let table_limit = table_comment_search_limit(limit);
     format!(
         "SELECT * FROM ( \
@@ -566,12 +566,12 @@ fn clamp_limit(limit: Option<usize>) -> usize {
     limit.unwrap_or(200).clamp(1, 5000)
 }
 
-/// 表级注释命中的独立结果预算。
+/// Separate result budget for table-level comment hits.
 ///
-/// 结构搜索把「字段命中」与「表注释命中」放在同一个 UNION 里，如果两者共用一个 LIMIT，
-/// 字段命中较多时表注释命中会被排序挤掉（对齐 DBeaver 按对象类型分配预算的做法）。
-/// 这里给表注释分支单独预留总限额的 1/4（至少 1 条），字段命中仍可使用完整的 limit，
-/// 外层上限为两者之和，保证表注释命中不会被字段命中挤占。
+/// Structure search puts "column hits" and "table-comment hits" in the same UNION; if they shared one LIMIT,
+/// many column hits would push table-comment hits out of the sort (matching DBeaver's per-object-type budgets).
+/// The table-comment branch reserves 1/4 of the total limit (at least 1); column hits can still use the full limit,
+/// and the outer cap is the sum of both, so table-comment hits are never crowded out.
 fn table_comment_search_limit(limit: usize) -> usize {
     (limit / 4).max(1)
 }
@@ -852,7 +852,7 @@ mod tests {
 
     #[test]
     fn structure_search_includes_table_comment_branch() {
-        // 表注释命中要与字段命中一起返回：MySQL 家族额外走 information_schema.TABLES 分支。
+        // Table-comment hits must come back together with column hits: the MySQL family adds an information_schema.TABLES branch.
         let query = build_database_structure_search_sql(DatabaseStructureSearchSqlOptions {
             database_type: Some(DatabaseType::Mysql),
             driver_profile: None,
@@ -867,15 +867,15 @@ mod tests {
         assert!(query.sql.contains("information_schema.TABLES"));
         assert!(query.sql.contains("TABLE_COMMENT AS table_comment"));
         assert!(query.sql.contains("LIMIT 80"));
-        // MySQL 家族的视图在 information_schema.TABLES 里的 TABLE_COMMENT 是字面量 'VIEW'，
-        // 必须按 BASE TABLE 过滤，否则搜索包含 "view" 子串的词会把所有视图误报为表级命中。
+        // In the MySQL family a view's TABLE_COMMENT in information_schema.TABLES is the literal 'VIEW',
+        // so filter on BASE TABLE; otherwise searching for anything containing "view" would report every view as a table-level hit.
         assert!(query.sql.contains("TABLE_TYPE = 'BASE TABLE'"));
     }
 
     #[test]
     fn sqlserver_structure_search_hoists_top_outside_union() {
-        // SQL Server 的 TOP 不能直接作用在 UNION 的单个分支上：各分支先在子查询内取 TOP，
-        // 外层再对并集取总 TOP（30 + 30/4 = 37）。
+        // SQL Server TOP cannot apply to a single UNION branch: each branch takes TOP in a subquery,
+        // and the outer query takes the total TOP over the union (30 + 30/4 = 37).
         let query = build_database_structure_search_sql(DatabaseStructureSearchSqlOptions {
             database_type: Some(DatabaseType::SqlServer),
             driver_profile: None,
@@ -893,8 +893,8 @@ mod tests {
 
     #[test]
     fn structure_search_reserves_a_separate_budget_for_table_comments() {
-        // 字段命中用完整 limit，表注释命中额外预留，外层上限为两者之和，
-        // 这样字段命中再多也不会把表注释命中从 UNION 里挤掉。
+        // Column hits use the full limit and table-comment hits get an extra reservation; the outer cap is their sum,
+        // so no number of column hits can push table-comment hits out of the UNION.
         let query = build_database_structure_search_sql(DatabaseStructureSearchSqlOptions {
             database_type: Some(DatabaseType::Mysql),
             driver_profile: None,
@@ -907,17 +907,17 @@ mod tests {
         .unwrap();
         assert!(query.sql.contains("AS field_hits"));
         assert!(query.sql.contains("AS table_hits"));
-        // 字段分支保留完整的 80 条
+        // The column branch keeps the full 80
         assert!(query.sql.contains("LIMIT 80 ) AS field_hits"));
-        // 表注释分支预留 80 / 4 = 20 条
+        // The table-comment branch reserves 80 / 4 = 20
         assert!(query.sql.contains("LIMIT 20 ) AS table_hits"));
-        // 外层上限 = 80 + 20，两个分支都取满也不会被裁掉
+        // Outer cap = 80 + 20, so both branches can fill up without being trimmed
         assert!(query.sql.contains("LIMIT 100"));
     }
 
     #[test]
     fn tdengine_structure_search_matches_table_comments() {
-        // TDengine 表注释来自 ins_tables（普通表/子表）与 ins_stables（超级表）。
+        // TDengine table comments come from ins_tables (normal tables/subtables) and ins_stables (supertables).
         let query = build_database_structure_search_sql(DatabaseStructureSearchSqlOptions {
             database_type: Some(DatabaseType::Tdengine),
             driver_profile: None,
@@ -933,12 +933,12 @@ mod tests {
         assert!(query.sql.contains("information_schema.ins_stables"));
         assert!(query.sql.contains("table_comment IS NOT NULL"));
         assert!(query.sql.contains("db_name = 'pm'"));
-        // LIMIT 只能挂在括号子查询上：每个 UNION 分支都要自带括号（40 与 40/4=10）。
+        // LIMIT can only attach to parenthesized subqueries: every UNION branch needs its own parentheses (40 and 40/4=10).
         assert_eq!(query.sql.matches("( SELECT").count(), 3);
         assert!(query.sql.contains("LIMIT 40 )"));
         assert!(query.sql.contains("LIMIT 10 )"));
         assert!(query.sql.contains("LIMIT 50"));
-        // TDengine 语法没有 ESCAPE，也没有列注释（ins_columns 没有 note 列），只匹配 col_name。
+        // TDengine has no ESCAPE and no column comments (ins_columns has no note column), so only col_name is matched.
         assert!(!query.sql.contains("ESCAPE"));
         assert!(!query.sql.contains("note"));
         assert!(query.sql.contains("LOWER(col_name) LIKE '%meter%'"));
@@ -1004,7 +1004,7 @@ mod tests {
 
     #[test]
     fn structure_search_table_comment_sources_per_dialect() {
-        // 关系型方言需各自提供表注释来源，缺失时不会打断字段搜索。
+        // Relational dialects must each provide a table-comment source; a missing one does not break column search.
         let cases = [
             (DatabaseType::Postgres, "pg_description"),
             (DatabaseType::Oracle, "ALL_TAB_COMMENTS"),

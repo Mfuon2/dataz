@@ -38,7 +38,7 @@ function confirmCreate() {
     if (scope && "isExpanded" in scope) {
       scope.isExpanded = true;
     }
-    // scope 即右键的源行节点，其 type 就是这批待移入行的类别（多选保证同类型）。
+    // scope is the right-clicked source row node; its type is the category of the rows being moved (multi-select guarantees one type).
     const rowType = scope.type;
     for (const tableName of tableVGroupDialogTableNames.value) {
       connectionStore.moveTableToVGroup(scope, tableName, groupId, rowType);

@@ -5,21 +5,21 @@ import { assertSourceIdentity, beginSourceSave, captureSourceIdentity, freezeSou
 const identity = (name: string) => ({ connectionId: "identity-test", database: "ORCL", schema: "APP", objectType: "VIEW", name });
 
 describe("object source identity", () => {
-  it("shows source-save protection in the selected Chinese locale", async () => {
+  it("shows source-save protection in the selected Japanese locale", async () => {
     const previous = i18n.global.locale.value;
-    await loadLocaleMessages("zh-CN");
-    i18n.global.locale.value = "zh-CN";
+    await loadLocaleMessages("ja");
+    i18n.global.locale.value = "ja";
     try {
       const stale = captureSourceIdentity(identity("localized-stale"));
       const migration = freezeSourceIdentities([stale]);
       migration.markDispatched();
       migration.finish();
-      expect(() => beginSourceSave(stale)).toThrow("对象源码已变化或正在改名");
+      expect(() => beginSourceSave(stale)).toThrow("オブジェクトのソースが変更されたか、名前変更中です。");
       const saving = captureSourceIdentity(identity("localized-saving"));
       const release = beginSourceSave(saving);
       try {
-        expect(() => beginSourceSave(saving)).toThrow("对象源码正在保存");
-        expect(() => freezeSourceIdentities([saving])).toThrow("相关对象源码正在保存或改名");
+        expect(() => beginSourceSave(saving)).toThrow("このオブジェクトのソースは保存中です。");
+        expect(() => freezeSourceIdentities([saving])).toThrow("対象オブジェクトのソースは保存中または名前変更中です。");
       } finally {
         release();
       }

@@ -264,9 +264,10 @@ mod tests {
 
     #[test]
     fn negative_decimal_text_cells_are_copied_verbatim() {
-        // 回归：驱动把 DECIMAL/NUMERIC/BIGINT 以字符串下发（PG numeric、MySQL
-        // DECIMAL 都是 Value::String），负值曾因 `-` 触发符被复制成 `'-1`。
-        // 整串数字字面量豁免；超 Excel 15 位精度、`+` 号形态与注入载荷仍守卫。
+        // Regression: drivers send DECIMAL/NUMERIC/BIGINT as strings (PG numeric and MySQL
+        // DECIMAL are both Value::String), and negative values were copied as `'-1` because of the `-` trigger.
+        // Whole numeric literals are exempt; values beyond Excel's 15-digit precision, `+` forms and injection payloads
+        // are still guarded.
         for extractor in [DataGridExtractorId::Tsv, DataGridExtractorId::Csv, DataGridExtractorId::PipeSeparated] {
             let out = neutralize(
                 extractor,
@@ -288,7 +289,7 @@ mod tests {
 
     #[test]
     fn grid_tsv_copy_of_a_negative_decimal_stays_a_plain_number() {
-        // 端到端：多格复制（默认 smart → TSV）里负 decimal 文本不再带 `'`。
+        // End to end: negative decimal text no longer gets a `'` in multi-cell copy (default smart → TSV).
         let guarded = neutralize_spreadsheet_formulas(request(DataGridExtractorId::Tsv, vec![vec![json!("-1.23")]]));
         let result = dataz_sql::data_grid_extractors::extract_data_grid_selection(guarded).expect("TSV extraction");
         assert_eq!(result.text, "-1.23");
@@ -296,9 +297,10 @@ mod tests {
 
     #[test]
     fn at_sign_before_non_ascii_text_is_copied_verbatim() {
-        // 回归：Oracle 文本列里 `@` 开头的值（`@冯十二`）复制整列时曾被写成 `'@冯十二`。
-        // `@` 后没有 ASCII 记号时 Excel 里没有可求值的表达式；`@` + ASCII 记号
-        // （函数调用、引用、数字）仍是公式执行面，必须继续中和。
+        // Regression: values starting with `@` in an Oracle text column (`@冯十二`) were written as `'@冯十二` when copying
+        // the whole column.
+        // Without an ASCII token after `@` Excel has nothing to evaluate; `@` followed by an ASCII token
+        // (function call, reference, number) can still execute a formula and must still be neutralised.
         for extractor in [DataGridExtractorId::Tsv, DataGridExtractorId::Csv, DataGridExtractorId::PipeSeparated] {
             let out = neutralize(
                 extractor,
@@ -314,7 +316,8 @@ mod tests {
 
     #[test]
     fn grid_tsv_copy_of_an_at_prefixed_text_stays_verbatim() {
-        // 端到端：复现反馈的整列复制形态（多格复制 → TSV），`@冯十二` 必须原样输出。
+        // End to end: reproduce the reported whole-column copy (multi-cell copy → TSV); `@冯十二` must be output
+        // unchanged.
         let guarded = neutralize_spreadsheet_formulas(request(
             DataGridExtractorId::Tsv,
             vec![vec![json!("张三1")], vec![json!("@冯十二")]],

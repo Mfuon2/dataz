@@ -34,12 +34,12 @@ function connection(): ConnectionConfig {
 }
 
 /**
- * 后端「空闲自动断开」事件（issue #12112）。
+ * Backend "idle auto-disconnect" event (issue #12112).
  *
- * 后端在连接池因空闲被关闭时发送 `dbx:connection-idle-closed`。这属于系统触发的断开，前端
- * 必须把连接标记为未连接、但保留已打开的查询页签与结果（复用 `disconnect` 的
- * `skipTabHandling` 路径），且不写「用户已关闭」标记（`markClosedByUser: false`），以便用户
- * 下次操作时按既有 `ensureConnected` 机制自动重连。
+ * The backend sends `dbx:connection-idle-closed` when the pool is closed for being idle. This is a system-triggered disconnect: the frontend
+ * must mark the connection as disconnected but keep the open query tabs and results (reusing `disconnect`'s
+ * `skipTabHandling` path), and must not set the "closed by user" marker (`markClosedByUser: false`), so the
+ * next user action reconnects automatically through the existing `ensureConnected` mechanism.
  */
 describe("connectionStore idle auto-disconnect", () => {
   beforeEach(() => {
@@ -55,12 +55,12 @@ describe("connectionStore idle auto-disconnect", () => {
     rollbackConnectionTransactions.mockReset();
     flushPendingPersist.mockReset().mockResolvedValue(undefined);
     vi.doMock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => false }));
-    // 页签策略故意设为 close-tabs：若 skipTabHandling 生效，下面的关闭/清理函数都不应被调用。
+    // The tab policy is deliberately close-tabs: if skipTabHandling works, none of the close/cleanup functions below should be called.
     vi.doMock("@/stores/settingsStore", () => ({ useSettingsStore: () => ({ editorSettings: { disconnectTabHandlingMode: "close-tabs" } }) }));
     vi.doMock("@/stores/queryStore", () => ({
       useQueryStore: () => ({ closeConnectionTabs, releaseConnectionTabs, rollbackConnectionTransactions, flushPendingPersist }),
     }));
-    // 直接替换 toast 实现，避免测试环境（node）缺少 window.setTimeout。
+    // Replace the toast implementation directly, since the test environment (node) lacks window.setTimeout.
     vi.doMock("@/composables/useToast", () => ({ useToast: () => ({ toast }) }));
     vi.doMock("@/lib/backend/api", () => ({
       disconnectDb,
@@ -89,7 +89,7 @@ describe("connectionStore idle auto-disconnect", () => {
     await store.handleConnectionIdleClosed({ connectionId: "c1" });
 
     expect(store.connectedIds.has("c1")).toBe(false);
-    // skipTabHandling：即使页签策略是 close-tabs，也绝不能关闭/释放该连接的页签。
+    // skipTabHandling: even with the close-tabs policy, the connection's tabs must never be closed/released.
     expect(closeConnectionTabs).not.toHaveBeenCalled();
     expect(releaseConnectionTabs).not.toHaveBeenCalled();
     expect(rollbackConnectionTransactions).not.toHaveBeenCalled();
@@ -138,8 +138,8 @@ describe("connectionStore idle auto-disconnect", () => {
     expect(store.connectedIds.has("c1")).toBe(true);
   });
 
-  // 迟到事件：清扫发生在本次会话之前，事件到达时用户已经重连。丢掉这次通知即可，
-  // 绝不能把刚建立的新会话一起断掉（否则会连带杀掉新池并弹出误导性提示）。
+  // Late event: the sweep happened before this session, and the user had already reconnected when the event arrived. Just drop the notification;
+  // never disconnect the freshly created session (that would kill the new pool and show a misleading message).
   it("ignores a late event for a connection that was already reconnected", async () => {
     const store = await loadStore();
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(2_000_000);
@@ -153,7 +153,7 @@ describe("connectionStore idle auto-disconnect", () => {
     expect(store.connectedIds.has("c1")).toBe(true);
   });
 
-  // 反之，事件晚于当前会话时就该正常处理——避免上面的守卫把合法事件也吞掉。
+  // Conversely, an event newer than the current session must be handled normally, so the guard above doesn't swallow legitimate events.
   it("still disconnects when the event is newer than the current session", async () => {
     const store = await loadStore();
     const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000_000);

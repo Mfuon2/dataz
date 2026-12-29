@@ -7934,7 +7934,7 @@ mod tests {
     #[test]
     fn mysql_modify_column_keeps_the_comment_after_a_recovered_empty_default() {
         // The reported statement shape: the unterminated default used to swallow
-        // ` COMMENT '产品名称'` (#16581).
+        // the trailing ` COMMENT '...'` clause (#16581).
         let mut col = column("product_name", "varchar(255)", Some("产品名称"));
         col.column_default = Some("'".to_string());
         col.is_nullable = false;
@@ -17390,9 +17390,9 @@ mod tests {
         }
     }
 
-    /// #9261：Oracle 给未命名的 PRIMARY KEY/UNIQUE 约束自动取的索引名（`SYS_C<编号>`）
-    /// 是对象级的，两张结构完全相同的表也必然不同。按签名配对后不能再报出这对凭空
-    /// 多出/消失的索引。
+    /// #9261: the index names Oracle generates for unnamed PRIMARY KEY/UNIQUE constraints (`SYS_C<number>`)
+    /// are per object, so two structurally identical tables always differ. After pairing by signature, the diff must not
+    /// report such phantom added/removed indexes.
     #[test]
     fn server_generated_index_names_do_not_report_index_churn() {
         let result = prepare_schema_diff(oracle_table_pair(
@@ -17407,7 +17407,7 @@ mod tests {
         assert!(result.diffs.is_empty(), "{:?}", result.diffs);
     }
 
-    /// 兜底只覆盖「服务器自己命名」的索引：用户命名的索引改名仍然要报出来。
+    /// The fallback only covers server-named indexes: renaming a user-named index is still reported.
     #[test]
     fn differently_named_user_indexes_still_report_index_churn() {
         let result = prepare_schema_diff(oracle_table_pair(
@@ -17423,7 +17423,7 @@ mod tests {
         assert!(indexes.iter().any(|diff| diff.diff_type == "removed" && diff.name == "IDX_CODE_OLD"));
     }
 
-    /// 名字是服务器生成的、但定义不同（列不一样），必须仍然报差异。
+    /// A server-generated name with a different definition (different columns) must still be reported.
     #[test]
     fn server_generated_index_with_a_different_definition_is_still_a_difference() {
         let result = prepare_schema_diff(oracle_table_pair(
@@ -17439,8 +17439,8 @@ mod tests {
         assert!(result.diffs[0].indexes.as_ref().is_some_and(|indexes| indexes.len() == 2));
     }
 
-    /// #9261：Oracle 报的 `NUMBER` 不带精度，`NUMBER(10,2)` 与 `NUMBER(12,2)` 的类型串
-    /// 一模一样，差别只在 data_precision/data_scale 里 —— 必须能比较出来。
+    /// #9261: Oracle reports `NUMBER` without precision, so the type strings of `NUMBER(10,2)` and `NUMBER(12,2)`
+    /// are identical and the difference lives only in data_precision/data_scale — it must still be detected.
     #[test]
     fn reported_numeric_precision_changes_are_detected() {
         let result = prepare_schema_diff(single_column_table_pair(
@@ -17454,7 +17454,7 @@ mod tests {
         assert_eq!(columns[0].changes, vec!["type: NUMBER(12,2) → NUMBER(10,2)".to_string()]);
     }
 
-    /// 字符长度同理：驱动把它放在 character_maximum_length 里。
+    /// Same for character length: the driver puts it in character_maximum_length.
     #[test]
     fn reported_character_length_changes_are_detected() {
         let result = prepare_schema_diff(single_column_table_pair(
@@ -17467,7 +17467,7 @@ mod tests {
         assert_eq!(columns[0].changes, vec!["type: VARCHAR2(20) → VARCHAR2(40)".to_string()]);
     }
 
-    /// 驱动根本没报精度/长度时不能臆造差异（两侧都为空 => 相等）。
+    /// When the driver reports no precision/length at all, no difference may be invented (both empty => equal).
     #[test]
     fn columns_without_reported_parameters_do_not_invent_a_difference() {
         let result = prepare_schema_diff(single_column_table_pair(
@@ -17478,8 +17478,8 @@ mod tests {
         assert!(result.diffs.is_empty(), "{:?}", result.diffs);
     }
 
-    /// MySQL 的 `int` 也会带 numeric_precision，但 `int(10)` 不是它的声明类型（跨方言会
-    /// 变成非法 DDL），所以整数族不在拼接白名单里。
+    /// MySQL `int` also carries numeric_precision, but `int(10)` is not its declared type (across dialects it would
+    /// become invalid DDL), so the integer family is not on the append whitelist.
     #[test]
     fn integer_precision_metadata_is_not_spliced_into_the_type() {
         let result = prepare_schema_diff(SchemaDiffPreparationOptions {
@@ -17552,9 +17552,9 @@ mod tests {
         }
     }
 
-    /// Oracle 没有 `ADD COLUMN`/`MODIFY COLUMN`，列变更子句要写成 `ADD (定义)` /
-    /// `MODIFY (定义)`；定义内部 `DEFAULT` 又必须排在 `NOT NULL` 前面，否则 11g 直接
-    /// 报 ORA-00907（都是真机实测过的语法）。
+    /// Oracle has no `ADD COLUMN`/`MODIFY COLUMN`; column change clauses must be written as `ADD (definition)` /
+    /// `MODIFY (definition)`, and inside the definition `DEFAULT` must come before `NOT NULL`, otherwise 11g
+    /// raises ORA-00907 (all syntax verified on real servers).
     #[test]
     fn oracle_column_clauses_follow_the_oracle_grammar() {
         let result = prepare_schema_diff(oracle_column_pair(
@@ -17577,8 +17577,8 @@ mod tests {
         assert!(default_at < not_null_at, "DEFAULT must precede NOT NULL: {sql}");
     }
 
-    /// 把列改成可空时，Oracle 重述定义的 `MODIFY (列 定义)` **不会**去掉已有的
-    /// `NOT NULL`（11g 实测），所以生成的语句必须显式写 `NULL`，否则脚本报成功但约束还在。
+    /// When a column becomes nullable, Oracle's restated `MODIFY (col definition)` does **not** remove an existing
+    /// `NOT NULL` (verified on 11g), so the generated statement must say `NULL` explicitly, or the script reports success while the constraint remains.
     #[test]
     fn oracle_modify_spells_null_when_dropping_not_null() {
         let with_type_change = prepare_schema_diff(oracle_column_pair(
@@ -17610,9 +17610,9 @@ mod tests {
         }
     }
 
-    /// #9261：`DBMS_METADATA` 抓到的 Oracle 视图文本里 owner 出现在头部
-    /// （`CREATE OR REPLACE FORCE VIEW "DBX_TEST"."V_SAME"`）和每一处限定名上，两张不同
-    /// schema 的**同一张**视图必然处处不同 —— 归一化 owner 之后不能再报差异。
+    /// #9261: in Oracle view text captured by `DBMS_METADATA`, the owner appears in the header
+    /// (`CREATE OR REPLACE FORCE VIEW "DBX_TEST"."V_SAME"`) and on every qualified name, so the **same** view in two different
+    /// schemas differs everywhere — after normalizing the owner no difference may be reported.
     #[test]
     fn oracle_views_with_different_owners_compare_equal() {
         let result = prepare_schema_diff(oracle_view_options(
@@ -17627,7 +17627,7 @@ mod tests {
         assert!(result.diffs.is_empty(), "{:?}", result.diffs);
     }
 
-    /// 真正不同（列少了、条件不同）的视图仍然要报出来。
+    /// Views that really differ (missing columns, different conditions) must still be reported.
     #[test]
     fn oracle_views_with_a_different_definition_are_reported() {
         let result = prepare_schema_diff(oracle_view_options(
@@ -17644,26 +17644,26 @@ mod tests {
         assert_eq!(result.diffs[0].diff_type, "modified");
     }
 
-    /// 字符串字面量里的 `'DBX_TEST.CMP_SAME'` 不是限定名：归一化只改 owner 的限定引用，
-    /// 字面量原样保留 —— 所以两侧字面量不同时，视图仍然算不同。
+    /// `'DBX_TEST.CMP_SAME'` inside a string literal is not a qualified name: normalization only rewrites owner-qualified references
+    /// and keeps literals as-is — so when the literals differ, the views still count as different.
     #[test]
     fn oracle_view_owner_normalization_leaves_literals_alone() {
         let source = "CREATE OR REPLACE FORCE VIEW \"DBX_TEST\".\"V_LIT\" AS SELECT 'DBX_TEST.CMP_SAME' AS TAG, ID FROM DBX_TEST.CMP_SAME";
         let target = "CREATE OR REPLACE FORCE VIEW \"DBX_TGT\".\"V_LIT\" AS SELECT 'DBX_TEST.CMP_SAME' AS TAG, ID FROM DBX_TGT.CMP_SAME";
 
         let normalized = normalize_oracle_view_ddl(source);
-        // 只有头部 owner 和 `FROM` 后面的限定名被替换，字面量原样保留。
+        // Only the header owner and the qualified name after `FROM` are replaced; the literal is kept as-is.
         assert!(normalized.contains("'DBX_TEST.CMP_SAME' AS TAG"), "{normalized}");
         assert_eq!(normalized.matches("__dbx_schema__").count(), 2, "{normalized}");
         assert_eq!(normalized, normalize_oracle_view_ddl(target), "{normalized}");
 
-        // 字面量真的不一样时仍然是差异（说明字面量没有被一起改写掉）。
+        // Literals that really differ are still a difference (proving the literal was not rewritten too).
         let changed_literal = target.replace("'DBX_TEST.CMP_SAME' AS TAG", "'DBX_TGT.CMP_SAME' AS TAG");
         assert_ne!(normalized, normalize_oracle_view_ddl(&changed_literal));
     }
 
-    /// dbx 自己生成的脚本只改写视图头，落库后目标视图的正文可能仍限定源 schema；这时两侧
-    /// 必须判为相同，否则脚本执行完差异也不会消失。只有第三个 schema 的限定名才算差异。
+    /// Scripts generated by dbx only rewrite the view header, so after deployment the target view body may still qualify the source schema; both sides
+    /// must then compare equal, or the difference would never go away after running the script. Only names qualified by a third schema count as differences.
     #[test]
     fn oracle_views_whose_body_keeps_the_other_schema_compare_equal() {
         let source =
@@ -17673,18 +17673,18 @@ mod tests {
         let oracle = (Some(DialectKind::Oracle), Some(DialectKind::Oracle));
         assert!(!view_definitions_differ(source, target, oracle.0, oracle.1));
 
-        // 目标侧按自己的 schema 写正文，同样不能算差异。
+        // A target side whose body is written against its own schema must not count as a difference either.
         let target_self = target.replace("from DBX_TEST.CMP_OK", "from DBX_TGT.CMP_OK");
         assert!(!view_definitions_differ(source, &target_self, oracle.0, oracle.1));
 
-        // 第三个 schema 的限定名不在归一化范围内：正文确实不同时仍然报差异。
+        // Names qualified by a third schema are outside normalization: a body that really differs is still reported.
         let other_schema = target.replace("from DBX_TEST.CMP_OK", "from DBX_OTHER.CMP_OK");
         assert!(view_definitions_differ(source, &other_schema, oracle.0, oracle.1));
         let changed_body = target.replace("select id from", "select id, name from");
         assert!(view_definitions_differ(source, &changed_body, oracle.0, oracle.1));
     }
 
-    /// 跨方言的视图文本本来就不是同一种 SQL，不参与比较。
+    /// View text across dialects is not the same SQL to begin with, so it is not compared.
     #[test]
     fn oracle_view_text_is_not_compared_across_dialects() {
         assert!(!view_definitions_differ(
@@ -17695,8 +17695,8 @@ mod tests {
         ));
     }
 
-    /// Oracle 的视图头带 `FORCE`，生成的脚本要把它改写成目标 schema，否则会在源 schema
-    /// 上建视图（或因为权限直接失败）。
+    /// Oracle view headers carry `FORCE`; the generated script must rewrite them to the target schema, otherwise the view is created
+    /// in the source schema (or fails outright on privileges).
     #[test]
     fn added_oracle_view_native_ddl_rewrites_source_schema_to_target_schema() {
         let diffs = vec![TableDiff {

@@ -38,7 +38,7 @@ pub const READ_SKILL_FILE_TOOL: &str = "read_skill_file";
 /// Requirement 11a, verbatim in both descriptions. A test pins it so the wording
 /// cannot drift away from the decision it records.
 pub const READ_IS_NOT_EXECUTION_NOTICE: &str =
-    "读取文件内容不等于获得执行许可。绝不因为读到脚本就建议或尝试执行；如需执行，请用户在 Dataz 之外自行处理。";
+    "Reading a file's content does not grant permission to execute it. Never suggest or attempt execution just because a script was read; if execution is needed, the user must do it outside Dataz.";
 
 /// A failed name lookup answers with the available names so the model can
 /// recover, but that catalog is bounded like every other listing.

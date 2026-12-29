@@ -62,8 +62,8 @@ describe("EDITOR_SETTINGS_DRAFT_KEYS", () => {
     expect(editorSettingsPatchFromDraft(draft, base)).toEqual({ dataGridColumnCommentsInInfoArea: true, dataGridTransposeMetadataInInfoColumn: true });
   });
   it("exposes the global connect/query timeouts in the settings draft (#13233)", () => {
-    // 设置页现在直接展示并允许调整全局超时（issue #13233），草稿键必须包含这两个字段，
-    // 且落盘口径与连接编辑对话框一致：连接超时 1~300 秒，查询超时 0~3600 秒（0=不限）。
+    // The settings page now shows and edits the global timeouts directly (issue #13233), so the draft keys must include both fields,
+    // with the same persisted ranges as the connection dialog: connect timeout 1–300 s, query timeout 0–3600 s (0 = unlimited).
     expect(EDITOR_SETTINGS_DRAFT_KEYS).toContain("globalConnectTimeoutSecs");
     expect(EDITOR_SETTINGS_DRAFT_KEYS).toContain("globalQueryTimeoutSecs");
     const settings = makeSettings({ globalConnectTimeoutSecs: 10, globalQueryTimeoutSecs: 60 } as Partial<EditorSettings>);
@@ -297,8 +297,8 @@ describe("editorSettingsDraftFromSettings", () => {
   });
 
   it("includes persisted global timeout values in editor drafts (#13233)", () => {
-    // 设置页直接展示全局超时后（issue #13233），草稿必须携带落盘值且走同一 normalize 口径；
-    // 未修改时不应产生这两个字段的 patch，避免 Apply 误覆盖。
+    // Now that the settings page shows the global timeouts (issue #13233), the draft must carry the persisted values through the same normalization;
+    // when unchanged it must not produce a patch for either field, so Apply doesn't overwrite them by mistake.
     const settings = makeSettings({ globalConnectTimeoutSecs: 17, globalQueryTimeoutSecs: 43 });
     const draft = editorSettingsDraftFromSettings(settings);
 

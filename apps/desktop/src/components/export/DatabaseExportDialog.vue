@@ -264,7 +264,7 @@ function connectionIconType(connId: string) {
   return config?.driver_profile || config?.db_type || "mysql";
 }
 
-// 当前连接是否为单数据库架构（达梦、Oracle 等），这类数据库的"源数据库"与"Schema"没有层级关系
+// Whether the current connection is a single-database architecture (Dameng, Oracle, etc.), where "source database" and "schema" have no hierarchy
 const isSingleDb = computed(() => {
   if (!connectionId.value) return false;
   const config = store.getConfig(connectionId.value);
@@ -353,8 +353,8 @@ async function loadDatabases(connId: string) {
     const config = store.getConfig(connId);
     let names: string[];
     if (config?.db_type === "dameng") {
-      // 达梦的"数据库"概念对应 schema，使用 fetchNamespaceOptionsForConnection
-      // 内部已正确处理达梦：通过 listSchemas 获取 schema 列表而非用户列表
+      // Dameng's "database" concept maps to schema; fetchNamespaceOptionsForConnection
+      // already handles Dameng correctly: it gets the schema list via listSchemas instead of the user list
       names = await fetchNamespaceOptionsForConnection(connId, config);
     } else {
       const dbs = await api.listDatabases(connId);
@@ -368,10 +368,10 @@ async function loadDatabases(connId: string) {
     tables.value = [];
     selectedTables.value = [];
 
-    // 单数据库架构下（达梦、Oracle 等），databases 实际是 schema 列表，
-    // 直接作为 schemas 使用，并将 database 初始值设为第一个 schema
-    // 这样做的原因是：单数据库架构中"源数据库"与"Schema"没有层级关系，
-    // 所有 schema 都在同一个数据库实例中，因此 schema 同时作为 database 参数
+    // In single-database architectures (Dameng, Oracle, etc.), databases is really the schema list,
+    // used directly as schemas, with the initial database set to the first schema.
+    // The reason: in a single-database architecture "source database" and "schema" have no hierarchy,
+    // all schemas live in the same database instance, so the schema doubles as the database parameter
     if (config?.db_type && isSingleDatabase(config.db_type)) {
       schemas.value = names;
       schema.value = names.length === 1 ? names[0] : "";
@@ -421,8 +421,8 @@ async function loadTables(preferredTable = "", preferredTables: string[] = [], p
     const tableInfos = await api.listTables(connectionId.value, database.value, schema.value);
     const names = sortDatabaseTableNames(tableInfos.map((table) => table.name));
     tables.value = names;
-    // Kingbase 系的 listTables 同时返回视图（relkind v/m）；预填里命中视图的项
-    // 必须走 include_objects 通道，否则后端对象门会静默丢弃它们。
+    // Kingbase-family listTables also returns views (relkind v/m); prefilled entries that hit views
+    // must go through the include_objects channel, or the backend object gate silently drops them.
     const viewTypeNames = new Set(tableInfos.filter((table) => table.table_type.toUpperCase().includes("VIEW")).map((table) => table.name));
     viewNames.value = viewTypeNames;
     if (preferredObjects.length > 0) {
@@ -1199,7 +1199,7 @@ watch(connectionId, (id) => {
 
 watch(database, (db) => {
   if (exportAllDatabases.value) return;
-  // 单数据库架构下，"源数据库"由 schema 驱动，跳过此处的 schema 重新加载
+  // In a single-database architecture "source database" is driven by schema, so skip reloading schemas here
   if (isSingleDb.value) return;
   schema.value = "";
   schemas.value = [];
@@ -1211,7 +1211,7 @@ watch(database, (db) => {
 
 watch(schema, (value) => {
   if (exportAllDatabases.value) return;
-  // 单数据库架构下，schema 即 database，同步 database 值
+  // In a single-database architecture schema is the database, so sync the database value
   if (isSingleDb.value) {
     database.value = value;
   }

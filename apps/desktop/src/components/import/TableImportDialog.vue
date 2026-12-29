@@ -707,8 +707,8 @@ function applySuggestedColumnDataTypes(currentPreview = preview.value) {
   columnDataTypes.value = Object.fromEntries(currentPreview.columns.map((sourceColumn) => [sourceColumn, previous[sourceColumn]?.trim() ? previous[sourceColumn] : suggested[sourceColumn] || "TEXT"]));
 }
 
-// 200+ 列时 SearchableSelect 太重，换成一个全局 popover，
-// 只有点击输入框时才挂载，避免创建上百分组件实例。
+// SearchableSelect is too heavy with 200+ columns, so use one global popover
+// mounted only when an input is clicked, avoiding hundreds of component instances.
 const activeDataTypeColumn = ref<string | null>(null);
 const activeDataTypeTrigger = ref<HTMLElement | null>(null);
 const dataTypePickerOpen = ref(false);
@@ -1384,7 +1384,7 @@ function updateGeneratorPickerPosition() {
 
   const menuHeight = document.getElementById("table-import-generator-options")?.offsetHeight ?? 0;
   const belowTop = triggerRect.bottom + 2;
-  // 底部放不下整个菜单时向上弹出；上方也不够就钳制在视口内（菜单自身可滚动）
+  // Flip up when the whole menu doesn't fit below; if above doesn't fit either, clamp to the viewport (the menu scrolls)
   const openAbove = menuHeight > 0 && belowTop + menuHeight > window.innerHeight - 8 && triggerRect.top - 2 - menuHeight >= 8;
   const top = openAbove ? triggerRect.top - 2 - menuHeight : Math.max(8, Math.min(belowTop, window.innerHeight - menuHeight - 8));
   generatorPickerStyle.value = {
@@ -1403,7 +1403,7 @@ function openGeneratorPicker(target: { type: "source"; sourceColumn: string } | 
   activeGeneratorColumn.value = target;
   generatorPickerOpen.value = true;
   updateGeneratorPickerPosition();
-  // 首次打开时菜单尚未渲染、量不到高度，渲染后再定位一次才能正确向上翻转
+  // On first open the menu isn't rendered yet and has no height; position again after render so it can flip up correctly
   void nextTick(updateGeneratorPickerPosition);
   checkSyncListeners();
 }
@@ -1490,7 +1490,7 @@ function checkSyncListeners() {
 
 function selectGeneratorOption(generator: string) {
   if (!activeGeneratorColumn.value) return;
-  // 固定值需要接着输入常量：选中后不关 popover，保留已有值便于改选回来
+  // A fixed value needs a constant typed next: don't close the popover on select, and keep the existing value for switching back
   const next = generator === "fixed" ? toFixedValueGenerator(isFixedValueGenerator(activeGeneratorKey.value) ? fixedValueFromGenerator(activeGeneratorKey.value!) : "") : generator;
   if (activeGeneratorColumn.value.type === "source") {
     updateColumnGenerator(activeGeneratorColumn.value.sourceColumn, next);
@@ -1501,7 +1501,7 @@ function selectGeneratorOption(generator: string) {
     closeGeneratorPicker();
     return;
   }
-  // 固定值输入框让菜单变高：等渲染后重新定位（必要时向上翻转）并聚焦输入框
+  // The fixed-value input makes the menu taller: reposition after render (flipping up if needed) and focus the input
   void nextTick(() => {
     updateGeneratorPickerPosition();
     document.querySelector<HTMLInputElement>("input[data-fixed-value-input]")?.focus();
@@ -1534,7 +1534,7 @@ function generatorLabel(key: string | undefined): string {
   return opt ? t(opt.labelKey) : key;
 }
 
-// 预览/摘要列头标记：固定值只显示国际化名称，不带用户常量（下方单元格已逐行展示）
+// Preview/summary header marker: fixed values show only the localized name, not the user constant (cells below show it per row)
 function generatorBadgeLabel(key: string): string {
   return isFixedValueGenerator(key) ? t("tableImport.generatorFixed") : key;
 }
@@ -1579,7 +1579,7 @@ function updateGeneratedColumn(id: string, updates: Partial<GeneratedColumnItem>
   generatedColumns.value = generatedColumns.value.map((col) => {
     if (col.id !== id) return col;
     const updated = { ...col, ...updates };
-    // 固定值逐键输入也是 generator 变化，不能每次都重置用户选好的数据类型
+    // Typing a fixed value key by key is also a generator change; don't reset the user's chosen data type every time
     const kindChanged = updates.generator && (isFixedValueGenerator(updates.generator) ? "fixed" : updates.generator) !== (isFixedValueGenerator(col.generator) ? "fixed" : col.generator);
     if (kindChanged && targetMode.value === "create") {
       updated.targetDataType = suggestDataTypeForGenerator(updates.generator!, structureDatabaseType.value);
@@ -2597,7 +2597,7 @@ watch(rawProgressPercent, (percent) => {
                   <div class="truncate font-mono text-xs" :title="sourceColumn">
                     {{ sourceColumn }}
                   </div>
-                  <!-- 原生 input/select: 200+ 列时 Vue Input/Select 组件是渲染瓶颈 -->
+                  <!-- Native input/select: Vue Input/Select components are the render bottleneck with 200+ columns -->
                   <input
                     v-if="targetMode === 'create'"
                     :value="columnMapping[sourceColumn] ?? sourceColumn"
@@ -2625,7 +2625,7 @@ watch(rawProgressPercent, (percent) => {
                   >
                     {{ generatorLabel(columnGenerators[sourceColumn]) }}
                   </button>
-                  <!-- 数据类型：plain input + 全局 popover，点击才弹出 -->
+                  <!-- Data type: plain input + global popover, opens on click -->
                   <div v-if="targetMode === 'create'" class="relative">
                     <input
                       data-dt-input
@@ -2653,7 +2653,7 @@ watch(rawProgressPercent, (percent) => {
                   />
                 </div>
 
-                <!-- 自定义生成列列表 -->
+                <!-- Custom generated column list -->
                 <div v-if="generatedColumns.length" class="mt-2 border-t pt-2 space-y-1">
                   <div class="px-1 pb-1 text-[11px] font-medium text-muted-foreground">
                     {{ t("tableImport.generatedColumns") }}
@@ -2936,7 +2936,7 @@ watch(rawProgressPercent, (percent) => {
         </div>
       </div>
 
-      <!-- 全局数据类型 popover：仅一个实例，替代每列的 SearchableSelect -->
+      <!-- Global data type popover: a single instance replacing each column's SearchableSelect -->
       <Teleport to="body">
         <div v-if="activeDataTypeColumn && dataTypePickerOpen" id="table-import-data-type-options" role="listbox" :style="dataTypePickerStyle" class="pointer-events-auto z-[9999] max-h-48 overflow-auto rounded-md border bg-popover p-0.5 shadow-md">
           <button
@@ -2956,9 +2956,9 @@ watch(rawProgressPercent, (percent) => {
         </div>
       </Teleport>
 
-      <!-- 全局生成器 popover -->
+      <!-- Global generator popover -->
       <Teleport to="body">
-        <!-- FocusScope 压入全局焦点栈并暂停 Dialog 的焦点陷阱：否则 modal Dialog 会把焦点抢回对话框内，固定值输入框无法点击输入 -->
+        <!-- FocusScope pushes onto the global focus stack and pauses the Dialog focus trap: otherwise the modal Dialog pulls focus back and the fixed-value input can't be typed into -->
         <FocusScope v-if="generatorPickerOpen" :trapped="false" :loop="false">
           <div id="table-import-generator-options" role="listbox" :style="generatorPickerStyle" class="pointer-events-auto z-[9999] max-h-60 overflow-auto rounded-md border bg-popover p-1 shadow-md">
             <div class="px-2 py-1 text-[11px] font-semibold text-muted-foreground">

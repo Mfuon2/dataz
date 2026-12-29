@@ -55,10 +55,10 @@ describe("window controls", () => {
     expect(macTrafficLightPositionForScale(1.25)).toEqual({ x: 16, y: 23 });
   });
 
-  // 回归（界面缩放 ≥165% 时设置页脚按钮被挤出窗口）：webview 缩放重排后 CSS
-  // 视口随倍率缩小，760x600 的下限必须以视觉像素为基准除以倍率换算；100%
-  // 缩放时必须与原固定下限完全一致，才能保住 prevent scaled window clipping
-  // 的保护。非法倍率回退按 100% 处理。
+  // Regression (settings footer buttons pushed off-window at UI zoom >= 165%): after webview zoom reflows, the CSS
+  // viewport shrinks with the factor, so the 760x600 minimum must be based on visual pixels divided by the factor; at 100%
+  // zoom it must match the original fixed minimum exactly to keep the prevent-scaled-window-clipping
+  // protection. Invalid factors fall back to 100%.
   it.each([
     [1, { minWidth: "760px", minHeight: "600px" }],
     [0.75, { minWidth: "1014px", minHeight: "800px" }],

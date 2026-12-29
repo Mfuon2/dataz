@@ -1,15 +1,15 @@
 /**
- * Oracle 内置 SQL 函数签名（含 OceanBase Oracle 模式、达梦、崖山、神通、虚谷等 Oracle 兼容库）。
+ * Oracle built-in SQL function signatures (also used by OceanBase Oracle mode, DM, YashanDB, Shentong, Xugu and other Oracle-compatible databases).
  *
- * 说明：
- * - 只收录「高频且语法稳定」的 SQL 内置函数，参数名按 Oracle 官方文档口径，仅作为补全提示与签名提示，
- *   不做语法校验；PL/SQL 过程化内置包（DBMS_*、UTL_*）不在补全范围内。
- * - 与 `COMMON_SQL_FUNCTION_NAMES` 重复的函数（COUNT/SUM/SUBSTR/COALESCE 等）在本表中可以覆盖写法，
- *   命中时以本表为准（`activeFunctionSignatures` 中方言表后合并）。
- * - 窗口函数（ROW_NUMBER/RANK/LAG 等）由 `WINDOW_FUNCTIONS` 单独提供，此处不重复。
+ * Notes:
+ * - Only common, syntactically stable built-in SQL functions; parameter names follow the official Oracle docs. Used for completion and signature hints only,
+ *   not syntax validation. PL/SQL built-in packages (DBMS_*, UTL_*) are out of scope.
+ * - Functions also in `COMMON_SQL_FUNCTION_NAMES` (COUNT/SUM/SUBSTR/COALESCE, etc.) may be overridden here;
+ *   this table wins on a match (dialect tables are merged last in `activeFunctionSignatures`).
+ * - Window functions (ROW_NUMBER/RANK/LAG, etc.) come from `WINDOW_FUNCTIONS` and are not repeated here.
  */
 export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
-  // 空值 / 条件
+  // Null handling / conditional
   ["NVL", ["expr1", "expr2"]],
   ["NVL2", ["expr1", "expr2", "expr3"]],
   ["DECODE", ["expr", "search", "result", "...default"]],
@@ -19,7 +19,7 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["LEAST", ["...values"]],
   ["NULLIF", ["expr1", "expr2"]],
   ["COALESCE", ["expr", "...exprs"]],
-  // 类型转换
+  // Type conversion
   ["TO_CHAR", ["value", "format"]],
   ["TO_DATE", ["char", "format"]],
   ["TO_NUMBER", ["expr", "format"]],
@@ -39,7 +39,7 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["SYS_GUID", []],
   ["EMPTY_CLOB", []],
   ["EMPTY_BLOB", []],
-  // 字符
+  // Character
   ["SUBSTR", ["string", "position", "length"]],
   ["SUBSTRB", ["string", "position", "length"]],
   ["INSTR", ["string", "substring", "position", "occurrence"]],
@@ -64,13 +64,13 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["UNISTR", ["string"]],
   ["COMPOSE", ["string"]],
   ["DECOMPOSE", ["string"]],
-  // 正则
+  // Regular expressions
   ["REGEXP_LIKE", ["source", "pattern", "match_param"]],
   ["REGEXP_REPLACE", ["source", "pattern", "replacement", "position", "occurrence", "match_param"]],
   ["REGEXP_SUBSTR", ["source", "pattern", "position", "occurrence", "match_param"]],
   ["REGEXP_INSTR", ["source", "pattern", "position", "occurrence", "return_option", "match_param"]],
   ["REGEXP_COUNT", ["source", "pattern", "position", "match_param"]],
-  // 数字
+  // Numeric
   ["ABS", ["number"]],
   ["CEIL", ["number"]],
   ["FLOOR", ["number"]],
@@ -86,8 +86,8 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["SIGN", ["number"]],
   ["BITAND", ["expr1", "expr2"]],
   ["WIDTH_BUCKET", ["expr", "min_value", "max_value", "num_buckets"]],
-  // 日期时间（SYSDATE / SYSTIMESTAMP / CURRENT_DATE / CURRENT_TIMESTAMP / LOCALTIMESTAMP /
-  // SESSIONTIMEZONE / DBTIMEZONE / USER / UID 由 `buildOracleSystemValueItems` 提供，插入时不带括号，这里不重复）
+  // Date/time (SYSDATE / SYSTIMESTAMP / CURRENT_DATE / CURRENT_TIMESTAMP / LOCALTIMESTAMP /
+  // SESSIONTIMEZONE / DBTIMEZONE / USER / UID come from `buildOracleSystemValueItems` and insert without parentheses; not repeated here)
   ["ADD_MONTHS", ["date", "months"]],
   ["MONTHS_BETWEEN", ["date1", "date2"]],
   ["LAST_DAY", ["date"]],
@@ -98,10 +98,10 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["SYS_EXTRACT_UTC", ["datetime"]],
   ["TZ_OFFSET", ["time_zone"]],
   ["FROM_TZ", ["timestamp", "time_zone"]],
-  // 语法特殊：参数不是普通逗号列表，apply 里用模板生成（见 ORACLE_FUNCTION_APPLY_TEMPLATES）
+  // Special syntax: arguments are not a plain comma list; apply uses a template (see ORACLE_FUNCTION_APPLY_TEMPLATES)
   ["EXTRACT", ["unit FROM datetime"]],
   ["POSITION", ["substring IN string"]],
-  // 聚合 / 分析（窗口函数见 WINDOW_FUNCTIONS）
+  // Aggregate / analytic (window functions: see WINDOW_FUNCTIONS)
   ["LISTAGG", ["expr", "delimiter"]],
   ["MEDIAN", ["expr"]],
   ["STATS_MODE", ["expr"]],
@@ -114,7 +114,7 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["GROUPING", ["expr"]],
   ["GROUPING_ID", ["...exprs"]],
   ["APPROX_COUNT_DISTINCT", ["expr"]],
-  // JSON（12c+）
+  // JSON (12c+)
   ["JSON_VALUE", ["json", "path"]],
   ["JSON_QUERY", ["json", "path"]],
   ["JSON_EXISTS", ["json", "path"]],
@@ -127,7 +127,7 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["EXTRACTVALUE", ["xml", "xpath"]],
   ["XMLELEMENT", ["name", "...content"]],
   ["XMLFOREST", ["...values"]],
-  // 系统信息 / 杂项（USER / UID 由 Oracle 系统值项提供，此处不重复）
+  // System information / misc (USER / UID come from the Oracle system value items; not repeated here)
   ["SYS_CONTEXT", ["namespace", "parameter"]],
   ["USERENV", ["parameter"]],
   ["ORA_HASH", ["expr", "max_bucket", "seed"]],
@@ -137,8 +137,8 @@ export const ORACLE_FUNCTION_SIGNATURES = new Map<string, string[]>([
 ]);
 
 /**
- * Oracle 兼容族中语法与通用写法（逗号分隔参数）不同的函数，
- * 这些函数在补全时会按模板插入，例如 EXTRACT 必须写成 `EXTRACT(YEAR FROM hiredate)`。
+ * Oracle-family functions whose syntax differs from the usual comma-separated arguments.
+ * Completion inserts them from a template, e.g. EXTRACT must be written as `EXTRACT(YEAR FROM hiredate)`.
  */
 export const ORACLE_FUNCTION_APPLY_TEMPLATES = new Map<string, string>([
   ["EXTRACT", "EXTRACT(${unit} FROM ${datetime})"],

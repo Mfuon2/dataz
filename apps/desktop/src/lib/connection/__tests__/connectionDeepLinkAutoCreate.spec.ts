@@ -29,7 +29,7 @@ describe("shouldAutoConfirmConnectionPrefill", () => {
   });
 
   it("always auto-submits one-time connections, regardless of the mode", () => {
-    // one_time 连接是临时预览，本来就不需要用户确认。
+    // one_time connections are temporary previews and never needed user confirmation.
     for (const mode of ["always", "create", "update", "all"] as const) {
       expect(shouldAutoConfirmConnectionPrefill({ oneTime: true }, mode)).toBe(true);
     }

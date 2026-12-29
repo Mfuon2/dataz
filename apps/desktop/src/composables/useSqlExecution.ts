@@ -1119,10 +1119,10 @@ export function useSqlExecution(deps: {
       }
       await recordOutcome();
       if (input.manualTransaction) return await failedManualResult("failed", errorMessage);
-      // 多库 worker 路径（workerId 存在）下不切主编辑器输出视图：并行 Promise.all
-      // 会让多个 worker 几乎同时改这个共享 ref，导致主视图在 result/summary 间反复
-      // 跳动（闪烁/竞态）。worker 结果已由 captureMultiDbExecutionWorkerResult 记录
-      // 到 source tab 的 result run 并通过 projectResultRun 投影显示，无需再切主视图。
+      // On the multi-database worker path (workerId set) don't switch the main editor output view: the parallel Promise.all
+      // would have several workers change this shared ref almost simultaneously, making the main view jump between
+      // result/summary (flicker/race). Worker results are already recorded by captureMultiDbExecutionWorkerResult
+      // into the source tab's result run and shown via projectResultRun, so there's no need to switch the main view.
       if (!workerId && deps.activeTab.value?.id === tab.id) {
         deps.activeOutputView.value = success && latest.result?.server_message === true ? "messages" : success && (latest.result?.columns.length || latest.results?.some((result) => result.columns.length)) ? "result" : "summary";
       }

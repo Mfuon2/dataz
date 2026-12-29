@@ -292,24 +292,24 @@ export function buildCreateUserAuthorizationPlan(input: CreateUserAuthorizationP
 
 export interface GrantAuthorizationPlanInput {
   provider: DatabaseUserAdminProvider;
-  /** 目标用户身份 */
+  /** Target user identity */
   user: DatabaseUserIdentity;
-  /** 需要授权（或撤权）的库/表选择 */
+  /** Database/table selection to grant (or revoke) */
   databases: DatabaseAuthorizationSelection[];
-  /** 是否携带 WITH GRANT OPTION，仅对授权语句生效 */
+  /** Whether to add WITH GRANT OPTION; applies to GRANT statements only */
   grantOption?: boolean;
-  /** 为 true 时生成 REVOKE，默认生成 GRANT */
+  /** When true, generate REVOKE; defaults to GRANT */
   revoke?: boolean;
-  /** 已加载的直接表授权；提供后仅生成实际有变化的权限语句 */
+  /** Loaded direct table grants; when provided, only statements for privileges that actually changed are generated */
   currentGrants?: readonly DatabaseTablePrivilegeGrant[];
 }
 
 /**
- * 为“已存在的用户”构造授权计划：把多库/多表选择展开为多条独立的 GRANT / REVOKE。
- * 与 buildCreateUserAuthorizationPlan 的差异：
- * 1. 不包含创建用户步骤，因此各步骤之间没有依赖关系；
- * 2. MySQL 保持原有追加式语义；PostgreSQL 与 StarRocks 在已加载直接授权时按权限差异生成语句；
- * 3. PostgreSQL 的执行数据库、StarRocks 的执行 catalog 都保存在步骤元数据中，不能套用 MySQL 上下文。
+ * Build an authorization plan for an existing user: expand multi-database/table selections into separate GRANT / REVOKE statements.
+ * Differences from buildCreateUserAuthorizationPlan:
+ * 1. No create-user step, so the steps have no dependencies between them;
+ * 2. MySQL keeps its additive semantics; PostgreSQL and StarRocks generate statements from privilege diffs when direct grants are loaded;
+ * 3. The PostgreSQL execution database and StarRocks execution catalog are stored in step metadata and must not reuse the MySQL context.
  */
 export function buildGrantAuthorizationPlan(input: GrantAuthorizationPlanInput): AuthorizationPlan {
   const changePrivilegesSql = input.revoke ? input.provider.revokePrivilegesSql : input.provider.grantPrivilegesSql;

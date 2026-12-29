@@ -83,7 +83,7 @@ describe("TabExecutionStatus", () => {
     expect(data.root.querySelector("[data-tab-execution-status]")).toBeNull();
   });
 
-  // issue #9035：源码 tab 先出现再加载，加载中的等待必须有反馈。
+  // issue #9035: the source tab appears before it loads, so the loading wait needs feedback.
   it("shows the loading indicator while an object source tab is still loading", async () => {
     const { root, state } = mountStatus({ mode: "query", isExecuting: false, sourceLoad: { startedAt: Date.now(), request: { name: "v_orders", objectType: "VIEW" } } }, true);
     await nextTick();
@@ -92,7 +92,7 @@ describe("TabExecutionStatus", () => {
     expect(status).not.toBeNull();
     expect(status?.getAttribute("aria-label")).toBe("common.loading");
     expect(status?.className).toContain("text-blue-600");
-    // 加载态占用图标位，与查询执行中的表现一致
+    // The loading state takes the icon slot, same as while a query is running
     expect(root.querySelector("[data-tab-icon]")).toBeNull();
 
     state.sourceLoad = undefined;
@@ -105,7 +105,7 @@ describe("TabExecutionStatus", () => {
     const { root } = mountStatus({ mode: "query", isExecuting: false, sourceLoad: { startedAt: Date.now(), error: "ORA-00942", request: { name: "v_orders", objectType: "VIEW" } } }, true);
     await nextTick();
 
-    // 失败态由 tab 内容区的错误 + Retry 表达，tab 栏不应继续转圈
+    // Failure is shown by the error + Retry in the tab content; the tab bar must stop spinning
     expect(root.querySelector("[data-tab-execution-status]")).toBeNull();
     expect(root.querySelector("[data-tab-icon]")).not.toBeNull();
   });

@@ -17,18 +17,18 @@ import java.util.Map;
 /**
  * OSCAR v7 agent。
  *
- * <p>神通是 Oracle 兼容的国产数据库，系统视图（ALL_VIEWS/ALL_SOURCE/ALL_TRIGGERS/ALL_SEQUENCES 等）
- * 与 Oracle 基本一致，但有两处关键差异（实测 v7.0.8，见 issue #5505）：
+ * <p>Shentong (Oscar) is an Oracle-compatible Chinese database whose system views (ALL_VIEWS/ALL_SOURCE/ALL_TRIGGERS/ALL_SEQUENCES, etc.)
+ * largely match Oracle, with two key differences (tested on v7.0.8, see issue #5505):
  * <ul>
- *   <li>{@code DBMS_METADATA.GET_DDL} 不可用（"Namespace DBMS_METADATA does not exist"），
- *       故视图/过程/函数/触发器源码改用 ALL_VIEWS.TEXT、ALL_SOURCE.TEXT、ALL_TRIGGERS.TRIGGER_BODY 读取。</li>
- *   <li>{@code SET SCHEMA "x"} 与 {@code ALTER SESSION SET CURRENT_SCHEMA} 均不被 parser 接受，
- *       schema 切换改用 PG 风格的 {@code SET SEARCH_PATH TO "x"}（已验证可用，且不影响 ALL_* 视图的 OWNER 过滤）。</li>
+ *   <li>{@code DBMS_METADATA.GET_DDL} is unavailable ("Namespace DBMS_METADATA does not exist"),
+ *       so view/procedure/function/trigger source is read from ALL_VIEWS.TEXT, ALL_SOURCE.TEXT and ALL_TRIGGERS.TRIGGER_BODY.</li>
+ *   <li>The parser accepts neither {@code SET SCHEMA "x"} nor {@code ALTER SESSION SET CURRENT_SCHEMA},
+ *       so schema switching uses PG-style {@code SET SEARCH_PATH TO "x"} (verified to work without affecting OWNER filtering in ALL_* views).</li>
  * </ul>
  *
- * <p>建表/表结构编辑由 DBX 核心的 Oracle 方言 SQL 生成器负责（神通实测支持 ALTER TABLE
- * ADD/MODIFY/DROP/RENAME COLUMN、DROP/ADD PRIMARY KEY、COMMENT ON、CREATE/DROP INDEX），
- * 本 agent 仅需提供元数据（继承 ConfiguredJdbcAgent 的标准 JDBC metadata）与对象源码。
+ * <p>Table creation and editing are handled by the DBX core's Oracle-dialect SQL generator (Shentong supports ALTER TABLE
+ * ADD/MODIFY/DROP/RENAME COLUMN, DROP/ADD PRIMARY KEY, COMMENT ON and CREATE/DROP INDEX);
+ * this agent only provides metadata (standard JDBC metadata inherited from ConfiguredJdbcAgent) and object source.
  */
 public final class OscarAgent extends ConfiguredJdbcAgent {
     public static final JdbcAgentProfile OSCAR_PROFILE = new JdbcAgentProfile(
@@ -46,9 +46,9 @@ public final class OscarAgent extends ConfiguredJdbcAgent {
     }
 
     /**
-     * 神通用 {@code SET SEARCH_PATH TO "schema"} 切换默认 schema（PG 风格），
-     * 不支持 Oracle 的 {@code ALTER SESSION SET CURRENT_SCHEMA} 或 Dameng 的 {@code SET SCHEMA "x"}。
-     * 切换后 ALL_* 视图仍按 OWNER 正确过滤，不影响 owner 语义。
+     * Shentong switches the default schema with {@code SET SEARCH_PATH TO "schema"} (PG style)
+     * and supports neither Oracle's {@code ALTER SESSION SET CURRENT_SCHEMA} nor Dameng's {@code SET SCHEMA "x"}.
+     * After switching, ALL_* views still filter by OWNER correctly, so owner semantics are unchanged.
      */
     @Override
     public String setSchemaSQL(String schema) {
@@ -73,15 +73,15 @@ public final class OscarAgent extends ConfiguredJdbcAgent {
     }
 
     /**
-     * 读取视图/过程/函数/触发器/序列等对象的 DDL 源码。
+     * Reads DDL source for views, procedures, functions, triggers, sequences and similar objects.
      *
-     * <p>神通不支持 DBMS_METADATA.GET_DDL，按对象类型走对应系统视图：
+     * <p>Shentong does not support DBMS_METADATA.GET_DDL, so each object type reads its system view:
      * <ul>
-     *   <li>VIEW → ALL_VIEWS.TEXT（返回完整 SELECT 语句）</li>
-     *   <li>PROCEDURE/FUNCTION/PACKAGE/PACKAGE_BODY/TYPE/TYPE_BODY → ALL_SOURCE.TEXT 按 LINE 排序拼接</li>
+     *   <li>VIEW → ALL_VIEWS.TEXT (the full SELECT statement)</li>
+     *   <li>PROCEDURE/FUNCTION/PACKAGE/PACKAGE_BODY/TYPE/TYPE_BODY → ALL_SOURCE.TEXT joined in LINE order</li>
      *   <li>TRIGGER → ALL_TRIGGERS.TRIGGER_BODY</li>
-     *   <li>SEQUENCE → 由 ALL_SEQUENCES 元数据重建 CREATE SEQUENCE 语句</li>
-     *   <li>MATERIALIZED_VIEW → 神通无 ALL_MVIEWS，返回空源码且不可编辑</li>
+     *   <li>SEQUENCE → CREATE SEQUENCE rebuilt from ALL_SEQUENCES metadata</li>
+     *   <li>MATERIALIZED_VIEW → Shentong has no ALL_MVIEWS; returns empty, read-only source</li>
      * </ul>
      */
     @Override
@@ -93,7 +93,7 @@ public final class OscarAgent extends ConfiguredJdbcAgent {
                 case "PROCEDURE", "FUNCTION", "PACKAGE", "PACKAGE_BODY", "TYPE", "TYPE_BODY" -> readSourceText(schema, name, type);
                 case "TRIGGER" -> readTriggerSource(schema, name);
                 case "SEQUENCE" -> readSequenceSource(schema, name);
-                // 神通 v7 无物化视图系统视图（ALL_MVIEWS 不存在）；返回空源码，标记不可编辑，避免 UI 误判为可改。
+                // Shentong v7 has no materialized view system view (no ALL_MVIEWS); return empty source marked read-only so the UI does not offer editing.
                 case "MATERIALIZED_VIEW" -> "";
                 default -> throw new IllegalArgumentException("Unsupported object type: " + objectType);
             };
@@ -103,15 +103,15 @@ public final class OscarAgent extends ConfiguredJdbcAgent {
     }
 
     private String readViewSource(String schema, String name) throws Exception {
-        // ALL_VIEWS.TEXT 已包含完整视图定义（神通实测返回带 schema 限定的 SELECT 语句）。
+        // ALL_VIEWS.TEXT already holds the full view definition (Shentong returns a schema-qualified SELECT).
         String sql = "SELECT TEXT FROM ALL_VIEWS WHERE OWNER = ? AND VIEW_NAME = ?";
         return scalarText(sql, schema, name);
     }
 
     private String readSourceText(String schema, String name, String type) throws Exception {
-        // ALL_SOURCE 按 LINE 存储过程/函数/包/类型的源码行，需按 LINE 排序拼接。
-        // 神通与 Oracle 的关键差异（实测 v7.0.8）：function 也以 TYPE='PROCEDURE' 存储（不区分 FUNCTION），
-        // 包体随包一起存为 TYPE='PACKAGE'，类型体随类型存为 TYPE='TYPE'。故按 objectType 归并到实际 TYPE 值。
+        // ALL_SOURCE stores procedure/function/package/type source by LINE; join in LINE order.
+        // Key difference from Oracle (tested on v7.0.8): functions are also stored as TYPE='PROCEDURE' (no FUNCTION),
+        // package bodies are stored with the package as TYPE='PACKAGE', type bodies as TYPE='TYPE'. So map objectType to the actual TYPE value.
         String sourceType = switch (type) {
             case "PROCEDURE", "FUNCTION" -> "PROCEDURE";
             case "PACKAGE", "PACKAGE_BODY" -> "PACKAGE";
@@ -142,7 +142,7 @@ public final class OscarAgent extends ConfiguredJdbcAgent {
     }
 
     private String readSequenceSource(String schema, String name) throws Exception {
-        // 神通无 DBMS_METADATA，序列源码由 ALL_SEQUENCES 元数据重建为 CREATE SEQUENCE 语句。
+        // Shentong has no DBMS_METADATA, so sequence source is rebuilt as CREATE SEQUENCE from ALL_SEQUENCES metadata.
         String sql = "SELECT MIN_VALUE, MAX_VALUE, INCREMENT_BY, CYCLE_FLAG, ORDER_FLAG, CACHE_SIZE "
             + "FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = ? AND SEQUENCE_NAME = ?";
         try (PreparedStatement stmt = requireConnected().prepareStatement(sql)) {
@@ -188,7 +188,7 @@ public final class OscarAgent extends ConfiguredJdbcAgent {
         }
     }
 
-    /** 读取单行单列文本值（视图/触发器源码），空结果返回空串。 */
+    /** Reads a single-row, single-column text value (view/trigger source); returns an empty string when there is no row. */
     private String scalarText(String sql, String schema, String name) throws Exception {
         try (PreparedStatement stmt = requireConnected().prepareStatement(sql)) {
             stmt.setString(1, schema);

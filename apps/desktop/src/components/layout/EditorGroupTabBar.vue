@@ -957,7 +957,7 @@ function tabTitleText(tab: QueryTab) {
 }
 
 function tabConnectionLabel(tab: QueryTab) {
-  // 连接已删除但页签被保留时，回退到原连接名，避免显示成裸 uuid。
+  // When the connection was deleted but the tab kept, fall back to the original connection name instead of a bare uuid.
   return formatConnectionDisplayName(connectionStore.getConfig(tab.connectionId), tab.detachedConnectionName || tab.connectionId);
 }
 

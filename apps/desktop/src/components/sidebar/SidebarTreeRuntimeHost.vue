@@ -1505,9 +1505,9 @@ function openDriverStoreForInstallError(errMsg: string, node: TreeNode = activeN
   if (focus) window.dispatchEvent(new CustomEvent("dbx-open-driver-store", { detail: focus }));
 }
 
-// 连接/取数失败的统一 toast（issue #13233）：命中「连接超时」类错误时附带「修改超时时间」
-// 动作，点击后经 open-connection-settings 事件链打开该连接的编辑对话框高级页（与查询结果
-// 错误区的同名入口一致）。非超时错误保持原有纯提示行为，不带动作。
+// Shared toast for connect/fetch failures (issue #13233): for "connection timeout" errors it adds a "Change timeout"
+// action that opens the connection's edit dialog on the Advanced page via the open-connection-settings event chain (same as
+// the entry in the query result error area). Other errors keep the plain message with no action.
 function toastConnectFailed(connectionId: string | undefined, error: unknown) {
   const rawMessage = (error as { message?: string } | undefined)?.message || String(error);
   const action = connectionId && isConnectionTimeoutErrorMessage(rawMessage, normalizeBackendError(error) ?? undefined) ? { label: t("editor.changeConnectionTimeout"), onClick: () => emit("open-connection-settings", connectionId) } : undefined;
@@ -1999,9 +1999,9 @@ function onDoubleClick(event: MouseEvent) {
     void openObjectBrowser(false, true);
     return;
   }
-  // 双击对象分组行：与数据库行共用“激活时浏览对象”设置，开启时打开对象浏览器并直接选中该分组的分类；
-  // 关闭时走后面的通用逻辑（双击激活模式下展开/折叠）。
-  // 表级触发器分组带 tableName，属于表节点自身，继续走后面的展开逻辑。
+  // Double-clicking an object group row: shares the "browse objects on activate" setting with database rows; when on, opens the object browser with that group's category selected;
+  // when off, falls through to the generic logic below (expand/collapse in double-click activation mode).
+  // Table-level trigger groups carry tableName and belong to the table node, so they also use the expand logic below.
   const groupObjectFilter = settingsStore.editorSettings.sidebarBrowseObjectsOnDatabaseActivation ? objectBrowserFilterForGroupNode(activeNode.value.type, activeNode.value.tableName) : undefined;
   if (groupObjectFilter) {
     const requestId = beginNavigationRequest();
@@ -2011,8 +2011,8 @@ function onDoubleClick(event: MouseEvent) {
     }
     return;
   }
-  // “查询”分组不是数据库对象，没有对应分类；单击激活模式下首次单击已切换过展开状态，
-  // 尾随的双击只保证列表处于展开状态。双击激活模式下走通用的展开/折叠逻辑。
+  // The "Queries" group is not a database object and has no category; in single-click activation mode the first click already toggled it,
+  // so the trailing double-click only makes sure it's expanded. In double-click activation mode it uses the generic expand/collapse logic.
   if (activeNode.value.type === "saved-sql-root" && settingsStore.editorSettings.sidebarActivation !== "double") {
     if (!activeNode.value.isExpanded) void toggle(beginNavigationRequest());
     return;
@@ -2340,8 +2340,8 @@ function explainIndividualIndexEditing() {
   toast(t("schemaIndex.editIndividually"), 4000);
 }
 
-// 每次"新建事件"菜单点击都会分配一个单调递增的请求号，保证同一个
-// ObjectBrowser tab 被复用时也能重新进入 MySQL Event 的 CREATE 编辑器。
+// Each "New event" menu click gets a monotonically increasing request id, so a reused
+// ObjectBrowser tab can still re-enter the MySQL Event CREATE editor.
 let mysqlEventCreateRequestSeq = 0;
 
 function openMysqlEventCreateEditor() {
@@ -3543,13 +3543,13 @@ function openObjectSourceDialog(initialEditing: boolean, viewPackageBody = false
   const sourceTarget = objectSourceTargetForTreeNode(sourceNode);
   if (!sourceTarget) return;
   const schema = sourceTarget.schema || database;
-  // 包成员打开的是整个包体，标题就该是那个包：成员名放进标题的话，复用同一个
-  // tab 打开第二个成员时标题还停在第一个成员上，反而指错了内容。
+  // A package member opens the whole package body, so the title should be the package: with the member name in the title,
+  // opening a second member in the reused tab would keep the first member's title and point at the wrong content.
   const focusMember = packageMemberFocusForTreeNode(sourceNode);
   const title = `Source - ${focusMember ? sourceTarget.name : node.label}`;
-  // issue #9035：两个分支都不再 await 连接与取源。先把容器挂出来（源码 tab /
-  // 源码弹窗），ensureConnected 与 getObjectSource 都发生在已挂载的 UI 之内，
-  // 加载中有状态、失败就地重试，而不是点击后一段时间毫无反应。
+  // issue #9035: neither branch awaits the connection or source anymore. Mount the container first (source tab /
+  // source dialog); ensureConnected and getObjectSource both run inside the mounted UI,
+  // so loading shows state and failures retry in place, instead of nothing happening for a while after the click.
   if (settingsStore.editorSettings.routineSourceOpenMode === "query-tab") {
     queryStore.openObjectSourceTabPending({
       connectionId,
@@ -6930,7 +6930,7 @@ async function confirmPasteTableImpl() {
       successCount++;
       if (preparedClones.has(entry)) completedCloneTargets.push(`${schema}.${targetName}`);
     } catch (caught: any) {
-      // 在 catch 开头统一归一化克隆错误，保证块内后续所有引用都能拿到 e
+      // Normalize the clone error at the start of catch so every later reference in the block gets e
       const e = completedClone && !(caught instanceof OceanbaseTableCloneError) ? oceanbaseCloneDataPreparationError(completedClone, caught) : caught;
       if (preparedClones.has(entry)) {
         queueRefreshTarget({ ...entry, schema: e instanceof OceanbaseTableCloneError ? e.targetSchema : schema });
@@ -7111,8 +7111,8 @@ function createSidebarObjectTemplate() {
   connectionStore.activeConnectionId = node.connectionId;
   const tabId = queryStore.createTab(node.connectionId, node.database, t(template.titleKey), "query", node.schema, undefined, node.catalog);
   queryStore.updateSql(tabId, template.sql);
-  // 与「新建视图」保持一致：MySQL 模板建出来的就是该对象的草稿，保存时直接在数据库里创建，
-  // 而不是落成 SQL 库里的一个 .sql 文件（issue #16030）。其余方言的模板保持普通查询页。
+  // Consistent with "New view": a MySQL template creates a draft of that object, which is created in the database on save,
+  // not saved as a .sql file in the SQL library (issue #16030). Templates for other dialects stay plain query tabs.
   const objectSource = sidebarObjectTemplateSource(connectionStore.getConfig(node.connectionId), node, node.schema);
   if (objectSource) queryStore.setObjectSource(tabId, objectSource);
 }
@@ -8162,8 +8162,8 @@ function buildConnectionSidebarMenu(context: SidebarMenuFactoryContext): boolean
       items.push({ sidebarActionId: "connection.cancelConnecting", label: t("connection.cancelConnecting"), action: cancelConnectionAttempt, icon: X });
     } else if (canDisconnectConnection()) {
       items.push({ sidebarActionId: "contextMenu.disconnectConnection", label: connectionDisconnectMenuLabel(), action: disconnectConnection, icon: Unplug, shortcut: shortcutDisconnectConnection.value });
-      // save_password=false 且本次运行期已输入密码：提供"断开并忘记本次密码"，
-      // 清除会话凭据后下次连接需重新输入。
+      // save_password=false and a password was entered this run: offer "Disconnect and forget password",
+      // which clears the session credentials so the next connection asks again.
       if (canForgetSessionCredential()) {
         items.push({
           sidebarActionId: "connection.disconnectAndForgetPassword",
@@ -8633,8 +8633,8 @@ function buildDatabaseSidebarMenu(context: SidebarMenuFactoryContext): boolean {
       items.push({ sidebarActionId: "damengDump.menuExport", label: t("damengDump.menuExport"), action: () => openDamengDump("export"), icon: Package });
       items.push({ sidebarActionId: "damengDump.menuImport", label: t("damengDump.menuImport"), action: () => openDamengDump("import"), icon: PackageOpen });
     }
-    // Oracle 数据泵经 agent 在服务器端执行（DBMS_DATAPUMP），
-    // 本机无需安装 Oracle 客户端；.dmp 落在所选 DIRECTORY 对象里。
+    // Oracle Data Pump runs on the server via the agent (DBMS_DATAPUMP),
+    // so no local Oracle client is needed; the .dmp lands in the chosen DIRECTORY object.
     if (currentDatabaseType() === "oracle") {
       items.push({ sidebarActionId: "oracleDatapump.menuExport", label: t("oracleDatapump.menuExport"), action: () => openOracleDatapump("export"), icon: Package });
       items.push({ sidebarActionId: "oracleDatapump.menuImport", label: t("oracleDatapump.menuImport"), action: () => openOracleDatapump("import"), icon: PackageOpen });
@@ -8754,7 +8754,7 @@ function buildSpecialSidebarMenu(context: SidebarMenuFactoryContext): boolean {
 
   if (currentDatabaseType() === "hbase" && node.type === "table") {
     items.push({ label: t("contextMenu.copyName"), action: copyName, icon: Copy, shortcut: shortcutCopyName.value });
-    // HBase 表行走本特化分支（先于 buildObjectSidebarMenu 的统一注入短路），分组移动入口需在此补齐。
+    // HBase table rows take this special branch (short-circuiting before buildObjectSidebarMenu's shared injection), so the group-move entry is added here.
     if (isTableVGroupGroupableRowType(node.type) && !!tableVGroupScopeKey(resolveTableVGroupScopeFromNode(connectionStore.treeNodes, node))) {
       const vgroupMoveItems = buildTableVGroupMoveMenuItems(node);
       if (vgroupMoveItems.length) items.push({ label: t("tableVGroup.moveToGroup"), icon: FolderInput, children: vgroupMoveItems });
@@ -8995,11 +8995,11 @@ function buildObjectSidebarMenu(context: SidebarMenuFactoryContext): boolean {
       },
     });
   }
-  // 虚拟分组移动入口：对所有可分组行类型统一注入（含 procedure/function/trigger/
-  // sequence/event/synonym/job/package/type 等专属分支——它们各自 return true，
-  // 若只在 table/view/mv 分支注入，这些行将没有任何分组入口）。表行保持原行为
-  // （simple 模式也能经「移动到新分组」建组）；其余行须已处于同类别分组容器内，
-  // 否则解析不出 scope，菜单只会静默失败。
+  // Virtual group move entry: injected for every groupable row type (including the dedicated procedure/function/trigger/
+  // sequence/event/synonym/job/package/type branches, which each return true;
+  // injecting only in the table/view/mv branches would leave those rows without any group entry). Table rows keep their behaviour
+  // (simple mode can also create groups via "Move to new group"); other rows must already be inside a same-category group container,
+  // otherwise no scope can be resolved and the menu would fail silently.
   if (isTableVGroupGroupableRowType(node.type) && (node.type === "table" || !!tableVGroupScopeKey(resolveTableVGroupScopeFromNode(connectionStore.treeNodes, node)))) {
     const vgroupMoveItems = buildTableVGroupMoveMenuItems(node);
     if (vgroupMoveItems.length) items.push({ sidebarActionId: "tableVGroup.moveToGroup", label: t("tableVGroup.moveToGroup"), icon: FolderInput, children: vgroupMoveItems });

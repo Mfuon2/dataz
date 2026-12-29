@@ -26,12 +26,12 @@ describe("databaseSearchProbe", () => {
   });
 
   it("splits before the table that would exceed the condition limit", () => {
-    // 每表 60 条件:第 8 张起累计 480,第 9 张会到 540 > 500 → 批在第 8 张后切分
+    // 60 conditions per table: 480 cumulative by table 8, table 9 would reach 540 > 500 → the batch splits after table 8
     const heavy = Array.from({ length: 60 }, (_, i) => col(`c${i}`, "varchar"));
     const tasks = Array.from({ length: 12 }, () => heavy);
     expect(nextProbeChunkEnd(0, tasks.length, tasks, "x")).toBe(8);
 
-    // 无列信息的表按 0 条件计,不触顶
+    // Tables without column info count as 0 conditions and never hit the limit
     const unknown = [heavy, undefined, heavy, undefined];
     expect(nextProbeChunkEnd(0, 4, unknown, "x")).toBe(4);
   });
@@ -44,7 +44,7 @@ describe("databaseSearchProbe", () => {
   it("maps label rows back to hit table indexes via includedIndices", async () => {
     const buildSpy = vi.spyOn(api, "buildDatabaseSearchProbeSql").mockResolvedValue({
       sql: "SELECT 1",
-      // 输入 3 张表,第 0、2 张进探测分支(t0、t1),第 1 张被剔除
+      // 3 input tables: tables 0 and 2 enter the probe branch (t0, t1), table 1 is filtered out
       includedIndices: [0, 2],
     });
     const executeQuery = vi.fn().mockResolvedValue({
@@ -70,7 +70,7 @@ describe("databaseSearchProbe", () => {
     });
 
     expect(buildSpy).toHaveBeenCalled();
-    // t0 命中(hits=3)→ 输入下标 0;t1 未命中(hits=0);未知标签 tX 忽略;被剔除的输入下标 1 不出现
+    // t0 hit (hits=3) → input index 0; t1 missed (hits=0); unknown label tX ignored; filtered input index 1 does not appear
     expect([...hits]).toEqual([0]);
     expect(hits.has(1)).toBe(false);
     expect(hits.has(2)).toBe(false);

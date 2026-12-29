@@ -203,7 +203,7 @@ describe("extractor draft preview", () => {
     props.open = true;
     await expandPreview(host);
 
-    // 默认开启，取消勾选后保存应带上 includeDatabaseName: false
+    // On by default; unchecking it and saving should send includeDatabaseName: false
     await toggle(host, "copyExtractorIncludeDatabaseName");
     const button = Array.from(host.querySelectorAll("button")).find((item) => item.textContent?.includes("common.save"))!;
     button.click();

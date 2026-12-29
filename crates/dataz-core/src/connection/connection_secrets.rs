@@ -725,7 +725,7 @@ fn cassandra_tls_object_mut(
     value?.get_mut("tls")?.as_object_mut()
 }
 
-// ── Salesforce OAuth 密钥持久化 ─────────────────────────────────
+// ── Salesforce OAuth secret persistence ─────────────────────────────────
 //
 // Persist semantics (mirrors MQ's replace_mq_auth_secret):
 //   1. Incoming empty/missing + secret already stored → preserve existing secret.
@@ -815,7 +815,7 @@ fn salesforce_auth_object_mut(
     value?.get_mut("auth")?.as_object_mut()
 }
 
-// ── MQTT 密钥持久化 ──────────────────────────────────────────────
+// ── MQTT secret persistence ──────────────────────────────────────────────
 
 fn persist_mqtt_auth_secrets(store: &dyn ConnectionSecretStore, config: &ConnectionConfig) -> Result<(), String> {
     if config.db_type != DatabaseType::Mqtt {
@@ -1654,7 +1654,7 @@ mod tests {
         assert_eq!(signing.get("key").and_then(serde_json::Value::as_str), Some("broker-signing-secret"));
     }
 
-    // ── MQTT 密钥持久化测试 ────────────────────────────────────────
+    // ── MQTT secret persistence tests ────────────────────────────────────────
 
     #[test]
     fn save_connections_moves_mqtt_password_to_secret_store_and_redacts_file() {

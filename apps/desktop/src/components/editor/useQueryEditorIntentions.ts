@@ -8,7 +8,7 @@ export // ==================== Intention Popup ====================
 
 interface IntentionPopupState {
   visible: boolean;
-  // 直接复用 IntentionAction 类型，避免手动重声明导致 replacements 等字段丢失（TS2551）
+  // Reuse the IntentionAction type directly; redeclaring it by hand loses fields such as replacements (TS2551)
   actions: IntentionAction[];
   position: { x: number; y: number };
   selectedIndex: number;
@@ -100,7 +100,7 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
         break;
 
       case "batch_qualify_identifiers": {
-        // 按从后往前的顺序逐一替换，避免 offset 漂移
+        // Replace one by one from back to front to avoid offset drift
         const reps = action.replacements ?? [];
         for (let i = reps.length - 1; i >= 0; i--) {
           const r = reps[i];
@@ -129,11 +129,11 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
 
       if (actions.length === 0) return false;
 
-      // 计算光标视口坐标，用于定位弹出菜单
+      // Compute the cursor's viewport coordinates to position the popup menu
       const coords = currentView.coordsAtPos(sel.head);
       if (!coords) return false;
 
-      // 显示弹出菜单（参考 DataGrip Alt+Enter 意图操作弹出菜单）
+      // Show the popup menu (modeled on DataGrip's Alt+Enter intention popup)
       intentionPopup.value = {
         visible: true,
         actions,

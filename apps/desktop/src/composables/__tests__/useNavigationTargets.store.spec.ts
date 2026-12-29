@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     ensureConnected: vi.fn(),
     warmConnection: vi.fn(),
     connectionIdentifierQuote: vi.fn(() => undefined),
-    // 与真实 store 一致：setTableMeta 记录连接元数据代次
+    // Same as the real store: setTableMeta records the connection metadata generation
     metadataGenerationFor: vi.fn(() => 0),
     refreshObjectListTreeNode: vi.fn(),
     refreshTableColumnsTree: vi.fn(),

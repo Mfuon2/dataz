@@ -48,16 +48,16 @@ func TestVastbaseListIndexesMapsCatalogVectorsInOneQuery(t *testing.T) {
 	assertVastbaseIndex(t, indexes[1], "orders_pkey", []string{"id", "tenant_id"}, true, true, "btree")
 }
 
-// TestVastbaseListIndexesToleratesNullColumnName 复刻 #5602：Vastbase G100 在 UNION ALL
-// 索引查询中对 column_name（column index 7）返回 NULL，裸 string 扫描会报
-// "converting NULL to string is unsupported"。修复后用 sql.NullString 容错，NULL 行被跳过不崩。
+// TestVastbaseListIndexesToleratesNullColumnName reproduces #5602: Vastbase G100 returns NULL for
+// column_name (column index 7) in the UNION ALL index query, and scanning into a bare string fails with
+// "converting NULL to string is unsupported". The fix scans into sql.NullString and skips NULL rows instead of crashing.
 func TestVastbaseListIndexesToleratesNullColumnName(t *testing.T) {
 	state := &vastbaseIndexMetadataTestState{
 		rows: [][]driver.Value{
-			// 分支1（row_kind=0）的 column_name 占位列也可能为 NULL，不应影响索引元数据解析。
+			// Branch 1's (row_kind=0) placeholder column_name may also be NULL; it must not break index metadata parsing.
 			{int64(0), "orders_pkey", "btree", true, true, "1 3", int64(0), nil},
 			{int64(1), "", "", false, false, "", int64(1), "id"},
-			// 模拟 Vastbase 对某 attribute 行的 column_name 返回 NULL，该行应被跳过。
+			// Simulates Vastbase returning NULL column_name for an attribute row; the row should be skipped.
 			{int64(1), "", "", false, false, "", int64(2), nil},
 			{int64(1), "", "", false, false, "", int64(3), "code"},
 		},
@@ -77,8 +77,8 @@ func TestVastbaseListIndexesToleratesNullColumnName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listIndexes should tolerate NULL column_name, got error: %v", err)
 	}
-	// orders_pkey 的 indkey 为 "1 3"，对应 id(1) 和 code(3)；attribute 2 的 NULL 行被跳过，
-	// 但 id 与 code 仍可解析，因此索引应正常返回。
+	// orders_pkey's indkey is "1 3", i.e. id(1) and code(3); the NULL row for attribute 2 is skipped,
+	// but id and code still resolve, so the index is returned normally.
 	if len(indexes) != 1 {
 		t.Fatalf("listIndexes returned %d indexes, want 1: %+v", len(indexes), indexes)
 	}
@@ -798,7 +798,7 @@ var vastbaseIndexMetadataDriverSequence atomic.Uint64
 type vastbaseIndexMetadataTestState struct {
 	queryCount int
 	query      string
-	// rows 为非空时覆盖默认返回数据，用于注入 NULL 等边界场景。
+	// When rows is non-empty it overrides the default data, for injecting edge cases such as NULLs.
 	rows [][]driver.Value
 }
 

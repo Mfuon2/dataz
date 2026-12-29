@@ -1,26 +1,26 @@
 # Message Queue Admin Module
 
-Apache Pulsar 管理 API 的 Rust 实现。
+Rust implementation of the Apache Pulsar admin API.
 
-## 模块结构
+## Module layout
 
 ```
 mq/
-├── mod.rs              - MqAdminRegistry 注册表
-├── types.rs            - 类型定义
-├── auth.rs             - 认证机制 (OAuth2 缓存)
-├── config.rs           - 配置解析
+├── mod.rs              - MqAdminRegistry
+├── types.rs            - type definitions
+├── auth.rs             - authentication (OAuth2 cache)
+├── config.rs           - config parsing
 ├── port.rs             - MessageQueueAdmin trait
-├── service.rs          - 服务层函数
+├── service.rs          - service-layer functions
 └── adapters/
-    ├── pulsar.rs       - Pulsar 实现
-    ├── kafka.rs        - Kafka 实现 (Java agent)
-    ├── rabbitmq.rs     - RabbitMQ 实现 (Go native agent)
-    ├── rocketmq.rs     - RocketMQ 实现 (Go native agent)
-    └── pulsar_version.rs - 版本探测
+    ├── pulsar.rs       - Pulsar
+    ├── kafka.rs        - Kafka (Java agent)
+    ├── rabbitmq.rs     - RabbitMQ (Go native agent)
+    ├── rocketmq.rs     - RocketMQ (Go native agent)
+    └── pulsar_version.rs - version detection
 ```
 
-## 核心 Trait
+## Core trait
 
 ```rust
 #[async_trait]
@@ -32,17 +32,17 @@ pub trait MessageQueueAdmin: Send + Sync {
 }
 ```
 
-## 使用示例
+## Example
 
 ```rust
-// AppState 会在存在 SSH/Proxy transport layer 时，把 Admin URL 改写到本地转发端点。
+// With an SSH/proxy transport layer, AppState rewrites the admin URL to the local forwarding endpoint.
 let config = state.mq_admin_config_for_connection(&connection.id, &connection).await?;
 
 let adapter = state.mq_registry.get_or_build_config(&connection.id, config).await?;
 let tenants = adapter.list_tenants().await?;
 ```
 
-通常业务代码优先复用 `service.rs` 中的 `mq_*_core` 函数；只有需要直接组合底层能力时才访问 `MqAdminRegistry`。
+Application code should normally reuse the `mq_*_core` functions in `service.rs`, and only use `MqAdminRegistry` directly when it needs to combine the lower-level operations.
 
 ## Feature Flag
 
@@ -52,6 +52,6 @@ default = ["mq-admin"]
 mq-admin = []
 ```
 
-## 文档
+## Documentation
 
-完整文档请参考：`docs/mq-index.md`
+See `docs/mq-index.md` for full documentation.

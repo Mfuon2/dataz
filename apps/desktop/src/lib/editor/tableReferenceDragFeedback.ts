@@ -1,11 +1,11 @@
 /**
- * 表引用拖拽（侧边栏表/列、查询结果列头）共用的指针模拟拖拽反馈：
- * 跟随鼠标的 chip 浮层 + body copy 光标。落点探测与插入见 queryEditorTableDrop.ts。
+ * Pointer-simulated drag feedback shared by table-reference drags (sidebar tables/columns, result column headers):
+ * a chip overlay that follows the mouse + a body copy cursor. Drop detection and insertion live in queryEditorTableDrop.ts.
  */
 
 export const QUERY_EDITOR_DROP_TARGET_SELECTOR = "[data-query-editor-root]";
 
-/** 拖拽期间加在 body 上，禁用文本选择（样式见 globals.css）。 */
+/** Added to body while dragging to disable text selection (styles in globals.css). */
 export const TABLE_REFERENCE_DRAGGING_CLASS = "dbx-table-reference-dragging";
 
 const CHIP_OFFSET_X = 14;
@@ -13,8 +13,8 @@ const CHIP_OFFSET_Y = 18;
 const CHIP_VIEWPORT_MARGIN = 8;
 
 /**
- * elementFromPoint 命中 root 内部才算命中；elementFromPoint 可能被透明覆盖层
- * 拦截（面板层等），此时回退为 root 包围盒的几何包含判定。
+ * Counts as a hit only when elementFromPoint lands inside root; elementFromPoint may be intercepted by a transparent
+ * overlay (panel layers etc.), in which case fall back to a geometric containment check against root's bounding box.
  */
 export function isPointOverElementRoot(clientX: number, clientY: number, root: Element | null | undefined, doc: Document = document): boolean {
   if (!root) return false;
@@ -31,7 +31,7 @@ export function isOverSqlEditorTarget(clientX: number, clientY: number, doc: Doc
   return false;
 }
 
-/** 多列摘要由 i18n 插值完成：调用方以 { names: 前两个列名, count: 总数 } 调 t("grid.columnDragChipMany", ...)。 */
+/** The multi-column summary is i18n interpolation: callers call t("grid.columnDragChipMany", ...) with { names: first two column names, count: total }. */
 
 export interface TableReferenceDragFeedback {
   update(clientX: number, clientY: number): void;

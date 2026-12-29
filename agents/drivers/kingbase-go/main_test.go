@@ -5185,9 +5185,9 @@ func TestNormalizeValueKingbaseTimeColumnKeepsTimeOfDay(t *testing.T) {
 	}
 }
 
-// Kingbase/PostgreSQL 的 bit / bit varying 列按位串展示。原始字节载荷（MySQL 兼容模式的
-// bit(1) 返回 0x00/0x01，或 PostgreSQL 二进制的「int32 位长 + 位数据」）此前落到通用
-// $binary 分支，网格里显示成 0x00 / 0x01 而不是 0 / 1。
+// Kingbase/PostgreSQL bit / bit varying columns show as bit strings. Raw byte payloads (MySQL compatibility mode's
+// bit(1) returns 0x00/0x01, or PostgreSQL binary "int32 bit length + bit data") used to fall into the generic
+// $binary branch and showed in the grid as 0x00 / 0x01 instead of 0 / 1.
 func TestNormalizeValueDecodesBitColumnPayloads(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -5227,7 +5227,7 @@ func TestNormalizeValueDecodesBitColumnPayloads(t *testing.T) {
 	}
 }
 
-// 位宽超出载荷容量时不能静默截断，保持原来的 $binary 编码。
+// When the width exceeds the payload, do not truncate silently; keep the old $binary encoding.
 func TestNormalizeValueKeepsBinaryForUndecodableBitPayload(t *testing.T) {
 	got := normalizeValue([]byte{0x00}, "bit(9)")
 	binary, ok := got.(map[string]string)
@@ -5236,7 +5236,7 @@ func TestNormalizeValueKeepsBinaryForUndecodableBitPayload(t *testing.T) {
 	}
 }
 
-// 非位串列不能走位串解码：bytea / 文本列的原有行为必须保持不变。
+// Non-bit-string columns must not use bit-string decoding: bytea / text columns keep their existing behaviour.
 func TestNormalizeValueLeavesNonBitColumnsUntouched(t *testing.T) {
 	for _, columnType := range []string{"bytea", "BLOB", "text", "tinyint(1)", "bit(1)[]", ""} {
 		got := normalizeValue([]byte{0x00}, columnType)

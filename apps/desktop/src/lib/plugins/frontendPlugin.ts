@@ -208,9 +208,9 @@ export function pluginConnectionProviderIcon(entry: PluginContributionEntry<Plug
 }
 
 /**
- * 提供者声明的默认端口：取 `binding: "port"` 字段的声明默认值。
+ * Provider-declared default port: the declared default of the `binding: "port"` field.
  *
- * 深链 `type=<插件类型>` 只用它做预填提示，链接上的 `port` 参数始终优先。
+ * Deep links with `type=<plugin type>` use it only as a prefill hint; the link's `port` parameter always wins.
  */
 export function pluginConnectionProviderDefaultPort(contribution: PluginConnectionProviderContribution): number | undefined {
   const field = contribution.fields.find((candidate) => candidate.binding === "port");
@@ -292,7 +292,7 @@ export function buildPluginConnectionConfig(pluginId: string, contribution: Plug
     query_timeout_secs: existing?.query_timeout_secs || 60,
     idle_timeout_secs: existing?.idle_timeout_secs || 60,
     manual_transaction_timeout_secs: existing?.manual_transaction_timeout_secs || DEFAULT_MANUAL_TRANSACTION_TIMEOUT_SECS,
-    // 空闲自动断开默认不启用（0）；0 是合法值，故用 ?? 而非 ||。
+    // Idle auto-disconnect is off by default (0); 0 is a valid value, hence ?? instead of ||.
     idle_disconnect_secs: existing?.idle_disconnect_secs ?? 0,
     keepalive_interval_secs: existing?.keepalive_interval_secs || 30,
     read_only: existing?.read_only || false,

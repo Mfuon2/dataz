@@ -385,7 +385,7 @@ export interface PeekMessagesOptions {
   timestamp?: number;
   /** Epoch milliseconds; optional inclusive upper bound for a timestamp read. */
   endTimestamp?: number;
-  /** 仅 timestamp 窗口模式生效：newest 让 agent 从截止时间一侧倒序回扫读取。 */
+  /** Only for timestamp window mode: newest makes the agent scan backwards from the end-time side. */
   sortOrder?: string;
   /** Kafka only. Case-insensitive substring filter applied server-side across key, payload, and headers. */
   keyword?: string;
@@ -422,9 +422,9 @@ export interface BacklogQuota {
 export interface RetentionPolicy {
   retentionTimeInMinutes: number;
   retentionSizeInMb: number;
-  /** Kafka 专用：仅当用户改过保留时间才下发，避免未修改字段被覆盖。 */
+  /** Kafka only: sent only when the user changed the retention time, so unchanged fields are not overwritten. */
   writeRetentionTime?: boolean;
-  /** Kafka 专用：仅当用户改过保留大小才下发。 */
+  /** Kafka only: sent only when the user changed the retention size. */
   writeRetentionSize?: boolean;
 }
 

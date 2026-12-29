@@ -32,8 +32,8 @@ pub struct TableCsvExportOptions {
     pub csv_quote_mode: CsvQuoteMode,
     #[serde(default)]
     pub csv_without_bom: bool,
-    /// CSV 里 NULL 写成什么。默认 `\N`；空字符串表示关闭该字面量，
-    /// 退回「NULL 写成空字段」的旧行为（此时 NULL 与空字符串无法区分）。
+    /// How NULL is written in CSV. Defaults to `\N`; an empty string disables the literal and
+    /// falls back to the old "NULL as an empty field" behaviour (NULL and empty strings become indistinguishable).
     #[serde(default = "default_csv_null_literal")]
     pub null_literal: String,
 }
@@ -415,8 +415,8 @@ mod tests {
         config
     }
 
-    /// 表数据导出必须把 NULL 写成字面量、空字符串写成 `""`，否则导入端拿不到引号信息，
-    /// 两者都会变成 NULL（正是「NOT NULL DEFAULT '' 的列导入报错」的成因）。
+    /// Table data export must write NULL as the literal and empty strings as `""`; otherwise the importer
+    /// loses the quoting and both become NULL (the cause of import errors on `NOT NULL DEFAULT ''` columns).
     #[tokio::test]
     async fn streamed_table_export_writes_null_literal_and_keeps_empty_strings() {
         fn result_with_a_null_and_an_empty_string() -> QueryResult {
@@ -442,7 +442,8 @@ mod tests {
         .unwrap();
         assert_eq!(String::from_utf8(output).unwrap(), "\"name\",\"note\"\n\"a\",\\N\n\"b\",\"\"");
 
-        // 关闭字面量（旧行为）：NULL 与空串都写空字段，二者在文件里已无法区分
+        // Literal disabled (old behaviour): NULL and empty strings are both written as empty fields and cannot be told
+        // apart in the file
         options.null_literal = String::new();
         let mut pages = vec![result_with_a_null_and_an_empty_string()].into_iter();
         let mut output = Vec::new();
@@ -454,9 +455,9 @@ mod tests {
         assert_eq!(String::from_utf8(output).unwrap(), "\"name\",\"note\"\n\"a\",\n\"b\",\"\"");
     }
 
-    /// 用户反馈：`NOT NULL DEFAULT ''` 的列导出成 CSV、再导入到另一个环境的同名表时报
-    /// 「不允许为 null」。用真实 SQLite 库走一遍「导出 → 导入」，确认空字符串仍是空字符串、
-    /// NULL 仍是 NULL（而不是双双塌成 NULL）。
+    /// User report: a `NOT NULL DEFAULT ''` column exported to CSV and imported into the same table in another
+    /// environment failed with "must not be null". Run export → import against a real SQLite database and check
+    /// that empty strings stay empty strings and NULL stays NULL (instead of both collapsing to NULL).
     #[tokio::test]
     async fn exported_csv_round_trips_empty_strings_and_nulls_through_a_real_import() {
         use crate::data::table_import::{
@@ -492,7 +493,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(exported, 2);
-        // 导出的 NULL 与空串必须已经可区分：空串 `""`、NULL 裸写 `\N`
+        // Exported NULL and empty strings must be distinguishable: empty string as `""`, NULL as bare `\N`
         assert_eq!(
             String::from_utf8(exported_bytes.clone()).unwrap(),
             "\u{FEFF}\"id\",\"name\",\"note\"\n\"1\",\"\",\\N\n\"2\",\"Ada\",\"x\""
@@ -504,7 +505,7 @@ mod tests {
         csv_file.flush().unwrap();
         drop(csv_file);
 
-        // 目标环境：同名 DDL，`name` 同样是 NOT NULL DEFAULT ''
+        // Target environment: same DDL, `name` is also NOT NULL DEFAULT ''
         let target_path = directory.path().join("target.db");
         let target = crate::db::sqlite::connect_path_create_if_missing(target_path.to_str().unwrap()).await.unwrap();
         crate::db::sqlite::execute_query(&target, DDL).await.unwrap();
@@ -569,7 +570,7 @@ mod tests {
             |_| {},
         )
         .await
-        .expect("NOT NULL DEFAULT '' 的列必须能原样导入空字符串");
+        .expect("a NOT NULL DEFAULT '' column must import empty strings as-is");
 
         assert_eq!(summary.rows_imported, 2);
         assert_eq!(
@@ -583,8 +584,9 @@ mod tests {
             ]
         );
 
-        // 反向验证：把 NULL 字面量关掉、恢复「空字段即 NULL」的旧配置再导一次同一个文件，
-        // 必须重现用户报的「不允许为 null」，否则这条用例并没有真正覆盖该缺陷。
+        // Reverse check: disable the NULL literal, restore the old "empty field means NULL" setting and import the same
+        // file again;
+        // it must reproduce the reported "must not be null" error, otherwise this test does not really cover the bug.
         let legacy_request = TableImportRequest {
             import_id: "csv-round-trip-legacy".to_string(),
             parse_options: TableImportParseOptions {
@@ -602,7 +604,7 @@ mod tests {
             |_| {},
         )
         .await
-        .expect_err("旧配置会把空字符串写成 NULL，必须触发 NOT NULL 约束错误");
+        .expect_err("the old setting turns empty strings into NULL and must hit the NOT NULL constraint");
         assert!(error.to_lowercase().contains("not null"), "unexpected error: {error}");
     }
 

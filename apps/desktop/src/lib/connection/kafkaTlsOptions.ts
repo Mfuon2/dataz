@@ -19,7 +19,7 @@ export function kafkaTlsFromExternalConfig(value: unknown): KafkaTlsConfig {
   };
 }
 
-// 判别联合返回：dialog 层对 ok:false 抛错，ok:true 时 tls 可缺省。
+// Discriminated union result: the dialog layer throws on ok:false; with ok:true tls may be omitted.
 export type KafkaTlsSectionResult = { ok: true; tls?: KafkaTlsConfig } | { ok: false; messageKey: string };
 
 export function buildKafkaTlsSection(tls: KafkaTlsConfig, options: { clientCertEnabled: boolean }): KafkaTlsSectionResult {
@@ -27,13 +27,13 @@ export function buildKafkaTlsSection(tls: KafkaTlsConfig, options: { clientCertE
   const clientCertPath = tls.client_cert_path.trim();
   const clientKeyPath = tls.client_key_path.trim();
 
-  // 开关关闭：cert/key 一律丢弃（表单值保留在 dialog reactive 态里，不受影响），仅 CA 生效。
+  // Switch off: cert/key are always dropped (form values stay in the dialog's reactive state, unaffected); only the CA applies.
   if (!options.clientCertEnabled) {
     if (!caCertPath) return { ok: true };
     return { ok: true, tls: { ca_cert_path: caCertPath, client_cert_path: "", client_key_path: "" } };
   }
 
-  // 开关开启：cert/key 必须成对，否则硬拦截；提示语允许"同时留空"（等效单向 TLS）。
+  // Switch on: cert/key must come as a pair or it's a hard block; the message allows "both empty" (equivalent to one-way TLS).
   if (!clientCertPath !== !clientKeyPath) {
     return { ok: false, messageKey: "connection.mqKafkaTlsClientCertPairRequired" };
   }

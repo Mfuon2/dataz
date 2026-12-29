@@ -54,8 +54,8 @@ export interface ExportTask {
   status: BackgroundTaskStatus;
   errorMessage: string | null;
   /**
-   * 任务执行日志（#13281）：目前只有数据传输任务在写入，记录逐表开始/失败与
-   * 终态摘要，供进度对话框的「执行日志」区展示。按时间正序追加，超上限丢头部。
+   * Task execution log (#13281): currently only data transfer tasks write to it, recording per-table start/failure and
+   * a final summary for the progress dialog's "Execution log" section. Appended in time order; the oldest lines drop when over the limit.
    */
   logLines?: BackgroundTaskLogLine[];
   dataTransferRequest?: api.TransferRequest;
@@ -180,26 +180,26 @@ export const MAX_SQL_FILE_FAILURE_SUMMARY_BYTES = 2 * 1024;
 const MAX_SQL_FILE_FAILURE_NAME_BYTES = 1024;
 const MAX_TRACKED_OMITTED_FAILURES = 4096;
 
-/** 任务日志行的上限：传输上千张表的长任务不会撑爆内存，超出时丢弃最早的行。 */
+/** Max task log lines: long tasks transferring thousands of tables won't exhaust memory; the oldest lines are dropped beyond it. */
 export const MAX_TASK_LOG_LINES = 500;
 
 export type BackgroundTaskLogLevel = "info" | "error" | "success";
 
 /**
- * 任务日志行：文案不在写入时拼死，而是存 i18n key + 参数，由展示端按当前
- * 界面语言渲染（切语言后历史日志随之变化，与对话框其余文案保持一致）。
+ * Task log line: text isn't fixed at write time; it stores an i18n key + params and the view renders it in the
+ * current UI language (past log lines follow a language switch, consistent with the rest of the dialog).
  */
 export interface BackgroundTaskLogLine {
-  /** 事件发生的毫秒时间戳，展示端格式化为 HH:mm:ss。 */
+  /** Event timestamp in ms, formatted as HH:mm:ss by the view. */
   at: number;
-  /** i18n key（如 transfer.log.tableStarted）。 */
+  /** i18n key (e.g. transfer.log.tableStarted). */
   key: string;
-  /** i18n 插值参数；total 等数值在写入端已做兜底，保证渲染端无需判空。 */
+  /** i18n interpolation params; numbers like total get defaults at write time so the view needn't null-check. */
   params?: Record<string, string | number>;
   level: BackgroundTaskLogLevel;
 }
 
-/** 向任务追加一条日志；超上限时丢弃最早一条。task 未必开启日志（可选字段）。 */
+/** Append a log line to the task, dropping the oldest when over the limit. A task may not have logging enabled (optional field). */
 export function appendTaskLogLine(task: ExportTask, key: string, level: BackgroundTaskLogLevel, params?: Record<string, string | number>) {
   const lines = task.logLines ?? (task.logLines = []);
   lines.push({ at: Date.now(), key, level, ...(params ? { params } : {}) });
@@ -466,9 +466,9 @@ function normalizeTransferStatus(status: api.TransferProgress["status"], termina
 function finishDataTransferTask(task: ExportTask) {
   // Preserve the first terminal timestamp so later completion events cannot change the displayed duration.
   task.finishedAt ??= Date.now();
-  // 终态摘要只记一次：terminal progress 可能重复到达，用 finishedAt 已在前面固定的
-  // 特性无法区分，改由调用方 status 判定后写日志；这里以 logLines 末尾是否已是同
-  // key 的终态行做幂等保护，避免重复完成事件刷出多条摘要。
+  // Record the final summary only once: terminal progress may arrive more than once, and finishedAt being set earlier
+  // can't tell them apart, so the caller decides by status before logging; here we guard idempotently by checking whether the last
+  // logLines entry is already a final line with the same key, so repeated completion events don't add several summaries.
   const lines = task.logLines;
   const last = lines && lines.length > 0 ? lines[lines.length - 1] : undefined;
   if (last?.key === "transfer.log.completed" || last?.key === "transfer.log.failed" || last?.key === "transfer.log.cancelled") return;
@@ -1009,8 +1009,8 @@ export function useExportTracker() {
     task.errorMessage = progress.error || task.errorMessage || null;
     task.tableIndex = progress.tableIndex;
     task.totalTables = progress.totalTables;
-    // 表切换即记一条「开始传输」日志（#13281）：progress 事件可能对同一表多次
-    // 触发（行块推进），只在表名变化时记，避免日志刷屏。
+    // Log "Transfer started" when the table changes (#13281): progress events may fire several times for the same table
+    // (as row chunks advance), so only log when the table name changes to avoid flooding the log.
     if (progress.table && progress.table !== task.currentTable) {
       appendTaskLogLine(task, "transfer.log.tableStarted", "info", { table: progress.table, index: progress.tableIndex + 1, total: progress.totalTables || "?" });
     }
@@ -1020,8 +1020,8 @@ export function useExportTracker() {
       task.rowsExported = progress.rowsTransferred;
     }
     task.totalRows = progress.totalRows ?? task.totalRows;
-    // 终态收尾放在字段全部更新之后：finishDataTransferTask 会把 errorMessage、
-    // 表计数写进终态日志，提前调用会记到旧值。
+    // Finish only after all fields are updated: finishDataTransferTask writes errorMessage and
+    // table counts into the final log line, so calling it earlier would record stale values.
     if (isTerminalTransferProgress(progress)) finishDataTransferTask(task);
   }
 

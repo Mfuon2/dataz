@@ -1,14 +1,14 @@
-//! `DBX_DEMO_MODE` 守卫：面向公网演示部署封锁会改变服务器状态、或让服务器向
-//! 任意端点发起连接的入口。默认关闭，行为与常规部署完全一致。
+//! `DBX_DEMO_MODE` guard: for public demo deployments, blocks entry points that change server state or make the server
+//! connect to arbitrary endpoints. Off by default, in which case behaviour is identical to a regular deployment.
 //!
-//! 封锁面分两类：
-//! 1. `demo_mode_gate` 中间件按路径拦截：凭据改写（auth/setup、cloud-sync、AI
-//!    供应商配置）、插件/JDBC/驱动安装（sidecar 原生进程 = 远程代码执行）、纯
-//!    探测端点（connection/test*、mq/nacos test-connection、tunnel-profiles/test
-//!    —— body 携带完整连接配置，等于 SSRF）。
-//! 2. `connection/connect` 不整体封锁（演示访客必须能连上预置连接），改为
-//!    `ensure_demo_connect_allowed`：请求体里的连接 id 必须已保存，且端点身份
-//!    与保存值一致，防止伪造 body 把服务器拨向任意主机。
+//! What is blocked falls into two groups:
+//! 1. The `demo_mode_gate` middleware blocks by path: credential changes (auth/setup, cloud-sync, AI
+//!    provider settings), plugin/JDBC/driver installs (native sidecar processes = remote code execution), and pure
+//!    probe endpoints (connection/test*, mq/nacos test-connection, tunnel-profiles/test
+//!    — the body carries a full connection config, which amounts to SSRF).
+//! 2. `connection/connect` is not blocked outright (demo visitors must be able to open the preset connections); instead
+//!    `ensure_demo_connect_allowed` requires the connection id in the request body to be saved and its endpoint identity
+//!    to match the saved value, so a forged body can't make the server dial an arbitrary host.
 
 use std::sync::Arc;
 
@@ -33,12 +33,12 @@ pub fn demo_mode_from_env_value(value: Option<&str>) -> bool {
     value.map(|v| matches!(v.trim().to_lowercase().as_str(), "1" | "true" | "yes" | "on")).unwrap_or(false)
 }
 
-/// 无论方法一律拦截的路径（对应路由本身只注册了这一种方法）。
+/// Paths blocked for every method (the routes themselves register only that one method).
 const BLOCKED_EXACT: &[&str] = &[
-    // 访客不得抢先设置或改写演示实例口令
+    // Visitors must not set or change the demo instance password first
     "auth/setup",
     "auth/change-password",
-    // 纯探测端点：body 携带完整连接配置，服务器会拨向任意主机
+    // Pure probe endpoints: the body carries a full connection config and the server would dial any host
     "connection/test",
     "connection/test-info",
     "connection/parameters",
@@ -46,30 +46,30 @@ const BLOCKED_EXACT: &[&str] = &[
     "mq/test-connection",
     "nacos/test-connection",
     "tunnel-profiles/test",
-    // 演示连接清单只读：整表覆盖会互删，新增等于 SSRF
+    // The demo connection list is read-only: overwriting the whole list would delete others' entries, and adding one amounts to SSRF
     "connection/save",
     "connection/mcp/add",
     "connection/mcp/update",
     "connection/mcp/duplicate",
     "connection/mcp/remove",
     "tunnel-profiles/save",
-    // 已存连接凭据解密出口
+    // Decryption outlet for saved connection credentials
     "app-settings/config/decrypt",
-    // 演示实例不得开放可访问全部连接的 MCP bearer token
+    // The demo instance must not expose an MCP bearer token that can reach every connection
     "app-settings/mcp-http",
     "app-settings/mcp-http/rotate-token",
-    // 读取服务器本地 ~/.ssh/config
+    // Reads the server's local ~/.ssh/config
     "ssh/config-hosts",
-    // 插件数据访问授权写入（插件读取已存连接数据的许可）
+    // Writes plugin data access grants (permission for plugins to read saved connection data)
     "plugin/data/grant",
 ];
 
-/// 非 GET 请求整族拦截的前缀：插件/JDBC/驱动安装与运行时控制、云同步外发通道。
-/// GET 保持放行（商店浏览、已装列表、安装进度）。
+/// Prefixes whose non-GET requests are blocked as a family: plugin/JDBC/driver install and runtime control, and the cloud sync outbound channel.
+/// GET stays allowed (store browsing, installed list, install progress).
 const BLOCKED_MUTATING_PREFIXES: &[&str] = &["plugins/", "jdbc/", "agents/", "cloud-sync/"];
 
-/// AI 供应商配置写入与按配置外呼的端点（无配置时本就不可用，一并封锁防止访客
-/// 自带 key 配置后把服务器当外呼跳板）。会话、取消与只读 GET 不受影响。
+/// Endpoints that write AI provider settings or call out based on them (unusable without a config anyway; blocked so visitors
+/// can't bring their own key and use the server as an outbound relay). Sessions, cancellation and read-only GET are unaffected.
 const BLOCKED_AI_EXACT: &[&str] = &[
     "ai/config",
     "ai/provider-config",
@@ -83,7 +83,7 @@ const BLOCKED_AI_EXACT: &[&str] = &[
     "ai/test-connection",
     "ai/models",
     "ai/model-effort",
-    // 允许内置 AI 调用插件工具的开关；预览会拉起插件 sidecar
+    // Toggle allowing the built-in AI to call plugin tools; preview starts the plugin sidecar
     "ai/plugin-tools/plugins",
     "ai/plugin-tools/preview",
 ];
@@ -125,9 +125,9 @@ pub async fn demo_mode_gate(
     next.run(request).await
 }
 
-/// 演示模式下 `/connection/connect` 的准入：连接必须已保存，且请求体的端点身份
-/// 与保存值一致（忽略密码与当前选库）。凭据解析仍走原路径，存储里的预置连接
-/// 密码照常生效。
+/// Admission check for `/connection/connect` in demo mode: the connection must be saved, and the endpoint identity in the request body
+/// must match the saved value (ignoring the password and currently selected database). Credentials resolve as usual, so preset connections'
+/// stored passwords still apply.
 pub(crate) async fn ensure_demo_connect_allowed(app: &AppState, config: &ConnectionConfig) -> Result<(), String> {
     let stored = app
         .storage
@@ -145,7 +145,7 @@ pub(crate) async fn ensure_demo_connect_allowed(app: &AppState, config: &Connect
 fn demo_connect_endpoint_matches(stored: &ConnectionConfig, requested: &ConnectionConfig) -> bool {
     let mut stored = stored.clone();
     let mut requested = requested.clone();
-    // 密码以存储为准、选库是会话级选择，两者不参与端点身份比较。
+    // The stored password wins and the selected database is a per-session choice, so neither is part of the endpoint identity comparison.
     stored.save_password = false;
     requested.save_password = false;
     stored.password.clear();
@@ -373,7 +373,7 @@ mod tests {
 
         server.abort();
 
-        // 关闭开关后同一中间件直接放行。
+        // With the toggle off, the same middleware lets requests through.
         let app = std::sync::Arc::new(dataz_core::connection::AppState::new(
             dataz_core::persistence::test_storage::open_unmigrated(&directory.path().join("dataz.db")).await.unwrap(),
         ));

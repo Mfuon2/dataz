@@ -51,8 +51,8 @@ const assetSrc = computed(() => {
   transform: scale(1.55);
 }
 
-/* solr.svg 的图形撑满整个 viewBox（无内边距），其他 logo 留白约 20-25%，
-   统一 scale(1.35) 下视觉偏大，单独收敛到与多数 logo 一致的占幅。 */
+/* solr.svg fills the whole viewBox (no padding) while other logos leave about 20-25% margin,
+   so it looks too big under the shared scale(1.35); shrink it to match most logos. */
 .database-logo-solr {
   transform: scale(1.02);
 }

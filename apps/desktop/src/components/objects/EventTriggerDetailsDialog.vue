@@ -29,7 +29,7 @@ const trigger = computed<EventTriggerInfo>(() => {
 });
 
 const enabledLabel = computed(() => {
-  // PostgreSQL `evtenabled` 状态码映射为原生 DDL 术语（符合详情面板 value 不本地化的惯例）。
+  // Map PostgreSQL `evtenabled` status codes to native DDL terms (detail panel values are not localized by convention).
   switch (trigger.value.enabled) {
     case "O":
       return "Origin";
@@ -44,7 +44,7 @@ const enabledLabel = computed(() => {
   }
 });
 
-// `evttags` 为空表示无 WHEN 限制、对所有命令标签触发，用 PG 原生术语 `ALL` 表示（value 不本地化）。
+// Empty `evttags` means no WHEN restriction and fires for every command tag, shown as the native PG term `ALL` (values are not localized).
 const tagsLabel = computed(() => (trigger.value.tags?.length ? trigger.value.tags.join(", ") : "ALL"));
 
 // DDL source: prefer the server's `pg_get_eventtriggerdef` reconstruction;
@@ -53,7 +53,7 @@ const tagsLabel = computed(() => (trigger.value.tags?.length ? trigger.value.tag
 // and `source` comes back NULL, so the dialog would otherwise show no DDL).
 const ddlSource = computed(() => {
   if (trigger.value.source) return trigger.value.source;
-  // 触发器名加双引号，防需引用的标识符（大小写敏感/关键字/特殊字符）。
+  // Double-quote the trigger name to protect identifiers that need quoting (case-sensitive/keywords/special characters).
   const quotedName = `"${trigger.value.name}"`;
   let ddl = `CREATE EVENT TRIGGER ${quotedName} ON ${trigger.value.event}`;
   if (trigger.value.tags?.length) {

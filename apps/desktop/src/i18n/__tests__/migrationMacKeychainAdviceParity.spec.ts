@@ -12,8 +12,6 @@ import ptBR from "../locales/pt-BR";
 import ru from "../locales/ru";
 import th from "../locales/th";
 import tr from "../locales/tr";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
 const locales: Array<[string, Record<string, unknown>]> = [
   ["az", az],
@@ -29,8 +27,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["ru", ru],
   ["th", th],
   ["tr", tr],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 // The macOS Keychain recovery advice carries a copy-paste command, so every

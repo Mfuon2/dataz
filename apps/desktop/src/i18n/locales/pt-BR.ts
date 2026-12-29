@@ -10029,7 +10029,7 @@ export default withEnglishFallback({
     loadingFonts: "Carregando fontes...",
     noFontsFound: "Nenhuma fonte encontrada",
     useCustomFont: "Usar “{font}”",
-    languageTitle: "Idioma / 语言",
+    languageTitle: "Idioma / Language",
     fontSize: "Tamanho da fonte",
     sqlLineHeight: "Altura da linha",
     toolbarTitle: "Barra de ferramentas",

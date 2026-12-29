@@ -66,8 +66,9 @@ pub struct TableExportRequest {
     pub csv_quote_mode: CsvQuoteMode,
     #[serde(default)]
     pub csv_without_bom: bool,
-    /// CSV 里 NULL 写成什么。默认 `\N`；空字符串表示关闭该字面量，
-    /// 退回「NULL 写成空字段」的旧行为（此时 NULL 与空字符串在文件里无法区分）。
+    /// How NULL is written in CSV. Defaults to `\N`; an empty string disables the literal and
+    /// falls back to the old "NULL as an empty field" behaviour (NULL and empty strings are then indistinguishable in
+    /// the file).
     #[serde(default = "dataz_formats::csv_export::default_csv_null_literal")]
     pub null_literal: String,
     #[serde(default)]
@@ -84,7 +85,7 @@ pub struct TableExportRequest {
     pub column_extras: Option<Vec<Option<String>>>,
     #[serde(default)]
     pub primary_keys: Option<Vec<String>>,
-    /// SQL INSERT 导出使用的数据提取器主键模式。
+    /// Data extractor primary-key mode used for SQL INSERT export.
     #[serde(default)]
     pub primary_key_mode: DataGridPrimaryKeyMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -117,9 +118,11 @@ pub struct TableExportRequest {
     /// file. Ignored for every other format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub split_max_mb: Option<u32>,
-    /// SQL 导出时省略 INSERT 目标的库/模式限定。前端按「生成 SQL 时包含数据库名」设置与
-    /// 引擎规则（`dropsSchemaQualifier`：MySQL/PG 等可省略，SQL Server/Presto/Trino 必须
-    /// 保留）解析后传入；仅影响生成的 INSERT 目标，读取/游标 SQL 不受影响（issue #10771）。
+    /// Omit the database/schema qualifier on the INSERT target in SQL export. The frontend resolves it from the
+    /// "include database name in generated SQL" setting and engine rules (`dropsSchemaQualifier`: MySQL/PG etc. may
+    /// omit it,
+    /// SQL Server/Presto/Trino must keep it). Only affects the generated INSERT target, not read/cursor SQL (issue
+    /// #10771).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub omit_database_qualifier: Option<bool>,
 }
@@ -140,8 +143,8 @@ pub struct TableExportProgress {
 /// Used for streaming subsequent pagination batches.
 #[cfg_attr(not(test), allow(dead_code))]
 fn format_csv_rows(rows: &[Vec<Value>]) -> String {
-    // 注意：该无表头批次路径的 Null 输出为 ""（带引号空串），与查询结果导出
-    // 及首批 format_csv 的裸空单元格语义不同，直写化必须保留该差异
+    // Note: this header-less batch path writes Null as "" (quoted empty string), unlike the bare empty cell of
+    // query result export and the first format_csv batch; the direct-write path must keep that difference
     let mut out = String::with_capacity(crate::csv_export::estimated_rows_capacity(rows));
     for (row_index, row) in rows.iter().enumerate() {
         if row_index > 0 {
@@ -696,9 +699,9 @@ async fn execute_table_export_count(
     cancel_token: CancellationToken,
 ) -> Result<QueryResult, String> {
     if table_export_cursor_kind(state, pool_key).await != Some(TableExportCursorKind::ExternalDriver) {
-        // execute_read_on_pool 不接受取消令牌；用 select! 让导出在取消时不必等待大表
-        // COUNT(*) 跑完（否则点“停止”在 COUNT 阶段毫无反应）。取消时返回 Err，调用方
-        // 会将其视作 total_rows=None 并继续，由后续 is_export_cancelled 收尾为已取消。
+        // execute_read_on_pool takes no cancellation token; select! lets a cancelled export skip waiting for a large
+        // COUNT(*) (otherwise "Stop" does nothing during the COUNT phase). On cancel it returns Err, which the caller
+        // treats as total_rows=None and continues; the later is_export_cancelled check finishes it as cancelled.
         return tokio::select! {
             result = execute_read_on_pool(state, pool_key, sql) => result,
             _ = cancel_token.cancelled() => Err("table export count cancelled".to_string()),
@@ -1157,9 +1160,9 @@ fn write_sql_export_statements(
     Ok(())
 }
 
-/// SQL 导出 INSERT 目标的 schema 参数：`omitDatabaseQualifier`（前端已按「生成 SQL 时
-/// 包含数据库名」设置与引擎规则解析）为 true 时省略库/模式限定，其余情况保持原行为
-/// （issue #10771）。读取/游标 SQL 仍使用完整限定名。
+/// Schema argument for the SQL export INSERT target: when `omitDatabaseQualifier` (already resolved by the frontend
+/// from the "include database name in generated SQL" setting and engine rules) is true, the database/schema qualifier
+/// is omitted; otherwise behaviour is unchanged (issue #10771). Read/cursor SQL still uses the fully qualified name.
 fn export_insert_target_schema(request: &TableExportRequest) -> Option<String> {
     if request.omit_database_qualifier == Some(true) {
         None

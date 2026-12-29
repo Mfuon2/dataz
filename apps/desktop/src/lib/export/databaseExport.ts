@@ -51,7 +51,7 @@ export interface BuildExportInsertStatementsOptions {
   spatialColumns?: QueryResult["spatial_columns"];
   spatialValues?: QueryResult["spatial_values"];
   rows: QueryResult["rows"];
-  /** 生成 INSERT 时需要排除的列名（例如导出时不带主键），忽略大小写匹配。 */
+  /** Column names to exclude when generating INSERTs (e.g. exporting without the primary key), matched case-insensitively. */
   excludeColumns?: string[];
   batchSize?: number;
 }
@@ -74,9 +74,9 @@ export interface AllDatabaseExportPlanInput {
   databases: string[];
   schemaAware: boolean;
   schemasByDatabase?: Record<string, string[]>;
-  /** 数据库类型，用于判断是否为单数据库架构（如达梦、Oracle）。
-   * 对于这类数据库，选中的"数据库"实际上就是 schema 本身，
-   * 不应再对每个"数据库"展开所有 schema 做笛卡尔积。 */
+  /** Database type, used to detect single-database architectures (e.g. Dameng, Oracle).
+   * For these, a selected "database" is really the schema itself, so each "database"
+   * must not be expanded into all schemas as a Cartesian product. */
   dbType?: DatabaseType;
 }
 
@@ -230,10 +230,10 @@ export async function runWithDatabaseBackupSnapshot<T>(options: DatabaseBackupSn
 }
 
 export function buildAllDatabaseExportPlan(options: AllDatabaseExportPlanInput): AllDatabaseExportPlanItem[] {
-  // 对于 schema-aware 的单库类型（达梦、Oracle、OceanBase-Oracle 等），选中的"数据库"
-  // 实际上就是 schema 本身，不应再展开所有 schema 做笛卡尔积，直接将选中项作为 schema 导出。
-  // firebird/questdb/access 等单库但非 schema-aware 类型必须走 flatMap 保留真实 database，
-  // 否则 database:"" 会覆盖后端 db_config.database 破坏连接。
+  // For schema-aware single-database types (Dameng, Oracle, OceanBase-Oracle, etc.) a selected "database"
+  // is really the schema itself; don't expand all schemas as a Cartesian product, export the selection as the schema.
+  // Single-database types that aren't schema-aware (firebird/questdb/access, etc.) must go through flatMap to keep
+  // the real database, otherwise database:"" overrides the backend db_config.database and breaks the connection.
   const singleDatabase = options.dbType ? SINGLE_DATABASE_TYPES.has(options.dbType) : false;
   if (singleDatabase && options.schemaAware) {
     return options.databases.map((schema) => ({

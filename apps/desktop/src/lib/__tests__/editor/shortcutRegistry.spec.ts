@@ -251,7 +251,7 @@ describe("shortcutRegistry editor actions", () => {
     expect(definition).toMatchObject({ labelKey: "settings.shortcutSelectCurrentStatement", scope: "editor", defaultShortcut: "Mod+Shift+E" });
     expect(shortcutToCodeMirrorKey(DEFAULT_SHORTCUT_SETTINGS.selectCurrentStatement)).toBe("Mod-Shift-e");
     expect(findShortcutConflict("selectCurrentStatement", DEFAULT_SHORTCUT_SETTINGS.selectCurrentStatement, DEFAULT_SHORTCUT_SETTINGS)).toBeNull();
-    // 与侧栏「断开连接」同键属于有意的跨作用域复用（仅提示，不影响编辑器内触发）
+    // Sharing a key with the sidebar's "Disconnect" is an intentional cross-scope reuse (warning only; doesn't affect triggering in the editor)
     expect(findCrossScopeShortcutConflicts(DEFAULT_SHORTCUT_SETTINGS).selectCurrentStatement).toContain("disconnectSidebarConnection");
   });
 
@@ -352,16 +352,16 @@ describe("shortcutRegistry editor actions", () => {
   });
 
   it("resolves the close-other-tabs default per platform and heals cross-platform synced defaults", () => {
-    // 本测试环境（darwin）：默认应为 macOS 组合
+    // This test environment (darwin): defaults should be the macOS combos
     expect(DEFAULT_SHORTCUT_SETTINGS.closeOtherTabs).toBe(closeOtherTabsDefaultShortcut());
     expect(closeOtherTabsDefaultShortcut("MacIntel")).toBe("Alt+Mod+W");
-    // Windows/Linux 不含 Ctrl+Alt（AltGr）也不含 Ctrl+Shift+W（浏览器关窗保留键）
+    // Windows/Linux exclude Ctrl+Alt (AltGr) and Ctrl+Shift+W (browser-reserved close-window key)
     expect(closeOtherTabsDefaultShortcut("Win32")).toBe("Shift+Alt+W");
     expect(closeOtherTabsDefaultShortcut("Linux x86_64")).toBe("Shift+Alt+W");
-    // 云同步把另一平台的默认值带过来：视为未自定义，按本机平台还原
+    // Cloud sync brought over another platform's defaults: treat as not customized and restore per the local platform
     expect(normalizeShortcutSettings({ closeOtherTabs: "Alt+Mod+W" }).closeOtherTabs).toBe(closeOtherTabsDefaultShortcut());
     expect(normalizeShortcutSettings({ closeOtherTabs: "Shift+Alt+W" }).closeOtherTabs).toBe(closeOtherTabsDefaultShortcut());
-    // 用户真正自定义的组合原样保留
+    // Combos the user really customized are kept as-is
     expect(normalizeShortcutSettings({ closeOtherTabs: "Shift+Mod+O" }).closeOtherTabs).toBe("Shift+Mod+O");
   });
 
@@ -411,13 +411,13 @@ describe("shortcutRegistry editor actions", () => {
       scope: "global",
       defaultShortcut: "",
     });
-    // 无默认键位：保持未绑定状态，由用户在设置里自行分配
+    // No default key: stays unbound for the user to assign in settings
     expect(DEFAULT_SHORTCUT_SETTINGS.closeAllTabs).toBe("");
     expect(normalizeShortcutSettings({}).closeAllTabs).toBe("");
     expect(normalizeShortcutSettings({ closeAllTabs: "Shift+Mod+Alt+W" }).closeAllTabs).toBe("Shift+Mod+Alt+W");
     expect(normalizeShortcutSettings({ closeAllTabs: "" }).closeAllTabs).toBe("");
     const event = { key: "w", shiftKey: true, metaKey: true, altKey: true };
-    // 显式分配后生效；默认未绑定时永不触发
+    // Takes effect once explicitly assigned; never triggers while unbound by default
     expect(isCloseAllTabsShortcut(event, { closeAllTabs: "Shift+Mod+Alt+W" }, "MacIntel")).toBe(true);
     expect(isCloseAllTabsShortcut(event, {}, "MacIntel")).toBe(false);
   });
@@ -476,7 +476,7 @@ describe("shortcutRegistry editor actions", () => {
     expect(shortcuts.redo).toBe("Shift+Mod+Z");
     expect(shortcuts.selectAll).toBe("Mod+A");
     expect(shortcuts.extendSelection).toBe("Alt+W");
-    // 测试平台（Linux runner）解析为非 mac 默认键；mac 变体在下方单独断言。
+    // The test platform (Linux runner) resolves to the non-mac default key; the mac variant is asserted separately below.
     expect(shortcuts.addNextSelectionOccurrence).toBe(selectionOccurrenceDefaultShortcut("addNextSelectionOccurrence"));
     expect(shortcuts.selectAllSelectionOccurrences).toBe(selectionOccurrenceDefaultShortcut("selectAllSelectionOccurrences"));
     expect(shortcuts.uppercaseSelection).toBe("Shift+Alt+U");
@@ -614,11 +614,11 @@ describe("shortcutRegistry editor actions", () => {
     expect(isReservedShortcut("Meta+H", "MacIntel")).toBe(true);
     expect(isReservedShortcut("Cmd+H", "MacIntel")).toBe(true);
     expect(isReservedShortcut("Alt+Mod+H", "MacIntel")).toBe(true);
-    // eventToShortcut 记录的 ⌥⌘H 顺序是 Mod+Alt+H（修饰键顺序不同），比较必须不敏感于顺序。
+    // eventToShortcut records ⌥⌘H as Mod+Alt+H (different modifier order), so the comparison must be order-insensitive.
     expect(isReservedShortcut("Mod+Alt+H", "MacIntel")).toBe(true);
     expect(isReservedShortcut("Meta+Alt+H", "MacIntel")).toBe(true);
-    // 反例：Ctrl+H / Control+H 是同一物理组合（CodeMirror 的 deleteCharBackward），
-    // 不是 Dataz 应用菜单的 accelerator，绝不能误判为保留键。
+    // Counterexample: Ctrl+H / Control+H are the same physical combo (CodeMirror's deleteCharBackward),
+    // not a Dataz app menu accelerator, and must never be mistaken for a reserved key.
     expect(isReservedShortcut("Ctrl+H", "MacIntel")).toBe(false);
     expect(isReservedShortcut("Control+H", "MacIntel")).toBe(false);
     expect(isReservedShortcut("Shift+Mod+H", "MacIntel")).toBe(false);
@@ -629,45 +629,45 @@ describe("shortcutRegistry editor actions", () => {
   });
 
   it("repairs a mac-synced reserved replace/find shortcut to the platform default", () => {
-    // 云同步把 Windows 上的 Ctrl+H 当作 replace 显式配置带到 macOS，此处应修复
-    // 为该动作在 macOS 上的平台默认值 Mod+R（而不是清空），确保 ⌘H 不被劫持。
+    // Cloud sync carried Windows' Ctrl+H as an explicit replace binding to macOS; this should be repaired
+    // to the action's macOS platform default Mod+R (rather than cleared), so ⌘H isn't hijacked.
     expect(normalizeShortcutSettings({ replace: "Mod+H" }, "MacIntel").replace).toBe("Mod+R");
     expect(normalizeShortcutSettings({ replace: "Meta+H" }, "MacIntel").replace).toBe("Mod+R");
     expect(normalizeShortcutSettings({ replace: "Alt+Mod+H" }, "MacIntel").replace).toBe("Mod+R");
-    // eventToShortcut 记录的 ⌥⌘H 是 Mod+Alt+H，两个顺序都必须修复到平台默认值。
+    // eventToShortcut records ⌥⌘H as Mod+Alt+H; both orders must be repaired to the platform default.
     expect(normalizeShortcutSettings({ replace: "Mod+Alt+H" }, "MacIntel").replace).toBe("Mod+R");
     expect(normalizeShortcutSettings({ find: "Mod+H" }, "MacIntel").find).toBe("Mod+F");
-    // ⌃H 不是保留键：手工编辑或同步进来的 ⌃H 绑定原样保留，绝不修复。
+    // ⌃H isn't a reserved key: hand-edited or synced ⌃H bindings are kept as-is, never repaired.
     expect(normalizeShortcutSettings({ replace: "Ctrl+H" }, "MacIntel").replace).toBe("Ctrl+H");
-    // 未保留的 Shift+Mod+H 原样保留，其他动作的默认值不受影响。
+    // The non-reserved Shift+Mod+H is kept as-is, and other actions' defaults are unaffected.
     expect(normalizeShortcutSettings({ replace: "Shift+Mod+H" }, "MacIntel").replace).toBe("Shift+Mod+H");
     expect(normalizeShortcutSettings({ replace: "Mod+R" }, "MacIntel").replace).toBe("Mod+R");
     expect(normalizeShortcutSettings({ replace: "Mod+H" }, "MacIntel").find).toBe("Mod+F");
-    // Windows/Linux 上 Mod+H = Ctrl+H 必须原样保留（正常的替换键）。
+    // On Windows/Linux Mod+H = Ctrl+H must be kept as-is (the normal replace key).
     expect(normalizeShortcutSettings({ replace: "Mod+H" }, "Win32").replace).toBe("Mod+H");
     expect(normalizeShortcutSettings({ replace: "Mod+H" }, "Linux x86_64").replace).toBe("Mod+H");
   });
 
   it("clears a reserved-key repair when the platform default is already occupied by an explicit config", () => {
-    // find 的平台默认值是 Mod+F。若用户把 formatSql 显式配置为 Mod+F、而 find 又被
-    // 云同步/旧配置带入 macOS 保留键 ⌘H，修复会把 find 还原成 Mod+F，恰好抢占
-    // formatSql——QueryEditor.vue 的 keymap 里 find 绑定注册在 formatSql 之前，
-    // 先匹配先执行，formatSql 就永远不可达了。用户显式配置必须赢，因此被占用的
-    // 修复动作只能清空（"" = 未绑定），而不是把默认值强加回去。
+    // find's platform default is Mod+F. If the user explicitly set formatSql to Mod+F and find was
+    // carried in by cloud sync/old config as the macOS reserved key ⌘H, repair would restore find to Mod+F and take over
+    // formatSql: QueryEditor.vue's keymap registers find before formatSql,
+    // first match runs first, so formatSql would become unreachable. The user's explicit config must win, so a repaired action
+    // whose default is taken can only be cleared ("" = unbound), not forced back to the default.
     const findOccupied = normalizeShortcutSettings({ find: "Mod+H", formatSql: "Mod+F" }, "MacIntel");
     expect(findOccupied.find).toBe("");
     expect(findOccupied.formatSql).toBe("Mod+F");
-    // 同理由 replace 的平台默认值 Mod+R 与显式配置的 formatSql 冲突时清空 replace。
+    // Likewise, clear replace when its platform default Mod+R conflicts with an explicitly configured formatSql.
     const replaceOccupied = normalizeShortcutSettings({ replace: "Mod+H", formatSql: "Mod+R" }, "MacIntel");
     expect(replaceOccupied.replace).toBe("");
     expect(replaceOccupied.formatSql).toBe("Mod+R");
-    // 无占用时仍按原逻辑修复到平台默认值。
+    // With no conflict, repair to the platform default as before.
     expect(normalizeShortcutSettings({ replace: "Mod+H" }, "MacIntel").replace).toBe("Mod+R");
     expect(normalizeShortcutSettings({ find: "Mod+H" }, "MacIntel").find).toBe("Mod+F");
-    // 占用者仅来自默认（未显式配置）时不清空；⌃H 不是保留键，也原样保留。
+    // Don't clear when the occupant only comes from defaults (not explicitly configured); ⌃H isn't a reserved key and is kept as-is.
     expect(normalizeShortcutSettings({ find: "Mod+H", replace: "Ctrl+H" }, "MacIntel").find).toBe("Mod+F");
     expect(normalizeShortcutSettings({ replace: "Ctrl+H" }, "MacIntel").replace).toBe("Ctrl+H");
-    // 非 mac 平台 Mod+H = Ctrl+H 不是保留键，原样保留且不触发清空。
+    // On non-mac platforms Mod+H = Ctrl+H isn't a reserved key; kept as-is and doesn't trigger clearing.
     const windows = normalizeShortcutSettings({ find: "Mod+H", formatSql: "Mod+F" }, "Win32");
     expect(windows.find).toBe("Mod+H");
     expect(windows.formatSql).toBe("Mod+F");
@@ -675,20 +675,20 @@ describe("shortcutRegistry editor actions", () => {
 
   describe("findCrossScopeShortcutConflicts", () => {
     it("reports the intentional cross-scope overlaps in the defaults", () => {
-      // 默认配置里确实存在跨作用域同键，这是设计使然；设置界面把它作为“提示”
-      // 展示，而 normalizeShortcutSettings 的占用判定刻意不管它们。
+      // The default config does contain cross-scope duplicate keys by design; the settings UI shows them as "warnings",
+      // and normalizeShortcutSettings' occupancy check deliberately ignores them.
       const conflicts = findCrossScopeShortcutConflicts(DEFAULT_SHORTCUT_SETTINGS);
       expect(conflicts.find).toContain("focusSearch");
       expect(conflicts.focusSearch).toContain("find");
       expect(conflicts.acceptCompletion).toContain("toggleTranspose");
       expect(conflicts.explainSql).toContain("editSidebarConnection");
-      // Shift+Mod+D 与 Mod+Shift+D 经 formatShortcut 规范化后同键。
+      // Shift+Mod+D and Mod+Shift+D are the same key after formatShortcut normalization.
       expect(conflicts.viewTableDdl).toContain("editTableStructure");
     });
 
     it("never reports same-scope duplicates (those are blocking conflicts)", () => {
-      // uppercaseSelection 改成 Mod+A 只与同作用域的 selectAll 重复，
-      // 跨作用域提示不应把它列出来——那属于 findShortcutConflict 的职责。
+      // Changing uppercaseSelection to Mod+A only duplicates selectAll in the same scope;
+      // cross-scope warnings shouldn't list it, since that's findShortcutConflict's job.
       const shortcuts = normalizeShortcutSettings({ uppercaseSelection: "Mod+A" });
       expect(findShortcutConflict("uppercaseSelection", shortcuts.uppercaseSelection, shortcuts)).toBe("selectAll");
       expect(findCrossScopeShortcutConflicts(shortcuts).uppercaseSelection).toBeUndefined();
@@ -701,13 +701,13 @@ describe("shortcutRegistry editor actions", () => {
       const conflicts = findCrossScopeShortcutConflicts(shortcuts);
       expect(conflicts.find).toBeUndefined();
       expect(conflicts.focusSearch).toBeUndefined();
-      // goToColumn 默认未绑定，也不参与比较。
+      // goToColumn is unbound by default and isn't compared.
       expect(conflicts.goToColumn).toBeUndefined();
     });
 
     it("resolves platform-dependent keys before comparing", () => {
-      // Win32 上 Mod+F 展开为 Ctrl+F，两边仍然是同键，提示照旧成立；
-      // 未自定义的组合也不会被误判。
+      // On Win32 Mod+F expands to Ctrl+F, so both sides are still the same key and the warning still holds;
+      // uncustomized combos aren't misjudged either.
       const windows = findCrossScopeShortcutConflicts(normalizeShortcutSettings(undefined, "Win32"), "Win32");
       expect(windows.find).toContain("focusSearch");
       const mac = findCrossScopeShortcutConflicts(normalizeShortcutSettings(undefined, "MacIntel"), "MacIntel");
@@ -724,8 +724,8 @@ describe("shortcutRegistry editor actions", () => {
 
   describe("filterShortcutConflictsByVisibleIds", () => {
     it("keeps a conflict whose partner row is filtered out (detection stays global)", () => {
-      // find(editor) <-> focusSearch(global) 默认跨作用域同键；搜索只留下 find
-      // 一行时，这组重叠仍要计入徽章——对方行被过滤不代表冲突消失。
+      // find (editor) <-> focusSearch (global) share a key across scopes by default; when search leaves only the find
+      // row, this overlap still counts toward the badge: the other row being filtered out doesn't make the conflict go away.
       const conflicts = findCrossScopeShortcutConflicts(DEFAULT_SHORTCUT_SETTINGS);
       const filtered = filterShortcutConflictsByVisibleIds(conflicts, new Set<ShortcutActionId>(["find"]));
       expect(filtered.find).toContain("focusSearch");
@@ -741,7 +741,7 @@ describe("shortcutRegistry editor actions", () => {
         if (conflict) l1[definition.id] = conflict;
       }
       expect(Object.keys(l1).sort()).toEqual(["explainSql", "formatSql"]);
-      // 只留冲突一方时整组保留；可见集与冲突无关或为空时返回空映射。
+      // Keeping only one side of a conflict keeps the whole group; when the visible set is unrelated to conflicts or empty, return an empty map.
       expect(filterShortcutConflictsByVisibleIds(l1, new Set<ShortcutActionId>(["explainSql"]))).toEqual(l1);
       expect(filterShortcutConflictsByVisibleIds(l1, new Set<ShortcutActionId>(["goToColumn"]))).toEqual({});
       expect(filterShortcutConflictsByVisibleIds(l1, new Set())).toEqual({});
@@ -750,9 +750,9 @@ describe("shortcutRegistry editor actions", () => {
 
   describe("gotoLine", () => {
     it("resolves the platform default and maps it to the CodeMirror key", () => {
-      // macOS 的 ⌃G 已分配给「选中下一个相同词」（JetBrains 风格），沿用
-      // CodeMirror 搜索键位里原本就指向 gotoLine 的 ⌘⌥G；Windows/Linux 用
-      // VS Code / SSMS 惯例的 Ctrl+G。
+      // On macOS ⌃G is assigned to "select next occurrence" (JetBrains style), so gotoLine uses
+      // ⌘⌥G, which CodeMirror's search keymap already pointed at gotoLine; Windows/Linux use
+      // Ctrl+G per VS Code / SSMS convention.
       expect(gotoLineDefaultShortcut("MacIntel")).toBe("Mod+Alt+G");
       expect(gotoLineDefaultShortcut("Win32")).toBe("Mod+G");
       expect(gotoLineDefaultShortcut("Linux x86_64")).toBe("Mod+G");
@@ -770,17 +770,17 @@ describe("shortcutRegistry editor actions", () => {
     });
 
     it("re-resolves a cloud-synced default from the other platform", () => {
-      // 云同步会把另一平台的默认值当成显式配置带过来，解析后必须回到本机平台默认。
+      // Cloud sync carries another platform's defaults over as explicit config; after parsing they must revert to the local platform default.
       expect(normalizeShortcutSettings({ gotoLine: "Mod+Alt+G" }, "Win32").gotoLine).toBe("Mod+G");
       expect(normalizeShortcutSettings({ gotoLine: "Mod+G" }, "MacIntel").gotoLine).toBe("Mod+Alt+G");
-      // 用户真正自定义的组合原样保留，清空仍然表示「不绑定」。
+      // Combos the user really customized are kept as-is; clearing still means "unbound".
       expect(normalizeShortcutSettings({ gotoLine: "Alt+Mod+Shift+L" }, "Win32").gotoLine).toBe("Alt+Mod+Shift+L");
       expect(normalizeShortcutSettings({ gotoLine: "" }, "Win32").gotoLine).toBe("");
     });
 
     it("never collides with the same-scope selection-occurrence shortcuts", () => {
-      // 非 mac 的 Mod+G 展开后是 Ctrl+G，恰好等于 mac 上
-      // addNextSelectionOccurrence 的默认键；两者分属不同平台，不能互相判为冲突。
+      // Non-mac Mod+G expands to Ctrl+G, which happens to equal mac's
+      // addNextSelectionOccurrence default; they belong to different platforms and must not be flagged as conflicting.
       for (const platform of ["MacIntel", "Win32", "Linux x86_64"]) {
         const shortcuts = normalizeShortcutSettings(undefined, platform);
         expect(shortcuts.gotoLine).toBe(gotoLineDefaultShortcut(platform));
@@ -804,7 +804,7 @@ describe("shortcutRegistry editor actions", () => {
     it("maps the default to a CodeMirror key that no default binding uses", () => {
       expect(shortcutToCodeMirrorKey(DEFAULT_SHORTCUT_SETTINGS.goToLastEditLocation)).toBe("Shift-Mod-Backspace");
       expect(formatShortcut(DEFAULT_SHORTCUT_SETTINGS.goToLastEditLocation, "Win32")).toBe("Ctrl+Shift+Backspace");
-      // CodeMirror 默认键位表只占用 Backspace / Mod-Backspace，Shift+Mod+Backspace 为空闲键位。
+      // CodeMirror's default keymap only uses Backspace / Mod-Backspace; Shift+Mod+Backspace is free.
       expect(findShortcutConflict("goToLastEditLocation", DEFAULT_SHORTCUT_SETTINGS.goToLastEditLocation, DEFAULT_SHORTCUT_SETTINGS, "Win32")).toBeNull();
       expect(findShortcutConflict("goToLastEditLocation", DEFAULT_SHORTCUT_SETTINGS.goToLastEditLocation, DEFAULT_SHORTCUT_SETTINGS, "MacIntel")).toBeNull();
     });
@@ -815,8 +815,8 @@ describe("shortcutRegistry editor actions", () => {
   });
 
   describe("resolveCapturedShortcutEdit", () => {
-    // #9881：设置面板「应用」点了毫无反应、「应用并关闭」每次都弹未保存确认，
-    // 根因就是捕获到的组合被落盘口径改写，草稿和 store 值再也对不上。
+    // #9881: the settings panel's "Apply" did nothing and "Apply and close" prompted about unsaved changes every time;
+    // the root cause was that the captured combo was rewritten by the persistence normalization, so the draft and store value never matched.
     const macDefaults = normalizeShortcutSettings(undefined, "MacIntel");
     const crossPlatformCases: [ShortcutActionId, string][] = [
       ["closeOtherTabs", "Shift+Alt+W"],
@@ -835,7 +835,7 @@ describe("shortcutRegistry editor actions", () => {
         const edit = resolveCapturedShortcutEdit(actionId, shortcut, macDefaults, "MacIntel");
 
         expect(edit.rejectedByPlatformDefault).toBe(true);
-        // 落盘值是该动作本机平台的默认键，绝不能用它当草稿值写入
+        // The persisted value is the action's local platform default key and must never be written as the draft value
         expect(edit.shortcuts[actionId]).not.toBe(shortcut);
       }
     });
@@ -846,7 +846,7 @@ describe("shortcutRegistry editor actions", () => {
       expect(edit.rejectedByPlatformDefault).toBe(false);
       expect(edit.changed).toBe(true);
       expect(edit.shortcuts.executeSql).toBe("Shift+Ctrl+U");
-      // 关键不变式：草稿再走一遍落盘口径不会被改写，否则“未保存”永远消不掉
+      // Key invariant: running the draft through persistence normalization again doesn't rewrite it, otherwise "unsaved" never clears
       expect(normalizeShortcutSettings(edit.shortcuts, "MacIntel")).toEqual(edit.shortcuts);
     });
 

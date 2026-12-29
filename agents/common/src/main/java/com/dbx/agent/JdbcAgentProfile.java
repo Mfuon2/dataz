@@ -90,8 +90,8 @@ public class JdbcAgentProfile {
             nativeTableDdlSupported,
             objectSourceSupported,
             triggersSupported,
-            // 默认对 schema pattern 里的 _ / % 通配符转义（getSearchStringEscape()），
-            // HANA 的 _SYS_RT 等含下划线 schema 依赖它避免误匹配。
+            // Escape the _ / % wildcards in schema patterns by default (getSearchStringEscape());
+            // HANA schemas with underscores such as _SYS_RT rely on this to avoid false matches.
             true
         );
     }

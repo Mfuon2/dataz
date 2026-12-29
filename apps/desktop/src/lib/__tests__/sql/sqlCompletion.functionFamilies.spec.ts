@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSqlCompletionItems, getSqlFunctionSignatureHelp } from "@/lib/sql/sqlCompletion";
 import type { DatabaseType } from "@/types/database";
 
-/** 在 `SELECT xxx` 后触发补全，返回候选项；`prefix` 通常取函数名去掉最后一个字符 */
+/** Triggers completion after `SELECT xxx` and returns the candidates; `prefix` is usually the function name minus its last character */
 function completionItems(prefix: string, databaseType: DatabaseType) {
   const sql = `SELECT ${prefix}`;
   return buildSqlCompletionItems(sql, sql.length, { databaseType, tables: [], columnsByTable: new Map() });
@@ -58,9 +58,9 @@ describe("SQL function completion across dialects", () => {
     expect(functionItem("STRFTIME", "duckdb")).toMatchObject({ type: "function" });
     expect(functionItem("LIST_VALUE", "duckdb")).toMatchObject({ type: "function", apply: expect.stringContaining("LIST_VALUE(") });
     expect(functionItem("STRING_SPLIT", "duckdb")).toMatchObject({ type: "function" });
-    // DuckDB 复用 PG 的语法模板
+    // DuckDB reuses the PG syntax templates
     expect(functionItem("POSITION", "duckdb")?.apply).toBe("POSITION(${substring} IN ${string})");
-    // PG 基线函数同样可用
+    // PG baseline functions are available too
     expect(functionItem("DATE_TRUNC", "duckdb")).toMatchObject({ type: "function" });
   });
 

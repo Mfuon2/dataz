@@ -2342,7 +2342,6 @@ mod tests {
                 serde_json::from_slice(&std::fs::read(directory.join(".dbx-store.json")).unwrap()).unwrap();
             assert_eq!(store["name"], manifest["name"]);
             assert_eq!(store["description"], manifest["description"]);
-            assert_eq!(store["localizations"]["zh-CN"]["name"], manifest["name"]);
             assert_eq!(store["icon"], "assets/plugin.svg");
             assert_eq!(store["license"], "Apache-2.0");
             assert!(store.get("version").is_none());

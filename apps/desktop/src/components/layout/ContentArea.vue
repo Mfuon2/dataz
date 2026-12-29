@@ -490,8 +490,8 @@ const showPackageMembers = computed(() => {
   return (type === "oracle" || type === "oceanbase-oracle" || type === "dameng") && (source === "PACKAGE" || source === "PACKAGE_BODY");
 });
 /**
- * 源码 tab 正在显示的包。编辑器拿它把包内的裸名解析成这个包的成员：包头里点声明跳到包体
- * 实现，包体里点调用就地跳转，而不是按名字去数据字典找一个并不存在的独立过程。
+ * The package shown in the source tab. The editor uses it to resolve bare names inside the package as its members: clicking a declaration in the spec jumps to
+ * the body implementation, and clicking a call in the body jumps in place, instead of looking up a nonexistent standalone procedure in the data dictionary by name.
  */
 const packageSourceIdentity = computed<OraclePackageSourceContext | undefined>(() => {
   if (!showPackageMembers.value) return undefined;
@@ -596,7 +596,7 @@ function openTriggerSourceParent() {
 function viewObjectDependencySql(context: ObjectDependencyTarget, sql: string) {
   queryStore.createTab(context.connectionId, context.database, t("objectDependencies.viewSql"), "query", context.schema, sql, context.catalog, { forceNew: true });
 }
-// 表数据工具箱的「导入数据」与侧边栏、对象浏览器共用同一条能力判断：未适配导入的引擎（如 HANA）不出现入口。
+// The table data toolbox's "Import data" shares the capability check with the sidebar and object browser: engines without import support (e.g. HANA) show no entry.
 const canOpenTableImport = computed(() => supportsTableImport(activeEffectiveDatabaseType.value));
 const activeVectorConnection = computed(() => connectionStore.getConfig(props.activeTab.connectionId) ?? props.activeConnection);
 const activeDataTabExecutionDatabase = computed(() => dataTabExecutionDatabase(props.activeConnection, props.activeTab.database, activeDataTabTableMeta.value?.catalog));
@@ -778,7 +778,7 @@ function resultRunColorStyle(runId: string, active: boolean): CSSProperties | un
 }
 
 const activeResultColor = computed(() => (hasQueryOutput.value ? resultRunColor(props.activeTab.activeResultRunId) : ""));
-// 结果集页签/列表的名称是否带库名，由编辑器设置控制（默认带库名）
+// Whether result tab/list names include the database name is controlled by an editor setting (included by default)
 const includeResultSourceDatabase = computed(() => settingsStore.editorSettings.showResultSourceDatabase);
 const resultTabNamingMode = computed(() => settingsStore.editorSettings.resultTabNamingMode);
 const preferResultTabComments = computed(() => settingsStore.editorSettings.resultTabPreferComments);
@@ -872,7 +872,7 @@ async function copySelectedResultQueries(items: ResultSetItem[]) {
     toast(t("grid.copyFailed", { message: error?.message || String(error) }), 5000);
   }
 }
-// 结果标签优先显示来源（表名），历史批次缺少来源信息时按批次 SQL 重新解析
+// Result labels prefer the source (table name); older batches without source info re-parse the batch SQL
 const resultRuns = computed(() =>
   resultRunItems(props.activeTab, {
     includeSourceDatabase: includeResultSourceDatabase.value,
@@ -1428,20 +1428,20 @@ function stopRunningElapsedTimer() {
   }
 }
 
-/** 源码仍在加载（未失败）时的开始时间；用于耗时显示与 rAF 循环的续期判断。 */
+/** Start time while source is still loading (not failed); used for the elapsed display and rAF loop renewal. */
 function pendingSourceLoadStartedAt(): number | undefined {
   const load = props.activeTab.sourceLoad;
   return load && !load.error ? load.startedAt : undefined;
 }
 
-/** DDL 新标签仍在加载（未失败）时的开始时间；与源码加载共用同一个 rAF 循环。 */
+/** Start time while a new DDL tab is still loading (not failed); shares the rAF loop with source loading. */
 function pendingDdlLoadStartedAt(): number | undefined {
   const load = props.activeTab.ddlLoad;
   return load && !load.error ? load.startedAt : undefined;
 }
 
-// 一个 rAF 循环同时驱动「查询执行中」「对象源码加载中」「DDL 加载中」三个耗时显示：
-// issue #9035 的核心体感就是「不知道要等多久」，所以源码加载也要显示已耗时。
+// One rAF loop drives three elapsed displays: "query running", "object source loading" and "DDL loading":
+// the core complaint in issue #9035 was "no idea how long to wait", so source loading shows elapsed time too.
 function updateRunningElapsed() {
   const startedAt = props.activeTab.queryExecutionStartedAt;
   queryRunningElapsed.value = props.activeTab.isExecuting && startedAt ? Math.max(0, Date.now() - startedAt) : 0;
@@ -2215,10 +2215,10 @@ function dispatchBeforeResultTabSwitch() {
 }
 
 /**
- * 点击结果标签：切换显示的同时固定该结果（issue #9975、#13306、#14599）。
- * 未固定的结果会被下一次普通查询复用/覆盖，点击后固定即可保留下来；
- * 再次点击当前已固定的结果会取消固定，无需再打开右键菜单；
- * 从其他结果标签切换过来时只切换显示，不会取消已有的固定。
+ * Clicking a result label switches to it and pins it (issue #9975, #13306, #14599).
+ * Unpinned results get reused/overwritten by the next normal query; pinning on click keeps them;
+ * clicking the currently pinned result again unpins it, without opening the context menu;
+ * switching from another result label only switches the view and never unpins existing pins.
  */
 async function selectResultRunFromTab(runId: string) {
   const wasActive = runId === props.activeTab.activeResultRunId;
@@ -2629,9 +2629,9 @@ defineExpose({
                 @parent="openTriggerSourceParent"
                 @diagnostics="openTriggerSourceDiagnostics"
               />
-              <!-- issue #9035：源码 tab 先出现再加载。pending 期间不挂载编辑器
-                 （还没有内容可编辑，也省下一次 Monaco 初始化），失败则就地重试。
-                 issue #9387：DDL 新标签同样先出 tab 再加载，失败就地显示错误。 -->
+              <!-- issue #9035: the source tab appears first, then loads. While pending the editor isn't mounted
+                 (there's nothing to edit yet, and it saves a Monaco init); on failure retry in place.
+                 issue #9387: new DDL tabs also appear first then load, showing errors in place on failure. -->
               <div v-if="retainTriggerSourceEditor && activeTab.sourceLoad" class="flex shrink-0 items-center gap-2 px-3 py-2 text-sm" data-object-source-refresh-state>
                 <Loader2 v-if="!activeTab.sourceLoad.error" class="h-4 w-4 animate-spin" />
                 <p v-if="activeTab.sourceLoad.error" class="min-w-0 flex-1 break-words text-destructive">{{ activeTab.sourceLoad.error }}</p>

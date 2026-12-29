@@ -939,7 +939,7 @@ describe("DatabaseUserAdmin MySQL grant loading", () => {
     const grantOptionInput = grantOptionLabel?.querySelector<HTMLInputElement>('input[type="checkbox"]');
 
     expect(grantOptionInput?.checked).toBe(true);
-    // MySQL 的权限编辑改为按数据库/表配置授权范围（与新增用户一致），固定的权限按钮由范围编辑器取代
+    // MySQL privilege editing now configures grant scope per database/table (same as adding a user); the fixed privilege buttons are replaced by the scope editor
     expect(root.querySelector('input[placeholder="userAdmin.searchDatabase"]')).not.toBeNull();
   });
 
@@ -1018,7 +1018,7 @@ function findButton(text: string): HTMLButtonElement | undefined {
   return Array.from(root?.querySelectorAll("button") ?? []).find((button) => button.textContent?.trim() === text);
 }
 
-// 权限编辑面板与新增用户弹窗复用同一个授权范围编辑器，断言弹窗内的控件时需要限定在弹窗范围内
+// The privilege edit panel and the add-user dialog share the same grant scope editor, so assertions on dialog controls must be scoped to the dialog
 function findDialogButton(text: string): HTMLButtonElement | undefined {
   const dialog = root?.querySelector('[data-test-dialog="true"]');
   return Array.from(dialog?.querySelectorAll("button") ?? []).find((button) => button.textContent?.trim() === text);
@@ -1248,7 +1248,7 @@ describe("DatabaseUserAdmin MySQL global scope", () => {
     findButton("userAdmin.globalScope")?.click();
     await nextTick();
 
-    // 全局作用域没有表级粒度，不应出现表范围控件
+    // Global scope has no table-level granularity, so table scope controls shouldn't appear
     expect(findButton("userAdmin.specificTables")).toBeUndefined();
 
     findButton("userAdmin.grant")?.click();

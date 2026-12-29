@@ -32,8 +32,8 @@ public final class DatabendAgent extends ConfiguredJdbcAgent {
         false,
         false,
         false,
-        // databend 的 getSearchStringEscape() 返回 '\'，但 getTables/getProcedures 把 _ 当字面量且忽略转义，
-        // 对含 _ 的库名（如 my_db）转义后返回 0 行（#8114），故关闭 schema 通配符转义。
+        // databend returns '\' from getSearchStringEscape() but treats _ literally in getTables/getProcedures and ignores
+        // the escape, so escaped names with _ (e.g. my_db) return 0 rows (#8114); schema wildcard escaping is turned off.
         false
     );
 

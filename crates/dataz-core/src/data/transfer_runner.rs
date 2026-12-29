@@ -878,9 +878,9 @@ where
             }
         }
         let skip_suffix = if !object_outcome.skipped.is_empty() && failed_tables.is_empty() {
-            format!("，跳过 {} 个已存在对象", object_outcome.skipped.len())
+            format!("Skipped {} existing object(s)", object_outcome.skipped.len())
         } else if !object_outcome.skipped.is_empty() {
-            format!("；跳过 {} 个已存在对象", object_outcome.skipped.len())
+            format!("; skipped {} existing object(s)", object_outcome.skipped.len())
         } else {
             String::new()
         };

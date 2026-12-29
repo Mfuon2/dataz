@@ -10260,7 +10260,7 @@ export default withEnglishFallback({
     loadingFonts: "Chargement des polices...",
     noFontsFound: "Aucune police trouvée",
     useCustomFont: "Utiliser « {font} »",
-    languageTitle: "Language / 语言",
+    languageTitle: "Langue / Language",
     fontSize: "Taille de police",
     sqlLineHeight: "Hauteur de ligne",
     toolbarTitle: "Barre d'outils",

@@ -145,21 +145,21 @@ export interface ShortcutDefinition {
 
 export type ShortcutSettings = Record<ShortcutActionId, string>;
 
-// closeOtherTabs 的平台相关默认键。Windows/Linux 不用 Alt+Mod（= Ctrl+Alt，
-// 与国际键盘 AltGr 字符输入冲突），也不用 Ctrl+Shift+W（浏览器保留的关窗键，
-// Web 形态不可拦截）；Shift+Alt+W 无浏览器保留冲突（Firefox accesskey
-// 同为 Alt+Shift+字母，属正常应用快捷键区）。
-// 已知取舍：Windows 的 Alt+Shift 布局切换只在单独按下并释放时触发，
-// Alt+Shift+字母会正常送达应用，多语言用户如遇干扰可自定义改键。
-// macOS 的 ⌥⌘W 无上述问题
+// Platform-specific default for closeOtherTabs. Windows/Linux avoid Alt+Mod (= Ctrl+Alt, which
+// conflicts with AltGr character input on international keyboards) and Ctrl+Shift+W (the browser's
+// reserved close-window key, which the web build cannot intercept); Shift+Alt+W has no browser
+// conflict (Firefox accesskeys are also Alt+Shift+letter, which is normal app shortcut territory).
+// Known trade-off: the Windows Alt+Shift layout switch only fires when pressed and released alone,
+// so Alt+Shift+letter still reaches the app; multilingual users who are bothered can rebind it.
+// ⌥⌘W on macOS has none of these problems
 export function closeOtherTabsDefaultShortcut(platform = globalThis.navigator?.platform || ""): string {
   return isMacShortcutPlatform(platform) ? "Alt+Mod+W" : "Shift+Alt+W";
 }
 
-// 同词项选择的平台相关默认键。Windows/Linux 上 Ctrl+Mod+G 经 CodeMirror 的
-// Mod→Ctrl 展开后成为不可达的 Ctrl-Ctrl-G，且 Ctrl+G 本身是编辑器内
-// find-next（Mod-G 的非 mac 展开），因此非 mac 平台改用 JetBrains 风格的
-// Alt+J / Ctrl+Alt+Shift+J；macOS 维持 Ctrl+G / Ctrl+Cmd+G。
+// Platform-specific defaults for selecting occurrences of the same word. On Windows/Linux,
+// Ctrl+Mod+G becomes an unreachable Ctrl-Ctrl-G after CodeMirror expands Mod→Ctrl, and Ctrl+G is
+// already the editor's find-next (the non-mac expansion of Mod-G), so non-mac platforms use the
+// JetBrains-style Alt+J / Ctrl+Alt+Shift+J; macOS keeps Ctrl+G / Ctrl+Cmd+G.
 export function selectionOccurrenceDefaultShortcut(actionId: "addNextSelectionOccurrence" | "selectAllSelectionOccurrences", platform = globalThis.navigator?.platform || ""): string {
   if (isMacShortcutPlatform(platform)) {
     return actionId === "addNextSelectionOccurrence" ? "Ctrl+G" : "Ctrl+Mod+G";
@@ -185,10 +185,10 @@ export function toggleAiPanelDefaultShortcut(platform = globalThis.navigator?.pl
   return isMacShortcutPlatform(platform) ? "Ctrl+Mod+I" : "Ctrl+Alt+I";
 }
 
-// 「跳转到行」的平台默认键。Windows/Linux 上用 Ctrl+G，与 VS Code / SSMS /
-// DataGrip 的惯例一致（编辑器内查找下一个仍有 F3 与搜索面板回车）；
-// macOS 的 Ctrl+G 已分配给「选中下一个相同词」（JetBrains 风格），因此沿用
-// CodeMirror 搜索键位里原本就指向 gotoLine 的 ⌘⌥G。
+// Platform defaults for "Go to line". Windows/Linux use Ctrl+G, matching VS Code / SSMS /
+// DataGrip (find-next in the editor still has F3 and Enter in the search panel);
+// on macOS Ctrl+G is already "select next occurrence" (JetBrains style), so it keeps
+// ⌘⌥G, which CodeMirror's search keymap already maps to gotoLine.
 export function gotoLineDefaultShortcut(platform = globalThis.navigator?.platform || ""): string {
   return isMacShortcutPlatform(platform) ? "Mod+Alt+G" : "Mod+G";
 }
@@ -1140,8 +1140,8 @@ function computeNormalizedShortcutSettings(settings: Partial<ShortcutSettings> |
       const configuredValue = settings?.[definition.id];
       const platformDefault = shortcutDefaultForPlatform(definition, platform);
       let configured = typeof configuredValue === "string" ? configuredValue : platformDefault;
-      // 云同步会把另一平台的默认值当作显式配置带过来。平台默认集合内的值视为
-      // 未自定义，按本机平台重新解析；用户真正自定义的其他组合原样保留
+      // Cloud sync brings over the other platform's defaults as explicit settings. Values in the platform
+      // default set count as not customized and are re-resolved for this platform; real user customizations are kept as is
       const platformDefaults = PLATFORM_DEFAULT_SHORTCUTS[definition.id];
       if (platformDefaults?.has(configured)) {
         configured = platformDefault;
@@ -1152,10 +1152,10 @@ function computeNormalizedShortcutSettings(settings: Partial<ShortcutSettings> |
         configured = definition.defaultShortcut;
       }
       const normalized = definition.inputKind === "modifier-only" ? normalizeModifierOnlyShortcut(configured, definition.defaultShortcut) : configured;
-      // 用户显式配置（或云同步带入）的 macOS 保留键会重新劫持 ⌘H（#9068 的
-      // 配置层复现：CodeMirror 对匹配的绑定 preventDefault，AppKit 菜单的 Hide
-      // key equivalent 永远收不到），因此解析后如果命中保留键，则回退到该动作
-      // 的平台默认值——而非清空——与上面云同步跨平台默认值的修复行为保持一致。
+      // A macOS reserved key that the user configured explicitly (or cloud sync brought in) would hijack ⌘H
+      // again (the settings-level repro of #9068: CodeMirror calls preventDefault on matching bindings, so the
+      // AppKit menu's Hide key equivalent never fires). So if the resolved value is reserved, fall back to the
+      // action's platform default — not empty — consistent with the cross-platform default fix above.
       if (isReservedShortcut(normalized, platform)) {
         reservedKeyRepairedActionIds.add(definition.id);
         return [definition.id, platformDefault];
@@ -1169,7 +1169,7 @@ function computeNormalizedShortcutSettings(settings: Partial<ShortcutSettings> |
     normalized.copyCurrentRow = LEGACY_COPY_CURRENT_ROW_DEFAULT;
   }
 
-  // 新增动作的默认键可能已经被用户绑定到同作用域的其他动作。保留用户的绑定。
+  // A new action's default key may already be bound by the user to another action in the same scope. Keep the user's binding.
   for (const actionId of [...TAB_NAVIGATION_HISTORY_ACTIONS, "gotoLine", "createSidebarTable", "createSidebarDatabase"] as ShortcutActionId[]) {
     if (hasExplicitShortcut(settings, actionId)) continue;
     const definition = SHORTCUT_DEFINITIONS.find((item) => item.id === actionId);
@@ -1179,13 +1179,13 @@ function computeNormalizedShortcutSettings(settings: Partial<ShortcutSettings> |
     if (occupiedByExistingAction) normalized[actionId] = "";
   }
 
-  // 修复后的平台默认值如果被同一作用域内另一动作的显式配置占用，则清空而非套用：
-  // 默认值不是用户的选择，强加回去会让用户刻意绑定的动作变得不可达——运行时的
-  // keymap 先匹配先执行（QueryEditor.vue 中 find 绑定注册在 formatSql 之前，
-  // 二者默认都是 Mod+F 时 formatSql 永远轮不到）。用户显式配置必须赢，
-  // 占用者只统计显式配置（hasExplicitShortcut），默认值之间的“占位”不算。
-  // 与上面 TAB_NAVIGATION_HISTORY_ACTIONS 的占用判定同构；清空后由上方
-  // copyCurrentRow/editTableStructure 迁移与 tab 导航占位判定依赖的值均不受影响。
+  // If the repaired platform default is taken by another action's explicit setting in the same scope, clear it instead of applying it:
+  // the default is not the user's choice, and forcing it back would make the action the user deliberately bound unreachable — the runtime
+  // keymap runs the first match (in QueryEditor.vue the find binding is registered before formatSql, so
+  // when both default to Mod+F, formatSql never runs). Explicit user settings must win;
+  // only explicit settings count as occupants (hasExplicitShortcut), defaults "occupying" each other don't count.
+  // Same logic as the TAB_NAVIGATION_HISTORY_ACTIONS occupancy check above; clearing doesn't affect the values
+  // that the copyCurrentRow/editTableStructure migration and the tab navigation occupancy check above rely on.
   for (const actionId of reservedKeyRepairedActionIds) {
     const definition = SHORTCUT_DEFINITIONS.find((item) => item.id === actionId);
     if (!definition) continue;
@@ -1198,27 +1198,27 @@ function computeNormalizedShortcutSettings(settings: Partial<ShortcutSettings> |
 }
 
 export interface CapturedShortcutEdit {
-  /** 归一化后的完整键位表：与 store 落盘口径一致，草稿直接采用它就不会与落盘值分叉。 */
+  /** The full normalized shortcut map: matches what the store persists, so a draft that adopts it never diverges from the saved value. */
   shortcuts: ShortcutSettings;
   /**
-   * 用户按下的组合命中了“另一平台的默认键”规则：落盘时该字面量会被换成本机平台
-   * 的默认键，所以这个组合在本平台不可能被保存（见上方 PLATFORM_DEFAULT_SHORTCUTS）。
+   * The combination the user pressed hits the "other platform's default" rule: on save this literal would be replaced by
+   * this platform's default, so the combination can never be saved on this platform (see PLATFORM_DEFAULT_SHORTCUTS above).
    */
   rejectedByPlatformDefault: boolean;
-  /** 归一化是否改动了任意一行（跨平台默认键、旧默认键、遗留迁移都会改动）。 */
+  /** Whether normalization changed any row (cross-platform defaults, old defaults and legacy migrations all do). */
   changed: boolean;
 }
 
 /**
- * 捕获阶段的归一化：把用户在设置面板按下的组合先过一遍落盘时会走的
- * `normalizeShortcutSettings`，让草稿始终是持久化值的**不动点**。
+ * Capture-time normalization: runs the combination the user pressed in the settings panel through the same
+ * `normalizeShortcutSettings` used on save, so the draft is always a **fixed point** of the persisted value.
  *
- * 设置面板的“有无未保存改动”是拿草稿和 store 里的值做 JSON 比较
- * （`editorSettingsDraftChanged`）得来的：草稿里只要存在一个会被落盘口径改写的
- * 值，这个比较就永远为真——「应用」看起来毫无反应，「应用并关闭」每次都弹
- * “未保存的更改”，改了多少次都存不进去（#9881：把「关闭其他标签页」改成 ⇧⌥W，
- * 落盘时被跨平台默认键规则换回 ⌥⌘W）。调用方拿到结果后必须采用 `shortcuts`，
- * 并在 `rejectedByPlatformDefault` 为真时提示用户换一个组合。
+ * The settings panel's "unsaved changes" state is a JSON comparison of the draft with the store value
+ * (`editorSettingsDraftChanged`): if the draft holds any value the save path would rewrite, that
+ * comparison is always true — "Apply" appears to do nothing and "Apply and close" always shows
+ * "Unsaved changes", no matter how often you save (#9881: changing "Close other tabs" to ⇧⌥W,
+ * which the cross-platform default rule turned back into ⌥⌘W on save). Callers must adopt `shortcuts`
+ * from the result and ask the user to pick another combination when `rejectedByPlatformDefault` is true.
  */
 export function resolveCapturedShortcutEdit(actionId: ShortcutActionId, shortcut: string, shortcuts: ShortcutSettings, platform = globalThis.navigator?.platform || ""): CapturedShortcutEdit {
   const next = normalizeShortcutSettings({ ...shortcuts, [actionId]: shortcut }, platform);
@@ -1253,25 +1253,25 @@ export function formatShortcut(shortcut: string, platform = globalThis.navigator
     .join("+");
 }
 
-// macOS 上由系统/应用菜单占用的快捷键（Dataz 自己的应用子菜单，
-// src-tauri/src/lib.rs）：
-//   Mod+H      Hide，⌘H
-//   Alt+Mod+H  Hide Others，⌥⌘H
-// Web 视图中任何绑定只要 preventDefault 都会挡住 AppKit 的菜单 key
-// equivalent —— 这正是 #9068 里 ⌘H 打开替换面板、应用无法隐藏的机制，
-// 所以配置层必须把这些键从所有可绑定动作中排除出去。
-// 刻意不包含 ⌘M（Minimize）与 ⌘Q（Quit）：它们不在报告的问题范围内，
-// 加入会静默解绑已有用户配置；将来如需覆盖，扩展该集合即可。
+// Shortcuts taken by the system/app menu on macOS (Dataz's own app submenu,
+// src-tauri/src/lib.rs):
+//   Mod+H      Hide, ⌘H
+//   Alt+Mod+H  Hide Others, ⌥⌘H
+// In the web view, any binding that calls preventDefault blocks AppKit's menu key
+// equivalent — the mechanism behind #9068, where ⌘H opened the replace panel and the app could not hide,
+// so the settings layer must exclude these keys from every bindable action.
+// ⌘M (Minimize) and ⌘Q (Quit) are deliberately excluded: they are outside the reported issue, and
+// adding them would silently unbind existing user settings; extend this set if they need covering later.
 export const MACOS_RESERVED_SHORTCUTS: ReadonlySet<string> = new Set(["Mod+H", "Alt+Mod+H"]);
 
-// 本模块内的规范比较形式：在 macOS 分支上（isReservedShortcut 已短路掉非 mac
-// 平台），Mod 永远是 ⌘，因此把 Meta/Cmd 别名写成 Mod 后再解析为 Meta，与
-// Ctrl/Control 区分开——不能复用 canonicalShortcutKey，它按 "Win32" 把 Mod
-// 展开为 Ctrl，会把 ⌃H 误判成 ⌘H。修饰键排序、键名小写，使
-// Alt+Mod+H 与 Mod+Alt+H 归一为同一个串。
+// Canonical comparison form within this module: on the macOS branch (isReservedShortcut already
+// short-circuits non-mac platforms) Mod is always ⌘, so Meta/Cmd aliases are written as Mod and then
+// resolved to Meta, distinct from Ctrl/Control — canonicalShortcutKey can't be reused, since it expands
+// Mod to Ctrl for "Win32" and would mistake ⌃H for ⌘H. Modifiers are sorted and key names lower-cased so
+// Alt+Mod+H and Mod+Alt+H normalize to the same string.
 function macCanonicalShortcut(shortcut: string): string {
-  // 保留键判定必须先 trim：配置层消费时会对值做 trim（createQueryEditorReplaceShortcutHandler
-  // 等），手工编辑设置 JSON 时误留的前后空白不能成为绕过保留键判定的途径。
+  // The reserved-key check must trim first: settings consumers trim values (createQueryEditorReplaceShortcutHandler
+  // etc.), so stray whitespace left when hand-editing the settings JSON must not bypass the reserved-key check.
   const parts = parseShortcutParts(shortcut.replace(/\b(?:Meta|Cmd)\b/g, "Mod").trim());
   if (parts.length === 0) return "";
   const key = parts[parts.length - 1] ?? "";
@@ -1284,8 +1284,8 @@ function macCanonicalShortcut(shortcut: string): string {
 }
 
 export function isReservedShortcut(shortcut: string, platform = globalThis.navigator?.platform || ""): boolean {
-  // 仅 macOS 保留：Mod+H 在 Windows/Linux 上展开为 Ctrl+H（正常的替换键），
-  // 必须原样保留。该短路条件必须先于下面的比较执行。
+  // macOS only: on Windows/Linux Mod+H expands to Ctrl+H (the normal replace key)
+  // and must be kept as is. This short-circuit must run before the comparison below.
   if (!shortcut || !isMacShortcutPlatform(platform)) return false;
   const canonical = macCanonicalShortcut(shortcut);
   for (const reserved of MACOS_RESERVED_SHORTCUTS) {
@@ -1304,20 +1304,20 @@ export function findShortcutConflict(actionId: ShortcutActionId, shortcut: strin
 }
 
 /**
- * 跨作用域同键（**仅用于提示，不参与任何修复**）。
+ * Same key across scopes (**hint only; never used for any repair**).
  *
- * 不同作用域共用同一个组合是**有意的设计**：`find`（editor）与
- * `focusSearch`（global）默认都是 `Mod+F`，运行时由焦点/目标路由区分
- * （`App.vue` 在 `defaultPrevented` 时让位，`ContentArea.focusSearch()`
- * 按聚焦面路由）。因此本函数只**只读地报告**这类重叠，供设置界面以
- * “提示”级别展示；绝不能拿它的结果去改写配置——`normalizeShortcutSettings`
- * 的占用判定刻意只统计**同作用域**（见该函数内的两张占用轮），跨作用域
- * 重叠不在其范围内。
+ * Sharing a combination across scopes is **intentional**: `find` (editor) and
+ * `focusSearch` (global) both default to `Mod+F`, and at runtime focus/target routing tells them apart
+ * (`App.vue` yields when `defaultPrevented`, and `ContentArea.focusSearch()`
+ * routes by focused surface). So this function only **reports** such overlaps, read-only, for the settings UI
+ * to show as a "hint"; its result must never be used to rewrite settings — the occupancy check in
+ * `normalizeShortcutSettings` deliberately counts only the **same scope** (see the two occupancy passes there);
+ * cross-scope overlaps are out of its scope.
  *
- * 同作用域重复**不**在此返回（那是必须阻断的冲突，见 `findShortcutConflict`）。
- * 未绑定（空串）不参与比较。比较口径与 `findShortcutConflict` 一致：
- * `formatShortcut` 展开 `Mod`、修饰键排序、大小写不敏感，因此
- * `Mod+Shift+D` 与 `Shift+Mod+D` 视为同键。
+ * Duplicates within one scope are **not** returned here (those are blocking conflicts; see `findShortcutConflict`).
+ * Unbound (empty) values are not compared. Comparison matches `findShortcutConflict`:
+ * `formatShortcut` expands `Mod`, modifiers are sorted, case-insensitive, so
+ * `Mod+Shift+D` and `Shift+Mod+D` count as the same key.
  */
 export function findCrossScopeShortcutConflicts(shortcuts: ShortcutSettings, platform = globalThis.navigator?.platform || ""): Partial<Record<ShortcutActionId, ShortcutActionId[]>> {
   const conflicts: Partial<Record<ShortcutActionId, ShortcutActionId[]>> = {};
@@ -1331,11 +1331,11 @@ export function findCrossScopeShortcutConflicts(shortcuts: ShortcutSettings, pla
 }
 
 /**
- * 去重后的重复对数。行→对方 的映射会把同一对重复算两次（双向各一次），
- * 而摘要文案要说的是“有多少组重复”，故统一按无序对折算。
+ * Number of distinct duplicate pairs. A row → other mapping counts each pair twice (once each way),
+ * while the summary text means "how many duplicate groups", so count unordered pairs.
  *
- * 同时接受 L1（每行单个对方）与 L2（每行多个对方）两种形状，
- * 让同作用域与跨作用域的计数口径保持一致。
+ * Accepts both the L1 (one other per row) and L2 (several others per row) shapes,
+ * so same-scope and cross-scope counts are computed the same way.
  */
 export function countShortcutConflictPairs(conflicts: Partial<Record<ShortcutActionId, ShortcutActionId | ShortcutActionId[]>>): number {
   const pairs = new Set<string>();
@@ -1350,16 +1350,16 @@ export function countShortcutConflictPairs(conflicts: Partial<Record<ShortcutAct
 }
 
 /**
- * 按当前搜索的可见行过滤冲突**展示**（不改变判定）。
+ * Filters the conflict **display** by the rows visible in the current search (detection is unchanged).
  *
- * 冲突判定始终基于全局绑定（见上方两个 find*），但顶部徽章、组头摘要要与
- * 列表同口径：只统计“可见行或其冲突对方”参与的冲突。取“或”是因为对方被
- * 搜索过滤掉时，冲突本身仍然真实存在，不能从统计里消失——与 Eclipse/
- * DBeaver Keys 偏好页一致：过滤器只作用于视图，冲突模型始终全局。
+ * Detection is always based on all bindings (see the two find* functions above), but the header badge and group summaries must match
+ * the list: count only conflicts involving "a visible row or its conflicting row". It's "or" because when the other row is
+ * filtered out by the search, the conflict still exists and must not vanish from the count — like the Eclipse/
+ * DBeaver Keys preference pages: the filter only affects the view; the conflict model is always global.
  *
- * 同时接受 L1（每行单个对方）与 L2（每行多个对方）两种形状，与
- * `countShortcutConflictPairs` 的口径约定一致。空可见集返回空映射，
- * 让徽章在“无搜索结果”时自然隐藏。
+ * Accepts both the L1 (one other per row) and L2 (several others per row) shapes, matching
+ * `countShortcutConflictPairs`. An empty visible set returns an empty map,
+ * so the badge hides naturally when there are no search results.
  */
 export function filterShortcutConflictsByVisibleIds<T extends ShortcutActionId | ShortcutActionId[]>(conflicts: Partial<Record<ShortcutActionId, T>>, visibleIds: ReadonlySet<ShortcutActionId>): Partial<Record<ShortcutActionId, T>> {
   if (visibleIds.size === 0) return {};

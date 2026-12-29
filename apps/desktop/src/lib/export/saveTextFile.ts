@@ -56,7 +56,7 @@ export function normalizeQueryResultExportFileNameSource(value: unknown, fallbac
  * The result tab is already named after the SQL's nearby comment (`-- name: x`
  * or a plain leading comment) or after the `schema.table` that produced it, so
  * an export of that result should reuse the same name instead of the generic
- * query tab title ("query 3", "查询 3"). Table data tabs keep passing their
+ * query tab title ("query 3", or its localized form). Table data tabs keep passing their
  * table name, which is why the caller decides the fallback.
  *
  * When sourceMode is "tab-title":

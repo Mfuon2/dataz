@@ -2,7 +2,7 @@
 import { createApp } from "vue";
 import { createI18n } from "vue-i18n";
 import { expect, it, vi } from "vitest";
-import zhMessages from "@/i18n/locales/zh-CN";
+import enMessages from "@/i18n/locales/en";
 import { openSavedSqlStorageDir } from "@/lib/backend/api";
 import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
 import SqlLibraryStorageHelp from "./SqlLibraryStorageHelp.vue";
@@ -15,15 +15,14 @@ it.each([true, false])("links only the app data phrase on desktop (desktop=%s)",
   vi.mocked(isTauriRuntime).mockReturnValue(desktop);
   const host = document.createElement("div");
   const app = createApp(SqlLibraryStorageHelp);
-  const zh = zhMessages as { sqlLibrary: Record<string, string>; migration: Record<string, string> };
-  app.use(createI18n({ legacy: false, locale: "zh", messages: { zh: { sqlLibrary: { storageHelp: zh.sqlLibrary.storageHelp, storageAppData: zh.sqlLibrary.storageAppData }, migration: { openDataDir: zh.migration.openDataDir } } } }));
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en: { sqlLibrary: { storageHelp: enMessages.sqlLibrary.storageHelp, storageAppData: enMessages.sqlLibrary.storageAppData }, migration: { openDataDir: enMessages.migration.openDataDir } } } }));
   app.mount(host);
   try {
-    expect(host.textContent).toContain("保存在 Dataz 应用数据中");
-    expect(host.textContent).toContain("请导出 SQL 库");
+    expect(host.textContent).toContain("stored in Dataz app data");
+    expect(host.textContent).toContain("export the SQL Library");
     const button = host.querySelector("button");
     if (desktop) {
-      expect(button?.textContent).toBe("应用数据");
+      expect(button?.textContent).toBe("app data");
       button!.click();
       expect(openSavedSqlStorageDir).toHaveBeenCalledWith();
     } else {

@@ -110,7 +110,7 @@ export const TRANSPOSE_INFO_DEFAULT_WIDTH = 360;
 export const TRANSPOSE_INFO_MIN_WIDTH = 120;
 export const TRANSPOSE_INFO_MAX_WIDTH = 800;
 
-// 转置视图每种密度对应的缩放因子（不再依赖 charWidth）
+// Scale factor per density in the transposed view (no longer depends on charWidth)
 const TRANSPOSE_DENSITY_SCALE: Record<ColumnWidthDensity, number> = {
   compact: 0.875,
   standard: 1,

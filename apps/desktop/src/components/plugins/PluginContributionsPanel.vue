@@ -347,7 +347,7 @@ function marketplaceVersionPublishedLabel(version: PluginMarketplaceVersion): st
   return date ? t("pluginPlatform.pluginDetailsPublishedOn", { date }) : "";
 }
 // The expanded entry links to the release page for that exact version in the
-// plugin's source repository, mirroring the 更新管理 panel's GitHub Release button.
+// plugin's source repository, mirroring the Update Manager panel's GitHub Release button.
 function marketplaceVersionReleaseUrl(version: PluginMarketplaceVersion): string {
   return resolveMarketplaceReleaseUrl(selectedMarketplaceListing.value?.plugin.source, version);
 }
@@ -392,7 +392,7 @@ function installedUnsupportedListingFor(pluginId: string): MarketplacePluginList
 }
 const customRepositories = computed(() => repositories.value.filter((repository) => !repository.managed));
 const showCustomRepositoryTrustSettings = computed(() => customRepositories.value.length > 0 || trustedKeys.value.length > 0);
-const pluginDevelopmentDocsUrl = computed(() => `https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/plugin-development${appLocale.value.startsWith("zh") ? ".cn" : ""}.mdx`);
+const pluginDevelopmentDocsUrl = computed(() => `https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/plugin-development.mdx`);
 
 function marketplaceActionClass(listing: MarketplacePluginListing): string {
   if (listing.status === "update") return "bg-blue-600/10 text-blue-700 hover:bg-blue-600/20 dark:bg-blue-400/10 dark:text-blue-400 dark:hover:bg-blue-400/20";
@@ -471,7 +471,7 @@ function marketplaceCardBadges(listing: MarketplacePluginListing): { visible: Ma
   return { visible, hidden, hiddenSensitive: hidden.some((badge) => badge.sensitive) };
 }
 
-// 安装/更新完成后的短促确认窗口：动作按钮上的对勾弹入几百毫秒即退场。
+// Short confirmation window after install/update: the checkmark on the action button pops in and leaves after a few hundred ms.
 const recentlyCompletedKey = ref("");
 let recentlyCompletedTimer = 0;
 function markRecentlyCompleted(key: string) {
@@ -671,8 +671,8 @@ function proceedUpdateSourceChange() {
 function cancelUpdateSourceChange() {
   pendingSourceChange.value = null;
 }
-// 卸载预检：后端守卫（src-tauri/src/commands/plugins.rs）会拒绝卸载仍被已保存连接引用的插件，
-// 这里先把依赖连接交给用户确认，避免撞到原始英文报错。
+// Uninstall precheck: the backend guard (src-tauri/src/commands/plugins.rs) refuses to uninstall plugins still referenced by saved connections,
+// so show the dependent connections for confirmation first instead of hitting the raw backend error.
 const uninstallDependents = ref<{ pluginId: string; pluginName: string; connections: ConnectionConfig[] } | null>(null);
 
 function pluginDependentConnections(pluginId: string): ConnectionConfig[] {
@@ -704,16 +704,16 @@ async function performUninstall(pluginId: string, pluginName: string) {
 async function confirmUninstallWithDependents() {
   const pending = uninstallDependents.value;
   uninstallDependents.value = null;
-  // 整个级联过程（删连接 + 卸载）持有 operating 锁：removeConnections 期间
-  // mutationRunning 必须为真，否则并发的单个/批量卸载会与本次删除竞争。
+  // The whole cascade (delete connections + uninstall) holds the operating lock: mutationRunning must be true during
+  // removeConnections, or concurrent single/bulk uninstalls would race with this deletion.
   if (!pending || mutationRunning.value) return;
   operating.value = true;
   try {
     const dependentIds = pending.connections.map((connection) => connection.id);
     await connectionStore.removeConnections(dependentIds);
     for (const connectionId of dependentIds) {
-      // 与侧边栏删除流程相同的清理契约：页签已由 removeConnections 处理，
-      // 这里只做会话清理，且失败不能把已成功的删除变成失败。
+      // Same cleanup contract as the sidebar delete flow: tabs are already handled by removeConnections,
+      // so only clean up sessions here, and a failure must not turn the successful deletion into a failure.
       connectionStore.disconnect(connectionId, { skipTabHandling: true, markClosedByUser: false }).catch((error) => {
         console.warn("[Dataz][plugin:uninstall:dependent-disconnect-failed]", { connectionId, error });
       });
@@ -976,8 +976,8 @@ async function runBatchInstallUpdate() {
 async function runBatchUninstall() {
   const targets = batchSelectedInstalled.value;
   if (!targets.length || mutationRunning.value) return;
-  // 有已保存依赖连接的插件会被后端守卫拒绝；批量里不做静默级联删除，
-  // 跳过并提示用户逐个卸载（走级联确认），与批量更新的 source-change 跳过模式一致。
+  // Plugins with saved dependent connections are refused by the backend guard; bulk uninstall does no silent cascade delete,
+  // it skips them and asks the user to uninstall one by one (with cascade confirmation), like bulk update's source-change skip.
   const blocked = targets.filter((definition) => pluginDependentConnections(definition.plugin.manifest.id).length > 0);
   const runnable = targets.filter((definition) => !blocked.includes(definition));
   if (blocked.length) toast(t("pluginPlatform.batchUninstallDependentsSkipped", { names: blocked.map((definition) => definition.plugin.manifest.name).join("、") }), 8000);
@@ -2073,8 +2073,8 @@ onBeforeUnmount(() => {
                 <Button v-if="!repository.managed" size="icon" variant="ghost" class="size-7 text-destructive" :disabled="mutationRunning" @click="removeRepository(repository)"><Trash2 class="size-3.5" /></Button>
               </div>
             </div>
-            <!-- 同样按面板宽度切换：四列固定轨道 + 最长语言按钮实测约需 855px（含 pt-BR 标签），
-                 视口断点(lg:)在窄面板下会整行溢出(#10582 同类) -->
+            <!-- Also switches by panel width: four fixed tracks + the longest language button measure about 855px (including the pt-BR label),
+                 and a viewport breakpoint (lg:) would overflow the row in a narrow panel (same class as #10582) -->
             <div class="grid gap-2 @min-[56rem]:grid-cols-[180px_220px_minmax(260px,1fr)_auto]">
               <Input v-model="repositoryId" class="h-8 text-xs" :placeholder="t('pluginPlatform.repositoryIdPlaceholder')" />
               <Input v-model="repositoryName" class="h-8 text-xs" :placeholder="t('pluginPlatform.repositoryNamePlaceholder')" />
@@ -2410,13 +2410,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /*
- * 商店卡片的补充样式。布局主体走 Tailwind 工具类，这里只放三件事：
- * TransitionGroup 的 FLIP 过渡、完成对勾弹入、矮窗降密度。
- * 所有动效集中在 prefers-reduced-motion: no-preference 下，减弱动效的用户自动退化为静态。
+ * Extra styles for store cards. Layout is mostly Tailwind utilities; only three things live here:
+ * TransitionGroup FLIP transitions, the completion checkmark pop-in, and reduced density in short windows.
+ * All motion sits under prefers-reduced-motion: no-preference, so users who reduce motion get static UI.
  */
 @media (prefers-reduced-motion: no-preference) {
   .marketplace-cards-move {
-    /* 与卡片自身 transition-colors 同为 transition 简写，须 !important 保证 FLIP 位移生效 */
+    /* Same transition shorthand as the card's own transition-colors, so !important is needed for the FLIP translate to apply */
     transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
   }
 
@@ -2450,7 +2450,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 矮窗（窗口高 ≤700px）降密度：描述收 2 行、内边距收紧，更多内容交给滚动区 */
+/* Short windows (height ≤700px) reduce density: clamp descriptions to 2 lines and tighten padding, leaving the rest to scrolling */
 @media (max-height: 700px) {
   .marketplace-guide-text {
     white-space: nowrap;

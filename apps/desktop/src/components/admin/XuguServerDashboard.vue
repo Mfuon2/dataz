@@ -198,7 +198,7 @@ async function load(options: { passive?: boolean } = {}) {
   error.value = "";
   partialErrors.value = [];
   try {
-    // 首屏/自动刷新是后台路径：失败后退避，避免每次 tick 都新建连接。手动刷新不传 passive。
+    // Initial load/auto-refresh is a background path: back off after failures to avoid a new connection every tick. Manual refresh doesn't pass passive.
     await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true, passive: options.passive === true });
     const requests = [
       ["version", XUGU_VERSION_SQL, 1],
@@ -240,7 +240,7 @@ async function load(options: { passive?: boolean } = {}) {
     if (runInfoResult.status === "fulfilled") runInfo.value = xuguRunInfoFromResult(runInfoResult.value);
     else runInfo.value = [];
     const activeByNode = activeSessionResult.status === "fulfilled" ? new Map(xuguSessionSummaryFromResult(activeSessionResult.value).map((row) => [row.nodeId, row])) : new Map();
-    // 活跃会话查询整体失败时不能把缺失显示成硬 0，那会读成"无活跃会话"
+    // When the active-session query fails entirely, the missing value must not show as a hard 0, which would read as "no active sessions"
     const activeSessionsUnavailable = activeSessionResult.status !== "fulfilled";
     sessions.value =
       sessionResult.status === "fulfilled"

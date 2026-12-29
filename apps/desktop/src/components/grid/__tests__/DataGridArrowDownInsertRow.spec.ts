@@ -165,7 +165,7 @@ async function addRowWithArrowDown(host: HTMLElement, rowCount: number) {
   await settle();
 }
 
-/** 新增行会立即打开编辑器；用户先收尾（Esc 只取消输入）才能继续操作网格。 */
+/** A new row opens the editor immediately; the user must finish first (Esc only cancels the input) before working the grid. */
 async function closeOpenEditor(host: HTMLElement) {
   const editor = host.querySelector<HTMLElement>(".cell-edit-input");
   if (!editor) return;
@@ -206,13 +206,13 @@ describe("DataGrid arrow-down insert row", () => {
     const rows = displayRows(host);
     expect(rows).toHaveLength(3);
     const newRow = rows[2]!;
-    // 追加在显示末尾，且被标注为待插入行
+    // Appended at the end of the display and marked as a pending insert
     expect(newRow.classList.contains("data-grid-row--new")).toBe(true);
-    // 整行底色来自新增行色源（DOM 与 Canvas 共用同一 CSS 变量）
+    // The row background comes from the new-row color source (DOM and Canvas share one CSS variable)
     expect(newRow.getAttribute("style")).toContain("--data-grid-row-new-bg");
-    // 未填写的新行沿用 "*" 占位
+    // An unfilled new row keeps the "*" placeholder
     expect(newRow.querySelector(".data-grid-row-number")?.textContent?.trim()).toBe("*");
-    // 与「新增行」按钮一致：新增后立即进入首列编辑
+    // Same as the "Add row" button: editing starts in the first column right after adding
     expect(host.querySelector(".cell-edit-input")).not.toBeNull();
   });
 
@@ -271,7 +271,7 @@ describe("DataGrid arrow-down insert row", () => {
     await addRowWithArrowDown(host, 2);
     expect(displayRows(host)).toHaveLength(3);
 
-    // 新增后编辑器已开在新行上：此时的下键属于编辑器，不得再追加一行
+    // After adding, the editor is open on the new row: ArrowDown now belongs to the editor and must not append another row
     const event = dispatchKey(gridRoot(host), "ArrowDown");
     await settle();
 
@@ -279,13 +279,13 @@ describe("DataGrid arrow-down insert row", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  // 行为级回归守卫（不是分支证明）：快速录入开启时末尾是草稿行，此时下键不得凭空多出第二个空行。
-  // 草稿行本身不进 selectedCellCount，所以真正拦住它的是「单格选中」条件；这条用例锁定的是最终行为。
+  // Behaviour-level regression guard (not a branch proof): with quick entry on, the last row is a draft, so ArrowDown must not add a second blank row.
+  // The draft row isn't counted in selectedCellCount, so what actually blocks it is the "single cell selected" condition; this test locks the final behaviour.
   it("does not add a row while quick entry leaves a draft row at the end", async () => {
     const { host } = mountGrid({ rowCount: 2, quickEntry: true });
     await settle();
     const rowsBefore = displayRows(host);
-    // 2 条已落库行 + 末尾那行快速录入草稿行
+    // 2 persisted rows + the trailing quick-entry draft row
     expect(rowsBefore.length).toBe(3);
     await selectCellAt(host, rowsBefore.length - 1, 0);
 
@@ -299,7 +299,7 @@ describe("DataGrid arrow-down insert row", () => {
     const { host, grid } = mountGrid({ rowCount: 2, renderMode: "canvas" });
     await settle();
     const root = gridRoot(host);
-    // Canvas 模式没有行元素，用「新增行立即进入编辑」这条与按钮一致的信号判定
+    // Canvas mode has no row elements, so use the signal shared with the button: a new row enters editing immediately
     expect(displayRows(host)).toHaveLength(0);
     grid.value!.selectSingleCell(1, 0);
     await settle();
@@ -336,7 +336,7 @@ describe("DataGrid escape pending row and cell revert", () => {
     const { host } = mountGrid({ rowCount: 2 });
     await settle();
     await addRowWithArrowDown(host, 2);
-    // 新增后编辑器开在新行上：填一个值再提交，该行就不再是「未触碰」
+    // After adding, the editor is open on the new row: fill a value and commit, and the row is no longer "untouched"
     await typeIntoOpenEditor(host, "typed");
     await selectCellAt(host, 2, 0);
 
@@ -359,7 +359,7 @@ describe("DataGrid escape pending row and cell revert", () => {
     editor!.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }));
     await settle();
 
-    // 两段式：编辑器内的 Esc 只取消输入，新增行留在网格里（网格焦点下的第二次 Esc 才撤掉它）
+    // Two-step: Esc in the editor only cancels the input; the new row stays (a second Esc with grid focus removes it)
     expect(host.querySelector(".cell-edit-input")).toBeNull();
     expect(displayRows(host)).toHaveLength(3);
 
@@ -399,7 +399,7 @@ describe("DataGrid escape pending row and cell revert", () => {
     const editedCell = () => cellsOf(displayRows(host)[0]!)[1]!;
     expect(editedCell().classList.contains("cell-dirty")).toBe(true);
 
-    // 保存进行中：这一轮保存已经捕获了当前值，此刻回退会与数据库写入结果脱节
+    // Save in progress: this save already captured the current values, so reverting now would diverge from what's written to the database
     grid.value!.isSaving = true;
     const whileSaving = dispatchKey(gridRoot(host), "Escape");
     await settle();
@@ -407,7 +407,7 @@ describe("DataGrid escape pending row and cell revert", () => {
     expect(editedCell().classList.contains("cell-dirty")).toBe(true);
     expect(displayRows(host)[0]!.textContent).toContain("renamed");
 
-    // 正向对照：保存结束后同一个键位恢复回退能力（证明拦住它的是 isSaving 门槛本身）
+    // Positive control: after the save finishes the same key can revert again (proving the isSaving gate is what blocked it)
     grid.value!.isSaving = false;
     const afterSaving = dispatchKey(gridRoot(host), "Escape");
     await settle();
@@ -434,7 +434,7 @@ describe("DataGrid escape pending row and cell revert", () => {
     await settle();
     await selectCellAt(host, 0, 0);
     await selectCellAt(host, 0, 1);
-    // 拖选出跨格范围：第一次选择作为锚点，第二次带 shiftKey 扩展
+    // Drag-select a multi-cell range: the first selection is the anchor, the second extends it with shiftKey
     const rangeCell = cellsOf(displayRows(host)[1]!)[1]!;
     rangeCell.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, shiftKey: true }));
     window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0 }));

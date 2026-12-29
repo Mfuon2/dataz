@@ -217,10 +217,10 @@ watch(oneShotDialogOpen, async (open) => {
 });
 
 /**
- * 解析新建备份时的默认「备份目录」。
- * 优先级：服务端根目录（Web 端） > 上次备份目录 > 设置中的「首选导出路径」。
- * Desktop 端后端 root 恒为 null（见 src-tauri/background_backup.rs），
- * 此前默认值恒为空串，导致每次新建备份都要重新选择目录（issue #11317）。
+ * Resolves the default "backup directory" for a new backup.
+ * Priority: server root (web) > last backup directory > the "preferred export path" setting.
+ * On desktop the backend root is always null (see src-tauri/background_backup.rs),
+ * so the default used to be an empty string and every new backup required choosing a directory again (issue #11317).
  */
 function defaultBackupDestinationDirectory(): string {
   if (destinationRoot.value) return destinationRoot.value;
@@ -612,11 +612,11 @@ function updateSelectedDatabases(databases: string[]) {
 
 async function chooseDestination() {
   const { open } = await import("@tauri-apps/plugin-dialog");
-  // 传入当前目录，让系统选择框直接定位到上次使用的位置（issue #11317）
+  // Pass the current directory so the system picker opens at the last used location (issue #11317)
   const selected = await open({ directory: true, multiple: false, defaultPath: activeDraft.value.destinationDirectory || undefined, title: t("databaseBackup.selectDestination") });
   if (typeof selected === "string") {
     activeDraft.value.destinationDirectory = selected;
-    // 记住本次选择，作为下次新建备份的默认目录
+    // Remember this choice as the default directory for the next new backup
     setLastBackupDirectory(selected);
   }
 }

@@ -8,7 +8,7 @@ export interface NewQueryTarget {
   connectionId: string;
   database: string;
   schema?: string;
-  /** 该 schema 是否由用户显式选择，可参与 SQL Server 的未限定表名改写。 */
+  /** Whether the user picked this schema explicitly; only then may SQL Server unqualified table names be rewritten. */
   schemaQualifiesSql?: boolean;
   catalog?: string;
   shouldRefreshDefaultDatabase: boolean;
@@ -85,9 +85,9 @@ function targetFromContext(
   const objectBrowser = "objectBrowser" in context ? context.objectBrowser : undefined;
   const tableMeta = "tableMeta" in context ? context.tableMeta : undefined;
   const schema = context.schema ?? objectBrowser?.schema ?? tableMeta?.schema ?? connection.default_schema;
-  // 侧栏节点自身的 schema 都是用户点出来的；连接/库节点回落到 default_schema
-  // 时不算显式。页签只有显式选择（或来自更具体的对象上下文）才算显式，
-  // 避免把默认/恢复的 schema 带进执行。
+  // A sidebar node's own schema was clicked by the user; falling back to default_schema
+  // from a connection/database node is not explicit. For tabs only an explicit choice (or a more specific
+  // object context) counts, so a default/restored schema is not carried into execution.
   const schemaQualifiesSql =
     schema === undefined ? false : contextKind === "sidebar" ? context.schema !== undefined : ("schemaQualifiesSql" in context && context.schemaQualifiesSql === true) || (!!objectBrowser?.schema && schema === objectBrowser.schema) || (!!tableMeta?.schema && schema === tableMeta.schema);
   return {

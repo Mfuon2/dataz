@@ -41,8 +41,8 @@ function collectSqlXmlKeywordPositions(tokens: readonly SqlSemanticToken[]): Set
   return keywords;
 }
 
-// 仅服务 SQL 解析，不扩展 Oracle 元数据或 UI 能力。每批扫描一次并保留原始位置，
-// 参数替换和 @set 展开共同保护对象链接，避免宽松前缀判断吞掉表达式或 DDL 参数。
+// For SQL parsing only; doesn't extend Oracle metadata or UI features. Scans once per batch and keeps original positions so
+// parameter substitution and @set expansion both protect object links, and a loose prefix check can't swallow expressions or DDL parameters.
 export function collectSqlDatabaseLinkStarts(sql: string, databaseType?: DatabaseType): Set<number> {
   const links = new Set<number>();
   if ((databaseType !== "oracle" && databaseType !== "oceanbase-oracle" && databaseType !== "dameng") || !sql.includes("@")) return links;
@@ -52,8 +52,8 @@ export function collectSqlDatabaseLinkStarts(sql: string, databaseType?: Databas
     .flatMap((token) => {
       const marker = token.kind === "word" ? token.text.indexOf("@") : -1;
       if (marker <= 0) return [token];
-      // 紧邻 object@link 在语义 tokenizer 中是单个 word；拆分后也必须经过
-      // 相同的对象上下文判定，不能把 CONTENT@value 等表达式误当链接。
+      // An adjacent object@link is a single word in the semantic tokenizer; after splitting it must pass
+      // the same object-context check, so expressions such as CONTENT@value aren't mistaken for links.
       return [
         { ...token, text: token.text.slice(0, marker), normalized: token.normalized.slice(0, marker), span: { ...token.span, end: token.span.start + marker } },
         { ...token, text: token.text.slice(marker), normalized: token.normalized.slice(marker), span: { ...token.span, start: token.span.start + marker } },
@@ -71,11 +71,11 @@ export function collectSqlDatabaseLinkStarts(sql: string, databaseType?: Databas
     let objectStart = i - 1;
     while (tokens[objectStart - 1]?.text === "." && isObjectIdentifier(objectStart - 2)) objectStart -= 2;
     const prefix = tokens[objectStart - 1]?.normalized ?? "";
-    // 只识别表对象上下文或远程调用；CONTENT、BODY、LINK 等表达式/DDL
-    // 关键字及带引号的普通表达式后仍允许使用真实模板参数。
+    // Only table-object contexts or remote calls count; after expression/DDL keywords such as CONTENT, BODY, LINK
+    // and after quoted ordinary expressions, real template parameters are still allowed.
     const object = tokens[i - 1];
-    // SQL 保留字表未涵盖所有 PL/SQL 控制关键字；只排除未限定的裸关键字，
-    // 仍允许带引号对象及 HR.then@link(...) 等限定远程调用。
+    // The SQL reserved word table doesn't cover every PL/SQL control keyword; only unqualified bare keywords are excluded,
+    // so quoted objects and qualified remote calls such as HR.then@link(...) are still allowed.
     const proceduralExpression = objectStart === i - 1 && object.kind === "word" && PLSQL_TEMPLATE_PREFIX_KEYWORDS.has(object.normalized);
     const sqlXmlExpression = objectStart === i - 1 && sqlXmlKeywords.has(objectStart);
     const routineCall = !proceduralExpression && !sqlXmlExpression && tokens[i + 1]?.text === "(" && (object.kind === "quoted_identifier" || !isReservedKeyword(object.text));

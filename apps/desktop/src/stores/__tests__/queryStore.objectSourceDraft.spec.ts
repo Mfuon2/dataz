@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// 模板草稿只带模板的占位名，不是库里的任何对象（#16030 评审：库里已有的 `new_procedure`
-// 被草稿删掉）。这批用例锁定草稿不能被当成那个对象：打开同名对象时不能落进草稿、
-// 不能按占位名去库里刷新或校验、运行草稿的 CREATE 之前也不能做替换准备。
+// A template draft only carries the template's placeholder name and is not any object in the database (#16030 review: the existing `new_procedure`
+// was deleted by a draft). These cases lock in that the draft is never treated as that object: opening a same-name object must not land in the draft,
+// the placeholder name must not be refreshed or validated against the database, and running the draft's CREATE must not do a replace preparation.
 const mocks = vi.hoisted(() => ({
   prepareRoutineSourceRun: vi.fn(async () => true),
   analyzeEditableQueryEditability: vi.fn(),
@@ -69,7 +69,7 @@ vi.mock("@/lib/tabs/tabResultCache", async (importOriginal) => {
 });
 
 const CONNECTION = { id: "mysql-1", db_type: "mysql", database: "shop" };
-// 单条语句、体内没有分号：运行前的替换准备只针对「一条语句」。
+// A single statement with no semicolon in the body: the pre-run replace preparation applies only to "one statement".
 const create = "CREATE PROCEDURE `shop`.`new_procedure`()\nSELECT 1";
 
 async function openStore() {
@@ -81,7 +81,7 @@ async function openStore() {
   return useQueryStore();
 }
 
-/** 侧边栏「新建存储过程」建标签页的顺序：普通查询页 → 模板 → 对象身份。 */
+/** Order in which the sidebar "New Procedure" builds the tab: plain query tab → template → object identity. */
 function openTemplateTab(store: Awaited<ReturnType<typeof openStore>>, identity: Record<string, unknown>) {
   const id = store.createTab(CONNECTION.id, "shop", "contextMenu.createProcedure", "query", "shop");
   store.updateSql(id, create);
@@ -110,7 +110,7 @@ describe("queryStore object source draft", () => {
     expect(mocks.prepareRoutineSourceRun).not.toHaveBeenCalled();
     expect(mocks.executeMulti.mock.calls.map((call) => call[2])).toEqual([create]);
 
-    // 同一段 CREATE，在绑定到已有例程的标签页上运行就是替换：先做替换准备。
+    // The same CREATE run in a tab bound to an existing routine is a replace: do the replace preparation first.
     const bound = openTemplateTab(store, {});
     await store.executeTabSql(bound, create);
 
@@ -137,7 +137,7 @@ describe("queryStore object source draft", () => {
     expect(store.openObjectSourceTab(options)).not.toBe(draft);
     expect(store.tabs.find((item) => item.id === draft)?.sql).toBe(create);
 
-    // 对照：真正绑定到这个例程的标签页会被复用，而不是再开一个。
+    // Control: a tab really bound to this routine is reused instead of opening another.
     const bound = openTemplateTab(store, { schema: "shop" });
     expect(store.openObjectSourceTab(options)).toBe(bound);
   });

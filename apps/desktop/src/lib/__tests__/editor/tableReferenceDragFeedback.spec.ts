@@ -31,10 +31,10 @@ describe("isOverSqlEditorTarget", () => {
     });
     document.body.appendChild(editor);
 
-    // 命中被透明覆盖层拦截时，回退为编辑器包围盒判定。
+    // When a transparent overlay intercepts the hit test, fall back to the editor bounding box check.
     document.elementFromPoint = () => null;
     expect(isOverSqlEditorTarget(10, 10)).toBe(true);
-    // 覆盖层命中但不落在任何编辑器包围盒内仍为 false。
+    // An overlay hit that isn't inside any editor bounding box is still false.
     const farEditor = document.createElement("div");
     farEditor.setAttribute("data-query-editor-root", "");
     Object.defineProperty(farEditor, "getBoundingClientRect", {
@@ -68,7 +68,7 @@ describe("isPointOverElementRoot", () => {
     });
     document.body.appendChild(editor);
 
-    // 覆盖层拦截时回退为传入根节点的包围盒判定。
+    // When an overlay intercepts, fall back to the bounding box check of the given root node.
     const overlay = document.createElement("div");
     document.elementFromPoint = () => overlay;
     expect(isPointOverElementRoot(10, 10, editor)).toBe(true);

@@ -66,8 +66,8 @@ describe("data grid large-value metadata", () => {
       largeValuePreviewSize: 2097,
     });
 
-    // 宽表只按 LOB 列摊预算：30 个标量列不影响每个 LOB 单元格的预览大小
-    // （单 LOB 列 → 24 MiB / 1000 行 / 6 序列化字节 = 4194 字符）。
+    // Wide tables split the budget only across LOB columns: 30 scalar columns don't affect each LOB cell's preview size
+    // (single LOB column → 24 MiB / 1000 rows / 6 serialized bytes = 4194 characters).
     const wideColumns = [column("ID", "NUMBER", true), ...Array.from({ length: 30 }, (_, index) => column(`SCALAR_${index}`, "VARCHAR2")), column("BODY", "NCLOB")];
     expect(tableDataLargeValuePreviewOptions("oracle", wideColumns, ["ID"], 1000)).toEqual({
       columnTypes: wideColumns.map((item) => item.data_type),

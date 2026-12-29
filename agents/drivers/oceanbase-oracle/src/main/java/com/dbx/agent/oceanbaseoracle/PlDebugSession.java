@@ -1070,11 +1070,11 @@ final class PlDebugSession implements AutoCloseable {
         return owner
             + "."
             + name
-            + " 存在 "
+            + " has "
             + overloads
-            + " 个同名重载，未提供 signature/sequence 时可能断到错误的实现（overloaded target: "
+            + " same-named overloads; without signature/sequence the breakpoint may bind to the wrong implementation (overloaded target: "
             + overloads
-            + " candidates）";
+            + " candidates)";
     }
 
     /**
@@ -1489,7 +1489,7 @@ final class PlDebugSession implements AutoCloseable {
             if ((breakpoint != null && breakpoint > 0) || (reason != null && reason == REASON_BREAKPOINT)) {
                 current.put(
                     "message",
-                    "运行到结束在断点处停下（该断点未能被禁用）: breakpoint="
+                    "Run to end stopped at a breakpoint that could not be disabled: breakpoint="
                         + (breakpoint == null ? 0 : breakpoint)
                         + " reason="
                         + (reason == null ? 0 : reason)
@@ -1500,7 +1500,7 @@ final class PlDebugSession implements AutoCloseable {
         if (response == null) {
             return null;
         }
-        response.put("message", "运行到结束在 " + IGNORE_RESUME_ITERATIONS + " 次续跑后仍未终止");
+        response.put("message", "Run to end did not finish after " + IGNORE_RESUME_ITERATIONS + " continuations");
         return response;
     }
 
@@ -1689,18 +1689,19 @@ final class PlDebugSession implements AutoCloseable {
      * Go driver's {@code plDebugBreakpointEnabledMessage}.
      */
     static String breakpointEnabledMessage(int breakpoint, boolean enabled, int result) {
-        String action = enabled ? "启用" : "禁用";
+        String verb = enabled ? "enable" : "disable";
+        String done = enabled ? "enabled" : "disabled";
         if (result == RESULT_SUCCESS) {
-            return "断点 " + breakpoint + " 已" + action;
+            return "breakpoint " + breakpoint + " " + done;
         }
         if (result == RESULT_CAPABILITY_UNAVAILABLE) {
-            return "该服务器不支持" + action + "断点（SYS.DBMS_DEBUG.ENABLE_BREAKPOINT / DISABLE_BREAKPOINT 不可用），"
-                + "请保留客户端兜底路径";
+            return "this server cannot " + verb + " breakpoints (SYS.DBMS_DEBUG.ENABLE_BREAKPOINT / DISABLE_BREAKPOINT is not available); "
+                + "keep the client-side fallback";
         }
         if (result == ERROR_NO_SUCH_BREAKPOINT) {
-            return "断点 " + breakpoint + " 不存在（error_no_such_breakpt），无法" + action;
+            return "breakpoint " + breakpoint + " does not exist (error_no_such_breakpt), cannot " + verb + " it";
         }
-        return "断点 " + breakpoint + " " + action + "失败：DBMS_DEBUG 返回 result=" + result;
+        return "failed to " + verb + " breakpoint " + breakpoint + ": DBMS_DEBUG returned result=" + result;
     }
 
     /**

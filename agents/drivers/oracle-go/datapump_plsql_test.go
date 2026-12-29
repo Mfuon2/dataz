@@ -82,7 +82,7 @@ func TestBuildDatapumpOpenScriptImport(t *testing.T) {
 	for _, arg := range script.bindArgs(&handle, true) {
 		if named, ok := arg.(sql.NamedArg); ok && named.Name == "table_exists_action" {
 			foundAction = true
-			// 小写输入必须归一化成 Oracle 期望的值.
+			// Lower-case input must be normalised to the value Oracle expects.
 			if named.Value != "TRUNCATE" {
 				t.Errorf("table_exists_action must normalize to TRUNCATE, got %v", named.Value)
 			}
@@ -97,8 +97,8 @@ func TestDatapumpSQLLiteralEscaping(t *testing.T) {
 	if got := datapumpSQLLiteral("SCOTT"); got != "'SCOTT'" {
 		t.Errorf("plain literal = %q", got)
 	}
-	// 校验层已拒绝内嵌引号，但构建器仍要做转义——
-	// 漏掉校验时也不能演变成 PL/SQL 注入。
+	// Validation already rejects embedded quotes, but the builder must still escape them
+	// so a missed validation cannot turn into PL/SQL injection.
 	if got := datapumpSQLLiteral("E'X"); got != "'E''X'" {
 		t.Errorf("escaped literal = %q", got)
 	}

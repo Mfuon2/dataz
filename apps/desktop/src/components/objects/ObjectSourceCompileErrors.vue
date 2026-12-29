@@ -5,15 +5,15 @@ import { AlertCircle, Sparkles, Copy, X } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 
 /**
- * 保存后数据库报回的编译错误。Oracle 会接受 DDL 再把对象标成 INVALID，错误带着行列号，
- * 以前只拼成一行 toast 闪过去。这里把它们列出来：点一条跳到出错行，右键交给 AI 修。
+ * Compile errors reported by the database after saving. Oracle accepts the DDL and then marks the object INVALID, with line/column numbers;
+ * they used to be joined into a single fleeting toast. This lists them: click one to jump to the line, right-click to have AI fix it.
  */
 const props = defineProps<{
   messages: { attribute: string; line: number; position: number; text: string }[];
   objectName: string;
 }>();
 const emit = defineEmits<{
-  /** 跳到出错位置；行列都是 1-based，和 Oracle 的报法一致。 */
+  /** Jump to the error position; line and column are 1-based, as Oracle reports them. */
   navigate: [position: { line: number; column: number }];
   fixWithAi: [instruction: string];
   dismiss: [];
@@ -23,7 +23,7 @@ const { t } = useI18n();
 const expanded = ref(true);
 const menu = ref<{ x: number; y: number; index: number } | null>(null);
 
-// ERROR 先于 WARNING，其余按出现位置；同一次编译里错误往往比警告更该先看。
+// ERROR before WARNING, otherwise by position; within one compile, errors usually deserve attention before warnings.
 const ordered = computed(() =>
   [...props.messages]
     .map((message, index) => ({ ...message, index }))

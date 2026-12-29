@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { isShortcutEditingKeydown, isShortcutEditingTarget, shortcutRecorderAction } from "@/lib/editor/shortcutRecorder";
 import { formatShortcutDisplay, normalizeShortcutSearch } from "@/lib/editor/shortcutDisplay";
 
-// #11787：录入态按键 → 搜索文本的翻译。断言分两层：
-//   1. 单次按键被翻成哪个动作（录入 / 退出 / 清空 / 继续等待）；
-//   2. 录出来的文本必须与「行上渲染的绑定胶囊」归一到同一个键——这是整个特性的
-//      承重契约，写错一侧就只在 macOS 上表现为「录了却搜不到」。
+// #11787: translating keys pressed while recording → search text. Assertions have two layers:
+//   1. Which action a single key press becomes (record / exit / clear / keep waiting);
+//   2. The recorded text must normalize to the same key as "the binding chip rendered on the row"; this is the feature's
+//      load-bearing contract, and getting one side wrong shows up only on macOS as "recorded but not found".
 describe("shortcut recorder key translation", () => {
   it("turns a pressed combination into the display string a bound row renders", () => {
     expect(shortcutRecorderAction({ key: "w", ctrlKey: true, shiftKey: true }, "Win32")).toEqual({ type: "record", query: "Ctrl + Shift + W" });
@@ -39,15 +39,15 @@ describe("shortcut recorder key translation", () => {
 
   it("keeps Esc and Backspace as recorder controls", () => {
     expect(shortcutRecorderAction({ key: "Escape" }, "Win32")).toEqual({ type: "exit" });
-    // 修饰键状态不影响 Esc：录入态必须能无条件退出。
+    // Modifier state doesn't affect Esc: recording must always be exitable.
     expect(shortcutRecorderAction({ key: "Escape", ctrlKey: true }, "Win32")).toEqual({ type: "exit" });
     expect(shortcutRecorderAction({ key: "Backspace" }, "Win32")).toEqual({ type: "clear" });
   });
 
   it("still records keys that carry their own default binding", () => {
-    // deleteCurrentRow 的默认键就是 Delete：它必须照常录入，否则该行动作在录入态下
-    // 永远搜不到自己。写进搜索框的是显示串（Win32 下 Delete 渲染成 "Del"），与行上
-    // 胶囊同源，因此归一化后仍然命中。
+    // deleteCurrentRow's default key is Delete: it must be recorded as usual, otherwise that row's action could never
+    // find itself while recording. What goes into the search box is the display string (Delete renders as "Del" on Win32), the same source as the row's
+    // chip, so it still matches after normalization.
     expect(shortcutRecorderAction({ key: "Delete" }, "Win32")).toEqual({ type: "record", query: formatShortcutDisplay("Delete", "Win32") });
     expect(shortcutRecorderAction({ key: "F5" }, "Win32")).toEqual({ type: "record", query: "F5" });
     expect(shortcutRecorderAction({ key: "Tab" }, "Win32")).toEqual({ type: "record", query: "Tab" });
@@ -58,9 +58,9 @@ describe("shortcut recorder key translation", () => {
   });
 });
 
-// App.vue 的三条 capture 阶段分支靠这个判定给「自己拥有键盘输入」的表面让路：
-// 判定错了就会出现「录入 Ctrl+P 顺手弹出快速打开」「录入 Ctrl+F 被抢走焦点」这类
-// 副作用。这里用真实 KeyboardEvent 打在真实元素上，断言生产函数的可观测结果。
+// App.vue's three capture-phase branches rely on this check to yield to surfaces that "own keyboard input":
+// getting it wrong causes side effects like "recording Ctrl+P also pops up quick open" or "recording Ctrl+F steals focus".
+// Real KeyboardEvents are fired at real elements here, asserting the production function's observable result.
 describe("shortcut editing surfaces own the keyboard", () => {
   function keydownOn(element: Element, init: KeyboardEventInit = { key: "p", ctrlKey: true }): KeyboardEvent {
     const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
@@ -85,7 +85,7 @@ describe("shortcut editing surfaces own the keyboard", () => {
     expect(isShortcutEditingKeydown(keydownOn(rowInput))).toBe(true);
     expect(isShortcutEditingKeydown(keydownOn(sqlInput))).toBe(true);
     expect(isShortcutEditingKeydown(keydownOn(recorder))).toBe(true);
-    // 焦点可能落在按钮内部的图标上：仍要算录入表面（closest 向上匹配）。
+    // Focus may land on an icon inside the button: it still counts as the recording surface (closest matches upward).
     expect(isShortcutEditingKeydown(keydownOn(recorderIcon))).toBe(true);
 
     expect(isShortcutEditingKeydown(keydownOn(plainButton))).toBe(false);
@@ -94,8 +94,8 @@ describe("shortcut editing surfaces own the keyboard", () => {
   });
 
   it("falls back to the focused element when the event carries no element target", () => {
-    // capture 阶段的处理器拿到的事件目标可能不是元素（如在 window 上派发）：
-    // 这时按焦点元素判定，与 App.vue 里三条分支原先各自解析 target 的口径一致。
+    // A capture-phase handler may get an event target that isn't an element (e.g. dispatched on window):
+    // then decide by the focused element, consistent with how App.vue's three branches each resolved target before.
     const recorder = document.createElement("button");
     recorder.dataset.shortcutRecorder = "active";
     const plainButton = document.createElement("button");

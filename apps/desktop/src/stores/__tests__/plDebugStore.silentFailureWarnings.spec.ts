@@ -3,20 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlDebugSnapshot, PlDebugStartIntent, PlDebugOperationRequest } from "@/lib/debug/plDebugProtocol";
 
 /**
- * F1/F2「静默失败要出声」的 store 层契约，外加两条同主题的追加规则
+ * Store-level contract for F1/F2 "silent failures must speak up", plus two follow-up rules on the same theme
  * （`stepHint` / `runToEndIncomplete`）。
  *
- * 这些场景的共同点：后端在协议上都报"成功"——没建成的断点只是让返回清单比请求
- * 短，入口停靠点的 set_value 回 ok=true，step_in 没进去、运行到结束没跑完也照常
- * 返回一个停靠状态——而用户端（gutter 标记还在、变量面板照旧）看不到任何异常。
- * 因此断言的是历史通道里的 WARN：请求数、拒绝数与典型场景说明，set_value 的
- * reason 6 提示，以及 agent 对"没进去/没跑完"的解释原文；并把"不该出声"的对照
- * （全部建成 / reason 9 / 请求 0 个 / hint 缺失或空串 / 未置位）一并钉住，避免
- * WARN 变成噪音。
+ * What these cases share: the backend reports "success" at the protocol level. Breakpoints that weren't created only make the returned list shorter than
+ * the request, set_value at the entry stop point returns ok=true, and a step_in that didn't enter or a run-to-end that didn't finish still
+ * returns a stopped state, while the user (gutter markers still there, variables panel unchanged) sees nothing wrong.
+ * So the assertions target the WARN in the history channel: request count, rejected count and typical-scenario notes, set_value's
+ * reason 6 hint, and the agent's verbatim explanation for "didn't enter / didn't finish"; the "should stay quiet" controls
+ * (all created / reason 9 / 0 requested / hint missing or empty / flag not set) are pinned too, so the
+ * WARN doesn't turn into noise.
  *
- * 这里 mock `@tauri-apps/api/core` 的 invoke（与 plDebugStore.anonymous.spec.ts
- * 同法）：要断言的就是到达 invoke 的电文载荷与落进 history 的文案；响应按调用
- * 顺序给出，并用 toHaveBeenNthCalledWith 钉住命令顺序。
+ * This mocks invoke from `@tauri-apps/api/core` (same approach as plDebugStore.anonymous.spec.ts):
+ * what we assert is the wire payload reaching invoke and the text landing in history; responses are given in call
+ * order, and toHaveBeenNthCalledWith pins the command order.
  */
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => true }));
@@ -120,8 +120,8 @@ function lastHistory(store: ReturnType<typeof usePlDebugStore>) {
 
 describe("breakpoints the server did not create (F1)", () => {
   it("records a WARN with the refused count when the server returns an empty list", async () => {
-    // 匿名块在 Oracle 19c 上的实测行为：pl_debug_set_breakpoints 返回 []，
-    // 之后第一次 continue/step 就把块跑完，断点永远没有机会生效。
+    // Observed behaviour of anonymous blocks on Oracle 19c: pl_debug_set_breakpoints returns [],
+    // then the first continue/step runs the block to completion and the breakpoints never get a chance to fire.
     const store = await startAnonymousSession();
     invokeMock.mockResolvedValueOnce([]);
 
@@ -232,13 +232,13 @@ describe("step_in that did not enter a subprogram (stepHint)", () => {
 
   it("records no WARN when the hint is absent or an empty string", async () => {
     const store = await startProcedureSession();
-    invokeMock.mockResolvedValueOnce({ line: "6", terminated: false }); // 缺失
+    invokeMock.mockResolvedValueOnce({ line: "6", terminated: false }); // missing
 
     await store.stepIn();
 
     expect(store.history.some((entry) => entry.level === "WARN")).toBe(false);
 
-    invokeMock.mockResolvedValueOnce({ line: "7", terminated: false, stepHint: "" }); // 空串
+    invokeMock.mockResolvedValueOnce({ line: "7", terminated: false, stepHint: "" }); // empty string
 
     await store.stepIn();
 
@@ -264,7 +264,7 @@ describe("resume to end that did not finish (runToEndIncomplete)", () => {
     expect(last?.level).toBe("WARN");
     expect(last?.message).toBe("run to end: could not disable breakpoint 7; stopped at line 30");
 
-    invokeMock.mockResolvedValueOnce({ line: "31", terminated: false, runToEndIncomplete: true }); // 无 message
+    invokeMock.mockResolvedValueOnce({ line: "31", terminated: false, runToEndIncomplete: true }); // no message
 
     await store.resumeIgnoreBreakpoints();
 
@@ -280,7 +280,7 @@ describe("resume to end that did not finish (runToEndIncomplete)", () => {
 
     expect(store.history.some((entry) => entry.level === "WARN")).toBe(false);
 
-    invokeMock.mockResolvedValueOnce({ terminated: true }); // 缺失
+    invokeMock.mockResolvedValueOnce({ terminated: true }); // missing
 
     await store.resumeIgnoreBreakpoints();
 

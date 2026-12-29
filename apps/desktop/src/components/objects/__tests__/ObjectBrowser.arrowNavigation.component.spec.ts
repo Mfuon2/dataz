@@ -173,8 +173,8 @@ async function showColumns(host: HTMLElement, name: string) {
   tableName(host, name).focus();
 }
 
-describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
-  it("移动真实焦点，跳过视图，并保留字段页签", async () => {
+describe("ObjectBrowser arrow-key navigation linked to the details pane", () => {
+  it("moves real focus, skips views, and keeps the columns tab", async () => {
     const host = await mountBrowser();
     await showColumns(host, "t_beta");
 
@@ -191,7 +191,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(mocks.getObjectSource).not.toHaveBeenCalled();
   });
 
-  it("关闭详情后只移动焦点，保留批量勾选和单一表名 Tab 入口", async () => {
+  it("after closing details only moves focus, keeping bulk selection and the single table-name tab entry", async () => {
     const host = await mountBrowser();
     rowElement(host, "t_alpha").querySelector("button")!.click();
     const alpha = tableName(host, "t_alpha");
@@ -210,7 +210,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(mocks.getColumns).not.toHaveBeenCalled();
   });
 
-  it("虚拟滚动渲染下一张表后移交 DOM 焦点", async () => {
+  it("hands DOM focus over after virtual scrolling renders the next table", async () => {
     mocks.virtualize = true;
     const host = await mountBrowser();
     const alpha = tableName(host, "t_alpha");
@@ -222,7 +222,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(tableName(host, "t_beta").tabIndex).toBe(0);
   });
 
-  it.each(["grid", "compact"] as const)("%s 视图沿实际行列移动表卡片", async (mode) => {
+  it.each(["grid", "compact"] as const)("%s view moves table cards along actual rows and columns", async (mode) => {
     mocks.settings.objectBrowserViewMode = mode;
     vi.stubGlobal(
       "ResizeObserver",
@@ -248,7 +248,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(document.activeElement).toBe(tableName(host, "t_delta"));
   });
 
-  it("顶部搜索、右侧页签和正文保留按键行为", async () => {
+  it("top search, right-side tabs and body keep their key behaviour", async () => {
     const host = await mountBrowser();
     await showColumns(host, "t_alpha");
 
@@ -261,7 +261,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     }
   });
 
-  it("长按时立即移动焦点，只加载最后一张表，等待中隐藏旧字段", async () => {
+  it("on key hold moves focus immediately, loads only the last table, and hides old columns while waiting", async () => {
     const host = await mountBrowser();
     await showColumns(host, "t_alpha");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -282,7 +282,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(host.textContent).toContain("t_delta_id");
   });
 
-  it.each(["t_alpha", "t_delta"])("长按中鼠标改选 %s 后只显示鼠标选择", async (target) => {
+  it.each(["t_alpha", "t_delta"])("mouse-selecting %s during a key hold shows only the mouse selection", async (target) => {
     const host = await mountBrowser();
     await showColumns(host, "t_alpha");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -297,7 +297,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(panelTitle(host)).toBe(target);
   });
 
-  it.each(["search", "close"] as const)("通过 %s 取消排队的详情更新", async (action) => {
+  it.each(["search", "close"] as const)("cancels the queued details update via %s", async (action) => {
     const host = await mountBrowser();
     await showColumns(host, "t_alpha");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -318,7 +318,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     expect(panelTitle(host)).toBe(action === "search" ? "t_alpha" : undefined);
   });
 
-  it("切表时目标表没有分区页签则回到表信息", async () => {
+  it("falls back to table info when the target table has no partitions tab", async () => {
     mocks.getTablePartitionStatus.mockImplementation(async (_conn: string, _db: string, _schema: string, name: string) => ({
       isPartitionedParent: name === "t_alpha",
       isPartition: false,
@@ -341,7 +341,7 @@ describe("ObjectBrowser 方向键切换与右侧详情联动", () => {
     });
   });
 
-  it("目标表元数据较慢时显示加载状态，迟到的回包不能覆盖下一张表", async () => {
+  it("shows a loading state for slow target metadata, and a late response can't overwrite the next table", async () => {
     const host = await mountBrowser();
     await showColumns(host, "t_alpha");
     const slowPartition = Promise.withResolvers<{ isPartitionedParent: boolean; isPartition: boolean }>();

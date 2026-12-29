@@ -9,7 +9,7 @@ import { formatterLanguageForDialect, type SqlFormatDialect } from "@/lib/sql/sq
  * text immediately *and* updates the preference, which means it needs a
  * keyword-only case conversion.
  *
- * `convertSqlSelectionCase` (the context menu's 转为大写/小写) cannot serve
+ * `convertSqlSelectionCase` (the context menu's Upper/Lower case) cannot serve
  * here: it re-cases every non-protected word, so it also rewrites unquoted
  * identifiers — a semantic change on case-sensitive engines (PostgreSQL, MySQL
  * on Linux). "Keywords only" needs to know which words are keywords, and for a
@@ -20,7 +20,7 @@ import { formatterLanguageForDialect, type SqlFormatDialect } from "@/lib/sql/sq
  * So classification comes from sql-formatter's own lexer, reached through the
  * `sql-formatter/dist/` alias in {@link loadEngine}. That is also what keeps
  * this in sync with the formatter: the token types below are exactly the ones
- * whose text `keywordCase` rewrites, so a click and a later 格式化 agree.
+ * whose text `keywordCase` rewrites, so a click and a later Format agree.
  */
 
 /**

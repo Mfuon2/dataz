@@ -6,20 +6,20 @@ import type { EditorView } from "@codemirror/view";
 const LETTER_KEY_RE = /^[A-Za-z]$/;
 
 /**
- * Shift + 单个字母的快捷键在开启 Caps Lock 时会失效（#16559）。
+ * Shift + single-letter shortcuts stop working when Caps Lock is on (#16559).
  *
- * Caps Lock 反转 Shift 对字母大小写的作用：Shift+F 的 `event.key` 从 "F" 变成 "f"。
- * CodeMirror 的 keymap 对字符键先按**去掉 Shift** 的名字探测
- * （`modifiers(name, event, !isChar)` → "Ctrl-f"），小写 f 正好命中不带 Shift 的同名
- * 绑定（Mod+F 查找），于是这次按键被查找吞掉，"Shift-Ctrl-f" 的格式化绑定再没机会。
+ * Caps Lock inverts Shift's effect on letter case: the `event.key` of Shift+F changes from "F" to "f".
+ * CodeMirror's keymap first probes character keys by their name **without Shift**
+ * (`modifiers(name, event, !isChar)` → "Ctrl-f"), and lower-case f matches the same-named binding without Shift
+ * (Mod+F find), so find swallows the key press and the "Shift-Ctrl-f" format binding never gets a chance.
  *
- * 这类组合改由 {@link createCapsLockShiftShortcutHandler} 在 keymap 之前按键位语义
- * 分派：`matchesShortcut` 归一化大小写并显式校验 shiftKey，不依赖 `event.key` 的大小写。
+ * Such combinations are instead dispatched by {@link createCapsLockShiftShortcutHandler} before the keymap, by key
+ * semantics: `matchesShortcut` normalizes case and checks shiftKey explicitly, independent of the case of `event.key`.
  */
 export function needsCapsLockShiftGuard(shortcut: string): boolean {
   const trimmed = shortcut.trim();
-  // 多段组合一次只处理一段按键，留给 keymap：否则 "Shift+K Ctrl+S" 会被切成
-  // ["Shift", "K Ctrl", "S"]，单按 Shift+S 就命中。
+  // Multi-stroke combinations handle one stroke at a time; leave them to the keymap: otherwise "Shift+K Ctrl+S" would be split into
+  // ["Shift", "K Ctrl", "S"], and pressing Shift+S alone would match.
   if (!trimmed || /\s/.test(trimmed)) return false;
   const parts = parseShortcutParts(trimmed);
   if (parts.length < 2) return false;
@@ -30,11 +30,11 @@ export function needsCapsLockShiftGuard(shortcut: string): boolean {
 export interface CapsLockShiftShortcutBinding {
   shortcut: string;
   run: (view: EditorView) => boolean;
-  /** 与 keymap 绑定的 `preventDefault` 一致：命令拒绝执行时是否吞掉按键。 */
+  /** Same as the keymap binding's `preventDefault`: whether to swallow the key when the command declines to run. */
   preventDefault: boolean;
 }
 
-/** 在 CodeMirror keymap 解析之前运行 Shift+字母绑定，避免 Caps Lock 下被无 Shift 的同名绑定抢先。 */
+/** Runs Shift+letter bindings before CodeMirror's keymap resolution, so same-named bindings without Shift don't take over under Caps Lock. */
 export function createCapsLockShiftShortcutHandler(bindings: readonly CapsLockShiftShortcutBinding[], platform = globalThis.navigator?.platform || ""): (event: KeyboardEvent, view: EditorView) => boolean {
   return (event, view) => {
     if (!event.shiftKey || event.defaultPrevented || event.isComposing) return false;
@@ -44,9 +44,9 @@ export function createCapsLockShiftShortcutHandler(bindings: readonly CapsLockSh
         event.preventDefault();
         return true;
       }
-      // Caps Lock 开启时字母键的 `event.key` 是小写。命令拒绝执行时若放行，事件会回落到
-      // keymap 的「去掉 Shift」名字探测，被无 Shift 的同名绑定抢走（Shift+Mod+Z → Mod+Z 撤销）。
-      // 这里吞掉按键，对齐 Caps Lock 关闭时 keymap `preventDefault: true` 的语义。
+      // With Caps Lock on, a letter key's `event.key` is lower case. If we let it through when the command declines, the event falls back to
+      // the keymap's "without Shift" name probe and is taken by the same-named binding without Shift (Shift+Mod+Z → Mod+Z undo).
+      // Swallow the key here, matching the keymap's `preventDefault: true` behaviour when Caps Lock is off.
       if (binding.preventDefault && /^[a-z]$/.test(event.key)) {
         event.preventDefault();
         return true;

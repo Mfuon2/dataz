@@ -204,7 +204,7 @@ pub(crate) fn apply_debug_log_level(debug_logging_enabled: bool) {
 ///
 /// `sqlparser` emits one debug line per parsed expression (`parsing expr`,
 /// `prefix: {expr:?}`, `next precedence`, `infix`). A 30 MB MySQL dump holds
-/// hundreds of thousands of values, so with 调试日志 enabled the parser turns an
+/// hundreds of thousands of values, so with debug logging enabled the parser turns an
 /// import that parses in ~2 s into one that spends minutes formatting and
 /// writing hundreds of MB of log lines — issue #15047 measured 762 rows/s and
 /// ~2M log lines for a file that parses in 558 ms once this logging is gone.
@@ -2430,7 +2430,7 @@ pub fn run() {
                         ));
                     })
                     .level(log::LevelFilter::Debug)
-                    // Keeps 调试日志 useful for Dataz itself: a parser that logs one line per
+                    // Keeps debug logging useful for Dataz itself: a parser that logs one line per
                     // value turns any sizeable import into minutes of log formatting instead of
                     // parsing. See `is_silenced_debug_log_target`.
                     .filter(|metadata| !is_silenced_debug_log_target(metadata.target(), metadata.level()))

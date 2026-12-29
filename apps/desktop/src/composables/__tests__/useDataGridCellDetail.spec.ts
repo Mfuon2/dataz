@@ -182,8 +182,8 @@ describe("useDataGridCellDetail", () => {
     expect(mocks.create).toHaveBeenCalledOnce();
     expect(mocks.onSaveShortcut).toBeTypeOf("function");
 
-    // useCellDetailEditor 会对每个 keydown 回调本钩子；普通按键必须原样放行
-    // （返回 false），否则详情编辑器完全无法输入（#10515 回归）。
+    // useCellDetailEditor calls back into this hook on every keydown; ordinary keys must pass through
+    // (return false), otherwise the details editor can't take input at all (#10515 regression).
     expect(mocks.onSaveShortcut?.(new KeyboardEvent("keydown", { key: "a" }))).toBe(false);
     expect(mocks.onSaveShortcut?.(new KeyboardEvent("keydown", { key: "Enter" }))).toBe(false);
     expect(onSave).not.toHaveBeenCalled();

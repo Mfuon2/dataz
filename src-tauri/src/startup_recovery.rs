@@ -1,6 +1,6 @@
 //! Windows startup diagnostics and the ordered startup-compatibility ladder.
 //!
-//! Some Windows 10 enterprise machines (360 安全卫士 / 奇安信 / 卡巴斯基 and other
+//! Some Windows 10 enterprise machines (360 Total Security / Qi An Xin / Kaspersky and other
 //! security products) block WebView2 from creating its browser process. The Tauri
 //! event loop then never runs (or starts but the main window stays invisible with
 //! `Runtime(FailedToReceiveMessage)` window queries) and the user sees nothing.
@@ -102,7 +102,6 @@ struct CompatProfile {
     index: u8,
     /// Stable id used in logs and the persisted marker.
     id: &'static str,
-    label_zh: &'static str,
     label_en: &'static str,
     user_data: CompatUserData,
     /// Extra Chromium switches merged into WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
@@ -150,7 +149,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 1,
         id: "isolated-no-sandbox",
-        label_zh: "隔离数据目录 + 关闭沙箱和 GPU 加速",
         label_en: "isolated user data + sandbox/GPU off",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu",
@@ -164,7 +162,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 2,
         id: "renderer-code-integrity-off",
-        label_zh: "关闭 WebView2 渲染器代码完整性校验（仅旧版运行时有效）",
         label_en: "WebView2 RendererCodeIntegrity off (old runtimes only)",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu \
@@ -179,7 +176,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 3,
         id: "subprocess-sandbox-off",
-        label_zh: "关闭 GPU 沙箱与首次运行/后台网络",
         label_en: "GPU/utility sandbox off, first-run and background network off",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu --disable-gpu-sandbox --no-first-run \
@@ -195,7 +191,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 4,
         id: "in-process-gpu",
-        label_zh: "GPU 进程内联（规避 GPU 子进程被拦截）",
         label_en: "in-process GPU (avoid a blocked GPU child process)",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu-sandbox --in-process-gpu \
@@ -210,7 +205,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 5,
         id: "temp-user-data",
-        label_zh: "临时目录 WebView2 数据 + 关闭沙箱",
         label_en: "temp WebView2 user data + sandbox off",
         user_data: CompatUserData::Temp,
         browser_args: "--no-sandbox --disable-gpu --disable-gpu-sandbox --no-first-run \
@@ -225,7 +219,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 6,
         id: "av-scan-delay",
-        label_zh: "等待杀软首次扫描完成（20 秒）后启动",
         label_en: "wait 20s for AV first-run scan",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu \
@@ -240,7 +233,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 7,
         id: "warmup-preflight",
-        label_zh: "先预热启动 WebView2 再拉起主窗口",
         label_en: "warm up WebView2 in a helper process first",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu --disable-gpu-sandbox --no-first-run \
@@ -255,7 +247,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 8,
         id: "appcompat-win8",
-        label_zh: "给 WebView2 子进程设置 Windows 8 兼容模式",
         label_en: "AppCompat Windows 8 layer for msedgewebview2.exe",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu --disable-gpu-sandbox --no-first-run \
@@ -270,7 +261,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 9,
         id: "elevated-relaunch",
-        label_zh: "以管理员权限重新启动（会弹 UAC）",
         label_en: "relaunch elevated (UAC prompt)",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu --disable-gpu-sandbox --no-first-run \
@@ -285,7 +275,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 10,
         id: "temp-relocated",
-        label_zh: "从临时目录副本启动（规避安装目录规则）",
         label_en: "launch a copy from %TEMP%",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu --disable-gpu-sandbox --no-first-run \
@@ -300,7 +289,6 @@ const COMPAT_PROFILES: &[CompatProfile] = &[
     CompatProfile {
         index: 11,
         id: "single-process-experimental",
-        label_zh: "单进程渲染模式（实验性，WebView2 可能不支持）",
         label_en: "single-process renderer (experimental, may be unsupported)",
         user_data: CompatUserData::Isolated,
         browser_args: "--no-sandbox --disable-gpu --single-process",
@@ -709,10 +697,9 @@ pub(crate) fn initialize() {
     }
     if let Some(profile) = profile {
         record(format!(
-            "compat profile settings index={} id={} label_zh={} label_en={} user_data={:?} watchdog_secs={} start_delay_ms={} warmup={} elevated={} temp_copy={}",
+            "compat profile settings index={} id={} label_en={} user_data={:?} watchdog_secs={} start_delay_ms={} warmup={} elevated={} temp_copy={}",
             profile.index,
             profile.id,
-            profile.label_zh,
             profile.label_en,
             profile.user_data,
             profile.watchdog.as_secs(),
@@ -1573,7 +1560,6 @@ mod tests {
         for (offset, profile) in COMPAT_PROFILES.iter().enumerate() {
             assert_eq!(profile.index as usize, offset + 1);
             assert!(!profile.id.is_empty());
-            assert!(!profile.label_zh.is_empty());
             assert!(!profile.label_en.is_empty());
             assert!(!profile.browser_args.trim().is_empty());
             assert!(!profile.browser_args.starts_with(' '));

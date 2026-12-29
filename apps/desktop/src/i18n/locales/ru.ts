@@ -11251,7 +11251,7 @@ export default withEnglishFallback({
     loadingFonts: "Загрузка шрифтов...",
     noFontsFound: "Шрифты не найдены",
     useCustomFont: "Использовать «{font}»",
-    languageTitle: "Язык / 语言",
+    languageTitle: "Язык / Language",
     fontSize: "Размер шрифта",
     sqlLineHeight: "Высота строки",
     toolbarTitle: "Панель инструментов",

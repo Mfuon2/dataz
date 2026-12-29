@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlDebugSnapshot, PlDebugStartIntent } from "@/lib/debug/plDebugProtocol";
 
 /**
- * F2：匿名块调试启动请求的**电文形状**。
+ * F2: the **wire shape** of the anonymous-block debug start request.
  *
- * 这里刻意 mock `@tauri-apps/api/core` 而不是 `pl-debug-tauri`：本测试要证明的是从
- * store 到 Tauri 命令的整条链路上，启动 intent 的 target（匿名块 source，无参数）
- * 与后端契约逐字一致 —— mock 上层包装就看不到 invoke 的实际载荷。
+ * This deliberately mocks `@tauri-apps/api/core` rather than `pl-debug-tauri`: the test proves that along the whole
+ * chain from the store to the Tauri command, the start intent's target (anonymous-block source, no parameters)
+ * matches the backend contract exactly; mocking the upper wrapper would hide invoke's actual payload.
  */
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@/lib/backend/tauriRuntime", () => ({ isTauriRuntime: () => true }));
@@ -95,8 +95,8 @@ describe("pl_debug_start for an anonymous block", () => {
   });
 
   it("keeps gutter breakpoints of an anonymous session shaped as the agent expects", async () => {
-    // 匿名块的断点没有程序名：只有 kind=ANONYMOUS 与行号（Go agent 走
-    // DBX_SET_BREAKPOINT_ANONYMOUS 分支），行号就是提交文本的行号。
+    // Anonymous-block breakpoints have no program name: only kind=ANONYMOUS and a line number (the Go agent takes the
+    // DBX_SET_BREAKPOINT_ANONYMOUS branch); the line number is the line in the submitted text.
     const store = usePlDebugStore();
     await store.start("conn-1", "db1", buildPlDebugAnonymousBlockStartRequest({ source: "BEGIN\n  NULL;\nEND;" }), confirmation);
 

@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// 从树上选中包成员打开的是包体，光标要落在那个子程序的实现上（DataGrip 行为）。
-// 这批用例锁定定位契约：落到实现行、一次性消费、找不到就停在文件开头。
+// Selecting a package member in the tree opens the package body with the cursor on that subprogram's implementation (DataGrip behaviour).
+// These cases lock in the positioning contract: land on the implementation line, consume once, stay at the file start if not found.
 const mocks = vi.hoisted(() => {
   const connectionStore = {
     activeConnectionId: null as string | null,
@@ -59,7 +59,7 @@ const memberOptions = (member: string) => ({
 
 const packageBodySource = (source = PACKAGE_BODY) => ({ name: "SALES_PKG", object_type: "PACKAGE_BODY" as const, source });
 
-/** 让 loader 的 await 链跑完（ensureConnected → getObjectSource → 落地）。 */
+/** Let the loader's await chain finish (ensureConnected → getObjectSource → land). */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("queryStore package member reveal", () => {
@@ -80,7 +80,7 @@ describe("queryStore package member reveal", () => {
     await settle();
 
     expect(tab().editorRevealRequest?.line).toBe(7);
-    // 一次性消费：之后的刷新/重新挂载不再把光标从用户手里拽走。
+    // Consumed once: later refreshes/remounts don't pull the cursor away from the user.
     expect(tab().objectSourceFocusMember).toBeUndefined();
   });
 
@@ -96,7 +96,7 @@ describe("queryStore package member reveal", () => {
     expect(store.openObjectSourceTabPending(memberOptions("LOAD_FEEDS"))).toBe(id);
     const second = store.tabs.find((candidate) => candidate.id === id)!.editorRevealRequest;
     expect(second?.line).toBe(2);
-    // 新的 reveal id：编辑器据此知道这是一次新的跳转，而不是同一个请求的重放。
+    // A new reveal id tells the editor this is a new jump, not a replay of the same request.
     expect(second?.id).toBeGreaterThan(first!.id);
     expect(store.tabs.filter((candidate) => candidate.objectSource?.name === "SALES_PKG")).toHaveLength(1);
   });

@@ -527,7 +527,7 @@ describe("MessageBrowser", () => {
     expect(backend.mqPeekMessages).toHaveBeenLastCalledWith("mq-1", expect.objectContaining({ topic: "events" }), "__dbx_kafka_viewer__", 20, { startPosition: "earliest" });
     const earliestCall = backend.mqPeekMessages.mock.calls.at(-1);
     if (!earliestCall) throw new Error("earliest peek call not found");
-    // 非 timestamp 模式不下发读取方向，保持纯展示排序语义
+    // Non-timestamp modes don't send a read direction, keeping pure display-sort semantics
     expect(earliestCall[4]).not.toHaveProperty("sortOrder");
 
     await setSelectValue(startPosition, "offset");
@@ -561,14 +561,14 @@ describe("MessageBrowser", () => {
       sortOrder: "newest",
     });
 
-    // 时间窗口下「时间顺序」即读取方向，透传给 agent 由其反向回扫
+    // In a time window, "chronological order" is the read direction, passed through to the agent which scans backward
     const displayOrder = browser.querySelector<HTMLElement>('[data-testid="kafka-message-display-order"]');
     if (!displayOrder) throw new Error("Kafka display order select not found");
     await setSelectValue(displayOrder, "oldest");
     await loadMessages(browser);
     expect(backend.mqPeekMessages).toHaveBeenLastCalledWith("mq-1", expect.objectContaining({ topic: "events" }), "__dbx_kafka_viewer__", 20, expect.objectContaining({ sortOrder: "oldest" }));
 
-    // 截止时间早于起始时间时不发请求，只提示错误
+    // When the end time is before the start time, no request is sent; only an error is shown
     await setInputValue(endInput, "2026-11-04T09:00:00");
     await loadMessages(browser);
     expect(browser.textContent).toContain("mqMessages.endTimestampBeforeStart");

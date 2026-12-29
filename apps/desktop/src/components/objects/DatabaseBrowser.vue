@@ -414,12 +414,12 @@ function displayValue(row: DatabaseRow, key: DatabaseBrowserColumnKey): string {
   return row.comment || "";
 }
 
-// ---- MySQL 数据库默认字符集 / 排序规则：下拉选择后执行 ALTER DATABASE ----
+// ---- MySQL database default charset / collation: run ALTER DATABASE after picking from the dropdown ----
 const mysqlCharsetMetadata = ref<CreateDatabaseCharsetMetadata | undefined>();
 const mysqlCharsetMetadataLoading = ref(false);
 const mysqlCharsetMetadataError = ref("");
 let mysqlCharsetMetadataRequestId = 0;
-/** 同一时刻只允许打开一个下拉，避免虚拟滚动复用行时残留多个浮层。 */
+/** Only one dropdown may be open at a time, so virtual-scroll row reuse doesn't leave multiple popovers behind. */
 const mysqlCharsetMenuTarget = ref<{ database: string; kind: "charset" | "collation" } | null>(null);
 const mysqlCharsetOptions = computed<string[]>(() => mysqlCharsetMetadata.value?.charsets ?? []);
 const mysqlCharsetChangeTarget = ref<{ row: DatabaseRow; charset: string; collation: string } | null>(null);
@@ -435,7 +435,7 @@ function canChangeDatabaseCharset(row: DatabaseRow): boolean {
 function mysqlCollationOptionsForCharset(charset: string): string[] {
   const metadata = mysqlCharsetMetadata.value;
   if (!metadata) return [];
-  // 统计信息里没有数据库排序规则时，退回全量列表，选中后由排序规则反推字符集。
+  // When the stats have no database collation, fall back to the full list; the charset is derived from the chosen collation.
   if (!charset.trim()) return Array.from(new Set(Object.values(metadata.collationsByCharset).flat()));
   return createDatabaseCollationOptionsForCharset(charset, metadata.collationsByCharset);
 }
@@ -485,7 +485,7 @@ async function openMysqlCharsetChangeConfirm(row: DatabaseRow, charset: string, 
   showMysqlCharsetChangeConfirm.value = true;
 }
 
-/** 换字符集时保留仍然合法的排序规则，否则退回该字符集的默认排序规则（服务端返回的首项）。 */
+/** When changing charset keep the collation if still valid, otherwise fall back to that charset's default collation (the first item the server returns). */
 function mysqlCollationForCharset(row: DatabaseRow, charset: string): string {
   const current = (row.defaultCollation ?? "").trim();
   if (current && mysqlTableCollationBelongsToCharset(current, charset)) return current;

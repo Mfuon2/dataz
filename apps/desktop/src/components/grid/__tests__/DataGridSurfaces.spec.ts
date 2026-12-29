@@ -2681,7 +2681,7 @@ describe("cell detail surfaces", () => {
     expect(hostText(panel.root)).toContain("0x89504e470d0a1a0a");
   });
 
-  // issue #9505：GaussDB（ZenithDriver）的 BLOB 已经以 `0x<hex>` 到达前端，缺的是详情里显式、只读的文本查看入口。
+  // issue #9505: GaussDB (ZenithDriver) BLOBs already reach the frontend as `0x<hex>`; what was missing is an explicit, read-only text view in details.
   it("offers an explicit read-only binary text preview in the dialog and the panel", () => {
     const blobDetail = detail({
       type: "BLOB",
@@ -2724,10 +2724,10 @@ describe("cell detail surfaces", () => {
     });
 
     for (const mounted of [dialog, panel]) {
-      // canonical 值仍是 0x 十六进制，解码文本只出现在只读预览里。
+      // The canonical value is still 0x hex; decoded text appears only in the read-only preview.
       expect(hostText(mounted.root)).toContain("0x5b5b68656164657273203d207b7d");
       expect(hostText(mounted.root)).toContain("grid.binaryTextPreview");
-      // binary 列不再渲染 timestamp/radix 这类对 hex 无意义的文本转换；只有插件解码（收原始字节）可用。
+      // Binary columns no longer render text conversions like timestamp/radix that are meaningless for hex; only plugin decoders (which take raw bytes) are available.
       const transforms = findAll(mounted.root, (node) => node.props["data-stub"] === "DataGridValueTransform");
       expect(transforms.every((node) => node.props["plugin-only"] !== undefined)).toBe(true);
       expect(findOne(mounted.root, (node) => node.type === "textarea").value).toBe("[[headers = {}");
@@ -2755,7 +2755,7 @@ describe("cell detail surfaces", () => {
       databaseType: "gaussdb",
     });
 
-    // 默认 UTF-8：GBK 字节严格解码失败时给出失败提示，而不是替换字符。
+    // Default UTF-8: when strict decoding of GBK bytes fails, show a failure hint rather than replacement characters.
     expect(hostText(panel.root)).toContain("grid.binaryTextPreviewErrors.undecodable");
     dispatch(
       findOne(panel.root, (node) => node.type === "button" && hostText(node).trim() === "grid.binaryTextPreviewEncodings.gbk"),
@@ -2873,7 +2873,7 @@ describe("cell detail surfaces", () => {
 
     expect(mocks.copyToClipboard).toHaveBeenCalledWith("Hello");
     expect(mocks.toast).toHaveBeenCalledWith("grid.cellValueCopied", 2000);
-    // 预览只读：不触发栅格复制/编辑，details 预览仍展示未修改的 canonical hex。
+    // The preview is read-only: it doesn't trigger grid copy/edit, and the details preview still shows the unmodified canonical hex.
     expect(copyValue).not.toHaveBeenCalled();
     expect(startEdit).not.toHaveBeenCalled();
     expect(hostText(panel.root)).toContain("0x48656c6c6f");
@@ -3025,8 +3025,8 @@ describe("cell detail surfaces", () => {
     expect(compareJson).toHaveBeenCalledOnce();
   });
 
-  // issue #9832：编辑中点「压缩 JSON」会把草稿压成单行，此时必须仍能点「格式化 JSON」
-  // 重新展开，否则 Mongo 这类对象字段的 JSON 一旦压缩就再也无法格式化。
+  // issue #9832: clicking "Minify JSON" while editing collapses the draft to one line; "Format JSON" must still be clickable
+  // to expand it again, otherwise JSON in object fields (e.g. Mongo) can never be formatted once minified.
   it("keeps the JSON format action reachable while a compacted draft is being edited", async () => {
     const formatJson = vi.fn();
     const mounted = mountComponent(DataGridCellDetailPanel, {

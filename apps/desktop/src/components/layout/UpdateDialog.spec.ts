@@ -158,7 +158,7 @@ async function clickOutside() {
 }
 
 beforeEach(() => {
-  // 默认没有历史版本：只有专门的历史版本用例才提供发布记录
+  // No previous versions by default: only the dedicated history tests provide release records
   updateMocks.fetchChangelogIndex.mockResolvedValue({ updatedAt: "", releases: [] });
   updateMocks.fetchChangelogRelease.mockResolvedValue({ tag: "", name: "", date: "", sections: [] });
   updateMocks.getAppVersion.mockResolvedValue("0.5.60");
@@ -648,7 +648,7 @@ describe("UpdateDialog older versions", () => {
     await mountDialog(0, {}, undefined, { updateInfo: upToDateInfo, updateCheckMessage: "Dataz is up to date (0.5.60)." });
     await flushDialog();
 
-    // 默认折叠：即使没有可用更新也先收起，且列表只保留低于当前版本的版本
+    // Collapsed by default, even with no update available, and the list keeps only versions below the current one
     const region = historyRegion();
     expect(region?.textContent).toContain("Older versions");
     expect(region?.textContent).not.toContain("v0.5.59");
@@ -761,7 +761,7 @@ describe("UpdateDialog aggregate update center", () => {
       updateCheckMessage: "Dataz is up to date (0.5.60).",
     });
 
-    // 客户端页签常驻（承载回退入口），但没有可更新项时不再出现其他页签
+    // The client tab is always present (it hosts the rollback entry), but no other tabs appear when nothing can be updated
     expect(document.body.querySelector('[data-update-tab="app"]')).not.toBeNull();
     expect(document.body.querySelector('[data-update-tab="drivers"]')).toBeNull();
     expect(document.body.textContent).toContain("Dataz is up to date (0.5.60).");

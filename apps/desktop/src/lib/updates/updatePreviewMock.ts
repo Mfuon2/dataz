@@ -19,19 +19,19 @@ export function previewAppUpdateInfo(currentVersion: string): UpdateInfo {
     release_name: showAppUpdate ? "Dataz v0.6.16 Preview" : `Dataz v${current}`,
     release_url: "https://github.com/Mfuon2/dataz/releases",
     release_notes: showAppUpdate
-      ? `## 更新预览
+      ? `## Update preview
 
-### 新功能
-- 更新中心集中展示 Dataz、驱动、JDBC、MCP 与插件更新
-- 支持按更新类别查看版本信息和更新内容
+### New features
+- The update center shows Dataz, driver, JDBC, MCP and plugin updates in one place
+- View version info and changes by update category
 
-### 修复
-- 优化自动更新开关默认值
-- 修复独立入口红点与聚合更新状态不一致的问题
+### Fixes
+- Improved the default for the auto-update toggle
+- Fixed the standalone entry badge disagreeing with the aggregated update status
 
-### 体验优化
-- 更新检查在后台静默执行
-- 组件更新仅在无阻塞任务时安装`
+### Experience improvements
+- Update checks run silently in the background
+- Component updates install only when no blocking tasks are running`
       : "",
   };
 }
@@ -108,7 +108,7 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
       plugin: {
         id: "io.dbx.ssh",
         name: "SSH Tunnel",
-        description: "通过 SSH 隧道安全访问数据库。",
+        description: "Securely access databases through an SSH tunnel.",
         publisher: "Dataz",
         verified: true,
         tags: ["ssh", "tunnel"],
@@ -117,7 +117,7 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
         versions: [],
       },
       name: "SSH Tunnel",
-      description: "通过 SSH 隧道安全访问数据库。",
+      description: "Securely access databases through an SSH tunnel.",
       target: "universal",
       artifact: { target: "universal", url: "https://example.invalid/ssh.datazp", sha256: "preview", signingKeyId: "preview" },
       installed: { manifest: { id: "io.dbx.ssh", name: "SSH Tunnel", version: "0.4.77", drivers: [] }, compatibility: { compatible: true } },
@@ -130,7 +130,7 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
       plugin: {
         id: "io.dbx.data-tools",
         name: "Data Tools",
-        description: "数据生成、转换和校验工具集。",
+        description: "Data generation, transformation and validation tools.",
         publisher: "Dataz",
         verified: true,
         tags: ["data", "tools"],
@@ -139,7 +139,7 @@ export function previewPluginUpdates(): MarketplacePluginListing[] {
         versions: [],
       },
       name: "Data Tools",
-      description: "数据生成、转换和校验工具集。",
+      description: "Data generation, transformation and validation tools.",
       target: "universal",
       artifact: { target: "universal", url: "https://example.invalid/data-tools.datazp", sha256: "preview", signingKeyId: "preview" },
       installed: { manifest: { id: "io.dbx.data-tools", name: "Data Tools", version: "3.2.0", drivers: [] }, compatibility: { compatible: true } },

@@ -99,8 +99,9 @@ pub struct QueryResultExportRequest {
     pub csv_quote_mode: CsvQuoteMode,
     #[serde(default)]
     pub csv_without_bom: bool,
-    /// CSV 里 NULL 写成什么。默认 `\N`；空字符串表示关闭该字面量，
-    /// 退回「NULL 写成空字段」的旧行为（此时 NULL 与空字符串在文件里无法区分）。
+    /// How NULL is written in CSV. Defaults to `\N`; an empty string disables the literal and
+    /// falls back to the old "NULL as an empty field" behaviour (NULL and empty strings are then indistinguishable in
+    /// the file).
     #[serde(default = "dataz_formats::csv_export::default_query_result_csv_null_literal")]
     pub null_literal: String,
     #[serde(default)]
@@ -160,11 +161,11 @@ pub struct QueryResultExportRequest {
     pub auto_filter: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identifier_quote: Option<String>,
-    /// SQL INSERT 导出使用的数据提取器主键模式。
+    /// Data extractor primary-key mode used for SQL INSERT export.
     #[serde(default)]
     pub primary_key_mode: DataGridPrimaryKeyMode,
-    /// 结果集对应的原表主键列名。查询结果导出由前端从表元数据带过来；
-    /// 没有表元数据（例如自由 SQL 查询）时为空，此时无法排除主键。
+    /// Primary key column names of the result set's source table, passed by the frontend from table metadata.
+    /// Empty when there is no table metadata (e.g. free-form SQL queries); primary keys cannot be excluded then.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub primary_keys: Vec<String>,
 }
@@ -521,7 +522,7 @@ struct SqlInsertWriter {
     table_name: String,
     identifier_quote: Option<String>,
     projection: Option<SqlExportProjection>,
-    /// 生成 INSERT 时需要排除的列名，来自请求里的“不含主键”设置。
+    /// Column names to exclude when generating INSERT, from the request's "exclude primary key" setting.
     exclude_columns: Vec<String>,
 }
 

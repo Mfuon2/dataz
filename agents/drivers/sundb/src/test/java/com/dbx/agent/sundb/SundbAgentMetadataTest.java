@@ -27,9 +27,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * SUNDB 服务端只接受自家语法（{@code SHOW DATABASES} 会以 16062 报错），
- * 因此元数据必须交给厂商驱动的 {@link DatabaseMetaData}（内部查询
- * {@code INFORMATION_SCHEMA.DBC_*} 视图），而不是手写 MySQL 语句。
+ * The SUNDB server only accepts its own syntax ({@code SHOW DATABASES} fails with 16062),
+ * so metadata must go through the vendor driver's {@link DatabaseMetaData} (which queries
+ * {@code INFORMATION_SCHEMA.DBC_*} views), not hand-written MySQL statements.
  */
 class SundbAgentMetadataTest {
     @Test
@@ -46,11 +46,11 @@ class SundbAgentMetadataTest {
         List<String> databases = agent.listDatabases().stream().map(DatabaseInfo::getName).toList();
         List<String> schemas = agent.listSchemas();
 
-        // 驱动的 getCatalogs() 是 WHERE 1=0 的占位查询，数据库名来自连接上的 database。
+        // The driver's getCatalogs() is a WHERE 1=0 placeholder; the database name comes from the connection's database.
         Assertions.assertEquals(List.of("SUNDB"), databases);
         Assertions.assertEquals(List.of("APP", "PUBLIC"), schemas);
         Assertions.assertEquals(List.of("getSchemas:SUNDB"), metadataRequests);
-        Assertions.assertTrue(statements.isEmpty(), "元数据不应执行手写 SQL: " + statements);
+        Assertions.assertTrue(statements.isEmpty(), "metadata must not run hand-written SQL: " + statements);
     }
 
     @Test
@@ -78,19 +78,19 @@ class SundbAgentMetadataTest {
 
         List<TableInfo> tables = agent.listTables("APP");
 
-        // 只有 DBC_TABLE_TYPE 真实支持的取值才会传给驱动。
+        // Only values DBC_TABLE_TYPE actually supports are passed to the driver.
         Assertions.assertEquals(List.of("getTables:BASE TABLE", "getTables:VIEW"), metadataRequests);
         Assertions.assertEquals(List.of("ITEMS", "ITEM_VIEW"), tables.stream().map(TableInfo::getName).toList());
         Assertions.assertEquals(List.of("TABLE", "VIEW"), tables.stream().map(TableInfo::getTable_type).toList());
         Assertions.assertEquals("视图", tables.get(1).getComment());
-        Assertions.assertTrue(statements.isEmpty(), "元数据不应执行手写 SQL: " + statements);
+        Assertions.assertTrue(statements.isEmpty(), "metadata must not run hand-written SQL: " + statements);
     }
 
     @Test
     void retriesSchemasWithoutTheCatalogFilterThatMatchesNoSunDbRows() {
-        // 驱动的 getCatalog() 返回 null，所以 schema 查询会用连接上的 database 作为 catalog 过滤；
-        // SUNDB 的 CATALOG_NAME 与该值不一致时会返回空集，此时必须退回不带 catalog 的 getSchemas()，
-        // 否则对象树会停在空的 schema 节点上（库下的表永远加载不出来）。
+        // The driver's getCatalog() returns null, so the schema query filters by the connection's database as catalog;
+        // when SUNDB's CATALOG_NAME differs from it the result is empty, so it must fall back to getSchemas() without a catalog,
+        // otherwise the object tree stops at an empty schema node (the database's tables never load).
         List<String> statements = new ArrayList<>();
         List<String> metadataRequests = new ArrayList<>();
         SundbAgent agent = new SundbAgent();
@@ -112,7 +112,7 @@ class SundbAgentMetadataTest {
 
         Assertions.assertEquals(List.of("getSchemas:SUNDB", "getSchemas:null"), metadataRequests);
         Assertions.assertEquals(List.of("APP", "PUBLIC"), schemas);
-        Assertions.assertTrue(statements.isEmpty(), "元数据不应执行手写 SQL: " + statements);
+        Assertions.assertTrue(statements.isEmpty(), "metadata must not run hand-written SQL: " + statements);
     }
 
     @Test

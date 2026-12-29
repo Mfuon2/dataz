@@ -30,11 +30,11 @@
       const button = document.querySelector("#ping");
       const copy = {
         en: { eyebrow: "Dataz plugin workbench", description: "This sandboxed page talks to the {{LANGUAGE_LABEL}} sidecar only through the Dataz Host Bridge.", button: "Invoke sidecar", ready: "Ready", calling: "Calling sidecar…", error: "Error" },
-        zh: { eyebrow: "Dataz 插件工作台", description: "此沙箱页面仅通过 Dataz Host Bridge 与 {{LANGUAGE_LABEL}} Sidecar 通信。", button: "调用 Sidecar", ready: "已就绪", calling: "正在调用 Sidecar…", error: "错误" }
+        ja: { eyebrow: "Dataz プラグインワークベンチ", description: "このサンドボックスページは Dataz Host Bridge を通じてのみ {{LANGUAGE_LABEL}} Sidecar と通信します。", button: "Sidecar を呼び出す", ready: "準備完了", calling: "Sidecar を呼び出し中…", error: "エラー" }
       };
       let text = copy.en;
       window.dbxPlugin.ready.then(() => {
-        text = window.dbxPlugin.locale.toLowerCase().startsWith("zh") ? copy.zh : copy.en;
+        text = window.dbxPlugin.locale.toLowerCase().startsWith("ja") ? copy.ja : copy.en;
         document.querySelector("#eyebrow").textContent = text.eyebrow;
         document.querySelector("#description").textContent = text.description;
         button.textContent = text.button;

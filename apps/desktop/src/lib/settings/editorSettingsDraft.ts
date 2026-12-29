@@ -287,8 +287,8 @@ function normalizedDraftValue(key: EditorSettingsDraftKey, value: unknown): unkn
   if (key === "aiSqlApplyTargetMode") return normalizeAiSqlApplyTargetMode(value);
   if (key === "colorizeConnectionTabsScope") return value === "active" ? "active" : "all";
   if (key === "ddlDisplayMode") return normalizeDdlDisplayMode(value);
-  // 全局连接/查询超时与连接编辑对话框「全局」档共用同一落盘口径（1~300 / 0~3600，0=不限），
-  // 草稿比较与回填都走同一 normalize，避免输入框残留越界值导致面板卡在“未保存”。
+  // The global connect/query timeouts share the persisted bounds of the connection dialog's "Global" option (1~300 / 0~3600, 0 = unlimited);
+  // draft comparison and backfill use the same normalize so out-of-range input doesn't leave the panel stuck as "unsaved".
   if (key === "globalConnectTimeoutSecs") return normalizeConnectTimeoutSecs(value);
   if (key === "globalQueryTimeoutSecs") return normalizeQueryTimeoutSecs(value);
   if (key === "globalWriteTimeoutSecs") return normalizeWriteTimeoutSecs(value);

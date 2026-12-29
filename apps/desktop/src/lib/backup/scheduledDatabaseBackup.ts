@@ -467,7 +467,7 @@ export function sanitizeDatabaseBackupFileSegment(value: string): string {
     .replace(/[\\/:*?"<>|]+/g, "_")
     .replace(/[. ]+$/g, "")
     .trim();
-  // Windows 保留设备名（CON/PRN/AUX/NUL/COM1-9/LPT1-9）不能作为文件名主体，补下划线规避。
+  // Windows reserved device names (CON/PRN/AUX/NUL/COM1-9/LPT1-9) can't be a file name stem, so append an underscore.
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(sanitized)) {
     return `${sanitized}_`;
   }

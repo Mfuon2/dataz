@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { usePlDebugStore } from "@/stores/plDebugStore";
 
 /**
- * 逐行跟踪面板：把停靠中的程序用单步跑到结束，记录每一行跑了多少次。
+ * Line trace panel: single-steps the paused program to completion, recording how many times each line ran.
  *
- * 这是"哪些行真的执行过"的直接答案（PLSDev 的 Trace 窗口用 DBMS_TRACE 达到同一目的，
- * 而本机 19c 上 DBMS_TRACE 只写服务器跟踪文件、DBMS_PROFILER 缺表 —— 见总表 §2 #35）。
- * 每次单步都是一次往返，所以有 1000 步上限、并且可以在步与步之间停下。
+ * This directly answers "which lines actually ran" (PLSDev's Trace window does the same with DBMS_TRACE,
+ * but on the local 19c DBMS_TRACE only writes server trace files and DBMS_PROFILER lacks its tables; see the master table §2 #35).
+ * Each step is a round trip, so there is a 1000-step cap, and it can be stopped between steps.
  */
 const { t } = useI18n();
 const store = usePlDebugStore();

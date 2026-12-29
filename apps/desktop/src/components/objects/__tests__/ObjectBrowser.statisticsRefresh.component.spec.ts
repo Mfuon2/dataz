@@ -188,11 +188,11 @@ describe("ObjectBrowser table statistics on a cached scaffold (#10461)", () => {
 
     const host = await mountBrowser();
 
-    // 行数/大小 随对象列表一起缓存，陈旧条目必须在后台补一次统计。
+    // Row count/size are cached with the object list; stale entries must get a background statistics refresh.
     await vi.waitFor(() => expect(mocks.listObjectStatistics).toHaveBeenCalledWith("pg-stale-statistics", "pgdemo", "public"));
     await vi.waitFor(() => expect(host.textContent).toContain("901"));
     expect(host.textContent).toContain("192 KB");
-    // 陈旧缓存仍然直接渲染，且不重新拉对象列表。
+    // The stale cache still renders directly, without refetching the object list.
     expect(mocks.listObjects).not.toHaveBeenCalled();
   });
 

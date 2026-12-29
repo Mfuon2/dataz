@@ -4,7 +4,6 @@ import esMessages from "./es";
 import itMessages from "./it";
 import jaMessages from "./ja";
 import ptBRMessages from "./pt-BR";
-import zhTWMessages from "./zh-TW";
 
 type TypeHelpLocale = { structureEditor: Record<string, Record<string, string>>; redis: Record<string, Record<string, string>> };
 
@@ -13,8 +12,7 @@ const es = esMessages as unknown as TypeHelpLocale;
 const itLocale = itMessages as unknown as TypeHelpLocale;
 const ja = jaMessages as unknown as TypeHelpLocale;
 const ptBR = ptBRMessages as unknown as TypeHelpLocale;
-const zhTW = zhTWMessages as unknown as TypeHelpLocale;
-const locales = { es, it: itLocale, ja, "pt-BR": ptBR, "zh-TW": zhTW };
+const locales = { es, it: itLocale, ja, "pt-BR": ptBR };
 const directories = [
   ["structureEditor", "mysqlDataTypeHelp"],
   ["structureEditor", "postgresDataTypeHelp"],
@@ -88,22 +86,5 @@ describe("localized type help", () => {
     expect(ptBR.structureEditor.sqliteDataTypeHelp.integer).toContain("rowid");
     expect(ptBR.structureEditor.sqliteDataTypeHelp.text).toContain("CHECK");
     expect(ptBR.redis.createKeyTypeHelp.stream).toContain("XACK");
-  });
-
-  it("keeps concrete database facts in the Traditional Chinese translations", () => {
-    for (const directory of [zhTW.structureEditor.mysqlDataTypeHelp, zhTW.structureEditor.postgresDataTypeHelp, zhTW.structureEditor.sqliteDataTypeHelp]) {
-      expect(Object.values(directory)).not.toContain(expect.stringContaining("{type}"));
-    }
-    expect(zhTW.structureEditor.mysqlDataTypeHelp.int).toContain("4 位元組");
-    expect(zhTW.structureEditor.mysqlDataTypeHelp.jsonMysql).toContain("max_allowed_packet");
-    expect(zhTW.structureEditor.mysqlDataTypeHelp.jsonMariaDb).toContain("LONGTEXT");
-    expect(zhTW.structureEditor.mysqlDataTypeHelp.geometry).toContain("SRID");
-    expect(zhTW.structureEditor.mysqlDataTypeHelp.integerDisplayWidth).toContain("淘汰");
-    expect(zhTW.structureEditor.postgresDataTypeHelp.jsonb).toContain("重複鍵");
-    expect(zhTW.structureEditor.postgresDataTypeHelp.bytea).toContain("TOAST");
-    expect(zhTW.structureEditor.postgresDataTypeHelp.pgLsn).toContain("WAL");
-    expect(zhTW.structureEditor.sqliteDataTypeHelp.integer).toContain("rowid");
-    expect(zhTW.structureEditor.sqliteDataTypeHelp.text).toContain("CHECK");
-    expect(zhTW.redis.createKeyTypeHelp.stream).toContain("XACK");
   });
 });

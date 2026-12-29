@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { useOracleDatapumpTask } from "@/composables/useOracleDatapumpTask";
 import { useDialogSources } from "@/composables/useDialogSources";
 
-// 常驻右下角的任务药丸（独立于对话框生命周期）：
-// 对话框打开且非最小化时，隐藏"正在对话框里展示"的那个任务；
-// 其余任务一律显示。药丸只能由用户手动关闭，任何情况都不自动消失。
+// Task pills pinned to the bottom right (independent of the dialog lifecycle):
+// while the dialog is open and not minimized, hide the task it is showing;
+// show all other tasks. Pills are only closed by the user and never disappear on their own.
 
 const { t } = useI18n();
 const dpTask = useOracleDatapumpTask();
@@ -25,11 +25,11 @@ function restore(taskId: string) {
   dialogs.oracleDatapumpPrefillConnectionId.value = task.connectionId;
   dialogs.oracleDatapumpPrefillDatabase.value = task.database;
   dialogs.oracleDatapumpMode.value = task.kind;
-  // 对话框可能处于最小化态：必须取消最小化否则内容不显示。
+  // The dialog may be minimized: it must be restored, or its content won't show.
   dpTask.dialogMinimized.value = false;
   dpTask.focusTask(taskId);
   dialogs.showOracleDatapumpDialog.value = true;
-  // 对话框挂载时 resetConfigure 会覆盖 activeTaskId；nextTick 后再设一次。
+  // resetConfigure overwrites activeTaskId when the dialog mounts; set it again after nextTick.
   nextTick(() => {
     dpTask.focusTask(taskId);
   });

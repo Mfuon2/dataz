@@ -997,13 +997,13 @@ pub(super) fn build_iris_existing_column_sql(table: &str, column: &EditableStruc
     statements
 }
 
-/// 神通 Oscar 的 ALTER 已有列 SQL。
+/// ALTER-existing-column SQL for ShenTong (Oscar).
 ///
-/// 神通的 `ALTER TABLE ... MODIFY` 语法与 Oracle 有重要差异（实测 v7.0.8）：
-/// 带圆括号的 `MODIFY (col TYPE [DEFAULT ...])` 不允许出现 `NULL`/`NOT NULL`，否则
-/// parser 报 `syntax error at or near "NULL"`。要改可空性必须用不带括号、不带类型的
-/// `MODIFY col NOT NULL` / `MODIFY col NULL` 单独一条。因此类型/默认值变更与可空性
-/// 变更需拆成两条语句，而不能像 Oracle/Dameng 那样合并进单个 `MODIFY (...)`。
+/// ShenTong's `ALTER TABLE ... MODIFY` syntax differs from Oracle in an important way (verified on v7.0.8):
+/// the parenthesized `MODIFY (col TYPE [DEFAULT ...])` may not contain `NULL`/`NOT NULL`, otherwise
+/// the parser reports `syntax error at or near "NULL"`. Nullability must be changed with a separate
+/// `MODIFY col NOT NULL` / `MODIFY col NULL` without parentheses or type. So type/default changes and nullability
+/// changes are split into two statements instead of being merged into one `MODIFY (...)` as on Oracle/Dameng.
 pub(super) fn build_oscar_existing_column_sql(
     dialect: StructureDialect,
     table: &str,
@@ -1026,7 +1026,7 @@ pub(super) fn build_oscar_existing_column_sql(
     let nullable_changed = column.is_nullable != original.is_nullable;
     let default_changed = normalize_default(Some(&column.default_value)) != original_default(column);
 
-    // 类型或默认值变更：带括号的 MODIFY 只允许 "col TYPE [DEFAULT ...]"，不含 NULL/NOT NULL。
+    // Type or default change: the parenthesized MODIFY only allows "col TYPE [DEFAULT ...]", without NULL/NOT NULL.
     if type_changed || default_changed {
         let data_type = column_data_type(dialect, column, None);
         let mut parts = vec![quote_ident(dialect, &current_name), data_type];
@@ -1034,13 +1034,13 @@ pub(super) fn build_oscar_existing_column_sql(
         if !default_value.is_empty() {
             parts.push(format!("DEFAULT {}", format_default_for_sql(dialect, &column.data_type, &default_value)));
         } else if default_changed {
-            // User cleared the default — explicitly drop it. MODIFY (col DEFAULT NULL) 合法。
+            // User cleared the default — explicitly drop it. MODIFY (col DEFAULT NULL) is valid.
             parts.push("DEFAULT NULL".to_string());
         }
         statements.push(format!("ALTER TABLE {table} MODIFY ({});", parts.join(" ")));
     }
 
-    // 可空性变更：神通要求不带括号、不带类型的单独 MODIFY，否则 parser 报错。
+    // Nullability change: ShenTong requires a separate MODIFY without parentheses or type, otherwise the parser errors.
     if nullable_changed {
         let nullability = if column.is_nullable { "NULL" } else { "NOT NULL" };
         statements.push(format!("ALTER TABLE {table} MODIFY {} {};", quote_ident(dialect, &current_name), nullability));

@@ -661,7 +661,7 @@ function parseOceanbaseOracleNode(plan: Record<string, unknown>, fallbackId: str
   };
 }
 
-// ── DM (达梦) tabular explain parser ──────────────────────────────────
+// ── DM (Dameng) tabular explain parser ──────────────────────────────────
 
 interface DamengExplainRow {
   id: string;

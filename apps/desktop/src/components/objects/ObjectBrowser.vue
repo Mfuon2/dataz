@@ -307,7 +307,7 @@ const props = defineProps<{
   initialEventName?: string;
   initialEventReadOnly?: boolean;
   initialEventOpenRequestId?: number;
-  /** 显式"新建事件"请求号：每次菜单点击递增，用于打开/重新进入 CREATE 编辑器 */
+  /** Explicit "new event" request number: incremented on every menu click, used to open/re-enter the CREATE editor */
   initialEventCreateRequestId?: number;
   initialObjectFilter?: ObjectFilter;
   initialIndexCreateRequestId?: number;
@@ -432,10 +432,10 @@ const search = ref(props.initialSearchQuery ?? "");
 function resolvedObjectBrowserFilter(preferred: ObjectFilter | undefined): ObjectFilter {
   if (preferred === "indexes") return "indexes";
   if (props.connection.db_type === "oceanbase-oracle") return preferred ?? "tables";
-  // 非 OceanBase-Oracle 连接：显式分类（表/视图/存储过程/函数/触发器/事件…）
-  // 都要生效。此前把「触发器」分类绑定到 Oracle 精确读取能力，会让双击
-  // MySQL 的「触发器」分组先落到「全部」；而对象列表本来就会带出触发器，
-  // 该分类可以直接生效（空分类另有「全部」入口兜底）。
+  // Non-OceanBase-Oracle connections: explicit categories (tables/views/procedures/functions/triggers/events…)
+  // must all apply. Previously the "Triggers" category was tied to the exact Oracle read capability, so double-clicking
+  // MySQL's "Triggers" group fell back to "All" first; the object list already includes triggers,
+  // so the category can apply directly (empty categories still have the "All" entry as a fallback).
   return preferred ?? "all";
 }
 const objectFilter = ref<ObjectFilter>(resolvedObjectBrowserFilter(props.selectedObjectFilter ?? props.initialObjectFilter));
@@ -655,9 +655,9 @@ const showTableStatistics = computed(() => !usesServerObjectPaging.value && effe
 const showObjectRowStats = computed(() => showTableStatistics.value);
 const showObjectSizeStats = computed(() => supportsObjectSizeStats.value && showTableStatistics.value);
 const showMysqlTableCharsetColumns = computed(() => effectiveDatabaseType.value === "mysql" && showTableStatistics.value);
-// 存储引擎只在 MySQL 原生连接上既展示又可改；其它方言的统计接口不返回 engine。
+// The storage engine is only shown and editable on native MySQL connections; other dialects' stats APIs don't return engine.
 const showMysqlTableEngineColumn = computed(() => effectiveDatabaseType.value === "mysql" && showTableStatistics.value);
-// 表级元数据（引擎、字符集、排序规则）只在原生 MySQL 连接上可改，与后端 DDL 构造器一致。
+// Table-level metadata (engine, charset, collation) is only editable on native MySQL connections, matching the backend DDL builder.
 const canChangeMysqlTableMetadata = computed(() => showMysqlTableCharsetColumns.value && supportsMysqlTableEngine(props.connection));
 // Only the native MySQL statistics read returns AUTO_INCREMENT (same query and gate as the collation).
 const showMysqlAutoIncrementColumn = computed(() => effectiveDatabaseType.value === "mysql" && showTableStatistics.value);
@@ -978,9 +978,9 @@ function loadObjectColumnVisibility() {
 }
 watch(objectColumnVisibilityStorageKey, loadObjectColumnVisibility, { immediate: true });
 const objectBrowserRowsLoadGuard = createObjectBrowserRowsLoadGuard();
-// schema 列表的失效只跟随上下文（连接/库/schema 变化、卸载），不跟随对象列表加载：
-// loadObjects() 会推进 objectBrowserRowsLoadGuard 的 epoch，若两者共用一个 epoch，
-// 与对象列表并行发起的 loadSchemas 会被判定为过期而放弃写入 schema 列表 (#8665)。
+// Schema list invalidation follows only the context (connection/database/schema change, unmount), not object list loads:
+// loadObjects() advances the objectBrowserRowsLoadGuard epoch; if both shared one epoch,
+// a loadSchemas started in parallel with the object list would be judged stale and skip writing the schema list (#8665).
 const schemaListLoadGuard = createObjectBrowserRowsLoadGuard();
 let stopColumnResize: (() => void) | null = null;
 let preserveObjectFilterScrollOnce = false;
@@ -1022,9 +1022,9 @@ const vacuumRiskMessage = computed(() => (vacuumExecuting.value ? t("contextMenu
 const sourceDialect = computed(() => codeMirrorSqlDialect(effectiveDatabaseType.value));
 const sourceFormatDialect = computed<SqlFormatDialect>(() => sqlFormatDialectForDbType(effectiveDatabaseType.value));
 function objectFiltersForCounts(filters: ObjectFilter[]): ObjectFilter[] {
-  // 选中的分类必须始终可选：空分组（只有表的库里的「视图」分组）在计数为 0
-  // 时会被过滤掉，连整条分类控件都可能被判定为冗余而隐藏，用户就再也回不到
-  // 「全部」，只能看一个空列表。
+  // The selected category must always stay selectable: an empty group (the "Views" group in a tables-only database) is
+  // filtered out at count 0, and the whole category control may even be judged redundant and hidden, leaving the user unable to get back to
+  // "All", stuck on an empty list.
   if (objectFilter.value === "all" || filters.includes(objectFilter.value)) return filters;
   return [filters[0], objectFilter.value, ...filters.slice(1)];
 }
@@ -1053,17 +1053,17 @@ const objectFilters = computed<ObjectFilter[]>(() =>
           .map(([filter]) => filter),
   ),
 );
-// A category other than 全部 that happens to be empty still needs its strip: that
-// chip row is the only control that can take the user back to 全部. A non-empty
+// A category other than All that happens to be empty still needs its strip: that
+// chip row is the only control that can take the user back to All. A non-empty
 // selection keeps the #11624 behaviour (single-kind scopes stay a plain count).
 const showObjectFilter = computed(
   () => objectFilters.value.length > 2 || (supportsExactTriggerDiscovery.value && objectFilters.value.length > 1) || (supportsSchemaIndexes.value && objectFilters.value.includes("indexes")) || (objectFilter.value !== "all" && objectCounts.value[objectFilter.value] === 0),
 );
-// A scope that holds a single object kind makes "全部 14" and "表 14" the same number, so the
+// A scope that holds a single object kind makes "All 14" and "Tables 14" the same number, so the
 // strip is dropped as redundant — which used to drop the only object count the toolbar could
 // show at all (Mfuon2/dataz#11624, the common MySQL "tables only" database). Keep that one kind's
 // count visible on its own instead; it stays a value, not a filter control, because with a
-// single kind there is no 全部 chip left for the user to reset the selection back to.
+// single kind there is no All chip left for the user to reset the selection back to.
 const singleKindFilter = computed<ObjectFilter | null>(() => (!showObjectFilter.value && objectFilters.value.length === 2 ? (objectFilters.value.find((filter) => filter !== "all") ?? null) : null));
 // Measured condensation for the header row: tier 1 moves the sort/view/checkbox
 // controls into the overflow menu, tier 2 additionally moves the object type
@@ -2040,7 +2040,7 @@ function syncTableInfoDdlMatches(scrollToActive = false) {
   const activeMatch = matches[tableInfoDdlMatchIndex.value];
   if (!scrollToActive || !pre || !activeMatch) return;
 
-  // 只滚动 DDL 容器，避免带动对象列表和外层页面。
+  // Scroll only the DDL container so the object list and outer page don't move.
   const preRect = pre.getBoundingClientRect();
   const matchRect = activeMatch.getBoundingClientRect();
   pre.scrollTop += matchRect.top - preRect.top - (pre.clientHeight - matchRect.height) / 2;
@@ -2657,8 +2657,8 @@ function openTableStructureEditor() {
 }
 
 /**
- * 源码面板显示的包。编辑器拿它把包内的裸名解析成这个包的成员，而不是去数据字典里
- * 找一个同名的独立过程 —— 包成员不是独立对象，那样只会取回空源码。
+ * The package shown in the source panel. The editor uses it to resolve bare names inside the package to this package's members, instead of looking up
+ * a standalone procedure of the same name in the data dictionary; package members aren't standalone objects, so that would only fetch empty source.
  */
 const sourcePackageIdentity = computed<OraclePackageSourceContext | undefined>(() => {
   const row = sourceRow.value;
@@ -2669,8 +2669,8 @@ const sourcePackageIdentity = computed<OraclePackageSourceContext | undefined>((
 });
 
 /**
- * 包头里 Ctrl+点击一个成员声明。面板本身只装得下一个对象的源码，所以把包体开成源码
- * tab，并让光标落在该成员的实现上。
+ * Ctrl+click on a member declaration in the package spec. The panel only fits one object's source, so the package body opens as a source
+ * tab with the cursor on that member's implementation.
  */
 function openPackageMemberSource(target: SqlObjectNavigationTarget) {
   const request = oraclePackageMemberSourceRequest(target, selectedSchema.value || props.database);
@@ -5471,7 +5471,7 @@ async function confirmPasteTableImpl() {
       successCount++;
       if (preparedClones.has(entry)) completedCloneTargets.push(`${schema}.${targetName}`);
     } catch (caught: any) {
-      // 在 catch 开头统一归一化克隆错误，保证块内后续所有引用都能拿到 e
+      // Normalize the clone error at the top of the catch so every later reference in the block gets e
       const e = completedClone && !(caught instanceof OceanbaseTableCloneError) ? oceanbaseCloneDataPreparationError(completedClone, caught) : caught;
       if (context.databaseType === "oceanbase-oracle" && preparedClones.size) {
         const refreshed = await Promise.allSettled([reloadTableCopyContext(context), connectionStore.refreshObjectListTreeNode(context.connection.id, context.database, schema)]);
@@ -6198,8 +6198,8 @@ function openInitialEventIfNeeded() {
   if (decision.type === "ignore") return;
   openedInitialEvent.value = decision.requestKey;
   if (decision.type === "create") {
-    // 新建事件：不依赖对象列表中的 EVENT row，直接进入 CREATE 编辑器。
-    // MySqlEventEditor 收到空 name 时会以 CREATE 模式渲染。
+    // New event: doesn't rely on an EVENT row in the object list; go straight into the CREATE editor.
+    // MySqlEventEditor renders in CREATE mode when given an empty name.
     sidePanelGuard.start();
     sidePanelRow.value = null;
     sourceRow.value = null;
@@ -6212,8 +6212,8 @@ function openInitialEventIfNeeded() {
 
 function finishObjectBrowserRowsLoad() {
   loadingObjects.value = false;
-  // 首次加载完成后会再对齐一次分类，这里也必须走与挂载/复用相同的归一化，
-  // 否则同一个分组会因为「谁的判定生效」不同而落到不同分类。
+  // After the first load completes the category is aligned again; this must use the same normalization as mount/reuse,
+  // otherwise the same group could land in different categories depending on whose decision wins.
   const preferredFilter = props.initialEventName || props.initialEventCreateRequestId !== undefined ? "events" : resolvedObjectBrowserFilter(props.selectedObjectFilter ?? props.initialObjectFilter ?? "tables");
   if (!usesServerObjectPaging.value && !userHasSelectedFilter.value && objectCounts.value[preferredFilter] > 0) {
     // The default table filter is a presentation choice, not a user query
@@ -6233,10 +6233,10 @@ watch([() => props.initialEventName, () => props.initialEventOpenRequestId, () =
   openInitialEventIfNeeded();
 });
 
-// 达梦的对象列表 SQL 固定 `WHERE o.OWNER = ?`（DamengAgent），空 schema 必然
-// 匹配 0 行；schema 解析失败（loadSchemas 抛错或返回空列表）时标签会整体空白
-// (#8301)。经 objectListSchemaForConnection 回退到连接用户名（大写），仅限
-// 达梦；oracle/oceanbase-oracle 维持空 schema 由后端解析当前 schema。
+// Dameng's object list SQL is fixed to `WHERE o.OWNER = ?` (DamengAgent), so an empty schema always
+// matches 0 rows; when schema resolution fails (loadSchemas throws or returns an empty list) the tab is entirely blank
+// (#8301). objectListSchemaForConnection falls back to the connection user name (uppercased), only for
+// Dameng; oracle/oceanbase-oracle keep an empty schema and let the backend resolve the current schema.
 async function loadObjects(options?: { allowCached?: boolean; preserveExistingRows?: boolean }) {
   clearTimeout(objectSearchTimer);
   if (usesServerObjectPaging.value) return loadObjectPage(false, { preserveExistingRows: options?.preserveExistingRows });
@@ -6573,12 +6573,12 @@ function normalizeStatisticNumber(value: number | null | undefined): number | nu
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-// ---- MySQL 存储引擎列：下拉选择后执行 ALTER TABLE ... ENGINE ----
+// ---- MySQL storage engine column: run ALTER TABLE ... ENGINE after picking from the dropdown ----
 const mysqlEngineOptions = ref<string[]>([]);
 const mysqlEngineOptionsLoading = ref(false);
 const mysqlEngineOptionsError = ref("");
 let mysqlEngineOptionsRequestId = 0;
-/** 只允许同时打开一行引擎菜单，避免虚拟滚动复用行时残留多个弹层。 */
+/** Only one row's engine menu may be open at a time, so virtual-scroll row reuse doesn't leave multiple popovers behind. */
 const mysqlEngineMenuRowId = ref<string | null>(null);
 const mysqlEngineChangeTarget = ref<{ row: ObjectBrowserRow; engine: string } | null>(null);
 const showMysqlEngineChangeConfirm = ref(false);
@@ -6588,7 +6588,7 @@ const mysqlEngineChangeSql = computed(() => {
   if (!target) return "";
   return mysqlTableEngineChangeSql({ database: target.row.schema || props.database, table: target.row.name, engine: target.engine }) ?? "";
 });
-/** 确认弹窗展示带反引号的原始标识符，首尾空格不会被 HTML 折叠。 */
+/** The confirm dialog shows the raw backtick-quoted identifier, so leading/trailing spaces aren't collapsed by HTML. */
 const mysqlEngineChangeTableLabel = computed(() => (mysqlEngineChangeTarget.value ? quoteMysqlTableIdentifier(mysqlEngineChangeTarget.value.row.name) : ""));
 
 async function loadMysqlEngineOptions(force = false) {
@@ -6648,13 +6648,13 @@ async function confirmMysqlTableEngineChange() {
   }
 }
 
-// ---- MySQL 字符集 / 排序规则列：下拉选择后执行 ALTER TABLE ... DEFAULT CHARACTER SET ----
-/** `SHOW CHARACTER SET` + `SHOW COLLATION` 的结果，两个下拉共用一次读取。 */
+// ---- MySQL charset / collation columns: run ALTER TABLE ... DEFAULT CHARACTER SET after picking from the dropdown ----
+/** Results of `SHOW CHARACTER SET` + `SHOW COLLATION`, shared by both dropdowns from one read. */
 const mysqlCharsetMetadata = ref<CreateDatabaseCharsetMetadata | undefined>();
 const mysqlCharsetMetadataLoading = ref(false);
 const mysqlCharsetMetadataError = ref("");
 let mysqlCharsetMetadataRequestId = 0;
-/** 同一时刻只允许打开一个字符集/排序规则弹层，避免虚拟滚动复用行时残留多个浮层。 */
+/** Only one charset/collation popover may be open at a time, so virtual-scroll row reuse doesn't leave multiple popovers behind. */
 const mysqlCharsetMenuTarget = ref<{ rowId: string; kind: "charset" | "collation" } | null>(null);
 const mysqlTableCharsetOptions = computed<string[]>(() => mysqlCharsetMetadata.value?.charsets ?? []);
 const mysqlCharsetChangeTarget = ref<{ row: ObjectBrowserRow; charset: string; collation: string } | null>(null);
@@ -6670,7 +6670,7 @@ const mysqlCharsetChangeTableLabel = computed(() => (mysqlCharsetChangeTarget.va
 function mysqlCollationOptionsForCharset(charset: string): string[] {
   const metadata = mysqlCharsetMetadata.value;
   if (!metadata) return [];
-  // 统计信息里没有表排序规则时（例如权限不足），退回全量列表，选中后由排序规则反推字符集。
+  // When the stats have no table collation (e.g. insufficient privileges), fall back to the full list; the charset is derived from the chosen collation.
   if (!charset.trim()) return Array.from(new Set(Object.values(metadata.collationsByCharset).flat()));
   return createDatabaseCollationOptionsForCharset(charset, metadata.collationsByCharset);
 }
@@ -6703,7 +6703,7 @@ function setMysqlCharsetMenuOpen(row: ObjectBrowserRow, kind: "charset" | "colla
   if (open) void loadMysqlCharsetMetadata();
 }
 
-/** 换字符集时保留仍然合法的排序规则，否则退回该字符集的默认排序规则（服务端返回的首项）。 */
+/** When changing charset keep the collation if still valid, otherwise fall back to that charset's default collation (the first item the server returns). */
 function mysqlCollationForCharset(row: ObjectBrowserRow, charset: string): string {
   const current = (row.collation ?? "").trim();
   if (current && mysqlTableCollationBelongsToCharset(current, charset)) return current;
@@ -6756,16 +6756,16 @@ async function confirmMysqlTableCharsetChange() {
 
 async function reload(options?: { allowCachedObjects?: boolean; contextEpoch?: number; preserveExistingRows?: boolean }) {
   const contextEpoch = options?.contextEpoch ?? schemaListLoadGuard.invalidate();
-  // 对象列表只依赖本标签页绑定的 schema，而 schema 列表在部分引擎上可能很慢
-  // （如达梦需要扫描庞大的 SYS.SYSOBJECTS，#8665）。这里让对象列表的加载与
-  // listSchemas 并行进行，避免慢速 schema 列表让标签页长时间停在“没有找到对象”
-  // 的空白态；若 schema 解析结果确实改变了目标 schema，随后按新 schema 重载。
+  // The object list only depends on the schema bound to this tab, while the schema list can be very slow on some engines
+  // (e.g. Dameng scans the huge SYS.SYSOBJECTS, #8665). Load the object list in parallel with
+  // listSchemas so a slow schema list doesn't leave the tab stuck on the empty "No objects found"
+  // state for long; if schema resolution actually changes the target schema, reload with the new schema afterwards.
   const schemaBeforeSchemas = selectedSchema.value;
   const schemasPromise = loadSchemas(contextEpoch).catch((e) => {
-    // listSchemas 失败（如共享连接上 SET SCHEMA 后的二次元数据请求）时，
-    // loadSchemas 不会触碰 selectedSchema，这里也不清空它：保留 props.schema
-    // 或用户已选值，继续尝试加载对象列表（达梦走用户名回退），避免标签静默
-    // 空白 (#8301)。对象列表若同样失败，loadObjects 自身的 catch 会展示错误。
+    // When listSchemas fails (e.g. the second metadata request after SET SCHEMA on a shared connection),
+    // loadSchemas doesn't touch selectedSchema, and neither do we here: keep props.schema
+    // or the user's choice and still try to load the object list (Dameng falls back to the user name), so the tab isn't silently
+    // blank (#8301). If the object list fails too, loadObjects' own catch shows the error.
     console.warn("[ObjectBrowser] loadSchemas failed, keeping selected schema for", props.connection.id, e);
     return false;
   });
@@ -6854,9 +6854,9 @@ watch(
   () => props.selectedObjectFilter ?? props.initialObjectFilter,
   (filter) => {
     if (!filter) return;
-    // 复用标签页时双击另一个分组只会改 initialObjectFilter，因此除了 indexes
-    // 的既有语义，任何显式分类也要跟着切换——并且必须走与首次挂载相同的
-    // 归一化，否则同一个分组在首次打开和复用时会落到不同分类。
+    // When a tab is reused, double-clicking another group only changes initialObjectFilter, so besides the existing
+    // indexes semantics any explicit category must switch too, and it must use the same normalization as the first
+    // mount, otherwise the same group lands in different categories on first open versus reuse.
     const resolved = resolvedObjectBrowserFilter(filter);
     if (resolved === "indexes" || objectFilter.value === "indexes" || resolved !== "all") selectObjectFilter(resolved);
   },
@@ -6954,8 +6954,8 @@ watch(
     sourceEditing.value = false;
     sourceSaving.value = false;
     try {
-      // 被动唤醒（挂载/切上下文）：用户显式关掉的连接交给缓存对象列表与「刷新」按钮，
-      // 不在这里把它连回来。
+      // Passive wake-up (mount/context switch): connections the user explicitly closed are left to the cached object list and the "Refresh" button,
+      // not reconnected here.
       await connectionStore.ensureConnected(props.connection.id, { skipIfClosedByUser: true });
     } catch (e) {
       console.warn("[Dataz] ensureConnected failed for", props.connection.id, e);

@@ -52,7 +52,7 @@ describe("aiSqlActionFeedback (#11962)", () => {
 
   it("never activates anything itself: the reveal id is data, not an action", () => {
     // The mapper has no activation entry point at all — App.vue wires
-    // `revealTabId` to the toast's [查看] button, and only that click switches.
+    // `revealTabId` to the toast's [View] button, and only that click switches.
     const feedback = aiSqlActionFeedback(started(true), { targetOnScreen: false, tabTitle: "t" });
     expect(Object.keys(feedback).sort()).toEqual(["level", "messageKey", "params", "revealTabId"]);
   });

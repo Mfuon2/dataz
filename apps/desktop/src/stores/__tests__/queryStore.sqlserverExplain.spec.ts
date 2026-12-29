@@ -183,7 +183,7 @@ describe("queryStore SQL Server explain", () => {
   it("keeps an implicit tab schema out of the SHOWPLAN batches", async () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
-    // 恢复的页签 / 连接默认 schema：只用于浏览，不参与 SQL 改写。
+    // Restored tab / connection default schema: used only for browsing, not for SQL rewriting.
     const tabId = store.createTab("sqlserver-1", "dbx_explain_plan_test", "Query", "query", "dbo");
 
     await store.explainTabSql(tabId, sourceSql, "sqlserver");

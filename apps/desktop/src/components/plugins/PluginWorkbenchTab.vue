@@ -82,7 +82,7 @@ async function refresh(options: { silent?: boolean } = {}) {
           return;
         }
       } else {
-        // 被动唤醒（页签恢复/重新挂载）：用户显式关掉的连接不在这里偷偷重连。
+        // Passive wake-up (tab restore/remount): connections the user explicitly closed aren't silently reconnected here.
         await connectionStore.ensureConnected(connectionId, { allowPasswordPrompt: silent ? false : undefined, skipIfClosedByUser: true });
       }
     }

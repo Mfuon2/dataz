@@ -2644,7 +2644,7 @@ async fn do_execute_typed(
             let client = client.clone();
             let sql = sql.to_string();
             let max_rows = options.max_rows;
-            // cursorMark 分页只服务文档浏览器；REST 查询是一次性请求，不需要 session 游标。
+            // cursorMark paging only serves the document browser; REST queries are one-off requests and need no session cursor.
             let result =
                 wait_for_query_opt(cancel_token, query_timeout, db::solr_driver::execute_rest_query(&client, &sql))
                     .await
@@ -16304,8 +16304,8 @@ for line in sys.stdin:
 
     #[test]
     fn extracts_oracle_rowid_preview_markers_indexed_by_result_position() {
-        // 无主键 Oracle 基表的截断投影以 __DBX_ROWID 开头，marker 下标是结果集
-        // 位置（源列在结果中的下标），不是表列下标——位置校验失败会整组拒识。
+        // A truncated projection of an Oracle base table without a primary key starts with __DBX_ROWID; marker indexes are result-set
+        // positions (the source column's index in the result), not table column indexes; a failed position check rejects the whole group.
         let mut result = db::QueryResult {
             columns: vec![
                 "__DBX_ROWID".to_string(),

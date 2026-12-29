@@ -164,7 +164,7 @@ pub async fn start_transfer(
         {
             send_transfer_progress(
                 &progress_channel,
-                &terminal_transfer_error(&req, "MongoDB 暂不支持仅结构传输".to_string()),
+                &terminal_transfer_error(&req, "MongoDB does not support structure-only transfer yet".to_string()),
             );
             finish_transfer_channel(&state_clone, &req.transfer_id, &progress_channel).await;
             return;

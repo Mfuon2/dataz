@@ -717,7 +717,7 @@ describe("connectionStore metadata loading", () => {
   it("loads SunDB tables under the discovered schema instead of the catalog name", async () => {
     // SUNDB's database is a catalog, and the driver matches getTables' schemaPattern
     // literally, so sending the catalog name returned zero rows and the sidebar showed
-    // an empty "表 0" node (issue #11360). The database node must discover schemas and
+    // an empty "Tables 0" node (issue #11360). The database node must discover schemas and
     // every table request must carry that schema.
     const listSchemaInfos = vi.fn().mockResolvedValue([{ name: "APP", comment: null }]);
     const listTables = vi.fn().mockResolvedValue([{ name: "ITEMS", table_type: "TABLE", comment: null }]);

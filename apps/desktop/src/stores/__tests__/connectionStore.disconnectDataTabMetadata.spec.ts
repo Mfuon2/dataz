@@ -92,8 +92,8 @@ describe("connectionStore disconnect data-tab metadata freshness", () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const { useSettingsStore } = await import("@/stores/settingsStore");
     const store = useConnectionStore();
-    // keep-tabs：数据标签页在断开后继续存在，是 tab-local 元数据跨 reconnect
-    // 存活的场景（default close-tabs 会直接关掉标签页，不存在该问题）
+    // keep-tabs: data tabs survive the disconnect, which is the case where tab-local metadata lives across a reconnect
+    // (the default close-tabs closes the tabs, so the problem doesn't arise)
     useSettingsStore().editorSettings.disconnectTabHandlingMode = "keep-tabs-clear-results";
 
     const connectionA = pgConnection("conn-a");
@@ -111,9 +111,9 @@ describe("connectionStore disconnect data-tab metadata freshness", () => {
     store.connectedIds.add("conn-a");
     await store.disconnect("conn-a");
 
-    // conn-a 的 data tab：freshness 戳被清除（重连后重开必须重新拉取结构）
+    // conn-a's data tab: the freshness stamp is cleared (reopening after reconnect must refetch the structure)
     expect(queryStore.tabs.find((tab) => tab.id === tabA)?.tableMetaUpdatedAt).toBeUndefined();
-    // conn-b 不受影响：缓存保持 warm
+    // conn-b is unaffected: its cache stays warm
     expect(queryStore.tabs.find((tab) => tab.id === tabB)?.tableMetaUpdatedAt).toBeDefined();
     expect(disconnectDb).toHaveBeenCalledWith("conn-a", undefined);
   }, 10_000);

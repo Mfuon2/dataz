@@ -2,7 +2,7 @@
 //! caches `information_schema.TABLES` statistics per session for
 //! `information_schema_stats_expiry` seconds (86400 by default), so a table
 //! that was read while still empty kept reporting `TABLE_ROWS = 0` long after
-//! rows were inserted, and the sidebar/对象浏览器 showed the stale count
+//! rows were inserted, and the sidebar/object browser showed the stale count
 //! (#9736). The statistics path must clear that cache before reading.
 
 use dataz_core::connection::AppState;

@@ -16,9 +16,9 @@ fn emit_progress(app: &AppHandle, progress: OracleDatapumpProgress) {
     let _ = app.emit("oracle-datapump-progress", progress);
 }
 
-/// 启动一次数据泵任务。核心侧在开始时发一条 `Running` 进度、
-/// 返回前恰好发一条终态事件（Done/Error/Cancelled）——
-/// 与达梦 dump 命令相同的契约，本包装层不自行合成进度。
+/// Starts a Data Pump job. Core sends one `Running` progress event at the start
+/// and exactly one terminal event (Done/Error/Cancelled) before returning,
+/// the same contract as the DM dump command; this wrapper doesn't synthesize progress itself.
 #[tauri::command]
 pub async fn start_oracle_datapump(
     app: AppHandle,
@@ -38,8 +38,8 @@ pub async fn cancel_oracle_datapump(task_id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// 对话框下拉用的 DIRECTORY 对象列表（附服务器路径提示，
-/// 让用户知道 .dmp 会落在服务器的哪里）。
+/// DIRECTORY objects for the dialog drop-down (with server path hints,
+/// so users know where on the server the .dmp file will end up).
 #[tauri::command]
 pub async fn list_oracle_datapump_directories(
     state: State<'_, Arc<AppState>>,
@@ -50,7 +50,7 @@ pub async fn list_oracle_datapump_directories(
     list_directories(&state, &connection_id, database.as_deref().unwrap_or("")).await
 }
 
-/// 新建 DIRECTORY 对象（只建别名；需要 CREATE ANY DIRECTORY 权限）。
+/// Creates a DIRECTORY object (alias only; requires the CREATE ANY DIRECTORY privilege).
 #[tauri::command]
 pub async fn create_oracle_datapump_directory(
     state: State<'_, Arc<AppState>>,
@@ -63,7 +63,7 @@ pub async fn create_oracle_datapump_directory(
     create_directory(&state, &connection_id, database.as_deref().unwrap_or(""), &name, &path).await
 }
 
-/// 删除 DIRECTORY 对象；core 先做外部表依赖预检，被引用时拒绝。
+/// Drops a DIRECTORY object; core first checks for external table dependencies and refuses if it is referenced.
 #[tauri::command]
 pub async fn drop_oracle_datapump_directory(
     state: State<'_, Arc<AppState>>,

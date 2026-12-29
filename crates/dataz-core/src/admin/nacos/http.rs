@@ -1488,7 +1488,7 @@ impl NacosOpenApiAdmin {
     fn map_v3_verification_error(error: String) -> String {
         if error.contains("[contextPathMismatch]") || error.contains("[apiVersionMismatch]") {
             format!(
-                "NACOS_ERROR[v3EndpointMismatch]: {error}. 请检查所选 Nacos 3 API 模式、服务地址和上下文路径是否匹配。"
+                "NACOS_ERROR[v3EndpointMismatch]: {error}. Check that the selected Nacos 3 API mode, server address and context path match."
             )
         } else {
             error

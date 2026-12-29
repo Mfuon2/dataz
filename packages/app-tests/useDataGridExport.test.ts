@@ -1183,8 +1183,8 @@ test("all-results merged XLSX stacks every result set into one worksheet with ti
 
   assert.equal(apiMock.exportQueryResultsXlsx.mock.calls.length, 1);
   const worksheets = apiMock.exportQueryResultsXlsx.mock.calls[0][1];
-  // 每行单元格数由 columns.length 决定（Tauri/Rust 与 Web 构建路径一致），宽块 2 列
-  // 即合并表宽度；标题行 + 列头行 + 数据行 + 块间空行，窄块行 pad 到同一宽度。
+  // Cells per row are set by columns.length (same for Tauri/Rust and web builds); the wide block's 2 columns
+  // are the merged table width; title row + header row + data rows + blank line between blocks, narrow-block rows padded to the same width.
   assert.equal(worksheets.length, 1);
   assert.equal(worksheets[0].autoFilter, false);
   const { buildXlsxWorkbookMulti } = await import("../../apps/desktop/src/lib/export/xlsxExport.ts");

@@ -179,7 +179,7 @@ describe("SidebarTreeRuntimeHost connection copy menu (#16161)", () => {
   });
 
   it("declares contextMenu.copyConnectionId in every locale source, anchored after fullPath", () => {
-    const locales = ["az", "en", "es", "fr", "id", "it", "ja", "ko", "pl", "pt-BR", "ru", "th", "tr", "zh-CN", "zh-TW"];
+    const locales = ["az", "en", "es", "fr", "id", "it", "ja", "ko", "pl", "pt-BR", "ru", "th", "tr"];
     // `import.meta.url` resolves oddly under this suite's happy-dom transform, so
     // anchor on the repo root (vitest's cwd) like the file-scanning app-tests do.
     const localesDir = resolve(process.cwd(), "apps/desktop/src/i18n/locales");

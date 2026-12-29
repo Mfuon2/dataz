@@ -551,7 +551,7 @@ describe("connectionStore table virtual groups during disk reload", () => {
 
     await store.refreshTreeNode(groupViews);
 
-    // setChildren 必须用解析后的 views scope 投影：分组顶置、成员重挂、非成员原位
+    // setChildren must project with the resolved views scope: groups on top, members reattached, non-members in place
     const labels = groupViews.children?.map((node) => node.label) ?? [];
     expect(labels[0]).toBe("支付视图");
     expect(groupViews.children![0]!.type).toBe("table-vgroup");

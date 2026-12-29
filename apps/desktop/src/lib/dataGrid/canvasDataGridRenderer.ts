@@ -93,9 +93,9 @@ export interface CanvasRightAlignedActionCell extends CanvasHoverCell {
   reservedWidth: number;
 }
 
-/** 搜索匹配的数值 key：列头匹配 displayRow 为 -1。相比字符串拼接 key，
- * 每次按键构建 matchSet、每帧对可见单元格查询都零字符串分配。
- * ponytail: 列数上限 65536，网格列数远达不到 */
+/** Numeric key for search matches: column headers use displayRow -1. Unlike string-concatenated keys,
+ * building matchSet on each keystroke and querying visible cells every frame allocate no strings.
+ * ponytail: max 65536 columns, far more than any grid has */
 export function dataGridSearchMatchKey(displayRow: number, col: number): number {
   return (displayRow + 1) * 65536 + col;
 }
@@ -141,10 +141,10 @@ export interface DrawCanvasDataGridOptions {
   isRowActive: (rowIndex: number) => boolean;
   rowCellsUseSelectionVisual: (rowId: number) => boolean;
   cellIsSelected: (rowIndex: number, visibleColIdx: number) => boolean;
-  /** 连续选区矩形（displayRow/visibleCol 坐标）。用于 Navicat 风格的形态区分：
-   * 多格范围浅色填充 + 一圈细外框、内部零描边；1×1 画细边框；离散点选传空数组退回逐格描边 */
+  /** Contiguous selection rectangles (displayRow/visibleCol coordinates), for Navicat-style shapes:
+   * multi-cell ranges get a light fill + thin outline with no inner strokes; 1×1 gets a thin border; discrete picks pass an empty array to fall back to per-cell strokes */
   selectionFrames?: readonly CellSelectionRange[];
-  /** Ctrl/Cmd+A 整表选中：只高亮数据格，行号栏不做选区覆盖着色（复制不含行号） */
+  /** Ctrl/Cmd+A whole-table selection: highlight only data cells, not the row-number column (copy excludes row numbers) */
   selectingAll?: boolean;
   cellCanHover: (row: CanvasDataGridRow, actualColIdx: number) => boolean;
   infiniteScrollEnabled: boolean;
@@ -153,7 +153,7 @@ export interface DrawCanvasDataGridOptions {
   columnAligns?: readonly ("left" | "right")[];
   columnTypeVisualKinds?: readonly DataGridTypeVisualKind[];
   colorizeDataTypes?: boolean;
-  /** 行列十字高亮目标（原样传入，null 表示开关关闭或无焦点）。只画当前 viewport 内的行/列底色 */
+  /** Row/column crosshair target (passed through; null means off or no focus). Only paints rows/columns inside the current viewport */
   crosshair?: CrosshairTarget | null;
   crosshairRowBg?: string;
   crosshairColBg?: string;
@@ -164,7 +164,7 @@ export interface DrawCanvasDataGridOptions {
   stripedRows?: boolean;
   zebraStriping?: boolean;
   zebraRowBg?: string;
-  /** 行号栏取值：`view` = 当前视图序号（默认，与筛选前一致），`source` = 筛选前的原始行号 */
+  /** Row-number source: `view` = position in the current view (default, same as before filtering), `source` = original row number before filtering */
   rowNumberMode?: "view" | "source";
 }
 
@@ -228,8 +228,8 @@ export function resolveCanvasDataGridRowBase(
   const stripedRows = options.stripedRows ?? options.zebraStriping ?? true;
   const stripedRowBg = options.zebraRowBg?.trim() || theme.rowMuted;
   if (item.isDeleted) return theme.rowDeleted;
-  // 待插入行的整行底色优先于活动行底色（#11634）：光标总在新行上（新增后立即进入编辑），
-  // 若让活动行底色盖掉它，「这行还没保存」就恰好在这时看不见了。
+  // The pending-insert row background wins over the active-row background (#11634): the cursor is always on the new row (editing starts right after adding),
+  // so if the active-row background covered it, "this row isn't saved yet" would be invisible exactly then.
   if (item.isNew) return theme.rowNew;
   if (item.isDraft && !isActive) return theme.rowMuted;
   if (stripedRows && item.displayIndex % 2 === 1 && !isActive) return stripedRowBg;
@@ -238,7 +238,7 @@ export function resolveCanvasDataGridRowBase(
 
 export function resolveCanvasDataGridRowFill(theme: Pick<DataGridPaintTheme, "cellActive" | "cellSelected">, rowBase: string, options: { isActive: boolean; isDeleted: boolean; isSelected: boolean; isNew?: boolean }): string {
   if (options.isSelected) return theme.cellSelected;
-  // 同上：待插入行保留自己的底色，活动行高亮不再覆盖它
+  // Same as above: pending-insert rows keep their own background; the active-row highlight doesn't cover it
   if (options.isNew) return rowBase;
   if (options.isActive && !options.isDeleted) return theme.cellActive;
   return rowBase;
@@ -294,7 +294,7 @@ export function canvasDataGridActionReservedWidth(canQuickDownload: boolean, can
   return overlayWidth > 0 ? overlayWidth + 6 : 0;
 }
 
-/** 悬浮按钮组宽度：每个已启用按钮 20px + 2px 间距。 */
+/** Hover button group width: 20px per enabled button + 2px gap. */
 export function canvasDataGridActionOverlayWidth(canQuickDownload: boolean, canNavigateForeignKey = false, showCellDetail = true, canOpenExternalUrl = false): number {
   return (showCellDetail ? 22 : 0) + (canQuickDownload ? 22 : 0) + (canNavigateForeignKey ? 22 : 0) + (canOpenExternalUrl ? 22 : 0);
 }
@@ -496,7 +496,7 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
     rowNumberMode = "view",
   } = options;
   const stripedRows = rawStripedRows ?? zebraStriping ?? true;
-  // 框选热路径：整次绘制只判断一次。常见情况（单矩形 / 多列且每段都是多格）可跳过逐格 kind 查询
+  // Selection hot path: decided once per paint. The common cases (single rectangle / multiple columns all multi-cell) skip the per-cell kind lookup
   const paintSelectionOuterFrame = dataGridSelectionUsesOuterFrame(selectionFrames);
   const suppressAllSelectedCellBorders = selectionFrames.length > 0 && selectionFrames.every(dataGridFrameIsMultiCell);
   const selectionRowCoverage = selectionFrames.length > 0;
@@ -579,15 +579,15 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
     ctx.fillStyle = rowFill;
     ctx.fillRect(0, y, width, rowHeight);
 
-    // 十字行高亮：叠在基础行色之上，但低于整行选中（rowSelectionVisual），
-    // 也低于后续 drawCell 的脏格/搜索/选中格填充
+    // Crosshair row highlight: above the base row colour but below whole-row selection (rowSelectionVisual),
+    // and below the dirty/search/selected fills drawn later by drawCell
     if (crosshair?.rowCrosshair && item.displayIndex === crosshair.rowIndex && !rowSelectionVisual && !item.isDeleted) {
       ctx.fillStyle = crosshairRowBg;
       ctx.fillRect(rowNumberWidth, y, width - rowNumberWidth, rowHeight);
     }
 
-    // 选区覆盖指示（Navicat 风格）：行落在选区范围内时行号淡色高亮；
-    // 优先级低于行选中/状态色/活动行，与 DOM 的级联顺序一致
+    // Selection coverage indicator (Navicat style): highlight the row number faintly when the row is inside the selection;
+    // lower priority than row selection/state colour/active row, matching the DOM cascade order
     const rowInSelection = !selectingAll && !rowSelectionVisual && selectionRowCoverage && dataGridFrameCoversRow(selectionFrames, item.displayIndex);
     const rowNumberFill = rowSelectionVisual
       ? theme.rowNumberSelected
@@ -608,7 +608,7 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
                     : theme.rowNumberDefault;
     ctx.fillStyle = rowNumberFill;
     ctx.fillRect(0, y, rowNumberWidth, rowHeight);
-    // 与 DOM 的 .data-grid-row-number--selected 对齐：选中行号左侧 3px 蓝色条
+    // Matches the DOM .data-grid-row-number--selected: 3px blue bar left of selected row numbers
     if (rowSelectionVisual) {
       ctx.fillStyle = theme.cellSelectedBorder;
       ctx.fillRect(0, y, 3, rowHeight);
@@ -619,7 +619,7 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
     ctx.lineTo(rowNumberBorderX, y + rowHeight);
     ctx.stroke();
 
-    // 与 DOM 对齐：选中行号文字用前景色
+    // Matches the DOM: selected row-number text uses the foreground colour
     const rowNumberText = item.status === "new" ? theme.rowNumberTextNew : item.status === "edited" ? theme.rowNumberTextEdited : item.status === "deleted" ? theme.rowNumberTextDeleted : rowSelectionVisual ? theme.foreground : theme.rowNumberTextClean;
     ctx.fillStyle = rowNumberText;
     ctx.font = item.status === "new" || item.status === "edited" || item.status === "draft" ? semiboldFont : normalFont;
@@ -663,7 +663,7 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
       const selectedCell = cellIsSelected(item.displayIndex, visibleColIdx);
       const isDirtyCell = item.isDirtyCol[actualColIdx];
       const selectedFillVisual = rowSelectionVisual || selectedCell;
-      // Navicat 风格：多格范围内部零描边（末尾统一画外框）；单格 / Ctrl 点选保留细边框
+      // Navicat style: no inner strokes inside multi-cell ranges (outline drawn at the end); single cells / Ctrl picks keep a thin border
       const selectedBorderVisual = !selectedCell ? false : suppressAllSelectedCellBorders ? false : paintSelectionOuterFrame ? dataGridSelectionFrameKindAtCell(selectionFrames, item.displayIndex, visibleColIdx) !== "range" : true;
       const isSearchMatch = paintSearchMatches && searchMatchKeys.has(dataGridSearchMatchKey(item.displayIndex, actualColIdx));
       const isCurrentSearchMatch = paintSearchMatches && currentSearchMatch?.displayRow === item.displayIndex && currentSearchMatch.col === actualColIdx;
@@ -683,7 +683,7 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
         }
       }
 
-      // 十字列高亮：整列覆盖，叠在行底色之上；脏格/搜索/选中格填充在其后绘制，优先级更高
+      // Crosshair column highlight: covers the whole column above the row background; dirty/search/selected fills are drawn after it and win
       if (crosshair?.columnCrosshair && visibleColIdx === crosshair.visibleColIdx && !selectedFillVisual && !item.isDeleted) {
         ctx.fillStyle = crosshairColBg;
         ctx.fillRect(clippedX, y, cellPaintWidth, rowHeight);
@@ -826,7 +826,7 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
       }
     };
 
-    // 第一轮：绘制非冻结列（跳过冻结列，冻结列稍后绘制以确保覆盖在上方）
+    // Pass 1: draw non-frozen columns (skip frozen ones; they are drawn later so they sit on top)
     let x = rowNumberWidth + columnOffset - scrollLeft;
     for (let visibleColIdx = firstCol; visibleColIdx < renderedColumnWidths.length && x - maxPreviewLeftShift < width; visibleColIdx++) {
       if (visibleColIdx < frozenColumnCount) {
@@ -840,29 +840,29 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
     if (columnPreviewSourceVisibleIndex !== null && columnPreviewSourceVisibleIndex !== undefined && (columnPreviewOffsets[columnPreviewSourceVisibleIndex] ?? 0) !== 0) {
       drawCell(columnPreviewSourceVisibleIndex, rowNumberWidth + (offsets[columnPreviewSourceVisibleIndex] ?? 0) - scrollLeft);
     }
-    // 第二轮：绘制冻结列（不受水平滚动影响，覆盖在非冻结列之上）
+    // Pass 2: draw frozen columns (unaffected by horizontal scroll, on top of non-frozen columns)
     if (frozenColumnCount > 0 && frozenColumnCount <= renderedColumnWidths.length) {
       const frozenWidth = offsets[frozenColumnCount] ?? 0;
-      // 用不透明底色覆盖冻结区域（遮挡第一轮溢入的非冻结列内容）
-      // 注意：rowBase 在浅色主题下可能是 color-mix(..., transparent) 半透明色，
-      // 单次半透明填充无法遮挡文字，需先填不透明底再叠加半透明色调
+      // Cover the frozen area with an opaque background (hides non-frozen content that spilled in during pass 1)
+      // Note: in the light theme rowBase may be a translucent color-mix(..., transparent),
+      // and one translucent fill can't hide text, so fill opaque first and then apply the translucent tint
       ctx.fillStyle = theme.background;
       ctx.fillRect(rowNumberWidth, y, frozenWidth, rowHeight);
       if (rowFill !== theme.background) {
         ctx.fillStyle = rowFill;
         ctx.fillRect(rowNumberWidth, y, frozenWidth, rowHeight);
       }
-      // 冻结区会重绘底色遮挡第一轮溢入内容，需在此重绘十字行底色保持一致
+      // The frozen area repaints its background over pass-1 spill, so repaint the crosshair row background here to stay consistent
       if (crosshair?.rowCrosshair && item.displayIndex === crosshair.rowIndex && !rowSelectionVisual && !item.isDeleted) {
         ctx.fillStyle = theme.cellCrosshairRow;
         ctx.fillRect(rowNumberWidth, y, frozenWidth, rowHeight);
       }
-      // 绘制冻结列的每个单元格（x 坐标不受 scrollLeft 影响）
+      // Draw each frozen-column cell (x is not affected by scrollLeft)
       for (let fcIdx = 0; fcIdx < frozenColumnCount; fcIdx++) {
         const cellX = rowNumberWidth + (offsets[fcIdx] ?? 0);
         drawCell(fcIdx, cellX);
       }
-      // 重绘行底部边框（冻结区域部分）
+      // Redraw the row bottom border (frozen part)
       ctx.strokeStyle = theme.border;
       ctx.beginPath();
       ctx.moveTo(rowNumberWidth, rowBorderY);
@@ -872,9 +872,9 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
     ctx.globalAlpha = 1;
   }
 
-  // 画冻结列分隔线（与 DOM 模式和列头一致：2px 灰色右边框）
-  // DOM 的 border-right 右边缘对齐单元格右边缘，中心偏左 1px；
-  // Canvas 的 stroke 以坐标点为中心，需左移 1px 使两者对齐
+  // Draw the frozen-column divider (matches DOM mode and the header: 2px grey right border)
+  // The DOM border-right's right edge aligns with the cell's right edge, so its centre is 1px to the left;
+  // canvas strokes are centred on the coordinate, so shift left 1px to line them up
   const frozenSeparatorHeight = Math.min(height, Math.max(0, rowCount * rowHeight - scrollTop));
   if (frozenColumnCount > 0 && frozenColumnCount < renderedColumnWidths.length && frozenSeparatorHeight > 0) {
     const frozenWidth = offsets[frozenColumnCount] ?? 0;
@@ -889,12 +889,12 @@ export function drawCanvasDataGrid(options: DrawCanvasDataGridOptions): boolean 
     ctx.restore();
   }
 
-  // 选区外框：多格范围选区画一圈主题色细外框（1.5px，比单格的 1px 略粗），
-  // 内部零描边（Navicat 风格）；1×1 单格外框已由逐格细边框覆盖，这里跳过
+  // Selection outline: multi-cell ranges get a thin accent-colour outline (1.5px, slightly thicker than the single-cell 1px),
+  // no inner strokes (Navicat style); 1×1 cells already got a thin per-cell border, so skip them here
   if (paintSelectionOuterFrame) {
     const frozenWidth = frozenColumnCount > 0 && frozenColumnCount <= renderedColumnWidths.length ? (offsets[frozenColumnCount] ?? 0) : 0;
     const frozenRight = rowNumberWidth + frozenWidth;
-    // 列边缘的屏幕 x：冻结区内的边缘不随水平滚动，其余减去 scrollLeft
+    // Screen x of column edges: edges inside the frozen area don't scroll horizontally; others subtract scrollLeft
     const columnEdgeX = (edgeCol: number): number => {
       const offset = offsets[edgeCol] ?? 0;
       return edgeCol <= frozenColumnCount ? rowNumberWidth + offset : rowNumberWidth + offset - scrollLeft;

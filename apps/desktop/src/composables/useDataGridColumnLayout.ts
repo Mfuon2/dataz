@@ -63,24 +63,24 @@ type ColumnHeaderDragState = {
   columnRects: { visibleIndex: number; left: number; width: number }[];
   previewElement: HTMLElement | null;
   dragging: boolean;
-  /** 指针进入 SQL 编辑器后切换为“插入列引用”模式，重排序预览挂起。 */
+  /** Once the pointer enters the SQL editor, switch to "insert column reference" mode and suspend the reorder preview. */
   referenceMode: boolean;
-  /** 本次手势中 onEnter 已拒绝过该列（不可作为引用），不再重复试探。 */
+  /** onEnter already rejected this column during this gesture (not usable as a reference), so don't probe again. */
   referenceUnavailable: boolean;
 };
 
 /**
- * 目标导向拖拽控制器：网格内保持列重排序手势；指针进入 SQL 编辑器区域时
- * 由 DataGrid 提供的实现接管反馈与最终插入。
+ * Target-aware drag controller: inside the grid it keeps the column reorder gesture; when the pointer enters the SQL editor
+ * area, the implementation supplied by DataGrid takes over feedback and the final insert.
  */
 export interface ColumnHeaderReferenceDragController {
   isOverEditorTarget(clientX: number, clientY: number): boolean;
-  /** 进入编辑器目标时回调；返回 chip 文案，null 表示该列不可作为引用拖入。 */
+  /** Called when entering the editor target; returns the chip label, or null if the column can't be dragged in as a reference. */
   onEnter(sourceVisibleIndex: number): string | null;
   onMove(sourceVisibleIndex: number, clientX: number, clientY: number): void;
-  /** 在编辑器目标内释放时回调；返回 true 表示已处理插入。 */
+  /** Called on release inside the editor target; returns true if the insert was handled. */
   onDrop(sourceVisibleIndex: number, clientX: number, clientY: number): boolean;
-  /** 引用模式结束（无论是否发生插入）时清理反馈。 */
+  /** Clears feedback when reference mode ends (whether or not an insert happened). */
   onCancel(): void;
 }
 
@@ -245,7 +245,7 @@ export function useDataGridColumnLayoutState(options: {
     persistHiddenColumnKeys();
   }
 
-  // 批量隐藏：一次 hiddenColumnIndexes 提交、一次持久化，供表头右键菜单使用。
+  // Bulk hide: one hiddenColumnIndexes commit and one persist, used by the header context menu.
   function hideColumns(columnIndexes: Iterable<number>) {
     const requestedIndexes = [...columnIndexes].filter((index) => Number.isInteger(index) && index >= 0);
     if (requestedIndexes.length === 0) return;
@@ -254,16 +254,16 @@ export function useDataGridColumnLayoutState(options: {
       hiddenIndexes: hiddenColumnIndexes.value,
       availableIndexes: toValue(options.displayableColumnIndexes),
     });
-    // hiddenColumnIndexesAfterHiding 只做加法（绝不删列），且 invariant
-    // autoHiddenNullColumnIndexes 始终是 hiddenColumnIndexes 的子集，由
-    // applyNullColumnVisibility / showColumn / toggleColumnVisibility 共同维护，
-    // 所以这里不需要清理 autoHiddenNullColumnIndexes（与之等价的剪枝循环恒不可达）。
-    // 将来若允许传入「已隐藏」的列，正确做法与剪枝相反：该列属于手动隐藏，
-    // 必须从 autoHiddenNullColumnIndexes 中移除，而不是保留。
+    // hiddenColumnIndexesAfterHiding only adds (never removes columns), and the invariant that
+    // autoHiddenNullColumnIndexes is always a subset of hiddenColumnIndexes is maintained by
+    // applyNullColumnVisibility / showColumn / toggleColumnVisibility,
+    // so autoHiddenNullColumnIndexes needs no cleanup here (an equivalent pruning loop would be unreachable).
+    // If already-hidden columns are ever allowed here, the correct fix is the opposite of pruning: the column is manually hidden
+    // and must be removed from autoHiddenNullColumnIndexes, not kept.
     persistHiddenColumnKeys();
   }
 
-  // 保持 autoHiddenNullColumnIndexes ⊆ hiddenColumnIndexes：列重新可见后必须摘除其标记。
+  // Keep autoHiddenNullColumnIndexes ⊆ hiddenColumnIndexes: drop the marker once a column becomes visible again.
   function clearAutoHiddenColumnIndexes(columnIndexes: Iterable<number>) {
     if (autoHiddenNullColumnIndexes.value.size === 0) return;
     const next = new Set(autoHiddenNullColumnIndexes.value);
@@ -274,8 +274,8 @@ export function useDataGridColumnLayoutState(options: {
     if (changed) autoHiddenNullColumnIndexes.value = next;
   }
 
-  // 批量显示：一次 hiddenColumnIndexes 提交、一次持久化。与 showColumn 一致，
-  // 只摘除实际变为可见列的自动隐藏标记，automaticHiddenColumnIndexes 的其它项保持不动。
+  // Bulk show: one hiddenColumnIndexes commit and one persist. Like showColumn, only remove the auto-hidden
+  // marker from columns that actually become visible; other entries in automaticHiddenColumnIndexes stay put.
   function showColumns(columnIndexes: Iterable<number>) {
     const availableIndexes = toValue(options.displayableColumnIndexes);
     const available = new Set(availableIndexes);
@@ -320,7 +320,7 @@ export function useDataGridColumnLayoutState(options: {
     const previous = hiddenColumnIndexes.value;
     const next = hiddenColumnIndexesAfterInverting({ columnIndexes: targets, hiddenIndexes: previous, availableIndexes });
     const changedTargets = targets.filter((index) => previous.has(index) !== next.has(index));
-    // 反选会隐藏最后一列时纯函数会保留一列，此时无变化，不应触发持久化。
+    // If inverting would hide the last column, the pure function keeps one column; nothing changed, so don't persist.
     if (changedTargets.length === 0) return;
 
     hiddenColumnIndexes.value = next;
@@ -391,7 +391,7 @@ export function useDataGridColumnLayoutState(options: {
     const selectedSet = new Set(selectedActualIdxs);
     const currentOrder = savedDisplayableColumnIndexes.value;
     const nonSelectedActualIdxs = currentOrder.filter((idx) => !selectedSet.has(idx));
-    // 首次冻结时保留原序，连续冻结不能覆盖用户真正的起始顺序。
+    // Keep the original order on the first freeze; consecutive freezes must not overwrite the user's real starting order.
     if (columnOrderSnapshotBeforeFreeze.value === null) {
       columnOrderSnapshotBeforeFreeze.value = [...persistedColumnOrderKeys.value];
     }
@@ -641,7 +641,7 @@ export function useDataGridColumnLayout(options: {
     const visibleIndexes = toValue(options.visibleColumnIndexes);
     const window = horizontalColumnWindow.value;
     const frozen = frozenColumnCount.value;
-    // 无冻结列时保持原始行为
+    // No frozen columns: keep the original behaviour
     if (frozen === 0) {
       return visibleIndexes.slice(window.start, window.end).map((actualColIdx, offset) => ({
         visibleColIdx: window.start + offset,
@@ -650,24 +650,24 @@ export function useDataGridColumnLayout(options: {
       }));
     }
     const result: RenderedDataGridColumn[] = [];
-    // 冻结列始终包含在渲染窗口中（0 ~ frozen-1）
+    // Frozen columns are always included in the render window (0 ~ frozen-1)
     for (let i = 0; i < frozen && i < visibleIndexes.length; i++) {
       result.push({ visibleColIdx: i, actualColIdx: visibleIndexes[i], name: columnNames[visibleIndexes[i]] ?? "" });
     }
-    // 非冻结列从 max(window.start, frozen) 到 window.end
+    // Non-frozen columns run from max(window.start, frozen) to window.end
     const nonFrozenStart = Math.max(window.start, frozen);
     for (let i = nonFrozenStart; i < window.end && i < visibleIndexes.length; i++) {
       result.push({ visibleColIdx: i, actualColIdx: visibleIndexes[i], name: columnNames[visibleIndexes[i]] ?? "" });
     }
     return result;
   });
-  // 冻结列占位宽度：非冻结列的前置占位需要排除冻结列
+  // Frozen column placeholder width: the leading placeholder for non-frozen columns must exclude frozen columns
   const frozenWidth = computed(() => renderedColumnOffsets.value[frozenColumnCount.value] ?? 0);
   const horizontalColumnWindowBeforeWidth = computed(() => {
     const window = horizontalColumnWindow.value;
     const frozen = frozenColumnCount.value;
     if (frozen === 0) return window.beforeWidth ?? 0;
-    // 非冻结列从 max(window.start, frozen) 开始，前置占位 = 该列偏移 - 冻结列宽度
+    // Non-frozen columns start at max(window.start, frozen); leading placeholder = column offset - frozen column width
     const nonFrozenStart = Math.max(window.start, frozen);
     return Math.max(0, (renderedColumnOffsets.value[nonFrozenStart] ?? 0) - (renderedColumnOffsets.value[frozen] ?? 0));
   });
@@ -947,7 +947,7 @@ export function useDataGridColumnLayout(options: {
     controller?.onCancel();
   }
 
-  /** 指针是否仍在本网格区域内（滚动区或表头行），用于“拖出网格释放=取消”。 */
+  /** Whether the pointer is still inside this grid (scroll area or header row), for "release outside the grid = cancel". */
   function pointerInsideGridArea(clientX: number, clientY: number): boolean {
     const rects: DOMRect[] = [];
     const scroller = options.getScrollElement?.();
@@ -972,7 +972,7 @@ export function useDataGridColumnLayout(options: {
     if (controller && !state.referenceUnavailable) {
       const overEditor = controller.isOverEditorTarget(event.clientX, event.clientY);
       if (overEditor && !state.referenceMode) {
-        // 进入编辑器：尝试切换为列引用模式；不可引用（onEnter 返回 null）时保持重排序并不再试探。
+        // Entering the editor: try switching to column-reference mode; if not referenceable (onEnter returns null) keep reordering and stop probing.
         if (enterColumnReferenceMode(state, event.clientX, event.clientY)) return;
         state.referenceUnavailable = true;
       } else if (!overEditor && state.referenceMode) {
@@ -993,7 +993,7 @@ export function useDataGridColumnLayout(options: {
     if (state?.referenceMode) {
       const controller = options.columnReferenceDrag!;
       if (controller.isOverEditorTarget(event.clientX, event.clientY)) {
-        // 在编辑器内释放：插入列引用（onDrop 失败也只按取消收尾）。
+        // Released inside the editor: insert the column reference (a failed onDrop just ends as a cancel).
         controller.onDrop(state.sourceVisibleIndex, event.clientX, event.clientY);
       }
       controller.onCancel();
@@ -1002,7 +1002,7 @@ export function useDataGridColumnLayout(options: {
     }
     columnHeaderPendingClientX = event.clientX;
     flushColumnHeaderDragPreview();
-    // 目标导向手势启用时，把列拖出网格与编辑器之外释放=取消，不重排列。
+    // With the target-aware gesture enabled, releasing outside both the grid and the editor cancels without reordering.
     if (state?.dragging && options.columnReferenceDrag && !options.columnReferenceDrag.isOverEditorTarget(event.clientX, event.clientY) && !pointerInsideGridArea(event.clientX, event.clientY)) {
       stopColumnHeaderDrag(false);
       return;
@@ -1016,7 +1016,7 @@ export function useDataGridColumnLayout(options: {
     stopColumnHeaderDrag(false);
   }
 
-  /** 拖拽期间拦截原生文本选择与 HTML5 拖拽启动，防止其抢占指针事件流。 */
+  /** Blocks native text selection and HTML5 drag start during the drag so they don't hijack the pointer event stream. */
   function blockColumnHeaderNativeInteraction(event: Event) {
     event.preventDefault();
   }
@@ -1028,8 +1028,8 @@ export function useDataGridColumnLayout(options: {
     const columnRects = columnHeaderLayoutRects();
     const sourceRect = columnRects.find((rect) => rect.visibleIndex === visibleColIdx);
     const dragCenterClientOffsetX = sourceRect ? sourceRect.left + sourceRect.width / 2 - event.clientX : 0;
-    // 阻止原生文本选择/HTML5 拖拽抢占事件流：一旦发生会派发 pointercancel 并停发 pointermove，
-    // 手势将被冻结（表现为拖不动）。参照侧边栏表引用路径在起点即禁用。
+    // Block native text selection/HTML5 drag from hijacking the event stream: if they start, pointercancel fires and pointermove stops,
+    // freezing the gesture (it can't be dragged). Disabled at the start, like the sidebar table-reference path.
     event.preventDefault();
     document.addEventListener("selectstart", blockColumnHeaderNativeInteraction, true);
     document.addEventListener("dragstart", blockColumnHeaderNativeInteraction, true);
@@ -1101,7 +1101,7 @@ export function useDataGridColumnLayout(options: {
   function buildColumnHeaderStyle(visibleColIdx: number) {
     const style = renderedColumnStyle(visibleColIdx);
     const offset = columnHeaderPreviewOffset(visibleColIdx);
-    // 冻结列头需要更高 z-index（与列头行号 z-20 一致）以覆盖非冻结列头
+    // Frozen column headers need a higher z-index (same as the header row number, z-20) to cover non-frozen headers
     if (visibleColIdx < frozenColumnCount.value) {
       (style as Record<string, string | number>).zIndex = 20;
     }

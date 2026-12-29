@@ -1,7 +1,5 @@
 # Dataz Agents
 
-English | [简体中文](README.zh-CN.md)
-
 Agent drivers for [Dataz](https://github.com/Mfuon2/dataz) — database support via JDBC and native database drivers.
 
 Each agent runs as a standalone process and communicates with Dataz via stdin/stdout JSON-RPC 2.0.

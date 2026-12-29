@@ -1,7 +1,7 @@
 appname               = dataz
 version               = __DBX_VERSION__
 display_name          = dataz
-desc                  = 现代化的开源数据库管理工具，支持多种数据库和数据服务。
+desc                  = Modern open-source database manager supporting many databases and data services.
 platform              = all
 source                = thirdparty
 maintainer            = Mfuon2

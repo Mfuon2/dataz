@@ -2,10 +2,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::connection::DatabaseType;
 
-/// 「在数据库中查找」的批量列信息查询：每个 schema 一条目录 SQL，
-/// 一次取回该 schema 全部普通表的列名/类型/主键标记，替代逐表 getColumns 往返。
-/// 行形状统一为 table_name / column_name / data_type / is_primary_key，
-/// 主键来源以 LEFT JOIN 挂接——权限不足时主键标记缺失但列信息仍可用。
+/// Batched column lookup for "Find in database": one catalog SQL per schema
+/// fetches column names / types / primary-key flags for all plain tables in that schema, replacing per-table getColumns round trips.
+/// Rows are shaped uniformly as table_name / column_name / data_type / is_primary_key;
+/// primary keys are attached via LEFT JOIN — without enough privileges the key flag is missing but column info is still usable.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseSearchColumnsSqlOptions {
@@ -46,7 +46,7 @@ pub fn build_database_search_columns_sql(options: DatabaseSearchColumnsSqlOption
         | DatabaseType::Oscar
         | DatabaseType::Redshift => postgres_family_columns_sql(options.schema.as_deref()),
         DatabaseType::SqlServer => sqlserver_columns_sql(options.schema.as_deref()),
-        // 其余方言（含 SQLite 本地家族）不支持批量取列，调用方逐表回退 getColumns。
+        // Other dialects (including the local SQLite family) do not support batched column lookup; callers fall back to per-table getColumns.
         _ => return None,
     };
     Some(DatabaseSearchColumnsSql { sql })
@@ -56,7 +56,7 @@ fn schema_or_database<'a>(schema: Option<&'a str>, database: &'a str) -> &'a str
     schema.filter(|value| !value.trim().is_empty()).unwrap_or(database)
 }
 
-// Oracle 家族用带引号的小写别名，否则无引号别名会被统一大写。
+// The Oracle family uses quoted lowercase aliases; unquoted aliases would be uppercased.
 fn oracle_family_columns_sql(schema: Option<&str>, database: &str) -> String {
     let owner = sql_string_literal(schema_or_database(schema, database));
     format!(
@@ -88,9 +88,9 @@ fn mysql_family_columns_sql(schema: Option<&str>, database: &str) -> String {
     )
 }
 
-// PG 家族走 pg_catalog（与结构搜索同路线）：对 PG 系分支（Kingbase/OpenGauss 等）兼容性
-// 优于 information_schema；data_type 取 t.typname 裸类型名，与逐表 getColumns 返回的类型
-// 字符串在文本/数值列子串匹配上等价（varchar/character varying 均命中 "char"）。
+// The PG family uses pg_catalog (same route as structure search): better compatibility with PG forks (Kingbase/OpenGauss, etc.)
+// than information_schema; data_type takes the bare type name t.typname, which is equivalent to the type strings from per-table getColumns
+// for text/numeric substring matching (varchar and character varying both match "char").
 fn postgres_family_columns_sql(schema: Option<&str>) -> String {
     let schema_filter = match schema.filter(|value| !value.trim().is_empty()) {
         Some(schema) => format!("n.nspname = {}", sql_string_literal(schema)),
@@ -158,7 +158,7 @@ mod tests {
         assert!(query.sql.contains("cn.CONSTRAINT_TYPE = 'P'"));
         assert!(query.sql.contains("LEFT JOIN"));
         assert!(query.sql.contains("WHERE c.OWNER = 'DLWEB'"));
-        // 带引号的小写别名保证 Oracle 驱动返回小写列头
+        // Quoted lowercase aliases make the Oracle driver return lowercase column headers
         assert!(query.sql.contains("AS \"table_name\""));
         assert!(query.sql.contains("AS \"is_primary_key\""));
         assert!(query.sql.contains("ORDER BY c.TABLE_NAME, c.COLUMN_ID"));
@@ -188,7 +188,7 @@ mod tests {
         assert!(query.sql.contains("information_schema.KEY_COLUMN_USAGE k"));
         assert!(query.sql.contains("k.CONSTRAINT_NAME = 'PRIMARY'"));
         assert!(query.sql.contains("WHERE c.TABLE_SCHEMA = 'shop'"));
-        // 复合主键：join 按列名对齐，多行主键列各自命中
+        // Composite primary key: the join aligns by column name, so each key column matches its own row
         assert!(query.sql.contains("k.COLUMN_NAME = c.COLUMN_NAME"));
         assert!(query.sql.contains("ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION"));
     }

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createApp, nextTick, type App } from "vue";
 import { createI18n } from "vue-i18n";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import { parseExplainResult } from "@/lib/diagram/explainPlan";
 import ExplainPlanViewer from "@/components/explain/ExplainPlanViewer.vue";
 
@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 it("shows localized guidance for rejected SQL without assuming a write statement", async () => {
-  const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+  const i18n = createI18n({ legacy: false, locale: "en", messages: { en, ja } });
   const container = document.createElement("div");
   document.body.append(container);
   app = createApp(ExplainPlanViewer, { error: "unsafe" });
@@ -26,10 +26,10 @@ it("shows localized guidance for rejected SQL without assuming a write statement
   expect(container.textContent).toContain("database and plan mode");
   expect(container.textContent).not.toContain("For writes");
 
-  i18n.global.locale.value = "zh-CN";
+  i18n.global.locale.value = "ja";
   await nextTick();
-  expect(container.textContent).toContain("数据库和执行计划模式");
-  expect(container.textContent).not.toContain("写入语句");
+  expect(container.textContent).toContain("データベースと実行計画のモード");
+  expect(container.textContent).not.toContain("For writes");
 });
 
 describe("OceanBase estimated time localization", () => {
@@ -41,7 +41,7 @@ describe("OceanBase estimated time localization", () => {
       execution_time_ms: 1,
     });
     const originalPlan = JSON.stringify(plan);
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, ja } });
     const container = document.createElement("div");
     document.body.append(container);
     app = createApp(ExplainPlanViewer, { plan });
@@ -61,9 +61,9 @@ describe("OceanBase estimated time localization", () => {
     expect(container.textContent).toContain("0 µs");
     expect(container.textContent).toContain("C1 > 4");
 
-    i18n.global.locale.value = "zh-CN";
+    i18n.global.locale.value = "ja";
     await nextTick();
-    expect(container.textContent).toContain("预计耗时");
+    expect(container.textContent).toContain("推定時間");
     expect(container.textContent).not.toContain("Estimated time");
     expect(container.textContent).toContain("0 µs");
     expect(container.textContent).toContain("C1 > 4");
@@ -71,7 +71,7 @@ describe("OceanBase estimated time localization", () => {
     i18n.global.locale.value = "en";
     await nextTick();
     expect(container.textContent).toContain("Estimated time");
-    expect(container.textContent).not.toContain("预计耗时");
+    expect(container.textContent).not.toContain("推定時間");
     expect(JSON.stringify(plan)).toBe(originalPlan);
   });
 });

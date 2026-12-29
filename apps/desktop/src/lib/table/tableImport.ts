@@ -19,7 +19,7 @@ export const TABLE_IMPORT_GENERATOR_OPTIONS: ReadonlyArray<TableImportGeneratorO
   { value: "fixed", labelKey: "tableImport.generatorFixed" },
 ];
 
-/** 固定值生成器在线路上编码为 `fixed:<value>`，后端 TableImportGenerator::parse 按同一前缀解码。 */
+/** The fixed-value generator is encoded on the wire as `fixed:<value>`; the backend TableImportGenerator::parse decodes the same prefix. */
 export const FIXED_GENERATOR_PREFIX = "fixed:";
 
 export function isFixedValueGenerator(generator: string | null | undefined): boolean {
@@ -172,11 +172,11 @@ export interface TableImportParseSettings {
 }
 
 /**
- * 导入时分隔文本的「空字段即 NULL」默认值。
+ * Default for "empty field is NULL" in delimited text imports.
  *
- * 导出端默认把 NULL 写成 `\N` 字面量、空字符串才写成空字段，所以导入端默认必须
- * 保留空字段（不当作 NULL），否则 Dataz 自己导出的 CSV 在导入时会把空字符串还原成
- * NULL，写回 `NOT NULL DEFAULT ''` 的列就会报「不允许为 null」。
+ * The exporter writes NULL as the `\N` literal by default and only empty strings as empty fields, so the importer must
+ * keep empty fields by default (not as NULL); otherwise CSVs exported by Dataz itself would turn empty strings back into
+ * NULL on import, and writing them to `NOT NULL DEFAULT ''` columns would fail with a "null not allowed" error.
  */
 export function defaultTableImportEmptyStringAsNull(_format: TableImportSourceFormat): boolean {
   return false;
@@ -184,7 +184,7 @@ export function defaultTableImportEmptyStringAsNull(_format: TableImportSourceFo
 
 export function buildTableImportParseOptions(settings: TableImportParseSettings): TableImportParseOptions {
   const isDelimited = settings.format === "csv" || settings.format === "tsv" || settings.format === "delimited";
-  // SQL 脚本与分隔文本一样是纯文本源，需要传递编码供后端解码（支持 GBK 等常见转储编码）
+  // SQL scripts are plain-text sources like delimited text, so pass the encoding for backend decoding (supports common dump encodings such as GBK)
   const isTextSource = isDelimited || settings.format === "sql";
   return {
     delimiter: settings.delimiter,
@@ -195,12 +195,12 @@ export function buildTableImportParseOptions(settings: TableImportParseSettings)
     lastDataRow: settings.lastDataRow,
     trimValues: settings.trimValues,
     emptyStringAsNull: settings.emptyStringAsNull,
-    // 勾选「空字符串作为 NULL」= 退回旧行为：关闭 NULL 字面量，空字段一律当 NULL。
-    // 不勾选时留空，由后端使用与导出端一致的默认字面量 `\N`。
+    // Checking "Empty string as NULL" = the old behaviour: turn off the NULL literal and treat every empty field as NULL.
+    // Unchecked leaves it empty, so the backend uses the default literal `\N`, matching the exporter.
     nullLiteral: settings.emptyStringAsNull ? "" : undefined,
     sheetName: settings.format === "excel" ? settings.sheetName || null : null,
     jsonShape: settings.format === "json" ? settings.jsonShape : null,
-    // SQL 脚本需要按源方言解析字符串转义与标识符大小写（取目标连接的数据库类型）
+    // SQL scripts need the source dialect to parse string escapes and identifier case (taken from the target connection's database type)
     sqlDialect: settings.format === "sql" ? (settings.databaseType ?? null) : null,
   };
 }

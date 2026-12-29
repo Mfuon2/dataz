@@ -32,9 +32,9 @@ const props = defineProps<{
   downloadBinaryValue: (detail: DataGridCellDetail | null, mode: BinaryCellDownloadMode) => void | Promise<void>;
   canImportBinaryValue: (detail: DataGridCellDetail | null) => boolean;
   importBinaryValue: (detail: DataGridCellDetail | null) => void | Promise<void>;
-  /** BLOB / BYTEA 文本预览与编辑写回一致，在 MySQL / Oracle（含 OceanBase-Oracle）或 PostgreSQL 连接开启。 */
+  /** BLOB / BYTEA text preview and edit write-back, enabled on MySQL / Oracle (including OceanBase-Oracle) or PostgreSQL connections. */
   databaseType?: DatabaseType;
-  /** 右键"插件解码"：打开对应单元格的转换面板并切到插件解码。 */
+  /** Context menu "Plugin decode": open the cell's transform panel and switch to plugin decoding. */
   pluginDecodeRequest?: PluginDecodeRequest | null;
 }>();
 

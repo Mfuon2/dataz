@@ -90,8 +90,8 @@ describe("update config blocking surfaces", () => {
   });
 
   it("resolves every surface label from the message catalogs instead of leaking a key path", async () => {
-    await loadLocaleMessages("zh-CN");
-    for (const locale of ["en", "zh-CN"]) {
+    await loadLocaleMessages("ja");
+    for (const locale of ["en", "ja"]) {
       i18n.global.locale.value = locale;
       const t = (key: string, named?: Record<string, unknown>) => (named ? i18n.global.t(key, named) : i18n.global.t(key));
       for (const surface of UPDATE_BLOCKING_CONFIG_SURFACES) {
@@ -105,7 +105,7 @@ describe("update config blocking surfaces", () => {
   });
 
   it("renders the reason with the dialog name in every shipped locale", async () => {
-    const locales = ["zh-CN", "zh-TW", "en", "ja", "ko", "es", "it", "pt-BR", "tr", "az", "ru", "th", "id", "pl"];
+    const locales = ["en", "ja", "ko", "es", "it", "pt-BR", "tr", "az", "ru", "th", "id", "pl"];
     const previous = i18n.global.locale.value;
     try {
       for (const locale of locales) {

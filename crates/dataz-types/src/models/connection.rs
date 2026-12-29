@@ -52,11 +52,11 @@ pub enum ConnectionLivenessMessage {
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionIdleClosedEvent {
     pub connection_id: String,
-    /// 关闭发生的墙钟时间（Unix 毫秒）。
+    /// Wall-clock time of the close (Unix milliseconds).
     ///
-    /// 前端用它识别「迟到事件」：SSE / 事件通道都有缓冲，事件可能在本连接已经重新建立
-    /// 之后才到达；此时这次断开描述的已经是上一个会话，前端应忽略，否则会连带关掉刚建好
-    /// 的新会话。用墙钟而非 `Instant` 是因为要跨进程（web 端是浏览器与服务端）比较。
+    /// The frontend uses it to spot late events: SSE and event channels are buffered, so an event may arrive after this
+    /// connection has already been re-established; the disconnect then describes the previous session and must be ignored, or it would also close the freshly
+    /// opened session. Wall-clock time is used instead of `Instant` because it is compared across processes (browser and server on the web).
     pub closed_at_ms: u64,
 }
 
@@ -288,10 +288,10 @@ pub struct ConnectionConfig {
     pub idle_timeout_secs: u64,
     #[serde(default = "default_manual_transaction_timeout_secs")]
     pub manual_transaction_timeout_secs: u64,
-    /// 连接空闲自动断开阈值（秒）：该连接连续多少秒没有任何查询活动，就关闭其名下
-    /// 全部连接池。0 表示不启用（opt-in），旧配置缺字段时反序列化即为 0，行为不变。
-    /// 注意：与上面的 `idle_timeout_secs`（连接池内空闲物理连接的回收）语义不同，
-    /// 两者并存但互不影响。
+    /// Idle auto-disconnect threshold (seconds): after this many seconds without any query activity, all of the connection's
+    /// pools are closed. 0 disables it (opt-in); older configs without the field deserialize to 0, so behaviour is unchanged.
+    /// Note: this differs from `idle_timeout_secs` above (reclaiming idle physical connections within a pool);
+    /// the two coexist without affecting each other.
     #[serde(default = "default_idle_disconnect_secs")]
     pub idle_disconnect_secs: u64,
     #[serde(default = "default_keepalive_interval_secs")]
@@ -740,8 +740,8 @@ pub fn default_manual_transaction_timeout_secs() -> u64 {
     DEFAULT_MANUAL_TRANSACTION_TIMEOUT_SECS
 }
 
-/// 「连接空闲自动断开」阈值的默认值：0 表示默认不启用（opt-in）。
-/// 独立于 `default_idle_timeout_secs`，避免老配置被赋予超时关闭语义。
+/// Default idle auto-disconnect threshold: 0 means disabled by default (opt-in).
+/// Separate from `default_idle_timeout_secs` so older configs don't gain timeout-close behaviour.
 pub fn default_idle_disconnect_secs() -> u64 {
     0
 }
@@ -4100,8 +4100,8 @@ mod tests {
 
     #[test]
     fn missing_idle_disconnect_defaults_to_zero() {
-        // 老配置没有 idle_disconnect_secs 字段时，必须反序列化为 0（不启用），
-        // 保证既有连接不会被赋予空闲超时自动关闭的行为。
+        // Older configs without idle_disconnect_secs must deserialize to 0 (disabled),
+        // so existing connections don't gain idle-timeout auto-close behaviour.
         let config: ConnectionConfig = serde_json::from_value(serde_json::json!({
             "id": "id",
             "name": "name",
@@ -4115,7 +4115,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(config.idle_disconnect_secs, 0);
-        // 显式配置后能正常往返，且不影响并存的 idle_timeout_secs。
+        // An explicit value round-trips and doesn't affect the coexisting idle_timeout_secs.
         let mut value = serde_json::to_value(&config).unwrap();
         value["idle_disconnect_secs"] = serde_json::json!(120);
         let configured: ConnectionConfig = serde_json::from_value(value).unwrap();

@@ -2,14 +2,15 @@ import type { PlDebugFrame } from "@/lib/backend/pl-debug-tauri";
 import type { ObjectSourceKind } from "@/types/database";
 
 /**
- * 跨对象 step-in：把调用栈里的一帧对到「哪个对象的源码上」。
+ * Cross-object step-in: maps a call-stack frame to the object whose source it belongs to.
  *
- * 这是纯映射，不碰网络：`StackTracePanel` 用 `frameSourceCandidates` 依次取源、用
- * `frameBelongsToTarget` 决定是否提供「查看该帧源码」，`PlDebugSourceEditor` 只用结果
- * 渲染。两个判定都单独可测 —— 它们错一个的表现分别是「点了没反应」和「给错对象设断点」。
+ * This is a pure mapping with no network access: `StackTracePanel` fetches sources in
+ * `frameSourceCandidates` order and uses `frameBelongsToTarget` to decide whether to offer
+ * "View frame source"; `PlDebugSourceEditor` only renders the result. Both checks are tested on
+ * their own — getting either wrong shows up as "clicking does nothing" or "breakpoint set on the wrong object".
  */
 
-/** 调试目标的最小形状（与 `PlDebugSessionTarget` 兼容）。 */
+/** Minimal shape of the debug target (compatible with `PlDebugSessionTarget`). */
 export interface PlDebugFrameTarget {
   /** PROCEDURE | FUNCTION | ANONYMOUS */
   objectType: string;
@@ -17,33 +18,35 @@ export interface PlDebugFrameTarget {
   packageName: string | null;
 }
 
-/** 一个可能承载该帧行号的字典对象。 */
+/** A dictionary object that may hold the frame's line numbers. */
 export interface PlDebugFrameSourceCandidate {
-  /** 对象的 owner（schema）。 */
+  /** Object owner (schema). */
   owner: string;
-  /** 对象名：包成员取包名（行号是包体行号），独立子程序取子程序名。 */
+  /** Object name: the package name for a package member (lines are package body lines), the routine name for a standalone routine. */
   name: string;
   /**
-   * PROCEDURE 表示「独立子程序，PROCEDURE/FUNCTION 未知，交给取源回退去试」；
-   * PACKAGE_BODY 表示行号在包体里。
+   * PROCEDURE means "standalone routine, PROCEDURE vs FUNCTION unknown; let the source fallback try both";
+   * PACKAGE_BODY means the line numbers are in the package body.
    */
   objectType: ObjectSourceKind;
 }
 
 /**
- * 一帧可能属于哪些字典对象，按尝试顺序。
+ * Dictionary objects a frame may belong to, in the order to try.
  *
- * 名字形状有三种，来自 agent 从 PRINT_BACKTRACE 解析出的标识符（`plDebugIsProgramName`
- * 保证它只含标识符字符与点号）：
- *   - `SUB`：独立子程序，也可能是一个包的初始化段（包名没有点号）。两种都试：
- *     先按独立子程序（PROCEDURE→FUNCTION 的回退在取源函数里），再按包体。
- *   - `PKG.SUB` 或 `OWNER.SUB`：两段名字是**歧义**的 —— Oracle 打印包成员时是
- *     `包名.子程序`，打印独立子程序时可能是 `owner.子程序`。因此先按包成员（取 `PKG` 的
- *     包体）试，再按 owner 限定的独立子程序试。
- *   - `OWNER.PKG.SUB`：三段，唯一的解释是 owner + 包 + 子程序（包成员）。
+ * There are three name shapes, coming from identifiers the agent parses out of PRINT_BACKTRACE
+ * (`plDebugIsProgramName` guarantees they contain only identifier characters and dots):
+ *   - `SUB`: a standalone routine, or possibly a package's initialization section (package name
+ *     without a dot). Try both: first as a standalone routine (the PROCEDURE→FUNCTION fallback
+ *     lives in the source loader), then as a package body.
+ *   - `PKG.SUB` or `OWNER.SUB`: two-part names are **ambiguous** — Oracle prints package members
+ *     as `package.routine`, and standalone routines possibly as `owner.routine`. So try the package
+ *     member first (the body of `PKG`), then the owner-qualified standalone routine.
+ *   - `OWNER.PKG.SUB`: three parts, which can only mean owner + package + routine (a package member).
  *
- * 帧没有命名任何对象（`program` 为空、或含空格如 `ANONYMOUS BLOCK`）时返回空数组；
- * 调用方据此提示「该帧没有可加载源码的对象」，而不是给一个空白视图。
+ * Returns an empty array when the frame names no object (`program` is empty, or contains spaces
+ * such as `ANONYMOUS BLOCK`); the caller then says "this frame has no object with loadable source"
+ * instead of showing a blank view.
  */
 export function frameSourceCandidates(frame: PlDebugFrame | null | undefined, fallbackOwner: string): PlDebugFrameSourceCandidate[] {
   const program = (frame?.program ?? "").trim();
@@ -58,9 +61,9 @@ export function frameSourceCandidates(frame: PlDebugFrame | null | undefined, fa
   }
   if (parts.length === 2) {
     return [
-      // 包成员：`program` = 包名.子程序，行号是包体行号。
+      // Package member: `program` = package.routine; lines are package body lines.
       { owner, name: parts[0], objectType: "PACKAGE_BODY" },
-      // 或：owner 限定的独立子程序。
+      // Or: an owner-qualified standalone routine.
       { owner: parts[0], name: parts[1], objectType: "PROCEDURE" },
     ];
   }
@@ -71,12 +74,13 @@ export function frameSourceCandidates(frame: PlDebugFrame | null | undefined, fa
 }
 
 /**
- * 一帧的程序名是不是**当前调试目标**本身。
+ * Whether a frame's program name is the **current debug target** itself.
  *
- * 与 `PlDebugSourceEditor` 判定「当前行高亮是否属于本视图」用的是同一条规则（目标名相等，
- * 或 `PKG.SUB` 以 `.SUB` 结尾）。匿名块目标没有名字：只有**没有**程序名的帧才算它自己，
- * 匿名块里 step-in 进去的子程序帧因此会被认成「另一个对象」并可以查看源码 —— 这正是该
- * 功能存在的意义。
+ * Uses the same rule as `PlDebugSourceEditor` when deciding whether the current-line highlight
+ * belongs to its view (target names are equal, or `PKG.SUB` ends with `.SUB`). Anonymous block
+ * targets have no name: only frames **without** a program name count as the target, so routine
+ * frames stepped into from an anonymous block are treated as "another object" whose source can be
+ * viewed — which is the point of this feature.
  */
 export function frameBelongsToTarget(frame: PlDebugFrame | null | undefined, target: PlDebugFrameTarget | null | undefined): boolean {
   if (!target) return false;

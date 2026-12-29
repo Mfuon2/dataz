@@ -56,9 +56,9 @@ describe("data grid paint theme", () => {
     for (const isDark of [false, true]) {
       const theme = resolveDataGridPaintTheme({ getVar: emptyCssVariable, isDark });
 
-      // 活动行需与普通行底色拉开差距，避免看岔行
+      // The active row must contrast with the normal row background so rows aren't misread
       expect(contrastRatio(theme.background, theme.cellActive)).toBeGreaterThanOrEqual(1.15);
-      // 行内被点击的单元格仍须从活动行中凸显出来
+      // The clicked cell within the row must still stand out from the active row
       expect(theme.cellActive).not.toBe(theme.cellSelected);
       expect(contrastRatio(theme.cellActive, theme.cellSelectedSingle)).toBeGreaterThanOrEqual(1.1);
     }
@@ -70,7 +70,7 @@ describe("data grid paint theme", () => {
     const light = resolveDataGridPaintTheme({ getVar: emptyCssVariable, isDark: false });
     const dark = resolveDataGridPaintTheme({ getVar: emptyCssVariable, isDark: true });
 
-    // 十字底色必须比 cellActive 更明显（与 cellActive 不同、列比行更深的蓝色系）
+    // The crosshair background must be more visible than cellActive (a different blue from cellActive, with columns darker than rows)
     expect(light.cellCrosshairRow).toBe(DATA_GRID_LIGHT_CROSSHAIR_ROW_BG);
     expect(light.cellCrosshairCol).toBe(DATA_GRID_LIGHT_CROSSHAIR_COL_BG);
     expect(light.cellCrosshairRow).not.toBe(light.cellActive);

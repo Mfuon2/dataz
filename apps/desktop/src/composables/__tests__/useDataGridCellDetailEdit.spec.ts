@@ -153,8 +153,8 @@ describe("useDataGridCellDetailEdit", () => {
     expect(editor.detailEditValue.value).toBe("");
   });
 
-  // issue #9832：单元格详情面板的「格式化 JSON」只重排编辑器草稿，不触发
-  // 「正在编辑格式化后的 JSON」提示，也不改动原始值。
+  // issue #9832: the cell details pane's "Format JSON" only reflows the editor draft; it doesn't trigger
+  // the "editing formatted JSON" hint or change the original value.
   it("expands a compacted JSON draft without warning about formatted JSON", async () => {
     const compact = '{"owner":"zipg","tags":["a"]}';
     const activeDetail = ref<DataGridCellDetail | null>(detail(compact));
@@ -193,8 +193,8 @@ describe("useDataGridCellDetailEdit", () => {
     expect(syncEditor).not.toHaveBeenCalled();
   });
 
-  // issue #12416：点「编辑」进入值编辑器时，结构化值直接以格式化草稿打开，
-  // 不需要用户再点一次「格式化 JSON」。
+  // issue #12416: clicking "Edit" opens structured values in the value editor as a formatted draft,
+  // so the user doesn't have to click "Format JSON" again.
   it("opens the value editor with a pretty-printed JSON draft", async () => {
     const compact = '{"owner":"zipg","tags":["a"]}';
     const pretty = '{\n  "owner": "zipg",\n  "tags": [\n    "a"\n  ]\n}';
@@ -223,7 +223,7 @@ describe("useDataGridCellDetailEdit", () => {
     expect(editor.detailEditOriginalValue.value).toBe(pretty);
     expect(editor.hasPendingDetailEditorDraft.value).toBe(false);
 
-    // 未改动的提交仍然写回原始（压缩）文本，不会把格式化后的空白静默落库。
+    // An unchanged commit still writes back the original (minified) text, not silently persisting formatted whitespace.
     editor.commitDetailEdit();
     expect(applyCellValue).toHaveBeenLastCalledWith(3, 1, compact);
   });

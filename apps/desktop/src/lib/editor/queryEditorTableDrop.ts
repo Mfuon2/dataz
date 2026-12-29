@@ -3,19 +3,19 @@ import { COLUMN_NAME_COPY_SEPARATOR_VALUES, loadColumnNameCopySeparator, type Co
 import { qualifiedTableName, quoteTableIdentifier } from "@/lib/table/tableSelectSql";
 import { requiresClickhouseIdentifierQuote, requiresMysqlIdentifierQuote, requiresPostgresIdentifierQuote } from "@/lib/sql/sqlIdentifier.ts";
 
-/** 智能引号使用反引号的方言族。 */
+/** Dialect families whose smart quoting uses backticks. */
 const SMART_QUOTE_BACKTICK_TYPES = new Set<DatabaseType>(["mysql", "hive", "argo", "transwarp", "kyuubi", "impala", "spark", "databricks", "databend", "tdengine", "access", "doris", "starrocks", "goldendb"]);
-/** 智能引号使用双引号的方言族（SQL Server 方括号除外）。 */
+/** Dialect families whose smart quoting uses double quotes (except SQL Server's square brackets). */
 const SMART_QUOTE_DOUBLE_TYPES = new Set<DatabaseType>(["postgres", "gaussdb", "opengauss"]);
-/** SQL Server 族智能引号使用方括号。 */
+/** The SQL Server family uses square brackets for smart quoting. */
 const SMART_QUOTE_BRACKET_TYPES = new Set<DatabaseType>(["sqlserver"]);
 
 /**
- * 列引用插入的按需引号：普通名称（合法标识符字符、非保留字）裸输出，
- * 保留字或含特殊字符时按方言加引号。表名/库名仍走全量引号。
+ * On-demand quoting for inserted column references: plain names (valid identifier characters, not reserved) are
+ * inserted bare; reserved words or names with special characters are quoted per dialect. Table/database names are always quoted.
  *
- * MySQL/PG/SQL Server 族用各自的保留字判定；其余方言无专属保留字表，
- * 用「严格标识符正则 + PG/MySQL 保留字并集」做通用保守判定。
+ * The MySQL/PG/SQL Server families use their own reserved-word checks; other dialects have no reserved-word table of
+ * their own and use a generic conservative check ("strict identifier regex + union of PG/MySQL reserved words").
  */
 function quoteColumnReferenceName(databaseType: DatabaseType | undefined, name: string): string {
   if (databaseType === "clickhouse") {
@@ -25,14 +25,14 @@ function quoteColumnReferenceName(databaseType: DatabaseType | undefined, name: 
     return requiresMysqlIdentifierQuote(name) ? `\`${name.replace(/`/g, "``")}\`` : name;
   }
   if (databaseType && SMART_QUOTE_DOUBLE_TYPES.has(databaseType)) {
-    // PG 族裸标识符会折叠为小写，混合大小写必须加引号保留原样。
+    // PG-family bare identifiers fold to lower case, so mixed case must be quoted to keep it as is.
     return requiresPostgresIdentifierQuote(name) ? `"${name.replace(/"/g, '""')}"` : name;
   }
   if (databaseType && SMART_QUOTE_BRACKET_TYPES.has(databaseType)) {
     return requiresPostgresIdentifierQuote(name) ? `[${name.replace(/\]/g, "]]")}]` : name;
   }
-  // 其余方言：引号格式仍由 quoteTableIdentifier 按方言决定，是否加引号
-  // 用通用保守判定（严格标识符正则 + PG/MySQL 保留字并集）。
+  // Other dialects: quoteTableIdentifier still picks the quote style per dialect; whether to quote
+  // uses the generic conservative check (strict identifier regex + union of PG/MySQL reserved words).
   return requiresMysqlIdentifierQuote(name) ? quoteTableIdentifier(databaseType, name) : name;
 }
 
@@ -54,7 +54,7 @@ export interface QueryEditorTableReferencePayload {
   tableName?: string;
   tableReferences?: QueryEditorTableReferenceEntry[];
   columnName?: string;
-  /** 多个结果列一起拖入时按选择顺序排列；单列沿用 columnName。 */
+  /** Multiple result columns dragged together are ordered by selection; a single column keeps using columnName. */
   columnNames?: string[];
   referenceType?: "database" | "table" | "column";
   databaseType?: DatabaseType;
@@ -99,7 +99,7 @@ function normalizeTableReferences(value: unknown): QueryEditorTableReferenceEntr
   return entries;
 }
 
-/** schema/databaseType/driverProfile 为可选元数据，payload 各构造路径共用同一拷贝规则。 */
+/** schema/databaseType/driverProfile are optional metadata; every payload construction path shares the same copy rule. */
 function applyOptionalReferenceMeta(payload: QueryEditorTableReferencePayload, source: Partial<QueryEditorTableReferencePayload>) {
   if (typeof source.schema === "string" && source.schema) payload.schema = source.schema;
   if (source.databaseType) payload.databaseType = source.databaseType;

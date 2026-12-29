@@ -488,7 +488,7 @@ impl MessageQueueAdmin for KafkaAdmin {
         };
 
         let mut configs = Vec::new();
-        // 只下发用户实际改过的字段；未修改字段保持 broker 原值，避免未回显时被 -1 覆盖。
+        // Only send fields the user actually changed; untouched fields keep the broker value so they aren't overwritten with -1 when not echoed back.
         if retention.write_retention_time {
             let retention_ms = if retention.retention_time_in_minutes < 0 {
                 "-1".to_string()
@@ -501,7 +501,7 @@ impl MessageQueueAdmin for KafkaAdmin {
             if retention.retention_size_in_mb < -1 {
                 return Err("retention size must be >= -1 MB".to_string());
             }
-            // 表单 MB 按二进制口径换算；-1 表示不限，需显式下发以覆盖 topic 原有配置。
+            // Form MB values use binary units; -1 means unlimited and must be sent explicitly to override the topic's existing setting.
             let retention_bytes = if retention.retention_size_in_mb < 0 {
                 "-1".to_string()
             } else {
@@ -848,7 +848,7 @@ fn build_connection_params(cfg: &MqAdminConfig) -> serde_json::Value {
             map.remove("bootstrap.servers");
         }
     }
-    // 仅透传非空路径，空字段保持缺省，避免旧 agent（无 PEM 能力）收到无意义键。
+    // Only pass through non-empty paths; empty fields stay unset so older agents (without PEM support) don't receive meaningless keys.
     let mut tls = serde_json::json!({ "skip_verify": cfg.tls_skip_verify });
     if let Some(kafka_tls) = &cfg.tls {
         let paths = [

@@ -281,12 +281,12 @@ const CONNECTION_HEALTH_CHECK_TIMEOUT_MS = 5000;
 const CONNECTION_PREWARM_TTL_MS = 30_000;
 const DISCONNECT_REQUEST_TIMEOUT_MS = 5_000;
 /**
- * 被动重连退避/熔断（只作用于显式标了 `passive: true` 的后台路径，用户操作永远不拦）。
- * 企业零信任/安全接入客户端会为每一次到受保护数据库的**新建连接**做一次授权检查，
- * 失败时弹一个原生「警告」框——所以一次故障若被面板轮询、自动刷新、页签恢复反复重连，
- * 用户看到的就是满屏弹框。这里把「失败后的被动重连」逐级收敛：第 1 次失败后 15s、
- * 第 2 次 60s、第 3 次 5min 内不再发起 connectDb；第 4 次起**完全停止被动重连**，
- * 直到任意一次成功连接（含用户手动连接）清空退避。
+ * Passive reconnect backoff / circuit breaker (applies only to background paths explicitly marked `passive: true`; user actions are never blocked).
+ * Enterprise zero-trust / secure-access clients run an authorization check for every **new connection** to a protected database
+ * and show a native "warning" dialog on failure, so if panel polling, auto-refresh or tab restore keep reconnecting after a fault,
+ * the user sees a screen full of dialogs. This throttles passive reconnects after failures step by step: after the 1st failure no
+ * connectDb for 15s, after the 2nd 60s, after the 3rd 5min; from the 4th on **passive reconnects stop entirely**
+ * until any successful connection (including a manual one) clears the backoff.
  */
 const AUTOMATIC_RECONNECT_BACKOFF_MS = [15_000, 60_000, 300_000] as const;
 const METADATA_LIST_PAGE_CACHE_TTL_MS = 30_000;
@@ -597,19 +597,19 @@ export const useConnectionStore = defineStore("connection", () => {
   let pinnedTreeNodePersistQueue: Promise<void> = Promise.resolve();
   const connectedIds = ref<Set<string>>(new Set());
   /**
-   * 本会话内被用户**显式关闭**（侧栏「关闭连接」/「关闭选中的 N 个连接」/「关闭所有活跃
-   * 连接」/「断开并忘记本次密码」）且此后尚未重新连接的连接。
+   * Connections the user **explicitly closed** in this session (sidebar "Close connection" / "Close N selected connections" / "Close all active
+   * connections" / "Disconnect and forget password") and has not reconnected since.
    *
-   * 存在的理由：`ensureConnected` 只区分"已连接 / 未连接"，没有"用户主动关掉了"这一态，
-   * 于是任何被动唤醒（页签重新挂载/激活、工具栏与面板预取下拉选项、插件页签的 silent
-   * self-heal）都会把用户刚关掉的连接偷偷连回来。
+   * Why it exists: `ensureConnected` only knows "connected / not connected", with no "the user closed it" state,
+   * so any passive wake-up (tab remount/activation, toolbar and panel prefetching dropdown options, plugin tab silent
+   * self-heal) would quietly reconnect a connection the user just closed.
    *
-   * 语义边界（改动这里前先读）：
-   * - 只被 `skipIfClosedByUser` 的被动唤醒消费；用户主动入口——点侧栏连接节点、按 Run /
-   *   EXPLAIN、打开表数据或查询页签、「重新连接」按钮——一律照常连接，并顺手清掉标记。
-   * - 系统侧断开不写标记（插件页签关闭释放连接、改密码后的重连退役、删除连接），它们
-   *   不该让后续的用户动作变哑。
-   * - 仅内存：页面刷新或重启后自然清空，恢复流程（dbx-plugin-ssh#144 的页签自愈）照旧生效。
+   * Semantics (read before changing):
+   * - Consumed only by passive wake-ups that pass `skipIfClosedByUser`; user entry points (clicking the sidebar connection node, Run /
+   *   EXPLAIN, opening table data or a query tab, the "Reconnect" button) connect as usual and clear the flag.
+   * - System-side disconnects do not set the flag (plugin tab closing releases its connection, reconnect retirement after a password change, connection deletion);
+   *   they must not make later user actions do nothing.
+   * - Memory only: cleared naturally on page reload or restart, so restore flows (tab self-heal from dbx-plugin-ssh#144) still work.
    */
   const userClosedConnectionIds = ref<Set<string>>(new Set());
   const etcdAccessCapabilities = ref<Record<string, EtcdAccessCapabilities>>({});
@@ -850,8 +850,8 @@ export const useConnectionStore = defineStore("connection", () => {
     console.debug("[Dataz][metadata-load:trace]", event);
   };
   const connectInFlight = new Map<string, Promise<void>>();
-  // 自动重连冷却：连接 id -> 冷却截止时间（Unix 毫秒）与最近一次失败。
-  // 只拦「自动/被动」重连；connect() 与 forceReconnect 会清掉它。
+  // Auto-reconnect cooldown: connection id -> cooldown deadline (Unix ms) and the latest failure.
+  // Only blocks automatic/passive reconnects; connect() and forceReconnect clear it.
   const automaticReconnectBlockedUntil = new Map<string, number>();
   const automaticReconnectBlockedError = new Map<string, unknown>();
   const automaticReconnectFailureCount = new Map<string, number>();
@@ -864,8 +864,8 @@ export const useConnectionStore = defineStore("connection", () => {
   const cancelledLocalConnectionAttempts = new Map<string, Set<number>>();
   const successfulLocalConnectionAttempts = new Map<string, number>();
   const connectionStateRevisions = new Map<string, number>();
-  // 每个连接最近一次「建立会话」的本地墙钟时间（Unix 毫秒）。用于识别后端空闲自动断开
-  // 事件的迟到：若连接时间晚于事件里的 `closedAtMs`，说明事件描述的是上一个会话。
+  // Local wall-clock time (Unix ms) at which each connection last established a session. Used to detect late backend
+  // idle-disconnect events: if the connect time is later than the event's `closedAtMs`, the event describes the previous session.
   const connectionConnectedAtMs = new Map<string, number>();
   const sharedConnectionStateRequests = new Map<string, number>();
   const connectionErrorRevisions = new Map<string, number>();
@@ -1332,7 +1332,7 @@ export const useConnectionStore = defineStore("connection", () => {
     return credentialCloseInFlight.has(connectionId) || disconnectInFlight.has(connectionId);
   }
 
-  /** 用户显式关闭过、且此后没有重新连上的连接（见 `userClosedConnectionIds`）。 */
+  /** Connections the user explicitly closed and has not reconnected since (see `userClosedConnectionIds`). */
   function isConnectionClosedByUser(connectionId: string): boolean {
     return !!connectionId && userClosedConnectionIds.value.has(connectionId);
   }
@@ -1345,8 +1345,8 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 连接真的连上之后标记必须消失，否则页签界面会一直停在"连接已关闭"的空态：
-   * 用户点侧栏重连、按 Run、或在对话框里补上密码后，标记不能再拦后续的被动唤醒。
+   * Once the connection is actually up the flag must go, otherwise the tab UI stays stuck on the "connection closed" empty state:
+   * after the user reconnects from the sidebar, presses Run, or enters the password in the dialog, the flag must stop blocking passive wake-ups.
    */
   function clearConnectionClosedByUser(connectionId: string): void {
     if (!connectionId || !userClosedConnectionIds.value.has(connectionId)) return;
@@ -1459,15 +1459,15 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 删除连接后的页签处理：按 `deleteConnectionTabHandlingMode` 决定保留哪些 SQL 页签，
-   * 并在开启「记住连接名与数据库」时记录 连接名 → { 数据库名, 类型 }，供新建同名连接回填与重绑。
+   * Tab handling after a connection is deleted: `deleteConnectionTabHandlingMode` decides which SQL tabs to keep,
+   * and when "remember connection name and database" is on, records connection name → { database name, type } for prefilling and rebinding a new connection of the same name.
    *
-   * `one_time` 临时连接同样走这套策略：它的页签虽然无法再执行，但里面的 SQL 文本是用户的工作，
-   * 不该被静默丢弃。
+   * `one_time` temporary connections follow the same policy: their tabs can no longer run, but the SQL text in them is the user's work
+   * and must not be silently discarded.
    *
-   * 只排除可见 schema 选择器的临时草稿连接——它们只活在弹窗交互期间，不会出现在页签里。
-   * 空名连接无法按名字重绑，只跳过「记住连接名」；页签本身仍要按策略关闭/保留，
-   * 否则会留下指向已删除连接的孤儿页签。
+   * Only the temporary draft connections of the visible schema picker are excluded: they live only while the dialog is open and never appear in tabs.
+   * Connections with an empty name cannot be rebound by name, so only "remember connection name" is skipped; the tabs themselves are still closed/kept per policy,
+   * otherwise orphan tabs pointing at the deleted connection would remain.
    */
   async function applyDeletedConnectionTabHandling(configs: readonly ConnectionConfig[]) {
     const targets = configs.filter((config) => !isDraftVisibleSchemasConnectionId(config.id));
@@ -1481,8 +1481,8 @@ export const useConnectionStore = defineStore("connection", () => {
     for (const config of targets) {
       queryStore.detachConnectionTabsForDelete(config.id, { keep, connectionName: remember && config.name.trim() !== "" ? config.name : undefined });
     }
-    // 页签处理是同步的内存操作，但落盘是防抖的。这里立即冲刷，避免随后重启恢复出
-    // 已被策略关闭的页签。
+    // Tab handling is a synchronous in-memory operation, but persistence is debounced. Flush now so a restart right after
+    // does not restore tabs the policy already closed.
     await queryStore.flushPendingPersist().catch(() => undefined);
   }
 
@@ -1771,7 +1771,7 @@ export const useConnectionStore = defineStore("connection", () => {
     return message;
   }
 
-  /** 自动重连退避中？（只用于非用户显式触发的重连，见 ensureConnected） */
+  /** In auto-reconnect backoff? (only for reconnects not explicitly triggered by the user; see ensureConnected) */
   function automaticReconnectCooldownRemainingMs(connectionId: string): number {
     return Math.max(0, (automaticReconnectBlockedUntil.get(connectionId) ?? 0) - Date.now());
   }
@@ -1787,7 +1787,7 @@ export const useConnectionStore = defineStore("connection", () => {
     automaticReconnectFailureCount.set(connectionId, failures);
     automaticReconnectBlockedError.set(connectionId, error);
     if (failures > AUTOMATIC_RECONNECT_BACKOFF_MS.length) {
-      // 连续多次失败：停止自动重连，等用户显式重试（避免第三方安全客户端被无限触发）。
+      // Repeated failures: stop auto-reconnecting and wait for an explicit user retry (avoids endlessly triggering third-party security clients).
       automaticReconnectBlockedUntil.set(connectionId, Number.POSITIVE_INFINITY);
       return;
     }
@@ -1809,8 +1809,8 @@ export const useConnectionStore = defineStore("connection", () => {
     clearConnectionHealthCheck(connectionId);
     if (activeConnectionId.value === connectionId) activeConnectionId.value = null;
     recordConnectionError(connectionId, error);
-    // 被动断链同样是元数据生命周期边界：查询/健康检查发现连接已失效后，
-    // 不得继续把旧 tableMeta 当作当前代次的 warm cache（PR #6640 blocker 3）。
+    // A passive connection loss is also a metadata lifecycle boundary: once a query/health check finds the connection dead,
+    // the old tableMeta must not keep being treated as a warm cache for the current generation (PR #6640 blocker 3).
     invalidateConnectionMetadataLifetime(connectionId);
   }
 
@@ -1823,9 +1823,9 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 侧边栏搜索是后台投影：搜索为了读取元数据而被动重连失败时，不能把驱动的原始错误
-   * （旧版 SQL Server 可能是一整段 TLS/加密提示）留在连接节点上，也不能每输入一个字就重试一次。
-   * 搜索驱动的加载在这里登记，ensureConnected() 据此识别并降级这类失败。
+   * Sidebar search is a background projection: when search passively reconnects to read metadata and fails, the raw driver error
+   * (old SQL Server versions may return a whole TLS/encryption paragraph) must not stay on the connection node, and it must not retry on every keystroke.
+   * Search-driven loads are registered here so ensureConnected() can recognize and downgrade these failures.
    */
   const sidebarSearchLoadCounts = new Map<string, number>();
 
@@ -1857,10 +1857,10 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 后台搜索重连失败：按被动断链处理（连接确实不可用了），但把驱动错误换成一行提示，
-   * 这样节点上只留一句“搜索已跳过该连接”，用户显式连接时仍能看到完整错误。
-   * markLost=false：查询阶段连接仍然存活（如权限拒绝），只留一行跳过提示，
-   * 不替用户断开正在使用的连接。
+   * Background search reconnect failed: treat it as a passive connection loss (the connection really is unusable), but replace the driver error with a one-line note,
+   * so the node only shows "search skipped this connection"; an explicit user connect still shows the full error.
+   * markLost=false: the connection is still alive during the query phase (e.g. permission denied), so only leave the one-line skip note
+   * and do not disconnect a connection the user is working with.
    */
   function recordSidebarSearchConnectionFailure(connectionId: string, error: unknown, markLost = true) {
     if (markLost) markConnectionLost(connectionId, error);
@@ -1870,11 +1870,11 @@ export const useConnectionStore = defineStore("connection", () => {
   // Metadata loaders keep this internal: match connection-loss errors before recording generic errors.
   function recordMetadataLoadError(connectionId: string, error: unknown, load?: TreeNodeLoadHandle) {
     if (load && !load.isCurrent()) return;
-    // 搜索驱动的后台加载失败按“搜索跳过该连接”降级：搜索只是投影动作，不能把驱动原始错误
-    // （旧版 SQL Server 会附带整段 TLS/加密提示）留在连接节点上。取消/被取代的尝试沿用原有清错处理。
+    // Failures of search-driven background loads are downgraded to "search skipped this connection": search is only a projection and must not leave
+    // the raw driver error (old SQL Server appends a whole TLS/encryption paragraph) on the connection node. Cancelled/superseded attempts keep the existing error-clearing handling.
     if (isSidebarSearchLoad(connectionId) && !isCancelledConnectionAttempt(error) && !isSupersededConnectionAttempt(error)) {
-      // 元数据查询失败未必意味着连接已死：只有连接级错误（与 recordConnectionLostError 同一判定）
-      // 才被动断链；权限拒绝等查询期错误保持连接，只降级为一行跳过提示。
+      // A failed metadata query does not necessarily mean the connection is dead: only connection-level errors (same check as recordConnectionLostError)
+      // mark it lost; query-time errors such as permission denied keep the connection and only show the one-line skip note.
       recordSidebarSearchConnectionFailure(connectionId, error, shouldMarkDisconnected(error));
       return;
     }
@@ -2054,7 +2054,7 @@ export const useConnectionStore = defineStore("connection", () => {
       write_timeout_inherit: writeTimeoutInherit,
       idle_timeout_secs: config.idle_timeout_secs ?? 60,
       manual_transaction_timeout_secs: normalizeManualTransactionTimeoutSecs(config.manual_transaction_timeout_secs),
-      // 空闲自动断开默认不启用（0），落盘时同样补默认值。
+      // Idle auto-disconnect is off by default (0); fill in the default when persisting too.
       idle_disconnect_secs: idleDisconnectInherit ? settingsStore.editorSettings.globalIdleDisconnectSecs : normalizeIdleDisconnectSecs(config.idle_disconnect_secs),
       idle_disconnect_inherit: idleDisconnectInherit,
       keepalive_interval_secs: keepaliveIntervalInherit ? settingsStore.editorSettings.globalKeepaliveIntervalSecs : normalizeKeepaliveIntervalSecs(config.keepalive_interval_secs),
@@ -2172,7 +2172,7 @@ export const useConnectionStore = defineStore("connection", () => {
     // nodes (fixed ids, rebuilt on every re-normalization). If they were treated
     // as metadata children, withConnectionUtilityNodes would keep the old copies
     // AND append fresh ones on every useCachedChildren pass, duplicating the
-    // 用户/角色 menus once per refresh cycle.
+    // user/role menus once per refresh cycle.
     return (
       node.type === "oracle-db-links" ||
       node.type === "user-admin" ||
@@ -2990,14 +2990,14 @@ export const useConnectionStore = defineStore("connection", () => {
     };
   }
 
-  // 连接元数据代次（connection generation）：disconnect / 关闭数据库 / 后端死池
-  // 重连等生命周期边界会递增代次。数据标签页记录其 tableMeta 写入时的代次
-  // （QueryTab.tableMetaGeneration），代次失配视同冷缓存——即使位于 30s TTL
-  // 窗口内也必须重新拉取结构，且失效前启动的 in-flight 元数据请求不得把旧
-  // 结果写回 tab（issue #6623 / PR #6640 review blocker 1）。
-  // 语义：连接级代次影响该连接全部数据库；数据库级代次只影响单个数据库。
-  // 查询代次时取两者较新者，disconnect 只 bump 连接级、closeDatabaseConnection
-  // 只 bump 数据库级，因此作用域天然隔离。
+  // Connection metadata generation: lifecycle boundaries such as disconnect / closing a database / backend dead-pool
+  // reconnects bump the generation. Data tabs record the generation their tableMeta was written in
+  // (QueryTab.tableMetaGeneration); a mismatch counts as a cold cache: the structure must be refetched even inside the 30s TTL
+  // window, and in-flight metadata requests started before invalidation must not write stale
+  // results back to the tab (issue #6623 / PR #6640 review blocker 1).
+  // Semantics: the connection-level generation covers every database of the connection; the database-level one covers a single database.
+  // Lookups take the newer of the two; disconnect bumps only the connection level and closeDatabaseConnection
+  // only the database level, so the scopes stay isolated.
   let metadataGenerationCounter = 0;
   const metadataGenerationByConnection = reactive(new Map<string, number>());
   const metadataGenerationByDatabase = reactive(new Map<string, number>());
@@ -3018,17 +3018,17 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 连接/数据库生命周期失效：shared metadata cache + 单调代次必须同步完成，
-   * 这样紧随其后的 toolbar reload 立刻看到 generation mismatch，不会把旧
-   * tableMeta 当成 warm。data-tab freshness 清戳经动态 import，避免与
-   * queryStore 循环依赖；generation 已变时 freshness 稍晚清除也安全。
+   * Connection/database lifecycle invalidation: the shared metadata cache and the monotonic generation must update synchronously,
+   * so a toolbar reload right after immediately sees the generation mismatch and does not treat the old
+   * tableMeta as warm. Data-tab freshness stamps are cleared through a dynamic import to avoid a
+   * circular dependency with queryStore; once the generation has changed, clearing freshness slightly later is safe.
    */
   function invalidateConnectionMetadataLifetime(connectionId: string, database?: string) {
     invalidateMetadataCaches({ connectionId, database });
     bumpMetadataGeneration(connectionId, database);
-    // 该 import 是「稍后清理 freshness」的尽力而为路径：断开连接后数据标签页的
-    // tableMeta 不再算 warm cache，晚一点清也安全。因此这里必须吞掉失败，避免
-    // chunk 加载失败（或测试环境已销毁）变成未处理的拒绝。
+    // This import is a best-effort "clear freshness later" path: after disconnecting, data tabs'
+    // tableMeta no longer counts as a warm cache, so clearing late is safe. Failures must therefore be swallowed here so a
+    // chunk load failure (or a torn-down test environment) does not become an unhandled rejection.
     void import("@/stores/queryStore")
       .then(({ useQueryStore }) => {
         useQueryStore().staleConnectionDataTabMetadata(connectionId, database);
@@ -4207,7 +4207,7 @@ export const useConnectionStore = defineStore("connection", () => {
 
   async function savePersistedTreeChildren(cacheKey: string, children: TreeNode[], parent?: TreeNode) {
     if (parent && isPostgresTreeParent(parent) && activeTableNameFilterForScope({ ...parent, nodeKind: parent.type === "group-tables" ? parent.type : "simple-tables" })) return;
-    // 分组是显示层投影，绝不写入元数据缓存——否则重启后会随缓存复现。
+    // Groups are a display-layer projection and are never written to the metadata cache, otherwise they would reappear from the cache after a restart.
     const cacheChildren = stripTableVGroupsFromChildren(children);
     const payload = encodeSchemaTreeCache(stripTreeNodeExpansionState(stripDatabaseSavedSqlTreeNodes(cacheChildren)));
     if (!parent || !isReusableTreeParent(parent)) {
@@ -4697,10 +4697,10 @@ export const useConnectionStore = defineStore("connection", () => {
     if (!parent?.connectionId || !hasTreeNodeDatabaseContext(parent)) return [];
     const connectionId = parent.connectionId;
     const commentScope = { connectionId, database: parent.database, schema: parent.schema, catalog: parent.catalog };
-    // 搜索是后台投影，不得替用户建连：用户在侧栏显式关闭过的连接在这里直接放弃索引
-    // （返回 null，UI 退回"只过滤已加载的表"），而不是把它连回来。这里不能抛
-    // `skipIfClosedByUser` 那个错误——输入路径（loadLocalTableSearchResults）没有 catch，
-    // 抛出会变成未处理的 Promise 拒绝。
+    // Search is a background projection and must not connect on the user's behalf: connections the user explicitly closed in the sidebar are skipped for indexing
+    // (return null, and the UI falls back to "filter loaded tables only") instead of being reconnected. Do not throw
+    // the `skipIfClosedByUser` error here: the input path (loadLocalTableSearchResults) has no catch,
+    // so throwing would become an unhandled promise rejection.
     if (isConnectionClosedByUser(connectionId)) return null;
     const cacheKey = sidebarTableSearchIndexCacheKey(parent);
     if (!cacheKey) return [];
@@ -4710,9 +4710,9 @@ export const useConnectionStore = defineStore("connection", () => {
     const config = getConfig(connectionId);
     const objectTypes = sidebarIndexedObjectGroupTypes.has(parent.type) ? (objectTypesForGroupNode(parent.type) ?? undefined) : undefined;
     const pageSize = sidebarObjectGroupPageSize();
-    // 搜索索引必须与连接的表过滤器保持一致：用户右键设置的过滤条件在正常加载路径
-    // 由服务端（SQL LIKE）执行，索引若不带同一过滤器，过滤掉的表就会在搜索时重新出现。
-    // scope 的各字段与保存过滤器的 tableNameFilterScopeForNode 使用同一节点，键必须一致。
+    // The search index must match the connection's table filter: on the normal load path the filter the user set via the context menu
+    // runs on the server (SQL LIKE); if the index ignored it, filtered-out tables would reappear in search.
+    // The scope fields use the same node as tableNameFilterScopeForNode, which saves the filter, so the keys must match.
     const tableNameFilter = effectiveTableNameFilterForNode(
       parent,
       activeTableNameFilterForScope({
@@ -5221,7 +5221,7 @@ export const useConnectionStore = defineStore("connection", () => {
     sidebarTableSearchIndexDeletedConnections.delete(normalized.id);
     if (normalized.save_password === false) normalized.password = "";
     const isNewConnection = !connections.value.some((c) => c.id === normalized.id);
-    // 新建同名同类型连接时回填「记住的数据库」，让删除连接后重建的流程少一步手选。
+    // When creating a connection with the same name and type, prefill the remembered database so recreating a deleted connection needs one less manual pick.
     if (isNewConnection && !normalized.database?.trim()) {
       const remembered = settingsStore.rememberedDatabaseForConnection(normalized.name, normalized.db_type);
       if (remembered) normalized.database = remembered;
@@ -5251,7 +5251,7 @@ export const useConnectionStore = defineStore("connection", () => {
     rebuildTreeNodes();
     persistSidebarLayoutDebounced();
     stopCreatingConnectionInGroup();
-    // 删除连接时保留下来的 SQL 页签按连接名重新绑定到新连接上（含数据库回填）。
+    // Rebind SQL tabs kept when a connection was deleted to the new connection by name (including the database prefill).
     if (isNewConnection) {
       const { useQueryStore } = await import("@/stores/queryStore");
       const queryStore = useQueryStore();
@@ -5422,7 +5422,7 @@ export const useConnectionStore = defineStore("connection", () => {
 
     const removedIds = new Set(connectionIds);
     const oneTimeIds = connectionIds.filter((id) => getConfig(id)?.one_time === true);
-    // 连接配置在 applyConnectionRemoval 后就读不到了，先抓取快照供删除策略使用。
+    // The connection config is unreadable after applyConnectionRemoval, so snapshot it first for the deletion policy.
     const removedConfigs = connectionIds.map((id) => getConfig(id)).filter((config): config is ConnectionConfig => !!config);
     const nextConnections = connections.value.filter((c) => !removedIds.has(c.id));
     let nextLayout = sidebarLayout.value;
@@ -5433,10 +5433,10 @@ export const useConnectionStore = defineStore("connection", () => {
     // Re-apply against the live layout: an edit that landed while the write was in
     // flight must survive, and removing connections is a pure transform of the tree.
     applyConnectionRemoval(removedIds, nextConnections, applyDeletion(sidebarLayout.value));
-    // 连接已不存在，"用户已关闭"标记没有意义，留着只会泄漏失效 id。
+    // The connection no longer exists, so the "closed by user" flag is meaningless; keeping it would only leak a stale id.
     for (const id of removedIds) clearConnectionClosedByUser(id);
     purgeTableVGroupsForConnections(removedIds);
-    // 删除已经落盘完成；页签处理失败只告警，不能让已成功的删除以异常收场。
+    // The deletion is already persisted; a tab-handling failure only warns and must not turn a successful deletion into an exception.
     try {
       await applyDeletedConnectionTabHandling(removedConfigs);
     } catch (error) {
@@ -5445,7 +5445,7 @@ export const useConnectionStore = defineStore("connection", () => {
     await cleanupRemovedOneTimeConnections(oneTimeIds);
   }
 
-  /** 删除连接后同步清理其名下的表分组布局（本地内存 + dataz.db 行）。 */
+  /** After deleting a connection, clean up its table group layouts (in memory and the dataz.db rows). */
   function purgeTableVGroupsForConnections(removedIds: ReadonlySet<string>) {
     const nextLayouts = { ...tableVGroupLayouts.value };
     let removed = false;
@@ -5565,7 +5565,7 @@ export const useConnectionStore = defineStore("connection", () => {
     useQueryStore().syncTabsDatabaseForConnectionEdit(config.id, previousDatabase, config.database ?? "");
     clearPrimaryVisibleObjectNames(config.id);
     connectedIds.value.delete(config.id);
-    // 编辑连接会在保存后重新连上，不是"用户关闭"，标记不该留下。
+    // Editing a connection reconnects after saving; that is not "closed by user", so the flag must not stay.
     clearConnectionClosedByUser(config.id);
     clearSidebarStorageCaches(config.id);
     clearConnectionIdentifierQuote(config.id);
@@ -5835,7 +5835,7 @@ export const useConnectionStore = defineStore("connection", () => {
     await reloadConnectionDatabaseChildren(connectionId);
   }
 
-  // 显式勾选 + 通配符模式一并保存（#7164）：模式对之后新建的库持续生效
+  // Save explicit selections and wildcard patterns together (#7164): patterns keep applying to databases created later
   async function setVisibleDatabaseFilter(connectionId: string, databaseNames: string[] | undefined, patterns: string[]) {
     const config = getConfig(connectionId);
     if (!config) return;
@@ -5845,7 +5845,7 @@ export const useConnectionStore = defineStore("connection", () => {
     const nextConnections = [...connections.value];
     nextConnections[idx] = {
       ...nextConnections[idx],
-      // 空名单等于"一个库都不显示"，只可能是误写；弹窗层的"全选"已折算成 undefined。
+      // An empty list means "show no databases at all", which can only be a mistake; the dialog already turns "select all" into undefined.
       visible_databases: databaseNames && databaseNames.length > 0 ? normalizeVisibleDatabaseSelection(databaseNames, databaseNames) : undefined,
       visible_database_patterns: normalizedPatterns.length > 0 ? normalizedPatterns : undefined,
     };
@@ -6242,7 +6242,7 @@ export const useConnectionStore = defineStore("connection", () => {
     let expectedConfigFingerprint = connectionConfigFingerprint(getConfig(config.id) ?? config);
     if (getBlockingDisconnectInFlight(config.id)) await waitForBlockingDisconnectInFlight(config.id);
     if (passwordChangeReconnectRequired.get(config.id) !== passwordChangeState) throw new Error(i18n.global.t("userAdmin.passwordChangedReconnect"));
-    // 用户显式连接：清掉自动重连冷却，保证“点连接/重试”永远真的会再试一次。
+    // Explicit user connect: clear the auto-reconnect cooldown so "connect/retry" always really tries again.
     clearAutomaticReconnectCooldown(config.id);
     const localAttempt = beginLocalConnectionAttempt(config.id);
     const metadataRevision = connectionStateRevision(config.id);
@@ -6281,7 +6281,7 @@ export const useConnectionStore = defineStore("connection", () => {
       passwordChangeReconnectRequired.delete(config.id);
       activeConnectionId.value = id;
       markConnectionConnected(id);
-      // 显式连接成功即结束"用户已关闭"状态：页签界面随后的被动唤醒可以正常参与。
+      // A successful explicit connect ends the "closed by user" state, so later passive wake-ups from the tab UI can take part again.
       clearConnectionClosedByUser(config.id);
       clearConnectionClosedByUser(id);
       if (config.db_type !== "plugin") {
@@ -6436,10 +6436,10 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 把连接标记为已连接，并记录本次会话建立的本地墙钟时间。
+   * Mark the connection as connected and record the local wall-clock time this session was established.
    *
-   * 所有「连上」的路径都必须走这里，否则 `handleConnectionIdleClosed` 无法判断后端事件是否
-   * 早于当前会话（见该函数的「迟到事件」说明）。
+   * Every "connected" path must go through here, otherwise `handleConnectionIdleClosed` cannot tell whether a backend event
+   * predates the current session (see the "late event" note on that function).
    */
   function markConnectionConnected(connectionId: string, notifyOtherWindows = true): void {
     connectedIds.value.add(connectionId);
@@ -6482,26 +6482,26 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 处理后端「空闲自动断开」事件（issue #12112）：某连接的连接池因空闲超过
-   * `idle_disconnect_secs` 被后端关闭。
+   * Handle the backend "idle auto-disconnect" event (issue #12112): the connection's pool was idle longer than
+   * `idle_disconnect_secs` and the backend closed it.
    *
-   * 这是系统触发的断开，而非用户主动关闭，因此复用 `disconnect` 时传
-   * `skipTabHandling: true` 跳过页签策略处理——无论用户配置的 `disconnectTabHandlingMode`
-   * 为何，都保留该连接下已打开的查询页签与结果（与「删除连接」流程同一思路）；并传
-   * `markClosedByUser: false`，不写「用户已关闭」标记，使页签下次被触发时能通过既有
-   * `ensureConnected` 自动重连。
+   * This is a system-triggered disconnect, not a user close, so it reuses `disconnect` with
+   * `skipTabHandling: true` to skip tab policy handling: whatever `disconnectTabHandlingMode` the user configured,
+   * the connection's open query tabs and results are kept (same idea as the "delete connection" flow); it also passes
+   * `markClosedByUser: false` so no "closed by user" flag is written and the tab can reconnect automatically through the existing
+   * `ensureConnected` the next time it is triggered.
    *
-   * 空值与幂等保护：缺少 connectionId、连接配置已删除、或该连接本就不在已连接集合中时
-   * 直接返回，既不抛异常也不重复弹提示（后端可能对同一次断开重复发送事件）。
+   * Null and idempotency guards: if connectionId is missing, the connection config was deleted, or the connection is not in the connected set,
+   * return without throwing or showing another notice (the backend may send the same disconnect event more than once).
    *
-   * 迟到事件保护：事件通道（web 端 SSE 尤其）可能有缓冲，事件可能在连接已经重新建立之后
-   * 才到达；此时它描述的是上一个会话，直接忽略。否则会把刚建好的新会话一并断掉，并弹出
-   * 误导性的「已空闲断开」提示。缺少 `closedAtMs`（旧后端）时退回原行为。
+   * Late event guard: the event channel (especially web SSE) may buffer, so the event can arrive after the connection was re-established;
+   * it then describes the previous session and is ignored. Otherwise it would tear down the fresh session and show
+   * a misleading "disconnected while idle" notice. Without `closedAtMs` (older backends) the old behaviour applies.
    */
   async function handleConnectionIdleClosed(payload: ConnectionIdleClosedEvent): Promise<void> {
     const connectionId = payload?.connectionId;
     if (!connectionId) return;
-    // 已不在已连接集合（用户已手动断开，或此前已处理过该事件）时忽略，避免重复 toast。
+    // Ignore it if the connection is no longer in the connected set (the user disconnected manually, or the event was already handled) to avoid duplicate toasts.
     if (!connectedIds.value.has(connectionId)) return;
     const closedAtMs = Number(payload.closedAtMs);
     const connectedAtMs = connectionConnectedAtMs.get(connectionId);
@@ -6514,15 +6514,15 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 断开连接。
+   * Disconnect.
    *
-   * `options.skipTabHandling` 用于「删除连接」流程：删除时页签已按
-   * `deleteConnectionTabHandlingMode` 处理过，这里只做会话清理，不能再套用
-   * `disconnectTabHandlingMode`，否则会把刚保留下来的 SQL 页签又关掉。
+   * `options.skipTabHandling` is for the "delete connection" flow: tabs were already handled per
+   * `deleteConnectionTabHandlingMode`, so only session cleanup happens here; applying
+   * `disconnectTabHandlingMode` again would close the SQL tabs that were just kept.
    *
-   * `options.markClosedByUser` 默认 true：这里的调用方基本上都是用户在侧栏按下
-   * 「关闭连接」。系统侧释放（插件页签关闭后回收连接、改密码后的退役、删除连接）必须
-   * 传 false，否则后续用户重新打开那个页签时会因为标记而连不上（见 `userClosedConnectionIds`）。
+   * `options.markClosedByUser` defaults to true: callers here are almost always the user pressing
+   * "Close connection" in the sidebar. System-side releases (reclaiming a connection after its plugin tab closes, retirement after a password change, connection deletion) must
+   * pass false, otherwise reopening that tab later fails to connect because of the flag (see `userClosedConnectionIds`).
    */
   async function disconnect(connectionId: string, options: { skipTabHandling?: boolean; markClosedByUser?: boolean; expectedConfigFingerprint?: string } = {}) {
     const isExpectedConfigCurrent = () => {
@@ -6532,8 +6532,8 @@ export const useConnectionStore = defineStore("connection", () => {
     if (!isExpectedConfigCurrent()) return;
     const metadataDrain = cancelSchemaDiffTasksForConnection(connectionId, new Error(i18n.global.t("schemaDiff.connectionDisconnected")));
     const stateRevision = bumpConnectionStateRevision(connectionId);
-    // 先写标记再清理：清理过程中存活下来的页签（未保存草稿、keep-tabs 模式）一旦被
-    // 重新挂载，也不该在这一刻把连接连回来。
+    // Set the flag before cleaning up: tabs that survive cleanup (unsaved drafts, keep-tabs mode) and get
+    // remounted must not reconnect at this moment either.
     if (options.markClosedByUser !== false) markConnectionClosedByUser(connectionId);
     const shouldRemoveOneTimeConnection = getConfig(connectionId)?.one_time === true;
     const shouldRetireCredential = options.markClosedByUser !== false && getConfig(connectionId)?.save_password === false;
@@ -6582,10 +6582,10 @@ export const useConnectionStore = defineStore("connection", () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     if (!isExpectedConfigCurrent()) return;
     const queryStore = useQueryStore();
-    // 断开连接是明确的元数据新鲜度边界：数据标签页保留展示/编辑状态，但
-    // 其 tableMeta 不得再被视为 warm cache（issue #6623——reconnect 后重开
-    // 同表必须重新拉取结构）。completion/object-browser 缓存上面已清；
-    // 这里再走统一 helper，bump 连接代次并清 data-tab freshness。
+    // Disconnecting is an explicit metadata freshness boundary: data tabs keep their display/edit state, but
+    // their tableMeta must no longer count as a warm cache (issue #6623: reopening the same table after reconnect
+    // must refetch the structure). Completion/object-browser caches were cleared above;
+    // the shared helper here bumps the connection generation and clears data-tab freshness.
     invalidateConnectionMetadataLifetime(connectionId);
     if (!options.skipTabHandling) {
       switch (settingsStore.editorSettings.disconnectTabHandlingMode) {
@@ -6617,9 +6617,9 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * "断开并忘记本次密码"：关闭连接池（保留其它已保存连接的凭据），并清除该
-   * `save_password === false` 连接本次运行期的会话密码，使下一次连接必须重新输入。
-   * 普通关闭已清除凭据时可安全重复；真实 API 错误仍向调用方传播。
+   * "Disconnect and forget password": close the connection pool (keeping the saved credentials of other connections) and clear this
+   * `save_password === false` connection's session password for this run, so the next connect must prompt again.
+   * Safe to repeat when a normal close already cleared the credentials; real API errors still propagate to the caller.
    */
   async function disconnectAndForgetConnectionPassword(connectionId: string) {
     await disconnect(connectionId);
@@ -6640,8 +6640,8 @@ export const useConnectionStore = defineStore("connection", () => {
       if (passwordChangeReconnectRequired.get(connectionId) === "retiring") passwordChangeReconnectRequired.delete(connectionId);
       return { status: "skipped" as const };
     };
-    // 改密码后的退役是系统侧断开：用户随后会显式重连，写"用户已关闭"标记只会让
-    // 页签界面在重连期间多停一档空态。
+    // Retirement after a password change is a system-side disconnect: the user reconnects explicitly next, and a "closed by user" flag would only
+    // make the tab UI sit in an extra empty state during the reconnect.
     const results = await Promise.allSettled([disconnect(connectionId, { markClosedByUser: false, expectedConfigFingerprint: retiredConfigFingerprint }), persistConnections()]);
     if (!isRetiredConfigCurrent()) return stopRetirementForChangedConfig();
     try {
@@ -6697,9 +6697,9 @@ export const useConnectionStore = defineStore("connection", () => {
     invalidateCompletionCache(connectionId, database);
     clearSidebarStorageCaches(connectionId, database);
     invalidateObjectBrowserRowsCache({ connectionId, database });
-    // 数据库级生命周期边界：与连接级断开一致，数据标签页的元数据 freshness
-    // 戳必须作废，重开/刷新时重新拉取结构（issue #6623）。bump 数据库级代次
-    // 只影响该库的在途回写与 reload 判定，不影响本连接其它库。
+    // Database-level lifecycle boundary: as with a connection-level disconnect, data tabs' metadata freshness
+    // stamps must be invalidated so reopening/refreshing refetches the structure (issue #6623). Bumping the database-level generation
+    // only affects in-flight writebacks and reload checks for this database, not the connection's other databases.
     invalidateConnectionMetadataLifetime(connectionId, database);
   }
 
@@ -6737,13 +6737,13 @@ export const useConnectionStore = defineStore("connection", () => {
   }
 
   /**
-   * 确保连接可用。默认语义是"需要就建连"，用户主动入口（点侧栏连接、按 Run、打开表数据）
-   * 保持该语义。
+   * Ensure the connection is usable. The default meaning is "connect if needed"; user entry points (clicking a sidebar connection, Run, opening table data)
+   * keep that meaning.
    *
-   * `options.skipIfClosedByUser` 供**被动唤醒**使用：页签重新挂载/激活、工具栏与面板预取
-   * 下拉选项、插件页签的 silent self-heal。用户刚在侧栏关掉的连接在这里直接抛
-   * `CONNECTION_CLOSED_BY_USER_MESSAGE`，让调用方停在"连接已关闭"的空态，而不是把连接
-   * 偷偷连回来（这是"关闭连接后连接又自己回来"这类报告的根因）。
+   * `options.skipIfClosedByUser` is for **passive wake-ups**: tab remount/activation, toolbar and panel prefetching
+   * dropdown options, plugin tab silent self-heal. A connection the user just closed in the sidebar throws
+   * `CONNECTION_CLOSED_BY_USER_MESSAGE` here, so the caller stays on the "connection closed" empty state instead of quietly
+   * reconnecting (the root cause of "the connection came back by itself after I closed it" reports).
    */
   async function ensureConnected(connectionId: string, options: { activate?: boolean; verifyHealth?: boolean; forceReconnect?: boolean; allowPasswordPrompt?: boolean; skipIfClosedByUser?: boolean; passive?: boolean } = {}) {
     if (options.skipIfClosedByUser && isConnectionClosedByUser(connectionId)) throw new Error(CONNECTION_CLOSED_BY_USER_MESSAGE);
@@ -6782,10 +6782,10 @@ export const useConnectionStore = defineStore("connection", () => {
       if (options.activate !== false) activeConnectionId.value = connectionId;
       return;
     }
-    // 被动重连退避：故障后后台路径（面板轮询/自动刷新/页签恢复，调用方显式传 passive）
-    // 在窗口内不再发起新的 connectDb。用户手动点击/显式重试永远不经过这里，不会被拦。
-    // 第三方安全/零信任客户端会为每次新连接做一次授权检查并弹原生框，这一步把
-    // “每个后台 tick 重连一次”收敛成少量失败，而不是一屏弹框。
+    // Passive reconnect backoff: after a fault, background paths (panel polling/auto-refresh/tab restore; callers pass passive explicitly)
+    // start no new connectDb within the window. Manual clicks/explicit retries never go through here and are never blocked.
+    // Third-party security/zero-trust clients run an authorization check and show a native dialog for every new connection; this turns
+    // "reconnect once per background tick" into a few failures instead of a screen full of dialogs.
     if (options.passive && !options.forceReconnect && automaticReconnectCooldownRemainingMs(connectionId) > 0) {
       throw automaticReconnectCooldownError(connectionId);
     }
@@ -6823,7 +6823,7 @@ export const useConnectionStore = defineStore("connection", () => {
         await ensureLocalConnectionAttemptActiveAfterConnectResult(connectionId, localAttempt, id);
       }
       markConnectionConnected(connectionId);
-      // 任何路径真的连上之后，"用户已关闭"标记就不能再拦后续的被动唤醒。
+      // Once any path actually connects, the "closed by user" flag must stop blocking later passive wake-ups.
       clearConnectionClosedByUser(connectionId);
       if (config.db_type !== "plugin") {
         await refreshConnectionIdentifierQuote(connectionId, config);
@@ -6859,11 +6859,11 @@ export const useConnectionStore = defineStore("connection", () => {
       if (isSupersededConnectionAttempt(e) && connectedIds.value.has(connectionId)) {
         return;
       }
-      // 后台搜索触发的重连失败只留一行提示，避免把完整驱动错误（如旧版 SQL Server 的 TLS 提示）
-      // 记到连接节点上，也避免搜索每轮都重复报同一个错。
+      // A reconnect failure triggered by background search leaves only a one-line note, so the full driver error (e.g. old SQL Server's TLS message)
+      // is not recorded on the connection node and search does not report the same error every round.
       if (isSidebarSearchLoad(connectionId) && !isSupersededConnectionAttempt(e)) recordSidebarSearchConnectionFailure(connectionId, e);
       else recordConnectionError(connectionId, e);
-      // 只有后台/被动路径的失败才计入退避；用户主动发起的失败不惩罚后续用户操作。
+      // Only failures on background/passive paths count toward backoff; user-initiated failures do not penalize later user actions.
       if (options.passive && !isSupersededConnectionAttempt(e)) noteAutomaticReconnectFailure(connectionId, e);
       clearConnectionNodeLoading(connectionId);
       throw e;
@@ -8504,7 +8504,7 @@ export const useConnectionStore = defineStore("connection", () => {
           setChildren(targetNode, children);
           if (!searchFilter && !isSidebarTableSearch && !tableNameFilter) {
             await savePersistedTreeChildren(cacheKey, children, targetNode);
-            // grouped 显示下这里加载的是分组占位节点；xugu 协议命名空间的空列表也不代表表被删。
+            // In grouped display this loads group placeholder nodes; an empty list for a xugu protocol namespace also does not mean the tables were dropped.
             pruneTableVGroupStaleMembers(targetNode, children, simpleObjectDisplay && !isPublicSynonymScope && !isSchedulerJobScope);
           }
           if (!pgIsCurrent()) return;
@@ -8878,7 +8878,7 @@ export const useConnectionStore = defineStore("connection", () => {
             if (!searchFilter) {
               await savePersistedTreeChildren(schemaCacheKey(parentConnectionId, parentDatabase, parent.schema || "", objectTreeCacheVersion(config, parentDatabase, parent.schema, "objects-simple-v9")), nextChildren, targetParent);
             }
-            // 该分支只服务 simple 库/模式表列表；搜索分页结果不是全量，不能作为成员依据。
+            // This branch only serves simple database/schema table lists; paged search results are not complete and cannot decide membership.
             if (!page.hasMore && !searchFilter) pruneTableVGroupStaleMembers(targetParent, nextChildren, true);
             const currentTargetParent = treeNodeLoadRelatedTarget(load, parent);
             if (currentTargetParent && parentEpoch.isCurrent() && cacheIsCurrent()) currentTargetParent.isExpanded = true;
@@ -8939,8 +8939,8 @@ export const useConnectionStore = defineStore("connection", () => {
             setChildren(targetParent, nextChildren);
             if (!isSchemaIndexGroup(targetParent) && !searchFilter) {
               await savePersistedTreeChildren(objectGroupCacheKey(targetParent), nextChildren);
-              // procedures/triggers 等对象组在此分支提前 return，回收必须在 return 前；
-              // 非分组容器由 prune 内部的类别防护挡下。
+              // Object groups such as procedures/triggers return early in this branch, so reclaiming must happen before the return;
+              // non-group containers are guarded by the category check inside prune.
               pruneTableVGroupStaleMembers(targetParent, nextChildren, tableVGroupKindOfContainerNode(parent) !== null);
             }
             const currentTargetParent = treeNodeLoadRelatedTarget(load, parent);
@@ -8954,8 +8954,8 @@ export const useConnectionStore = defineStore("connection", () => {
           if (!searchFilter) {
             await savePersistedTreeChildren(objectGroupCacheKey(targetParent), nextChildren, targetParent);
             if (!parentEpoch.isCurrent() || !searchIsCurrent() || !cacheIsCurrent()) return;
-            // 各分组容器按自身类别回收完整列表的失效成员；分页中间态（含
-            // load-more）由 prune 内部再挡一次。
+            // Each group container reclaims stale members from its own category's complete list; paging intermediate states (including
+            // load-more) are blocked again inside prune.
             pruneTableVGroupStaleMembers(targetParent, nextChildren, tableVGroupKindOfContainerNode(parent) !== null);
           }
           const currentTargetParent = treeNodeLoadRelatedTarget(load, parent);
@@ -9279,8 +9279,8 @@ export const useConnectionStore = defineStore("connection", () => {
   async function refreshSidebarTableSearch(parentNodeId: string) {
     const parent = findNode(treeNodes.value, parentNodeId);
     if (!parent?.connectionId || !hasTreeNodeDatabaseContext(parent)) return;
-    // 与 refreshSidebarTableSearchIndex 同一契约：表名搜索（本函数是远程搜索/开关切换
-    // 路径）不得把用户在侧栏显式关闭的连接连回来。
+    // Same contract as refreshSidebarTableSearchIndex: table name search (this is the remote search/toggle
+    // path) must not reconnect a connection the user explicitly closed in the sidebar.
     if (isConnectionClosedByUser(parent.connectionId)) return;
 
     const searchFilter = sidebarTableSearchQueries.value[parentNodeId]?.trim() || "";
@@ -10228,8 +10228,8 @@ export const useConnectionStore = defineStore("connection", () => {
 
   async function refreshTreeNodeForTableNameFilter(node: TreeNode, scopeKey: string, revision: number) {
     invalidateMetadataCachesForNode(node);
-    // 侧栏搜索索引的生命周期独立于元数据缓存：过滤器变更后若不失效旧索引，
-    // 顶部搜索会继续用未过滤的索引把过滤掉的表重新列出来。
+    // The sidebar search index lives independently of the metadata cache: if the old index is not invalidated after a filter change,
+    // the top search keeps listing filtered-out tables from the unfiltered index.
     const searchIndexScope = sidebarTableSearchIndexScopeForNode(node);
     if (searchIndexScope) {
       await invalidateSidebarTableSearchIndexScopes([searchIndexScope], (scope) => scope.parentNodeId === node.id);
@@ -11996,13 +11996,13 @@ export const useConnectionStore = defineStore("connection", () => {
     return null;
   }
 
-  /** 查连接根节点：沿 connection-group 层级下钻但不穿透连接的整棵子树
-   * （原通用 DFS 找第 N 个连接前要完整遍历前 N-1 个连接的数千个表/列节点）。
-   * 不能用"同层优先"版 findNode 代替通用 DFS——节点 id 并非全树唯一
-   * （如数据库 "a:b" 与数据库 "a" 下 schema "b" 同为 connectionId:a:b，
-   * 见 pinnedItems 对 colliding node IDs 的处理），改变遍历顺序会让深层
-   * 调用选中错误节点；连接根节点的 id 就是 connectionId，且只出现在
-   * 顶层或连接组内，无歧义。 */
+  /** Find a connection root node: descend through connection-group levels without traversing a connection's whole subtree
+   * (the generic DFS had to walk thousands of table/column nodes of the first N-1 connections before finding the Nth).
+   * The breadth-first findNode cannot replace the generic DFS: node ids are not unique across the tree
+   * (e.g. database "a:b" and schema "b" under database "a" are both connectionId:a:b;
+   * see how pinnedItems handles colliding node IDs), so changing the traversal order would make deep
+   * callers pick the wrong node; a connection root's id is the connectionId and only appears
+   * at the top level or inside connection groups, so it is unambiguous. */
   function findConnectionNode(connectionId: string, nodes: TreeNode[] = treeNodes.value): TreeNode | null {
     for (const node of nodes) {
       if (node.id === connectionId && node.type !== "connection-group") return node;
@@ -12426,17 +12426,17 @@ export const useConnectionStore = defineStore("connection", () => {
     sidebarLayoutSyncTick = null;
   }
 
-  /** 表分组的 scope 一律从「解析到的容器」派生：simple 显示模式下表行带 schema
-   * 而容器不带，直接用行字段算 key 会把读写劈成两份。入参可以是树行，也可以是
-   * 只带身份字段的纯 scope 值（action 参数），后者按字段匹配容器。 */
+  /** Table group scopes are always derived from the resolved container: in simple display mode table rows carry a schema
+   * but the container does not, so computing the key from row fields would split reads and writes in two. The input can be a tree row or
+   * a plain scope value with only identity fields (action parameters); the latter is matched to a container by field. */
   function resolveTableVGroupScope(node: TreeNode | TableVGroupScope): { scope: TableVGroupScope; scopeKey: string } | null {
     const scope = resolveTableVGroupScopeFromNode(treeNodes.value, node);
     const scopeKey = tableVGroupScopeKey(scope);
     return scopeKey ? { scope, scopeKey } : null;
   }
 
-  /** 立即落盘全部待写布局（清防抖计时器与脏集合）：initFromDisk 等整体覆盖内存布局的
-   *  路径必须先调用，否则窗口内 ≤300ms 的分组编辑会被旧快照静默回滚。 */
+  /** Persist all pending layouts immediately (clears the debounce timer and dirty set): paths that overwrite the whole in-memory layout, such as initFromDisk,
+   *  must call this first, otherwise group edits from the last ≤300ms are silently rolled back by the old snapshot. */
   async function flushTableVGroupPersist(): Promise<void> {
     if (tableVGroupPersistTimer) {
       clearTimeout(tableVGroupPersistTimer);
@@ -12465,7 +12465,7 @@ export const useConnectionStore = defineStore("connection", () => {
     }, 300);
   }
 
-  /** 分组节点是显示层投影：按已解析的作用域重建容器子节点，容器里不留投影副本。 */
+  /** Group nodes are a display-layer projection: rebuild container children from the resolved scope; containers keep no projected copy. */
   function reprojectTableVGroupScope(scope: TableVGroupScope, scopeKey: string, tableName?: string, rowType?: string) {
     const container = findTableVGroupContainerNode(treeNodes.value, scope, tableName, rowType);
     if (!container?.children) return;
@@ -12530,11 +12530,11 @@ export const useConnectionStore = defineStore("connection", () => {
     return [...children, ...members.filter((child) => child.type === "table")];
   }
 
-  /** 分组成员回收：只有「本 scope 的完整列表」才能判定成员存亡。
-   *  同一连接下并存多种列表：各分组容器（tables/views/procedures/triggers 各自的
-   *  完整列表）、非分组容器列表、以及分页中间态。非本容器类别的列表或分页结果作为
-   *  依据会把有效成员误删并持久化，故列表语义由调用点声明（`completeTableList`），
-   *  本函数复核容器类别与分页态，回收范围限定容器自身类别（objectType）。 */
+  /** Group member reclaiming: only "the complete list for this scope" can decide whether members still exist.
+   *  Several kinds of list coexist under one connection: each group container (complete lists for tables/views/procedures/triggers
+   *  respectively), non-group container lists, and paging intermediate states. Using a list of another container category or paged results
+   *  would delete valid members and persist that, so call sites declare the list semantics (`completeTableList`);
+   *  this function rechecks the container category and paging state and limits reclaiming to the container's own category (objectType). */
   function pruneTableVGroupStaleMembers(parent: TreeNode, children: TreeNode[], completeTableList: boolean) {
     const kind = tableVGroupKindOfContainerNode(parent);
     if (!kind || !completeTableList) return;
@@ -12548,7 +12548,7 @@ export const useConnectionStore = defineStore("connection", () => {
     updateTableVGroupLayout(resolved.scope, resolved.scopeKey, next);
   }
 
-  /** 写入某作用域的布局：即时重投影 + 合并 300ms 后落盘。作用域须已解析出 scopeKey。 */
+  /** Write a scope's layout: reproject immediately and persist after a merged 300ms. The scope must already have a resolved scopeKey. */
   function updateTableVGroupLayout(scope: TableVGroupScope, scopeKey: string, nextLayout: TableVGroupLayout, tableName?: string, rowType?: string) {
     tableVGroupLayouts.value = { ...tableVGroupLayouts.value, [scopeKey]: nextLayout };
     dirtyTableVGroupScopeKeys.add(scopeKey);
@@ -12556,7 +12556,7 @@ export const useConnectionStore = defineStore("connection", () => {
     reprojectTableVGroupScope(scope, scopeKey, tableName, rowType);
   }
 
-  /** 分组变更的统一入口：读当前布局 → 变换 → 写回。作用域不可解析或尚无布局时跳过。 */
+  /** Single entry point for group changes: read current layout → transform → write back. Skipped when the scope cannot be resolved or has no layout yet. */
   function updateTableVGroupLayoutFor(scope: TableVGroupScope, transform: (layout: TableVGroupLayout) => TableVGroupLayout, tableName?: string, rowType?: string) {
     const resolved = resolveTableVGroupScope(scope);
     if (!resolved) return;
@@ -12639,7 +12639,7 @@ export const useConnectionStore = defineStore("connection", () => {
     const connectionIds = deleteConnections ? connectionIdsInGroupsOp(sidebarLayout.value, uniqueGroupIds).filter((id) => connections.value.some((connection) => connection.id === id)) : [];
     const oneTimeIds = connectionIds.filter((id) => getConfig(id)?.one_time === true);
     const removedConnectionIds = new Set(connectionIds);
-    // 删除策略需要连接配置，applyConnectionRemoval 之后就读不到了，先抓快照。
+    // The deletion policy needs the connection config, which is unreadable after applyConnectionRemoval, so snapshot it first.
     const removedConnectionConfigs = connectionIds.map((id) => getConfig(id)).filter((config): config is ConnectionConfig => !!config);
     const nextConnections = removedConnectionIds.size ? connections.value.filter((connection) => !removedConnectionIds.has(connection.id)) : connections.value;
     let layoutAfterConnectionRemoval = previousLayout;
@@ -12658,7 +12658,7 @@ export const useConnectionStore = defineStore("connection", () => {
       await finalizeRemovedConnectionCaches(removedConnectionIds);
       applyConnectionRemoval(removedConnectionIds, nextConnections, nextLayout);
       purgeTableVGroupsForConnections(removedConnectionIds);
-      // 删除已经落盘完成；页签处理失败只告警，不能让已成功的删除以异常收场。
+      // The deletion is already persisted; a tab-handling failure only warns and must not turn a successful deletion into an exception.
       try {
         await applyDeletedConnectionTabHandling(removedConnectionConfigs);
       } catch (error) {
@@ -13231,8 +13231,8 @@ export const useConnectionStore = defineStore("connection", () => {
     if (!initFromDiskPromise) {
       initFromDiskPromise = (async () => {
         const startingConfigFingerprints = new Map(connections.value.map((connection) => [connection.id, connectionConfigFingerprint(connection)]));
-        // 整体覆盖内存布局前，先落盘窗口内未写盘的分组编辑（防止 300ms 防抖窗口
-        // 内的编辑被备份轮询/重载带回的旧快照静默回滚）。
+        // Before overwriting the whole in-memory layout, persist group edits not yet written in the window (so edits inside the 300ms debounce window
+        // are not silently rolled back by an old snapshot brought back by backup polling/reload).
         await flushTableVGroupPersist();
         // A save pending at the start can finish before the read returns
         // without bumping the revision. Protect that local edit as well.
@@ -13270,7 +13270,7 @@ export const useConnectionStore = defineStore("connection", () => {
           await persistConnections();
         }
         syncTimeoutInheritanceBackup();
-        // 旧版本写下的行可能缺字段（如 version），一律归一化后再进内存，避免脏数据被原样写回。
+        // Rows written by older versions may lack fields (such as version); normalize them all before loading into memory so dirty data is not written back as is.
         tableVGroupLayouts.value = Object.fromEntries(Object.entries(loadedTableVGroups ?? {}).map(([scopeKey, layout]) => [scopeKey, normalizeTableVGroupLayoutOp(layout)]));
         const currentLayout = sidebarLayout.value.groups.length || sidebarLayout.value.order.length ? sidebarLayout.value : null;
         const hasPendingLayoutWrite = writingAtStart || layoutWritePending();

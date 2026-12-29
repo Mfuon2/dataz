@@ -21,7 +21,7 @@ export function connectionHasConfiguredSidebarVisibleFilter(connection: SidebarV
 export function sidebarVisibleFilterSummary(connection: SidebarVisibleFilterConnection, objectNames?: readonly string[]): SidebarVisibleFilterSummary {
   const mode = connectionUsesVisibleSchemaFilter(connection) ? "schema" : "database";
   const configured = mode === "schema" ? connection.visible_schemas?.[connection.database || ""] : connection.visible_databases;
-  // 通配符模式只在数据库模式生效；命中的库名与显式勾选取并集（#7164）
+  // Wildcard patterns apply only in database mode; matching names are unioned with explicit selections (#7164)
   const patterns = mode === "database" ? connection.visible_database_patterns : undefined;
   const isExplicit = Array.isArray(configured) || visibleDatabasePatternsAreEnabled(patterns);
   if (!objectNames) return { mode, isActive: false, selected: null, total: null };

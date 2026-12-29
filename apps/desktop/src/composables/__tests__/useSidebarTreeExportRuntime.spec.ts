@@ -769,11 +769,11 @@ describe("useSidebarTreeExportRuntime", () => {
       acceptedSelectionIds: () => null,
     });
 
-    // 设置关闭（默认）：INSERT 目标省略库名，恢复脚本不受目标库影响 (#10771)。
+    // Setting off (default): INSERT targets omit the database name so the restore script doesn't depend on the target database (#10771).
     await runtime.exportData("sql");
     expect(apiMock.startTableExport).toHaveBeenLastCalledWith(expect.objectContaining({ format: "sql", omitDatabaseQualifier: true }), expect.any(Function));
 
-    // 设置开启：保留限定名。
+    // Setting on: keep qualified names.
     settingsStore.editorSettings.generateSqlIncludeDatabaseName = true;
     await runtime.exportData("sql");
     expect(apiMock.startTableExport).toHaveBeenLastCalledWith(expect.objectContaining({ format: "sql", omitDatabaseQualifier: false }), expect.any(Function));

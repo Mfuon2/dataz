@@ -30,7 +30,7 @@ export function useQueryEditorTableDrop(options: QueryEditorTableDropOptions) {
   const { props, view, editorRef, settingsStore } = options;
   let tableReferenceDropListenerRegistered = false;
 
-  // --- 表引用拖拽悬停时的插入光标线（指针模拟拖拽经 window 事件驱动） ---
+  // --- Insert caret line while hovering a table-reference drag (the pointer-simulated drag is driven by window events) ---
   const queryEditorDropCaret = ref<{ left: number; top: number; height: number } | null>(null);
 
   const queryEditorDropCaretStyle = computed(() => {
@@ -86,7 +86,7 @@ export function useQueryEditorTableDrop(options: QueryEditorTableDropOptions) {
     if (!currentView || props.readOnly || !(event instanceof CustomEvent)) return;
     const detail = event.detail as QueryEditorTableReferenceDropDetail | undefined;
     if (!detail?.payload) return;
-    // elementFromPoint 被透明覆盖层拦截时回退为编辑器根节点包围盒判定（见 isPointOverElementRoot）。
+    // When elementFromPoint is intercepted by a transparent overlay, fall back to the editor root's bounding box (see isPointOverElementRoot).
     if (isPointOverElementRoot(detail.clientX, detail.clientY, editorRef.value)) {
       insertTableReferencePayload(currentView, detail.payload, detail);
     }
@@ -125,7 +125,7 @@ export function useQueryEditorTableDrop(options: QueryEditorTableDropOptions) {
     if (!(event instanceof CustomEvent)) return;
     const detail = event.detail as QueryEditorTableReferenceHoverDetail | undefined;
     if (!detail) return;
-    // elementFromPoint 被透明覆盖层拦截时回退为编辑器根节点包围盒判定（见 isPointOverElementRoot）。
+    // When elementFromPoint is intercepted by a transparent overlay, fall back to the editor root's bounding box (see isPointOverElementRoot).
     if (!isPointOverElementRoot(detail.clientX, detail.clientY, editorRef.value)) {
       hideQueryEditorDropCaret();
       return;

@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QUERY_EDITOR_FULL_FEATURE_MAX_DOCUMENT_LENGTH } from "@/lib/editor/queryEditorLargeDocument";
 import { assertSourceIdentity, freezeSourceIdentities } from "@/lib/table/objectSourceIdentity";
 
-// issue #9035：源码 tab 必须先出现再加载。这批用例锁定 pending 占位 tab 的
-// 行为契约：立即出现、原地填充、就地重试、加载中被关闭则丢弃、重复点击去重。
+// issue #9035: the source tab must appear before loading. These cases lock in the pending placeholder tab's
+// contract: appears immediately, fills in place, retries in place, is discarded if closed while loading, and repeated clicks are deduplicated.
 const mocks = vi.hoisted(() => {
   const connectionStore = {
     activeConnectionId: null as string | null,
@@ -54,7 +54,7 @@ const objectSource = (source: string, editable?: boolean) => ({
   ...(editable === undefined ? {} : { editable }),
 });
 
-/** 让 loader 的 await 链跑完（ensureConnected → getObjectSource → 落地）。 */
+/** Let the loader's await chain finish (ensureConnected → getObjectSource → land). */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("queryStore pending object source tab", () => {
@@ -230,7 +230,7 @@ describe("queryStore pending object source tab", () => {
 
     const id = store.openObjectSourceTabPending(pendingOptions({ name: "v_orders", objectType: "VIEW" }));
 
-    // 请求还没回来，tab 已经在界面上：这正是 #9035 缺的那一步
+    // The request hasn't returned yet but the tab is already on screen: exactly the step #9035 was missing
     expect(store.tabs).toHaveLength(1);
     const tab = store.tabs[0]!;
     expect(tab.id).toBe(id);
@@ -282,7 +282,7 @@ describe("queryStore pending object source tab", () => {
   });
 
   it("keeps the resolved (fallback) object type on the tab, not the requested one", async () => {
-    // 请求 PROCEDURE，后端返回空 → routine fallback 回落到 FUNCTION
+    // PROCEDURE requested, backend returns empty → routine fallback to FUNCTION
     mocks.getObjectSource.mockImplementation(async (_connectionId, _database, _schema, _name, objectType: string) => objectSource(objectType === "FUNCTION" ? "CREATE OR REPLACE FUNCTION app.foo RETURN NUMBER IS BEGIN RETURN 1; END;" : ""));
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
@@ -305,11 +305,11 @@ describe("queryStore pending object source tab", () => {
     expect(failed.id).toBe(id);
     expect(failed.sourceLoad?.error).toContain("ORA-00942");
     expect(failed.sql).toBe("");
-    // 失败不吞掉 tab：用户就在这个 tab 里重试，而不是只收到一个 toast
+    // A failure doesn't swallow the tab: the user retries in this tab instead of only getting a toast
 
     mocks.getObjectSource.mockResolvedValueOnce(objectSource("CREATE OR REPLACE VIEW app.v_orders AS SELECT 2 FROM dual"));
     store.retryObjectSourceTab(id);
-    // 重试立即回到加载态（错误清空 → tab 栏重新转圈）
+    // Retry goes straight back to the loading state (error cleared → tab bar spinner again)
     expect(store.tabs[0]?.sourceLoad?.error).toBeUndefined();
     await settle();
 
@@ -331,7 +331,7 @@ describe("queryStore pending object source tab", () => {
     resolveSource?.(objectSource("CREATE OR REPLACE VIEW app.v_orders AS SELECT 1 FROM dual"));
     await settle();
 
-    // 关掉就是放弃：不重建 tab、不写入已关闭的容器
+    // Closing means giving up: don't recreate the tab or write into the closed container
     expect(store.tabs).toHaveLength(0);
   });
 
@@ -348,8 +348,8 @@ describe("queryStore pending object source tab", () => {
     expect(second).toBe(first);
     expect(store.tabs).toHaveLength(1);
 
-    // 第二次点击发生在请求真正发出之前（loader 先 await ensureConnected），
-    // 所以这里要等微任务落定后再确认只发了一次请求
+    // The second click happens before the request is actually sent (the loader awaits ensureConnected first),
+    // so wait for microtasks to settle before confirming only one request was sent
     await settle();
     expect(mocks.getObjectSource).toHaveBeenCalledTimes(1);
 
@@ -369,17 +369,17 @@ describe("queryStore pending object source tab", () => {
     expect(mocks.getObjectSource).toHaveBeenCalledTimes(1);
     expect(store.activeTabId).toBe(first);
 
-    // 重复打开：不出现第二个转圈 tab，立刻回到同一个 tab，也不进加载态
+    // Reopening: no second spinner tab; go straight back to the same tab without entering the loading state
     mocks.getObjectSource.mockResolvedValueOnce(objectSource("CREATE OR REPLACE VIEW app.v_orders AS SELECT 2 FROM dual"));
     expect(store.openObjectSourceTabPending(options)).toBe(first);
     expect(store.tabs).toHaveLength(1);
     expect(store.tabs[0]?.sourceLoad).toBeUndefined();
-    // 复用路径不经过 ensureConnected，但树上动作的惯例仍是把该连接设为当前连接
+    // The reuse path skips ensureConnected, but tree actions still make that connection the current one by convention
     expect(mocks.connectionStore.activeConnectionId).toBe(CONNECTION_ID);
 
     await settle();
-    // 后台重新校验：重开拿到的是最新 DDL（改动前每次打开都会重新取源，
-    // 而源码 tab 没有别的刷新入口，所以复用不能省掉这次校验）
+    // Background revalidation: reopening gets the latest DDL (before the change every open refetched the source,
+    // and the source tab has no other refresh entry point, so reuse can't skip this check)
     expect(mocks.getObjectSource).toHaveBeenCalledTimes(2);
     expect(store.tabs[0]?.sql).toBe("CREATE OR REPLACE VIEW app.v_orders AS SELECT 2 FROM dual");
     expect(store.tabs[0]?.sourceLoad).toBeUndefined();
@@ -394,7 +394,7 @@ describe("queryStore pending object source tab", () => {
     const id = store.openObjectSourceTabPending(options);
     await settle();
 
-    // 用户在源码 tab 里改了内容（未保存）
+    // The user edited the source tab (unsaved)
     store.updateSql(id, "CREATE OR REPLACE VIEW app.v_orders AS SELECT 999 FROM dual");
 
     mocks.getObjectSource.mockResolvedValueOnce(objectSource("CREATE OR REPLACE VIEW app.v_orders AS SELECT 2 FROM dual"));
@@ -406,8 +406,8 @@ describe("queryStore pending object source tab", () => {
   });
 
   it("hands the loaded source to an existing tab that already matches the resolved identity", async () => {
-    // 已有一个解析为 FUNCTION 的 tab；本次请求的是 PROCEDURE（树的类型可能是错的），
-    // 前置复用检查匹配不上，只能先开 pending，等 fallback 解析出 FUNCTION 后再交接。
+    // A tab resolved as FUNCTION already exists; this request is for PROCEDURE (the tree's type may be wrong),
+    // so the up-front reuse check can't match; open pending first and hand over once the fallback resolves FUNCTION.
     mocks.getObjectSource.mockImplementation(async (_connectionId, _database, _schema, _name, objectType: string) => objectSource(objectType === "FUNCTION" ? "CREATE OR REPLACE FUNCTION app.foo RETURN NUMBER IS BEGIN RETURN 1; END;" : ""));
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
@@ -427,7 +427,7 @@ describe("queryStore pending object source tab", () => {
 
     await settle();
 
-    // pending 占位交接给既有 tab，不留下同一个对象的第二个 tab
+    // The pending placeholder hands over to the existing tab, leaving no second tab for the same object
     expect(store.tabs).toHaveLength(1);
     expect(store.tabs[0]?.id).toBe(existingId);
     expect(store.tabs[0]?.sql).toBe("CREATE OR REPLACE FUNCTION app.foo RETURN NUMBER IS BEGIN RETURN 1; END;");
@@ -450,8 +450,8 @@ describe("queryStore pending object source tab", () => {
   });
 
   it("reuses a read-only trigger tab and refreshes its DDL instead of opening a new tab (issue #14517)", async () => {
-    // PostgreSQL 触发器源码仍为只读（不挂 objectSource），覆盖 findLoadedReadOnlySourceTab
-    // 复用路径；MySQL/Oracle 系触发器已可保存（#14489），走 objectSource 判重分支。
+    // PostgreSQL trigger source is still read-only (no objectSource), covering the findLoadedReadOnlySourceTab
+    // reuse path; MySQL/Oracle-family triggers can now be saved (#14489) and take the objectSource dedup branch.
     mocks.connectionStore.dbType = "postgresql";
     const triggerSource = (source: string) => ({ ...objectSource(source), object_type: "TRIGGER" as const });
     mocks.getObjectSource.mockResolvedValue(triggerSource("CREATE TRIGGER app.trg_audit BEFORE INSERT ON app.t FOR EACH ROW BEGIN END"));
@@ -496,9 +496,9 @@ describe("queryStore pending object source tab", () => {
   });
 
   it("keeps a routine source tab saveable when opened from the view entry", async () => {
-    // 侧栏单击/双击存储过程走的是「查看源码」(initialEditing=false)。该 tab 必须
-    // 仍然挂着 objectSource，否则 Ctrl+S 会退化成「保存到 SQL 库」，用户再也改不了
-    // 存储过程（v0.6.18 回归）。同一次「查看」也应复用同一个 tab。
+    // Single/double-clicking a procedure in the sidebar is "View Source" (initialEditing=false). That tab must
+    // still carry objectSource, otherwise Ctrl+S degrades to "save to SQL library" and the user can no longer edit
+    // the procedure (v0.6.18 regression). The same "view" should also reuse the same tab.
     mocks.getObjectSource.mockResolvedValue(objectSource("CREATE OR REPLACE PROCEDURE app.sp_run AS BEGIN NULL; END;"));
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();

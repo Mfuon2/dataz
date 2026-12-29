@@ -30,11 +30,11 @@
       const button = document.querySelector("#context");
       const copy = {
         en: { eyebrow: "Dataz frontend plugin", description: "This universal sandboxed workbench runs without a native sidecar.", button: "Show host context", ready: "Ready", error: "Error" },
-        zh: { eyebrow: "Dataz 前端插件", description: "这个通用沙箱工作台不需要原生 Sidecar。", button: "查看宿主上下文", ready: "已就绪", error: "错误" }
+        ja: { eyebrow: "Dataz フロントエンドプラグイン", description: "この汎用サンドボックスワークベンチにはネイティブ Sidecar は不要です。", button: "ホストコンテキストを表示", ready: "準備完了", error: "エラー" }
       };
       let text = copy.en;
       window.dbxPlugin.ready.then((context) => {
-        text = window.dbxPlugin.locale.toLowerCase().startsWith("zh") ? copy.zh : copy.en;
+        text = window.dbxPlugin.locale.toLowerCase().startsWith("ja") ? copy.ja : copy.en;
         document.querySelector("#eyebrow").textContent = text.eyebrow;
         document.querySelector("#description").textContent = text.description;
         button.textContent = text.button;

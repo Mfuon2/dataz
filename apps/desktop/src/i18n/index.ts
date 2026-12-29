@@ -3,7 +3,7 @@ import en from "./locales/en";
 import { safeLocalStorageGet } from "@/lib/backend/safeStorage";
 import { persistAppLocale } from "@/lib/app/appAppearance";
 
-export type Locale = "az" | "en" | "es" | "fr" | "id" | "it" | "ja" | "ko" | "pt-BR" | "pl" | "ru" | "th" | "tr" | "zh-CN" | "zh-TW";
+export type Locale = "az" | "en" | "es" | "fr" | "id" | "it" | "ja" | "ko" | "pt-BR" | "pl" | "ru" | "th" | "tr";
 type LocaleMessages = Record<string, unknown>;
 type I18nGlobal = {
   locale: { value: Locale };
@@ -32,8 +32,6 @@ const localeLoaders: Record<Exclude<Locale, "en">, () => Promise<{ default: Loca
   ru: () => import("./locales/ru"),
   th: () => import("./locales/th"),
   tr: () => import("./locales/tr"),
-  "zh-CN": () => import("./locales/zh-CN"),
-  "zh-TW": () => import("./locales/zh-TW"),
 };
 
 export function normalizeLocale(value: string | null): Locale | null {

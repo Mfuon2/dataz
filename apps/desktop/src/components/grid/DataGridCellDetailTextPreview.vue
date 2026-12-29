@@ -10,13 +10,13 @@ import { BINARY_CELL_TEXT_ENCODINGS, binaryCellTextPreview, type BinaryCellTextE
 import type { DatabaseType } from "@/types/database";
 
 const props = defineProps<{
-  /** 单元格原始值（binary canonical form `0x<hex>`），只读使用。 */
+  /** Raw cell value (binary canonical form `0x<hex>`), read-only. */
   value: unknown;
   columnType?: string;
   databaseType?: DatabaseType;
-  /** 单元格身份，切换单元格时重置字符集选择并关闭弹窗。 */
+  /** Cell identity; switching cells resets the charset choice and closes the popup. */
   identity: string;
-  /** 后端返回的值本身不完整（大值预览闸门）时不解码残缺 bytes。 */
+  /** Don't decode truncated bytes when the backend value itself is incomplete (large-value preview gate). */
   incomplete?: boolean;
   hideTrigger?: boolean;
 }>();
@@ -27,7 +27,7 @@ const open = defineModel<boolean>("open", { default: false });
 const encoding = ref<BinaryCellTextEncoding>("utf8");
 const htmlPreview = ref(false);
 
-// 只读 presentation：结果不回写 detail.value / rawValue，不进入编辑与提交路径。
+// Read-only presentation: results are never written back to detail.value / rawValue and never enter the edit/commit path.
 const preview = computed(() => binaryCellTextPreview(props.value, encoding.value, props.columnType, props.databaseType, props.incomplete));
 const decodedText = computed(() => (preview.value.ok ? preview.value.text : ""));
 const htmlDocument = computed(() => (htmlPreview.value && preview.value.ok ? buildStaticHtmlPreview(decodedText.value) : ""));

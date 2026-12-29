@@ -106,15 +106,15 @@ const dialogAppUpdateStatus = computed(() =>
 );
 const mcpAvailable = computed(() => (props.mcpUpdate ? mcpUpdateAvailability(props.mcpUpdate) === true : false));
 
-/** 历史版本每页条数（与更新日志一致，避免一次性铺开所有版本） */
+/** Versions per page in history (same as the changelog, so not every version is listed at once) */
 const HISTORY_PAGE_SIZE = 10;
 const historyLoading = ref(false);
 const historyError = ref("");
-/** 只需要版本号与日期，因此读轻量索引而不是整份更新日志正文 */
+/** Only version numbers and dates are needed, so read the lightweight index instead of the full changelog body */
 const historyReleases = ref<ChangelogReleaseSummary[]>([]);
 const historyVisibleCount = ref(HISTORY_PAGE_SIZE);
 const historyRequest = createLatestRequestGuard();
-/** 弹窗可能在“检查更新”完成前打开，这里保存单独取到的应用版本用于比较 */
+/** The dialog may open before "Check for updates" finishes; this holds the separately fetched app version for comparison */
 const fallbackVersion = ref("");
 const changelogLang = computed(() => changelogLangFromLocale(locale.value || currentLocale()));
 const currentVersion = computed(() => props.updateInfo?.current_version || fallbackVersion.value);
@@ -125,7 +125,7 @@ const stableDowngradeBlocked = computed(() => {
   const latestBase = latest.split(/[+-]/, 1)[0];
   return props.updateInfo?.channel === "stable" && current.includes("-") && !props.updateInfo.update_available && Boolean(currentBase && latestBase) && isNewerRemoteVersion(currentBase, latestBase);
 });
-// 只保留低于当前版本的发布记录：新版本走“客户端更新”，这里专用于回退
+// Keep only releases older than the current version: newer ones go through "Client update"; this list is for rolling back
 const olderReleases = computed(() => {
   const current = currentVersion.value;
   if (!current) return [];
@@ -133,12 +133,12 @@ const olderReleases = computed(() => {
 });
 const visibleOlderReleases = computed(() => olderReleases.value.slice(0, historyVisibleCount.value));
 const hasMoreOlderReleases = computed(() => historyVisibleCount.value < olderReleases.value.length);
-/** 历史版本默认折叠，避免挤压更新信息 */
+/** History is collapsed by default so it doesn't crowd the update info */
 const olderReleasesExpanded = ref(false);
 
 const tabs = computed(() => {
   const available: Array<{ id: UpdateTab; label: string; count: number }> = [];
-  // 客户端页签常驻：既承载更新流程，也是“回退到旧版本”的入口
+  // The Client tab is always present: it hosts the update flow and is also the entry point for "roll back to an older version"
   available.push({ id: "app", label: t("settings.updateClient"), count: hasAppUpdate.value ? 1 : 0 });
   if (props.driverUpdates.length) available.push({ id: "drivers", label: t("settings.updateDrivers"), count: props.driverUpdates.length });
   if (props.jdbcUpdate?.update_available) available.push({ id: "jdbc", label: t("settings.updateJdbc"), count: 1 });
@@ -198,7 +198,7 @@ const updateAllProgress = computed(() => {
 /**
  * A download with no Content-Length reports `null`; the bar then pulses at a
  * fixed width so the user still sees motion, which is what the old disabled
- * "下载中 0%" button failed to convey.
+ * "Downloading 0%" button failed to convey.
  */
 const downloadProgressWidth = computed(() => (props.downloadProgress === null ? null : Math.max(2, Math.min(100, props.downloadProgress))));
 // Component update tasks are owned by the app-level composable. Closing the
@@ -208,7 +208,7 @@ const isCloseBlocked = computed(() => props.isInstallingUpdate);
 const blocksImplicitDismiss = computed(() => isCloseBlocked.value);
 const canIgnoreVersion = computed(() => props.updateInfo?.update_available === true && !props.isDownloadingUpdate && !props.isInstallingUpdate && !props.updateReady && !props.isUpdatingAll);
 
-/** 客户端页签默认收起历史版本，用户手动切过页签后不再自动切换 */
+/** The Client tab starts with history collapsed; once the user switches tabs manually, stop auto-switching */
 const userSelectedTab = ref(false);
 
 function selectTab(tab: UpdateTab) {
@@ -216,7 +216,7 @@ function selectTab(tab: UpdateTab) {
   selectedTab.value = tab;
 }
 
-// 客户端页签常驻，但它没有更新时不应抢占默认落点：优先显示真正有待更新内容的页签
+// The Client tab is always present but shouldn't take the default spot when it has no update: prefer a tab with pending updates
 function pickDefaultTab(nextTabs: Array<{ id: UpdateTab; count: number }>): UpdateTab {
   return nextTabs.find((tab) => tab.count > 0)?.id ?? "app";
 }
@@ -270,7 +270,7 @@ async function loadOlderReleases() {
   historyLoading.value = true;
   historyError.value = "";
   try {
-    // 弹窗可能在“检查更新”完成前打开：先取一次应用版本，否则无法判断哪些版本更低
+    // The dialog may open before "Check for updates" finishes: fetch the app version once, or we can't tell which versions are older
     if (!props.updateInfo?.current_version && !fallbackVersion.value) {
       fallbackVersion.value = await getAppVersion().catch(() => "");
     }
@@ -304,7 +304,7 @@ function formatOlderReleaseDate(dateStr: string) {
   }
 }
 
-// 回退只提供跳转：旧版本安装包由用户自行下载安装，应用不做静默降级
+// Rollback only links out: users download and install older packages themselves; the app never silently downgrades
 function openOlderReleasePage(tag: string) {
   openExternalUrl(resolveReleaseTagUrl(tag, props.updateDownloadSource));
 }
@@ -313,7 +313,7 @@ watch(
   () => [open.value, changelogLang.value] as const,
   ([isOpen]) => {
     if (!isOpen) return;
-    // 每次打开弹窗都回到折叠状态，不残留上次展开的状态
+    // Every open returns to the collapsed state instead of keeping the last expanded state
     olderReleasesExpanded.value = false;
     void loadOlderReleases();
   },

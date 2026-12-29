@@ -42,23 +42,23 @@ test("object source identity and editability are enforced in queryStore", () => 
   const pendingBody = functionRegion(queryStore, "openObjectSourceTabPending");
   const applyBody = functionRegion(queryStore, "applyLoadedObjectSource");
 
-  // canonical identity：连接 + 库 + schema + catalog + 解析后的对象身份共同决定复用哪个 tab
+  // canonical identity: connection + database + schema + catalog + resolved object identity together decide which tab is reused
   assert.match(findBody, /tab\.objectSource\?\.name === options\.objectSource\.name/);
   assert.match(findBody, /tab\.objectSource\.objectType === options\.objectSource\.objectType/);
   assert.match(findBody, /\(tab\.objectSource\.schema \|\| ""\) === \(options\.objectSource\.schema \|\| ""\)/);
   assert.match(findBody, /\(tab\.objectSource\.signature \|\| ""\) === \(options\.objectSource\.signature \|\| ""\)/);
 
-  // honor backend editability：只读源码不挂 objectSource，但仍是一个 sourceView tab
+  // honor backend editability: read-only source gets no objectSource, but is still a sourceView tab
   assert.match(applyBody, /raw\.editable !== false/);
   assert.match(applyBody, /OBJECT_SOURCE_READ_ONLY_TYPES\.includes\(loaded\.resolvedType\)/);
   assert.match(applyBody, /tab\.sourceView = true/);
   assert.match(queryStore, /const OBJECT_SOURCE_READ_ONLY_TYPES: readonly ObjectSourceKind\[\] = \["SEQUENCE", "TRIGGER", "TYPE", "TYPE_BODY", "JOB"\]/);
 
-  // pending 占位：同步返回（不 await），tab 已可见并带着可重试的请求身份
+  // pending placeholder: returns synchronously (no await); the tab is already visible and carries a retryable request identity
   assert.doesNotMatch(pendingBody, /await /);
   assert.match(pendingBody, /tab\.sourceLoad = \{ startedAt: Date\.now\(\), initialEditing: options\.initialEditing, request: \{ \.\.\.options\.request \} \}/);
   assert.match(pendingBody, /void loadObjectSourceIntoTab\(id\)/);
-  // 落地时清掉加载态，否则 tab 会永远停在转圈
+  // Clear the loading state when it lands, otherwise the tab spins forever
   assert.match(applyBody, /clearObjectSourceLoad\(tab\)/);
 });
 

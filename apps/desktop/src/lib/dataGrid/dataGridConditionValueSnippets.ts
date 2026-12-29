@@ -5,8 +5,8 @@ import type { DatabaseType } from "@/types/database";
  * right after a comparison operator, so the only useful hints are complete,
  * dialect-correct expressions for the column type in front of it.
  *
- * 手写 WHERE 时最常忘的是日期函数的写法（Oracle 甚至不接受裸 ISO 字符串，
- * 会报 ORA-01843）。这里只给「插进去就能跑」的完整表达式，不再套一层面板。
+ * The most commonly forgotten part of a hand-written WHERE is date function syntax (Oracle doesn't even accept a bare ISO string;
+ * it raises ORA-01843). Only complete "insert and run" expressions are offered here, without another panel layer.
  */
 const TEMPORAL_TYPE_PATTERN = /(?:^|[^a-z])(?:date|datetime|datetime2|datetimeoffset|smalldatetime|time|timestamp|timestamptz|timetz|year)(?:$|[^a-z])/;
 

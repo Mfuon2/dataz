@@ -5,7 +5,7 @@
  * click so the row clipboard shortcuts work. A click on a dropdown trigger pulled
  * focus out of the control, and reka's popover / dropdown layers dismiss on
  * `focus-outside`, so the type / default-value / comment pickers closed in the
- * same tick they opened ("闪一下就关闭").
+ * same tick they opened ("flashes and closes").
  *
  * The predicate itself is covered by
  * `lib/__tests__/table/structureRowClickFocus.spec.ts`; this pins the wiring so the

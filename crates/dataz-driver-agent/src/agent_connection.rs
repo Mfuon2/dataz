@@ -1048,7 +1048,7 @@ mod tests {
         cfg.driver_profile = Some(crate::oracle_oci::ORACLE_OCI_DRIVER_PROFILE.to_string());
         cfg.connection_string = Some("jdbc:oracle:oci8:@ORCLPDB1?TNS_ADMIN=C%3A%5Coracle%5Cwallets".to_string());
 
-        // 主机与端口沿用连接自身：TNS 别名 URL 不参与主机改写（别名没有 host）。
+        // Host and port come from the connection itself: a TNS alias URL is not rewritten (an alias has no host).
         let params = agent_connect_params(&cfg, &cfg.host.clone(), cfg.port, "").unwrap();
 
         assert_eq!(params["connection_string"], "jdbc:oracle:oci8:@ORCLPDB1");

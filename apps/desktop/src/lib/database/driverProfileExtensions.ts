@@ -56,13 +56,13 @@ export type DriverProfileExtensionDefinition = {
   completionObjects?: (context: DriverProfileSqlCompletionContext) => SqlCompletionObject[];
   completionTables?: (context: DriverProfileSqlCompletionContext) => SqlCompletionTable[];
   sqlBuiltinTerms?: () => string;
-  /** 叠加到方言关键字表上，用于 profile 专有语法（例如 CockroachDB 的 FAMILY）。 */
+  /** Layered onto the dialect keyword table for profile-specific syntax (e.g. CockroachDB's FAMILY). */
   sqlKeywords?: () => readonly string[];
-  /** 叠加到方言函数表上，用于 profile 专有函数。 */
+  /** Layered onto the dialect function table for profile-specific functions. */
   functionSignatures?: () => Map<string, string[]>;
-  /** 上下文相关的优先关键字（例如 CRDB 的 AS OF SYSTEM TIME 续写）。 */
+  /** Context-specific priority keywords (e.g. continuing CRDB's AS OF SYSTEM TIME). */
   completionContextKeywords?: (context: DriverProfileKeywordContext) => readonly string[];
-  /** profile 专有的数据类型关键字，追加到 DATA_TYPE_KEYWORDS。 */
+  /** Profile-specific data type keywords, appended to DATA_TYPE_KEYWORDS. */
   completionDataTypes?: () => readonly string[];
   routineSignatures?: () => Map<string, string[]>;
   databaseWorkspace?: DriverProfileDatabaseWorkspace;

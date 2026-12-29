@@ -12,7 +12,7 @@ import { normalizePreferredTableAlias } from "@/lib/sql/sqlIdentifier";
 import { SQL_VARIABLE_SYNTAX_KEYS } from "@/lib/sql/sqlVariableSyntax";
 
 /**
- * Local backup / restore of application settings ("配置导入与导出").
+ * Local backup / restore of application settings ("Settings import and export").
  *
  * The transfer file is a versioned JSON document with a strict field
  * whitelist. The `settings.editor` section carries the dialog-managed editor
@@ -818,7 +818,7 @@ export function parseSettingsTransferFile(text: string, options: SettingsTransfe
     editor.dataGridKeepFilterEditorExpanded = !editor.dataGridAutoHideFilterBuilder;
   }
   // The sidebar table double-click preference used to be the boolean
-  // `sidebarTableClickNavigation` (true = 单击定位/双击新开). Translate it before
+  // `sidebarTableClickNavigation` (true = single-click reveals, double-click opens a new tab). Translate it before
   // the strict whitelist so exports from older builds keep importing.
   if (isPlainObject(editor) && !("sidebarTableDoubleClickAction" in editor) && typeof editor.sidebarTableClickNavigation === "boolean") {
     editor.sidebarTableDoubleClickAction = editor.sidebarTableClickNavigation ? "new-tab" : "default";

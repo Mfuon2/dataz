@@ -39,7 +39,7 @@ pub struct WebState {
     pub password_disabled: bool,
     /// Whether the web UI may reveal saved connection passwords.
     pub password_viewer_enabled: bool,
-    /// `DBX_DEMO_MODE`：公网演示部署的封锁开关（见 `demo` 模块）。
+    /// `DBX_DEMO_MODE`: lockdown switch for public demo deployments (see the `demo` module).
     pub demo_mode: bool,
     pub password_hash: RwLock<Option<String>>,
     pub sessions: RwLock<HashSet<String>>,
@@ -55,7 +55,7 @@ pub struct WebState {
     pub login_rate_limit: Mutex<LoginRateLimit>,
     /// Single-use image challenges gating `auth::login`.
     pub captchas: crate::captcha::CaptchaStore,
-    /// When `auth::login` demands a challenge. Editable from `设置 → 安全`
+    /// When `auth::login` demands a challenge. Editable from `Settings → Security`
     /// unless `DATAZ_WEB_CAPTCHA` pinned it.
     pub captcha_mode: tokio::sync::RwLock<crate::captcha::CaptchaMode>,
     /// `DATAZ_WEB_CAPTCHA` was set, so the settings dialog must not offer to

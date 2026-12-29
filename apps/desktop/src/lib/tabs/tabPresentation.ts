@@ -172,10 +172,11 @@ export function joinTabTitleParts(parts: TabTitleParts): string {
  * suffix when its title is unique, so single-tab windows look exactly as
  * before. A tab with a user-chosen `titleSuffix` shows that instead of a number.
  *
- * 编号不在这里计算，而是由 `syncTabTitleNumbers` 一次性写进标签（见该函数）：渲染
- * 函数只看标签上已有的编号，这样关闭一个重名标签不会让后面的标签被重新编号
- * （#9938）。未分配编号的标签按原样显示。编号同时也是「该标签参与重名」的标记，
- * 具体显示成序号、连接名还是不显示由 `duplicateTabTitleMode` 决定。
+ * Numbers are not computed here: `syncTabTitleNumbers` writes them onto the tabs once
+ * (see that function). Rendering only reads the number already on a tab, so closing one
+ * duplicate tab never renumbers the tabs after it (#9938). Tabs without a number show
+ * as-is. The number also marks "this tab is in a duplicate group"; whether it shows as an
+ * ordinal, a connection name or nothing is decided by `duplicateTabTitleMode`.
  */
 export function tabDisplayTitles(tabs: QueryTab[], t: Translate): Map<string, string> {
   const titles = new Map<string, string>();
@@ -203,15 +204,18 @@ function customTitleSuffix(tab: QueryTab): string | undefined {
 }
 
 /**
- * 在「对象名 + 连接名」策略下，挑出真正可以用连接名当后缀的标签。
+ * Under the "object name + connection name" mode, picks the tabs that can really use the
+ * connection name as their suffix.
  *
- * `syncTabTitleNumbers` 已经把「参与重名分组」记录在 `titleNumber` 上，这里只决定
- * 这个标记最终渲染成序号还是连接名，不在渲染路径里写标签状态。按整组判定，保证
- * 同一组不会混用两种后缀：
- * 1. 组内每个标签必须属于不同连接，否则连接名本身也重复，仍然区分不了；
- * 2. 组内标题不能已经带连接名（query 页签的完整标题就是 `连接名@数据库`，再加
- *    一次会变成 `prod@app prod`），这种情况保持序号。
- * 任一条件不满足就整组退回序号；非连接名策略下直接返回空集合，历史行为完全不变。
+ * `syncTabTitleNumbers` already records duplicate-group membership in `titleNumber`; this only
+ * decides whether that marker renders as an ordinal or a connection name, and never writes tab
+ * state on the render path. Groups are judged as a whole so one group never mixes suffixes:
+ * 1. Every tab in the group must belong to a different connection, otherwise the connection
+ *    names repeat too and still cannot tell the tabs apart.
+ * 2. Titles in the group must not already contain the connection name (a query tab's full title
+ *    is `connection@database`; adding it again gives `prod@app prod`); such groups keep ordinals.
+ * If either check fails the whole group falls back to ordinals. Outside the connection-name mode
+ * this returns an empty set, so earlier behaviour is unchanged.
  */
 function connectionNameSuffixTabIds(tabs: QueryTab[], t: Translate): Set<string> {
   const ids = new Set<string>();
@@ -554,8 +558,8 @@ export function middleEllipsis(value: string, maxLength = 24): string {
   return `${value.slice(0, startLength)}...${end}`;
 }
 
-// 无来源对象的结果（如外层 SELECT * FROM (...) 包装查询）页签 tooltip 会回退到 SQL 文本；
-// 整条语句会把浮层撑成遮挡工作区的巨块并拦截点击，这里折叠空白并限制长度 (#13266)
+// Results with no source object (e.g. an outer SELECT * FROM (...) wrapper query) fall back to the SQL text for the tab tooltip;
+// the full statement would blow the popover up into a huge block covering the workspace and catching clicks, so collapse whitespace and cap the length (#13266)
 export function sourceStatementTooltip(statement: string | undefined, maxLength = 160): string | undefined {
   const singleLine = statement?.replace(/\s+/g, " ").trim();
   if (!singleLine) return undefined;
@@ -723,24 +727,24 @@ export function activeResultRun(tab: Pick<QueryTab, "resultRuns" | "activeResult
 }
 
 /**
- * 执行批次默认显示名：取该批次主结果的来源（库名.表名 / 表名）。
- * 连表查询同样取 FROM 之后的第一个物理表，与结果集页签的来源解析保持一致。
+ * Default display name for an execution batch: the source of the batch's main result (database.table / table).
+ * Join queries also take the first physical table after FROM, consistent with how result tabs resolve their source.
  */
 function resultRunSourceLabel(run: QueryResultRun, options: ResultNamingOptions, fallback: { database?: string; databaseType?: DatabaseType }): string | undefined {
   const includeSourceDatabase = options.includeSourceDatabase !== false;
   const namingMode = options.namingMode ?? "source";
   if (namingMode === "ordinal") return undefined;
-  // 优先用批次自带的来源：非活动批次的结果 payload 会被回收，payload 里的来源会丢失
+  // Prefer the batch's own source: result payloads of inactive batches are reclaimed, losing the source stored in them
   const own = run.sourceLabelKind === "comment" ? (namingMode === "comment" || options.preferComments !== false ? run.sourceLabel : undefined) : namingMode === "comment" ? undefined : includeSourceDatabase ? run.sourceLabel || run.sourceName : run.sourceName || run.sourceLabel;
   if (own) return own;
   const candidates = run.result ? [run.result, ...(run.results ?? [])] : (run.results ?? []);
   for (const result of candidates) {
     if (!result) continue;
-    // 批次级来源缺失时回退到结果本身；关闭“结果集名称包含数据库名”时优先用对象名
+    // Without a batch-level source, fall back to the result itself; with "Include database name in result set names" off, prefer the object name
     const label = resultNamingLabel(result, options);
     if (label) return label;
   }
-  // 历史批次（功能上线前创建的）没有来源信息：用批次 SQL 重新解析，连表查询同样取第一个物理表
+  // Historical batches (created before this feature) have no source info: re-parse the batch SQL, taking the first physical table for joins too
   if (namingMode === "source" && run.sql && fallback.databaseType) {
     const parts = queryResultSourceNameParts(run.sql, { database: fallback.database, databaseType: fallback.databaseType });
     if (parts) return includeSourceDatabase ? (parts.qualifier ? `${parts.qualifier}.${parts.name}` : parts.name) : parts.name;
@@ -755,14 +759,14 @@ export function resultRunItems(tab: Pick<QueryTab, "resultRuns" | "activeResultR
     const source = resultRunSourceLabel(run, options, fallback);
     let sourceLabel = source;
     if (source) {
-      // 同一张表被查询多次时用序号后缀区分页签（users、users (2)…）
+      // When the same table is queried multiple times, distinguish tabs with a numeric suffix (users, users (2)…)
       const seen = (seenBySource.get(source) ?? 0) + 1;
       seenBySource.set(source, seen);
       if (seen > 1) sourceLabel = `${source} (${seen})`;
     }
     return {
       id: run.id,
-      // 系统默认标题（Run N）由来源名取代；用户重命名/多库按目标命名过的标题优先
+      // The default system title (Run N) is replaced by the source name; titles the user renamed or named per target in multi-database runs take precedence
       title: run.customTitle ? run.title : "",
       sequence: run.sequence,
       active: run.id === tab.activeResultRunId,

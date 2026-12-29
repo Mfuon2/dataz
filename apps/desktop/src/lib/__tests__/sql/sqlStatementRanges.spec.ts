@@ -1386,7 +1386,7 @@ GET /_cat/indices`;
   });
 
   it("returns the previous statement when the cursor sits after a trailing line comment behind its semicolon", () => {
-    // 复现场景：每条语句以 `; -- 备注` 结尾，光标停在第一条的行尾注释之后
+    // Reproduction: each statement ends with `; -- note` and the cursor sits after the first statement's trailing comment
     const sql = "SELECT T.*,T.ROWID FROM offer t WHERE t.offer_name = 'V3 Red Mi'; -- 114808\nSELECT T.*,T.ROWID FROM offer t WHERE t.offer_name = 'Emery Mann-6264-postpaid-2'; -- 127923";
     const pos = sql.indexOf("\n");
     const range = statementRangeAtCursor(sql, pos, "oracle");
@@ -1415,7 +1415,7 @@ GET /_cat/indices`;
   });
 
   it("still returns the next statement when the cursor is at the start of its line after a trailing comment", () => {
-    // 回归：换行后的光标不再归属上一条语句
+    // Regression: a cursor after the line break no longer belongs to the previous statement
     const sql = "SELECT 1; -- 114808\nSELECT 2; -- 127923";
     const pos = sql.indexOf("SELECT 2");
     const range = statementRangeAtCursor(sql, pos);
@@ -2850,7 +2850,7 @@ describe("nested execution candidates (#15213)", () => {
     // The bracket peel must drop the `src` alias — running `SELECT 1 AS a) src`
     // would be a syntax error, and keeping the alias would run the outer shape.
     expect(candidates[0].sql.endsWith(") src")).toBe(false);
-    // cursor 候选的真实契约包含结尾分号（statementRangeAtCursor 语义）
+    // The real contract for cursor candidates includes the trailing semicolon (statementRangeAtCursor semantics)
     expect(executionCandidateForMode(candidates, "current")?.sql).toBe(sql);
   });
 
@@ -2909,7 +2909,7 @@ describe("nested execution candidates (#15213)", () => {
 
     expect(candidateKinds(candidates)).toEqual(["nested", "cursor", "all"]);
     expect(candidates[0].sql).toBe(inner);
-    // 非文末语句的分号是分隔符，不进 cursor 候选（文末语句则含尾分号）
+    // A semicolon on a non-final statement is a separator and is not part of the cursor candidate (the final statement keeps it)
     expect(executionCandidateForMode(candidates, "current")?.sql).toBe(`INSERT INTO t SELECT * FROM (${inner}) s`);
   });
 });

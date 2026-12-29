@@ -1283,18 +1283,18 @@ describe("promoted build recognition on the beta channel (#14739)", () => {
 
 describe("app update status reporting (#16630)", () => {
   it("ranks the reported beta build below the releases the changelog lists", () => {
-    // 报者环境：Dataz 0.6.77-beta.20261129.1，更新日志已列出 0.6.78。比较本身必须认为有新版本。
+    // Reporter's environment: Dataz 0.6.77-beta.20261129.1, changelog already lists 0.6.78. The comparison itself must see a newer version.
     expect(isNewerRemoteVersion("0.6.78", "0.6.77-beta.20261129.1")).toBe(true);
     expect(isNewerRemoteVersion("0.6.77", "0.6.77-beta.20261129.1")).toBe(true);
     expect(isNewerRemoteVersion("0.6.79-beta.20261208.1", "0.6.77-beta.20261129.1")).toBe(true);
-    // 相同版本、更高版本、预发布后缀差异
+    // Same version, higher version, prerelease suffix differences
     expect(isNewerRemoteVersion("0.6.77-beta.20261129.1", "0.6.77-beta.20261129.1")).toBe(false);
     expect(isNewerRemoteVersion("0.6.77-beta.20261129.1", "0.6.77-beta.20261130.1")).toBe(false);
     expect(isNewerRemoteVersion("0.6.78", "0.6.78-beta.20261129.1")).toBe(true);
     expect(isNewerRemoteVersion("0.6.77-beta.20261130.1", "0.6.78")).toBe(false);
-    // issue 正文里的无点号写法同样按预发布标识符排序
+    // The dotless form from the issue body also sorts by prerelease identifiers
     expect(isNewerRemoteVersion("0.6.78", "0.6.77-beta.202611291")).toBe(true);
-    // v 前缀、空白与畸形字符串不得抛异常
+    // v prefixes, whitespace and malformed strings must not throw
     expect(isNewerRemoteVersion("v0.6.78", "0.6.77-beta.20261129.1")).toBe(true);
     expect(() => isNewerRemoteVersion("", "")).not.toThrow();
     expect(() => isNewerRemoteVersion("  ", "0.6.77-beta.20261129.1")).not.toThrow();
@@ -1302,11 +1302,11 @@ describe("app update status reporting (#16630)", () => {
   });
 
   it("only claims up to date after a finished comparison", () => {
-    // 没有结果（从未检查、结果丢失）与检查失败都不算“已是最新”。
+    // No result (never checked, result lost) and a failed check don't count as "up to date".
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: false, hasCheckResult: false })).toBe("unchecked");
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: true, hasCheckResult: false })).toBe("failed");
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: true, hasCheckResult: false })).not.toBe("upToDate");
-    // 只有比较完成且没有更新的版本时才是 upToDate。
+    // Only upToDate when the comparison finished and there's no newer version.
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: false, hasCheckResult: true, latestVersion: "0.6.77" })).toBe("upToDate");
     expect(deriveAppUpdateStatus({ updateAvailable: true, checkFailed: false, hasCheckResult: true, latestVersion: "0.6.78" })).toBe("available");
   });
@@ -1314,7 +1314,7 @@ describe("app update status reporting (#16630)", () => {
   it("reports an ignored release as ignored instead of up to date", () => {
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: false, hasCheckResult: true, latestVersion: "0.6.78", ignoredVersion: "0.6.78" })).toBe("ignored");
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: false, hasCheckResult: true, latestVersion: "v0.6.78", ignoredVersion: "0.6.78" })).toBe("ignored");
-    // 忽略的是更高的版本时，当前检查结果仍按比较结果呈现。
+    // When the ignored version is a higher one, the current check result is still shown per the comparison.
     expect(deriveAppUpdateStatus({ updateAvailable: false, checkFailed: false, hasCheckResult: true, latestVersion: "0.6.77", ignoredVersion: "0.6.79" })).toBe("upToDate");
   });
 

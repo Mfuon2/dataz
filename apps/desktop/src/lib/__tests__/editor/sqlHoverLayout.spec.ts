@@ -80,7 +80,7 @@ describe("constrainSqlHoverLayout", () => {
     const controller = constrainSqlHoverLayout(root, content);
     const track = root.querySelector<HTMLElement>('[data-sql-structure-hover-scrollbar="true"]')!;
 
-    // 挂载前未跑过 update，轨道仍隐藏
+    // update hasn't run before mounting, so the rail is still hidden
     expect(track.hidden).toBe(true);
     controller.mount();
     expect(track.hidden).toBe(false);

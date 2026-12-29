@@ -12,10 +12,10 @@ Supported databases: MySQL, PostgreSQL, SQLite, Redis, MongoDB, DuckDB, ClickHou
 - ER diagram, schema diff, explain plan, field lineage
 - Data import/export (CSV, Excel, JSON, Parquet)
 - Redis key browser and MongoDB document CRUD
-- SSH tunnel, dark mode, i18n (English & 简体中文)
+- SSH tunnel, dark mode, i18n (English & Simplified Chinese)
 
 ## Links
 
 - GitHub: https://github.com/Mfuon2/dataz
 - Discord: https://discord.gg/W7NyVDRt6a
-- QQ 群: 244975070
+- QQ group: 244975070

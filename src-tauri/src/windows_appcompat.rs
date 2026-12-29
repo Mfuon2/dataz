@@ -2,7 +2,7 @@
 //!
 //! WHY: field evidence in `docs/win-av-compat-research.md` (P4, WebView2Feedback #4094):
 //! Windows 8 compatibility mode for `msedgewebview2.exe` unblocks WebView2 environment
-//! creation where 360 安全卫士 / 奇安信天擎 / Kaspersky intercept the browser process,
+//! creation where 360 Total Security / Qi An Xin Tianqing / Kaspersky intercept the browser process,
 //! because the shim engine pushes WebView2 onto legacy API branches that AV hooks only
 //! attach to on "modern Windows" code paths.
 //!

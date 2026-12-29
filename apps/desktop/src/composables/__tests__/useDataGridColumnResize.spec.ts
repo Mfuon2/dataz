@@ -561,7 +561,7 @@ describe("useDataGridColumnResize", () => {
   });
 
   it("compact mode keeps normal field names complete and caps pathological names", () => {
-    // 短字段名：列宽=字段名宽度，值不参与撑宽
+    // Short column name: width = name width; values don't widen it
     const short = createResizeState({
       columns: ["id"],
       rows: [["x".repeat(100)]],
@@ -572,7 +572,7 @@ describe("useDataGridColumnResize", () => {
     // "id"=2×7+45=59 < min 60 → 60
     expect(short.columnWidths.value[0]).toBe(60);
 
-    // 中等字段名：刚好完整显示
+    // Medium column name: shown exactly in full
     const mid = createResizeState({
       columns: ["user_name"],
       rows: [["a"]],
@@ -583,7 +583,7 @@ describe("useDataGridColumnResize", () => {
     // 9×7+45=108
     expect(mid.columnWidths.value[0]).toBe(108);
 
-    // 异常超长字段名：使用独立表头上限，避免单列撑爆表格
+    // Abnormally long column name: use a separate header cap so one column can't blow up the table
     const longName = createResizeState({
       columns: ["x".repeat(100)],
       rows: [["a"]],
@@ -591,7 +591,7 @@ describe("useDataGridColumnResize", () => {
       compactColumnHeaderActions: true,
     });
     longName.initColumnWidths();
-    // 100×7+45=745，表头自动宽度限制为 500
+    // 100×7+45=745; header auto width is capped at 500
     expect(longName.columnWidths.value[0]).toBe(500);
   });
 

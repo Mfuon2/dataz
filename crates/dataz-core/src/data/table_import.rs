@@ -42,15 +42,17 @@ use delimited_reader::DelimitedReader;
 pub const DEFAULT_PREVIEW_LIMIT: usize = 50;
 pub const DEFAULT_BATCH_SIZE: usize = 500;
 pub const CREATE_TABLE_INFERENCE_ROWS: usize = 100;
-/// 分隔文本、`.sql` 脚本与 JSON 都已改为流式解析，不再受体积上限约束；
-/// `.xlsx`/`.xlsm` 的预览与导入同样按增量方式读取工作表；
-/// 该上限只保留给仍然需要整份物化的旧版 `.xls`，以及被显式标记为 Excel 的其他文件。
+/// Delimited text, `.sql` scripts and JSON are all parsed as streams and no longer have a size limit;
+/// `.xlsx`/`.xlsm` preview and import also read worksheets incrementally.
+/// The limit only remains for legacy `.xls`, which must be fully materialised, and other files explicitly marked as
+/// Excel.
 pub const MAX_NON_STREAMING_IMPORT_BYTES: u64 = 100 * 1024 * 1024;
 pub const MAX_LEGACY_XLS_IMPORT_BYTES: u64 = 50 * 1024 * 1024;
 const IMPORT_PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
-// JSON 导入的行形状既决定列清单也决定错误文案，内存版与流式版共用同一批常量，
-// 避免两条解析路径对同一种输入给出不同提示。
+// The JSON row shape decides both the column list and the error messages; the in-memory and streaming parsers share
+// these constants
+// so the two paths never give different messages for the same input.
 const JSON_IMPORT_MUST_BE_OBJECT_OR_ARRAY: &str = "JSON import must be an object or an array";
 const JSON_IMPORT_NO_ROWS: &str = "Import file has no rows";
 const JSON_IMPORT_NO_COLUMNS: &str = "Import file has no columns";
@@ -126,13 +128,13 @@ pub enum TableImportGenerator {
     CurrentDate,
     #[serde(rename = "sequence", alias = "autoIncrement", alias = "auto_increment")]
     Sequence,
-    /// 用户手填的固定常量，线路编码为 `fixed:<value>`（issue #14503）。
+    /// A fixed constant entered by the user, encoded on the wire as `fixed:<value>` (issue #14503).
     Fixed(String),
 }
 
 impl TableImportGenerator {
     pub fn parse(raw: &str) -> Option<Self> {
-        // 固定值必须原样保留（大小写、空格、连字符），先于下面的归一化处理
+        // Fixed values must be kept exactly (case, spaces, hyphens), so handle them before the normalisation below
         if let Some(prefix) = raw.get(..6) {
             if prefix.eq_ignore_ascii_case("fixed:") {
                 return Some(Self::Fixed(raw[6..].to_string()));
@@ -315,14 +317,15 @@ pub struct TableImportParseOptions {
     pub last_data_row: Option<usize>,
     pub trim_values: Option<bool>,
     pub empty_string_as_null: Option<bool>,
-    /// 分隔文本里代表 NULL 的字面量。缺省表示使用与导出端一致的默认字面量（`\N`）；
-    /// 显式配置空串表示关闭字面量，退回「空字段即 NULL」的旧行为。
+    /// Literal that represents NULL in delimited text. Unset means the same default literal as export (`\N`);
+    /// an explicit empty string disables the literal and falls back to the old "empty field means NULL" behaviour.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub null_literal: Option<String>,
     pub sheet_name: Option<String>,
     pub sheet_index: Option<usize>,
     pub json_shape: Option<TableImportJsonShape>,
-    /// SQL 脚本的源方言（目标连接类型）。决定字符串转义、标识符大小写与语句拆分规则。
+    /// Source dialect of the SQL script (target connection type). Decides string escaping, identifier case and
+    /// statement splitting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sql_dialect: Option<DatabaseType>,
 }
@@ -843,17 +846,18 @@ pub struct DelimitedParseConfig {
     pub decimal_separator: char,
     pub trim_values: bool,
     pub empty_string_as_null: bool,
-    /// 命中的字段按 NULL 处理；`None` 表示不按字面量识别 NULL。
+    /// Fields that match are treated as NULL; `None` means NULL is not recognised by literal.
     pub null_literal: Option<String>,
     pub row_range: ImportRowRange,
 }
 
-/// 分隔文本里 NULL 字面量的默认值：与导出端共用 [`dataz_formats::csv_export::DEFAULT_CSV_NULL_LITERAL`]，
-/// 因此 Dataz 自己导出的 CSV 默认即可无损导入。
+/// Default NULL literal in delimited text: shared with export via
+/// [`dataz_formats::csv_export::DEFAULT_CSV_NULL_LITERAL`],
+/// so CSV exported by Dataz imports losslessly by default.
 fn effective_delimited_null_literal(raw: Option<&str>) -> Option<String> {
     match raw {
         None => Some(dataz_formats::csv_export::DEFAULT_CSV_NULL_LITERAL.to_string()),
-        // 显式空串 = 关闭字面量
+        // Explicit empty string = literal disabled
         Some(raw) => dataz_formats::csv_export::csv_null_literal(raw).map(str::to_string),
     }
 }
@@ -914,8 +918,9 @@ pub fn effective_delimited_config(
         delimiter: delimiter.to_vec(),
         decimal_separator,
         trim_values: options.trim_values.unwrap_or(false),
-        // 配了 NULL 字面量时空字段一律是空串：否则字面量刚把 NULL 和空串分开，
-        // 这里又会把空串重新当成 NULL。
+        // With a NULL literal configured, empty fields are always empty strings; otherwise, right after the literal
+        // separates NULL from empty strings,
+        // this would turn empty strings back into NULL.
         empty_string_as_null: null_literal.is_none() && options.empty_string_as_null.unwrap_or(true),
         null_literal,
         row_range: effective_import_row_range(options)?,
@@ -944,7 +949,7 @@ fn unwrap_csv_force_text(value: &str) -> &str {
 pub fn csv_value_with_config(value: &str, config: &DelimitedParseConfig) -> serde_json::Value {
     let value = if config.trim_values { value.trim() } else { value };
     let value = unwrap_csv_force_text(value);
-    // 字面量优先：命中即为 NULL，空字段则原样保留为空字符串。
+    // The literal wins: a match is NULL, and empty fields stay empty strings.
     if config.null_literal.as_deref() == Some(value) {
         return serde_json::Value::Null;
     }
@@ -1585,21 +1590,23 @@ pub fn parse_json_bytes(bytes: &[u8], preview_limit: usize) -> Result<ParsedImpo
 }
 
 // ---------------------------------------------------------------------------
-// JSON 文件导入：流式解析
+// JSON file import: streaming parse
 //
-// 顶层数组逐元素反序列化，内存只保留列名与预览行，因此不再有 100 MB 体积上限。
-// 列清单来自全体行（对象行取字段并集、数组行取最大列数），所以预览要完整扫一遍
-// 文件；这与分隔文本预览的做法一致。
+// The top-level array is deserialised element by element and only column names and preview rows stay in memory, so
+// there is no 100 MB limit.
+// The column list comes from all rows (union of fields for object rows, maximum column count for array rows), so
+// preview scans the whole
+// file, as delimited text preview does.
 // ---------------------------------------------------------------------------
 
-/// 对象行按字段名出列，数组行按位置出列（与 [`parse_json_bytes_with_options`] 一致）。
+/// Object rows map columns by field name, array rows by position (same as [`parse_json_bytes_with_options`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum JsonRowLayout {
     Objects,
     Arrays,
 }
 
-/// 流式扫描 JSON 文件过程中得到的列清单与行统计。
+/// Column list and row statistics gathered while streaming through a JSON file.
 #[derive(Debug, Default)]
 struct JsonStreamScan {
     columns: Vec<String>,
@@ -1621,9 +1628,9 @@ impl JsonStreamScan {
     }
 }
 
-/// 逐元素流式读取 JSON 文件的顶层数组（或顶层对象）并把每个元素交给 `visit`。
+/// Stream the JSON file's top-level array (or top-level object) element by element, passing each element to `visit`.
 ///
-/// 顶层既不是数组也不是对象（标量文件）时返回与内存版一致的错误。
+/// If the top level is neither an array nor an object (a scalar file), return the same error as the in-memory version.
 fn visit_json_file_rows<F>(path: &str, bytes_read: Option<Arc<AtomicU64>>, visit: &mut F) -> Result<(), String>
 where
     F: FnMut(serde_json::Value) -> Result<(), String>,
@@ -1636,8 +1643,8 @@ where
     }
     let reader = CountingJsonReader { inner: BufReader::with_capacity(256 * 1024, file), bytes_read };
     let mut deserializer = serde_json::Deserializer::from_reader(reader);
-    // serde_json 会给自定义错误补上「at line 1 column N」，直接透出会让流式与
-    // 内存两条路径对同一种输入给出不同提示；这里单独记下原始文案。
+    // serde_json appends "at line 1 column N" to custom errors; passing that through would make the streaming and
+    // in-memory paths give different messages for the same input, so the original message is recorded separately.
     let mut failure: Option<String> = None;
     let parsed = {
         let visitor = JsonTopLevelVisitor { visit, failure: &mut failure };
@@ -1646,11 +1653,11 @@ where
     if let Err(error) = parsed {
         return Err(failure.unwrap_or_else(|| error.to_string()));
     }
-    // 与 `serde_json::from_slice` 保持一致：结尾出现多余内容时报错而不是忽略。
+    // Same as `serde_json::from_slice`: trailing content is an error, not ignored.
     deserializer.end().map_err(|error| error.to_string())
 }
 
-/// 计数读取器：JSON 流式导入的字节进度按读取量上报。
+/// Counting reader: JSON streaming import reports byte progress by amount read.
 struct CountingJsonReader<R> {
     inner: R,
     bytes_read: Option<Arc<AtomicU64>>,
@@ -1666,7 +1673,8 @@ impl<R: IoRead> IoRead for CountingJsonReader<R> {
     }
 }
 
-/// 顶层值的 visitor：数组逐元素回调；对象整体作为一行回调；标量直接报错。
+/// Visitor for the top-level value: arrays call back per element, an object calls back once as one row, scalars are an
+/// error.
 struct JsonTopLevelVisitor<'a, F> {
     visit: &'a mut F,
     failure: &'a mut Option<String>,
@@ -1678,7 +1686,8 @@ impl<F> JsonTopLevelVisitor<'_, F> {
         Err(E::custom(JSON_IMPORT_MUST_BE_OBJECT_OR_ARRAY))
     }
 
-    /// 回调自身返回的错误：记下原始文案再中断解析，避免 serde_json 追加位置后缀。
+    /// Error returned by the callback itself: record the original message before aborting, so serde_json can't append a
+    /// position suffix.
     fn reject_row<E: serde::de::Error>(failure: &mut Option<String>, message: String) -> Result<(), E> {
         *failure = Some(message.clone());
         Err(E::custom(message))
@@ -1743,7 +1752,8 @@ where
     }
 }
 
-/// 单遍扫描 JSON 文件：校验行形状、汇总列清单，并保留前 `preview_limit` 行原始元素。
+/// Scan the JSON file in one pass: validate row shapes, gather the column list and keep the first `preview_limit` raw
+/// elements.
 fn scan_json_file_rows(
     path: &str,
     options: &TableImportParseOptions,
@@ -1783,7 +1793,8 @@ fn scan_json_file_rows(
     Ok((scan, preview_rows))
 }
 
-/// 由扫描结果推导行布局与列清单，错误文案与内存版逐条对齐。
+/// Derive the row layout and column list from the scan result, with error messages matching the in-memory version one
+/// to one.
 fn json_scan_layout_and_columns(scan: &JsonStreamScan) -> Result<(JsonRowLayout, Vec<String>), String> {
     if scan.total_rows == 0 {
         return Err(JSON_IMPORT_NO_ROWS.to_string());
@@ -1806,7 +1817,7 @@ fn json_scan_layout_and_columns(scan: &JsonStreamScan) -> Result<(JsonRowLayout,
     Err(JSON_IMPORT_MIXED_ROW_SHAPES.to_string())
 }
 
-/// 把一行原始 JSON 元素投影到最终列清单（缺失补 `null`，多余截断）。
+/// Project one raw JSON element onto the final column list (missing values become `null`, extras are truncated).
 fn project_json_row(value: &serde_json::Value, columns: &[String], layout: JsonRowLayout) -> Vec<serde_json::Value> {
     match layout {
         JsonRowLayout::Objects => {
@@ -1825,7 +1836,7 @@ fn project_json_row(value: &serde_json::Value, columns: &[String], layout: JsonR
     }
 }
 
-/// 流式解析 JSON 文件（预览与建表推断共用）。
+/// Stream-parse a JSON file (shared by preview and table creation inference).
 fn parse_json_file_streaming(
     path: &str,
     options: &TableImportParseOptions,
@@ -1838,7 +1849,7 @@ fn parse_json_file_streaming(
 }
 
 // ---------------------------------------------------------------------------
-// SQL 脚本导入：从 .sql 文件中提取 INSERT / REPLACE 语句的数据行
+// SQL script import: extract data rows from INSERT / REPLACE statements in a .sql file
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
@@ -1848,7 +1859,8 @@ struct SqlInsertTarget {
     columns_generated: bool,
 }
 
-/// 按选择的文本编码解码 SQL 脚本字节（未指定时自动检测），返回脚本文本与实际编码。
+/// Decode SQL script bytes with the chosen text encoding (auto-detected when unset); returns the script text and the
+/// encoding used.
 fn decode_sql_script_bytes(
     bytes: &[u8],
     requested: Option<TableImportTextEncoding>,
@@ -1859,10 +1871,10 @@ fn decode_sql_script_bytes(
     Ok((decoded.into_owned(), encoding))
 }
 
-/// 源 SQL 方言家族：决定未加引号标识符的大小写折叠规则。
-/// 字符串/表达式/标识符的词法解析已交给 sqlparser（按方言正确解释反斜杠、E'...'、
-/// X'...' 等），这里只按方言决定标识符的显示与比较规则，避免把 PostgreSQL 的
-/// "Foo" 与 foo 错误合并。
+/// Source SQL dialect family: decides how unquoted identifiers are case-folded.
+/// Lexing of strings/expressions/identifiers is done by sqlparser (which interprets backslashes, E'...',
+/// X'...' etc. correctly per dialect); this only decides how identifiers are displayed and compared, so PostgreSQL's
+/// "Foo" and foo are not merged by mistake.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SqlImportDialectFamily {
     Postgres,
@@ -1930,8 +1942,8 @@ fn sql_import_parser_dialect(family: SqlImportDialectFamily) -> Box<dyn sqlparse
     }
 }
 
-/// 标识符的展示名：PostgreSQL 未加引号标识符折叠为小写，加引号保留原样；
-/// 其它方言保留原文大小写。
+/// Display name of an identifier: PostgreSQL folds unquoted identifiers to lowercase and keeps quoted ones as-is;
+/// other dialects keep the original case.
 fn sql_import_ident_display(ident: &Ident, family: SqlImportDialectFamily) -> String {
     if family == SqlImportDialectFamily::Postgres && ident.quote_style.is_none() {
         ident.value.to_lowercase()
@@ -1940,9 +1952,10 @@ fn sql_import_ident_display(ident: &Ident, family: SqlImportDialectFamily) -> St
     }
 }
 
-/// 判断两组列名是否指向同一列清单。
-/// - PostgreSQL：未加引号已折叠为小写、加引号保留原样，精确比较即可区分 "Foo" 与 foo。
-/// - 其它方言（MySQL/SQLite/…）：列名大小写不敏感。
+/// Whether two sets of column names refer to the same column list.
+/// - PostgreSQL: unquoted names are already lowercased and quoted ones kept as-is, so exact comparison tells "Foo" from
+/// foo.
+/// - Other dialects (MySQL/SQLite/…): column names are case-insensitive.
 fn sql_import_names_match(a: &[String], b: &[String], family: SqlImportDialectFamily) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|(left, right)| {
@@ -1962,7 +1975,7 @@ fn sql_import_table_matches(a: &str, b: &str, family: SqlImportDialectFamily) ->
     }
 }
 
-/// 从 `ObjectName`（可能是 `schema.column`）取出最后一个标识符部分。
+/// Take the last identifier part of an `ObjectName` (possibly `schema.column`).
 fn sql_import_object_name_ident<'a>(name: &'a ObjectName, what: &str) -> Result<&'a Ident, String> {
     let Some(last) = name.0.last() else {
         return Err(format!("SQL import: empty {what} name"));
@@ -1974,7 +1987,7 @@ fn sql_import_object_name_ident<'a>(name: &'a ObjectName, what: &str) -> Result<
 }
 
 fn sql_import_number_value(raw: &str, context: &str) -> Result<serde_json::Value, String> {
-    // 优先保留整数精度；小数与科学计数法回退到浮点。
+    // Keep integer precision when possible; decimals and scientific notation fall back to floating point.
     if let Ok(integer) = raw.parse::<i64>() {
         return Ok(serde_json::Value::Number(integer.into()));
     }
@@ -2041,27 +2054,29 @@ fn sql_import_expr_value(expr: &Expr, context: &str) -> Result<serde_json::Value
             SqlValue::Number(raw, _) => sql_import_number_value(raw.as_str(), context),
             SqlValue::Boolean(flag) => Ok(serde_json::Value::Bool(*flag)),
             SqlValue::Null => Ok(serde_json::Value::Null),
-            // 位串字面量（如 MySQL/Postgres 的 b'0'、b'1'、B'101'）：由 0 与 1 构成，
-            // 能够无损作为文本导入并在写入目标列（如 bit/bit(1)）时还原为位字面量。
+            // Bit-string literals (e.g. MySQL/Postgres b'0', b'1', B'101') consist of 0s and 1s,
+            // so they import losslessly as text and are restored to bit literals when written to the target column
+            // (e.g. bit/bit(1)).
             SqlValue::SingleQuotedByteStringLiteral(raw) | SqlValue::DoubleQuotedByteStringLiteral(raw)
                 if sql_import_is_bit_literal(raw.as_str()) =>
             {
                 Ok(serde_json::Value::String(raw.clone()))
             }
-            // 二进制/十六进制字面量无法无损地作为文本导入，明确拒绝而非静默改写。
+            // Binary/hex literals can't be imported losslessly as text, so reject them explicitly instead of silently
+            // rewriting.
             SqlValue::HexStringLiteral(_)
             | SqlValue::SingleQuotedByteStringLiteral(_)
             | SqlValue::DoubleQuotedByteStringLiteral(_) => {
                 Err(format!("{context}: binary/hex literals (X'..', B'..') are not supported for SQL import"))
             }
             SqlValue::Placeholder(_) => Err(format!("{context}: bind placeholders are not supported for SQL import")),
-            // 普通字符串字面量：转义已由 sqlparser 按源方言正确解码。
+            // Plain string literal: escapes were already decoded correctly by sqlparser for the source dialect.
             other => match other.clone().into_string() {
                 Some(text) => Ok(serde_json::Value::String(text)),
                 None => Err(format!("{context}: unsupported SQL literal")),
             },
         },
-        // 一元正负号作用于数值字面量：`-1.5`、`+3` 等是合法值，不能当表达式拒绝。
+        // Unary sign on a numeric literal: `-1.5`, `+3` etc. are valid values and must not be rejected as expressions.
         Expr::UnaryOp { op, expr } => match op {
             UnaryOperator::Minus => {
                 if let Expr::Value(value) = expr.as_ref() {
@@ -2081,9 +2096,11 @@ fn sql_import_expr_value(expr: &Expr, context: &str) -> Result<serde_json::Value
             }
             _ => Err(sql_import_unsupported_expression(context)),
         },
-        // `DATE '...'`、`TIMESTAMP '...'`、`TIME '...'` 等标准字面量：值就是引号里的字符串，无损导入。
+        // Standard literals such as `DATE '...'`, `TIMESTAMP '...'`, `TIME '...'`: the value is the quoted string,
+        // imported losslessly.
         Expr::TypedString(typed) => sql_import_typed_string(typed, context),
-        // 白名单字面量日期函数（TO_DATE/TO_TIMESTAMP/...）：参数全为字符串字面量时按第一个参数导入。
+        // Allow-listed literal date functions (TO_DATE/TO_TIMESTAMP/...): when all arguments are string literals,
+        // import the first argument.
         Expr::Function(function) => {
             if sql_import_is_current_timestamp_function(function) {
                 Ok(sql_import_current_timestamp_value())
@@ -2095,8 +2112,8 @@ fn sql_import_expr_value(expr: &Expr, context: &str) -> Result<serde_json::Value
     }
 }
 
-/// `DATE '...'`、`TIMESTAMP '...'`、`TIME '...'` 这类标准字面量：值就是引号里的字符串，
-/// 无损地作为字符串导入。其它 TypedString（如 INTERVAL）语义更复杂，不展开。
+/// Standard literals such as `DATE '...'`, `TIMESTAMP '...'`, `TIME '...'`: the value is the quoted string,
+/// imported losslessly as a string. Other TypedStrings (e.g. INTERVAL) have more complex semantics and aren't expanded.
 fn sql_import_typed_string(typed: &sqlparser::ast::TypedString, context: &str) -> Result<serde_json::Value, String> {
     match &typed.data_type {
         DataType::Date | DataType::Time(..) | DataType::Timestamp(..) => match typed.value.clone().into_string() {
@@ -2107,10 +2124,12 @@ fn sql_import_typed_string(typed: &sqlparser::ast::TypedString, context: &str) -
     }
 }
 
-/// 白名单“字面量日期函数”：`TO_DATE('2021-09-08 09:06:25', 'YYYY-MM-DD HH24:MI:SS')` 这类调用，
-/// 当参数全部是字符串字面量时，其“值”就是第一个字符串实参表示的日期时间，按该字符串无损导入。
-/// 任何非字面量参数（列引用、表达式、命名参数、ORDER BY 子句等）都不展开，回退到“表达式不支持”，
-/// 避免静默改变语句语义。
+/// Allow-listed "literal date functions": for calls like `TO_DATE('2021-09-08 09:06:25', 'YYYY-MM-DD HH24:MI:SS')`
+/// whose arguments are all string literals, the value is the date/time given by the first string argument, imported
+/// losslessly as that string.
+/// Any non-literal argument (column reference, expression, named argument, ORDER BY clause, etc.) is not expanded and
+/// falls back to "expression not supported",
+/// so statement semantics never change silently.
 fn sql_import_literal_temporal_function(
     function: &sqlparser::ast::Function,
     context: &str,
@@ -2148,9 +2167,10 @@ fn sql_import_unsupported_expression(context: &str) -> String {
     )
 }
 
-/// 解析单条 INSERT 语句，把值行登记到 `target`/`rows`。
-/// REPLACE、INSERT IGNORE、INSERT ... SELECT、INSERT ... SET、ON CONFLICT 等无法用
-/// 普通 INSERT 无损表达的构造一律拒绝。
+/// Parse a single INSERT statement and record its value rows into `target`/`rows`.
+/// Constructs that a plain INSERT can't express losslessly, such as REPLACE, INSERT IGNORE, INSERT ... SELECT, INSERT
+/// ... SET and ON CONFLICT,
+/// are all rejected.
 fn parse_sql_insert_statement(
     insert: &Insert,
     family: SqlImportDialectFamily,
@@ -2214,8 +2234,9 @@ fn parse_sql_insert_statement(
         return Err("SQL import only supports INSERT ... VALUES; INSERT ... SELECT is not supported".to_string());
     };
 
-    // 登记/校验列清单：显式列优先，无列清单时延后到首行按值数量推断（保留旧行为），
-    // 列名比较改为按方言规则（区分引号状态）。
+    // Record/check the column list: explicit columns win; without one, infer from the first row's value count (old
+    // behaviour kept).
+    // Column names are compared by dialect rules (quoting-aware).
     if !explicit_columns.is_empty() {
         match target.as_mut() {
             None => {
@@ -2272,7 +2293,8 @@ fn parse_sql_insert_statement(
     Ok(())
 }
 
-/// 跳过空白与 SQL 注释，返回第一个关键字（用于判断语句是否以 INSERT/REPLACE 开头）。
+/// Skip whitespace and SQL comments and return the first keyword (used to check whether a statement starts with
+/// INSERT/REPLACE).
 fn sql_import_leading_keyword(statement: &str) -> Option<String> {
     let bytes = statement.as_bytes();
     let mut index = 0usize;
@@ -2321,8 +2343,8 @@ pub fn parse_sql_bytes_with_options(
     let family = options.sql_dialect.map(sql_import_dialect_family).unwrap_or(SqlImportDialectFamily::Generic);
     let dialect = sql_import_parser_dialect(family);
 
-    // 复用 sql.rs 的方言感知拆分器：正确处理 MySQL DELIMITER、PostgreSQL 美元引用、
-    // SQL Server GO、Oracle / 等，替代原来按分号裸切的实现。
+    // Reuse sql.rs's dialect-aware splitter, which handles MySQL DELIMITER, PostgreSQL dollar quoting,
+    // SQL Server GO, Oracle / etc., replacing the old naive split on semicolons.
     let statements = match options.sql_dialect {
         Some(db_type) => crate::sql::split_sql_statements_for_database(&text, db_type),
         None => crate::sql::split_sql_statements(&text),
@@ -2345,11 +2367,11 @@ pub fn parse_sql_bytes_with_options(
     Ok(ParsedImportFile { columns: target.columns, rows, total_rows, effective_encoding: Some(encoding) })
 }
 
-/// 逐条语句把 INSERT 数据行登记到 `target` / `rows`。
+/// Record INSERT data rows into `target` / `rows`, statement by statement.
 ///
-/// 非流式的 [`parse_sql_bytes_with_options`] 与流式的 [`SqlImportRowStream`] 共用这段
-/// 解析逻辑，保证两条路径的取值白名单、方言标识符折叠与错误信息完全一致，
-/// 只有「行以什么节奏产出」不同。
+/// The non-streaming [`parse_sql_bytes_with_options`] and the streaming [`SqlImportRowStream`] share this
+/// parsing logic, so both paths have the same value allow-list, dialect identifier folding and error messages;
+/// only the pace at which rows are produced differs.
 fn collect_sql_import_rows<'a>(
     statements: impl IntoIterator<Item = &'a str>,
     dialect: &dyn sqlparser::dialect::Dialect,
@@ -2363,8 +2385,8 @@ fn collect_sql_import_rows<'a>(
         let parsed = match Parser::parse_sql(dialect, statement_sql) {
             Ok(statements) => statements,
             Err(error) => {
-                // 非 INSERT 语句（DDL、SET、……）不属于数据导入范畴，跳过；
-                // 以 INSERT/REPLACE 开头却解析失败的语句必须报错，不能静默丢弃。
+                // Non-INSERT statements (DDL, SET, ...) are not data import and are skipped;
+                // statements that start with INSERT/REPLACE but fail to parse must error, not be silently dropped.
                 let keyword = sql_import_leading_keyword(statement_sql);
                 let is_insert = keyword
                     .as_deref()
@@ -2389,18 +2411,19 @@ pub fn parse_sql_bytes(bytes: &[u8], preview_limit: usize) -> Result<ParsedImpor
     parse_sql_bytes_with_options(bytes, &TableImportParseOptions::default(), preview_limit)
 }
 
-/// SQL 脚本导入的增量行流。
+/// Incremental row stream for SQL script import.
 ///
-/// 旧实现会把整个脚本读成 `String`、拆成全部语句后把所有数据行物化成
-/// `Vec<Vec<Value>>`，峰值内存随文件线性增长（实测约 10 倍脚本体积），这也是
-/// 表导入原先给 `.sql` 设定 100 MB 上限的原因。这里改为分块解码 → 增量拆分语句
-/// → 按批产出数据行，峰值内存从「整个文件 + 全部行」降到「一个解码分块 + 一条语句」。
+/// The old implementation read the whole script into a `String`, split it into all statements and materialised every
+/// data row as
+/// `Vec<Vec<Value>>`, so peak memory grew linearly with the file (about 10× the script size in practice); this is
+/// why table import used to cap `.sql` at 100 MB. Now it decodes in chunks → splits statements incrementally
+/// → yields rows in batches, cutting peak memory from "whole file + all rows" to "one decoded chunk + one statement".
 ///
-/// 行语义与 [`parse_sql_bytes_with_options`] 共用 [`collect_sql_import_rows`]，
-/// 因此取值白名单、方言折叠与报错文案保持一致。
+/// Row semantics are shared with [`parse_sql_bytes_with_options`] through [`collect_sql_import_rows`],
+/// so the value allow-list, dialect folding and error messages stay the same.
 struct SqlImportRowStream {
     decoder: SqlFileStreamDecoder,
-    /// `None` 表示已经读到 EOF 并取走了 `finish()` 的收尾语句。
+    /// `None` means EOF was reached and the final statement from `finish()` was taken.
     splitter: Option<StreamingSqlFileSplitter>,
     family: SqlImportDialectFamily,
     target: Option<SqlInsertTarget>,
@@ -2419,8 +2442,8 @@ impl SqlImportRowStream {
             Some(db_type) => SqlParsingOptions::for_database_type(db_type),
             None => SqlParsingOptions::default(),
         };
-        // 目标为 MySQL 兼容库时按 mysqldump 的 `_binary '...'` 字面量规范化解码，
-        // 与 SQL 文件执行路径保持一致；其它方言保持原始文本，避免误改普通字符串。
+        // For MySQL-compatible targets, decode mysqldump `_binary '...'` literals the normalised way,
+        // matching the SQL file execution path; other dialects keep the raw text so plain strings aren't altered.
         let decoder = SqlFileStreamDecoder::open_for_import(
             Path::new(file_path),
             options.encoding.and_then(TableImportTextEncoding::encoding),
@@ -2446,15 +2469,15 @@ impl SqlImportRowStream {
         self.target.as_ref().map(|target| target.columns.clone())
     }
 
-    /// 已经扫描到的数据行总数；脚本读完之前只是「目前读到多少」。
+    /// Total data rows scanned so far; before the script is fully read this is only the count so far.
     fn total_rows(&self) -> usize {
         self.total_rows
     }
 
-    /// 返回下一批最多 `max_rows` 行，`Ok(None)` 表示脚本已经读完。
+    /// Return the next batch of at most `max_rows` rows; `Ok(None)` means the script is fully read.
     ///
-    /// 单条 INSERT 语句的行会一次全部登记，因此内部缓冲区可能短暂超过 `max_rows`
-    /// （上限是一条语句的数据量）；返回值仍然不超过 `max_rows`。
+    /// All rows of a single INSERT statement are recorded at once, so the internal buffer may briefly exceed `max_rows`
+    /// (by at most one statement's data); the return value never exceeds `max_rows`.
     async fn next_batch(&mut self, max_rows: usize) -> Result<Option<Vec<Vec<serde_json::Value>>>, String> {
         let max_rows = max_rows.max(1);
         while self.rows.len() < max_rows && self.splitter.is_some() {
@@ -2499,10 +2522,12 @@ impl SqlImportRowStream {
     }
 }
 
-/// 流式 JSON 行来源：先整扫一遍拿到列清单与总行数，再由第二个阻塞线程按批推送行。
+/// Streaming JSON row source: one full scan gets the column list and total row count, then a second blocking thread
+/// pushes rows in batches.
 ///
-/// 列清单来自全体行（字段并集 / 最大列数），所以第一次扫描必须读完整个文件；
-/// 但两次扫描都只保留当前批次的若干行，内存不再随文件体积增长。
+/// The column list comes from all rows (field union / maximum column count), so the first scan must read the whole
+/// file;
+/// both scans keep only the current batch, so memory no longer grows with file size.
 struct JsonImportRowStream {
     receiver: tokio::sync::mpsc::Receiver<Result<Vec<Vec<serde_json::Value>>, String>>,
     columns: Vec<String>,
@@ -2542,7 +2567,8 @@ impl JsonImportRowStream {
     }
 }
 
-/// 第二个扫描遍次：按批把行送进有界通道，消费端跟不上时不会无限堆积内存。
+/// Second scan pass: send rows into a bounded channel in batches, so memory doesn't pile up when the consumer falls
+/// behind.
 fn stream_json_rows_to_channel(
     path: &str,
     columns: &[String],
@@ -2574,10 +2600,10 @@ fn stream_json_rows_to_channel(
     }
 }
 
-/// 表导入的行来源。
+/// Row source for table import.
 ///
-/// 分隔文本与 Excel 仍然先把行解析进内存；`.sql` 脚本与 JSON 改用流式行来源
-/// 增量产出，内存不再随文件体积增长，因此二者都没有 100 MB 的体积上限。
+/// Delimited text and Excel are still parsed into memory first; `.sql` scripts and JSON use streaming row sources
+/// that yield incrementally, so memory doesn't grow with file size and neither has the 100 MB limit.
 // Keep Parquet decoding in the DuckDB worker so compression and logical/nested type handling
 // stay identical to normal DuckDB queries; the import pipeline only owns mapping and writes.
 #[cfg(feature = "duckdb-sidecar")]
@@ -2674,10 +2700,12 @@ enum ImportRowSource {
 }
 
 impl ImportRowSource {
-    /// 打开行来源并预取第一批行。
+    /// Open the row source and prefetch the first batch of rows.
     ///
-    /// SQL 脚本的列清单来自第一条 INSERT 语句，必须先读出一批行，调用方才能在
-    /// 写入前完成映射校验与导入计划编译；其余格式只有一种列清单，预取不影响语义。
+    /// A SQL script's column list comes from its first INSERT statement, so a batch must be read first before the
+    /// caller can
+    /// validate the mapping and compile the import plan; other formats have a single column list, so prefetch doesn't
+    /// change semantics.
     async fn open(
         file_path: &str,
         source_format: TableImportSourceFormat,
@@ -2686,7 +2714,7 @@ impl ImportRowSource {
         first_batch_rows: usize,
         duckdb_context: Option<DuckDbImportContext>,
     ) -> Result<Self, String> {
-        // Parquet 导入仅在 duckdb-sidecar 构建下读取该上下文。
+        // Parquet import only reads this context in duckdb-sidecar builds.
         #[cfg(not(feature = "duckdb-sidecar"))]
         let _ = duckdb_context;
         if source_format == TableImportSourceFormat::Sql {
@@ -2738,15 +2766,15 @@ impl ImportRowSource {
         }
     }
 
-    /// 是否在写入前就已知全部行数。
+    /// Whether the total row count is known before writing.
     ///
-    /// SQL 脚本只有在扫描到 EOF 后才知道总行数；JSON 的第一次扫描已经读完整个
-    /// 文件，因此在写入前就可以给出确定的总行数。
+    /// SQL scripts only know the total after scanning to EOF; the first JSON scan already reads the whole
+    /// file, so the exact total is known before writing.
     fn total_rows_known(&self) -> bool {
         matches!(self, Self::Materialized { .. } | Self::Json { .. })
     }
 
-    /// 已读取的源字节数，用于大脚本的按字节进度；物化来源在解析阶段已经读完。
+    /// Source bytes read, for byte-based progress on large scripts; materialised sources were fully read while parsing.
     fn bytes_read(&self, total_bytes: u64) -> u64 {
         match self {
             Self::Materialized { .. } => total_bytes,
@@ -2776,9 +2804,9 @@ impl ImportRowSource {
     }
 }
 
-/// 流式扫描 `.sql` 脚本：只保留前 `preview_limit` 行用于预览/建表推断，
-/// 同时统计文件里的数据行总数（预览的 `totalRowsExact` 语义保持不变）。
-/// 内存不再随脚本体积增长，因此大文件预览不会先把全部行物化再截断。
+/// Stream through a `.sql` script: keep only the first `preview_limit` rows for preview/table creation inference
+/// while counting all data rows in the file (preview's `totalRowsExact` semantics are unchanged).
+/// Memory doesn't grow with script size, so previewing a large file doesn't materialise all rows before truncating.
 async fn parse_sql_streaming_preview(
     file_path: &str,
     options: &TableImportParseOptions,
@@ -2802,7 +2830,7 @@ async fn parse_sql_streaming_preview(
     })
 }
 
-/// 解码器实际使用的 charset → 表导入对外暴露的编码枚举。
+/// Charset actually used by the decoder → the encoding enum exposed by table import.
 fn table_import_text_encoding_from_charset(charset: &'static encoding_rs::Encoding) -> TableImportTextEncoding {
     if charset == encoding_rs::UTF_8 {
         TableImportTextEncoding::Utf8
@@ -4018,9 +4046,10 @@ fn is_legacy_xls_path(path: &str) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case("xls"))
 }
 
-/// `.xlsx`/`.xlsm` 由增量解析器处理：预览只读取需要的工作表行，导入按有界批次流式产出，
-/// 内存占用不随工作簿体积增长。calamine 的旧版 `.xls` 读取器会一次读入整个工作簿，
-/// 因此只有这两个扩展名可以跳过非流式体积上限。
+/// `.xlsx`/`.xlsm` are handled by the incremental parser: preview reads only the needed worksheet rows and import
+/// streams bounded batches,
+/// so memory doesn't grow with workbook size. calamine's legacy `.xls` reader loads the whole workbook at once,
+/// so only these two extensions may skip the non-streaming size limit.
 fn excel_path_streams_incrementally(path: &str) -> bool {
     Path::new(path)
         .extension()
@@ -4903,8 +4932,8 @@ pub fn parse_xlsx_file(path: &str, preview_limit: usize) -> Result<ParsedImportF
 }
 
 fn ensure_non_streaming_file_size(path: &str, format: TableImportSourceFormat) -> Result<(), String> {
-    // 分隔文本、SQL 脚本、JSON、Parquet 与 `.xlsx`/`.xlsm` 都是流式解析，
-    // 内存占用不随文件体积增长，没有体积上限。
+    // Delimited text, SQL scripts, JSON, Parquet and `.xlsx`/`.xlsm` are all parsed as streams,
+    // so memory doesn't grow with file size and there is no size limit.
     if format.is_delimited()
         || format == TableImportSourceFormat::Sql
         || format == TableImportSourceFormat::Json
@@ -4966,7 +4995,8 @@ async fn parse_import_file_with_options_and_text_columns(
                 .map_err(|e| e.to_string())?
         }
         TableImportSourceFormat::Sql => {
-            // 大脚本走增量解析：只保留前 `preview_limit` 行，内存不随体积增长。
+            // Large scripts are parsed incrementally: only the first `preview_limit` rows are kept, so memory doesn't
+            // grow with size.
             parse_sql_streaming_preview(path, options, preview_limit).await
         }
         TableImportSourceFormat::Excel => {
@@ -7128,8 +7158,9 @@ where
     )
 }
 
-/// 流式来源（`.sql`）在读完整份脚本之前并不知道总行数，所以失败事件也必须沿用
-/// 「总数未知」这个标志；否则界面会把已解析到的部分行数当成总行数显示成 `N / M`。
+/// A streaming source (`.sql`) doesn't know the total row count until the whole script is read, so failure events must
+/// also carry
+/// the "total unknown" flag; otherwise the UI shows the rows parsed so far as the total, as `N / M`.
 #[allow(clippy::too_many_arguments)]
 fn emit_import_error_with_total_rows_exact<F>(
     progress_callback: &mut F,
@@ -7241,7 +7272,8 @@ where
     message
 }
 
-/// 取消事件同样要带上「总数是否已知」，流式来源取消时总数只是已解析的部分行数。
+/// Cancellation events also carry whether the total is known; when a streaming source is cancelled the total is only
+/// the rows parsed so far.
 fn import_cancelled_progress(
     import_id: &str,
     rows_imported: usize,
@@ -9241,7 +9273,8 @@ where
 
     let total_rows = row_source.total_rows();
     let total_rows_exact = row_source.total_rows_known();
-    // 流式来源在读完之前不知道总行数，进度与计数都不能按已知总数裁剪。
+    // Streaming sources don't know the total row count until fully read, so progress and counts can't be clamped to a
+    // known total.
     let total_rows_cap = if total_rows_exact { total_rows } else { usize::MAX };
     let source_columns = match row_source.columns() {
         Ok(columns) => columns,
@@ -9507,7 +9540,7 @@ where
     };
     rows_imported = rows_imported.saturating_add(flushed_rows).min(total_rows_cap);
 
-    // 流式脚本到 EOF 才能确认总行数；写入全部成功时它就是已导入的行数。
+    // A streaming script only confirms the total at EOF; when every write succeeds it equals the imported row count.
     let reported_total_rows = if total_rows_exact { total_rows } else { rows_imported };
     progress_callback(with_import_failures(
         import_progress(
@@ -11115,7 +11148,7 @@ second</t></si>
             parsed.rows[1],
             vec![
                 serde_json::Value::String("2".to_string()),
-                // 默认 NULL 字面量生效后，空字段保留为空字符串，只有字面量才是 NULL
+                // With the default NULL literal in effect, empty fields stay empty strings and only the literal is NULL
                 serde_json::Value::String(String::new()),
                 serde_json::Value::String("false".to_string()),
             ]
@@ -11127,9 +11160,9 @@ second</t></si>
         let config =
             effective_delimited_config(TableImportSourceFormat::Csv, &TableImportParseOptions::default()).unwrap();
         assert_eq!(config.null_literal.as_deref(), Some(dataz_formats::csv_export::DEFAULT_CSV_NULL_LITERAL));
-        assert!(!config.empty_string_as_null, "NULL 字面量生效时不再把空字段当作 NULL");
+        assert!(!config.empty_string_as_null, "with the NULL literal in effect, empty fields are not NULL");
 
-        // 显式空串 = 关闭字面量，退回「空字段即 NULL」的旧行为
+        // Explicit empty string = literal disabled, back to the old "empty field means NULL" behaviour
         let legacy =
             TableImportParseOptions { null_literal: Some(String::new()), ..TableImportParseOptions::default() };
         let config = effective_delimited_config(TableImportSourceFormat::Csv, &legacy).unwrap();
@@ -11139,7 +11172,7 @@ second</t></si>
 
     #[test]
     fn csv_null_literal_separates_null_from_an_empty_string() {
-        // `\N` 是 NULL；`""` 与裸空字段都是空字符串
+        // `\N` is NULL; `""` and bare empty fields are both empty strings
         let parsed = parse_csv_bytes(b"id,name\n1,\\N\n2,\"\"\n3,\n", 10).unwrap();
 
         assert_eq!(parsed.total_rows, 3);
@@ -11150,8 +11183,8 @@ second</t></si>
 
     #[test]
     fn tsv_export_with_null_literal_round_trips_through_the_importer() {
-        // 导出端（push_tsv_row + 默认字面量）写出的 TSV，按 TSV 规则导入：
-        // NULL 仍是 NULL、空字符串仍是空字符串
+        // TSV written by export (push_tsv_row + default literal), imported with TSV rules:
+        // NULL stays NULL and empty strings stay empty strings
         let mut text = String::from("id\tnote\n");
         dataz_formats::csv_export::push_tsv_row(
             &mut text,
@@ -11197,7 +11230,7 @@ second</t></si>
 
     #[test]
     fn csv_null_literal_is_not_reported_as_a_missing_value() {
-        // 字面量只按整字段匹配：夹带空格的 `\N ` 不是 NULL，避免误伤真实数据
+        // The literal only matches whole fields: `\N ` with a space is not NULL, so real data isn't affected
         let parsed = parse_csv_bytes(b"id,name\n1, \\N \n", 10).unwrap();
         assert_eq!(parsed.rows[0][1], serde_json::json!(" \\N "));
     }
@@ -11712,8 +11745,10 @@ second</t></si>
         assert_eq!(parsed.columns, vec!["column_1", "column_2"]);
         assert_eq!(parsed.total_rows, 2);
         assert_eq!(parsed.rows[0], vec![serde_json::json!("1"), serde_json::json!("Ada")]);
-        // 默认 NULL 字面量生效时，显式打开的「空字符串作为 NULL」不再接管空字段：
-        // 否则字面量刚把 NULL 和空串分开，这里又会把空串重新写成 NULL。
+        // With the default NULL literal in effect, an explicitly enabled "empty string as NULL" no longer takes over
+        // empty fields;
+        // otherwise, right after the literal separates NULL from empty strings, this would write empty strings back as
+        // NULL.
         assert_eq!(parsed.rows[1], vec![serde_json::json!("2"), serde_json::json!("")]);
     }
 
@@ -11787,7 +11822,7 @@ second</t></si>
         path.to_string_lossy().to_string()
     }
 
-    /// 流式解析必须与内存版给出完全一致的列清单、行数与行内容。
+    /// Streaming parse must give exactly the same column list, row count and row contents as the in-memory version.
     #[test]
     fn streaming_json_file_parse_matches_the_in_memory_parser() {
         let fixtures: [String; 7] = [
@@ -11805,7 +11840,8 @@ second</t></si>
                 body.splice(0..0, [0xEF, 0xBB, 0xBF]);
             }
             let path = json_streaming_fixture("match", &body);
-            // 预览行数小于总行数时，两条路径都必须按“全体行推列、只保留前 N 行”处理。
+            // When preview rows are fewer than total rows, both paths must infer columns from all rows and keep only
+            // the first N.
             let expected = parse_json_bytes_with_options(&body, &TableImportParseOptions::default(), 2).unwrap();
             let parsed = parse_json_file_streaming(&path, &TableImportParseOptions::default(), 2).unwrap();
 
@@ -11817,7 +11853,8 @@ second</t></si>
         }
     }
 
-    /// 流式路径的错误文案与内存版逐条对齐，避免同一种文件给出两种提示。
+    /// Streaming error messages match the in-memory version one to one, so the same file never gets two different
+    /// messages.
     #[test]
     fn streaming_json_file_parse_reports_the_same_errors_as_the_in_memory_parser() {
         let cases: [(&[u8], &str); 6] = [
@@ -11839,7 +11876,8 @@ second</t></si>
         }
     }
 
-    /// 语法错误（截断、多余内容）在流式路径上同样报错，且提示与内存版一致。
+    /// Syntax errors (truncation, trailing content) also fail on the streaming path, with the same message as the
+    /// in-memory version.
     #[test]
     fn streaming_json_file_parse_rejects_malformed_input() {
         for body in [&b"[{\"id\":1}]{}"[..], b"[{\"id\":1}", b"", b"[{\"id\":1},]"] {
@@ -11865,7 +11903,7 @@ second</t></si>
         let _ = std::fs::remove_file(path);
     }
 
-    /// 导入行来源按批产出，不把整个 JSON 文件的行同时留在内存里。
+    /// The import row source yields batches and never holds all rows of the JSON file in memory at once.
     #[tokio::test]
     async fn streaming_json_import_source_batches_rows() {
         let body = br#"[{"id":1,"name":"Ada"},{"id":2},{"id":3,"name":"Grace"},{"id":4,"name":"Linus"}]"#;
@@ -12024,7 +12062,7 @@ second</t></si>
 
     #[test]
     fn sql_import_expands_temporal_function_generic_dialect() {
-        // 未指定目标方言（Generic）时也按函数名展开。
+        // Function names are expanded even without a target dialect (Generic).
         let script = b"INSERT INTO t (a) VALUES (TO_DATE('2021-09-08 09:06:25', 'YYYY-MM-DD HH24:MI:SS'));";
         let parsed = parse_sql_bytes(script, 10).unwrap();
         assert_eq!(parsed.rows[0][0], serde_json::json!("2021-09-08 09:06:25"));
@@ -12033,7 +12071,7 @@ second</t></si>
     #[test]
     fn sql_import_rejects_temporal_function_with_non_literal_args() {
         let options = sql_import_options(DatabaseType::Oracle);
-        // 列引用作为参数：无法无损展开，应拒绝而非静默改写。
+        // A column reference as argument can't be expanded losslessly and should be rejected, not silently rewritten.
         let error =
             parse_sql_bytes_with_options(b"INSERT INTO t (a) VALUES (TO_DATE(col, 'YYYY-MM-DD'));", &options, 10)
                 .unwrap_err();
@@ -12042,7 +12080,7 @@ second</t></si>
 
     #[test]
     fn sql_import_rejects_unlisted_function_still() {
-        // 非白名单函数（如 RAND()）仍按表达式拒绝。
+        // Functions not on the allow-list (e.g. RAND()) are still rejected as expressions.
         let options = sql_import_options(DatabaseType::Mysql);
         let error = parse_sql_bytes_with_options(b"INSERT INTO t (a) VALUES (RAND());", &options, 10).unwrap_err();
         assert!(error.contains("not supported"));
@@ -12104,7 +12142,7 @@ second</t></si>
 
     #[test]
     fn sql_import_postgres_treats_backslash_as_literal() {
-        // PostgreSQL 普通字符串中的反斜杠是字面量，不解释为转义。
+        // Backslashes in plain PostgreSQL strings are literal, not escapes.
         let script = b"INSERT INTO t (a) VALUES ('a\\nb');";
         let options = sql_import_options(DatabaseType::Postgres);
         let parsed = parse_sql_bytes_with_options(script, &options, 10).unwrap();
@@ -12113,7 +12151,7 @@ second</t></si>
 
     #[test]
     fn sql_import_mysql_decodes_backslash_escapes() {
-        // MySQL 普通字符串中的反斜杠转义（\n → 换行）。
+        // Backslash escapes in plain MySQL strings (\n → newline).
         let script = b"INSERT INTO t (a) VALUES ('a\\nb');";
         let options = sql_import_options(DatabaseType::Mysql);
         let parsed = parse_sql_bytes_with_options(script, &options, 10).unwrap();
@@ -12122,7 +12160,7 @@ second</t></si>
 
     #[test]
     fn sql_import_postgres_distinguishes_quoted_identifiers() {
-        // 加引号的 "Foo" 与未加引号的 foo 在 PostgreSQL 中是不同标识符。
+        // Quoted "Foo" and unquoted foo are different identifiers in PostgreSQL.
         let script = b"INSERT INTO t (\"Foo\", foo) VALUES (1, 2);";
         let options = sql_import_options(DatabaseType::Postgres);
         let parsed = parse_sql_bytes_with_options(script, &options, 10).unwrap();
@@ -12131,7 +12169,7 @@ second</t></si>
 
     #[test]
     fn sql_import_postgres_rejects_mismatched_quoted_column_lists() {
-        // "Foo" 与 foo 不同，不能合并为同一张表的列清单。
+        // "Foo" and foo differ and must not be merged into one table's column list.
         let script = b"INSERT INTO t (\"Foo\") VALUES (1); INSERT INTO t (foo) VALUES (2);";
         let options = sql_import_options(DatabaseType::Postgres);
         let error = parse_sql_bytes_with_options(script, &options, 10).unwrap_err();
@@ -12188,7 +12226,7 @@ second</t></si>
 
     #[test]
     fn parses_sql_insert_with_semicolon_and_quote_inside_comments() {
-        // 注释里的分号与引号不能作为语句边界；字符串里的分号同理
+        // Semicolons and quotes in comments are not statement boundaries; neither are semicolons in strings
         let script = b"-- note: don't split; here\n\
                        INSERT INTO t (a) VALUES ('a;b'), ('it -- not a comment');";
         let parsed = parse_sql_bytes(script, 10).unwrap();
@@ -12198,8 +12236,8 @@ second</t></si>
         assert_eq!(parsed.rows[1], vec![serde_json::json!("it -- not a comment")]);
     }
 
-    /// 流式行流必须与整份解析产出完全一致的列、行与总行数，
-    /// 否则超过 100 MB 的脚本会得到与旧路径不同的结果。
+    /// The streaming row stream must produce exactly the same columns, rows and total as the whole-file parse,
+    /// otherwise scripts over 100 MB would get different results from the old path.
     #[tokio::test]
     async fn streaming_sql_rows_match_whole_file_parsing() {
         let script = "-- dump header\n\
@@ -12227,7 +12265,7 @@ second</t></si>
         let _ = std::fs::remove_file(path);
     }
 
-    /// 脚本远大于一次解码分块（256 KiB），语句必须跨分块正确拼接。
+    /// The script is much larger than one decode chunk (256 KiB), so statements must be joined correctly across chunks.
     #[tokio::test]
     async fn streaming_sql_rows_span_decode_chunks() {
         let mut script = String::new();
@@ -12285,7 +12323,8 @@ second</t></si>
         let _ = std::fs::remove_file(path);
     }
 
-    /// 流式路径必须同时支持显式编码与自动探测 GBK，否则旧路径能导入的脚本会解码成乱码。
+    /// The streaming path must support both explicit encoding and GBK auto-detection, or scripts the old path could
+    /// import would decode as mojibake.
     #[tokio::test]
     async fn streaming_sql_preview_decodes_gbk_with_and_without_explicit_encoding() {
         let mut script = b"INSERT INTO t (name) VALUES ('".to_vec();
@@ -12309,7 +12348,7 @@ second</t></si>
         let _ = std::fs::remove_file(path);
     }
 
-    /// `.sql`、JSON 与 `.xlsx`/`.xlsm` 都已经改成流式解析，不应再受 100 MB 非流式上限约束。
+    /// `.sql`, JSON and `.xlsx`/`.xlsm` are all streamed now and must not be bound by the 100 MB non-streaming limit.
     #[test]
     fn streaming_imports_are_not_size_capped() {
         let path = std::env::temp_dir().join(format!("dbx-table-import-limit-{}.sql", uuid::Uuid::new_v4()));
@@ -12329,8 +12368,8 @@ second</t></si>
         let _ = std::fs::remove_file(xlsx_path);
     }
 
-    /// `.xlsm` 与 `.xlsx` 走同一条流式解析路径，因此同样不受非流式上限约束；
-    /// 其他被显式标记为 Excel 的路径仍然由 calamine 整份读入，必须保留上限。
+    /// `.xlsm` uses the same streaming path as `.xlsx`, so it is also exempt from the non-streaming limit;
+    /// other paths explicitly marked as Excel are still read whole by calamine and must keep the limit.
     #[test]
     fn macro_enabled_workbooks_stream_but_materialized_excel_paths_stay_capped() {
         let xlsm_path = std::env::temp_dir().join(format!("dbx-table-import-limit-{}.xlsm", uuid::Uuid::new_v4()));
@@ -12351,9 +12390,9 @@ second</t></si>
         let _ = std::fs::remove_file(mislabeled_path);
     }
 
-    /// 流式 `.sql` 在读完整份脚本之前，`total_rows` 只是已解析的部分行数。
-    /// 失败与取消事件必须沿用「总数未知」这个标志，否则界面会把 19000 行导入
-    /// 显示成 `19000 / 2771` 这种自相矛盾的进度。
+    /// Before a streaming `.sql` script is fully read, `total_rows` is only the rows parsed so far.
+    /// Failure and cancellation events must carry the "total unknown" flag, or the UI would show a 19000-row import
+    /// as the contradictory progress `19000 / 2771`.
     #[test]
     fn streaming_import_error_and_cancel_report_total_rows_as_inexact() {
         let request = TableImportRequest {
@@ -12382,7 +12421,7 @@ second</t></si>
         {
             let mut callback = |progress: TableImportProgress| events.push(progress);
             emit_import_error_with_total_rows_exact(&mut callback, &request, 19_000, 2_771, false, started_at, "boom");
-            // 非流式来源的总数在写入前就已知，沿用原来的精确语义。
+            // Non-streaming sources know the total before writing, so keep the original exact semantics.
             emit_import_error(&mut callback, &request, 19_000, 2_771, started_at, "boom");
         }
 
@@ -16736,7 +16775,7 @@ second</t></si>
 
     #[test]
     fn table_import_fixed_generator_preserves_value_verbatim() {
-        // 固定值不做大小写/连字符归一化，冒号后的内容原样保留（issue #14503）
+        // Fixed values skip case/hyphen normalisation; everything after the colon is kept as-is (issue #14503)
         assert_eq!(
             TableImportGenerator::parse("fixed:Hello-World"),
             Some(TableImportGenerator::Fixed("Hello-World".to_string()))
@@ -16793,7 +16832,8 @@ second</t></si>
         assert_eq!(batches[0].row_count, 2);
         let sql = &batches[0].sql;
         assert_eq!(sql.matches("'O''Brien-x'").count(), 2, "sql: {sql}");
-        // 与源数据单元格同一套字面量规则：文本形式的数字按字符串字面量写入，由数据库隐式转换
+        // Same literal rules as source data cells: numbers in text form are written as string literals and converted
+        // implicitly by the database
         assert_eq!(sql.matches("'42'").count(), 2, "sql: {sql}");
     }
 

@@ -5,10 +5,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { createPinia } from "pinia";
 import { DEFAULT_EDITOR_SETTINGS } from "@/stores/settingsStore";
 
-// #11787：快捷键页签的「键盘录入」。承重声明有两条：
-//   1. 录入的组合键写进**现有搜索框**，因此过滤/冲突徽章/作用域分组全部沿用既有管线；
-//   2. 录入态吞掉按键（preventDefault + 停止传播），不执行真实快捷键命令。
-// 这里驱动真实控件，避免把「写进了某个 ref」当成行为证明。
+// #11787: "record keys" on the shortcuts tab. Two load-bearing claims:
+//   1. The recorded combo is written into the **existing search box**, so filtering/conflict badges/scope groups reuse the existing pipeline;
+//   2. Recording swallows keys (preventDefault + stop propagation) and doesn't run the real shortcut command.
+// Drive the real controls here, so "wrote into some ref" isn't mistaken for proof of behaviour.
 
 const hoisted = vi.hoisted(() => ({ shortcuts: {} as Record<string, string>, hostRecording: [] as boolean[] }));
 
@@ -202,8 +202,8 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
 
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(button.getAttribute("data-shortcut-recorder")).toBe("active");
-    // 桌面端要让宿主在录入期间放下 WebView2 的浏览器加速键（F5/Ctrl+R、Ctrl+F、F12…），
-    // 否则那批键在页面之前被消费：既录不到，按 F5 还会重载 webview 丢掉录入现场。
+    // On desktop the host must release WebView2's browser accelerator keys (F5/Ctrl+R, Ctrl+F, F12…) while recording,
+    // otherwise they're consumed before the page: they can't be recorded, and F5 reloads the webview and loses the recording state.
     expect(hoisted.hostRecording).toEqual([true]);
     expect(shortcutsPane(host).textContent).toContain("settings.shortcutRecordKeysRecordingHint");
 
@@ -312,7 +312,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     await flushAsyncUpdates();
     expect(button.getAttribute("aria-pressed")).toBe("true");
 
-    // 应用内把焦点挪到别处（点了搜索框、某一行）才是真的放弃录入。
+    // Only moving focus elsewhere within the app (clicking the search box or a row) really abandons recording.
     const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
     try {
       searchInput(host).focus();
@@ -324,7 +324,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.hasAttribute("data-shortcut-recorder")).toBe(false);
     expect(shortcutsPane(host).textContent).not.toContain("settings.shortcutRecordKeysRecordingHint");
-    // 退出录入必须把宿主侧开关一起恢复，否则浏览器加速键会一直被关着。
+    // Leaving recording must restore the host-side switch too, otherwise browser accelerator keys stay disabled.
     expect(hoisted.hostRecording).toEqual([true, false]);
   });
 
@@ -335,21 +335,21 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     button.click();
     await flushAsyncUpdates();
 
-    // 被系统抢占的组合（Win+*、Alt+Tab、系统热键）把窗口焦点带走：键到不了页面，
-    // 但录入态必须留着，否则用户回到 Dataz 后按的键会被当普通快捷键执行。
+    // Combos grabbed by the system (Win+*, Alt+Tab, system hotkeys) take window focus away: the key never reaches the page,
+    // but recording must stay active, otherwise keys pressed after returning to Dataz run as ordinary shortcuts.
     const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
     try {
       window.dispatchEvent(new Event("blur"));
-      // 真实失焦：窗口失焦时浏览器把焦点交回 body。
+      // Real blur: when the window loses focus the browser hands focus back to body.
       button.blur();
       await flushAsyncUpdates();
       expect(button.getAttribute("aria-pressed")).toBe("true");
-      // 窗口不在前台时按键会被别的应用先抢走：提示行必须换文案，否则静默待命看起来
-      // 就像功能失灵（#11787 的实测反馈）。
+      // When the window isn't in front, other apps grab the keys first: the hint must change wording, otherwise silently waiting looks
+      // like the feature is broken (field feedback on #11787).
       expect(shortcutsPane(host).textContent).toContain("settings.shortcutRecordKeysWindowInactive");
       expect(shortcutsPane(host).textContent).not.toContain("settings.shortcutRecordKeysRecordingHint");
 
-      // 回到 Dataz：焦点自动还给录入按钮，提示回到正常文案，接着录。
+      // Back in Dataz: focus returns to the record button automatically, the hint returns to normal, and recording continues.
       window.dispatchEvent(new Event("focus"));
       await flushAsyncUpdates();
     } finally {
@@ -359,7 +359,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(button);
     expect(shortcutsPane(host).textContent).toContain("settings.shortcutRecordKeysRecordingHint");
-    // 窗口失焦不算退出录入：宿主侧不能被恢复（否则回到 Dataz 后浏览器加速键又会被 WebView2 吃掉）。
+    // Window blur doesn't end recording: the host side must not be restored (otherwise WebView2 eats browser accelerator keys again after returning to Dataz).
     expect(hoisted.hostRecording).toEqual([true]);
 
     pressKeys(button, { key: "k", ctrlKey: true, shiftKey: true });
@@ -374,7 +374,7 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
     button.click();
     await flushAsyncUpdates();
 
-    // Space/Enter 是按钮的默认激活键：录入态必须吞掉它们，不能把自己点掉。
+    // Space/Enter are the button's default activation keys: recording must swallow them rather than click itself off.
     const space = pressKeys(button, { key: " " });
     await flushAsyncUpdates();
     expect(space.defaultPrevented).toBe(true);
@@ -395,12 +395,12 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
 
     button.click();
     await flushAsyncUpdates();
-    // 进入录入态要把焦点显式放到按钮上（macOS 点击按钮不给焦点，而录入的让路判定
-    // 只看焦点元素）。
+    // Entering recording must explicitly focus the button (on macOS clicking a button doesn't focus it, and recording's yield check
+    // looks only at the focused element).
     expect(document.activeElement).toBe(button);
 
-    // Ctrl+P（快速打开）、Ctrl+F（焦点搜索）、Ctrl+W（关闭标签页）都是默认全局绑定：
-    // 录入它们时组合键必须被吞掉、焦点留在录入按钮上、文本照常进搜索框，录入态继续。
+    // Ctrl+P (quick open), Ctrl+F (focus search) and Ctrl+W (close tab) are default global bindings:
+    // when recording them the combo must be swallowed, focus stays on the record button, text goes into the search box, and recording continues.
     for (const [init, expected] of [
       [{ key: "p", ctrlKey: true }, "Ctrl + P"],
       [{ key: "f", ctrlKey: true }, "Ctrl + F"],
@@ -417,9 +417,9 @@ describe("EditorSettingsDialog shortcut key recording (behaviour)", () => {
   });
 
   it("records Ctrl+Shift+W, which is closeWindow's own Windows default", async () => {
-    // closeWindow 的默认键在 Windows/Linux 上展开就是 Ctrl+Shift+W（#7654），同时它也是
-    // 「浏览器保留的关窗键」：实测反馈里这条组合录不出来。应用内这条路径必须是通的——
-    // 录制态吞掉按键（否则会触发关闭窗口），并把文本写进搜索框命中 closeWindow。
+    // closeWindow's default key expands to Ctrl+Shift+W on Windows/Linux (#7654), which is also
+    // a "browser-reserved close-window key": field feedback said this combo couldn't be recorded. The in-app path must work:
+    // recording swallows the key (otherwise it would close the window) and writes the text into the search box, matching closeWindow.
     hoisted.shortcuts = defaults();
     const host = await mountShortcutsTab();
     const button = recorderButton(host);

@@ -34,18 +34,18 @@ describe("document language", () => {
     await setLocale("ru");
     expect(document.documentElement.lang).toBe("ru");
 
-    await setLocale("zh-CN");
-    expect(document.documentElement.lang).toBe("zh-CN");
+    await setLocale("ja");
+    expect(document.documentElement.lang).toBe("ja");
   });
 
   it("follows transient locale previews and restores the selected locale", async () => {
-    await setLocale("zh-CN");
+    await setLocale("ja");
 
     await previewLocale("ru");
     expect(document.documentElement.lang).toBe("ru");
 
     await restoreLocalePreview();
-    expect(document.documentElement.lang).toBe("zh-CN");
+    expect(document.documentElement.lang).toBe("ja");
   });
 
   it("starts the static shell in the fallback locale instead of hardcoding one region", () => {

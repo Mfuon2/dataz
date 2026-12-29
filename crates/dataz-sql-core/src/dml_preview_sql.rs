@@ -1,17 +1,17 @@
-//! 「预览变更」SQL 生成：把 SQL 编辑器里的一条 DML（UPDATE / INSERT / DELETE）
-//! 改写成一条只读 SELECT，用于在执行前干跑预览受影响的数据。
+//! "Preview changes" SQL generation: rewrites one DML statement from the SQL editor (UPDATE / INSERT / DELETE)
+//! into a read-only SELECT, used to dry-run a preview of the affected data before execution.
 //!
-//! 思路：不手工重建 sqlparser AST，而是复用 sqlparser 对表达式 / 表 / WHERE 的
-//! 方言正确渲染（`Display` round-trip），只在外层做字符串装配：
+//! Approach: instead of rebuilding a sqlparser AST by hand, reuse sqlparser's dialect-correct rendering
+//! of expressions / tables / WHERE (`Display` round-trip) and only assemble strings at the outer level:
 //!   UPDATE t SET a = 123 WHERE id = 1
 //!     → SELECT *, 123 AS "a (new)" FROM t WHERE id = 1
-//! `SELECT *` 展开受影响行全部当前值，新值列（别名后缀 ` (new)`）追加在末尾；
-//! SET 表达式直接搬运（在行上下文中按旧值求值即得新值，`SET a = a + 1` 也能算对）。
-//! MySQL 单表 UPDATE 按从左到右赋值，后面的 SET 表达式引用前面已赋值的列时拒绝预览。
-//! 注意：SET / VALUES 表达式会在预览 SELECT 中重新求值，带副作用的表达式
-//! （推进序列、volatile 函数）在预览中同样生效，非确定性函数的预览值可能与实际执行不同。
+//! `SELECT *` expands all current values of affected rows; new-value columns (alias suffix ` (new)`) are appended at the end;
+//! SET expressions are carried over as-is (evaluated against the old row they yield the new value, so `SET a = a + 1` works too).
+//! MySQL single-table UPDATE assigns left to right, so preview is refused when a later SET expression references a column assigned earlier.
+//! Note: SET / VALUES expressions are re-evaluated in the preview SELECT, so expressions with side effects
+//! (advancing sequences, volatile functions) take effect in the preview too, and non-deterministic functions may preview different values than the real run.
 //!
-//! 无法安全改写的语句返回 Err（错误信息为英文，前端直接以 toast 展示，仍可正常执行原语句）。
+//! Statements that cannot be rewritten safely return Err (English message, shown by the frontend as a toast; the original statement can still be executed).
 
 use std::ops::ControlFlow;
 
@@ -27,13 +27,13 @@ use sqlparser::parser::Parser;
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DmlChangePreviewSqlOptions {
-    /// 用户写的一条 DML 语句（通常是当前语句）。
+    /// The DML statement the user wrote (usually the current statement).
     pub sql: String,
-    /// 连接类型（决定解析方言 / 默认标识符引号）。
+    /// Connection type (determines the parse dialect / default identifier quote).
     pub database_type: Option<String>,
-    /// 连接的标识符引号字符（如 `"`、`` ` ``、`[`），None 时按方言回退。
+    /// The connection's identifier quote character (e.g. `"`, `` ` ``, `[`); falls back to the dialect when None.
     pub identifier_quote: Option<String>,
-    /// 目标表的列（按 ordinal 顺序）。提供且为单表 UPDATE 时，新值列紧跟其原值列。
+    /// Target table columns (in ordinal order). When provided for a single-table UPDATE, each new-value column follows its original column.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub columns: Option<Vec<String>>,
 }
@@ -50,13 +50,13 @@ pub struct DmlChangePreviewTableRef {
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DmlChangePreviewSqlResult {
-    /// 生成的只读 SELECT。
+    /// The generated read-only SELECT.
     pub sql: String,
-    /// 语句类型：update / insert / delete。
+    /// Statement kind: update / insert / delete.
     pub operation: String,
-    /// 是否有「新值」列（仅 UPDATE 有，INSERT 的列本身即新值）。
+    /// Whether there are "new value" columns (UPDATE only; INSERT columns are already the new values).
     pub has_new_value_columns: bool,
-    /// 语句目标表引用（供前端拉取列元数据以交错展示新值列）。
+    /// The statement's target table reference (lets the frontend fetch column metadata to interleave new-value columns).
     pub tables: Vec<DmlChangePreviewTableRef>,
 }
 
@@ -102,7 +102,7 @@ fn quote_identifier(name: &str, quote: Option<&str>, dialect_key: &str) -> Strin
     }
 }
 
-/// 从赋值目标里取出列名（`t.a` → `a`）。
+/// Extracts the column name from an assignment target (`t.a` → `a`).
 fn assignment_target_column(target: &AssignmentTarget) -> Option<&Ident> {
     match target {
         AssignmentTarget::ColumnName(object_name) => object_name.0.last().and_then(ObjectNamePart::as_ident),
@@ -114,8 +114,8 @@ fn unsupported(reason: &str) -> String {
     format!("Preview is not supported: {reason}")
 }
 
-/// 表达式是否引用了目标表的给定列之一（列名不区分大小写）。`a` 与 `t.a`（表名或别名限定）
-/// 都算；其他限定符（如子查询里的 `u.a`）不算。
+/// Whether the expression references one of the given target-table columns (case-insensitive). Both `a` and `t.a` (table name or alias qualified)
+/// count; other qualifiers (such as `u.a` in a subquery) do not.
 fn expr_references_any_column(expr: &Expr, columns: &[String], table_qualifiers: &[String]) -> bool {
     visit_expressions(expr, |expr| {
         let column = match expr {
@@ -138,7 +138,7 @@ fn expr_references_any_column(expr: &Expr, columns: &[String], table_qualifiers:
     .is_break()
 }
 
-/// 单表 UPDATE 目标表可用的限定名（表名最后一段与别名，小写）。
+/// Qualifiers usable for a single-table UPDATE target (last segment of the table name and the alias, lowercase).
 fn update_table_qualifiers(update: &sqlparser::ast::Update) -> Vec<String> {
     let mut qualifiers = Vec::new();
     if let sqlparser::ast::TableFactor::Table { name, alias, .. } = &update.table.relation {
@@ -152,24 +152,24 @@ fn update_table_qualifiers(update: &sqlparser::ast::Update) -> Vec<String> {
     qualifiers
 }
 
-/// UPDATE → SELECT <列交错展开> FROM … WHERE …
+/// UPDATE → SELECT <interleaved columns> FROM … WHERE …
 ///
-/// 提供目标表列清单且为单表时，按「原列, 原列 (new)」逐列交错展开，使新值列紧跟
-/// 其原值列；否则退化为 `SELECT *, <SET 表达式> AS "列 (new)", …`（追加在末尾）。
+/// With a target column list and a single table, columns are interleaved as "col, col (new)" so each new-value column follows
+/// its original column; otherwise falls back to `SELECT *, <SET expr> AS "col (new)", …` (appended at the end).
 fn build_update_preview(
     update: &sqlparser::ast::Update,
     dialect_key: &str,
     quote: Option<&str>,
     columns: Option<&[String]>,
 ) -> Result<String, String> {
-    // 收集 SET 新值表达式：同列重复赋值取最后一次，但保持首次出现的列序。
+    // Collect SET new-value expressions: for repeated assignments to a column the last one wins, but first-seen column order is kept.
     #[derive(Clone)]
     struct SetItem {
         column: String,
         expr: String,
     }
     let mut set_items: Vec<SetItem> = Vec::new();
-    let mut set_order: Vec<String> = Vec::new(); // 小写列名 → 顺序
+    let mut set_order: Vec<String> = Vec::new(); // lowercase column names, in order
     let single_table = update.table.joins.is_empty() && update.from.is_none();
     let mysql_left_to_right = dialect_key == "mysql" && single_table;
     let table_qualifiers = if mysql_left_to_right { update_table_qualifiers(update) } else { Vec::new() };
@@ -179,8 +179,8 @@ fn build_update_preview(
         };
         let column_name = column.value.clone();
         let key = column_name.to_lowercase();
-        // MySQL 单表 UPDATE 按从左到右赋值：`SET a = a + 1, b = a` 中 b 取到的是新 a，
-        // 按旧行求值的预览会给出错误的新值，因此引用了前面已赋值列的语句拒绝预览。
+        // MySQL single-table UPDATE assigns left to right: in `SET a = a + 1, b = a`, b gets the new a,
+        // so a preview evaluated against the old row would show wrong values; statements referencing earlier-assigned columns are refused.
         if mysql_left_to_right && expr_references_any_column(&assignment.value, &set_order, &table_qualifiers) {
             return Err(unsupported("MySQL applies SET assignments left to right"));
         }
@@ -192,8 +192,8 @@ fn build_update_preview(
         set_items.push(SetItem { column: column_name, expr: assignment.value.to_string() });
     }
 
-    // Postgres `UPDATE … FROM …`：同一目标行可能匹配多行来源，真实 UPDATE 只更新一次，
-    // 而改写出的 SELECT 会把该行显示多次（跨连接重复计数），直接拒绝预览。
+    // Postgres `UPDATE … FROM …`: one target row may match several source rows; the real UPDATE updates it once,
+    // but the rewritten SELECT would show the row several times (join fan-out), so preview is refused.
     if let Some(from_kind) = &update.from {
         let extra_count = match from_kind {
             sqlparser::ast::UpdateTableFromKind::BeforeSet(list)
@@ -210,7 +210,7 @@ fn build_update_preview(
     };
     let append_items: Vec<String> = set_items.iter().map(render_new_value).collect();
 
-    // 单表 + 提供了列清单 → 交错展开（新值列紧跟原值列）。
+    // Single table + column list provided → interleave (each new-value column follows its original column).
     let select_items = if single_table {
         match columns {
             Some(column_list) if !column_list.is_empty() => {
@@ -224,7 +224,7 @@ fn build_update_preview(
                         placed.push(key);
                     }
                 }
-                // SET 列未在列清单中（大小写差异 / 虚拟列等）追加到末尾，避免遗漏。
+                // SET columns missing from the column list (case differences / virtual columns, etc.) are appended at the end so none are lost.
                 for (index, key) in set_order.iter().enumerate() {
                     if !placed.contains(key) {
                         projection.push(render_new_value(&set_items[index]));
@@ -260,7 +260,7 @@ fn build_update_preview(
     Ok(sql)
 }
 
-/// INSERT … VALUES → SELECT 值行 UNION ALL …（列名来自插入列，直观展示即将插入的行）。
+/// INSERT … VALUES → SELECT <value row> UNION ALL … (column names come from the insert columns, showing the rows about to be inserted).
 fn build_insert_preview(
     insert: &sqlparser::ast::Insert,
     dialect_key: &str,
@@ -326,13 +326,13 @@ fn build_insert_preview(
             Ok(sql)
         }
         _ => {
-            // INSERT … SELECT：预览 = 源查询（即将会插入的行）。
+            // INSERT … SELECT: the preview is the source query (the rows that would be inserted).
             Ok(source.to_string())
         }
     }
 }
 
-/// DELETE → SELECT * FROM … WHERE …（标明将删除的行；无「新值」列）。
+/// DELETE → SELECT * FROM … WHERE … (shows the rows to be deleted; no "new value" columns).
 fn build_delete_preview(
     delete: &sqlparser::ast::Delete,
     _dialect_key: &str,
@@ -541,7 +541,7 @@ mod tests {
 
     #[test]
     fn update_postgres_from_clause_rejected() {
-        // `UPDATE … FROM …` 的目标行可能匹配多行来源，跨连接改写会重复计数，应拒绝预览。
+        // A target row of `UPDATE … FROM …` may match several source rows; the join rewrite would double count, so preview must be refused.
         let error = preview("UPDATE t SET x = s.y FROM s WHERE t.id = s.id", "postgres").unwrap_err();
         assert_eq!(error, "Preview is not supported: UPDATE ... FROM");
     }

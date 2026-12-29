@@ -41,7 +41,7 @@ async function copy() {
 </script>
 
 <template>
-  <!-- card: 通栏报错面板（标题行 + 正文，正文不再嵌套内框；上下与表格区和状态栏直接相接，不加外边距/圆角） -->
+  <!-- card: full-width error panel (title row + body, no nested inner box; touches the grid area and status bar directly, no margin/radius) -->
   <div v-if="variant === 'card'" class="border-t border-destructive/30 bg-destructive/10 px-3 py-2 shrink-0 select-text flex flex-col gap-1.5">
     <div class="flex items-center justify-between gap-2">
       <div data-native-clipboard class="flex items-center gap-1.5 font-medium text-xs text-destructive">
@@ -63,7 +63,7 @@ async function copy() {
     </div>
   </div>
 
-  <!-- banner: 紧凑内联横幅 -->
+  <!-- banner: compact inline banner -->
   <div v-else-if="variant === 'banner'" class="flex items-center gap-2 px-3 py-1.5 border-t bg-destructive/10 text-destructive text-xs shrink-0">
     <span data-native-clipboard class="flex-1 min-w-0 break-all">{{ message }}</span>
     <button v-if="copyMode === 'label'" type="button" class="shrink-0 hover:underline" :aria-label="t('grid.copy')" @click.stop="copy">
@@ -75,7 +75,7 @@ async function copy() {
     <button v-if="dismissible" type="button" class="shrink-0 hover:underline" @click.stop="emit('dismiss')">{{ t("grid.dismiss") }}</button>
   </div>
 
-  <!-- centered: 居中占满 -->
+  <!-- centered: centered, fills the area -->
   <div v-else class="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 px-6 py-4 text-center">
     <TriangleAlert class="h-8 w-8 shrink-0 text-destructive/50" aria-hidden="true" />
     <!--

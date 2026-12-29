@@ -1,19 +1,19 @@
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
-// 维护者身份不检查，避免误删正当的排障命令。
+// Maintainers are not checked, so legitimate troubleshooting commands aren't deleted.
 const TRUSTED_ASSOCIATIONS = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
-// 外部恶意附件直链：排除 GitHub 自有域名；markdown 链接文本以危险扩展名结尾且指向外部域名。
+// Direct links to malicious external attachments: GitHub's own domains are excluded; markdown link text ending in a dangerous extension and pointing to an external domain.
 const ATTACHMENT_LINK =
   /https?:\/\/(?!(?:github\.com|[^/]*\.githubusercontent\.com)\/)[^\s<>"]+\.zip(?:[?#][^\s<>"]*)?|\[[^\]]*\.(?:zip|7z|exe|scr)\]\((?!(?:https?:)?\/\/(?:github\.com|[^/]*\.githubusercontent\.com)\/)[^)]*\)/iu;
 
-// PowerShell 动态执行：`iex (...)` / `iex $x` / `... | iex` / `Invoke-Expression ...`。
+// PowerShell dynamic execution: `iex (...)` / `iex $x` / `... | iex` / `Invoke-Expression ...`.
 const POWERSHELL_EXEC = /(?:\|\s*|(?<![\w-]))(?:iex|invoke-expression)\b(?:\s*[(\$"'`]|\s*$|\s+[\w.-]+\s*\()|\|\s*(?:iex|invoke-expression)\b/iu;
-// 远程下载：irm / iwr / Invoke-RestMethod / Invoke-WebRequest / Net.WebClient。
+// Remote download: irm / iwr / Invoke-RestMethod / Invoke-WebRequest / Net.WebClient.
 const POWERSHELL_DOWNLOAD =
   /(?<![\w-])(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b|\bdownload(?:string|file|data)\b|net\.webclient/iu;
-// 字符串混淆：-f 格式化拼接、[char] 还原、Base64 解码、-join 拼接。
+// String obfuscation: -f format concatenation, [char] decoding, Base64 decoding, -join concatenation.
 const POWERSHELL_OBFUSCATION = /\s-f\s*["'(]|\[char\]\s*\d|frombase64string|\s-join\s*["'(]/iu;
 
 const RULES = [
@@ -43,7 +43,7 @@ const RULES = [
   },
 ];
 
-// 去除攻击者用来打断关键字的不可见字符、PowerShell 反引号转义，并做兼容归一（全角等）。
+// Strip invisible characters attackers use to split keywords and PowerShell backtick escapes, and apply compatibility normalization (full-width etc.).
 export function normalizeForScan(body) {
   return String(body ?? "")
     .normalize("NFKC")

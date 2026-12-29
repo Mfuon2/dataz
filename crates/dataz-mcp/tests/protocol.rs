@@ -1305,7 +1305,7 @@ async fn connection_group_path_failure_preserves_connection_listing() {
 #[tokio::test]
 async fn runtime_connection_scope_preserves_group_paths() {
     let mut scoped = test_connection("scoped", "shared-db");
-    scoped.note = "业务库 | TEST\n只读查询".to_string();
+    scoped.note = "Business DB | TEST\nRead-only queries".to_string();
     let mut outside = test_connection("outside", "shared-db");
     outside.note = "Out-of-scope connection note".to_string();
     let backend = PolicyBackend {
@@ -1331,7 +1331,7 @@ async fn runtime_connection_scope_preserves_group_paths() {
     assert!(listed_text.contains("| scoped | shared-db | Project / Production |"));
     assert!(!listed_text.contains("outside"));
     assert!(!listed_text.contains("Project / Staging"));
-    assert!(listed_text.contains("业务库 \\| TEST 只读查询"));
+    assert!(listed_text.contains("Business DB \\| TEST Read-only queries"));
     assert!(!listed_text.contains("Out-of-scope connection note"));
     assert_eq!(listed_text.lines().count(), 3);
 

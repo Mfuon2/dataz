@@ -133,10 +133,10 @@ export function useSidebarDataOpenRuntime() {
       });
       try {
         if (ensureConnected) await connectionStore.ensureConnected(node.connectionId);
-        // 记录启动时的连接元数据代次：加载期间若跨过生命周期边界（disconnect /
-        // 关库 / 死池重连），结果已过期，不得写回 tab（PR #6640 review
-        // blocker 1 的 tab-local 半边——shared 缓存写回已有 per-scope 失效代
-        // 数保护，tab 写回此前没有）。
+        // Record the connection metadata generation at start: if a lifecycle boundary is crossed during loading (disconnect /
+        // database close / dead-pool reconnect), the result is stale and must not be written back to the tab (the tab-local half of PR #6640 review
+        // blocker 1: shared cache write-back already has per-scope invalidation
+        // generation protection; tab write-back did not).
         const metadataGenerationAtStart = connectionStore.metadataGenerationFor(node.connectionId, node.database);
         const loadedMetadata = await loadTableMetadata({
           connectionId: node.connectionId,
@@ -187,8 +187,8 @@ export function useSidebarDataOpenRuntime() {
           metadataMs: Math.round(performance.now() - metadataStartedAt),
         });
       } catch (error) {
-        // 元数据加载失败：行标识仍然未知，保持只读（tableMetaPending 不清除），
-        // 不回退到整行 WHERE 写入；刷新或重开表会重试加载并恢复
+        // Metadata load failed: row identity is still unknown, so stay read-only (tableMetaPending stays set)
+        // and don't fall back to whole-row WHERE writes; refreshing or reopening the table retries the load and recovers
         openDataLog("warn", "metadata:error", { traceId, tabId: targetTabId, elapsed: elapsed(), error });
       }
     };
@@ -233,12 +233,12 @@ export function useSidebarDataOpenRuntime() {
       queryStore.switchTab(existingSameTableTab.id);
       options.onOpened?.(existingSameTableTab.id);
       logPhase("existing-tab-activated", { table: node.label });
-      // 代次失配视同冷缓存（即使位于 30s TTL 窗口内也要重建）：disconnect /
-      // 关库 / 死池重连都可能不改变 timestamp 判定而改变连接生命周期
+      // A generation mismatch counts as a cold cache (rebuild even inside the 30s TTL window): disconnect /
+      // database close / dead-pool reconnect can change the connection lifecycle without changing the timestamp check
       const connectionGeneration = connectionStore.metadataGenerationFor(node.connectionId, node.database);
       if (tableTypeChanged || isDataTabMetadataLifecycleStale(existingSameTableTab, connectionGeneration) || dataTabMetadataNeedsRefresh(existingSameTableTab, DATA_TAB_METADATA_TTL_MS)) {
-        // 真实列缺失时行标识未知：启动刷新的同时必须挂起编辑门控（所有
-        // "真实列缺失且启动刷新"的入口统一置 pending）
+        // With real columns missing, row identity is unknown: starting the refresh must also hold the edit gate (every
+        // "real columns missing and refresh started" entry point sets pending)
         if (!existingSameTableTab.tableMeta?.columns.length) existingSameTableTab.tableMetaPending = true;
         void refreshTableMetaInBackground(existingSameTableTab.id, true);
         logPhase("metadata-started", { tabId: existingSameTableTab.id, reason: tableTypeChanged ? "object-type-changed" : "existing-tab-stale" });
@@ -272,8 +272,8 @@ export function useSidebarDataOpenRuntime() {
     openDataLog("info", "tab-created", { traceId, tabId, elapsed: elapsed() });
     logPhase("tab-created", { tabId });
     warmTabSessionPool(tabId);
-    // 接管该 tab：登记本次导航代次，作废在途的 openTableTarget/openData 旧代次
-    // ——旧导航即使目标身份相同（同表不同 whereInput）也不得再落地
+    // Take over the tab: register this navigation generation, invalidating in-flight older openTableTarget/openData generations
+    // — an older navigation must not land even with the same target identity (same table, different whereInput)
     const navigationToken = beginDataTabNavigation(tabId);
     const ownsNavigation = () => isCurrentDataTabNavigation(tabId, navigationToken) && (request?.isCurrent() ?? true) && options.isCurrent?.() !== false;
 
@@ -282,8 +282,8 @@ export function useSidebarDataOpenRuntime() {
     if (existingTab?.isExecuting && existingTab.executionId) {
       await queryStore.cancelTabExecution(tabId);
       logPhase("previous-execution-cancelled", { tabId });
-      // 取消等待期间可能有更晚的导航（openTableTarget/openData）接管本 tab：
-      // 本代次已作废，不得再写占位元数据/executionId 覆盖新导航
+      // A later navigation (openTableTarget/openData) may take over this tab while cancellation is pending:
+      // this generation is void and must not write placeholder metadata/executionId over the new navigation
       if (!ownsNavigation()) {
         logPhase("superseded-during-cancel", { tabId });
         endDataTabNavigation(tabId, navigationToken);
@@ -316,9 +316,9 @@ export function useSidebarDataOpenRuntime() {
       existingTableMeta?.tableName === node.label && (existingTableMeta.catalog || "") === (node.catalog || "") && existingTableMeta.schema === tableSchema && existingTableMeta.tableType === tableType && existingTableMeta.columns.length > 0 && existingTableMetaAgeMs < DATA_TAB_METADATA_TTL_MS
         ? existingTableMeta
         : undefined;
-    // 空列的共享缓存条目不算暖缓存：columns=[] 无法区分"表确实无列"与
-    // 占位/异常态，按暖缓存跳过 pending 与刷新会让整行 WHERE 保存路径
-    // 在行标识未知时重新可用（#3727 审查意见）
+    // A shared cache entry with empty columns is not a warm cache: columns=[] can't distinguish "table truly has no columns" from
+    // a placeholder/error state; skipping pending and refresh as if warm would re-enable the whole-row WHERE save path
+    // while row identity is unknown (#3727 review)
     const cachedTableMeta = sharedCachedTableMeta?.metadata.columns.length ? tableMetadataToDataTabMeta(sharedCachedTableMeta.metadata, { schema: tableSchema }) : tabCachedTableMeta;
     const cachedTableMetaAgeMs = sharedCachedTableMeta?.metadata.columns.length ? sharedCachedTableMeta.ageMs : existingTableMetaAgeMs;
     const cachedTableMetaSource = sharedCachedTableMeta?.metadata.columns.length ? "shared" : tabCachedTableMeta ? "tab" : undefined;
@@ -335,9 +335,9 @@ export function useSidebarDataOpenRuntime() {
       },
     );
     if (!cachedTableMeta) {
-      // 冷缓存：占位元数据的 primaryKeys 为空但真实主键未知。挂起行标识
-      // 等待，元数据落地（setTableMeta）或加载失败前编辑/保存保持禁用，
-      // 防止数据查询先返回时整行 WHERE 保存路径短暂可用（#3727）
+      // Cold cache: placeholder metadata has empty primaryKeys but the real keys are unknown. Hold row identity
+      // pending; editing/saving stays disabled until metadata lands (setTableMeta) or fails to load,
+      // so the whole-row WHERE save path isn't briefly available when the data query returns first (#3727)
       const pendingTab = queryStore.tabs.find((item) => item.id === tabId);
       if (pendingTab) pendingTab.tableMetaPending = true;
     }
@@ -367,10 +367,10 @@ export function useSidebarDataOpenRuntime() {
     // Helper to check if this openData call is still active (not superseded by a newer click)
     const isActive = () => ownsNavigation() && queryStore.tabs.find((t) => t.id === tabId)?.executionId === openDataId;
 
-    // 执行发布后的结果身份：executeTabSql 启动即把 tab.executionId 换成其内部
-    // 执行 id，此后 isActive 不再可用。执行后的错误落地改按"本流程发布的
-    // 结果仍在 tab 上"判定，而不是仅靠导航 token——导航 token 识别不了
-    // 同页签新手动执行对 executionId 的替换（#13007 复审 P1）。
+    // Result identity after publishing: executeTabSql swaps tab.executionId for its internal
+    // execution id at start, after which isActive no longer works. Post-execution errors land based on "the result
+    // published by this flow is still on the tab" rather than only the navigation token, which can't detect
+    // a new manual execution in the same tab replacing executionId (#13007 re-review P1).
     let publishedTab: (typeof queryStore.tabs)[number] | undefined;
     let publishedResult: (typeof queryStore.tabs)[number]["result"];
     let publishedResultGeneration: (typeof queryStore.tabs)[number]["resultViewGeneration"];
@@ -457,8 +457,8 @@ export function useSidebarDataOpenRuntime() {
       const savedQuery = loadTableDataQueryDefaults(dataTabTarget);
       const savedOrderBy = settingsStore.editorSettings.dataGridOrderByVisible === false ? undefined : savedQuery?.orderBy;
       const initialOrderBy = savedOrderBy ?? defaultSort.orderBy;
-      // #12647：首开路径同样尊重"该连接的行定位器已被引擎拒绝"的记忆，否则
-      // 被降级过的连接每次重新单击表都会再发一次注定失败的定位器查询。
+      // #12647: the first-open path also honors the memory that "this connection's row locator was rejected by the engine", otherwise
+      // a downgraded connection sends a doomed locator query every time a table is clicked again.
       const locatorTableKey = rowIdLocatorTableKey(node.connectionId, node.database, tableSchema, node.catalog, node.label);
       const includeRowId = shouldIncludeSyntheticRowId(effectiveDbType, primaryKeys, tableType, loadedTableMeta?.accessMethod) && !rowIdLocatorUnsupported(node.connectionId, locatorTableKey) && !postgresTupleLocatorUnsupportedEngine(connectionStore.getConfig(node.connectionId));
       const buildOpenSql = (withRowId: boolean, withSavedDefaults = true) =>
@@ -484,8 +484,8 @@ export function useSidebarDataOpenRuntime() {
         });
       const sql = await buildOpenSql(includeRowId);
       let finalExecutedSql = sql;
-      // SQL 构建是异步后端调用：期间更晚的导航（openData/openTableTarget）
-      // 接管会替换 executionId，旧流程不得再覆盖 SQL/启动查询
+      // SQL building is an async backend call: a later navigation (openData/openTableTarget)
+      // taking over replaces executionId, and the old flow must not overwrite the SQL/start the query
       if (!isActive()) {
         logPhase("superseded-after-build-sql", { tabId });
         return;
@@ -516,10 +516,10 @@ export function useSidebarDataOpenRuntime() {
       } catch (error) {
         openExecuteError = error;
       }
-      // 行定位器被引擎拒绝时的降级（#12647）：首开路径与 reload 路径保持同一
-      // 降级语义——去掉定位器重试一次，成功后才记住该连接；失败不更新能力
-      // 标记，让真实的服务端错误可见。执行失败既可能以异常上抛，也可能落成带
-      // execution_error 的结果，两种形态都归一到结果上再判定。
+      // Downgrade when the engine rejects the row locator (#12647): first-open and reload paths share the same
+      // downgrade semantics: retry once without the locator and remember the connection only on success; on failure leave the capability
+      // flag alone so the real server error stays visible. A failed execution may throw or produce a result with
+      // execution_error; both forms are normalized onto the result before checking.
       if (openExecuteError !== undefined) {
         const failedTab = queryStore.tabs.find((item) => item.id === tabId);
         if (ownsNavigation() && failedTab && openedTab && failedTab === openedTab && !failedTab.isExecuting && !failedTab.result) {
@@ -529,10 +529,10 @@ export function useSidebarDataOpenRuntime() {
       }
       const failedTab = queryStore.tabs.find((item) => item.id === tabId);
       if (openExecutePublished === false || !ownsNavigation() || !failedTab || !openedTab || failedTab !== openedTab || failedTab.isExecuting) return;
-      // 只有能证明当前结果是本流程发布/归一的，才把它登记为本流程的结果身
-      // 份：执行以异常收场且上方的 setErrorResult 没有落地（结果已被占用，
-      // 可能属于已完成的同页签新执行）时，本流程不得再基于当前结果降级或
-      // 落地错误。执行成功发布（true）或结果为空时当前结果即本流程的。
+      // Only register the current result as this flow's result identity when it can be proven that this flow
+      // published/normalized it: if execution threw and setErrorResult above didn't land (the result is taken,
+      // possibly by a finished new execution in the same tab), this flow must not downgrade or
+      // land errors based on the current result. On successful publish (true) or an empty result, the current result is this flow's.
       if (openExecuteError !== undefined && !landedOpenExecuteError) return;
       publishedTab = failedTab;
       publishedResult = failedTab.result;
@@ -555,13 +555,13 @@ export function useSidebarDataOpenRuntime() {
           // change the connection capability memory.
         }
       } else if (shouldRetryWithoutTableDataQueryDefaults(savedQuery, publishedResult)) {
-        // 保存的默认筛选/排序随首开失败（列被删/改名，schema 漂移）：镜像
-        // #12647 的降级契约——清掉过期默认值并不带它们重试一次，表仍能打开；
-        // 与行定位器降级互斥（else-if），同一次失败只归一个降级路径管。
+        // Saved default filter/sort broke the first open (column dropped/renamed, schema drift): mirror
+        // the #12647 downgrade contract: drop the stale defaults and retry once without them so the table still opens;
+        // mutually exclusive with the row-locator downgrade (else-if), so one failure goes through only one downgrade path.
         try {
           removeTableDataQueryDefaults(dataTabTarget);
           const plainSql = await buildOpenSql(includeRowId, false);
-          if (plainSql === sql) return; // 保存默认值本就未参与（显式 whereInput 等），保留原错误可见
+          if (plainSql === sql) return; // saved defaults weren't applied (explicit whereInput etc.); keep the original error visible
           if (!stillOwnsPublishedResult()) return;
           queryStore.updateSql(tabId, plainSql);
           if (openedTab) {
@@ -591,10 +591,10 @@ export function useSidebarDataOpenRuntime() {
         logPhase("metadata-started", { tabId, deferredForTransport: isMysqlHttpTunnel ? "mysql_http" : "driver" });
       }
     } catch (e: any) {
-      // 准备阶段（连接/元数据/SQL 构建）的失败仍按执行身份判定所有权：同页签
-      // 的新手动执行会替换 executionId，导航 token 看不见这次替换，旧流程不得
-      // 用 setErrorResult 覆盖新执行的执行状态。执行已发布后的失败（上面的
-      // openExecuteError 重抛、结果后处理）改按结果身份判定。
+      // Failures in the preparation phase (connection/metadata/SQL building) still decide ownership by execution identity: a new
+      // manual execution in the same tab replaces executionId, which the navigation token can't see, so the old flow must not
+      // overwrite the new execution's state with setErrorResult. Failures after execution was published (the
+      // openExecuteError rethrow above, result post-processing) decide by result identity.
       const ownsErrorLanding = ownsPublishedResult ? stillOwnsPublishedResult() : isActive();
       if (!ownsErrorLanding) {
         logPhase("superseded-after-error", { tabId });

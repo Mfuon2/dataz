@@ -4,13 +4,13 @@ import type { PlDebugSnapshot } from "@/lib/debug/plDebugProtocol";
 import type { PlDebugStatus } from "@/lib/backend/pl-debug-tauri";
 
 /**
- * F5：监视窗口的 store 层契约。
+ * F5: store-level contract for the watch window.
  *
- * 监视名原样送到专用 value 读取，显示原生返回的值/作用域；改值经原操作回执执行。
- * 这里的字典夹具模拟 Agent 名称解析，不将前端显示测试当作原生名称解析证据。
+ * Watch names are sent as-is to the dedicated value read, showing the natively returned value/scope; value changes run through the original operation receipt.
+ * The dictionary fixture here simulates the agent's name resolution; frontend display tests are not evidence of native name resolution.
  *
- * pause 不在本特性范围内：DBMS_DEBUG 没有中断原语（只有断点/步进事件，程序只在解释器
- * 入口让出），因此前端也没有 pause 按钮。
+ * pause is out of scope for this feature: DBMS_DEBUG has no interrupt primitive (only breakpoint/step events; the program only yields at interpreter
+ * entry points), so the frontend has no pause button either.
  */
 vi.mock("@/lib/backend/api", () => ({ plDebugBootstrap: vi.fn(), plDebugStart: vi.fn(), plDebugOperation: vi.fn(), plDebugStatus: vi.fn(), plDebugOperate: vi.fn(), plDebugRead: vi.fn() }));
 vi.mock("@/stores/connectionStore", () => ({ useConnectionStore: () => ({ connections: [{ id: "c1", name: "Fixture" }] }) }));
@@ -112,7 +112,7 @@ describe("watch name matching", () => {
   });
 
   it("falls back to the last segment of a qualified name", async () => {
-    // OceanBase 的 JSON 摊平后是 a.b.c 这样的路径；用户通常只写最后一段。
+    // OceanBase JSON flattens to paths like a.b.c; users usually only type the last segment.
     const store = await startSession();
     plGetVariables.mockResolvedValue(frameWith([{ name: "S.P_ID.LEAF", value: "'x'", type: "VARCHAR2" }]));
 

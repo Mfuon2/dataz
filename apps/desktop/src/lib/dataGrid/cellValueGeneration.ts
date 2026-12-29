@@ -104,8 +104,8 @@ function localDateTimeText(date: Date): string {
 }
 
 /**
- * 带毫秒的本地日期时间文本（issue #11602），例如 2026-07-16 09:08:07.123。
- * 毫秒固定补足 3 位，避免 7 毫秒被写成 .7 而与存量数据的 3 位格式不一致。
+ * Local date-time text with milliseconds (issue #11602), e.g. 2026-07-16 09:08:07.123.
+ * Milliseconds are always padded to 3 digits so 7 ms isn't written as .7, inconsistent with the 3-digit format of existing data.
  */
 function localDateTimeMillisecondText(date: Date): string {
   return `${localDateTimeText(date)}.${String(date.getMilliseconds()).padStart(3, "0")}`;

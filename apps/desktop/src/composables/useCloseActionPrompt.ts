@@ -92,8 +92,8 @@ export function useCloseActionPrompt(options: { requestClose: (action: AppCloseA
   function setupCloseActionPromptListener() {
     if (!isTauriRuntime()) return;
     void import("@tauri-apps/api/webviewWindow").then(({ getCurrentWebviewWindow }) => {
-      // 模块级 `listen` 默认订阅 `Any`，会让每个 WebView 都收到子窗口关闭事件。
-      // 同时校验事件携带的目标窗口标签，以兼容某些运行时把事件广播给所有 WebView 的情况。
+      // The module-level `listen` subscribes to `Any` by default, so every WebView would receive the child window close event.
+      // Also check the target window label carried by the event, for runtimes that broadcast events to all WebViews.
       const currentWindow = getCurrentWebviewWindow();
       currentWindow
         .listen<AppCloseRequestEventPayload>("dbx-app-close-requested", (event: AppCloseRequestPayload) => {

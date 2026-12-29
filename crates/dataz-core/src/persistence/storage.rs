@@ -5067,14 +5067,14 @@ impl Storage {
                         row.map_err(|e| e.to_string())?;
                     match serde_json::from_str::<AiConfig>(&json) {
                         Ok(mut config) => {
-                            // 优先使用列值，如果列值为空则从 config_json 回退读取
+                            // Prefer the column value; fall back to config_json if it is empty
                             if model_col.is_empty() {
-                                // config.model 已经从 json 解析出来了
+                                // config.model has already been parsed from json
                             } else {
                                 config.model = model_col;
                             }
                             if models_json_col.is_empty() || models_json_col == "[]" {
-                                // config.models 已经从 json 解析出来了
+                                // config.models has already been parsed from json
                             } else {
                                 config.models = serde_json::from_str(&models_json_col).unwrap_or_default();
                             }
@@ -5135,7 +5135,7 @@ impl Storage {
             let secrets_json = serde_json::to_string(&secrets).map_err(|e| e.to_string())?;
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(|e| e.to_string())?;
 
-            // 如果设该配置为默认，先清除其他默认，避免与 idx_ai_configs_default 冲突
+            // If this config is set as default, clear other defaults first to avoid conflicting with idx_ai_configs_default
             if config.is_default {
                 tx.execute(
                     "UPDATE ai_configs SET is_default = 0 WHERE is_default = 1 AND id != ?1",
@@ -6302,7 +6302,7 @@ impl Storage {
         self.save_app_settings_json(&settings).await
     }
 
-    /// Captcha policy chosen in the Web settings dialog (`设置 → 安全`).
+    /// Captcha policy chosen in the Web settings dialog (`Settings → Security`).
     /// Stored in the shared app settings map so it travels with the data
     /// directory, but read-modify-write keeps every other key intact.
     pub async fn save_web_login_captcha_mode(&self, mode: &str) -> Result<(), String> {
@@ -8544,7 +8544,7 @@ impl Storage {
             );
             let mut external_config = config.external_config.take().unwrap_or_else(|| serde_json::json!({}));
             let Some(external_object) = external_config.as_object_mut() else {
-                return Err("MQTT external_config 必须是 JSON 对象".to_string());
+                return Err("MQTT external_config must be a JSON object".to_string());
             };
             external_object.insert("savedTopics".to_string(), saved_topics);
             config.external_config = Some(external_config);
@@ -9820,10 +9820,10 @@ impl Storage {
         .await
     }
 
-    /// 删除连接时清理其名下全部表分组布局（scope_key 前缀 = `{connectionId}\u{0}`）。
+    /// When a connection is deleted, removes all of its table group layouts (scope_key prefix = `{connectionId}\u{0}`).
     pub async fn delete_table_vgroups_for_connection(&self, connection_id: &str) -> Result<(), String> {
-        // 前缀用 instr 做大小写敏感的字节匹配：LIKE 默认大小写不敏感且把 `%`/`_` 当通配符，
-        // 会连带删除 id 仅大小写不同或含通配符的连接行。
+        // Match the prefix with instr as a case-sensitive byte match: LIKE is case-insensitive by default and treats `%`/`_` as wildcards,
+        // which would also delete rows of connections whose id differs only in case or contains wildcards.
         let prefix = format!("{connection_id}\u{0}");
         self.with_conn(move |conn| {
             conn.execute("DELETE FROM table_vgroups WHERE instr(scope_key, ?1) = 1", params![prefix])
@@ -12380,13 +12380,13 @@ mod tests {
         let storage = crate::persistence::test_storage::open(&path).await.unwrap();
 
         let layout = serde_json::json!({ "version": 1, "groups": [], "order": [] });
-        // 真实 scope_key 形如 `{connectionId}\u{0}{linkedServer}\u{0}{catalog}\u{0}{database}\u{0}{schema}`。
+        // A real scope_key looks like `{connectionId}\u{0}{linkedServer}\u{0}{catalog}\u{0}{database}\u{0}{schema}`.
         storage.save_table_vgroups("conn-1\u{0}\u{0}\u{0}db1\u{0}", &layout).await.unwrap();
         storage.save_table_vgroups("conn-1\u{0}\u{0}\u{0}db2\u{0}", &layout).await.unwrap();
         storage.save_table_vgroups("conn-2\u{0}\u{0}\u{0}db1\u{0}", &layout).await.unwrap();
-        // 前缀恰好是另一连接 id 的连接不能被误删。
+        // A connection whose id merely starts with another connection's id must not be deleted.
         storage.save_table_vgroups("conn-12\u{0}\u{0}\u{0}db1\u{0}", &layout).await.unwrap();
-        // 仅大小写不同、或 id 含 LIKE 通配符的连接同样不能被误删。
+        // Connections whose id differs only in case, or contains LIKE wildcards, must not be deleted either.
         storage.save_table_vgroups("CONN-1\u{0}\u{0}\u{0}db1\u{0}", &layout).await.unwrap();
         storage.save_table_vgroups("conn_1\u{0}\u{0}\u{0}db1\u{0}", &layout).await.unwrap();
 
@@ -14628,8 +14628,8 @@ mod tests {
         let target_dir = temp_data_dir("import-empty-target");
         std::fs::create_dir_all(managed_key_path(&target_dir).parent().unwrap()).unwrap();
         std::fs::copy(managed_key_path(&source_dir), managed_key_path(&target_dir)).unwrap();
-        // 打开一次以创建空目标库；导入前必须释放，否则 Windows 上目标文件被占用、
-        // 替换会失败（与相邻用例一致）。
+        // Open once to create the empty target database; it must be released before import, otherwise on Windows the target file is locked
+        // and the replace fails (same as the neighbouring test).
         let target_storage = crate::persistence::test_storage::open(&target_dir.join("dataz.db")).await.unwrap();
         drop(target_storage);
 

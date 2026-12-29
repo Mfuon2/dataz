@@ -30,11 +30,11 @@ test("DataGrid data surfaces stay opaque while the vertical overlay stays transp
 test("DataGrid DOM paints pending new rows with the same colour source as the canvas", () => {
   const source = readFileSync("apps/desktop/src/components/grid/DataGrid.vue", "utf8");
 
-  // DOM 行底色与 Canvas 的 theme.rowNew 必须来自同一个常量/变量，避免只改一侧而悄悄漂移
+  // The DOM row background and the Canvas theme.rowNew must come from the same constant/variable so one side can't drift silently
   for (const color of [DATA_GRID_LIGHT_NEW_ROW_BG, DATA_GRID_DARK_NEW_ROW_BG]) {
     assert.match(source, new RegExp(`--data-grid-row-new-bg:\\s*${escapeColor(color)};`));
   }
-  // 现代浏览器走 color-mix 变体：与行号列的新行标记同族（emerald）但更淡
+  // Modern browsers use the color-mix variant: same family (emerald) as the new-row marker in the row-number column, but lighter
   assert.match(source, /--data-grid-row-new-bg:\s*color-mix\(in oklab,\s*rgb\(16 185 129\) 10%,\s*var\(--background\)\);/);
 });
 

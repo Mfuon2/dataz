@@ -72,7 +72,7 @@ interface SidebarTableExportTarget {
   rowLimit: number | null;
   csvWithoutBom: boolean;
   csvQuoteMode: CsvQuoteMode;
-  /** 导出 CSV 时 NULL 的字面量；空串表示关闭（旧行为）。 */
+  /** NULL literal for CSV export; empty string means off (old behaviour). */
   nullLiteral: string;
   primaryKeyMode: api.TableExportRequest["primaryKeyMode"];
   omitDatabaseQualifier: boolean;

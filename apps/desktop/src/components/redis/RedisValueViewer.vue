@@ -492,7 +492,7 @@ async function toggleZsetSort() {
 
 const redisKind = computed(() => data.value?.data.kind ?? "unknown");
 const isStringLikeKind = computed(() => redisKind.value === "string");
-/** kvrocks 的位图类型：取值链路与字符串一致，但不可编辑（SET 会把它变成字符串）。 */
+/** kvrocks bitmap type: read path matches strings, but not editable (SET would turn it into a string). */
 const isBitmapKind = computed(() => redisKind.value === "bitmap");
 const bitmapSetBits = computed(() => (data.value?.data.kind === "bitmap" ? data.value.data.set_bits : undefined));
 const bitmapByteLength = computed(() => (data.value?.data.kind === "bitmap" ? data.value.data.total_bytes : undefined));
@@ -502,7 +502,7 @@ const stringBlob = computed<RedisBlob | null>(() => {
   const value = data.value;
   if (!value) return null;
   if (value.data.kind === "string") return value.data.content;
-  // kvrocks 位图用 GET 取到的字节与字符串完全一致，直接复用字符串预览链路
+  // kvrocks bitmap bytes from GET are identical to a string's, so reuse the string preview path directly
   return value.data.kind === "bitmap" ? value.data.content : null;
 });
 const isStringValueTruncated = computed(() => {
@@ -685,7 +685,7 @@ const memberCopyText = computed(() => memberDecodedText.value ?? detailTextForFo
 const redisJsonAppearance = computed(() => (isDark.value ? "dark" : "light"));
 const isBinaryStringValue = computed(() => Boolean(stringValueDetail.value?.binary));
 const selectedMemberCanEdit = computed(() => selectedMemberContext.value?.canEdit ?? false);
-// kvrocks 位图不是字符串，写回会成为字符串，因此位图详情只读
+// kvrocks bitmaps aren't strings and writing back would make them strings, so bitmap details are read-only
 // The JSON view edits only strictly parsed JSON; loosely indented text (#14384) is read-only there.
 const canEditCurrentStringFormat = computed(() => !isBitmapKind.value && !isStringValueTruncated.value && Boolean(stringValueDetail.value?.editable) && (stringValueView.value === "utf8" || (stringValueView.value === "json" && Boolean(stringValueDetail.value?.json))));
 const showStringEditActions = computed(() => !stringPluginCodecView.value && canEditCurrentStringFormat.value);
@@ -764,7 +764,7 @@ const metadataSizeLabel = computed(() => {
 const largeStringPreviewHint = computed(() => {
   const value = data.value;
   const loaded = stringValueDetail.value?.byteCount ?? 0;
-  // kvrocks 位图复用字符串截断横幅；截断时后端拿不到准确长度（total_bytes 为空），走未知总量文案
+  // kvrocks bitmaps reuse the string truncation banner; when truncated the backend can't get the exact length (total_bytes is empty), so use the unknown-total text
   if (!value || (value.data.kind !== "string" && value.data.kind !== "bitmap") || !value.data.truncated) return "";
   if (value.data.total_bytes != null) {
     return t("redis.largeStringPreviewHint", { loaded: formatBytes(loaded), total: formatBytes(value.data.total_bytes) });
@@ -1958,8 +1958,8 @@ async function load(options: { background?: boolean; notifyParent?: boolean; pre
     }
 
     if (loadedValue.data.kind === "string" || loadedValue.data.kind === "bitmap") {
-      // kvrocks 位图复用字符串的预览/编码渲染链路；位图不允许 JSON 视图与编辑，
-      // 因为它并不是字符串（写回会改变服务端类型）。
+      // kvrocks bitmaps reuse the string preview/encoding render path; bitmaps don't allow the JSON view or editing,
+      // because they aren't strings (writing back would change the server-side type).
       const allowJsonText = loadedValue.data.kind === "string";
       if (loadedValue.data.truncated) {
         stringValueCodec.value = "none";
@@ -3410,7 +3410,7 @@ useUpdateBlocker(() => (hasUnsavedRedisDraft.value || editingTtl.value || saving
         </div>
       </div>
 
-      <!-- String / kvrocks Bitmap（位图同样按字节预览，但只读） -->
+      <!-- String / kvrocks Bitmap (bitmaps are also previewed as bytes, but read-only) -->
       <div v-if="(isStringLikeKind || isBitmapKind) && stringValueDetail" class="flex-1 flex flex-col overflow-hidden">
         <div class="flex h-9 items-center gap-2 border-b px-4 text-xs shrink-0">
           <span class="shrink-0 text-muted-foreground">{{ t("redis.codecRowLabel") }}</span>
@@ -3435,7 +3435,7 @@ useUpdateBlocker(() => (hasUnsavedRedisDraft.value || editingTtl.value || saving
           <span class="flex-1" />
           <!-- Issue #14653: keep the toggle on one line. Without shrink-0 the label is the only
                shrinkable item in this row and gets squeezed to min-content (one CJK glyph per
-               line), overflowing over the 视图 row; the codec strip already scrolls itself. -->
+               line), overflowing over the View row; the codec strip already scrolls itself. -->
           <label v-if="!stringPluginCodecView && (isTextRedisFormat(stringValueView) || activeStructuredStringDetail || isDecompressCodec(stringValueCodec))" class="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
             <WrapText class="h-3.5 w-3.5" />
             {{ t("redis.wordWrap") }}
@@ -3587,7 +3587,7 @@ useUpdateBlocker(() => (hasUnsavedRedisDraft.value || editingTtl.value || saving
         <div v-else-if="isBinaryStringValue" class="px-4 py-2 border-t text-xs text-muted-foreground shrink-0">
           {{ t("redis.binaryStringReadonlyHint") }}
         </div>
-        <!-- kvrocks 位图：补充置位数等 kvrocks 专有的位图信息 -->
+        <!-- kvrocks bitmap: adds kvrocks-specific bitmap info such as the set-bit count -->
         <div v-if="isBitmapKind" data-redis-bitmap-info class="px-4 py-2 border-t text-xs text-muted-foreground shrink-0">
           {{ t("redis.bitmapInfo", { bits: bitmapSetBits ?? "-", bytes: bitmapByteLength ?? "-" }) }}
         </div>
@@ -3597,7 +3597,7 @@ useUpdateBlocker(() => (hasUnsavedRedisDraft.value || editingTtl.value || saving
         </div>
       </div>
 
-      <!-- kvrocks HyperLogLog：原始字节不可读，只展示 PFCOUNT 得到的基数估计 -->
+      <!-- kvrocks HyperLogLog: raw bytes are unreadable, so only show the PFCOUNT cardinality estimate -->
       <div v-else-if="redisKind === 'hyperloglog'" class="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center">
         <div class="dbx-editor-font-family text-2xl font-semibold">{{ hyperLogLogCount ?? "-" }}</div>
         <div class="text-xs text-muted-foreground">{{ t("redis.hyperLogLogHint") }}</div>
@@ -4179,15 +4179,15 @@ useUpdateBlocker(() => (hasUnsavedRedisDraft.value || editingTtl.value || saving
         </Tabs>
       </div>
 
-      <!-- Unknown：服务端返回了 Dataz 暂不支持的类型（如 kvrocks 的 timeseries / TDIS-TYPE），
-           明确提示类型名，避免只显示空值让人以为键里没有内容（issue #10406）。 -->
+      <!-- Unknown: the server returned a type Dataz doesn't support yet (e.g. kvrocks timeseries / TDIS-TYPE);
+           name the type explicitly so an empty value doesn't make it look like the key has no content (issue #10406). -->
       <div v-else class="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center">
         <div class="text-sm">{{ t("redis.unsupportedValueType", { type: unsupportedRedisType || "?" }) }}</div>
         <div class="text-xs text-muted-foreground">{{ t("redis.unsupportedValueTypeHint") }}</div>
       </div>
     </template>
 
-    <!-- 读取失败：面板不能是空白，必须把失败原因显示出来并允许重试（issue #13114）。 -->
+    <!-- Read failure: the panel must not be blank; show the failure reason and allow retry (issue #13114). -->
     <div v-else-if="loadError" data-redis-value-load-error class="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
       <div class="text-sm text-destructive break-words">{{ loadError }}</div>
       <Button data-redis-value-load-retry variant="outline" size="sm" :disabled="loading" @click="retryValueLoad">{{ t("grid.refresh") }}</Button>

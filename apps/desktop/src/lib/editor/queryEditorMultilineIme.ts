@@ -144,8 +144,8 @@ export interface QueryEditorMultilineImeModules {
 }
 
 /**
- * Preserve all lines of multi-line IME custom phrases (e.g. Sogou IME
- * `多行自定义短语` with `\r\n`, `\n`, `\r`, or Unicode line separators) across
+ * Preserve all lines of multi-line IME custom phrases (e.g. Sogou IME's
+ * multi-line custom phrases with `\r\n`, `\n`, `\r`, or Unicode line separators) across
  * Windows WebView2/Chromium and macOS WKWebView:
  *
  * 1. Cancelable multi-line `beforeinput` (`insertText`, `insertReplacementText`,

@@ -744,8 +744,8 @@ mod tests {
             .expect("manifest launch should resolve");
 
         assert_eq!(launch.program, driver_dir.join("bin").join("dameng-agent"));
-        // 比较 Path：模板里写的是正斜杠，而 Path::join 在 Windows 上产出反斜杠，
-        // 直接比字符串会在 Windows 上误报。
+        // Compare as Path: the template uses forward slashes, but Path::join produces backslashes
+        // on Windows, so a plain string comparison would report a false mismatch there.
         assert_eq!(launch.args.len(), 2);
         assert_eq!(launch.args[0], "--config");
         assert_eq!(std::path::PathBuf::from(&launch.args[1]), driver_dir.join("config.json"));

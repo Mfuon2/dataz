@@ -32,16 +32,16 @@ exit /b 0
 
 :main
 
-:: 脚本所在目录（等价于 ROOT）
+:: Script directory (ROOT)
 set ROOT=%~dp0
-:: 去掉末尾反斜杠
+:: Strip the trailing backslash
 set ROOT=%ROOT:~0,-1%
 
 set DBX_PACKAGE_ROOT=%ROOT%
 
 :: static dir
 if "%DATAZ_STATIC_DIR%"=="" (
-    :: dist静态资源文件已直接嵌入到二进制文件中，环境变量中没有设置的话，直接用二进制中的静态文件
+    :: The dist static files are embedded in the binary; when the variable is unset, the embedded files are used
     rem set DATAZ_STATIC_DIR=%ROOT%\dist
 )
 :: data dir
@@ -58,7 +58,7 @@ if "%DATAZ_PORT%"=="" (
 set BASE_PATH=%DATAZ_PUBLIC_BASE_PATH%
 if "%BASE_PATH%"=="" set BASE_PATH=/
 
-:: 如果不是以 / 开头，补上 /
+:: Prepend / if missing
 echo %BASE_PATH% | findstr /r "^/" >nul || (
     set BASE_PATH=/!BASE_PATH!
 )
@@ -68,5 +68,5 @@ echo dataz browser UI: http://127.0.0.1:%DATAZ_PORT%%BASE_PATH%
 
 cd /d "%ROOT%"
 
-:: 执行程序
+:: Run the program
 dataz-web.exe %*

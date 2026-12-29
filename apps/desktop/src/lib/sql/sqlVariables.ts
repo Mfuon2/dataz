@@ -243,7 +243,7 @@ function readValueEnd(sql: string, start: number, databaseType?: DatabaseType, i
 }
 
 function replaceReferences(sql: string, values: Map<string, string>, databaseType?: DatabaseType): string {
-  // 声明移除后再计算位置，保护与 @set 同名的 DBLink，只展开真正的变量引用。
+  // Compute positions after removing declarations, protecting DBLinks named like an @set variable; only real variable references are expanded.
   const databaseLinkStarts = collectSqlDatabaseLinkStarts(sql, databaseType);
   let result = "";
   let i = 0;

@@ -117,7 +117,7 @@ describe("plDebugStore debuggee SQL (DBMS_DEBUG.EXECUTE)", () => {
   });
 
   it("records the server's rejection as a warning instead of throwing", async () => {
-    // 服务器说"没有停靠点"时这是它的判断，不是 RPC 失败：语句与理由都要留下。
+    // When the server says "no stop point" that is its verdict, not an RPC failure: keep both the statement and the reason.
     const store = await startSession();
     plExecute.mockResolvedValue({ ok: false, rows: [], count: 0, error: "ORA-00942: table or view does not exist" });
 

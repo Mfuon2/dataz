@@ -17,7 +17,7 @@ interface Props {
   supportsRateLimits?: boolean;
   supportsBacklogQuota?: boolean;
   supportsRetention?: boolean;
-  /** 后端类型：Kafka 的保留大小按字节展示，标签与 Pulsar/RocketMQ 不同。 */
+  /** Backend type: Kafka shows retention size in bytes, with labels different from Pulsar/RocketMQ. */
   systemKind?: MqSystemKind;
 }
 
@@ -44,9 +44,9 @@ const backlogForm = ref<BacklogQuota>({ ...defaultForms.backlogForm });
 
 const retentionForm = ref<MqRetentionForm>({ ...defaultForms.retentionForm });
 
-/** 加载完成后的表单快照，Kafka 保存时据此判断哪些字段被用户改过。 */
+/** Form snapshot after loading; on Kafka save it tells which fields the user changed. */
 const retentionBaseline = ref<RetentionBaseline | null>(null);
-/** Kafka broker 返回的 retention.ms / retention.bytes 原始值，用于展示取整前的副文本。 */
+/** Raw retention.ms / retention.bytes from the Kafka broker, for the secondary text before rounding. */
 const retentionTimeSourceMs = ref<number>();
 const retentionSizeSourceBytes = ref<number>();
 
@@ -82,7 +82,7 @@ const scopeLabel = computed(() => {
 
 const formattedPolicies = computed(() => JSON.stringify(policies.value ?? {}, null, 2));
 
-/** 输入框清空时 v-model.number 会给出空串，统一归一成 null。 */
+/** v-model.number yields an empty string when the input is cleared; normalize it to null. */
 function numericOrNull(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (typeof value === "string" && value.trim() !== "") {
@@ -99,7 +99,7 @@ const retentionTimeHint = computed(() => {
   if (minutes === -1) return t("mqPolicies.retentionUnlimited");
   if (minutes === 0) return t("mqPolicies.retentionZero");
   const sourceMs = retentionTimeSourceMs.value;
-  // 仅当展示值仍对应原始毫秒值时才提示，用户改动后不再误导。
+  // Only hint while the displayed value still matches the raw milliseconds, so it doesn't mislead after edits.
   if (sourceMs !== undefined && sourceMs >= 0 && sourceMs % 60000 !== 0 && minutes === Math.floor(sourceMs / 60000)) {
     return t("mqPolicies.retentionExactMs", { ms: sourceMs });
   }
@@ -112,7 +112,7 @@ const retentionSizeHint = computed(() => {
   if (megabytes === null) return t("mqPolicies.retentionUnset");
   if (megabytes === -1) return t("mqPolicies.retentionUnlimited");
   if (megabytes === 0) {
-    // 0 可能是 broker 的真实 0，也可能是小于 1 MB 的非零值被向下取整，需靠原始字节区分。
+    // 0 may be a real 0 from the broker or a non-zero value under 1 MB rounded down; the raw bytes tell them apart.
     const sourceBytes = retentionSizeSourceBytes.value;
     if (sourceBytes !== undefined && sourceBytes > 0 && sourceBytes < 1024 * 1024 && megabytes === Math.floor(sourceBytes / (1024 * 1024))) {
       return t("mqPolicies.retentionLessThanOneMb", { bytes: sourceBytes });
@@ -126,7 +126,7 @@ const retentionSizeHint = computed(() => {
   return "";
 });
 
-/** 加载失败时没有基线，禁止 Kafka 保存，避免把未知字段覆盖成默认值。 */
+/** Without a baseline after a failed load, block Kafka save so unknown fields aren't overwritten with defaults. */
 const retentionSaveDisabled = computed(() => isKafka.value && retentionBaseline.value === null);
 
 async function guardWritable(operation: string): Promise<boolean> {
@@ -210,7 +210,7 @@ function saveBacklogQuota() {
 
 function saveRetention() {
   if (!isKafka.value) {
-    // Pulsar/RocketMQ 维持原行为：两个字段整体提交。
+    // Pulsar/RocketMQ keep the original behaviour: both fields are submitted together.
     return applyPolicy(t("mqPolicies.retention"), (scope) =>
       mqSetRetention(props.connectionId, scope, {
         retentionTimeInMinutes: numericOrNull(retentionForm.value.retentionTimeInMinutes) ?? -1,
@@ -219,7 +219,7 @@ function saveRetention() {
     );
   }
 
-  // Kafka：以加载快照为基线，只提交用户改过的字段，避免未回显的字段被 -1 覆盖。
+  // Kafka: use the loaded snapshot as baseline and submit only changed fields, so fields not echoed back aren't overwritten with -1.
   const minutes = numericOrNull(retentionForm.value.retentionTimeInMinutes);
   const megabytes = numericOrNull(retentionForm.value.retentionSizeInMb);
   const { writeTime, writeSize } = retentionWriteFlags({ time: minutes, size: megabytes }, retentionBaseline.value);

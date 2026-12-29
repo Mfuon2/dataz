@@ -425,14 +425,14 @@ Plugin-authored names, descriptions, contribution labels, form-field text, and s
 ```json
 {
   "localizations": {
-    "zh-CN": {
-      "name": "示例插件",
+    "ja": {
+      "name": "サンプルプラグイン",
       "contributions": {
         "vendor.example.connection": {
-          "label": "示例连接",
+          "label": "サンプル接続",
           "fields": {
-            "host": { "label": "主机", "placeholder": "请输入主机" },
-            "mode": { "options": { "readonly": "只读" } }
+            "host": { "label": "ホスト", "placeholder": "ホストを入力" },
+            "mode": { "options": { "readonly": "読み取り専用" } }
           }
         }
       }

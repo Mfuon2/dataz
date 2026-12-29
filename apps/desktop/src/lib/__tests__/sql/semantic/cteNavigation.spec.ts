@@ -289,19 +289,19 @@ describe("resolveCteColumnOrigins", () => {
   });
 });
 
-describe("多星号与派生表别名列的溯源", () => {
-  it("多星号 body 保留全部候选星号，并逐个展开为来源", () => {
+describe("tracing through multiple stars and derived-table column aliases", () => {
+  it("keeps every candidate star of a multi-star body and expands each into its source", () => {
     const sql = "WITH w AS (SELECT a.*, b.* FROM t1 a, t2 b) SELECT id FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("id") + 1);
     const hit = findCteColumnResolution(model, "id");
 
     expect(hit?.stars).toHaveLength(2);
     expect(hit?.stars?.map((star) => star.qualifierParts)).toEqual([["a"], ["b"]]);
-    // 两个来源都返回，由调用方用列元数据裁决（见 CteColumnHit.stars 注释）。
+    // Both sources are returned; the caller decides using column metadata (see the CteColumnHit.stars comment).
     expect(resolveCteColumnOrigins(model, hit!, "id").map((origin) => origin.source.name)).toEqual(["t1", "t2"]);
   });
 
-  it("限定星号只展开它自己的来源，不受其它星号影响", () => {
+  it("expands a qualified star only into its own source, unaffected by other stars", () => {
     const sql = "WITH w AS (SELECT a.*, b.* FROM t1 a, t2 b) SELECT id FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("id") + 1);
     const hit = findCteColumnResolution(model, "id");
@@ -310,7 +310,7 @@ describe("多星号与派生表别名列的溯源", () => {
     expect(resolveCteColumnOrigins(model, second, "id").map((origin) => origin.source.name)).toEqual(["t2"]);
   });
 
-  it("派生表别名列 X(a) 让外层 a 继续溯源到物理列", () => {
+  it("derived-table column alias X(a) lets the outer a keep tracing to the physical column", () => {
     const sql = "WITH w AS (SELECT X.a FROM (SELECT id FROM orders) X(a)) SELECT a FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("a") + 1);
     const hit = findCteColumnResolution(model, "a");
@@ -319,31 +319,31 @@ describe("多星号与派生表别名列的溯源", () => {
     expect(resolveCteColumnOrigins(model, hit!, "a").map((origin) => ({ name: origin.source.name, column: origin.column }))).toEqual([{ name: "orders", column: "id" }]);
   });
 
-  it("别名列数量与投影数量不一致时不做按位改名，避免错配", () => {
+  it("skips positional renaming when alias and projection counts differ, avoiding mismatches", () => {
     const sql = "WITH w AS (SELECT X.a FROM (SELECT id, name FROM orders) X(a)) SELECT a FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("a") + 1);
     const derived = cteDefinitionSources(model)[0]!.bodySources![0]!;
     const hit = findCteColumnResolution(model, "a");
 
-    // 内层仍投影 id/name，改名被放弃：外层 a 仍解析到 w，但溯源在这里中断，
-    // 而不是把 X.a 错配到 orders.id。
+    // The inner query still projects id/name and the rename is dropped: outer a still resolves to w, but tracing stops here
+    // instead of mismatching X.a to orders.id.
     expect(derived.cteOutputs?.map((column) => column.name)).toEqual(["id", "name"]);
     expect(hit?.output?.name).toBe("a");
     expect(resolveCteColumnOrigins(model, hit!, "a")).toEqual([]);
   });
 
-  it("命名投影命中时不再回退到星号", () => {
+  it("does not fall back to a star when a named projection matches", () => {
     const sql = "WITH w AS (SELECT id, a.* FROM t1 a) SELECT id FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("id") + 1);
     const hit = findCteColumnResolution(model, "id");
 
-    // 命名输出优先，星号只在没有任何命名命中时充当候选。
+    // Named outputs win; stars are candidates only when no named output matches.
     expect(hit?.output?.name).toBe("id");
     expect(hit?.stars).toBeUndefined();
     expect(resolveCteColumnOrigins(model, hit!, "id").map((origin) => origin.source.name)).toEqual(["t1"]);
   });
 
-  it("同一来源被多个星号重复引用时，来源去重", () => {
+  it("deduplicates a source referenced by several stars", () => {
     const sql = "WITH w AS (SELECT a.*, a.* FROM t1 a) SELECT id FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("id") + 1);
     const hit = findCteColumnResolution(model, "id");
@@ -352,42 +352,42 @@ describe("多星号与派生表别名列的溯源", () => {
     expect(resolveCteColumnOrigins(model, hit!, "id").map((origin) => origin.source.name)).toEqual(["t1"]);
   });
 
-  it("星号 body + 别名列：改名被放弃，退化到星号兜底并由元数据筛选兜底", () => {
+  it("star body + column aliases: rename is dropped, falling back to the star filtered by metadata", () => {
     const sql = "WITH w AS (SELECT X.a FROM (SELECT * FROM orders) X(a)) SELECT a FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("a") + 1);
     const derived = cteDefinitionSources(model)[0]!.bodySources![0]!;
     const hit = findCteColumnResolution(model, "a");
 
-    // 星号无法与别名列表建立位置对应，因此这里不做改名：内层不产出命名输出，
-    // 溯源只能落到星号，列名沿用外层别名 `a`。调用方按真实列元数据筛选，
-    // 内层没有 a 列时整条链路被丢弃（不会显示错误的注释）。
+    // A star cannot be matched positionally to the alias list, so no rename happens: the inner query has no named outputs,
+    // tracing can only land on the star, and the column keeps the outer alias `a`. The caller filters by real column metadata,
+    // and drops the whole chain when the inner side has no column a (so no wrong comment is shown).
     expect(derived.columns).toEqual(["a"]);
     expect(derived.cteOutputs).toEqual([]);
     expect(resolveCteColumnOrigins(model, hit!, "a").map((origin) => ({ name: origin.source.name, column: origin.column }))).toEqual([{ name: "orders", column: "a" }]);
   });
 
-  it("别名列不创造 origin，也不改变内层跳转目标", () => {
+  it("column aliases neither create an origin nor change the inner jump target", () => {
     const sql = "WITH w AS (SELECT X.a FROM (SELECT id AS x FROM orders) X(a)) SELECT a FROM w";
     const model = buildSqlSemanticModel(sql, sql.lastIndexOf("a") + 1);
     const derived = cteDefinitionSources(model)[0]!.bodySources![0]!;
     const output = derived.cteOutputs![0]!;
     const hit = findCteColumnResolution(model, "a");
 
-    // 名称换成了外层别名，但 jumpSpan 仍指向内层别名 token、且不因此获得 origin。
+    // The name becomes the outer alias, but jumpSpan still points at the inner alias token and gains no origin.
     expect(output.name).toBe("a");
     expect(sql.slice(output.jumpSpan.start, output.jumpSpan.end)).toBe("x");
     expect(resolveCteColumnOrigins(model, hit!, "a")).toEqual([]);
   });
 });
 
-describe("CTE 溯源链路的深度边界", () => {
-  /** c1 → c2 → … → cN 的线性链路，最外层引用 cN。 */
+describe("depth limits of CTE tracing chains", () => {
+  /** Linear chain c1 → c2 → … → cN; the outermost query references cN. */
   function chainedSql(length: number): string {
     const definitions = Array.from({ length }, (_, index) => (index === 0 ? "c1 AS (SELECT id FROM orders)" : `c${index + 1} AS (SELECT id FROM c${index})`));
     return `WITH ${definitions.join(", ")} SELECT id FROM c${length}`;
   }
 
-  it("九层链路仍在深度上限内，可追溯到物理表", () => {
+  it("a nine-level chain is within the depth limit and traces to the physical table", () => {
     const sql = chainedSql(9);
     const { model } = modelAt(sql, "id FROM c9");
     const hit = findCteColumnResolution(model, "id");
@@ -396,7 +396,7 @@ describe("CTE 溯源链路的深度边界", () => {
     expect(resolveCteColumnOrigins(model, hit!, "id").map((origin) => origin.source.name)).toEqual(["orders"]);
   });
 
-  it("超过八层（十层链路）时截断为空，交由上层回退", () => {
+  it("beyond eight levels (a ten-level chain) truncates to empty and leaves fallback to the caller", () => {
     const sql = chainedSql(10);
     const { model } = modelAt(sql, "id FROM c10");
     const hit = findCteColumnResolution(model, "id");
@@ -405,7 +405,7 @@ describe("CTE 溯源链路的深度边界", () => {
     expect(resolveCteColumnOrigins(model, hit!, "id")).toEqual([]);
   });
 
-  it("限定符解析不到任何 CTE 引用时返回 null", () => {
+  it("returns null when the qualifier resolves to no CTE reference", () => {
     const sql = "WITH w AS (SELECT * FROM orders) SELECT w.id FROM w";
     const { model } = modelAt(sql, "WITH");
 

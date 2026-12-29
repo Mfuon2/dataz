@@ -181,7 +181,7 @@ pub(super) async fn execute_catalog_query(
 ///
 /// The agent sets the JDBC statement's max rows to `limit + 2` (the requested
 /// `limit + 1` plus its overflow probe). DM JDBC rejects a fetch size larger
-/// than that statement max with DMException 6036 ("无效的参数值", SQLSTATE
+/// than that statement max with DMException 6036 ("invalid parameter value", SQLSTATE
 /// HY024), which surfaced as `native_job_runtime_identity_failed` when the
 /// identity probe asked for one row with the default 1000-row fetch (#15044).
 /// A catalog query never needs more than its row limit plus the overflow probe.
