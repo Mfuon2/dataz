@@ -209,7 +209,9 @@
           # ── Step 2: vendor Cargo dependencies ───────────────────────────── #
           cargoVendorDir = craneLib.vendorCargoDeps {
             cargoLock = ./Cargo.lock;
-            # Git dependencies are fetched by the exact commit pinned in Cargo.lock.
+            # This locked commit is fetchable by SHA but absent from the fork's refs.
+            outputHashes."git+https://github.com/Mfuon2/rust_mysql_common.git?rev=1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990#1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990" =
+              "sha256-20CKy673P/mPyeDgzWz+Nq7HDdJRk6EjSYpKG40Z3f4=";
           };
 
           # ── Native build tools (available during build, not linked) ──────── #
