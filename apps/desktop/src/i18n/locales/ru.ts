@@ -8,6 +8,19 @@ import { meilisearchManagementRu } from "./meilisearchManagement";
 
 // Russian locale. Entries omitted here fall back to English at runtime.
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Свойства",
+    value: "Значение последовательности",
+    ordered: "По порядку",
+    undo: "Отменить изменения",
+    cache: "1 отключает кэш",
+    noValue: "Значение недоступно. Проверьте доступ к словарю.",
+    restart: "Сохранено {from}. Если задать следующее значение {to}, возможны повторные ключи.",
+    conflict: "Изменились определение, права или значение. Обновите и повторите попытку.",
+    invalidIncrement: "Шаг должен быть ненулевым и по модулю меньше разности границ.",
+    invalidCacheSize: "Размер кэша должен быть положительным и меньше длины цикла при включённом цикле.",
+    partial: "Команды применяются отдельно. При ошибке часть изменений может сохраниться.",
+  },
   oracleTrigger: {
     errorPositionUnavailable: "Исходный код открыт. Не удалось проверить позицию ошибки; проверьте указанные строку и столбец.",
     reconcileStructure: "Сверить применённые изменения",
@@ -1402,6 +1415,8 @@ export default withEnglishFallback({
     createDuckDbFile: "Создать файл DuckDB",
     createSqliteFile: "Создать базу данных SQLite",
     memoryDatabasePathHint: "Используйте :memory:, чтобы создать базу данных SQLite или DuckDB в памяти.",
+    duckdbEngine: "Версия движка",
+    duckdbEnginePreviewHint: "Базы, созданные DuckDB 2.0.1, используют формат хранения 2.0, который не откроет версия 1.x; часть синтаксиса и значений по умолчанию SQL отличается от {defaultVersion}. Существующие файлы по-прежнему читаются.",
     sqliteCipherKey: "Ключ шифрования SQLite",
     sqliteCipherKeyPlaceholder: "Оставьте пустым для незашифрованного SQLite",
     sqliteExtensions: "Расширения SQLite",
@@ -2395,7 +2410,7 @@ export default withEnglishFallback({
       revealRaw: "Показать исходный текст",
       apply: "Применить",
     },
-    polarDbPostgresPickerHint: "Если вы используете PolarDB PostgreSQL, выберите PostgreSQL.",
+    polarDbPostgresPickerHint: "В настройках подключения PolarDB выберите MySQL или PostgreSQL.",
     mysqlPasswordExpiredHint: "Срок действия пароля этой учетной записи MySQL истек. Задайте новый пароль в диалоговом окне или сбросьте пароль на сервере, затем повторите попытку.",
     expiredPasswordTitle: "Срок действия пароля истек",
     expiredPasswordMessage: "Срок действия пароля к базе данных для подключения «{connection}» истек. Задайте новый пароль, чтобы продолжить.",
@@ -13171,6 +13186,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "Столбец NOT NULL (не допускающий NULL)",
     duplicateTabTitleModeNone: "Не различать",
     duplicateTabTitleModeNoneDescription: "Не добавлять автоматически порядковый номер или суффикс с именем подключения, сохраняя исходный заголовок (вручную заданные пользовательские суффиксы всё равно будут отображаться).",
+    sidebarPreloadSqlServerLinkedServers: "Предзагружать связанные серверы SQL Server",
+    sidebarPreloadSqlServerLinkedServersDescription: "Если отключено, при разворачивании подключения SQL Server перечисление связанных серверов пропускается, а загрузка выполняется при разворачивании группы «Связанные серверы».",
     searchFontStack: "Найдите или введите шрифты через запятую",
     queryResultsOnRight: "Показывать результаты запросов справа",
     queryResultsOnRightDescription: "Отображать результаты запросов справа от редактора SQL. Если отключено, отображать под редактором.",

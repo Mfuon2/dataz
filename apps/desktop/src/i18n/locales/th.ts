@@ -50,6 +50,19 @@ const damengDump = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "คุณสมบัติ",
+    value: "ค่าลำดับ",
+    ordered: "เรียงตามลำดับ",
+    undo: "เลิกทำการเปลี่ยนแปลง",
+    cache: "1 ปิดแคช",
+    noValue: "อ่านค่าไม่ได้ โปรดตรวจสอบสิทธิ์เข้าถึงมุมมองพจนานุกรม",
+    restart: "ค่าที่บันทึกคือ {from} การตั้งค่าถัดไปเป็น {to} อาจทำให้คีย์ซ้ำ",
+    conflict: "นิยาม สิทธิ์ หรือค่าเปลี่ยนไป โปรดรีเฟรชแล้วลองอีกครั้ง",
+    invalidIncrement: "ค่าขั้นต้องไม่เป็นศูนย์และค่าสัมบูรณ์ต้องน้อยกว่าผลต่างของขอบเขต",
+    invalidCacheSize: "ขนาดแคชต้องเป็นบวกและน้อยกว่าความยาวรอบเมื่อเปิดการวนรอบ",
+    partial: "คำสั่งมีผลแยกกัน หากเกิดข้อผิดพลาด การเปลี่ยนแปลงบางส่วนอาจยังคงอยู่",
+  },
   oracleSecurity: {
     tableGrants: "สิทธิ์ของตาราง",
     grantor: "ผู้ให้สิทธิ์",
@@ -1506,6 +1519,8 @@ export default withEnglishFallback({
     createDuckDbFile: "สร้างไฟล์ DuckDB",
     createSqliteFile: "สร้างฐานข้อมูล SQLite",
     memoryDatabasePathHint: "ใช้ :memory: เพื่อสร้างฐานข้อมูล SQLite หรือ DuckDB ในหน่วยความจำ",
+    duckdbEngine: "เวอร์ชันเอนจิน",
+    duckdbEnginePreviewHint: "ฐานข้อมูลที่สร้างโดย DuckDB 2.0.1 ใช้รูปแบบพื้นที่เก็บข้อมูล 2.0 ซึ่งเวอร์ชัน 1.x เปิดไม่ได้ และไวยากรณ์กับค่าเริ่มต้นของ SQL บางส่วนต่างจาก {defaultVersion} ไฟล์ฐานข้อมูลเดิมยังอ่านได้ตามปกติ",
     sqliteCipherKey: "คีย์เข้ารหัส SQLite",
     sqliteCipherKeyPlaceholder: "เว้นว่างสำหรับ SQLite ที่ไม่ได้เข้ารหัส",
     sqliteExtensions: "ส่วนขยาย SQLite",
@@ -2546,7 +2561,7 @@ export default withEnglishFallback({
       revealRaw: "แสดงข้อความดิบ",
       apply: "นำไปใช้",
     },
-    polarDbPostgresPickerHint: "หากใช้ PolarDB PostgreSQL เวอร์ชัน โปรดเลือก PostgreSQL",
+    polarDbPostgresPickerHint: "เลือก MySQL หรือ PostgreSQL ในการตั้งค่าการเชื่อมต่อ PolarDB",
     mysqlPasswordExpiredHint: "รหัสผ่านของบัญชี MySQL นี้หมดอายุแล้ว โปรดตั้งรหัสผ่านใหม่ในหน้าต่างป๊อปอัป หรือรีเซ็ตรหัสผ่านบนเซิร์ฟเวอร์แล้วลองอีกครั้ง",
     expiredPasswordTitle: "รหัสผ่านหมดอายุแล้ว",
     expiredPasswordMessage: "รหัสผ่านฐานข้อมูลสำหรับการเชื่อมต่อ “{connection}” หมดอายุแล้ว โปรดตั้งรหัสผ่านใหม่แล้วดำเนินการต่อ",
@@ -13528,6 +13543,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "คอลัมน์ที่ไม่เป็นค่าว่าง (NOT NULL)",
     duplicateTabTitleModeNone: "ไม่แยกแยะ",
     duplicateTabTitleModeNoneDescription: "จะไม่เพิ่มหมายเลขลำดับหรือคำต่อท้ายชื่อการเชื่อมต่อโดยอัตโนมัติ และคงชื่อเดิมไว้ (คำต่อท้ายแบบกำหนดเองที่ตั้งไว้ด้วยตนเองจะยังคงแสดงอยู่)",
+    sidebarPreloadSqlServerLinkedServers: "โหลดลิงก์เซิร์ฟเวอร์ SQL Server ล่วงหน้า",
+    sidebarPreloadSqlServerLinkedServersDescription: "เมื่อปิดใช้งาน การขยายการเชื่อมต่อ SQL Server จะข้ามการแจกแจงลิงก์เซิร์ฟเวอร์ และจะโหลดเมื่อขยายกลุ่ม “ลิงก์เซิร์ฟเวอร์” เท่านั้น",
     searchFontStack: "ค้นหาหรือป้อนฟอนต์ คั่นด้วยเครื่องหมายจุลภาค",
     queryResultsOnRight: "แสดงผลลัพธ์คิวรีทางด้านขวา",
     queryResultsOnRightDescription: "แสดงผลลัพธ์คิวรีทางด้านขวาของตัวแก้ไข SQL เมื่อปิดจะแสดงใต้ตัวแก้ไข",

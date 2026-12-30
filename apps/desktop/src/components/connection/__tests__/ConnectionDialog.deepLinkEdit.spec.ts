@@ -385,19 +385,24 @@ describe("ConnectionDialog generated URL", () => {
 });
 
 describe("ConnectionDialog PolarDB preset", () => {
-  it("explains both choices as soon as a search for Polar shows them", async () => {
+  // PolarDB is one picker entry; MySQL or PostgreSQL is chosen in its
+  // connection settings (see polarDb.component.spec.ts).
+  function polarOptions() {
+    return [...document.querySelectorAll<HTMLButtonElement>(".connection-db-picker-option")].filter((option) => option.textContent?.includes("PolarDB"));
+  }
+
+  it("explains the edition choice as soon as a search for Polar shows the entry", async () => {
     await mountNewDialog();
     const search = document.querySelector<HTMLInputElement>("[data-connection-db-search]")!;
     search.value = "Polar";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
 
-    const labels = [...document.querySelectorAll(".connection-db-picker-option")].map((option) => option.textContent?.trim());
-    expect(labels).toEqual(expect.arrayContaining([expect.stringContaining("PolarDB (MySQL)"), expect.stringContaining("PostgreSQL")]));
+    expect(polarOptions().map((option) => option.textContent?.trim())).toEqual(["PolarDB"]);
     expect(document.body.textContent).toContain(i18n.global.t("connection.polarDbPostgresPickerHint"));
   });
 
-  it.each(["iconView", "listView"])("distinguishes the two PolarDB editions in %s", async (view) => {
+  it.each(["iconView", "listView"])("offers the single PolarDB entry in %s and saves it as MySQL by default", async (view) => {
     await mountNewDialog();
     document.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.global.t(`connection.${view}`)}"]`)!.click();
     const search = document.querySelector<HTMLInputElement>("[data-connection-db-search]")!;
@@ -405,16 +410,13 @@ describe("ConnectionDialog PolarDB preset", () => {
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
 
-    const options = [...document.querySelectorAll<HTMLButtonElement>(".connection-db-picker-option")];
-    const mysql = options.find((option) => option.textContent?.includes("PolarDB (MySQL)"));
-    const postgres = options.find((option) => option.textContent?.includes("PostgreSQL"));
-    expect(mysql).toBeTruthy();
-    expect(postgres).toBeTruthy();
+    const options = polarOptions();
+    expect(options).toHaveLength(1);
     const hint = i18n.global.t("connection.polarDbPostgresPickerHint");
     expect(document.body.textContent).toContain(hint);
-    mysql!.click();
+    options[0]!.click();
     await settle();
-    expect(document.body.textContent).toContain(`${i18n.global.t("connection.selectedDatabase")}: PolarDB (MySQL)`);
+    expect(document.body.textContent).toContain(`${i18n.global.t("connection.selectedDatabase")}: PolarDB`);
 
     search.value = "";
     search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -427,12 +429,10 @@ describe("ConnectionDialog PolarDB preset", () => {
     search.value = "Polar DB";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
-    const spacedOptions = [...document.querySelectorAll<HTMLButtonElement>(".connection-db-picker-option")];
-    expect(spacedOptions.map((option) => option.textContent?.trim()).join(" ")).toContain("PostgreSQL");
+    const spacedOptions = polarOptions();
+    expect(spacedOptions).toHaveLength(1);
     expect(document.body.textContent).toContain(hint);
-    const mysqlOption = spacedOptions.find((option) => option.textContent?.includes("PolarDB (MySQL)"));
-    expect(mysqlOption).toBeTruthy();
-    mysqlOption!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    spacedOptions[0]!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     await settle();
     expect(document.querySelector<HTMLInputElement>('input[type="number"].col-span-1')?.value).toBe("3306");
     const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === i18n.global.t("connection.saveAndConnect"));
@@ -441,23 +441,15 @@ describe("ConnectionDialog PolarDB preset", () => {
     expect(store.addConnection).toHaveBeenCalledWith(expect.objectContaining({ db_type: "mysql", driver_profile: "polardb", driver_label: "PolarDB", port: 3306, username: "root" }), null);
   });
 
-  it.each(["PolarDB for PostgreSQL", "PolarDB PostgreSQL", "PolarDB postgres", "PolarDB PG"])("opens the PostgreSQL configuration when searching for %s", async (keyword) => {
+  it.each(["PolarDB for PostgreSQL", "PolarDB PostgreSQL", "PolarDB postgres", "PolarDB PG"])("finds the PolarDB entry and its edition hint when searching for %s", async (keyword) => {
     await mountNewDialog();
     const search = document.querySelector<HTMLInputElement>("[data-connection-db-search]")!;
     search.value = keyword;
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
 
-    const options = [...document.querySelectorAll<HTMLButtonElement>(".connection-db-picker-option")];
-    expect(options).toHaveLength(1);
-    expect(options[0]?.textContent).toContain("PostgreSQL");
-    options[0].dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    await settle();
-    expect(document.querySelector<HTMLInputElement>('input[type="number"].col-span-1')?.value).toBe("5432");
-    const save = [...document.querySelectorAll("button")].find((button) => button.textContent?.trim() === i18n.global.t("connection.saveAndConnect"));
-    save!.click();
-    await settle();
-    expect(store.addConnection).toHaveBeenCalledWith(expect.objectContaining({ db_type: "postgres", driver_profile: "postgres", driver_label: "PostgreSQL", port: 5432, username: "postgres" }), null);
+    expect(polarOptions().map((option) => option.textContent?.trim())).toEqual(["PolarDB"]);
+    expect(document.body.textContent).toContain(i18n.global.t("connection.polarDbPostgresPickerHint"));
   });
 });
 

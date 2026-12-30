@@ -65,6 +65,19 @@ const consul = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Propriétés",
+    value: "Valeur de séquence",
+    ordered: "Ordonnée",
+    undo: "Annuler les modifications",
+    cache: "1 désactive le cache",
+    noValue: "Valeur indisponible. Vérifiez les droits d’accès au dictionnaire.",
+    restart: "Valeur enregistrée : {from}. Définir la prochaine valeur à {to} risque de créer des clés en double.",
+    conflict: "La définition, les droits ou la valeur ont changé. Actualisez et réessayez.",
+    invalidIncrement: "L’incrément doit être non nul et sa valeur absolue inférieure à l’écart entre les bornes.",
+    invalidCacheSize: "La taille du cache doit être positive et inférieure à la longueur du cycle si activé.",
+    partial: "Chaque instruction est appliquée séparément. Certaines modifications peuvent persister en cas d’échec.",
+  },
   oracleSecurity: {
     directSqlNotice: "Uniquement les droits directs visibles, pas les permissions effectives de la session ni un script de rejeu complet. L'héritage et les accordants figurent dans les détails de la source.",
     searchOwner: "Rechercher un propriétaire/schéma",
@@ -1286,6 +1299,8 @@ export default withEnglishFallback({
     createDuckDbFile: "Créer un fichier DuckDB",
     createSqliteFile: "Créer une base de données SQLite",
     memoryDatabasePathHint: "Utilisez :memory: pour créer une base de données SQLite ou DuckDB en mémoire.",
+    duckdbEngine: "Version du moteur",
+    duckdbEnginePreviewHint: "Les bases créées par DuckDB 2.0.1 utilisent le format de stockage 2.0, que la version 1.x ne peut pas ouvrir, et une partie de la syntaxe et des valeurs par défaut SQL diffère de {defaultVersion}. Les fichiers existants restent lisibles.",
     sqliteCipherKey: "Clé de chiffrement SQLite",
     sqliteCipherKeyPlaceholder: "Laisser vide pour SQLite non chiffré",
     sqliteExtensions: "Extensions SQLite",
@@ -2323,7 +2338,7 @@ export default withEnglishFallback({
       title: "Paramètres de connexion",
       value: "Valeur",
     },
-    polarDbPostgresPickerHint: "Si vous utilisez PolarDB for PostgreSQL, sélectionnez PostgreSQL.",
+    polarDbPostgresPickerHint: "Choisissez MySQL ou PostgreSQL dans les paramètres de connexion de PolarDB.",
     queryTimeoutHint: "0 = sans limite. S'applique aux lectures (SELECT/SHOW/EXPLAIN).",
     schemaChangeTimeout: "Modifications de schéma",
     schemaChangeTimeoutHint: "Aucun délai d'attente appliqué. CREATE/ALTER/DROP continuent de s'exécuter jusqu'à leur fin ou jusqu'à ce que vous les annuliez.",
@@ -12333,6 +12348,8 @@ export default withEnglishFallback({
     dataGridNotNullColumnColor: "Colonne non nulle (NOT NULL)",
     duplicateTabTitleModeNone: "Aucune distinction",
     duplicateTabTitleModeNoneDescription: "Ne pas ajouter automatiquement de numéro d'ordre ni de suffixe de nom de connexion, et conserver le titre d'origine (les suffixes personnalisés définis manuellement restent affichés).",
+    sidebarPreloadSqlServerLinkedServers: "Précharger les serveurs liés SQL Server",
+    sidebarPreloadSqlServerLinkedServersDescription: "Une fois désactivé, l’énumération des serveurs liés est ignorée lors de l’expansion d’une connexion SQL Server ; les serveurs liés sont chargés à l’ouverture du groupe « Serveurs liés ».",
     searchFontStack: "Rechercher ou saisir des polices, séparées par des virgules",
     queryResultsOnRight: "Afficher les résultats de requête à droite",
     queryResultsOnRightDescription: "Afficher les résultats de requête à droite de l'éditeur SQL. Lorsque cette option est désactivée, les afficher sous l'éditeur.",

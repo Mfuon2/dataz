@@ -67,6 +67,19 @@ const consul = {
 };
 
 export default withEnglishFallback({
+  sundbSequence: {
+    properties: "Propiedades",
+    value: "Valor de secuencia",
+    ordered: "Ordenada",
+    undo: "Deshacer cambios",
+    cache: "1 desactiva la caché",
+    noValue: "Valor no disponible. Compruebe los permisos del diccionario.",
+    restart: "Valor almacenado: {from}. Reiniciar el siguiente valor en {to} puede duplicar claves.",
+    conflict: "Han cambiado la definición, los permisos o el valor. Actualice e inténtelo de nuevo.",
+    invalidIncrement: "El incremento debe ser distinto de cero y su magnitud menor que la diferencia entre los límites.",
+    invalidCacheSize: "Use un tamaño de caché positivo e inferior a la longitud del ciclo si está activado.",
+    partial: "Las sentencias se aplican por separado. Si una falla, pueden quedar cambios parciales.",
+  },
   oracleTrigger: {
     errorPositionUnavailable: "Código fuente abierto. No se pudo verificar la ubicación del error; consulte la línea y la columna indicadas.",
     reconcileStructure: "Reconciliar cambios aplicados",
@@ -1432,6 +1445,8 @@ export default withEnglishFallback({
     createDuckDbFile: "Crear archivo DuckDB",
     createSqliteFile: "Crear base de datos SQLite",
     memoryDatabasePathHint: "Usa :memory: para crear una base de datos SQLite o DuckDB en memoria.",
+    duckdbEngine: "Versión del motor",
+    duckdbEnginePreviewHint: "Las bases creadas por DuckDB 2.0.1 usan el formato de almacenamiento 2.0, que 1.x no puede abrir, y parte de la sintaxis y los valores predeterminados de SQL difieren de {defaultVersion}. Los archivos existentes siguen siendo legibles.",
     sqliteCipherKey: "Clave de cifrado de SQLite",
     sqliteCipherKeyPlaceholder: "Déjalo vacío para SQLite sin cifrar",
     sqliteExtensions: "Extensiones de SQLite",
@@ -2485,7 +2500,7 @@ export default withEnglishFallback({
       revealRaw: "Mostrar texto original",
       apply: "Aplicar",
     },
-    polarDbPostgresPickerHint: "Si utiliza PolarDB PostgreSQL, seleccione PostgreSQL.",
+    polarDbPostgresPickerHint: "Elige MySQL o PostgreSQL en la configuración de conexión de PolarDB.",
     mysqlPasswordExpiredHint: "La contraseña de esta cuenta de MySQL ha caducado. Establezca una nueva contraseña en el cuadro de diálogo o restablezca la contraseña en el servidor y vuelva a intentarlo.",
     expiredPasswordTitle: "Contraseña caducada",
     expiredPasswordMessage: "La contraseña de la base de datos de la conexión “{connection}” ha caducado. Establezca una nueva contraseña para continuar.",
@@ -11853,6 +11868,8 @@ export default withEnglishFallback({
     mcpToolQuery: "Ejecutar consulta SQL de solo lectura",
     duplicateTabTitleModeNone: "Sin distinción",
     duplicateTabTitleModeNoneDescription: "No añade automáticamente un número de orden ni un sufijo con el nombre de la conexión; conserva el título original (los sufijos personalizados establecidos manualmente seguirán apareciendo).",
+    sidebarPreloadSqlServerLinkedServers: "Precargar servidores vinculados de SQL Server",
+    sidebarPreloadSqlServerLinkedServersDescription: "Si se desactiva, al expandir una conexión de SQL Server se omite la enumeración de servidores vinculados y se cargan al expandir el grupo «Servidores vinculados».",
     searchFontStack: "Buscar o introducir fuentes, separadas por comas",
     queryResultsOnRight: "Mostrar los resultados de la consulta a la derecha",
     queryResultsOnRightDescription: "Muestra los resultados de la consulta a la derecha del editor SQL. Si se desactiva, se muestran debajo del editor.",

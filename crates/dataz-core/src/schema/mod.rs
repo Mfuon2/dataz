@@ -26,6 +26,8 @@ mod agent_pg_sequences;
 mod external_table_filter_tests;
 mod kingbase;
 mod postgres_view_comments;
+#[cfg(test)]
+mod postgres_virtual_database_tests;
 pub(crate) use postgres_view_comments::enrich_postgres_view_ddl_with_comments;
 mod mongodb_columns;
 mod oracle_ddl_indexes;
@@ -279,7 +281,13 @@ async fn list_database_storage_once(
         return Ok(Vec::new());
     }
 
-    match tokio::time::timeout(DATABASE_STORAGE_TIMEOUT, db::postgres::list_database_storage(&pool, &requested)).await {
+    let alias_mode = postgres_database_alias_mode(config.as_ref());
+    match tokio::time::timeout(
+        DATABASE_STORAGE_TIMEOUT,
+        db::postgres::list_database_storage_with_alias_mode(&pool, &requested, alias_mode),
+    )
+    .await
+    {
         Ok(result) => result,
         Err(_) => {
             log::warn!(
@@ -780,7 +788,9 @@ async fn list_databases_once(state: &AppState, connection_id: &str) -> Result<Ve
         PoolKind::Postgres(p) if db_config.as_ref().is_some_and(|config| config.db_type == DatabaseType::OpenGauss) => {
             db::postgres::list_opengauss_databases(p).await
         }
-        PoolKind::Postgres(p) => db::postgres::list_databases(p).await,
+        PoolKind::Postgres(p) => {
+            db::postgres::list_databases_with_alias_mode(p, postgres_database_alias_mode(db_config.as_ref())).await
+        }
         PoolKind::Sqlite(p) => db::sqlite::list_databases(p).await,
         PoolKind::Rqlite(client) => db::rqlite_driver::list_databases(client).await,
         PoolKind::Turso(client) => db::turso_driver::list_databases(client).await,
@@ -795,10 +805,24 @@ async fn list_databases_once(state: &AppState, connection_id: &str) -> Result<Ve
 fn uses_shared_database_comments(config: &ConnectionConfig) -> bool {
     match config.db_type {
         DatabaseType::Postgres => {
-            matches!(config.driver_profile.as_deref(), None | Some("postgres" | "greenplum" | "opengauss" | "gaussdb"))
+            is_native_postgres_config(config)
+                || matches!(config.driver_profile.as_deref(), Some("greenplum" | "opengauss" | "gaussdb"))
         }
         DatabaseType::OpenGauss | DatabaseType::Gaussdb => true,
         _ => false,
+    }
+}
+
+fn postgres_database_alias_mode(config: Option<&ConnectionConfig>) -> db::postgres::PostgresDatabaseAliasMode {
+    let Some(config) = config else {
+        return db::postgres::PostgresDatabaseAliasMode::Exact;
+    };
+    if is_questdb_config(config) {
+        db::postgres::PostgresDatabaseAliasMode::Disabled
+    } else if config.db_type == DatabaseType::Redshift || config.driver_profile.as_deref() == Some("redshift") {
+        db::postgres::PostgresDatabaseAliasMode::AsciiCaseInsensitive
+    } else {
+        db::postgres::PostgresDatabaseAliasMode::Exact
     }
 }
 
@@ -827,7 +851,8 @@ async fn list_database_metadata_once(state: &AppState, connection_id: &str) -> R
     }
     if let Some(pool) = extract_pool!(pool_handle.as_ref(), Postgres) {
         let shared_comments = config.as_ref().is_some_and(uses_shared_database_comments);
-        return db::postgres::list_database_metadata(&pool, shared_comments).await;
+        let alias_mode = postgres_database_alias_mode(config.as_ref());
+        return db::postgres::list_database_metadata_with_alias_mode(&pool, shared_comments, alias_mode).await;
     }
     list_databases_once(state, connection_id).await
 }
@@ -5954,10 +5979,27 @@ for line in sys.stdin:
     }
 
     #[test]
+    fn native_postgres_ddl_includes_polardb_but_not_other_protocol_variants() {
+        let mut config = test_connection_config(DatabaseType::Postgres);
+        for profile in [None, Some("postgres"), Some("polardb-postgres")] {
+            config.driver_profile = profile.map(str::to_string);
+            assert!(super::is_native_postgres_config(&config), "{profile:?}");
+        }
+        for profile in ["cloudberry", "cockroachdb", "greenplum", "redshift", "polardb", "unknown"] {
+            config.driver_profile = Some(profile.into());
+            assert!(!super::is_native_postgres_config(&config), "{profile}");
+        }
+        config.db_type = DatabaseType::Mysql;
+        config.driver_profile = Some("polardb-postgres".into());
+        assert!(!super::is_native_postgres_config(&config));
+    }
+
+    #[test]
     fn database_metadata_limits_shared_comments_to_verified_postgres_families() {
         for (db_type, profile, expected) in [
             (DatabaseType::Postgres, None, true),
             (DatabaseType::Postgres, Some("postgres"), true),
+            (DatabaseType::Postgres, Some("polardb-postgres"), true),
             (DatabaseType::Postgres, Some("opengauss"), true),
             (DatabaseType::Postgres, Some("gaussdb"), true),
             (DatabaseType::OpenGauss, None, true),
@@ -12907,7 +12949,7 @@ fn is_opengauss_family_config(config: &ConnectionConfig) -> bool {
 }
 
 pub(crate) fn is_native_postgres_config(config: &ConnectionConfig) -> bool {
-    config.db_type == DatabaseType::Postgres && matches!(config.driver_profile.as_deref(), None | Some("postgres"))
+    config.db_type.is_native_postgres_profile(config.driver_profile.as_deref())
 }
 
 fn is_cloudberry_config(config: &ConnectionConfig) -> bool {
@@ -17649,8 +17691,7 @@ mod ddl_tests {
         }
     }
 
-    // Exercise the same tree renderer used by pg_ddl_with_partitions / View DDL,
-    // including its intentionally absent full constraint definitions.
+    // Exercise the batched tree renderer used by pg_ddl_with_partitions / View DDL.
     fn postgres_render_test_tree(
         nodes: &[db::postgres::PostgresPartitionTreeNode],
         columns: &HashMap<i64, Vec<db::ColumnInfo>>,
@@ -17677,6 +17718,26 @@ mod ddl_tests {
             &mut ddl,
         );
         ddl
+    }
+
+    #[test]
+    fn postgres_partition_tree_ddl_preserves_unique_constraint_without_duplicating_its_index() {
+        let mut index = postgres_primary_index(&["tenant", "login"]);
+        index.is_primary = false;
+        index.name = "uq_login".to_string();
+        let mut local = db::postgres::PostgresTablePartitionLocalObjects::default();
+        local.unique_constraints.insert(index.name.clone());
+        local
+            .unique_constraint_definitions
+            .insert(index.name.clone(), "UNIQUE (tenant, login) DEFERRABLE INITIALLY DEFERRED".to_string());
+        let ddl = postgres_render_test_tree(
+            &[postgres_ddl_tree_node(1, "accounts")],
+            &HashMap::from([(1, vec![column("tenant", "integer"), column("login", "text")])]),
+            &HashMap::from([(1, vec![index])]),
+            &HashMap::from([(1, local)]),
+        );
+        assert!(ddl.contains(r#"CONSTRAINT "uq_login" UNIQUE (tenant, login) DEFERRABLE INITIALLY DEFERRED"#), "{ddl}");
+        assert_eq!(ddl.matches("uq_login").count(), 1, "{ddl}");
     }
 
     #[test]
@@ -18011,6 +18072,22 @@ mod ddl_tests {
         );
 
         assert_eq!(ddl, "CREATE TABLE \"public\".\"events_default\" PARTITION OF \"public\".\"events\" DEFAULT;\n");
+    }
+
+    #[test]
+    fn postgres_table_ddl_renders_column_collations() {
+        let mut key = column("sort_key", "character varying(10)");
+        key.collation = Some("\"C\"".into());
+        key.is_nullable = false;
+        key.column_default = Some("'a'".into());
+        let mut generated = column("label", "text");
+        generated.collation = Some("\"sort.rules\".\"sort\"\"order\"".into());
+        generated.extra = Some("generated always as (sort_key) stored".into());
+
+        let ddl = render_postgres_table_ddl("public", "t", &[key, generated, column("plain", "text")], &[], &[], None);
+        assert!(ddl.contains("\"sort_key\" character varying(10) COLLATE \"C\" NOT NULL DEFAULT 'a'"), "{ddl}");
+        assert!(ddl.contains("\"label\" text COLLATE \"sort.rules\".\"sort\"\"order\" generated always as"), "{ddl}");
+        assert_eq!(ddl.matches(" COLLATE ").count(), 2);
     }
 
     #[test]
@@ -18556,6 +18633,96 @@ mod ddl_tests {
             ),
             "ddl: {ddl}"
         );
+    }
+
+    #[test]
+    fn sqlserver_table_ddl_preserves_index_key_sort_direction() {
+        let columns = vec![column("CustomerID", "int"), column("CreateDate", "datetime2")];
+        let index = db::IndexInfo {
+            owner: None,
+            name: "IX_xxx_CustomerID_CreateDate".to_string(),
+            columns: vec!["CustomerID".to_string(), "CreateDate".to_string()],
+            is_unique: false,
+            is_primary: false,
+            filter: None,
+            index_type: Some("NONCLUSTERED".to_string()),
+            included_columns: None,
+            comment: None,
+            key_is_expression: Vec::new(),
+            key_directions: vec!["ASC".to_string(), "DESC".to_string()],
+            visibility: None,
+            key_metadata_complete: false,
+            column_opclasses: Vec::new(),
+            key_options: Vec::new(),
+            constraint_backed: false,
+        };
+
+        let ddl = render_sqlserver_table_ddl("dbo", "xxx", &columns, &[index], &[], None);
+
+        assert!(
+            ddl.contains("CREATE NONCLUSTERED INDEX [IX_xxx_CustomerID_CreateDate] ON [dbo].[xxx] ([CustomerID], [CreateDate] DESC);"),
+            "ddl: {ddl}"
+        );
+    }
+
+    #[test]
+    fn sqlserver_table_ddl_omits_direction_when_key_directions_are_absent() {
+        let columns = vec![column("CustomerID", "int"), column("CreateDate", "datetime2")];
+        let index = db::IndexInfo {
+            owner: None,
+            name: "IX_plain".to_string(),
+            columns: vec!["CustomerID".to_string(), "CreateDate".to_string()],
+            is_unique: false,
+            is_primary: false,
+            filter: None,
+            index_type: Some("NONCLUSTERED".to_string()),
+            included_columns: None,
+            comment: None,
+            key_is_expression: Vec::new(),
+            key_directions: Vec::new(),
+            visibility: None,
+            key_metadata_complete: false,
+            column_opclasses: Vec::new(),
+            key_options: Vec::new(),
+            constraint_backed: false,
+        };
+
+        let ddl = render_sqlserver_table_ddl("dbo", "xxx", &columns, &[index], &[], None);
+
+        assert!(
+            ddl.contains("CREATE NONCLUSTERED INDEX [IX_plain] ON [dbo].[xxx] ([CustomerID], [CreateDate]);"),
+            "ddl: {ddl}"
+        );
+    }
+
+    #[test]
+    fn sqlserver_table_ddl_preserves_primary_key_sort_direction() {
+        let mut columns = vec![column("TenantID", "int"), column("OrderID", "int")];
+        columns[0].is_primary_key = true;
+        columns[1].is_primary_key = true;
+        let primary = db::IndexInfo {
+            owner: None,
+            name: "PK_orders".to_string(),
+            columns: vec!["TenantID".to_string(), "OrderID".to_string()],
+            is_unique: true,
+            is_primary: true,
+            filter: None,
+            index_type: Some("CLUSTERED".to_string()),
+            included_columns: None,
+            comment: None,
+            key_is_expression: Vec::new(),
+            key_directions: vec!["ASC".to_string(), "DESC".to_string()],
+            visibility: None,
+            key_metadata_complete: false,
+            column_opclasses: Vec::new(),
+            key_options: Vec::new(),
+            constraint_backed: false,
+        };
+
+        let ddl = render_sqlserver_table_ddl("dbo", "orders", &columns, &[primary], &[], None);
+
+        assert!(ddl.contains("PRIMARY KEY ([TenantID], [OrderID] DESC)"), "ddl: {ddl}");
+        assert_eq!(ddl.matches("CREATE ").count(), 1, "primary index stays in the constraint: {ddl}");
     }
 
     #[test]
@@ -20811,6 +20978,11 @@ fn render_postgres_table_ddl_with_constraints_and_partition_info(
                     _ => None,
                 };
                 let mut line = format!("  {} {}", pg_ident(&c.name), serial_type.unwrap_or(&c.data_type));
+                // Like format_type, the PostgreSQL catalog query already quotes the qualified name.
+                if let Some(collation) = &c.collation {
+                    line.push_str(" COLLATE ");
+                    line.push_str(collation);
+                }
                 let generated_clause = c
                     .extra
                     .as_deref()
@@ -20865,6 +21037,14 @@ fn render_postgres_table_ddl_with_constraints_and_partition_info(
                     constraint.definition.trim()
                 ));
             }
+        }
+    }
+    // View DDL reads local definitions in the partition-tree batch instead of
+    // fetching the full constraint list for each relation. This also covers
+    // ordinary tables, which are represented by a single tree node.
+    if unique_constraints.is_empty() {
+        for (name, definition) in &partition_local_objects.unique_constraint_definitions {
+            definition_lines.push(format!("  CONSTRAINT {} {}", pg_ident(name), definition.trim()));
         }
     }
     for constraint in unique_constraints {
@@ -21338,12 +21518,16 @@ fn render_sqlserver_table_ddl_details(
         .collect();
     ddl.push_str(&col_lines.join(",\n"));
 
-    let pks: Vec<&str> = columns.iter().filter(|c| c.is_primary_key).map(|c| c.name.as_str()).collect();
-    if !pks.is_empty() {
-        ddl.push_str(&format!(
-            ",\n  PRIMARY KEY ({})",
-            pks.iter().map(|k| sqlserver_ident(k)).collect::<Vec<_>>().join(", ")
-        ));
+    // Prefer the primary index's own key list over the flattened column flags:
+    // it carries the key order and per-key sort direction that the column rows
+    // cannot represent.
+    let primary_index = indexes.iter().find(|idx| idx.is_primary && !idx.columns.is_empty());
+    let primary_keys: Vec<String> = match primary_index {
+        Some(idx) => crate::schema_diff::sqlserver_index_keys(idx),
+        None => columns.iter().filter(|c| c.is_primary_key).map(|c| sqlserver_ident(&c.name)).collect(),
+    };
+    if !primary_keys.is_empty() {
+        ddl.push_str(&format!(",\n  PRIMARY KEY ({})", primary_keys.join(", ")));
     }
     for fk_group in group_foreign_keys_by_name(fkeys) {
         let Some(first_fk) = fk_group.first() else {
@@ -21423,7 +21607,7 @@ fn render_sqlserver_table_ddl_details(
         }
         let unique = if idx.is_unique { "UNIQUE " } else { "" };
         let idx_type = idx.index_type.as_deref().map(|t| format!("{t} ")).unwrap_or_default();
-        let cols = idx.columns.iter().map(|c| sqlserver_ident(c)).collect::<Vec<_>>().join(", ");
+        let cols = crate::schema_diff::sqlserver_index_keys(idx).join(", ");
         let include = idx
             .included_columns
             .as_deref()

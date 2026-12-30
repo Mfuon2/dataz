@@ -316,6 +316,7 @@ enum ConnectionDatabaseInfoSource {
     NativeMysql(db::mysql::MySqlPool),
     NativeGaussdbDws(deadpool_postgres::Pool),
     NativePostgres(deadpool_postgres::Pool),
+    NativeSqlServer(Arc<tokio::sync::Mutex<db::sqlserver::SqlServerClient>>),
     NativeHBase(db::hbase_driver::HBaseClient),
     NativeMongo(mongodb::Client, Option<String>),
     Meilisearch(db::meilisearch_driver::MeilisearchClient),
@@ -325,6 +326,33 @@ enum ConnectionDatabaseInfoSource {
     Consul(Box<crate::consul::ConsulClient>),
     #[cfg(feature = "mq-admin")]
     MessageQueue,
+}
+
+async fn native_sqlserver_database_info(
+    client: &mut db::sqlserver::SqlServerClient,
+    current_database: Option<String>,
+) -> DatabaseConnectionInfo {
+    let product_version = db::sqlserver::execute_simple_batch_with_max_rows(
+        client,
+        "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128))",
+        Some(1),
+    )
+    .await
+    .ok()
+    .and_then(|results| {
+        results
+            .into_iter()
+            .find_map(|result| result.rows.into_iter().next())
+            .and_then(|row| row.into_iter().next())
+            .and_then(|value| value.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
+    });
+    DatabaseConnectionInfo {
+        product_name: Some("Microsoft SQL Server".to_string()),
+        product_version,
+        current_database,
+        driver_name: Some("DBX SQL Server driver".to_string()),
+        ..Default::default()
+    }
 }
 
 async fn gaussdb_dws_product_version_from_pool(pool: &deadpool_postgres::Pool) -> Option<String> {
@@ -2652,7 +2680,9 @@ impl AppState {
         let path = expand_tilde(&config.host);
         let init_script = config.init_script.clone();
         let process_limit = self.duckdb_worker_max_processes.load(Ordering::Relaxed);
-        let installed_driver = self.agent_manager.driver_native_path("duckdb");
+        let driver_key = crate::agent_catalog::agent_key(&DatabaseType::DuckDb, config.driver_profile.as_deref())
+            .unwrap_or("duckdb");
+        let installed_driver = self.agent_manager.driver_native_path(driver_key);
         let has_driver_override =
             std::env::var_os(db::duckdb_worker_process::DUCKDB_DRIVER_PATH_ENV).is_some_and(|value| !value.is_empty());
         let client = if installed_driver.is_file() && !has_driver_override {
@@ -2807,7 +2837,8 @@ impl AppState {
         }
 
         // A static tunnel has already chosen the TCP port, even if it is 1433.
-        self.http_tunnels
+        let mut client = self
+            .http_tunnels
             .with_connection_errors(host, port, |port| {
                 db::sqlserver::connect_with_port_explicit_and_init_script(
                     host,
@@ -2822,7 +2853,9 @@ impl AppState {
                 )
             })
             .await?;
-        Ok(ConnectionTestResult::success("Connection successful"))
+        let database_info =
+            native_sqlserver_database_info(&mut client, config.effective_database().map(str::to_string)).await;
+        Ok(ConnectionTestResult::success("Connection successful").with_database_info(Some(database_info)))
     }
 
     pub async fn connect_sqlserver_pool(
@@ -7389,7 +7422,10 @@ impl AppState {
             #[cfg(feature = "duckdb-sidecar")]
             if matches!(pool, PoolKind::DuckDbWorker(_)) {
                 if let Some(config) = config_for_pool_key(pool_key, &configs) {
-                    connections_by_key.entry("duckdb".to_string()).or_default().push(config.name.clone());
+                    let driver_key =
+                        crate::agent_catalog::agent_key(&DatabaseType::DuckDb, config.driver_profile.as_deref())
+                            .unwrap_or("duckdb");
+                    connections_by_key.entry(driver_key.to_string()).or_default().push(config.name.clone());
                 }
                 continue;
             }
@@ -7560,6 +7596,9 @@ impl AppState {
                 }
                 Some(PoolKind::Postgres(pool)) => Some(ConnectionDatabaseInfoSource::NativePostgres(pool.clone())),
                 Some(PoolKind::Mysql(pool, _)) => Some(ConnectionDatabaseInfoSource::NativeMysql(pool.clone())),
+                Some(PoolKind::SqlServer(client)) => {
+                    Some(ConnectionDatabaseInfoSource::NativeSqlServer(client.clone()))
+                }
                 Some(PoolKind::HBase(client)) => Some(ConnectionDatabaseInfoSource::NativeHBase(client.clone())),
                 Some(PoolKind::MongoDb(client)) => {
                     Some(ConnectionDatabaseInfoSource::NativeMongo(client.clone(), database.map(str::to_string)))
@@ -7663,6 +7702,12 @@ impl AppState {
                         ..Default::default()
                     }))
                 }
+            }
+            Some(ConnectionDatabaseInfoSource::NativeSqlServer(client)) => {
+                let mut client = client.lock().await;
+                let current_database =
+                    database.map(str::to_string).or_else(|| config.effective_database().map(str::to_string));
+                Ok(Some(native_sqlserver_database_info(&mut client, current_database).await))
             }
             Some(ConnectionDatabaseInfoSource::NativeHBase(client)) => {
                 db::hbase_driver::database_connection_info(&client).await
