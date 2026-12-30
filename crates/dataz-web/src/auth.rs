@@ -59,9 +59,13 @@ struct LoginBranding {
 }
 
 fn login_branding() -> Option<LoginBranding> {
-    let name = std::env::var("DATAZ_WEB_LOGIN_NAME").ok().map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    parse_login_branding(std::env::var("DATAZ_WEB_LOGIN_NAME").ok(), std::env::var("DATAZ_WEB_LOGIN_LOGO").ok())
+}
+
+fn parse_login_branding(name: Option<String>, logo: Option<String>) -> Option<LoginBranding> {
+    let name = name.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
     // Only expose a static asset filename. Never send a filesystem path or a remote URL to the login page.
-    let logo = std::env::var("DATAZ_WEB_LOGIN_LOGO").ok().map(|s| s.trim().to_owned()).filter(|file| {
+    let logo = logo.map(|s| s.trim().to_owned()).filter(|file| {
         let Some((stem, extension)) = file.rsplit_once('.') else { return false };
         !stem.is_empty()
             && stem.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
@@ -402,7 +406,21 @@ pub async fn auth_middleware(
 
 #[cfg(test)]
 mod tests {
-    use super::{api_path_suffix, middleware_api_path_suffix};
+    use super::{api_path_suffix, middleware_api_path_suffix, parse_login_branding};
+
+    #[test]
+    fn login_branding_is_deployment_specific_and_only_allows_local_images() {
+        let first = parse_login_branding(Some("  Demo  ".into()), Some("demo-1.PNG".into())).unwrap();
+        let second = parse_login_branding(Some("Production".into()), None).unwrap();
+        assert_eq!(first.name.as_deref(), Some("Demo"));
+        assert_eq!(first.logo.as_deref(), Some("demo-1.PNG"));
+        assert_eq!(second.name.as_deref(), Some("Production"));
+        assert!(second.logo.is_none());
+        assert!(parse_login_branding(None, None).is_none());
+        for file in ["../team.png", "https://example.org/logo.jpg", "bad.svg", ".png", "a.b.png", "team.png?x"] {
+            assert!(parse_login_branding(Some(" ".into()), Some(file.into())).is_none());
+        }
+    }
 
     #[test]
     fn api_path_suffix_handles_root_api_paths() {

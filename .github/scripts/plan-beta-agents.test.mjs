@@ -93,6 +93,15 @@ test("a client-only beta stays in draft after agents-latest moved but the regist
   assert.equal(recovered.status, 0, recovered.stderr);
 });
 
+test("ordinary beta builds verify the signed stable driver release without tagging beta code", (t) => {
+  const { git, commit, plan } = checkout(t);
+  commit("agents/drivers/kingbase-go/main.go", "new");
+  git("update-ref", "refs/remotes/origin/stable", "HEAD^");
+  const result = plan({ VERIFY_EXISTING_AGENTS: "true" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.output, expectedPlan(git,"agents-v0.2.10",false));
+});
+
 test("older, non-stable and non-beta sources cannot replace shared drivers", (t) => {
   const { git, commit, plan } = checkout(t);
   commit("agents/drivers/kingbase-go/main.go", "new");
@@ -155,11 +164,11 @@ function checkGate(runs, tag = "agents-v1.2.3", sha = "abc", beta = sha) {
   const publish = workflow.slice(workflow.indexOf("\n  publish:\n"));
   const gate = publish.slice(0, publish.indexOf("- name: Publish signed GitHub release"));
   assert.match(gate, /needs: \[release-ready,/);
-  assert.match(gate, /if: inputs.release_agents/);
+  assert.ok(gate.includes("if: contains(inputs.release_tag, '-beta.')"));
   assert.ok(gate.includes("Wait for the matching Agents Release ${{ needs.release-ready.outputs.agent_tag }} at ${{ needs.release-ready.outputs.agent_sha }}"));
   assert.match(gate, /AGENT_TAG: \$\{\{ needs.release-ready.outputs.agent_tag \}\}/);
   assert.match(gate, /AGENT_SHA: \$\{\{ needs.release-ready.outputs.agent_sha \}\}/);
-  const script = gate.split("run: |\n")[1];
+  const script = gate.split("run: |\n")[1].split("      - name:")[0];
   return spawnSync("bash", ["-c", `
     gh() {
       [[ "$2" == "repos/example/dbx/actions/workflows/agents-release.yml/runs?head_sha=$AGENT_SHA" ]] || return 1
@@ -190,5 +199,27 @@ test("the publish gate requires a successful Agents Release for both the tag and
     const failed = checkGate([{ ...run, conclusion }]);
     assert.notEqual(failed.status, 0);
     assert.match(failed.stdout, /Recover agents-v1.2.3/);
+  }
+});
+
+test("beta publication rejects a missing or different signed registry", () => {
+  const block = workflow.split("- name: Check that the signed registry reached the shared release")[1].split("- name: Publish signed GitHub release")[0];
+  const script = block.split("run: |\n")[1];
+  const dir = mkdtempSync(join(tmpdir(), "dataz-registry-"));
+  const digest = "sha256:" + "a".repeat(64);
+  try {
+    for (const latest of [digest, "", "sha256:" + "b".repeat(64)]) {
+      const check = spawnSync("bash", ["-c", `
+        gh() {
+          [[ "$*" == *agent-registry.signed.json* ]] || return 1
+          if [[ "$3" == agents-latest ]]; then echo "$LATEST"; else echo "$VERSIONED"; fi
+        }
+      ` + script], {
+        env: { ...process.env, RUNNER_TEMP: dir, AGENT_TAG: "agents-v1.2.3", GITHUB_REPOSITORY: "example/dataz", LATEST: latest, VERSIONED: digest },
+      });
+      assert.equal(check.status === 0, latest === digest);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

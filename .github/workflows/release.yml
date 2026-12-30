@@ -50,7 +50,7 @@ jobs:
 
       - name: Checkout daily beta with agent history
         id: beta-source
-        if: inputs.release_agents
+        if: contains(inputs.release_tag, '-beta.')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
@@ -58,6 +58,8 @@ jobs:
       - name: Detect unpublished driver changes
         id: agents
         if: steps.beta-source.outcome == 'success'
+        env:
+          VERIFY_EXISTING_AGENTS: ${{ !inputs.release_agents }}
         run: node .github/scripts/plan-beta-agents.mjs
       # The default GITHUB_TOKEN would suppress the agents-v* push workflow.
       - name: Create Dataz bot tag token
@@ -615,7 +617,7 @@ jobs:
       # Let the two builds run in parallel. A versioned GitHub release exists
       # before asset upload and registry promotion, so check the workflow result.
       - name: Wait for the matching Agents Release ${{ needs.release-ready.outputs.agent_tag }} at ${{ needs.release-ready.outputs.agent_sha }}
-        if: inputs.release_agents
+        if: contains(inputs.release_tag, '-beta.')
         timeout-minutes: 60
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -644,6 +646,20 @@ jobs:
           done
           echo "::error::Timed out waiting for $AGENT_TAG."
           exit 1
+
+      - name: Check that the signed registry reached the shared release
+        if: contains(inputs.release_tag, '-beta.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENT_TAG: ${{ needs.release-ready.outputs.agent_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tag in "$AGENT_TAG" agents-latest; do
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "agent-registry.signed.json" and .size > 0) | .digest' > "$RUNNER_TEMP/$tag.digest"
+            grep -Eq '^sha256:[0-9a-f]{64}$' "$RUNNER_TEMP/$tag.digest"
+          done
+          cmp "$RUNNER_TEMP/$AGENT_TAG.digest" "$RUNNER_TEMP/agents-latest.digest"
 
       - name: Publish signed GitHub release
         env:

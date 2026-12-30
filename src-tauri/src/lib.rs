@@ -72,7 +72,7 @@ use tauri_plugin_opener::OpenerExt;
 
 // tray-icon on Linux builds its shared temporary PNG name from this id; a
 // generic id collides with other Tauri apps. Keep it app-specific (#17382).
-const DESKTOP_TRAY_ID: &str = "dbx-main-tray";
+const DESKTOP_TRAY_ID: &str = "dataz-main-tray";
 const APP_CLOSE_REQUESTED_EVENT: &str = "dbx-app-close-requested";
 #[cfg(target_os = "macos")]
 const APP_MENU_QUIT_ID: &str = "app-menu-quit";

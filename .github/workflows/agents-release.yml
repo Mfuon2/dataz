@@ -72,7 +72,7 @@ jobs:
             echo "Building every agent and runtime for the first Dataz agent release"
             PREV_TAG=$(git rev-list --max-parents=0 HEAD | head -n 1)
             ARGS=(--prev-tag "$PREV_TAG" --migrated-first-release true --skip-bump)
-          elif ! gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          elif ! gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx 'agent-registry.signed.json' >/dev/null; then
             echo "Previous release for $PREV_TAG is missing; all agent artifacts will be rebuilt from source."
             ARGS=(--prev-tag "$PREV_TAG" --previous-release-missing true)
           else

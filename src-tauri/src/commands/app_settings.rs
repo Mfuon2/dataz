@@ -716,7 +716,7 @@ pub async fn export_frontend_debug_logs(
         let Some(destination) = app
             .dialog()
             .file()
-            .set_file_name(format!("dbx-debug-log-{}.txt", chrono::Local::now().format("%Y%m%d-%H%M%S")))
+            .set_file_name(format!("dataz-debug-log-{}.txt", chrono::Local::now().format("%Y%m%d-%H%M%S")))
             .add_filter("Text", &["txt", "log"])
             .blocking_save_file()
         else {

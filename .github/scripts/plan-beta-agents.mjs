@@ -11,13 +11,19 @@ function git(...args) {
 
 function plan() {
   const { GITHUB_SHA: sha, GITHUB_REF_NAME: beta } = process.env;
-  if (!/^v\d+\.\d+\.\d+-beta\.\d{8}\.\d+$/.test(beta) || git("rev-parse", "HEAD") !== sha || git("merge-base", "origin/stable", "HEAD") !== sha) {
+  const verifyOnly = process.env.VERIFY_EXISTING_AGENTS === "true";
+  if (!/^v\d+\.\d+\.\d+-beta\.\d{8}\.\d+$/.test(beta) || git("rev-parse", "HEAD") !== sha || (!verifyOnly && git("merge-base", "origin/stable", "HEAD") !== sha)) {
     throw new Error("Only a beta tag built from stable can publish shared agents.");
   }
 
   const [previous] = agentReleaseTags();
   if (!previous) throw new Error("Cannot determine the previous agents release.");
   const previousSha = git("rev-parse", previous + "^{commit}");
+  // Normal Dataz betas verify the published registry. Only stable commits can create shared driver tags.
+  if (verifyOnly) {
+    if (git("merge-base", "origin/stable", previous) !== previousSha) throw new Error("The agents release is outside stable.");
+    return {tag: previous,sha: previousSha,create: false};
+  }
   // Reruns must wait for the original build, even if it failed after tagging.
   if (previousSha === sha) return { tag: previous, sha, create: false };
   if (git("merge-base", previous, "HEAD") !== previousSha) {
