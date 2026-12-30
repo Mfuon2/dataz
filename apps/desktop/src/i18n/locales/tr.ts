@@ -1617,6 +1617,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Girilen parolalar eşleşmiyor.",
     expiredPasswordSubmit: "Parolayı güncelle ve bağlan",
     expiredPasswordSubmitting: "Parola güncelleniyor...",
+    agentStartupTrustDirHint: "Agent başlatma hatası, güvenlik yazılımının Dataz Agent dosyalarını tarıyor veya engelliyor olmasından kaynaklanabilir. Lütfen aşağıdaki dizini güvenlik yazılımınızın güvenilen bölgelerine (beyaz listesine) ekleyin ve ardından yeniden deneyin: {dir}",
     disconnectSelectedPartialFailures: "{succeeded} bağlantı kesildi, {failed} başarısız oldu: {failures}",
     disconnectAllFailed: "Bağlantı kesilemedi: {failures}",
   },
@@ -3551,6 +3552,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "Yüklemede %10 indirim",
     apinebulaDescription:
       "APINebula, Galaxy Recording Bureau'nun kurumsal yapay zeka birleştirme platformudur: Claude, GPT, Gemini ve diğer tam kapasiteli modellere tek API ile, kararlı ve uygun fiyatla, liste fiyatının %60'ından başlayan fiyatlarla erişim sağlar; yüksek eşzamanlılık, resmi sözleşme, kurumsal ödeme ve fatura desteği sunar.\n🎁 Bu bağlantıdan kaydolun ve bakiye yüklerken dataz promosyon kodunu girerek %10 indirim kazanın.",
+    modelgoDescription: "ModelGo ile tek bir API anahtarı üzerinden Claude, GPT, Gemini, DeepSeek ve en yeni görüntü, ses ve video modellerine erişin.",
     x6aiSponsored: "%20 indirim",
     x6aiDescription:
       "x6.ai, Claude, GPT, Gemini, Grok ve Çin'in önde gelen modelleri dahil 100'den fazla modeli tek bir anahtarla bağlar; önbellek isabet oranı en az %91 olarak garanti edilir. İstemci tek tıkla indirilip giriş yapılır, yapılandırma gerekmez; üyelik ayda 5 $'dan başlar ve Alipay, Visa, Mastercard desteklenir.",
@@ -3580,6 +3582,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Çaba değerini girin",
     effortUnsupported: "Bu model yapılandırılabilir çabayı desteklemiyor",
     configNameEmpty: "Yapılandırma adı boş olamaz",
+    apiKeyRequired: "Bu sağlayıcı bir API Key gerektirir. Kimlik doğrulaması olmayan kendi barındırdığınız bir endpoint için OpenAI Compatible seçin.",
     configNameExists: "'{name}' adlı yapılandırma zaten var",
     deepLinkInvalid: "Yapay zekâ yapılandırma bağlantısı açılamadı: {message}",
     deepLinkClipboardTitle: "API Anahtarını İçe Aktar",

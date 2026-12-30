@@ -35,6 +35,19 @@ jobs:
           if [[ "$RELEASE_TAG" == *-beta.* ]]; then branch=beta; fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]]
 
+  kylin-beta:
+    # Upload to the same draft as the desktop matrix. Stable packages are
+    # rebuilt by Publish Packages, including for plain version tags.
+    permissions:
+      contents: write
+    needs: release-ready
+    if: contains(inputs.release_tag || github.ref_name, '-beta.')
+    uses: ./.github/workflows/kylin-compat.yml
+    with:
+      release_tag: ${{ inputs.release_tag || github.ref_name }}
+      source_ref: ${{ inputs.release_tag || github.ref }}
+
+
   build:
     environment: ${{ startsWith(matrix.platform, 'macos') && 'dataz-apple' || 'dataz-r2' }}
     name: build (${{ matrix.platform }}, ${{ matrix.target }})

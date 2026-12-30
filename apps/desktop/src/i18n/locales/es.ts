@@ -2514,6 +2514,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Las contraseñas introducidas no coinciden.",
     expiredPasswordSubmit: "Actualizar contraseña y conectar",
     expiredPasswordSubmitting: "Actualizando la contraseña...",
+    agentStartupTrustDirHint: "El inicio del Agent falló, posiblemente porque el software de seguridad está escaneando o bloqueando los archivos del Agent de Dataz. Añada el siguiente directorio a la zona de confianza (lista blanca) del software de seguridad y vuelva a intentarlo: {dir}",
     disconnectSelectedPartialFailures: "Se desconectaron {succeeded} conexiones, {failed} fallidas: {failures}",
     disconnectAllFailed: "Error al desconectar: {failures}",
   },
@@ -4773,6 +4774,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "10 % de descuento en recargas",
     apinebulaDescription:
       "APINebula es una plataforma empresarial de agregación de IA de Galaxy Recording Bureau: Claude, GPT, Gemini y otros modelos a plena capacidad con una sola API, estable y económica, desde el 60 % del precio de lista, con alta concurrencia, contrato formal, pago corporativo y facturación.\n🎁 Regístrate con este enlace e introduce el código promocional dataz al recargar para obtener un 10 % de descuento.",
+    modelgoDescription: "Con una sola clave de API, ModelGo ofrece acceso a Claude, GPT, Gemini, DeepSeek y los últimos modelos de imagen, voz y vídeo.",
     x6aiSponsored: "cupón 20 %",
     x6aiDescription:
       "x6.ai conecta Claude, GPT, Gemini, Grok y más de 100 modelos populares, incluidos los principales modelos chinos, con una sola clave, con una tasa de acierto de caché garantizada de al menos el 91%. El cliente se descarga e inicia sesión con un clic sin configuración; la membresía cuesta desde $5/mes y acepta Alipay, Visa y Mastercard.",
@@ -4802,6 +4804,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Introducir valor de esfuerzo",
     effortUnsupported: "Este modelo no admite esfuerzo configurable",
     configNameEmpty: "El nombre de la configuración no puede estar vacío",
+    apiKeyRequired: "Este proveedor requiere una API Key. Para un endpoint autoalojado sin autenticación, elige OpenAI Compatible.",
     configNameExists: "El nombre de la configuración '{name}' ya existe",
     deepLinkInvalid: "No se pudo abrir el enlace de configuración de IA: {message}",
     deepLinkClipboardTitle: "Importar API key",

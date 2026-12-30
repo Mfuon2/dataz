@@ -644,6 +644,7 @@ export interface AppSupportInfo {
   osVersion?: string | null;
   arch: string;
   userAgent?: string;
+  kylin?: { glibc: string; gtk: string; webkit: string; packages?: string[] };
   databaseTypes?: string[];
   localDriverVersions?: Array<{ dbType: string; version: string }>;
   aiProviders?: string[];

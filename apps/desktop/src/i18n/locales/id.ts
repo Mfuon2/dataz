@@ -1879,6 +1879,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Kata sandi yang dimasukkan tidak cocok.",
     expiredPasswordSubmit: "Perbarui kata sandi dan sambungkan",
     expiredPasswordSubmitting: "Memperbarui kata sandi...",
+    agentStartupTrustDirHint: "Agent gagal dimulai mungkin karena perangkat lunak keamanan sedang memindai atau memblokir file Agent Dataz. Tambahkan direktori berikut ke daftar tepercaya (whitelist) perangkat lunak keamanan, lalu coba lagi: {dir}",
     disconnectSelectedPartialFailures: "Berhasil memutus {succeeded} koneksi, {failed} gagal: {failures}",
     disconnectAllFailed: "Gagal memutus: {failures}",
   },
@@ -3895,6 +3896,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "Diskon 10% untuk top-up",
     apinebulaDescription:
       "APINebula adalah platform agregasi AI tingkat perusahaan dari Galaxy Recording Bureau: Claude, GPT, Gemini, dan model berkapasitas penuh lainnya lewat satu API yang stabil dan hemat, mulai dari 60% harga resmi, dengan konkurensi tinggi, kontrak formal, pembayaran korporat, dan faktur.\n🎁 Daftar lewat tautan ini dan masukkan kode promo dataz saat top-up untuk diskon 10%.",
+    modelgoDescription: "Dengan satu kunci API ModelGo, Anda dapat mengakses Claude, GPT, Gemini, DeepSeek serta model gambar, suara, dan video terbaru.",
     x6aiSponsored: "kupon diskon 20%",
     x6aiDescription:
       "x6.ai menghubungkan Claude, GPT, Gemini, Grok, dan 100+ model populer termasuk model utama Tiongkok dengan satu kunci, dengan tingkat cache hit yang dijamin minimal 91%. Klien diunduh dan masuk dengan sekali klik tanpa konfigurasi; keanggotaan mulai $5/bulan dan mendukung Alipay, Visa, serta Mastercard.",
@@ -3924,6 +3926,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Masukkan nilai effort",
     effortUnsupported: "Model ini tidak mendukung effort yang dapat dikonfigurasi",
     configNameEmpty: "Nama konfigurasi tidak boleh kosong",
+    apiKeyRequired: "Penyedia ini memerlukan API Key. Untuk endpoint yang dihosting sendiri tanpa autentikasi, pilih OpenAI Compatible.",
     configNameExists: "Nama konfigurasi '{name}' sudah ada",
     deepLinkInvalid: "Tidak dapat membuka tautan konfigurasi AI: {message}",
     deepLinkClipboardTitle: "Impor API Key",

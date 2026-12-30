@@ -2384,6 +2384,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Les mots de passe saisis ne correspondent pas.",
     expiredPasswordSubmit: "Mettre à jour le mot de passe et se connecter",
     expiredPasswordSubmitting: "Mise à jour du mot de passe...",
+    agentStartupTrustDirHint: "L'échec du démarrage de l'Agent peut être dû à un logiciel de sécurité qui analyse ou bloque les fichiers Agent de Dataz. Veuillez ajouter le répertoire suivant à la zone de confiance (liste blanche) de votre logiciel de sécurité, puis réessayez : {dir}",
     disconnectSelectedPartialFailures: "Déconnecté {succeeded} connexions, {failed} échecs : {failures}",
     disconnectAllFailed: "Échec de la déconnexion : {failures}",
   },
@@ -4715,6 +4716,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Saisissez la valeur d'effort",
     effortUnsupported: "Ce modèle ne prend pas en charge un effort configurable",
     configNameEmpty: "Le nom de la configuration ne peut pas être vide",
+    apiKeyRequired: "Ce fournisseur nécessite une API Key. Pour un point de terminaison auto-hébergé sans authentification, choisissez OpenAI Compatible.",
     configNameExists: "Le nom de configuration '{name}' existe déjà",
     deepLinkInvalid: "Impossible d'ouvrir le lien de configuration de l'IA : {message}",
     deepLinkClipboardTitle: "Importer la clé d'API",
@@ -5274,6 +5276,7 @@ export default withEnglishFallback({
     skillsExpand: "Développer les compétences sélectionnées",
     skillsSelectedCount: "{count} compétences sélectionnées",
     unpinConversation: "Désépingler la conversation",
+    modelgoDescription: "Avec une seule clé API, ModelGo donne accès à Claude, GPT, Gemini, DeepSeek et aux derniers modèles pour l’image, la voix et la vidéo.",
     x6aiDescription:
       "x6.ai connecte Claude, GPT, Gemini, Grok et plus de 100 modèles grand public avec une seule clé API, avec un taux de cache garanti d'au moins 91 %. Le client se télécharge et se connecte en un clic, sans configuration ; l'abonnement démarre à 5 $/mois et prend en charge Alipay, Visa et Mastercard.",
     apinebulaSponsored: "10 % de remise sur la recharge",

@@ -172,6 +172,7 @@ import { EDITOR_FONT_FAMILY_CSS_VAR, EDITOR_FONT_SIZE_CSS_VAR, createRunStatemen
 import { MAX_SQL_EDITOR_LINE_HEIGHT, MIN_SQL_EDITOR_LINE_HEIGHT, SQL_EDITOR_LINE_HEIGHT_CSS_VAR } from "@/lib/editor/sqlEditorLineHeight";
 import { orderAiConfigsForDisplay } from "@/lib/ai/aiConfigOrdering";
 import { isAiConnectionTestConfigCurrent } from "@/lib/ai/aiConnectionTest";
+import { getAiConfigRequiresApiKey, isAiConfigMissingRequiredApiKey } from "@/lib/ai/aiConfigCandidates";
 import { aiTestErrorPresentationOf } from "@/lib/ai/aiErrorPresentation";
 import { formatAiInlineMarkdownFragment, handleAiMarkdownLinkClick } from "@/lib/ai/aiMarkdown";
 import { MAX_AGENT_TURNS_DEFAULT, MAX_AGENT_TURNS_MAX, MAX_AGENT_TURNS_MIN, maxAgentTurnsOutOfRange, normalizeMaxAgentTurns } from "@/lib/ai/maxAgentTurns";
@@ -189,6 +190,7 @@ import { importClipboardApiKeyAfterConfirmation, type AiConfigDeepLinkDraft } fr
 import { clearDebugLogs as clearStoredDebugLogs, downloadDebugLogs, getDebugLogBundleText } from "@/lib/backend/debugLog";
 import {
   aiTestConnection,
+  aiListModels,
   loadCcSwitchAiConfigs,
   loadMagpieAiConfigs,
   checkMcpServerStatus,
@@ -7762,6 +7764,9 @@ const aiEditApiKey = ref("");
 const aiEditAuthMethod = ref<AiAuthMethod>("api-key");
 const aiEditEndpoint = ref("");
 const aiEditModel = ref("");
+const aiEditModelOptions = ref<string[]>([]);
+const aiEditModelCatalogStatus = ref<"idle" | "loading" | "ready" | "error">("idle");
+let aiEditModelRequestId = 0;
 const aiEditLegacyModels = ref<AiConfiguredModel[]>([]);
 const aiEditApiStyle = ref<AiApiStyle>("completions");
 const aiEditCustomHeaderRows = ref<AiHeaderRow[]>([]);
@@ -7880,7 +7885,7 @@ const aiEditCliEnvRows = computed(() => {
 watch(aiIsCliProvider, (isCliProvider) => {
   if (isCliProvider) void ensureCliMcpStatus();
 });
-const aiRequiresApiKey = computed(() => selectedAiProviderPreset.value.requiresApiKey);
+const aiRequiresApiKey = computed(() => getAiConfigRequiresApiKey(aiEditProvider.value, aiEditEndpoint.value));
 const aiUsesConfigurableAnthropicAuth = computed(() => aiEditProvider.value === "claude" || aiEditProvider.value === "anthropic-compatible" || (aiEditProvider.value === "custom" && aiAnthropicMessagesMode.value));
 const aiUsesCompatibleAnthropicApi = computed(() => aiEditProvider.value === "anthropic-compatible" || (aiEditProvider.value === "custom" && aiAnthropicMessagesMode.value));
 const aiSupportsAuthMethod = computed(() => aiUsesConfigurableAnthropicAuth.value);
@@ -8064,6 +8069,28 @@ function currentAiEditConfig() {
     qoderCliPath: aiEditQoderCliPath.value.trim() || undefined,
     qoderCliEnv: aiIsQoderCli.value ? cliEnvFromRows(aiEditQoderCliEnvRows.value) : {},
   };
+}
+
+watch([settingsVisible, activeSettingsTab, aiConfigListMode, aiEditConfigId, () => JSON.stringify({ ...currentAiEditConfig(), model: "" })], () => {
+  aiEditModelRequestId += 1;
+  aiEditModelOptions.value = [];
+  aiEditModelCatalogStatus.value = "idle";
+});
+
+async function aiOpenDefaultModelPicker(open: boolean) {
+  if (!open || aiEditModelCatalogStatus.value === "loading" || aiEditModelCatalogStatus.value === "ready") return;
+  if (!aiEditEndpoint.value.trim() || isAiConfigMissingRequiredApiKey(aiEditApiKey.value, aiRequiresApiKey.value) || aiHeadersValidationError.value) return;
+
+  const requestId = ++aiEditModelRequestId;
+  aiEditModelCatalogStatus.value = "loading";
+  try {
+    const models = await aiListModels(currentAiEditConfig());
+    if (requestId !== aiEditModelRequestId) return;
+    aiEditModelOptions.value = [...new Set(models.map((model) => model.id.trim()).filter(Boolean))];
+    aiEditModelCatalogStatus.value = "ready";
+  } catch {
+    if (requestId === aiEditModelRequestId) aiEditModelCatalogStatus.value = "error";
+  }
 }
 
 function syncAiEditState() {
@@ -8252,6 +8279,10 @@ async function aiSaveConfig() {
   }
   if (aiHeadersValidationError.value) {
     toast(aiHeadersValidationError.value, 3000);
+    return;
+  }
+  if (isAiConfigMissingRequiredApiKey(aiEditApiKey.value, aiRequiresApiKey.value)) {
+    toast(t("ai.apiKeyRequired"), 3000);
     return;
   }
 
@@ -14396,8 +14427,25 @@ onUnmounted(() => {
 
                 <!-- Default Model -->
                 <div v-if="!aiIsCcSwitchProvider && !aiIsCliProvider" class="grid grid-cols-3 items-center gap-3">
-                  <Label class="text-right text-xs">{{ t("ai.defaultModel") }}</Label>
-                  <Input v-model="aiEditModel" autocomplete="off" class="col-span-2 h-8 text-xs" :placeholder="t('ai.manualModelPlaceholder')" />
+                  <Label for="ai-default-model" class="text-right text-xs">{{ t("ai.defaultModel") }}</Label>
+                  <div class="col-span-2 flex min-w-0 gap-2">
+                    <Input id="ai-default-model" v-model="aiEditModel" autocomplete="off" class="h-8 min-w-0 flex-1 text-xs" :placeholder="t('ai.manualModelPlaceholder')" />
+                    <SearchableSelect
+                      v-model="aiEditModel"
+                      :options="aiEditModelOptions"
+                      :placeholder="t('ai.selectModel')"
+                      :search-placeholder="t('ai.searchModels')"
+                      :empty-text="aiEditModelCatalogStatus === 'error' ? t('ai.modelLoadFailed') : t(aiEditModelOptions.length ? 'ai.noModelMatch' : 'ai.noModels')"
+                      :loading="aiEditModelCatalogStatus === 'loading'"
+                      :loading-text="t('ai.loadingModels')"
+                      :disabled="!aiEditEndpoint.trim() || isAiConfigMissingRequiredApiKey(aiEditApiKey, aiRequiresApiKey) || !!aiHeadersValidationError"
+                      trigger-class="h-8 w-auto shrink-0 text-xs"
+                      list-class="w-72 max-w-[calc(100vw-2rem)]"
+                      @update:open="aiOpenDefaultModelPicker"
+                    >
+                      <template #trigger-label>{{ t("ai.selectModel") }}</template>
+                    </SearchableSelect>
+                  </div>
                 </div>
 
                 <!-- Context Window -->

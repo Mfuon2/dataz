@@ -535,3 +535,10 @@ test("coverage audit rejects lost features, omitted packages, and overlapping gr
   assert.throws(() => assertCoverage(overlap), /wrong packages/);
   assert.deepEqual(parseCoverage("dataz-core v0.1.0 (/fixture)|default,openapi\n"), { "dataz-core": ["default", "openapi"] });
 });
+
+test("CMD installer changes exercise Windows in CI", () => {
+  for (const file of ["docs/public/install-mcp.cmd", ".github/scripts/install-mcp-cmd.test.mjs"]) {
+    const result = plan([file]);
+    assert.equal(result.windows_standard, true, file);
+  }
+});

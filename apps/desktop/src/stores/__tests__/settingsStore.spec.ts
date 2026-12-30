@@ -1795,7 +1795,7 @@ describe("settingsStore AI API key normalization", () => {
   it("adds x6.ai as a sponsored partner preset above AstraFlow", () => {
     const preset = getAiProviderPresetOption("x6ai");
 
-    expect(AI_PROVIDER_PARTNER_PRESETS.map((candidate) => candidate.id)).toEqual(["apinebula", "hualong-ai", "x6ai", "astraflow", "packyapi"]);
+    expect(AI_PROVIDER_PARTNER_PRESETS.map((candidate) => candidate.id)).toEqual(["apinebula", "hualong-ai", "modelgo", "x6ai", "astraflow", "packyapi"]);
     expect(preset).toMatchObject({
       id: "x6ai",
       label: "x6.ai",

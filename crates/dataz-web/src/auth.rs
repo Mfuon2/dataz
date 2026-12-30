@@ -287,6 +287,7 @@ pub async fn change_password(
         }
         sessions.retain(|token| *token == current_token);
     }
+    crate::routes::desktop_transactions::revoke_logged_out(&state).await;
 
     Ok((StatusCode::OK, Json(serde_json::json!({"ok": true}))).into_response())
 }
@@ -298,6 +299,7 @@ pub async fn logout(State(state): State<Arc<WebState>>, req: Request<axum::body:
             sessions.remove(&token);
             dataz_core::query::pl_debug::pl_debug_revoke_web_owner_core(&state.app, &token);
         }
+        crate::routes::desktop_transactions::revoke_logged_out(&state).await;
         // Logout only clears the temporary passwords of the current login session; other sessions and desktop credentials are unaffected.
         state.app.session_credentials.clear_owner(&token);
     }

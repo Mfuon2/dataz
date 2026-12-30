@@ -1,10 +1,10 @@
 import type { DocsLang } from "./i18n";
 
 export type InstallLang = DocsLang;
-export type BrowserStaticArch = "x64" | "arm64";
+export type LinuxArch = "x64" | "arm64";
 
-export type BrowserStaticDownload = {
-  arch: BrowserStaticArch;
+export type LinuxDownload = {
+  arch: LinuxArch;
   href: string;
 };
 
@@ -18,7 +18,7 @@ export type InstallOption = {
   badge?: string;
   href: string;
   action?: "download" | "instructions";
-  browserStaticDownloads?: BrowserStaticDownload[];
+  linuxDownloads?: LinuxDownload[];
 };
 
 type DownloadArtifact = {
@@ -31,7 +31,7 @@ type DownloadArtifact = {
   badges?: Record<InstallLang, string>;
   suffix: string;
   action?: "download" | "instructions";
-  browserStaticSuffixes?: Record<BrowserStaticArch, string>;
+  linuxSuffixes?: Record<LinuxArch, string>;
 };
 
 const DOWNLOAD_BASE_URL = "https://github.com/Mfuon2/dataz/releases/download";
@@ -90,6 +90,16 @@ const downloadArtifacts: DownloadArtifact[] = [
     suffix: "arm64.AppImage",
   },
   {
+    id: "linux-deb",
+    iconId: "linux",
+    labels: { en: "Linux DEB · Kylin / UOS" },
+    descriptions: { en: "Standard or compatibility build (glibc ≥ 2.28)" },
+    suffix: "amd64.deb",
+    action: "instructions",
+    linuxSuffixes: { x64: "amd64.deb", arm64: "arm64.deb" },
+  },
+
+  {
     id: "linux-browser",
     iconId: "linux",
     labels: { en: "Linux browser package", },
@@ -97,7 +107,7 @@ const downloadArtifacts: DownloadArtifact[] = [
     badges: { en: "Guide", },
     suffix: "x64-browser-static.tar.gz",
     action: "instructions",
-    browserStaticSuffixes: {
+    linuxSuffixes: {
       x64: "x64-browser-static.tar.gz",
       arm64: "arm64-browser-static.tar.gz",
     },
@@ -145,9 +155,9 @@ export function createInstallOptions(lang: InstallLang, version: string, release
     badge: artifact.badges?.[lang],
     href: `${DOWNLOAD_BASE_URL}/${directory}/dataz_${fileVersion}_${modern ? releaseSuffixes[artifact.id] ?? artifact.suffix : artifact.suffix}?v=${version}`,
     action: artifact.action ?? "download",
-    browserStaticDownloads: artifact.browserStaticSuffixes
-      ? Object.entries(artifact.browserStaticSuffixes).map(([arch, suffix]) => ({
-          arch: arch as BrowserStaticArch,
+    linuxDownloads: artifact.linuxSuffixes
+      ? Object.entries(artifact.linuxSuffixes).map(([arch, suffix]) => ({
+          arch: arch as LinuxArch,
           href: `${DOWNLOAD_BASE_URL}/${directory}/dataz_${version}_${suffix}?v=${version}`,
         }))
       : undefined,

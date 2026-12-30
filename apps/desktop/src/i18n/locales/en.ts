@@ -2433,6 +2433,7 @@ export default {
     customJavaPathEmpty: "Custom Java runtime path is empty. Please choose a Java executable.",
     agentJavaTooOld: "This driver requires Java 21. Use dataz managed JRE 21 or select a Java 21 executable in Driver Manager.",
     agentDriverUpdateConnectionHint: "A built-in driver update is available for this connection. The connection failure may be related to an outdated local driver. Update the corresponding driver in Driver Manager, then retry.",
+    agentStartupTrustDirHint: "Agent startup may be failing because security software is scanning or blocking Dataz agent files. Add the following directory to your security software's trusted list (allowlist), then retry: {dir}",
     jdbcPluginNotInstalled: "JDBC plugin is not installed. Install the optional JDBC plugin to use this connection.",
     connectFailedTitle: "Connection failed",
     fullErrorMessage: "Full error message",
@@ -5072,6 +5073,7 @@ export default {
     apinebulaSponsored: "10% off top-ups",
     apinebulaDescription:
       "APINebula is an enterprise-grade AI aggregation platform from Galaxy Recording Bureau, offering stable, cost-effective access to Claude, GPT, Gemini and other full-capacity models through a single API, from as low as 60% of list price, with high concurrency, formal contracts, corporate payment and invoicing.\n🎁 Register through this link and enter the promo code dataz when topping up for 10% off.",
+    modelgoDescription: "ModelGo gives you access to Claude, GPT, Gemini, DeepSeek and the latest image, speech and video models with one API key.",
     x6aiSponsored: "20% off coupon",
     x6aiDescription: "x6.ai connects Claude, GPT, Gemini, Grok, and 100+ mainstream models with a single API key, with a guaranteed cache hit rate of at least 91%. The client downloads and signs in in one click with no setup; membership starts at $5/month and supports Alipay, Visa, and Mastercard.",
     astraflowDescription: "AstraFlow by UCloud provides access to 200+ mainstream AI models with a single API key, compatible with the OpenAI API.",
@@ -5100,6 +5102,7 @@ export default {
     customEffortPlaceholder: "Enter effort value",
     effortUnsupported: "This model does not support configurable effort",
     configNameEmpty: "Config name cannot be empty",
+    apiKeyRequired: "This provider requires an API Key. For a self-hosted endpoint without authentication, choose OpenAI Compatible.",
     configNameExists: "Config name '{name}' already exists",
     deepLinkInvalid: "Unable to open AI configuration link: {message}",
     deepLinkClipboardTitle: "Import API Key",

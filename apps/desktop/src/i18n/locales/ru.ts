@@ -2424,6 +2424,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Введенные пароли не совпадают.",
     expiredPasswordSubmit: "Обновить пароль и подключиться",
     expiredPasswordSubmitting: "Обновление пароля...",
+    agentStartupTrustDirHint: "Сбой запуска агента может быть вызван тем, что программа безопасности сканирует или блокирует файлы агента Dataz. Добавьте следующий каталог в доверенную зону (белый список) программы безопасности и повторите попытку: {dir}",
     disconnectSelectedPartialFailures: "Отключено {succeeded} подключений, {failed} не удалось: {failures}",
     disconnectAllFailed: "Ошибка отключения: {failures}",
   },
@@ -4715,6 +4716,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "Скидка 10% на пополнение",
     apinebulaDescription:
       "APINebula — корпоративная платформа-агрегатор ИИ от Galaxy Recording Bureau: Claude, GPT, Gemini и другие модели в полной мощности через один API, стабильно и выгодно, от 60% прайсовой цены, с высокой параллельностью, официальным договором, безналичной оплатой и закрывающими документами.\n🎁 Зарегистрируйтесь по этой ссылке и введите промокод dataz при пополнении — скидка 10%.",
+    modelgoDescription: "Один ключ API ModelGo даёт доступ к Claude, GPT, Gemini, DeepSeek и новейшим моделям для работы с изображениями, речью и видео.",
     x6aiSponsored: "скидка 20%",
     x6aiDescription:
       "x6.ai подключает Claude, GPT, Gemini, Grok и более 100 популярных моделей, включая ведущие китайские, по одному ключу с гарантированной долей попаданий в кэш не ниже 91%. Клиент скачивается и входит в один клик без настройки; подписка от $5 в месяц, поддерживаются Alipay, Visa и Mastercard.",
@@ -4803,6 +4805,7 @@ export default withEnglishFallback({
     customEffortPlaceholder: "Введите значение усилия",
     effortUnsupported: "Эта модель не поддерживает настройку усилий",
     configNameEmpty: "Название конфигурации не может быть пустым",
+    apiKeyRequired: "Этому провайдеру требуется API Key. Для локально размещённого эндпоинта без аутентификации выберите OpenAI Compatible.",
     configNameExists: "Конфигурация с именем '{name}' уже существует",
     deepLinkInvalid: "Не удалось открыть ссылку конфигурации ИИ: {message}",
     deepLinkClipboardTitle: "Импорт ключа API",
