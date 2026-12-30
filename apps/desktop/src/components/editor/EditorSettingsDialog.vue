@@ -485,7 +485,7 @@ import {
 import { apiUrl, webPath } from "@/lib/common/webPath";
 import { DEFAULT_DATA_GRID_FONT_FAMILY, DEFAULT_UI_FONT_FAMILY, GEIST_GRID_FONT_FAMILY, PLATFORM_UI_FONT_FAMILY, normalizeCustomFontFamilyInput, readableFontFamily, SYSTEM_UI_FONT_FAMILY } from "@/lib/app/appFonts";
 import { buildFontFamilyOptions, displayFontFamily, isPresetFontFamily, loadSystemFontNames } from "@/lib/app/fontFamilyOptions";
-import { buildAppSupportInfoRows, formatAppSupportInfoForClipboard, type AppSupportInfoLabels } from "@/lib/app/supportInfo";
+import { buildAppSupportInfoRows, formatAppSupportInfoForClipboard, formatSupportInfoDesktopEnvironment, type AppSupportInfoLabels } from "@/lib/app/supportInfo";
 import { useUiFontFamilyPreview } from "@/composables/useUiFontFamilyPreview";
 import { useMeasuredWidth } from "@/composables/useMeasuredWidth";
 import { createDelayedPreview } from "@/lib/common/delayedPreview";
@@ -960,6 +960,18 @@ const editTabDoubleClickAction = ref<EditorSettings["tabDoubleClickAction"]>(set
 const editTabGroupRows = ref<TabGroupRowMode>(settingsStore.editorSettings.tabGroupRows);
 const editTabGroupFollowsSidebar = ref(settingsStore.editorSettings.tabGroupFollowsSidebar);
 const editLinuxFloatingFrameEnabled = ref(settingsStore.desktopSettings.linux_floating_frame_enabled ?? true);
+const LINUX_FLOATING_FRAME_UNAVAILABLE_KEYS: Record<string, string> = {
+  dmabuf_disabled: "settings.linuxFloatingFrameUnavailableDmabuf",
+  no_compositing: "settings.linuxFloatingFrameUnavailableNoCompositing",
+  env_disabled: "settings.linuxFloatingFrameUnavailableEnvDisabled",
+  unsupported_session: "settings.linuxFloatingFrameUnavailableUnsupportedSession",
+};
+const linuxFloatingFrameUnavailableHint = computed(() => {
+  if (isWeb || getPlatform() !== "linux") return null;
+  const reason = (window as unknown as { __DBX_LINUX_FLOATING_UNAVAILABLE__?: string }).__DBX_LINUX_FLOATING_UNAVAILABLE__;
+  const key = reason ? LINUX_FLOATING_FRAME_UNAVAILABLE_KEYS[reason] : undefined;
+  return key ? t(key) : null;
+});
 const editShowTrayIcon = ref(settingsStore.desktopSettings.show_tray_icon);
 const editQuitOnClose = ref(settingsStore.desktopSettings.quit_on_close);
 const desktopCloseBehaviorResetPending = ref(false);
@@ -4392,6 +4404,7 @@ const appSupportInfoLabels = computed<AppSupportInfoLabels>(() => ({
   runtimeWeb: t("settings.supportInfoRuntimeWeb"),
   operatingSystem: t("settings.supportInfoOperatingSystem"),
   architecture: t("settings.supportInfoArchitecture"),
+  desktopEnvironment: t("settings.supportInfoDesktopEnvironment"),
   userAgent: t("settings.supportInfoUserAgent"),
   databaseTypes: t("settings.supportInfoDatabaseTypes"),
   localDriverVersions: t("settings.supportInfoLocalDriverVersions"),
@@ -4410,6 +4423,8 @@ const appSupportInfoRows = computed(() => {
       }
     }
     if (row.key === "operatingSystem") {
+      const desktop = formatSupportInfoDesktopEnvironment(info, appSupportInfoLabels.value);
+      if (desktop) details.push(desktop);
       if (info.userAgent?.trim()) details.push(`${appSupportInfoLabels.value.userAgent}: ${info.userAgent.trim()}`);
       if (info.aiProviders?.length) details.push(`${appSupportInfoLabels.value.aiProviders}: ${info.aiProviders.join(", ")}`);
     }
@@ -4874,8 +4889,13 @@ function importedDesktopKeysTouchDraft(desktop: Partial<TransferableDesktopSetti
   return false;
 }
 
-function clearDebugLogs() {
-  clearStoredDebugLogs();
+async function clearDebugLogs() {
+  try {
+    await clearStoredDebugLogs();
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error), 5000);
+    return;
+  }
   debugLogCopied.value = false;
   debugLogDownloaded.value = false;
 }
@@ -10569,6 +10589,9 @@ onUnmounted(() => {
                     <div class="space-y-1">
                       <Label for="linux-floating-frame">{{ t("settings.linuxFloatingFrame") }}</Label>
                       <p class="text-xs text-muted-foreground">{{ t("settings.linuxFloatingFrameDescription") }}</p>
+                      <p v-if="linuxFloatingFrameUnavailableHint" role="status" aria-live="polite" class="border-l-2 border-amber-500 pl-2 text-xs text-amber-700 dark:text-amber-300">
+                        {{ linuxFloatingFrameUnavailableHint }}
+                      </p>
                     </div>
                     <Switch id="linux-floating-frame" v-model="editLinuxFloatingFrameEnabled" />
                   </div>
