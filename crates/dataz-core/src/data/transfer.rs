@@ -66,7 +66,7 @@ use crate::sql_dialect::type_rewrite::{
 };
 use crate::sql_dialect::{
     build_iris_table_select_sql, normalize_len_params, qualified_transfer_table, quote_transfer_identifier,
-    sqlserver_select_top_clause, transfer_column_identifier,
+    row_limit_clause, sqlserver_select_top_clause, transfer_column_identifier,
 };
 
 static CANCELLED: std::sync::LazyLock<RwLock<HashSet<String>>> =
@@ -9462,7 +9462,7 @@ pub fn pagination_sql(
             format!("SELECT {col_list} FROM {full_table} LIMIT {offset}, {upper_bound}")
         }
         _ => {
-            format!("SELECT {col_list} FROM {full_table} LIMIT {limit} OFFSET {offset}")
+            format!("SELECT {col_list} FROM {full_table} {}", row_limit_clause(Some(*db_type), limit, Some(offset)))
         }
     }
 }
@@ -9536,7 +9536,10 @@ fn transfer_offset_page_sql(
         }
         _ => {
             let order_by = order_expression.map(|value| format!(" ORDER BY {value}")).unwrap_or_default();
-            format!("SELECT {col_list} FROM {full_table}{order_by} LIMIT {limit} OFFSET {offset}")
+            format!(
+                "SELECT {col_list} FROM {full_table}{order_by} {}",
+                row_limit_clause(Some(*db_type), limit, Some(offset))
+            )
         }
     }
 }
@@ -9629,7 +9632,10 @@ pub fn pagination_sql_with_filter_order_and_identifier_quote(
         }
         _ => {
             let order_by = order_expression.map(|value| format!(" ORDER BY {value}")).unwrap_or_default();
-            format!("SELECT {col_list} FROM {full_table}{where_clause}{order_by} LIMIT {limit} OFFSET {offset}")
+            format!(
+                "SELECT {col_list} FROM {full_table}{where_clause}{order_by} {}",
+                row_limit_clause(Some(*db_type), limit, Some(offset))
+            )
         }
     }
 }
@@ -9835,7 +9841,10 @@ fn transfer_filter_page_sql(
             .join(", ");
         format!(" ORDER BY {columns}")
     };
-    format!("SELECT {select_list} FROM {from_sql}{where_clause}{order_clause} LIMIT {limit} OFFSET {offset}")
+    format!(
+        "SELECT {select_list} FROM {from_sql}{where_clause}{order_clause} {}",
+        row_limit_clause(Some(*db_type), limit, Some(offset))
+    )
 }
 
 pub fn keyset_pagination_sql(
@@ -9904,7 +9913,10 @@ pub fn keyset_pagination_sql_with_identifier_quote(
             )
         }
         _ => {
-            format!("SELECT {col_list} FROM {full_table}{where_clause} ORDER BY {order} LIMIT {limit}")
+            format!(
+                "SELECT {col_list} FROM {full_table}{where_clause} ORDER BY {order} {}",
+                row_limit_clause(Some(*db_type), limit, None)
+            )
         }
     }
 }
@@ -17311,7 +17323,10 @@ where
                         request.source_catalog.as_deref(),
                         source_quote,
                     );
-                    format!("SELECT 1 FROM {source_table} LIMIT {batch_size} OFFSET {offset}")
+                    format!(
+                        "SELECT 1 FROM {source_table} {}",
+                        row_limit_clause(Some(*source_db_type), batch_size, Some(offset))
+                    )
                 } else if keyset_indexes.is_some() {
                     keyset_pagination_sql_with_identifier_quote(
                         &col_names,
@@ -25688,6 +25703,25 @@ PARTITION p_old VALUES LESS THAN (TO_DAYS('2026-01-01')))";
             "SELECT \"id\", \"name\" FROM \"SYSDBA\".\"users\" ORDER BY \"id\" OFFSET 200 ROWS FETCH NEXT 100 ROWS ONLY"
         );
         assert!(!sql.contains(" LIMIT "));
+    }
+
+    #[test]
+    fn h2_pagination_uses_fetch_first_instead_of_limit() {
+        let columns = [String::from("ID")];
+        let h2 = &DatabaseType::H2;
+
+        assert_eq!(
+            pagination_sql(&columns, "T", "PUBLIC", h2, 0, 2),
+            "SELECT \"ID\" FROM \"PUBLIC\".\"T\" FETCH FIRST 2 ROWS ONLY"
+        );
+        assert_eq!(
+            pagination_sql_with_order(&columns, "T", "PUBLIC", h2, 2, 2, &columns, None),
+            "SELECT \"ID\" FROM \"PUBLIC\".\"T\" ORDER BY \"ID\" OFFSET 2 ROWS FETCH FIRST 2 ROWS ONLY"
+        );
+        assert_eq!(
+            keyset_pagination_sql(&columns, "T", "PUBLIC", h2, &columns, &[json!(1)], 2),
+            "SELECT \"ID\" FROM \"PUBLIC\".\"T\" WHERE \"ID\" > 1 ORDER BY \"ID\" ASC FETCH FIRST 2 ROWS ONLY"
+        );
     }
 
     #[test]
