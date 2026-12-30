@@ -9,8 +9,6 @@ import itLocale from "@/i18n/locales/it";
 import ja from "@/i18n/locales/ja";
 import ko from "@/i18n/locales/ko";
 import ptBR from "@/i18n/locales/pt-BR";
-import zhCN from "@/i18n/locales/zh-CN";
-import zhTW from "@/i18n/locales/zh-TW";
 import { alignedSidebarCommentLabelWidths, isSidebarCommentAlignableNode, sidebarTreeNodeComment } from "@/lib/sidebar/sidebarTreeItemLayout";
 import { sidebarTreeSecondaryValue } from "@/lib/sidebar/sidebarTreeLabel";
 import { showSidebarRowProductionBadge, isSidebarProductionContainer } from "@/lib/sidebar/sidebarProductionBadge";
@@ -24,7 +22,7 @@ const leadingStatement = script.statements.find((statement) => ts.isVariableStat
 const watchStatement = script.statements
   .find((statement) => ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) && statement.expression.expression.getText(script) === "watch" && statement.expression.arguments[1]?.getText(script) === "scheduleSidebarCommentLabelMeasure")!
   .getText(script);
-const messages = { en, es, it: itLocale, ja, ko, "pt-BR": ptBR, "zh-CN": zhCN, "zh-TW": zhTW };
+const messages = { en, es, it: itLocale, ja, ko, "pt-BR": ptBR };
 type Locale = keyof typeof messages;
 
 function execute(code: string, bindings: Record<string, unknown>) {
@@ -96,7 +94,7 @@ describe("ConnectionTree comment alignment measurement", () => {
     const short = column("id", true, "short");
     const long = column("long_column_name", false, "long");
     const separate = column("other", false, "other");
-    const { scope, measure } = fixture([], "zh-CN");
+    const { scope, measure } = fixture([], "ja");
     scope.flatNodes.value = [
       { id: "first", depth: 0, node: { id: "first", label: "first", type: "group-columns" } },
       ...[short, long].map((node) => ({ id: node.id, depth: 1, node })),
@@ -104,10 +102,10 @@ describe("ConnectionTree comment alignment measurement", () => {
       { id: separate.id, depth: 1, node: separate },
     ];
     measure();
-    const expected = textWidth(long.label, 14) + textWidth(zhCN.structureEditor.notNull, 10) + 16;
+    const expected = textWidth(long.label, 14) + textWidth(ja.structureEditor.notNull, 10) + 16;
     expect(scope.sidebarCommentLabelWidths.value.get(short.id)).toBe(expected);
     expect(scope.sidebarCommentLabelWidths.value.get(long.id)).toBe(expected);
-    expect(scope.sidebarCommentLabelWidths.value.get(separate.id)).toBe(textWidth(separate.label, 14) + textWidth(zhCN.structureEditor.notNull, 10) + 16);
+    expect(scope.sidebarCommentLabelWidths.value.get(separate.id)).toBe(textWidth(separate.label, 14) + textWidth(ja.structureEditor.notNull, 10) + 16);
   });
 
   it.each([undefined, null, ""])("keeps uncommented labels unconstrained for comment=%s while measuring sibling alignment", (comment) => {
@@ -162,7 +160,7 @@ describe("ConnectionTree comment alignment measurement", () => {
   });
 
   it("remeasures localized badges after a language change without a tree change", async () => {
-    const { scope, measure } = fixture([column("id", true, "comment")], "zh-CN");
+    const { scope, measure } = fixture([column("id", true, "comment")], "ja");
     const scheduleSidebarCommentLabelMeasure = vi.fn(measure);
     const stop = execute(`return ${watchStatement}`, { ...scope, watch, scheduleSidebarCommentLabelMeasure });
     try {

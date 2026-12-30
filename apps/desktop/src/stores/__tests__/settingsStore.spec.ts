@@ -673,10 +673,10 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ showInsertValueHints: false }).showInsertValueHints).toBe(false);
   });
 
-  it("keeps SQL semantic diagnostics in auto mode and disabled by default", () => {
+  it("enables only local duplicate checks by default", () => {
     const settings = normalizeEditorSettings({});
     expect(settings.sqlSemanticDiagnosticsMode).toBe("auto");
-    expect(settings.sqlSemanticDiagnosticsEnabled).toBe(false);
+    expect(settings.sqlSemanticDiagnosticsEnabled).toBe(true);
   });
 
   it("preserves explicit SQL semantic diagnostics modes", () => {
@@ -746,32 +746,32 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ deleteConnectionTabHandlingMode: "keep-pinned-sql-tabs" }).deleteConnectionTabHandlingMode).toBe("keep-pinned-sql-tabs");
     expect(normalizeEditorSettings({ deleteConnectionTabHandlingMode: "keep-all-tabs" }).deleteConnectionTabHandlingMode).toBe("keep-all-tabs");
     expect(normalizeEditorSettings({ deleteConnectionTabHandlingMode: "invalid" as any }).deleteConnectionTabHandlingMode).toBe("close-tabs");
-    // 早期试验值收敛到最接近的正式取值。
+    // Early experimental values converge to the closest official value.
     expect(normalizeEditorSettings({ deleteConnectionTabHandlingMode: "keep-tabs" } as any).deleteConnectionTabHandlingMode).toBe("keep-sql-tabs");
     expect(normalizeEditorSettings({ deleteConnectionTabHandlingMode: "keep-pinned" } as any).deleteConnectionTabHandlingMode).toBe("keep-pinned-sql-tabs");
     expect(normalizeEditorSettings({ deleteConnectionTabHandlingMode: "keep-all" } as any).deleteConnectionTabHandlingMode).toBe("keep-all-tabs");
   });
 
   it("defaults DeepLink confirmation to always and maps the legacy boolean switch", () => {
-    // 默认都要确认：深链打开连接仍然要用户在弹窗里确认一次。
+    // Confirm by default: opening a connection via deep link still asks the user to confirm once in the dialog.
     expect(normalizeEditorSettings({}).deepLinkConnectionConfirmMode).toBe("always");
     for (const mode of ["always", "create", "update", "all"] as const) {
       expect(normalizeEditorSettings({ deepLinkConnectionConfirmMode: mode }).deepLinkConnectionConfirmMode).toBe(mode);
     }
-    // 上一版的布尔开关只覆盖新建连接，true 收敛成 create。
+    // The previous boolean switch only covered new connections; true converges to create.
     expect(normalizeEditorSettings({ deepLinkConnectionAutoCreate: true } as any).deepLinkConnectionConfirmMode).toBe("create");
     expect(normalizeEditorSettings({ deepLinkConnectionAutoCreate: false } as any).deepLinkConnectionConfirmMode).toBe("always");
-    // 非法值一律回落默认值。
+    // Invalid values fall back to the default.
     expect(normalizeEditorSettings({ deepLinkConnectionConfirmMode: "sometimes" } as any).deepLinkConnectionConfirmMode).toBe("always");
   });
 
   it("keeps duplicate tab titles on ordinal by default and accepts the connection-name mode", () => {
-    // 老配置文件没有这个字段时保持历史行为（序号），升级不该改变已有标签栏。
+    // Old config files without this field keep the historical behaviour (sequence numbers); upgrading must not change existing tab bars.
     expect(normalizeEditorSettings({}).duplicateTabTitleMode).toBe("ordinal");
     expect(DEFAULT_EDITOR_SETTINGS.duplicateTabTitleMode).toBe("ordinal");
     expect(normalizeEditorSettings({ duplicateTabTitleMode: "ordinal" }).duplicateTabTitleMode).toBe("ordinal");
     expect(normalizeEditorSettings({ duplicateTabTitleMode: "connection" }).duplicateTabTitleMode).toBe("connection");
-    // 非法值（含旧版布尔/数字）一律回落默认值。
+    // Invalid values (including old boolean/number values) fall back to the default.
     for (const invalid of ["connection-name", "", null, true, 1] as unknown[]) {
       expect(normalizeEditorSettings({ duplicateTabTitleMode: invalid } as any).duplicateTabTitleMode).toBe("ordinal");
     }
@@ -792,7 +792,7 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ rememberConnectionDatabaseOnDelete: false }).rememberConnectionDatabaseOnDelete).toBe(false);
     expect(normalizeEditorSettings({ rememberConnectionDatabaseOnDelete: "true" } as any).rememberConnectionDatabaseOnDelete).toBe(true);
     expect(normalizeEditorSettings({ rememberedConnectionDatabases: { prod: { database: "app", dbType: "postgres" } } }).rememberedConnectionDatabases).toEqual({ prod: { database: "app", dbType: "postgres" } });
-    // 空名、缺库名/类型、以及非对象条目全部丢弃。
+    // Empty names, missing database name/type, and non-object entries are all dropped.
     expect(
       normalizeEditorSettings({
         rememberedConnectionDatabases: {
@@ -817,9 +817,9 @@ describe("normalizeEditorSettings", () => {
     expect(normalizeEditorSettings({ appCloseUnsavedTabsMode: "invalid" as any }).appCloseUnsavedTabsMode).toBe("keep-drafts");
   });
 
-  it("preserves CNB, migrates AtomGit to CNB, and rejects invalid values", () => {
-    expect(normalizeEditorSettings({ updateDownloadSource: "cnb" }).updateDownloadSource).toBe("cnb");
-    expect(normalizeEditorSettings({ updateDownloadSource: "atomgit" as any }).updateDownloadSource).toBe("cnb");
+  it("migrates retired CNB and AtomGit mirror preferences to the official source", () => {
+    expect(normalizeEditorSettings({ updateDownloadSource: "cnb" as any }).updateDownloadSource).toBe("official");
+    expect(normalizeEditorSettings({ updateDownloadSource: "atomgit" as any }).updateDownloadSource).toBe("official");
     expect(normalizeEditorSettings({ updateDownloadSource: "mirror" as any }).updateDownloadSource).toBe("official");
   });
 
@@ -928,7 +928,7 @@ describe("normalizeEditorSettings", () => {
       dataGridExtractorOptionsMigrationVersion: 2,
       dataGridExtractorOptions: { sql: { includeDatabaseName: false } },
     });
-    // v2 中被重置为 false 的历史配置重新恢复为新默认：复制/导出 SQL 默认带库名/模式名
+    // Historical configs reset to false in v2 are restored to the new default: copying/exporting SQL includes the database/schema name by default
     expect(legacy.dataGridExtractorOptions.sql.includeDatabaseName).toBe(true);
     expect(legacy.dataGridExtractorOptionsMigrationVersion).toBe(DATA_GRID_EXTRACTOR_OPTIONS_MIGRATION_VERSION);
 
@@ -936,7 +936,7 @@ describe("normalizeEditorSettings", () => {
       dataGridExtractorOptionsMigrationVersion: DATA_GRID_EXTRACTOR_OPTIONS_MIGRATION_VERSION,
       dataGridExtractorOptions: { sql: { includeDatabaseName: false } },
     });
-    // v3 迁移之后用户的显式取消勾选必须被保留
+    // After the v3 migration the user's explicit unchecking must be preserved
     expect(currentExplicitFalse.dataGridExtractorOptions.sql.includeDatabaseName).toBe(false);
 
     const currentExplicitTrue = normalizeEditorSettings({
@@ -1795,7 +1795,7 @@ describe("settingsStore AI API key normalization", () => {
   it("adds x6.ai as a sponsored partner preset above AstraFlow", () => {
     const preset = getAiProviderPresetOption("x6ai");
 
-    expect(AI_PROVIDER_PARTNER_PRESETS.map((candidate) => candidate.id)).toEqual(["apinebula", "hualong-ai", "x6ai", "astraflow", "packyapi"]);
+    expect(AI_PROVIDER_PARTNER_PRESETS.map((candidate) => candidate.id)).toEqual(["apinebula", "hualong-ai", "modelgo", "x6ai", "astraflow", "packyapi"]);
     expect(preset).toMatchObject({
       id: "x6ai",
       label: "x6.ai",
@@ -2752,13 +2752,13 @@ describe("settingsStore editor settings persistence", () => {
     expect(saveEditorSettings).toHaveBeenCalledTimes(2);
     expect(saveEditorSettings.mock.calls[0][0]).toEqual(
       expect.objectContaining({
-        updateDownloadSource: "cnb",
+        updateDownloadSource: "official",
         customColumnFormatters: {},
       }),
     );
     expect(saveEditorSettings.mock.calls[1][0]).toEqual(
       expect.objectContaining({
-        updateDownloadSource: "cnb",
+        updateDownloadSource: "official",
         customColumnFormatters: { fmt_pre_init: formatter },
       }),
     );
@@ -3041,7 +3041,7 @@ describe("settingsStore activeModel lifecycle", () => {
     store.updateActiveModel({ configId: "c2", modelId: "model-b" });
     expect(store.activeModel).toEqual({ configId: "c2", modelId: "model-b" });
 
-    // 核心保障：不改变任何配置的 isDefault
+    // Core guarantee: no config's isDefault changes
     expect(store.aiConfigs[0].isDefault).toBe(true);
     expect(store.aiConfigs[1].isDefault).toBe(false);
   });
@@ -3111,10 +3111,10 @@ describe("settingsStore activeModel lifecycle", () => {
 
     await expect(store.setDefaultAiConfig("c2")).rejects.toThrow("backend error");
 
-    // isDefault 不变
+    // isDefault unchanged
     expect(store.aiConfigs[0].isDefault).toBe(true);
     expect(store.aiConfigs[1].isDefault).toBe(false);
-    // activeModel 不变
+    // activeModel unchanged
     expect(store.activeModel).toEqual({ configId: "c1", modelId: "model-a" });
   });
 

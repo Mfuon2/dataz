@@ -605,8 +605,8 @@ test("skips table list loading for routines-only compares", async () => {
 });
 
 test("resolves the JDBC engine dialect from the connection's product type", async () => {
-  // 「Oracle (JDBC)」这类连接的 db_type 是 jdbc，后端 DialectKind 认不出它：对话框把产品类型
-  // 解析出来传进 sourceEngineDbType/targetEngineDbType 后，方言（以及视图比较）才成立。
+  // Connections like "Oracle (JDBC)" have db_type jdbc, which the backend DialectKind doesn't recognize: only after the dialog resolves the product type
+  // and passes it as sourceEngineDbType/targetEngineDbType does the dialect (and view comparison) work.
   apiMock.prepareSchemaDiff.mockClear();
   apiMock.prepareSchemaDiff.mockResolvedValue({
     diffs: [],
@@ -644,7 +644,7 @@ test("resolves the JDBC engine dialect from the connection's product type", asyn
   const payload = apiMock.prepareSchemaDiff.mock.calls[0]?.[0];
   assert.equal(payload?.sourceDialect, "oracle");
   assert.equal(payload?.targetDialect, "oracle");
-  // 部署脚本按目标产品类型（而不是 jdbc）生成。
+  // The deploy script is generated for the target product type (not jdbc).
   assert.equal(payload?.databaseType, "oracle");
 });
 

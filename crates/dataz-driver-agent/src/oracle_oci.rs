@@ -145,11 +145,11 @@ pub fn oracle_tns_admin_from_connection_string(connection_string: &str) -> Optio
     })
 }
 
-/// 解析 OCI 连接使用的 `TNS_ADMIN` 目录。
+/// Resolves the `TNS_ADMIN` directory used by an OCI connection.
 ///
-/// 优先级：连接级字段 > TNS 连接串里打包的目录 > 全局默认。连接串里的目录
-/// 来自 TNS 连接方式（前端把它打包进 JDBC URL），属于本连接自己的配置，
-/// 因此优先于全局默认。
+/// Priority: connection-level field > directory packed into the TNS connection string > global default.
+/// The directory in the connection string comes from the TNS connection method (the frontend packs it
+/// into the JDBC URL); it is this connection's own setting, so it wins over the global default.
 pub fn resolve_oci_tns_admin(
     explicit: Option<&str>,
     connection_string: Option<&str>,

@@ -1,6 +1,7 @@
 mod background_backup;
 mod commands;
 mod data_dir;
+mod frontend_logs;
 pub use background_backup::run_if_requested as run_backup_worker_if_requested;
 mod db;
 #[cfg(target_os = "linux")]
@@ -20,6 +21,7 @@ mod startup_recovery;
 #[cfg(all(not(target_os = "windows"), not(test)))]
 #[path = "startup_recovery_noop.rs"]
 mod startup_recovery;
+mod temporary_workspace;
 #[cfg(any(target_os = "windows", test))]
 mod webview2_legacy_css;
 #[cfg(target_os = "windows")]
@@ -68,7 +70,9 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 
-const DESKTOP_TRAY_ID: &str = "main-tray";
+// tray-icon on Linux builds its shared temporary PNG name from this id; a
+// generic id collides with other Tauri apps. Keep it app-specific (#17382).
+const DESKTOP_TRAY_ID: &str = "dataz-main-tray";
 const APP_CLOSE_REQUESTED_EVENT: &str = "dbx-app-close-requested";
 #[cfg(target_os = "macos")]
 const APP_MENU_QUIT_ID: &str = "app-menu-quit";
@@ -203,7 +207,7 @@ pub(crate) fn apply_debug_log_level(debug_logging_enabled: bool) {
 ///
 /// `sqlparser` emits one debug line per parsed expression (`parsing expr`,
 /// `prefix: {expr:?}`, `next precedence`, `infix`). A 30 MB MySQL dump holds
-/// hundreds of thousands of values, so with 调试日志 enabled the parser turns an
+/// hundreds of thousands of values, so with debug logging enabled the parser turns an
 /// import that parses in ~2 s into one that spends minutes formatting and
 /// writing hundreds of MB of log lines — issue #15047 measured 762 rows/s and
 /// ~2M log lines for a file that parses in 558 ms once this logging is gone.
@@ -292,6 +296,36 @@ fn linux_webkit_switch_enabled(value: Option<&std::ffi::OsStr>) -> bool {
     value.is_some_and(|value| value != "0")
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn linux_floating_frame_unavailable_reason(
+    compositing: bool,
+    native_wayland: bool,
+    override_value: Option<&std::ffi::OsStr>,
+    current_desktop: Option<&std::ffi::OsStr>,
+    dmabuf_renderer_disabled: bool,
+) -> Option<&'static str> {
+    if !compositing {
+        return Some("no_compositing");
+    }
+    if dmabuf_renderer_disabled {
+        return Some("dmabuf_disabled");
+    }
+    match override_value.and_then(|value| value.to_str()) {
+        Some("1") => None,
+        Some("0") => Some("env_disabled"),
+        _ if !native_wayland || !linux_desktop_supports_floating_frame(current_desktop) => Some("unsupported_session"),
+        _ => None,
+    }
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn linux_floating_frame_init_script(floating_frame: bool, unavailable_reason: Option<&'static str>) -> Option<String> {
+    if floating_frame {
+        return Some("window.__DBX_LINUX_FLOATING__ = true;".to_owned());
+    }
+    unavailable_reason.map(|reason| format!("window.__DBX_LINUX_FLOATING_UNAVAILABLE__ = \"{reason}\";"))
+}
+
 /// `DBX_LINUX_FLOATING_FRAME=1|0` overrides the saved preference; otherwise the frame is only used on
 /// GNOME running as a native Wayland client. GNOME on X11 ("GNOME on Xorg") keeps the opaque
 /// window: there the transparent WebKitGTK window stays see-through and only repaints the regions
@@ -312,14 +346,18 @@ fn should_enable_linux_floating_frame(
     enabled: bool,
     dmabuf_renderer_disabled: bool,
 ) -> bool {
-    if !compositing || dmabuf_renderer_disabled {
+    if linux_floating_frame_unavailable_reason(
+        compositing,
+        native_wayland,
+        override_value,
+        current_desktop,
+        dmabuf_renderer_disabled,
+    )
+    .is_some()
+    {
         return false;
     }
-    match override_value.and_then(|value| value.to_str()) {
-        Some("1") => true,
-        Some("0") => false,
-        _ => enabled && native_wayland && linux_desktop_supports_floating_frame(current_desktop),
-    }
+    override_value.and_then(|value| value.to_str()) == Some("1") || enabled
 }
 
 /// The Linux config declares the main window with `create: false` so its transparency can
@@ -341,6 +379,13 @@ fn create_linux_main_window(
     // inherited environment and the driver-specific workarounds the app applied itself.
     let dmabuf_renderer_disabled =
         linux_webkit_switch_enabled(std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").as_deref());
+    let unavailable_reason = linux_floating_frame_unavailable_reason(
+        compositing,
+        native_wayland,
+        override_value.as_deref(),
+        current_desktop.as_deref(),
+        dmabuf_renderer_disabled,
+    );
     let floating_frame = should_enable_linux_floating_frame(
         compositing,
         native_wayland,
@@ -358,9 +403,9 @@ fn create_linux_main_window(
     eprintln!("[WINDOW] Linux main window {window_summary}");
     append_startup_probe(format!("linux main window {window_summary}"));
     let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.transparent(floating_frame);
-    if floating_frame {
-        // Read by index.html before first paint to draw the rounded, shadowed frame.
-        builder = builder.initialization_script("window.__DBX_LINUX_FLOATING__ = true;");
+    if let Some(script) = linux_floating_frame_init_script(floating_frame, unavailable_reason) {
+        // Read by index.html (enabled frame) or Settings -> Appearance (unavailable reason).
+        builder = builder.initialization_script(script);
     }
     // Only the primary instance reaches setup. Arm after opening storage and
     // immediately before WebKit can fail while creating the first window.
@@ -1370,15 +1415,16 @@ mod tests {
     use super::{
         app_menu_close_tab_label, app_menu_copy_support_info_label, app_menu_quit_label, is_silenced_debug_log_target,
         linux_appimage_requires_dmabuf_workaround, linux_drm_driver_is_software_only,
-        linux_drm_render_devices_from_paths, linux_nvidia_driver_from_state, linux_pci_id_from_sysfs_value,
-        linux_prefers_wayland, linux_selected_drm_render_device, linux_webkit_environment_override,
-        linux_webkit_renderer, linux_webkit_switch_enabled, native_window_decorations_override,
-        run_shutdown_on_dedicated_thread, should_confirm_app_exit_request, should_enable_linux_floating_frame,
-        should_enable_single_instance, should_fallback_to_native_quit, should_hide_window_before_exit,
-        should_hide_window_on_close, should_route_linux_close_through_tray, should_setup_desktop_tray,
-        should_show_main_window_after_setup, should_show_main_window_before_setup_tasks, startup_data_dir_mode,
-        tray_menu_labels_for_locale, uses_application_level_icon, LinuxDrmRenderDevice, LinuxNvidiaDriver,
-        LinuxWebkitRenderer, WindowOwnershipState,
+        linux_drm_render_devices_from_paths, linux_floating_frame_init_script, linux_floating_frame_unavailable_reason,
+        linux_nvidia_driver_from_state, linux_pci_id_from_sysfs_value, linux_prefers_wayland,
+        linux_selected_drm_render_device, linux_webkit_environment_override, linux_webkit_renderer,
+        linux_webkit_switch_enabled, native_window_decorations_override, run_shutdown_on_dedicated_thread,
+        should_confirm_app_exit_request, should_enable_linux_floating_frame, should_enable_single_instance,
+        should_fallback_to_native_quit, should_hide_window_before_exit, should_hide_window_on_close,
+        should_route_linux_close_through_tray, should_setup_desktop_tray, should_show_main_window_after_setup,
+        should_show_main_window_before_setup_tasks, startup_data_dir_mode, tray_menu_labels_for_locale,
+        uses_application_level_icon, LinuxDrmRenderDevice, LinuxNvidiaDriver, LinuxWebkitRenderer,
+        WindowOwnershipState,
     };
     use crate::data_dir::DataDirMode;
     use std::ffi::OsStr;
@@ -1561,6 +1607,42 @@ mod tests {
             true,
             true
         ));
+    }
+
+    #[test]
+    fn linux_floating_frame_reports_runtime_unavailable_reason() {
+        let gnome = Some(OsStr::new("GNOME"));
+        let kde = Some(OsStr::new("KDE"));
+        assert_eq!(linux_floating_frame_unavailable_reason(true, true, None, gnome, false), None);
+        assert_eq!(
+            linux_floating_frame_unavailable_reason(false, true, Some(OsStr::new("1")), gnome, false),
+            Some("no_compositing")
+        );
+        assert_eq!(linux_floating_frame_unavailable_reason(true, true, None, gnome, true), Some("dmabuf_disabled"));
+        assert_eq!(
+            linux_floating_frame_unavailable_reason(true, true, Some(OsStr::new("1")), gnome, true),
+            Some("dmabuf_disabled")
+        );
+        assert_eq!(
+            linux_floating_frame_unavailable_reason(true, true, Some(OsStr::new("0")), gnome, false),
+            Some("env_disabled")
+        );
+        assert_eq!(
+            linux_floating_frame_unavailable_reason(true, false, None, gnome, false),
+            Some("unsupported_session")
+        );
+        assert_eq!(linux_floating_frame_unavailable_reason(true, true, None, kde, false), Some("unsupported_session"));
+        assert_eq!(linux_floating_frame_unavailable_reason(true, false, Some(OsStr::new("1")), kde, false), None);
+        assert_eq!(
+            linux_floating_frame_init_script(true, None),
+            Some("window.__DBX_LINUX_FLOATING__ = true;".to_owned())
+        );
+        assert_eq!(
+            linux_floating_frame_init_script(false, Some("dmabuf_disabled")),
+            Some("window.__DBX_LINUX_FLOATING_UNAVAILABLE__ = \"dmabuf_disabled\";".to_owned())
+        );
+        // Supported runtime with the saved setting turned off injects neither flag.
+        assert_eq!(linux_floating_frame_init_script(false, None), None);
     }
 
     #[test]
@@ -2086,7 +2168,16 @@ pub fn run() {
         return;
     }
 
-    let context = tauri::generate_context!();
+    if temporary_workspace::run_supervisor_if_requested() {
+        return;
+    }
+    let temporary = temporary_workspace::active();
+    let mut context = tauri::generate_context!();
+    if temporary {
+        for window in &mut context.config_mut().app.windows {
+            window.incognito = true;
+        }
+    }
     #[cfg(target_os = "windows")]
     webview2_preflight::configure_bundled_runtime(&context.config().bundle.windows.webview_install_mode);
 
@@ -2353,12 +2444,14 @@ pub fn run() {
             let t = Instant::now();
             append_startup_probe(format!("opening storage file=dataz.db data_dir_mode={data_dir_mode}"));
             let storage = tauri::async_runtime::block_on(async {
-                let mut s = Storage::open_unmigrated(&db_path)
-                    .await
-                    .expect("Failed to open storage")
+                let mut s = Storage::open_unmigrated(&db_path).await.expect("Failed to open storage");
+                if temporary {
+                    return s.with_secret_key_policy(SecretKeyPolicy::ManagedDataDir);
+                }
+                s = s
+                    .with_secret_key_policy(data_dir_resolution.desktop_secret_key_policy())
                     .with_desktop_credential_recovery();
                 if portable_mode {
-                    s = s.with_secret_key_policy(SecretKeyPolicy::ManagedDataDir);
                     match s.prepare_portable_secret_key().await {
                         Ok(true) => append_startup_probe("portable key copied from the platform credential store"),
                         Ok(false) => {}
@@ -2418,7 +2511,7 @@ pub fn run() {
                         ));
                     })
                     .level(log::LevelFilter::Debug)
-                    // Keeps 调试日志 useful for Dataz itself: a parser that logs one line per
+                    // Keeps debug logging useful for Dataz itself: a parser that logs one line per
                     // value turns any sizeable import into minutes of log formatting instead of
                     // parsing. See `is_silenced_debug_log_target`.
                     .filter(|metadata| !is_silenced_debug_log_target(metadata.target(), metadata.level()))
@@ -2500,27 +2593,31 @@ pub fn run() {
             commands::plugins::install_host_observation_bridge(app.handle(), state.clone());
             commands::connection::install_connection_liveness_bridge(app.handle(), state.clone());
             commands::connection::install_connection_idle_closed_bridge(app.handle(), state.clone());
-            let app_identifier = app.config().identifier.clone();
-            let backups = tauri::async_runtime::block_on(async {
-                background_backup::BackgroundBackup::new(state.clone(), data_dir.clone(), app_identifier)
-            });
-            match backups {
-                Ok(backups) => {
-                    if let Err(error) = backups.resume() {
-                        log::error!("[database-backup] background registration failed: {error}");
+            if !temporary {
+                let app_identifier = app.config().identifier.clone();
+                let backups = tauri::async_runtime::block_on(async {
+                    background_backup::BackgroundBackup::new(state.clone(), data_dir.clone(), app_identifier)
+                });
+                match backups {
+                    Ok(backups) => {
+                        if let Err(error) = backups.resume() {
+                            log::error!("[database-backup] background registration failed: {error}");
+                        }
+                        app.manage(backups);
                     }
-                    app.manage(backups);
+                    Err(error) => log::error!("[database-backup] worker startup failed: {error}"),
                 }
-                Err(error) => log::error!("[database-backup] worker startup failed: {error}"),
             }
             let mcp_http_server = Arc::new(commands::mcp_http_server::McpHttpServerState::new(data_dir.clone()));
             app.manage(mcp_http_server.clone());
-            let mcp_http_state = state.clone();
-            let mcp_gate = migration_gate.clone();
-            tauri::async_runtime::spawn(async move {
-                mcp_gate.wait().await;
-                commands::mcp_http_server::start_if_enabled(mcp_http_state, mcp_http_server).await;
-            });
+            if !temporary {
+                let mcp_http_state = state.clone();
+                let mcp_gate = migration_gate.clone();
+                tauri::async_runtime::spawn(async move {
+                    mcp_gate.wait().await;
+                    commands::mcp_http_server::start_if_enabled(mcp_http_state, mcp_http_server).await;
+                });
+            }
             app.manage(commands::redis_pubsub_server::start_pubsub_server(state.clone()));
             app.manage(commands::saved_sql::SavedSqlStorageState { data_dir: data_dir.clone() });
             app.manage(commands::external_sql::ExternalSqlOpenState::default());
@@ -2543,13 +2640,15 @@ pub fn run() {
             let startup_plugin_install_links = commands::deep_link::plugin_install_deep_links_from_args(&startup_args);
             open_plugin_install_deep_links(app.handle(), startup_plugin_install_links);
 
-            let app_handle = app.handle().clone();
-            #[cfg(target_os = "windows")]
-            tauri::async_runtime::spawn_blocking(commands::mcp::cleanup_mcp_installation_temp_files);
-            tauri::async_runtime::spawn(async move {
-                migration_gate.wait().await;
-                commands::mcp_bridge::start(app_handle, state, data_dir);
-            });
+            if !temporary {
+                let app_handle = app.handle().clone();
+                #[cfg(target_os = "windows")]
+                tauri::async_runtime::spawn_blocking(commands::mcp::cleanup_mcp_installation_temp_files);
+                tauri::async_runtime::spawn(async move {
+                    migration_gate.wait().await;
+                    commands::mcp_bridge::start(app_handle, state, data_dir);
+                });
+            }
             eprintln!("[STARTUP] setup complete in {:?} (total {:?})", setup_start.elapsed(), startup_begin.elapsed());
             append_startup_probe(format!(
                 "setup tasks complete in {:?} total {:?}",
@@ -2789,11 +2888,16 @@ pub fn run() {
             commands::app_settings::save_saved_sql_editor_positions,
             commands::app_settings::load_transfer_task_library,
             commands::app_settings::save_transfer_task_library,
+            commands::app_settings::append_frontend_debug_logs,
+            commands::app_settings::export_frontend_debug_logs,
+            commands::app_settings::read_frontend_debug_logs,
+            commands::app_settings::clear_frontend_debug_logs,
             commands::app_settings::load_native_debug_logs,
             commands::diagnostics::get_process_memory_info,
             commands::support_info::get_app_support_info,
             commands::cloud_sync::webdav_sync_test,
             commands::cloud_sync::migration_status,
+            temporary_workspace::open_temporary_workspace,
             commands::cloud_sync::migration_start,
             commands::cloud_sync::migration_retry,
             commands::cloud_sync::migration_cleanup_backups,
@@ -2934,6 +3038,9 @@ pub fn run() {
             commands::schema_cache::load_schema_cache,
             commands::schema_cache::delete_schema_cache_prefix,
             commands::tab_runtime_cache::save_tab_runtime_cache,
+            commands::tab_runtime_cache::save_tab_runtime_cache_bytes,
+            commands::tab_runtime_cache::load_tab_runtime_cache_bytes,
+            commands::tab_runtime_cache::save_open_tab_recovery,
             commands::tab_runtime_cache::load_tab_runtime_cache,
             commands::tab_runtime_cache::list_tab_runtime_cache_metadata,
             commands::tab_runtime_cache::prune_tab_runtime_cache,
@@ -3087,6 +3194,7 @@ pub fn run() {
             commands::deep_link::pending_open_ai_config_links,
             commands::deep_link::pending_open_plugin_install_links,
             commands::table_import::preview_table_import_file,
+            commands::table_import::preview_table_import_create_sql,
             commands::table_import::import_table_file,
             commands::table_import::cancel_table_import,
             commands::tab_drag_preview::start_tab_drag_preview,
@@ -3143,6 +3251,7 @@ pub fn run() {
             commands::redis_cmd::redis_check_json_module,
             commands::redis_cmd::redis_set_ttl,
             commands::redis_cmd::redis_set_expire_at,
+            commands::redis_cmd::redis_transfer_keys,
             commands::redis_cmd::redis_set_keys_ttl,
             commands::redis_cmd::redis_set_keys_expire_at,
             commands::redis_cmd::redis_delete_keys,
@@ -3226,6 +3335,7 @@ pub fn run() {
             commands::saved_sql::save_saved_sql_folder,
             commands::saved_sql::delete_saved_sql_folder,
             commands::saved_sql::save_saved_sql_file,
+            commands::saved_sql::update_saved_sql_targets,
             commands::saved_sql::save_default_query_content,
             commands::saved_sql::delete_saved_sql_file,
             commands::saved_sql::saved_sql_storage_dir,
@@ -3503,6 +3613,8 @@ pub fn run() {
             commands::mqtt_cmd::mqtt_get_topic_tree,
             #[cfg(feature = "mq-admin")]
             commands::mqtt_cmd::mqtt_get_messages,
+            #[cfg(feature = "mq-admin")]
+            commands::mqtt_cmd::mqtt_message_retention_minutes,
             #[cfg(feature = "mq-admin")]
             commands::mqtt_cmd::mqtt_clear_messages,
             #[cfg(feature = "mq-admin")]

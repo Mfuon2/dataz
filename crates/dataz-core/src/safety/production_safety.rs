@@ -338,11 +338,7 @@ pub fn sql_references_disallowed_database_for_connection(
     active_database: &str,
     allowed_databases: &[String],
 ) -> bool {
-    let static_postgres_query = matches!(connection.db_type, DatabaseType::Postgres)
-        && connection
-            .driver_profile
-            .as_deref()
-            .is_none_or(|profile| profile.is_empty() || profile.eq_ignore_ascii_case("postgres"))
+    let static_postgres_query = connection.db_type.is_native_postgres_profile(connection.driver_profile.as_deref())
         && has_static_postgres_query_structure(sql);
     sql_database_scope_is_disallowed(
         sql,
@@ -1267,6 +1263,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: 30,
             ssl: false,
@@ -1499,11 +1496,12 @@ mod tests {
         connection.db_type = DatabaseType::Postgres;
         let allowed = vec!["reporting".to_string()];
         let cte = "WITH c AS (SELECT id FROM public.users) SELECT id, 2 FROM c";
-        for profile in [None, Some(""), Some("postgres"), Some("POSTGRES")] {
+        for profile in [None, Some(""), Some("postgres"), Some("POSTGRES"), Some("polardb-postgres")] {
             connection.driver_profile = profile.map(str::to_string);
             assert!(
                 !super::sql_references_disallowed_database_for_connection(cte, &connection, "reporting", &allowed,)
             );
+            assert!(super::sql_references_disallowed_database_for_connection(cte, &connection, "production", &allowed));
         }
         for profile in ["cockroachdb", "unknown-profile"] {
             connection.driver_profile = Some(profile.to_string());
@@ -1842,9 +1840,9 @@ mod tests {
 
     #[test]
     fn plsql_block_terminators_do_not_trip_mcp_database_scope() {
-        // PL/SQL 按分号切分后会产生 "end"/"end loop"/"declare ..." 这类无对象目标的
-        // 碎片；它们不是事务语句但同样不应被误判为无法解析目标的写语句，否则任何
-        // 含 "; end;" 的匿名块、存储过程、包都会被 MCP 库范围整体拒绝。
+        // Splitting PL/SQL on semicolons yields fragments like "end"/"end loop"/"declare ..." with no object target;
+        // they aren't transaction statements but also must not be mistaken for writes with unresolvable targets, otherwise any
+        // anonymous block, procedure or package containing "; end;" would be rejected outright by the MCP database scope.
         let allowed = vec!["mesdev".to_string()];
         let oracle = DatabaseType::Oracle;
         for sql in [
@@ -1860,8 +1858,8 @@ mod tests {
                 "PL/SQL must not be rejected by database scope: {sql}"
             );
         }
-        // 白名单只豁免歧义启发式；限定名引用的收集不受影响，跨库写入仍然拦截
-        //（Oracle 属 schema-first 方言，两段式名字首段不计为 database，用 MySQL 验证）。
+        // The allowlist only exempts the ambiguity heuristic; collection of qualified-name references is unaffected and cross-database writes are still blocked
+        // (Oracle is a schema-first dialect where the first part of a two-part name doesn't count as a database, so verify with MySQL).
         assert!(sql_references_disallowed_database(
             "begin delete from production.audit_log; end;",
             &DatabaseType::Mysql,

@@ -8,12 +8,12 @@ import { DEFAULT_QUERY_TIMEOUT_SECS } from "@/lib/connection/timeoutLimits";
  * SQLark (https://www.sqlark.com) connection & configuration import support.
  *
  * SQLark offers two export formats:
- * 1. "导出配置" (`.zip`): holds `sqlark_setting.bak`, one base64 line per row of
+ * 1. "Export configuration" (`.zip`): holds `sqlark_setting.bak`, one base64 line per row of
  *    SQLark's internal H2 database, each line being an AES-256-ECB/PKCS5
  *    encrypted `INSERT INTO ... VALUES (...)` statement. Connection passwords
  *    are encrypted a second time with a per-connection 16-char `salt` stored
  *    in the row itself: AES-128-CBC, key = salt, iv = reversed salt.
- * 2. "导出连接" / "批量导出连接" (`.xml`, e.g. `connection-server.xml`):
+ * 2. "Export connection" / "Batch export connections" (`.xml`, e.g. `connection-server.xml`):
  *    a `<CONNECTIONS version="2.0">` XML document with `<CONNECTION>` entries
  *    and nested `<GROUP>` / `<SUB_GROUP>` trees referencing connections via
  *    `<CONNECTION_REF>`. Detail blobs (`connectionDetail`, `sshDetail`,
@@ -60,9 +60,9 @@ const typeMap: Record<string, Profile> = {
   GAUSSDB: { dbType: "gaussdb", profile: "gaussdb", label: "GaussDB", port: 8000, user: "root" },
   HWOPENGAUSS: { dbType: "opengauss", profile: "opengauss", label: "openGauss", port: 5432, user: "omm" },
   OPENGAUSS: { dbType: "opengauss", profile: "opengauss", label: "openGauss", port: 5432, user: "omm" },
-  GBASE_A: { dbType: "gbase", profile: "gbase", label: "南大通用 GBase", port: 5258, user: "root" },
-  GBASE: { dbType: "gbase", profile: "gbase", label: "南大通用 GBase", port: 5258, user: "root" },
-  OSCAR: { dbType: "oscar", profile: "oscar", label: "神通 OSCAR", port: 2003, user: "SYSDBA" },
+  GBASE_A: { dbType: "gbase", profile: "gbase", label: "GBase", port: 5258, user: "root" },
+  GBASE: { dbType: "gbase", profile: "gbase", label: "GBase", port: 5258, user: "root" },
+  OSCAR: { dbType: "oscar", profile: "oscar", label: "ShenTong OSCAR", port: 2003, user: "SYSDBA" },
   SQLITE: { dbType: "sqlite", profile: "sqlite", label: "SQLite", port: 0, user: "" },
 };
 

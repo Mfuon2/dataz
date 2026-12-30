@@ -140,8 +140,8 @@ describe("plugin marketplace listings", () => {
   });
 
   it("treats a repository URL and its homepage URL as one link", () => {
-    expect(marketplaceHomepageUrl("https://github.com/dbxio/example/", "https://github.com/dbxio/example#readme")).toBeUndefined();
-    expect(marketplaceHomepageUrl("https://github.com/dbxio/example", "https://dbxio.com/plugins/example")).toBe("https://dbxio.com/plugins/example");
+    expect(marketplaceHomepageUrl("https://github.com/example/example/", "https://github.com/example/example#readme")).toBeUndefined();
+    expect(marketplaceHomepageUrl("https://github.com/example/example", "https://example.com/plugins/example")).toBe("https://example.com/plugins/example");
   });
 
   it("greys out an update the catalog marks incompatible with this host", () => {
@@ -209,7 +209,7 @@ describe("plugin marketplace listings", () => {
 
       expect(resolveMarketplaceReleaseUrl("https://github.com/Ezreal-byte/dbx-plugin-xxl-job-console/tree/v0.3.3/", "0.3.3")).toBe("https://github.com/Ezreal-byte/dbx-plugin-xxl-job-console/releases/tag/v0.3.3");
 
-      expect(resolveMarketplaceReleaseUrl("https://github.com/t8y2/dbx/tree/main/plugins/examples/hello-workbench", "0.1.0")).toBe("https://github.com/t8y2/dbx/releases/tag/v0.1.0");
+      expect(resolveMarketplaceReleaseUrl("https://github.com/Mfuon2/dataz/tree/stable/plugins/examples/hello-workbench", "0.1.0")).toBe("https://github.com/Mfuon2/dataz/releases/tag/v0.1.0");
     });
 
     it("resolves standard repository URLs with and without trailing slash or .git", () => {
@@ -229,7 +229,7 @@ describe("plugin marketplace listings", () => {
     it("supports Gitee, GitLab, and CNB repository formats", () => {
       expect(resolveMarketplaceReleaseUrl("https://gitee.com/someone/my-plugin/tree/master", "1.0.0")).toBe("https://gitee.com/someone/my-plugin/releases/tag/v1.0.0");
       expect(resolveMarketplaceReleaseUrl("https://gitlab.com/group/subgroup/my-plugin/-/tree/main", "1.0.0")).toBe("https://gitlab.com/group/subgroup/my-plugin/-/releases/v1.0.0");
-      expect(resolveMarketplaceReleaseUrl("https://cnb.cool/dbxio.com/my-plugin/-/tree/main", "1.0.0")).toBe("https://cnb.cool/dbxio.com/my-plugin/-/releases/tag/v1.0.0");
+      expect(resolveMarketplaceReleaseUrl("https://cnb.cool/example/my-plugin/-/tree/main", "1.0.0")).toBe("https://cnb.cool/example/my-plugin/-/releases/tag/v1.0.0");
     });
 
     it("accepts PluginMarketplaceVersion objects and handles empty inputs gracefully", () => {

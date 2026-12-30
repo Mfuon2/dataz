@@ -57,8 +57,8 @@ describe("dataGridColumnNameCopy", () => {
   });
 
   it("leaves grid-internal columns out of the copyable names (#10464)", () => {
-    // 可编辑行定位用的 `__DBX_PK_*` 别名只存在于结果集里，网格把它藏起来，
-    // 「复制列名」也必须一样：用户看到的是一列，复制出来就该是一列。
+    // The `__DBX_PK_*` aliases used to locate editable rows exist only in the result set and the grid hides them;
+    // "Copy column names" must do the same: the user sees one column, so one column is copied.
     const columns = ["rep_def_sql", "__DBX_PK_0"];
     expect(columnNamesForCopy({ allColumnNames: columns, displayableIndexes: [0], visibleColumnNames: ["rep_def_sql"], scope: "all" })).toEqual(["rep_def_sql"]);
   });

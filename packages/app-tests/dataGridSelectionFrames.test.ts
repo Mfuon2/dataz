@@ -81,15 +81,15 @@ test("no selection resolves to no frames and not sparse", () => {
 test("edge flags mark only the outer boundary of a frame", () => {
   const frames = [{ startRow: 2, endRow: 4, startCol: 1, endCol: 3 }];
 
-  // 内部格：四边都不是外框
+  // Inner cell: no side is on the outer frame
   assert.deepEqual(dataGridSelectionEdgeFlags(frames, 3, 2), { top: false, right: false, bottom: false, left: false });
-  // 左上角
+  // Top-left corner
   assert.deepEqual(dataGridSelectionEdgeFlags(frames, 2, 1), { top: true, right: false, bottom: false, left: true });
-  // 右下角
+  // Bottom-right corner
   assert.deepEqual(dataGridSelectionEdgeFlags(frames, 4, 3), { top: false, right: true, bottom: true, left: false });
-  // 上边缘中间格
+  // Middle cell on the top edge
   assert.deepEqual(dataGridSelectionEdgeFlags(frames, 2, 2), { top: true, right: false, bottom: false, left: false });
-  // 选区外
+  // Outside the selection
   assert.equal(dataGridSelectionEdgeFlags(frames, 0, 0), null);
   assert.equal(dataGridSelectionEdgeFlags(frames, 5, 2), null);
 });

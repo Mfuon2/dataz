@@ -198,7 +198,7 @@ const patterns: [RegExp, string][] = [
   [/^captcha_invalid$/, "auth.captchaInvalid"],
 
   // Dameng native dexp/dimp dump (crates/dataz-core/src/data/dameng_dump.rs)
-  // Oracle 数据泵，经 agent 执行（crates/dataz-core/src/query/oracle_datapump.rs）
+  // Oracle Data Pump, run through the agent (crates/dataz-core/src/query/oracle_datapump.rs)
   [/^\[oracleDatapumpNotSupported\]/, "oracleDatapump.errorTags.notSupported"],
   [/^\[oracleDatapumpConnectionRequired\]/, "oracleDatapump.errorTags.connectionRequired"],
   [/^\[oracleDatapumpConnectionReadonly\]/, "oracleDatapump.errorTags.readonly"],

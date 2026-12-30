@@ -2167,9 +2167,9 @@ mod tests {
 
     #[test]
     fn parses_the_lang_flag() {
-        let flags = parse_flags(&args(&["docs", "local", "--lang", "zh-CN"])).expect("parse");
+        let flags = parse_flags(&args(&["docs", "local", "--lang", "ja"])).expect("parse");
         assert_eq!(flags.args, args(&["docs", "local"]));
-        assert_eq!(flags.lang.as_deref(), Some("zh-CN"));
+        assert_eq!(flags.lang.as_deref(), Some("ja"));
     }
 
     #[test]

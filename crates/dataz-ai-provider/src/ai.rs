@@ -760,7 +760,7 @@ pub enum AiRunStatus {
     /// A normal-send FIFO item recovered after a process restart. The user's
     /// input was never actually submitted, so the run is surfaced as an
     /// editable, unsent pending draft — never as a failure/interruption.
-    /// (Parent PRD §7: "恢复为其会话中可编辑、未发送的待发输入".)
+    /// (Parent PRD §7: "restored as an editable, unsent pending input in its session".)
     PendingRecoverable,
 }
 
@@ -6547,15 +6547,15 @@ mod tests {
 
     #[test]
     fn classifies_server_errors_and_empty_bodies_for_gateway_failures() {
-        // 自建网关/代理返回 5xx 且 body 为空：应指向服务端，而不是笼统的 unknown
+        // Self-hosted gateway/proxy returns 5xx with an empty body: point at the server, not a generic unknown
         assert_eq!(classify_error("API error (HTTP 500: empty response body)"), "serverError");
-        // 502/503 是传输层形态，保持既有 network 分类（可重试），不被 serverError 抢走
+        // 502/503 are transport-level, so they keep the existing network category (retryable) instead of serverError
         assert_eq!(classify_error("HTTP 502 Bad Gateway"), "network");
         assert_eq!(classify_error("status 503 service unavailable"), "network");
-        // 5xx 之前的既有分类优先（429 仍是限流、504 仍是超时）
+        // Existing categories checked before 5xx win (429 is still rate limiting, 504 still a timeout)
         assert_eq!(classify_error("HTTP 429: empty response body"), "rateLimit");
         assert_eq!(classify_error("HTTP 504: gateway timeout"), "timeout");
-        // HTTP 成功但 body 为空：emptyResponse（两种语序都要命中）
+        // HTTP success with an empty body: emptyResponse (both word orders must match)
         assert_eq!(classify_error("AI stream response body was empty after HTTP success"), "emptyResponse");
         assert_eq!(classify_error("empty response body"), "emptyResponse");
     }

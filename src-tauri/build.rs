@@ -4,8 +4,8 @@ fn main() {
         panic!("Windows 7 release builds must enable the custom-protocol feature");
     }
 
-    // 本 crate 的 __eh_frame 已超过 ld64 的 16MB compact-unwind 编码上限，
-    // 显式关闭 compact unwind 表以消除链接警告（异常处理退回 DWARF 展开）。
+    // This crate's __eh_frame exceeds ld64's 16 MB compact-unwind encoding limit,
+    // so compact unwind tables are disabled explicitly to silence the linker warning (exception handling falls back to DWARF unwinding).
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-arg=-Wl,-no_compact_unwind");
     }

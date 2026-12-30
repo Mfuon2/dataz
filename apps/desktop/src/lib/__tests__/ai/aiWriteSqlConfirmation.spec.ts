@@ -47,7 +47,7 @@ describe("looksLikeWriteSqlProposal", () => {
     const ambiguous = "DELETE 语句会删除所有匹配记录。\n需要我帮你查询一下删除后还剩多少条数据吗？";
     expect(looksLikeActionProposal(ambiguous)).toBe(true);
     expect(containsWriteSql(ambiguous)).toBe(true);
-    // REJECTED: last line asks about 查询 (read), not 执行 (write)
+    // REJECTED: last line asks about 查询 (query/read), not 执行 (execute/write)
     expect(looksLikeWriteSqlProposal(ambiguous)).toBe(false);
   });
 
@@ -70,7 +70,7 @@ describe("looksLikeWriteSqlProposal", () => {
   // Safety rule: last line must reference write SQL or write operation
 
   it("rejects zh proposal where last line asks about read even though message has DELETE", () => {
-    // DELETE keyword in first sentence, but last line is about 查询 (read).
+    // DELETE keyword in first sentence, but last line is about 查询 (query/read).
     // Without lastLineMentionsWriteSql this was a false-positive.
     const msg = "DELETE 语句会删除所有匹配记录。\n需要我帮你查询一下删除后还剩多少条数据吗？";
     expect(looksLikeWriteSqlProposal(msg)).toBe(false);
@@ -93,7 +93,7 @@ describe("looksLikeWriteSqlProposal", () => {
 
   it("rejects zh proposal: code block present but last line asks about 查询", () => {
     // Has a write SQL code block, but the last line explicitly asks about a
-    // read operation (查询).  This should NOT grant write permission.
+    // read operation (查询, query).  This should NOT grant write permission.
     const msg = "```sql\nDELETE FROM old_records;\n```\n需要我帮你查询一下 old_records 还剩多少条吗？";
     expect(looksLikeWriteSqlProposal(msg)).toBe(false);
   });

@@ -1,8 +1,5 @@
 use std::future::Future;
-use std::sync::{
-    atomic::{AtomicU64, Ordering},
-    Arc, Mutex,
-};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub use super::update_cache::DownloadedUpdate;
@@ -12,6 +9,7 @@ use super::{
 };
 pub use dataz_core::update::UpdateChannel;
 pub use dataz_core::update::UpdateInfo;
+use dataz_platform::resumable_download::{resumable_download_bytes, ResumableDownloadConfig};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
@@ -23,9 +21,18 @@ const UPDATE_DOWNLOAD_PROGRESS_EVENT: &str = "update-download-progress";
 const DOWNLOAD_CANCELED_ERROR: &str = "Download canceled by user.";
 const UPDATE_BUSY_ERROR: &str = "UPDATE_BUSY";
 const DOWNLOAD_STALL_TIMEOUT: Duration = Duration::from_secs(15);
-const MAX_PORTABLE_ARCHIVE_BYTES: usize = 512 * 1024 * 1024;
+const UPDATE_DOWNLOAD_CHUNK_SIZE: u64 = 4 * 1024 * 1024;
+const UPDATE_DOWNLOAD_PARALLELISM: usize = 4;
+const MAX_UPDATE_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_PORTABLE_SIGNATURE_BYTES: usize = 64 * 1024;
 const IS_WINDOWS_7_TARGET: bool = cfg!(target_vendor = "win7");
+
+fn release_page_url(source: &UpdateDownloadSource, release_tag: &str) -> String {
+    let base = match source {
+        UpdateDownloadSource::Official => "https://github.com/Mfuon2/dataz/releases/tag/",
+    };
+    format!("{base}{release_tag}")
+}
 
 fn dbx_updater_builder(app: &AppHandle) -> UpdaterBuilder {
     let cleanup_app = app.clone();
@@ -45,8 +52,9 @@ fn with_update_channel(builder: UpdaterBuilder, channel: UpdateChannel) -> Updat
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UpdateDownloadSource {
+    // Older frontends may still send "cnb" or "atomgit"; both use the official source.
+    #[serde(alias = "cnb", alias = "atomgit")]
     Official,
-    Cnb,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -171,6 +179,10 @@ impl DownloadCancellation {
 
     fn is_canceled(&self) -> bool {
         *self.canceled.borrow()
+    }
+
+    fn subscribe(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.canceled.subscribe()
     }
 
     async fn canceled(&self) {
@@ -406,7 +418,6 @@ impl UpdateDownloadSource {
     fn label(&self) -> &'static str {
         match self {
             Self::Official => "official",
-            Self::Cnb => "cnb",
         }
     }
 
@@ -473,6 +484,13 @@ pub async fn check_for_updates(
 
 fn requires_manual_update(is_windows_7_target: bool) -> bool {
     is_windows_7_target
+}
+
+fn channel_key(channel: UpdateChannel) -> &'static str {
+    match channel {
+        UpdateChannel::Stable => "stable",
+        UpdateChannel::Beta => "beta",
+    }
 }
 
 #[tauri::command]
@@ -636,18 +654,33 @@ pub async fn download_update(
         update_cache::discard(&cache_root)?;
         update_cache::ensure_writable(&cache_root)?;
         let (ready, manifest, signature, notes) = if portable_mode {
-            let (archive, signature) =
-                download_portable_update_inner(&app, &source, &version, &release_tag, &cancellation).await?;
+            let (archive, signature) = download_portable_update_inner(
+                &app,
+                &source,
+                &version,
+                &release_tag,
+                channel,
+                &cache_root.join("resume"),
+                &cancellation,
+            )
+            .await?;
             (ReadyUpdate::Portable { archive, version: version.clone() }, None, Some(signature), String::new())
         } else {
-            let (update, bytes) =
-                download_update_inner(&app, &source, channel, Some(&latest_version), Some(&release_tag), &cancellation)
-                    .await?;
+            let (update, bytes) = download_update_inner(
+                &app,
+                &source,
+                channel,
+                Some(&latest_version),
+                Some(&release_tag),
+                &cache_root.join("resume"),
+                &cancellation,
+            )
+            .await?;
             let manifest = Some(update.raw_json.clone());
             let notes = update.body.clone().unwrap_or_default();
             (ReadyUpdate::Installer { update: Box::new(update), bytes }, manifest, None, notes)
         };
-        let release_url = format!("https://github.com/Mfuon2/dataz/releases/tag/{release_tag}");
+        let release_url = release_page_url(&source, &release_tag);
         let info = DownloadedUpdate {
             cache_id: uuid::Uuid::new_v4().to_string(),
             version: version.to_string(),
@@ -707,6 +740,7 @@ async fn download_update_inner(
     channel: UpdateChannel,
     latest_version: Option<&str>,
     release_tag: Option<&str>,
+    resume_dir: &std::path::Path,
     cancellation: &Arc<DownloadCancellation>,
 ) -> Result<(Update, Vec<u8>), String> {
     let endpoint_urls = source.endpoints(release_tag, channel)?;
@@ -747,6 +781,14 @@ async fn download_update_inner(
     println!("[dataz updater] candidates for installer download: {:?}", candidates);
 
     let mut failures = Vec::new();
+    let client = update_http_client()?;
+    let resume_key = format!(
+        "installer:{}:{}:{}:{}",
+        channel_key(channel),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        latest_version.unwrap_or_default()
+    );
 
     for candidate_url in candidates {
         if cancellation.is_canceled() {
@@ -761,44 +803,31 @@ async fn download_update_inner(
             }
         };
 
-        let downloaded = Arc::new(AtomicU64::new(0));
-        let finished_downloaded = Arc::clone(&downloaded);
-        let progress_app_chunk = app.clone();
-        let progress_app_finish = app.clone();
-        let mut progress_gate = UpdateDownloadProgressGate::default();
-
-        let (progress_tx, progress_rx) = tokio::sync::mpsc::channel::<()>(16);
-
-        let chunk_attempt = Arc::clone(cancellation);
-        let finish_attempt = Arc::clone(cancellation);
-        let download_result = {
+        let download_result = async {
             let mut candidate_update = update.clone();
             candidate_update.download_url = parsed_url.clone();
-
-            let download_fut = async move {
-                candidate_update
-                    .download(
-                        move |chunk_len, total| {
-                            let downloaded = downloaded
-                                .fetch_add(chunk_len as u64, Ordering::Relaxed)
-                                .saturating_add(chunk_len as u64);
-                            if progress_gate.should_emit(downloaded, total) {
-                                chunk_attempt.emit_progress(&progress_app_chunk, downloaded, total);
-                            }
-                            let _ = progress_tx.try_send(());
-                        },
-                        move || {
-                            let downloaded = finished_downloaded.load(Ordering::Relaxed);
-                            finish_attempt.emit_progress(&progress_app_finish, downloaded, Some(downloaded));
-                        },
-                    )
-                    .await
-                    .map_err(|error| format!("Failed to download update: {error}"))
+            let config = ResumableDownloadConfig {
+                url: &candidate_url,
+                label: "update package",
+                max_bytes: MAX_UPDATE_PACKAGE_BYTES,
+                resume_dir,
+                resume_key: &resume_key,
+                chunk_size: UPDATE_DOWNLOAD_CHUNK_SIZE,
+                parallelism: UPDATE_DOWNLOAD_PARALLELISM,
+                stall_timeout: DOWNLOAD_STALL_TIMEOUT,
             };
-
-            wait_for_progressing_download(download_fut, progress_rx, cancellation, DOWNLOAD_STALL_TIMEOUT).await
-        };
-
+            let mut progress_gate = UpdateDownloadProgressGate::default();
+            let bytes = resumable_download_bytes(&client, config, cancellation.subscribe(), |downloaded, total| {
+                if progress_gate.should_emit(downloaded, total) {
+                    cancellation.emit_progress(app, downloaded, total);
+                }
+            })
+            .await
+            .map_err(|error| error.to_string())?;
+            candidate_update.verify(&bytes).map_err(|error| format!("Failed to download update: {error}"))?;
+            Ok::<Vec<u8>, String>(bytes)
+        }
+        .await;
         match download_result {
             Ok(bytes) => {
                 let mut ready_update = update.clone();
@@ -823,13 +852,23 @@ async fn download_portable_update_inner(
     source: &UpdateDownloadSource,
     latest_version: &Version,
     release_tag: &str,
+    channel: UpdateChannel,
+    resume_dir: &std::path::Path,
     cancellation: &Arc<DownloadCancellation>,
 ) -> Result<(Vec<u8>, String), String> {
     let latest_version_text = latest_version.to_string();
     let candidates =
         source.portable_asset_candidates(&latest_version_text, std::env::consts::ARCH, Some(release_tag))?;
-    let client = portable_update_http_client()?;
+    let client = update_http_client()?;
     let mut failures = Vec::new();
+
+    let resume_key = format!(
+        "portable:{}:{}:{}:{}",
+        channel_key(channel),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        latest_version_text
+    );
 
     for candidate in candidates {
         if cancellation.is_canceled() {
@@ -847,14 +886,24 @@ async fn download_portable_update_inner(
             .await?;
             let signature = String::from_utf8(signature)
                 .map_err(|error| format!("Portable update signature is not valid UTF-8: {error}"))?;
-            let archive = download_bounded_bytes(
-                &client,
-                &candidate.archive_url,
-                MAX_PORTABLE_ARCHIVE_BYTES,
-                Some(app),
-                cancellation,
-            )
-            .await?;
+            let config = ResumableDownloadConfig {
+                url: &candidate.archive_url,
+                label: "portable update archive",
+                max_bytes: MAX_UPDATE_PACKAGE_BYTES,
+                resume_dir,
+                resume_key: &resume_key,
+                chunk_size: UPDATE_DOWNLOAD_CHUNK_SIZE,
+                parallelism: UPDATE_DOWNLOAD_PARALLELISM,
+                stall_timeout: DOWNLOAD_STALL_TIMEOUT,
+            };
+            let mut progress_gate = UpdateDownloadProgressGate::default();
+            let archive = resumable_download_bytes(&client, config, cancellation.subscribe(), |downloaded, total| {
+                if progress_gate.should_emit(downloaded, total) {
+                    cancellation.emit_progress(app, downloaded, total);
+                }
+            })
+            .await
+            .map_err(|error| error.to_string())?;
             update_portable::verify_portable_archive(&archive, &signature, latest_version, std::env::consts::ARCH)?;
             Ok::<(Vec<u8>, String), String>((archive, signature))
         }
@@ -875,16 +924,14 @@ async fn download_portable_update_inner(
     Err(format!("Failed to download a verified portable update. {}", failures.join("; ")))
 }
 
-fn portable_update_http_client() -> Result<reqwest::Client, String> {
-    let mut builder = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .read_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(15 * 60));
+fn update_http_client() -> Result<reqwest::Client, String> {
+    let mut builder =
+        reqwest::Client::builder().connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(15));
     if let Some(proxy_url) = dataz_core::update::system_proxy_url() {
         let proxy = reqwest::Proxy::all(&proxy_url).map_err(|error| format!("Invalid system proxy URL: {error}"))?;
         builder = builder.proxy(proxy);
     }
-    builder.build().map_err(|error| format!("Failed to create portable update client: {error}"))
+    builder.build().map_err(|error| format!("Failed to create update client: {error}"))
 }
 
 async fn download_bounded_bytes(
@@ -957,6 +1004,7 @@ async fn download_bounded_bytes(
     Ok(bytes)
 }
 
+#[cfg(test)]
 async fn wait_for_progressing_download<T>(
     download: impl Future<Output = Result<T, String>>,
     mut progress: tokio::sync::mpsc::Receiver<()>,
@@ -1260,20 +1308,27 @@ mod tests {
     }
 
     #[test]
+    fn release_page_follows_selected_download_source() {
+        assert_eq!(
+            super::release_page_url(&UpdateDownloadSource::Official, "v0.6.81"),
+            "https://github.com/Mfuon2/dataz/releases/tag/v0.6.81"
+        );
+    }
+
+    #[test]
     fn dataz_updates_use_the_application_release_repository() {
-        for source in [UpdateDownloadSource::Official, UpdateDownloadSource::Cnb] {
-            assert_eq!(source.endpoints(None, UpdateChannel::Stable).unwrap(), [STABLE_UPDATE_ENDPOINT]);
-            let tag = "v0.6.60-beta.20261028.1";
-            assert_eq!(
-                source.endpoints(Some(tag), UpdateChannel::Beta).unwrap(),
-                [format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json")]
-            );
-            let candidates = source.portable_asset_candidates("0.6.60", "x86_64", Some(tag)).unwrap();
-            assert_eq!(candidates.len(), 1);
-            let archive = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/dataz_0.6.60_x64-portable.zip");
-            assert_eq!(candidates[0].archive_url, archive);
-            assert_eq!(candidates[0].signature_url, format!("{archive}.sig"));
-        }
+        let source = UpdateDownloadSource::Official;
+        assert_eq!(source.endpoints(None, UpdateChannel::Stable).unwrap(), [STABLE_UPDATE_ENDPOINT]);
+        let tag = "v0.6.60-beta.20261028.1";
+        assert_eq!(
+            source.endpoints(Some(tag), UpdateChannel::Beta).unwrap(),
+            [format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json")]
+        );
+        let candidates = source.portable_asset_candidates("0.6.60", "x86_64", Some(tag)).unwrap();
+        assert_eq!(candidates.len(), 1);
+        let archive = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/dataz_0.6.60_x64-portable.zip");
+        assert_eq!(candidates[0].archive_url, archive);
+        assert_eq!(candidates[0].signature_url, format!("{archive}.sig"));
     }
 
     #[test]

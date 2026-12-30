@@ -592,6 +592,14 @@ pub async fn prepare_oracle_type_evolution(
 }
 
 #[tauri::command]
+pub async fn get_table_metadata_batch(
+    state: State<'_, Arc<AppState>>,
+    request: dataz_core::schema::metadata_batch::Request,
+) -> Result<Vec<dataz_core::schema::metadata_batch::Metadata>, String> {
+    dataz_core::schema::metadata_batch::load(&state, request).await
+}
+
+#[tauri::command]
 pub async fn get_columns(
     state: State<'_, Arc<AppState>>,
     connection_id: String,
@@ -767,6 +775,37 @@ pub async fn list_foreign_keys_for_database(
         }
         dataz_core::schema::list_foreign_keys_for_database_core(&operation_app, &connection_id, &database, &schema)
             .await
+    })
+    .await
+}
+
+/// Batched schema-diff metadata for a whole table list (#14405): replaces the
+/// four per-table readers the compare dialog fans out with schema-wide queries.
+/// `client_session_id` keeps the ephemeral metadata session semantics of the
+/// per-table path; `execution_id` makes the batch cancellable like the other
+/// schema-diff loads.
+#[tauri::command]
+pub async fn load_schema_diff_metadata(
+    state: State<'_, Arc<AppState>>,
+    connection_id: String,
+    database: String,
+    schema: String,
+    tables: Vec<String>,
+    client_session_id: Option<String>,
+    execution_id: Option<String>,
+) -> Result<dataz_core::schema::SchemaDiffTableMetadataBatch, String> {
+    let app = Arc::clone(state.inner());
+    let operation_app = Arc::clone(&app);
+    run_cancellable(&app, execution_id, async move {
+        dataz_core::schema::get_schema_diff_metadata_batch_core(
+            &operation_app,
+            &connection_id,
+            &database,
+            &schema,
+            &tables,
+            client_session_id.as_deref(),
+        )
+        .await
     })
     .await
 }

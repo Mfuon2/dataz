@@ -46,6 +46,32 @@ pub struct AuthCheckResponse {
     pub authenticated: bool,
     pub required: bool,
     pub setup_required: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    login_branding: Option<LoginBranding>,
+}
+
+#[derive(Serialize)]
+struct LoginBranding {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    logo: Option<String>,
+}
+
+fn login_branding() -> Option<LoginBranding> {
+    parse_login_branding(std::env::var("DATAZ_WEB_LOGIN_NAME").ok(), std::env::var("DATAZ_WEB_LOGIN_LOGO").ok())
+}
+
+fn parse_login_branding(name: Option<String>, logo: Option<String>) -> Option<LoginBranding> {
+    let name = name.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    // Only expose a static asset filename. Never send a filesystem path or a remote URL to the login page.
+    let logo = logo.map(|s| s.trim().to_owned()).filter(|file| {
+        let Some((stem, extension)) = file.rsplit_once('.') else { return false };
+        !stem.is_empty()
+            && stem.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            && matches!(extension.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp")
+    });
+    (name.is_some() || logo.is_some()).then_some(LoginBranding { name, logo })
 }
 
 const MAX_ATTEMPTS: u32 = 5;
@@ -225,17 +251,27 @@ pub async fn setup(State(state): State<Arc<WebState>>, Json(body): Json<LoginReq
 
 pub async fn check(State(state): State<Arc<WebState>>, req: Request<axum::body::Body>) -> Json<AuthCheckResponse> {
     if state.password_disabled {
-        return Json(AuthCheckResponse { authenticated: true, required: false, setup_required: false });
+        return Json(AuthCheckResponse {
+            authenticated: true,
+            required: false,
+            setup_required: false,
+            login_branding: None,
+        });
     }
     let has_password = state.password_hash.read().await.is_some();
     if !has_password {
-        return Json(AuthCheckResponse { authenticated: false, required: false, setup_required: true });
+        return Json(AuthCheckResponse {
+            authenticated: false,
+            required: false,
+            setup_required: true,
+            login_branding: login_branding(),
+        });
     }
     let authenticated = match extract_session_token(&req) {
         Some(token) => state.sessions.read().await.contains(&token),
         None => false,
     };
-    Json(AuthCheckResponse { authenticated, required: true, setup_required: false })
+    Json(AuthCheckResponse { authenticated, required: true, setup_required: false, login_branding: login_branding() })
 }
 
 pub async fn change_password(
@@ -287,6 +323,7 @@ pub async fn change_password(
         }
         sessions.retain(|token| *token == current_token);
     }
+    crate::routes::desktop_transactions::revoke_logged_out(&state).await;
 
     Ok((StatusCode::OK, Json(serde_json::json!({"ok": true}))).into_response())
 }
@@ -298,7 +335,8 @@ pub async fn logout(State(state): State<Arc<WebState>>, req: Request<axum::body:
             sessions.remove(&token);
             dataz_core::query::pl_debug::pl_debug_revoke_web_owner_core(&state.app, &token);
         }
-        // 登出只清除当前登录会话的临时密码，不影响其他会话与桌面端凭据。
+        crate::routes::desktop_transactions::revoke_logged_out(&state).await;
+        // Logout only clears the temporary passwords of the current login session; other sessions and desktop credentials are unaffected.
         state.app.session_credentials.clear_owner(&token);
     }
     let cookie = format!("dbx_session=; Path={}; HttpOnly; Max-Age=0", session_cookie_path(&state));
@@ -352,8 +390,8 @@ pub async fn auth_middleware(
     let token = extract_session_token(&req);
     if let Some(ref token) = token {
         if state.sessions.read().await.contains(token) {
-            // 在下游处理器及其 await 到的池创建路径上注入当前登录会话的 owner 作用域，
-            // 使 save_password=false 连接的临时密码按会话隔离（见 SessionCredentialStore）。
+            // Inject the current login session's owner scope into the downstream handler and the pool-creation paths it awaits,
+            // so temporary passwords of save_password=false connections are isolated per session (see SessionCredentialStore).
             let owner = token.clone();
             return dataz_core::session_credentials::with_credential_owner(
                 Some(owner),
@@ -368,7 +406,21 @@ pub async fn auth_middleware(
 
 #[cfg(test)]
 mod tests {
-    use super::{api_path_suffix, middleware_api_path_suffix};
+    use super::{api_path_suffix, middleware_api_path_suffix, parse_login_branding};
+
+    #[test]
+    fn login_branding_is_deployment_specific_and_only_allows_local_images() {
+        let first = parse_login_branding(Some("  Demo  ".into()), Some("demo-1.PNG".into())).unwrap();
+        let second = parse_login_branding(Some("Production".into()), None).unwrap();
+        assert_eq!(first.name.as_deref(), Some("Demo"));
+        assert_eq!(first.logo.as_deref(), Some("demo-1.PNG"));
+        assert_eq!(second.name.as_deref(), Some("Production"));
+        assert!(second.logo.is_none());
+        assert!(parse_login_branding(None, None).is_none());
+        for file in ["../team.png", "https://example.org/logo.jpg", "bad.svg", ".png", "a.b.png", "team.png?x"] {
+            assert!(parse_login_branding(Some(" ".into()), Some(file.into())).is_none());
+        }
+    }
 
     #[test]
     fn api_path_suffix_handles_root_api_paths() {

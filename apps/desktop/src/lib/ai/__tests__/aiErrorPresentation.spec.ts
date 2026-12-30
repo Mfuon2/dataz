@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { aiTestErrorPresentationOf, AI_TEST_ERROR_CATEGORY_KEYS } from "../aiErrorPresentation";
 
-// #15393：报告者反馈「报错信息看不出问题在哪」——错误必须带可行动的分类说明，
-// 而不是笼统的失败或未分类。
+// #15393: the reporter said "the error message doesn't show what went wrong" — errors must carry an actionable category,
+// not a generic failure or "unclassified".
 const translate = (key: string) => `t:${key}`;
 
 describe("aiTestErrorPresentationOf (#15393)", () => {

@@ -194,7 +194,7 @@ function cancelRename() {
   renameValue.value = "";
 }
 
-/** Default name for a new folder under the given parent: "新建文件夹", "新建文件夹1", ... avoiding sibling conflicts. */
+/** Default name for a new folder under the given parent: "New Folder", "New Folder1", ... avoiding sibling conflicts. */
 function nextFolderDefaultName(parentFolderId?: string) {
   const base = t("transfer.tasks.newFolderDefault");
   const taken = new Set(taskStore.allFolders.filter((folder) => (folder.parentFolderId || "") === (parentFolderId || "")).map((folder) => folder.name.trim().toLocaleLowerCase()));

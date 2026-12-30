@@ -3182,6 +3182,15 @@ impl DbxMcpServer {
         self.execute_query_impl(request, false).await
     }
 
+    /// Notify a running desktop UI after SQL that may change object metadata
+    /// so it drops its in-memory DDL/metadata caches and refreshes the tree.
+    /// Runs even on execution errors because partial DDL may have committed.
+    async fn notify_desktop_metadata_changed(&self, connection: &ConnectionConfig, database: &str, sql: &str) {
+        if dataz_core::object_cache::sql_may_change_object_metadata(sql, Some(connection.db_type)) {
+            self.backend.notify_metadata_changed(&connection.id, database, sql).await;
+        }
+    }
+
     async fn execute_query_impl(&self, request: ExecuteQueryRequest, read_only: bool) -> CallToolResult {
         // The allowlist and history are keyed by tool name, so a read-only call
         // must be authorized as `dataz_query` and cannot inherit a grant that
@@ -3545,7 +3554,9 @@ impl DbxMcpServer {
                 .or(refreshed.policy.query_timeout_secs)
                 .filter(|secs| *secs > 0)
                 .map(Duration::from_secs);
-            return match lease.query_with_timeout(request.sql, Some(max_rows as usize), transaction_timeout).await {
+            let execution = lease.query_with_timeout(request.sql, Some(max_rows as usize), transaction_timeout).await;
+            self.notify_desktop_metadata_changed(&refreshed.connection, &session.database, &history_sql).await;
+            return match execution {
                 Ok(execution) => {
                     let rendered = explicit_cell_window
                         .and_then(|window| {
@@ -3604,6 +3615,7 @@ impl DbxMcpServer {
         let started_at = Instant::now();
         let (result, query_result) =
             self.backend.execute_query_agent_tool(connection, &database, arguments, permissions).await;
+        self.notify_desktop_metadata_changed(connection, &database, &history_sql).await;
         let success = !result.is_error;
         let error = result.is_error.then(|| result.content.trim_start_matches("Error: ").to_string());
         self.save_mcp_sql_history(tool_name, connection, &database, &history_sql, started_at, success, error, None)
@@ -3887,6 +3899,7 @@ impl DbxMcpServer {
                     transaction_timeout,
                 )
                 .await;
+            self.notify_desktop_metadata_changed(&refreshed.connection, &session.database, sql).await;
             let mut results = Vec::with_capacity(executions.len());
             let mut failures = Vec::new();
             for (index, execution) in executions.into_iter().enumerate() {
@@ -3964,6 +3977,7 @@ impl DbxMcpServer {
         let schema = self.scope.schema.as_deref();
         let started_at = Instant::now();
         let execution = self.backend.execute_batch(connection, &database, schema, sql, options).await;
+        self.notify_desktop_metadata_changed(connection, &database, sql).await;
         if let Some(client_session_id) = ephemeral_client_session_id.as_deref() {
             if let Err(error) = self.backend.close_client_session(&connection.id, &database, client_session_id).await {
                 log::warn!("failed to close ephemeral MCP batch session for {}: {error}", connection.id);
@@ -7119,7 +7133,7 @@ impl ServerHandler for DbxMcpServer {
 }
 
 /// Ensure object-typed input schemas publish a `properties` object.
-/// OpenAI-compatible gateways (e.g. DashScope / 通义千问, DeepSeek Harness)
+/// OpenAI-compatible gateways (e.g. DashScope / Qwen, DeepSeek Harness)
 /// strictly validate tool schemas and reject all tool calls if any tool
 /// with `type: "object"` lacks a `properties` map (issue #12464).
 fn normalize_tool_input_schema(tool: &mut rmcp::model::Tool) {
@@ -10527,7 +10541,7 @@ mod tests {
 
     #[tokio::test]
     async fn plugin_meta_tools_respect_mode_and_policy() {
-        // flat 模式（默认构造走 env；此处直接构造 Lazy 验证过滤）——先验证 policy。
+        // flat mode (the default constructor reads env; build Lazy directly here to test filtering); check the policy first.
         let restricted = Arc::new(FakeBackend {
             policy: McpGlobalPolicy {
                 allowed_tool_names: Some(vec!["dataz_plugin_list".to_string(), "dataz_list_connections".to_string()]),
@@ -10537,7 +10551,7 @@ mod tests {
             ..Default::default()
         });
         let server = DbxMcpServer::with_runtime_options(restricted, McpScope::default(), false);
-        // call/tools 被白名单拒绝。
+        // call/tools is rejected by the allowlist.
         let call = server
             .plugin_call(Parameters(PluginCallRequest {
                 plugin_id: "io.dbx.kafka".into(),
@@ -10548,7 +10562,7 @@ mod tests {
             .await;
         assert_eq!(call.is_error, Some(true));
         assert!(result_text(&call).contains("TOOL_OUT_OF_SCOPE"), "{}", result_text(&call));
-        // list 仍在白名单内，可列出。
+        // list is still on the allowlist and can be listed.
         let list = server.plugin_list(Parameters(PluginListRequest { filter: None })).await;
         assert_eq!(list.is_error, Some(false), "{}", result_text(&list));
     }
@@ -11134,7 +11148,7 @@ mod tests {
         assert!(flat_router.list_all().iter().any(|tool| tool.name == "dataz_plugin_list"));
         let advertised = flat.policy_filtered_tools().await;
         assert!(advertised.iter().all(|tool| !tool.name.as_ref().starts_with("dbx_plugin_")));
-        // lazy 模式：保留 meta 路由（mode 注入，避免并行测试间的环境变量竞态）。
+        // lazy mode: meta routes are kept (mode is injected to avoid env var races between parallel tests).
         let lazy = DbxMcpServer::with_plugin_tools_mode(
             Arc::new(FakeBackend::default()),
             McpScope::default(),

@@ -2,7 +2,7 @@
 import { computed, getCurrentInstance, markRaw, nextTick, ref, shallowRef, onMounted, onUnmounted, onActivated, onDeactivated, watch } from "vue";
 import type { CalendarDateTime } from "@internationalized/date";
 import { useI18n } from "vue-i18n";
-import { Search, RefreshCw, Loader2, ChevronRight, ChevronDown, FolderClosed, FolderOpen, Trash2, Plus, KeyRound, TerminalSquare, Asterisk, Radio, Clock, Copy, X, Shield, Check, Minus } from "@lucide/vue";
+import { ArrowRightLeft, CopyPlus, Download, FolderInput, Upload, Search, RefreshCw, Loader2, ChevronRight, ChevronDown, FolderClosed, FolderOpen, Trash2, Plus, KeyRound, TerminalSquare, Asterisk, Radio, Clock, Copy, X, Shield, Check, Minus } from "@lucide/vue";
 import { RecycleScroller } from "vue-virtual-scroller";
 import "vue-virtual-scroller/dist/vue-virtual-scroller.css";
 import { Splitpanes, Pane } from "splitpanes";
@@ -19,8 +19,11 @@ import DateTimePicker from "@/components/ui/date-time-picker/DateTimePicker.vue"
 import KeyCap from "@/components/ui/KeyCap.vue";
 import CustomContextMenu, { type ContextMenuItem } from "@/components/ui/CustomContextMenu.vue";
 import DangerConfirmDialog from "@/components/editor/DangerConfirmDialog.vue";
-import { redisDeleteGroupPreview, redisDeleteKeysPreview } from "@/lib/redis/redisCommandPreview";
+import { quoteRedisKeyRaw, redisDeleteGroupPreview, redisDeleteKeysPreview } from "@/lib/redis/redisCommandPreview";
 import { redisValuePreviewLimitBytes } from "@/lib/redis/redisValuePreviewLimit";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import RedisTransferDialog from "./RedisTransferDialog.vue";
+import type { TransferMode } from "@/lib/redis/redisTransfer";
 import RedisValueViewer from "./RedisValueViewer.vue";
 import RedisPubSubPanel from "./RedisPubSubPanel.vue";
 import RedisSlowlogPanel from "./RedisSlowlogPanel.vue";
@@ -32,6 +35,7 @@ import { safeLocalStorageGet, safeLocalStorageSet } from "@/lib/backend/safeStor
 import type { RedisKeyInfo, RedisKeyMetadata, RedisScanResult, RedisValue, HistoryEntry } from "@/lib/backend/api";
 import { uuid } from "@/lib/common/utils";
 import { useConnectionStore } from "@/stores/connectionStore";
+import { useQueryStore } from "@/stores/queryStore";
 import { useReadOnlyUnlockStore } from "@/stores/readOnlyUnlockStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { continuousQueryResultMaxRows } from "@/lib/dataGrid/queryResultRowLimit";
@@ -66,6 +70,7 @@ import { isCancelSearchShortcut } from "@/lib/editor/keyboardShortcuts";
 import { copyToClipboard } from "@/lib/common/clipboard";
 import { useEditorFontFamilyStyle } from "@/composables/useEditorFontFamilyStyle";
 import { useToast } from "@/composables/useToast";
+import { scanRedisFuzzyPage } from "@/lib/redis/redisFuzzyScan";
 import { redisFuzzySearchScanBudget, createRedisKeyPatternMatcher, redisKeySearchPattern, redisGroupSubtreePattern } from "@/lib/redis/redisKeyPattern";
 import { filterRedisKeyTemplates, resolveRedisKeyTemplates } from "@/lib/redis/redisKeyTemplates";
 import { forgetRedisKeySearchHistory, loadRedisKeySearchHistory, rememberRedisKeySearchHistory, type RedisKeySearchHistoryScope } from "@/lib/redis/redisKeySearchHistory";
@@ -86,6 +91,7 @@ import { restoreRedisKeyBrowserState, saveRedisKeyBrowserState } from "@/lib/tab
 const { t, locale } = useI18n();
 const { toast } = useToast();
 const connectionStore = useConnectionStore();
+const queryStore = useQueryStore();
 const activePinia = getCurrentInstance()?.appContext.config.globalProperties.$pinia;
 const readOnlyUnlockStore = activePinia ? useReadOnlyUnlockStore(activePinia) : null;
 const isReadOnlyConnection = computed(() => {
@@ -189,7 +195,8 @@ const defaultKeyFilter = ref(restoredRedisKeyBrowserState?.defaultKeyFilter ?? c
 const searchPattern = ref(restoredRedisKeyBrowserState?.searchPattern ?? "");
 const searchMode = ref<RedisSearchMode>(restoredRedisKeyBrowserState?.searchMode ?? "key");
 const fuzzyKeySearch = ref(restoredRedisKeyBrowserState?.fuzzyKeySearch ?? false);
-const submittedKeyPattern = ref("*");
+const submittedKeyPattern = ref(searchMode.value === "key" ? redisKeySearchPattern(searchPattern.value, fuzzyKeySearch.value) : "*");
+const resultKeyFilter = ref(restoredRedisKeyBrowserState?.resultKeyFilter ?? "");
 const keyTypeFilter = ref<RedisKeyTypeFilter>(restoredRedisKeyBrowserState?.keyTypeFilter ?? "all");
 const hasKeyTypeFilter = computed(() => keyTypeFilter.value !== "all");
 const keyTemplateMenuOpen = ref(false);
@@ -318,14 +325,14 @@ let fetchAllPublicationRollback: null | {
   lastTotalKeys: number;
   bufferedKeyRaws: Set<string>;
 } = null;
-// 展开分组时已定向补扫且已扫尽的子树（见 fillGroupSubtree）；在 loadKeys 重置。
+// Subtrees fully scanned by a targeted group scan on expand (see fillGroupSubtree); reset in loadKeys.
 const subtreeFilledGroupIds = new Set<string>();
-// 尚未扫尽的分组：保存已应用的最新 SCAN 游标，包括下一个请求还在飞行中时。
-// 这样预算停止、折叠或 KeepAlive 失效都能从已确认的位置续扫；“加载更多”/
-// 滚动按展开顺序续扫（见 resumePendingGroupSubtrees）。loadKeys 会重置该状态。
+// Groups not yet fully scanned: holds the latest applied SCAN cursor, even while the next request is in flight.
+// That way a budget stop, collapse or KeepAlive deactivation can resume from a confirmed position; "Load more"/
+// scrolling resumes them in expansion order (see resumePendingGroupSubtrees). loadKeys resets this state.
 const subtreePendingGroupCursors = new Map<string, number>();
-// 正在补扫中的分组及其操作所有权：避免展开与续扫并发重复扫同一子树，并防止
-// 旧 generation 的 catch/finally 清掉或覆盖同 id 的新补扫。
+// Groups currently being scanned and the operation owning each: stops expand and resume from scanning the same
+// subtree concurrently, and stops an old generation's catch/finally from clearing or overwriting a newer scan of the same id.
 const subtreeFillOperations = new Map<string, number>();
 let subtreeFillOperationId = 0;
 const refreshingGroupId = ref<string | null>(null);
@@ -336,10 +343,10 @@ const groupRefresh = shallowRef<{
   keys: Map<string, { key: RedisKeyInfo; observedAt: number }>;
   totalKeys: number;
 } | null>(null);
-// 刷新前已展开分组的快照（#7173）：刷新首屏重建树时，本轮尚未扫到的分组会被
-// rebuildTree 从 expandedGroupIds 中裁掉；后续 load-more 页面让这些分组重新
-// 出现时，用该快照恢复展开状态。SCAN 游标归零（本轮已扫尽，仍未出现的分组
-// 确实不存在）或连接/db 切换（resetLoadedKeys）时清除，避免过期 id 累积。
+// Snapshot of groups expanded before a refresh (#7173): when the first page rebuilds the tree, rebuildTree prunes
+// groups not yet scanned this round from expandedGroupIds; when later load-more pages bring them back,
+// this snapshot restores their expanded state. Cleared when the SCAN cursor returns to zero (the round is done, so
+// groups still missing really are gone) or on connection/db switch (resetLoadedKeys), so stale ids don't pile up.
 const refreshExpandedGroupIds = new Set<string>();
 const REDIS_COMMAND_COMPLETION_MENU_LIMIT = 12;
 let commandCompletionRequestId = 0;
@@ -352,6 +359,12 @@ const effectivePattern = computed(() => (searchMode.value === "key" ? redisKeySe
 const isSearchMode = computed(() => (searchMode.value === "key" ? effectivePattern.value !== "*" : valueQuery.value !== ""));
 const localKeySearchActive = computed(() => fetchAllSnapshotComplete.value && searchMode.value === "key" && isSearchMode.value);
 const localKeyPatternMatcher = computed(() => createRedisKeyPatternMatcher(effectivePattern.value));
+const showResultKeyFilter = computed(() => searchMode.value === "key" && submittedKeyPattern.value !== "*");
+const matchesResultKey = computed(() => {
+  if (!showResultKeyFilter.value || !resultKeyFilter.value.trim()) return undefined;
+  const matches = createRedisKeyPatternMatcher(redisKeySearchPattern(resultKeyFilter.value, true));
+  return (key: RedisKeyInfo) => matches(key.key_display, key.key_raw);
+});
 // The connection scope is independent of user input. Redis MATCH accepts one
 // pattern, so key searches scan the user's pattern and intersect it locally
 // with the scope using the same byte-safe matcher as cached key searches.
@@ -367,7 +380,7 @@ function useFlatSearchResults(keyCount: number): boolean {
 }
 const useFlatKeySearchRows = computed(() => showCustomGrouping.value || useFlatSearchResults(flatKeys.value.length));
 const isFilteredHierarchyView = computed(() => isKeyHierarchySearch.value && !searchTreeLimitReached.value);
-const canDeleteWholeGroup = computed(() => !hasKeyTypeFilter.value && !hasDefaultKeyScope.value && !isFilteredHierarchyView.value);
+const canDeleteWholeGroup = computed(() => !hasKeyTypeFilter.value && !hasDefaultKeyScope.value && !isFilteredHierarchyView.value && !matchesResultKey.value);
 
 function matchesDefaultKeyScope(key: Pick<RedisKeyInfo, "key_display" | "key_raw">): boolean {
   return !hasDefaultKeyScope.value || defaultScopeMatcher.value(key.key_display, key.key_raw);
@@ -418,9 +431,9 @@ watch(redisKeySeparator, () => {
   rebuildTree();
 });
 const lastTotalKeys = ref(0);
-// “仅看无过期”过滤开关：开启后只保留 TTL 为 -1（永不过期）的已加载 key，
-// 以及 TTL 仍未知的行：未知的行先留在结果里，等补齐元数据拿到真实 TTL 后
-// 再决定去留，否则整列未知 TTL 的行会在补齐前被全部藏起来。
+// "No expiry only" filter: when on, keeps loaded keys whose TTL is -1 (never expires),
+// plus rows whose TTL is still unknown: those stay until metadata loading gives the real TTL
+// and decides; otherwise every row with an unknown TTL would be hidden before metadata arrives.
 const noExpiryOnly = ref(restoredRedisKeyBrowserState?.noExpiryOnly ?? false);
 
 function persistRedisKeyBrowserState() {
@@ -432,24 +445,35 @@ function persistRedisKeyBrowserState() {
     fuzzyKeySearch: fuzzyKeySearch.value,
     noExpiryOnly: noExpiryOnly.value,
     ...(hasKeyTypeFilter.value ? { keyTypeFilter: keyTypeFilter.value } : {}),
+    resultKeyFilter: showResultKeyFilter.value && effectivePattern.value === submittedKeyPattern.value ? resultKeyFilter.value : undefined,
   });
 }
 
-watch([searchPattern, searchMode, fuzzyKeySearch, noExpiryOnly, keyTypeFilter, defaultKeyFilter], persistRedisKeyBrowserState, { immediate: true });
+watch([searchPattern, searchMode, fuzzyKeySearch, noExpiryOnly, keyTypeFilter, defaultKeyFilter, resultKeyFilter], persistRedisKeyBrowserState, { immediate: true });
 const fetchAllFilteredKeyCount = ref<number | null>(null);
 const hasKeyMetadataFilter = computed(() => noExpiryOnly.value || hasKeyTypeFilter.value);
-// 过滤后的平铺 key 列表：未开启过滤时与 flatKeys 完全一致，避免额外开销
+// Filtered flat key list: identical to flatKeys when the filter is off, to avoid extra work
 const filteredFlatKeys = computed(() => {
   const onlyNoExpiry = noExpiryOnly.value;
   const type = keyTypeFilter.value;
   const matchesPattern = localKeySearchActive.value ? localKeyPatternMatcher.value : undefined;
-  if (!hasKeyMetadataFilter.value && !matchesPattern) return flatKeys.value;
+  const matchesResult = matchesResultKey.value;
+  if (!hasKeyMetadataFilter.value && !matchesPattern && !matchesResult) return flatKeys.value;
   void keyFilterProjectionEpoch.value;
-  return flatKeys.value.filter((key) => redisKeyMatchesType(key.key_type, type) && (!onlyNoExpiry || redisKeyPassesNoExpiryFilter(key)) && (!matchesPattern || matchesPattern(key.key_display, key.key_raw)));
+  return flatKeys.value.filter((key) => redisKeyMatchesType(key.key_type, type) && (!onlyNoExpiry || redisKeyPassesNoExpiryFilter(key)) && (!matchesPattern || matchesPattern(key.key_display, key.key_raw)) && (!matchesResult || matchesResult(key)));
 });
-// 过滤后的树及其索引：独立重建而不复用 treeIndex，避免污染后续 SCAN 增量合并的全量树基准；
-// 保留索引用于让过滤/本地搜索视图里的分组复选框状态始终与可见叶子一致
-const hasActiveLocalProjection = computed(() => hasKeyMetadataFilter.value || localKeySearchActive.value);
+const resultKeyFilterEmptyMessage = computed(() => {
+  const matches = matchesResultKey.value;
+  if (!matches || flatKeys.value.length === 0 || filteredFlatKeys.value.length > 0) return null;
+  const matchesPrimary = localKeySearchActive.value ? localKeyPatternMatcher.value : undefined;
+  if (hasKeyMetadataFilter.value && flatKeys.value.some((key) => matches(key) && (!matchesPrimary || matchesPrimary(key.key_display, key.key_raw)))) {
+    return hasKeyTypeFilter.value ? "redis.keyTypeFilterEmpty" : "redis.noExpiryKeysEmpty";
+  }
+  return "redis.noMatchingLoadedKeys";
+});
+// Filtered tree and its index: rebuilt separately instead of reusing treeIndex, so the full tree used as the base for incremental SCAN merges stays clean;
+// the index keeps group checkbox state in the filtered/local-search view consistent with the visible leaves
+const hasActiveLocalProjection = computed(() => hasKeyMetadataFilter.value || localKeySearchActive.value || Boolean(matchesResultKey.value));
 const filteredTreeIndex = computed<RedisKeyTreeIndex | null>(() => {
   if (!hasActiveLocalProjection.value || useFlatKeySearchRows.value) return null;
   return createRedisKeyTreeIndex(filteredFlatKeys.value, props.db, redisKeySeparator.value);
@@ -468,16 +492,18 @@ const selectionSummary = computed(() =>
   }),
 );
 const allKeysSelected = computed(() => selectionSummary.value.allSelected);
-const hasActiveSearchOrFilter = computed(() =>
-  isRedisSearchSelectionContextActive({
-    searchMode: searchMode.value,
-    effectivePattern: effectivePattern.value,
-    submittedKeyPattern: submittedKeyPattern.value,
-    localKeySearchActive: localKeySearchActive.value,
-    valueQuery: valueQuery.value,
-    searchPending: searchPending.value,
-    hasKeyMetadataFilter: hasKeyMetadataFilter.value,
-  }),
+const hasActiveSearchOrFilter = computed(
+  () =>
+    Boolean(matchesResultKey.value) ||
+    isRedisSearchSelectionContextActive({
+      searchMode: searchMode.value,
+      effectivePattern: effectivePattern.value,
+      submittedKeyPattern: submittedKeyPattern.value,
+      localKeySearchActive: localKeySearchActive.value,
+      valueQuery: valueQuery.value,
+      searchPending: searchPending.value,
+      hasKeyMetadataFilter: hasKeyMetadataFilter.value,
+    }),
 );
 const showSelectionBar = computed(() => (hasActiveSearchOrFilter.value && selectionSummary.value.loadedCount > 0) || checkedKeys.value.size > 0);
 const loadedSelectionAriaChecked = computed<"true" | "false" | "mixed">(() => {
@@ -515,8 +541,8 @@ watch(
 const displayedKeyCount = computed(() => {
   if (isFetchingAll.value) return fetchAllLoadedCount.value;
   if (localKeySearchActive.value) return filteredFlatKeys.value.length;
-  // 过滤时展示匹配数量，便于确认“无过期”key 的规模
-  if (hasKeyMetadataFilter.value) return fetchAllFilteredKeyCount.value ?? filteredFlatKeys.value.length;
+  // Show the match count while filtering, so the number of "no expiry" keys is visible
+  if (hasKeyMetadataFilter.value || matchesResultKey.value) return fetchAllFilteredKeyCount.value ?? filteredFlatKeys.value.length;
   return flatKeys.value.length;
 });
 const fetchAllProgressText = computed(() => {
@@ -526,12 +552,12 @@ const fetchAllProgressText = computed(() => {
   }
   return t("redis.fetchAllProgressUnknown", { loaded: displayedKeyCount.value });
 });
-// 底部「获取全部」有两级语义，按“还有没有剩余”决定：
-// · 还有剩余（hasMore）→ 从当前游标续扫补齐，成本与旧版完全一致；
-// · 已经扫完 → 从游标 0 重扫整个库并替换列表，可以反复触发。
-// 过滤/搜索模式同样开放：重扫会带上当前的 pattern / 值查询条件重新扫一遍，
-// key 模式由服务端 MATCH 过滤，值搜索则仍需逐键取值后在客户端过滤。
-// 文案、提示与点击入口都从这一个判据派生，避免出现“文案说重扫、动作却是续扫”。
+// The footer "Fetch all" has two meanings, decided by whether anything is left:
+// · something left (hasMore) → continue from the current cursor, same cost as before;
+// · fully scanned → rescan the whole database from cursor 0 and replace the list; can be repeated.
+// Also available in filter/search mode: the rescan reuses the current pattern / value query,
+// key patterns are filtered server-side by MATCH, while value search still fetches each value and filters on the client.
+// Label, hint and click action all derive from this one check, so the label never says "rescan" while the action resumes.
 const fetchAllMode = computed<FetchAllMode>(() => (hasMore.value ? "resume" : "rescan"));
 const fetchAllActionLabel = computed(() => (fetchAllMode.value === "resume" ? t("redis.fetchAllKeys") : t("redis.refetchAllKeys")));
 const fetchAllActionHint = computed(() => (fetchAllMode.value === "resume" ? t("redis.fetchAllKeysHint") : t("redis.refetchAllKeysHint")));
@@ -556,8 +582,8 @@ const dangerDetailsText = computed(() => {
     });
   }
   if (pendingDanger.value.kind === "delete-group") {
-    // 分组删除按前缀在服务端扫全量，未加载的子键也会一起删除，因此这里
-    // 只能把已加载数量作为参考，不能像按 key 删除那样当作删除总数。
+    // Group delete scans the whole prefix on the server and also deletes unloaded child keys, so the
+    // loaded count is only a reference here, not the delete total as with per-key deletes.
     return t("redis.deleteGroupSubtreeDetails", {
       target: pendingDanger.value.title,
       count: pendingDanger.value.loadedCount,
@@ -791,28 +817,28 @@ function redisRowKeyType(node: RedisKeyTreeNode): string {
 function redisRowTtl(node: RedisKeyTreeNode): number {
   return redisRowKeyInfo(node)?.ttl ?? -2;
 }
-// 列表行的 TTL 徽标文案：-1 表示永不过期，展示本地化文案；
-// 大于 0 时展示本地倒计时后的剩余时间，倒计时归零展示已过期；其余（-2 未查询）不显示
+// TTL badge text for list rows: -1 means never expires and shows localized text;
+// > 0 shows the locally counted-down remaining time, expired once it hits zero; anything else (-2 not queried) shows nothing
 function redisTtlBadgeText(ttl: number, displayTtl: number): string | null {
   if (ttl === -1) return t("redis.noExpiry");
   if (ttl > 0 && displayTtl <= 0) return t("redis.expired");
   return formatTtl(displayTtl, t);
 }
-// 列表行的 TTL 徽标配色：永不过期用琥珀色，已过期或 1 小时内即将过期用红色警示，其余用中性色
+// TTL badge colour for list rows: amber for never expires, red for expired or expiring within 1 hour, neutral otherwise
 function redisTtlBadgeClass(ttl: number, displayTtl: number): string {
   if (ttl === -1) return "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300";
   if (displayTtl <= 3600) return "border-red-300 bg-red-50 text-red-600 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300";
   return "border-border bg-muted/60 text-muted-foreground";
 }
-// 记录每个 key 的 TTL 被观测到的时刻（毫秒）；本地倒计时 = 观测时的 TTL - 已流逝时间，
-// 与右侧详情面板同源（computeTtlCountdownValue），不需要额外的网络请求
+// When each key's TTL was observed (ms); local countdown = observed TTL - elapsed time,
+// same source as the detail panel (computeTtlCountdownValue), no extra network requests
 const ttlObservedAtByRaw = new Map<string, number>();
 const positiveTtlKeyRaws = new Set<string>();
-// 驱动列表行 TTL 倒计时的当前时刻，仅在存在需要倒计时的 key 时每秒更新
+// Current time driving list-row TTL countdowns; ticks every second only while some key needs a countdown
 const listTtlNowMs = ref(Date.now());
 let listTtlTimer: ReturnType<typeof setInterval> | null = null;
 
-// 批次加载/详情回写等入口统一记录 key 的 TTL 观测时刻；非正 TTL 无需倒计时，移除旧记录
+// Batch loads, detail write-backs etc. all record TTL observation times here; non-positive TTLs need no countdown, so drop the old record
 function recordKeyTtlObservedAt(key: RedisKeyInfo) {
   const ttl = key.ttl ?? -2;
   if (ttl > 0) {
@@ -1131,14 +1157,14 @@ function replaceFlatKeyRecords(keys: RedisKeyInfo[]) {
   missingMetadataCount.value = countMissingMetadata(keys);
 }
 
-// 列表行展示的 TTL：正 TTL 按观测时刻到当前时刻的流逝本地递减；-1/-2 原样透传
+// TTL shown in list rows: positive TTLs count down locally from the observation time; -1/-2 pass through unchanged
 function redisRowDisplayTtl(ttl: number, keyRaw: string): number {
   if (ttl <= 0) return ttl;
   const observedAt = ttlObservedAtByRaw.get(keyRaw) ?? Date.now();
   return computeTtlCountdownValue(ttl, observedAt, listTtlNowMs.value);
 }
 
-// 按需启停倒计时定时器：只在组件激活且存在正 TTL 的 key 时运行，避免空转
+// Start/stop the countdown timer on demand: runs only while the component is active and some key has a positive TTL
 function syncListTtlTimer() {
   const needed = redisBrowserIsActive && positiveTtlKeyRaws.size > 0;
   if (needed && !listTtlTimer) {
@@ -1152,7 +1178,7 @@ function syncListTtlTimer() {
   }
 }
 
-// flatKeys 的每次变更都是整体替换数组，浅监听即可感知增删改
+// flatKeys is always replaced as a whole array, so a shallow watch catches every change
 watch(flatKeys, syncListTtlTimer);
 let commandHistoryId = 0;
 
@@ -1168,7 +1194,7 @@ function keyMatchesActiveProjection(key: RedisKeyInfo | undefined): boolean {
   if (!redisKeyMatchesType(key.key_type, keyTypeFilter.value)) return false;
   if (noExpiryOnly.value && !redisKeyPassesNoExpiryFilter(key)) return false;
   if (localKeySearchActive.value && !localKeyPatternMatcher.value(key.key_display, key.key_raw)) return false;
-  return true;
+  return matchesResultKey.value?.(key) ?? true;
 }
 
 /** Parent folder selected-count derived only from currently checked leaves. */
@@ -1432,7 +1458,7 @@ function mergeTree(newKeys: RedisKeyInfo[]) {
   for (const id of expandedGroupIds.value) {
     if (treeIndex.groupById.has(id)) nextExpanded.add(id);
   }
-  // 刷新快照恢复（#7173）：首屏重建时被裁掉、后续页面重新出现的分组保持展开
+  // Restore from the refresh snapshot (#7173): groups pruned during the first-page rebuild stay expanded when later pages bring them back
   for (const id of refreshExpandedGroupIds) {
     if (treeIndex.groupById.has(id)) nextExpanded.add(id);
   }
@@ -1595,7 +1621,7 @@ async function fetchScanBatchPage(maxIterations: number, options: { count?: numb
 
 function appendScanResult(result: RedisScanResult, options: { updateTree?: boolean; buffer?: RedisKeyInfo[] } = {}): number {
   const newKeys = collectUniqueRedisKeys(result.keys, loadedKeyRaws);
-  // 批次到达前端即为 TTL 的观测时刻，直连合并与 Fetch All 缓冲两条路径在此统一记录
+  // A batch reaching the frontend is the TTL observation time; the direct-merge and Fetch All buffer paths both record it here
   for (const key of newKeys) recordKeyTtlObservedAt(key);
   if (options.buffer) {
     for (const key of newKeys) options.buffer.push(key);
@@ -1624,8 +1650,8 @@ function appendScanResult(result: RedisScanResult, options: { updateTree?: boole
       mergeTree(newKeys);
     }
   }
-  // 本轮 SCAN 已扫尽：上方树已并入本页数据（mergeTree 先完成快照恢复），快照
-  // 中仍未恢复的分组确实已不存在，丢弃避免过期累积
+  // This SCAN round is done: the tree above already includes this page (mergeTree restores the snapshot first), so
+  // groups still unrestored in the snapshot are really gone; drop them so stale ids don't pile up
   if (!hasMore.value) refreshExpandedGroupIds.clear();
 
   connectionStore.updateRedisDbKeyStats(props.connectionId, props.db, {
@@ -1656,6 +1682,18 @@ function bufferFetchAllScanResult(result: RedisScanResult, buffer: RedisKeyInfo[
 }
 
 async function scanNextPage(requestId = searchRequestId, operationId?: number, iterationBudget?: ScanIterationBudget): Promise<boolean> {
+  // A bare fuzzy toggle still browses "*". Type and expiry filters require
+  // inline metadata to decide which keys belong in the result.
+  if (searchMode.value === "key" && fuzzyKeySearch.value && isSearchMode.value && !hasKeyMetadataFilter.value) {
+    return scanRedisFuzzyPage({
+      cursor: scanCursor.value,
+      totalKeys: lastTotalKeys.value,
+      budget: iterationBudget,
+      current: () => isCurrentScanOperation(requestId, operationId),
+      scan: (cursor, count, iterations, includeTypes) => api.redisScanKeysBatch(props.connectionId, props.db, cursor, scanKeyPattern.value, count, iterations, includeTypes),
+      append: (result) => appendScanResult(filterScanResultToScope(result)),
+    });
+  }
   const result = await fetchScanPage(requestId, operationId, iterationBudget);
   if (!isCurrentScanOperation(requestId, operationId)) return false;
   if (result.cancelled) valueSearchPaused.value = true;
@@ -1692,9 +1730,9 @@ async function loadKeys({ refillExpandedGroups = false } = {}) {
   treeIndex = null;
   selectedKeyRaw.value = null;
   resetCheckedKeys();
-  // 刷新/重载不清空展开状态（#7173）：首屏重建树时由 rebuildTree 裁掉已消失
-  // 的分组；这里快照一份，供后续页面让分组重新出现时恢复展开。连接/db 切换
-  // 先走 resetLoadedKeys 清空快照与展开集，仍保持从折叠开始。
+  // Refresh/reload keeps expanded state (#7173): rebuildTree prunes vanished groups when the first page rebuilds
+  // the tree; snapshot it here so groups can be re-expanded when later pages bring them back. A connection/db switch
+  // goes through resetLoadedKeys first, clearing the snapshot and expanded set, so it still starts collapsed.
   refreshExpandedGroupIds.clear();
   for (const id of expandedGroupIds.value) refreshExpandedGroupIds.add(id);
   scanCursor.value = 0;
@@ -1727,8 +1765,8 @@ async function loadKeys({ refillExpandedGroups = false } = {}) {
 }
 
 async function loadMore(iterationBudget?: ScanIterationBudget) {
-  // 与 loadKeys 对称：组件被 keep-alive 包裹且停用后，挂起的 rAF 仍可能触发本函数，
-  // 守卫掉停用态避免对隐藏组件跑一次冗余 SCAN。
+  // Mirrors loadKeys: once the keep-alive wrapped component is deactivated, a pending rAF can still call this,
+  // so guard against the inactive state to avoid a redundant SCAN for a hidden component.
   if (!redisBrowserIsActive) return;
   if (!hasMore.value || loadingMore.value) return;
   valueSearchPaused.value = false;
@@ -1753,8 +1791,8 @@ async function loadMore(iterationBudget?: ScanIterationBudget) {
   // notice and click again.
   if (applied && isCurrentScanOperation(requestId, operationId)) {
     if (!iterationBudget && !valueSearchPaused.value) {
-      // 只有用户点击“加载更多”或真实滚动时，才按展开顺序续扫一个停在预算上限
-      // 的子树；短视口自动主补页不得额外获得一份独立子树预算。
+      // Only a user "Load more" click or a real scroll resumes one subtree stopped at its budget, in expansion
+      // order; automatic fill-up of a short viewport must not get its own extra subtree budget.
       resumePendingGroupSubtrees(requestId);
     }
     void maybeAutoLoadMoreRedisKeys();
@@ -1987,6 +2025,7 @@ async function fetchAll(mode: FetchAllMode = "resume"): Promise<boolean> {
     expandedGroupIds: expandedGroupIds.value,
     noExpiryOnly: noExpiryOnly.value,
     keyTypeFilter: keyTypeFilter.value,
+    matchesKey: matchesResultKey.value,
     compactPaths: false,
   };
   fetchAllPublicationRollback = {
@@ -2081,7 +2120,7 @@ async function fetchAll(mode: FetchAllMode = "resume"): Promise<boolean> {
             treeIndex = snapshot.treeIndex;
             treeKeys.value = snapshot.treeIndex?.root ?? [];
             expandedGroupIds.value = snapshot.expandedGroupIds;
-            fetchAllFilteredKeyCount.value = hasKeyMetadataFilter.value ? snapshot.filteredKeyCount : null;
+            fetchAllFilteredKeyCount.value = hasKeyMetadataFilter.value || matchesResultKey.value ? snapshot.filteredKeyCount : null;
             refreshSelectedGroupLeafCounts();
             pruneTtlObservationCache(snapshot.loadedKeyRaws);
             // The resolved set belongs to the previous list, so it is dropped
@@ -2151,16 +2190,16 @@ function startFetchAll() {
   void fetchAll(fetchAllMode.value).catch((error) => toast(errorMessage(error), 5000));
 }
 
-// 展开分组时的定向补扫：树模式的自动加载只覆盖有界 SCAN 预算内的键，
-// 未扫到的分组在树里完全不存在（搜索能找到、树里看不到）。展开分组时用
-// `前缀:*` 模式以独立游标扫描该子树，让"展开即可见"成立；补扫结果经
-// loadedKeyRaws 去重后并入主树，主 SCAN 游标不受影响。
+// Targeted scan on group expand: in tree mode, auto-loading only covers keys within the bounded SCAN budget,
+// so unscanned groups are missing from the tree entirely (search finds them, the tree doesn't). On expand we
+// scan the subtree with a `prefix:*` pattern and its own cursor so "expand shows it" holds; results are
+// deduplicated via loadedKeyRaws and merged into the main tree; the main SCAN cursor is unaffected.
 const SUBTREE_SCAN_ITERATIONS_PER_CALL = 8;
-// 单次补扫（一次展开或一次续扫）的预算上限：新并入的键数与 SCAN 迭代数
-// 各设一个，取先到者。巨大前缀（如上万键，#7918）一次展开就扫尽子树会把
-// 集群打满，改为每次交互只推进有界预算；未扫尽的分组把游标留在
-// subtreePendingGroupCursors，由“加载更多”/滚动按展开顺序续扫，折叠后
-// 重新展开也会从断点继续。小于预算的分组仍一次扫完，行为不变。
+// Budget for a single subtree scan (one expand or one resume): one limit for newly merged keys and one for
+// SCAN iterations, whichever comes first. Scanning a huge prefix (e.g. tens of thousands of keys, #7918) in one expand would
+// saturate the cluster, so each interaction only advances a bounded budget; unfinished groups leave their cursor in
+// subtreePendingGroupCursors and are resumed by "Load more"/scrolling in expansion order; collapsing and
+// re-expanding also continues from there. Groups smaller than the budget are still scanned in one go, as before.
 const SUBTREE_FILL_MAX_NEW_KEYS = 500;
 const SUBTREE_FILL_MAX_SCAN_ITERATIONS = 50;
 
@@ -2261,7 +2300,7 @@ async function fillGroupSubtree(group: RedisKeyTreeGroupNode, requestId = search
   if (subtreeFillOperations.has(group.id)) return;
   const operationId = ++subtreeFillOperationId;
   subtreeFillOperations.set(group.id, operationId);
-  // 续扫从上次停在的游标继续，避免把已扫过的前缀重扫一遍
+  // Resume from the last cursor so the already-scanned part of the prefix isn't rescanned
   const resumeCursor = subtreePendingGroupCursors.get(group.id) ?? 0;
   const pattern = redisGroupSubtreePattern(group.pathSegments, redisKeySeparator.value);
   let cursor = resumeCursor;
@@ -2288,10 +2327,10 @@ async function fillGroupSubtree(group: RedisKeyTreeGroupNode, requestId = search
       // force the retained subtree to restart from cursor zero.
       subtreePendingGroupCursors.set(group.id, cursor);
     }
-    // 子树未扫尽（预算用尽或触到全局键数上限）：保留游标等待续扫
+    // Subtree not fully scanned (budget used up or global key limit hit): keep the cursor for resuming
     if (requestId === searchRequestId && subtreeFillOperations.get(group.id) === operationId) subtreePendingGroupCursors.set(group.id, cursor);
   } catch (error) {
-    // 失败不阻塞浏览；已并入的进度保留在游标里，下次展开/续扫从断点重试
+    // Failures don't block browsing; merged progress stays in the cursor, and the next expand/resume retries from there
     if (requestId === searchRequestId && subtreeFillOperations.get(group.id) === operationId) {
       subtreePendingGroupCursors.set(group.id, cursor);
       toast(errorMessage(error), 5000);
@@ -2326,16 +2365,16 @@ async function refillRefreshedGroupSubtrees(requestId: number) {
   }
 }
 
-// “加载更多”/滚动推进主扫描的同时，按展开顺序续扫一个未扫尽的子树：巨大
-// 分组不会一次扫尽，用户每点一次“加载更多”（或滚动触底触发 loadMore）就
-// 前进一段有界预算，循环往复直至扫尽。
+// While "Load more"/scrolling advances the main scan, also resume one unfinished subtree in expansion order: huge
+// groups aren't scanned in one go; each "Load more" click (or scroll-to-bottom loadMore)
+// advances them by a bounded budget until they're done.
 function resumePendingGroupSubtrees(requestId = searchRequestId) {
   if (!shouldFillGroupSubtree()) return;
   for (const groupId of subtreePendingGroupCursors.keys()) {
     if (subtreeFillOperations.has(groupId)) continue;
     const group = treeIndex?.groupById.get(groupId);
     if (!group) {
-      // 分组已不存在（键被删除或树被重建），游标作废
+      // The group no longer exists (keys deleted or tree rebuilt), so the cursor is void
       subtreePendingGroupCursors.delete(groupId);
       continue;
     }
@@ -2452,7 +2491,7 @@ function onKeyRenamed(oldKeyRaw: string, newKeyRaw: string, newKeyDisplay: strin
 
   loadedKeyRaws.delete(oldKeyRaw);
   loadedKeyRaws.add(newKeyRaw);
-  // 改名不换 TTL，观测时刻随 key 一起迁移，倒计时不中断
+  // Renaming keeps the TTL, so the observation time moves with the key and the countdown continues
   const observedAt = ttlObservedAtByRaw.get(oldKeyRaw);
   ttlObservedAtByRaw.delete(oldKeyRaw);
   if (observedAt !== undefined) ttlObservedAtByRaw.set(newKeyRaw, observedAt);
@@ -2498,7 +2537,7 @@ function onKeyLoaded(value: RedisValue) {
   const typeMembershipChanged = redisKeyMatchesType(previous?.key_type, type) !== redisKeyMatchesType(keyInfo.key_type, type);
   if (!updateRedisKeyInfoMetadataByRaw(flatKeyByRaw, keyInfo)) return;
   if (groupRefresh.value) invalidateScanRequests(false);
-  // 详情面板回写了最新的 TTL，同步刷新观测时刻，保证两侧倒计时一致
+  // The detail panel wrote back a fresh TTL; refresh the observation time so both countdowns match
   recordKeyTtlObservedAt(keyInfo);
   loadedKeyRaws.add(keyInfo.key_raw);
   if (treeIndex) updateRedisKeyTreeLeafMetadata(treeIndex, keyInfo);
@@ -2527,8 +2566,8 @@ function requestBatchDelete() {
 function requestGroupDelete(node: RedisKeyTreeNode, event?: Event) {
   event?.stopPropagation();
   if (node.kind !== "group" || selectionBusy.value || !canDeleteWholeGroup.value) return;
-  // 一个分组是键名前缀：树里只持有已扫描到的那部分子键，按已加载行删除会
-  // 留下一部分键（#10164）。这里改为删除该前缀下的全部键。
+  // A group is a key-name prefix: the tree only holds the child keys scanned so far, so deleting loaded rows
+  // would leave some keys behind (#10164). Delete every key under the prefix instead.
   const pattern = redisGroupSubtreePattern(node.pathSegments, redisKeySeparator.value);
   pendingDanger.value = {
     kind: "delete-group",
@@ -2552,12 +2591,54 @@ function requestKeyDelete(node: RedisKeyTreeNode, event: Event) {
   showDangerConfirm.value = true;
 }
 
+async function queryRedisCollection(keyRaw: string, kind: "list" | "zset") {
+  const key = quoteRedisKeyRaw(keyRaw);
+  const command = kind === "list" ? `LRANGE ${key} 0 99` : `ZRANGE ${key} 0 99 WITHSCORES`;
+  const tabId = queryStore.createTab(props.connectionId, String(props.db), undefined, "query", undefined, command, undefined, { insertAfterActive: true });
+  await queryStore.executeTabSql(tabId, command);
+}
+
 async function copyRedisKeyName(keyName: string) {
   try {
     await copyToClipboard(keyName);
     toast(t("redis.copied"), 2000);
   } catch (e: any) {
     toast(t("grid.copyFailed", { message: e?.message || String(e) }), 5000);
+  }
+}
+
+const transfer = shallowRef<{ mode: TransferMode; keys: string[] }>();
+const transferActions = [
+  { mode: "copy", icon: CopyPlus },
+  { mode: "move", icon: FolderInput },
+  { mode: "export", icon: Download },
+  { mode: "restore", icon: Upload },
+] as const;
+
+function openTransfer(mode: TransferMode, key?: string) {
+  if (selectionBusy.value || (mode !== "export" && isReadOnlyConnection.value)) return;
+  const keys = mode === "restore" ? [] : key === undefined ? Array.from(checkedKeys.value) : [key];
+  if (mode !== "restore" && !keys.length) return;
+  transfer.value = { mode, keys };
+}
+
+function transferMenuItems(key: string): ContextMenuItem[] {
+  return transferActions
+    .filter(({ mode }) => mode !== "restore")
+    .map(({ mode, icon }) => ({
+      label: t("redisTransfer." + mode),
+      icon,
+      disabled: () => selectionBusy.value || (mode !== "export" && isReadOnlyConnection.value),
+      action: () => openTransfer(mode, key),
+    }));
+}
+
+function afterTransfer(databases: number[]) {
+  for (const db of databases) connectionStore.invalidateCompletionCache(props.connectionId, String(db));
+  void connectionStore.refreshRedisDbKeyCounts(props.connectionId);
+  if (databases.includes(props.db)) {
+    if (redisBrowserIsActive) void loadKeys({ refillExpandedGroups: true });
+    else reloadKeysOnActivation = true;
   }
 }
 
@@ -2617,6 +2698,7 @@ function redisKeyContextMenuItems(node: RedisKeyTreeNode): ContextMenuItem[] {
       icon: Copy,
       action: () => copyRedisKeyName(copyText),
     },
+    ...transferMenuItems(node.keyRaw),
   ];
 }
 
@@ -2657,8 +2739,8 @@ async function deleteGroupSubtree(pattern: string, groupId: string) {
   deletingKeys.value = true;
   try {
     const deletedCount = await api.redisDeleteKeysByPattern(props.connectionId, props.db, pattern);
-    // 删除作用于服务端整个前缀，本地只保留匹配该前缀之外的行；未加载的子键
-    // 也已随服务端删除一起消失，因此不需要再补扫。
+    // The delete covered the whole prefix on the server; locally keep only rows outside it. Unloaded child keys
+    // were deleted on the server too, so no extra scan is needed.
     const matches = createRedisKeyPatternMatcher(pattern);
     const removed = flatKeys.value.filter((key) => matches(key.key_display, key.key_raw));
     for (const key of removed) {
@@ -2671,7 +2753,7 @@ async function deleteGroupSubtree(pattern: string, groupId: string) {
       selectedKeyRaw.value = null;
     }
     resetCheckedKeys();
-    // 该子树已被整段删除，旧的补扫游标/已扫尽标记对新键不再成立
+    // The whole subtree was deleted, so its old scan cursor / fully-scanned flag no longer applies to new keys
     subtreePendingGroupCursors.delete(groupId);
     subtreeFilledGroupIds.delete(groupId);
     rebuildTree();
@@ -2866,11 +2948,11 @@ function updateCommandHistory(id: number, patch: Partial<Omit<RedisCommandHistor
 }
 
 function appendCommandOutput(entry: Omit<RedisCommandHistoryEntry, "id">) {
-  // 显示输出但不记入历史（用于错误提示、空命令提示等）
+  // Show output without recording it in history (for errors, empty-command hints, etc.)
   const tempEntry = { id: ++commandHistoryId, ...entry };
   commandHistory.value = [...commandHistory.value, tempEntry];
   scrollCommandTerminalToEnd();
-  // 1秒后自动移除提示
+  // Remove the hint after 1 second
   setTimeout(() => {
     commandHistory.value = commandHistory.value.filter((e) => e.id !== tempEntry.id);
   }, 1000);
@@ -3049,7 +3131,7 @@ function upsertCreatedKey(value: RedisValue) {
     connectionStore.updateRedisDbKeyStats(props.connectionId, props.db, { totalDelta: existing ? 0 : 1 });
     return;
   }
-  // 范围外的写入不影响已加载的范围快照及其本地搜索。
+  // Writes outside the range don't affect the loaded range snapshot or its local search.
   invalidateFetchAllForStructuralMutation();
   // A created/updated key may not match the active key or value query. Use the
   // normal scoped search path rather than inserting it into filtered results.
@@ -3059,7 +3141,7 @@ function upsertCreatedKey(value: RedisValue) {
     else reloadKeysOnActivation = true;
     return;
   }
-  // 新建 key 携带的 TTL 以当前时刻为观测起点
+  // The TTL of a newly created key is observed from now
   recordKeyTtlObservedAt(keyInfo);
   if (existing) {
     replaceFlatKeyRecords(flatKeys.value.map((key) => (key.key_raw === keyInfo.key_raw ? keyInfo : key)));
@@ -3258,7 +3340,7 @@ async function executeCommand() {
   const command = commandText.value.trim();
   dismissCommandCompletions();
   if (!command) {
-    // 空命令显示提示但不记入历史
+    // Empty command: show a hint without recording it in history
     appendCommandOutput({
       prompt: commandPrompt.value,
       command: "",
@@ -3278,7 +3360,7 @@ async function executeCommand() {
   const safety = classifyRedisCommandSafety(command);
   if (safety === "blocked") {
     if (!props.blockDangerousRedisCommands) {
-      // 安全模式已关闭，放行 blocked 命令
+      // Safe mode is off, so allow blocked commands
       commandText.value = "";
       commandHistoryIndex.value = -1;
       await runRedisCommand(command);
@@ -3296,7 +3378,7 @@ async function executeCommand() {
   }
   if (safety === "confirm") {
     if (!props.blockDangerousRedisCommands) {
-      // 安全模式已关闭，跳过确认弹窗直接执行
+      // Safe mode is off, so skip the confirmation dialog and run directly
       commandText.value = "";
       commandHistoryIndex.value = -1;
       await runRedisCommand(command);
@@ -3851,10 +3933,10 @@ function pauseRedisBrowserBackgroundWork() {
   // keys that were never rendered.
   const discardIncompleteFetchAll = isFetchingAll.value;
   redisBrowserIsActive = false;
-  // 组件停用/卸载后不再展示列表，停掉 TTL 倒计时定时器
+  // The list isn't shown once deactivated/unmounted, so stop the TTL countdown timer
   syncListTtlTimer();
-  // 与 onUnmounted 对称：组件被 keep-alive 包裹，停用时（onDeactivated）若不取消挂起的 rAF，
-  // 帧回调仍会在隐藏组件上触发并调用 loadMore() 跑一次冗余 SCAN，故在此一并取消并置 0。
+  // Mirrors onUnmounted: the component is keep-alive wrapped, so if deactivation doesn't cancel a pending rAF,
+  // the frame callback still fires on the hidden component and calls loadMore() for a redundant SCAN; cancel it here and reset to 0.
   if (redisInfiniteScrollFrame) cancelAnimationFrame(redisInfiniteScrollFrame);
   redisInfiniteScrollFrame = 0;
   // KeepAlive retains this operation's rows and cursor, so pausing invalidates
@@ -3877,7 +3959,7 @@ function pauseRedisBrowserBackgroundWork() {
 function resumeRedisBrowserBackgroundWork() {
   redisBrowserIsActive = true;
   registerRedisDbFlushedListener();
-  // 重新激活后恢复 TTL 倒计时定时器
+  // Resume the TTL countdown timer after reactivation
   syncListTtlTimer();
 }
 
@@ -3886,7 +3968,7 @@ async function clearInMemoryHistory() {
 }
 
 function onCommandAreaClick() {
-  // 只有在没有选中文本时才聚焦输入框，避免清除用户的文本选择
+  // Focus the input only when no text is selected, so the user's selection isn't cleared
   const selection = window.getSelection();
   if (!selection || selection.toString().length === 0) {
     getCommandInput()?.focus();
@@ -3926,16 +4008,16 @@ function onCommandInputKeydown(event: KeyboardEvent) {
     return;
   }
 
-  // 上下键切换历史命令
+  // Up/down arrows cycle through command history
   if (event.key === "ArrowUp") {
     event.preventDefault();
     if (commandHistory.value.length === 0) return;
 
     if (commandHistoryIndex.value === -1) {
-      // 首次按上键，从最后一条开始
+      // First Up press starts from the last entry
       commandHistoryIndex.value = commandHistory.value.length - 1;
     } else if (commandHistoryIndex.value > 0) {
-      // 继续往前
+      // Keep going back
       commandHistoryIndex.value--;
     }
     commandText.value = commandHistory.value[commandHistoryIndex.value].command;
@@ -3945,11 +4027,11 @@ function onCommandInputKeydown(event: KeyboardEvent) {
     if (commandHistoryIndex.value === -1) return;
 
     if (commandHistoryIndex.value < commandHistory.value.length - 1) {
-      // 往后
+      // Forward
       commandHistoryIndex.value++;
       commandText.value = commandHistory.value[commandHistoryIndex.value].command;
     } else {
-      // 到达末尾，清空输入
+      // Reached the end, clear the input
       commandHistoryIndex.value = -1;
       commandText.value = "";
     }
@@ -4018,6 +4100,7 @@ watch(
     }
     // ContentArea remounts this browser for scope changes; keep embedded uses
     // in sync as well so an old scan cannot populate the new scope.
+    transfer.value = undefined;
     commandDb.value = db;
     resetCommandDocumentation();
     resetLoadedKeys();
@@ -4054,6 +4137,15 @@ watch(
   () => resetCheckedKeys(),
 );
 watch(noExpiryOnly, () => resetCheckedKeys());
+watch([submittedKeyPattern, searchMode], () => {
+  resultKeyFilter.value = "";
+});
+watch(matchesResultKey, () => {
+  // The filter changes the list and batch scope. Keep the open details mounted
+  // so filtering out its key cannot discard an unsaved value or member draft.
+  resetCheckedKeys();
+  deactivateFetchAllVisibleRows();
+});
 watch(keyFilterProjectionEpoch, () => {
   if (!hasKeyMetadataFilter.value) return;
   deactivateFetchAllVisibleRows();
@@ -4078,6 +4170,7 @@ async function prepareLegacyGroupingView() {
       expandedGroupIds: legacyExpandedBeforeGrouping,
       noExpiryOnly: noExpiryOnly.value,
       keyTypeFilter: keyTypeFilter.value,
+      matchesKey: matchesResultKey.value,
       compactPaths: compactPaths.value && !hasMore.value,
     },
     { workChunkSize: 512, shouldContinue: current, yieldControl: yieldView },
@@ -4152,7 +4245,7 @@ watch(
   { flush: "sync" },
 );
 watch(
-  [flatKeys, groupingStructureRevision, redisKeySeparator, noExpiryOnly, keyTypeFilter, keyFilterProjectionEpoch, effectivePattern, () => props.connectionId, () => props.db],
+  [flatKeys, groupingStructureRevision, redisKeySeparator, noExpiryOnly, keyTypeFilter, keyFilterProjectionEpoch, matchesResultKey, effectivePattern, () => props.connectionId, () => props.db],
   () => {
     if ((legacyGroupingPreparing.value || legacyGroupingPublishing) && !customGrouping.value.enabled) void prepareLegacyGroupingView();
   },
@@ -4211,6 +4304,9 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
                 <Button v-if="checkedKeys.size > 0" variant="ghost" size="sm" class="h-6 shrink-0 text-xs text-destructive" :disabled="selectionBusy || isReadOnlyConnection" :title="isReadOnlyConnection ? t('connection.readOnlyBadge') : undefined" data-redis-batch-delete @click="requestBatchDelete"
                   ><Trash2 class="w-3 h-3 mr-1" />{{ checkedKeys.size }}</Button
                 >
+                <Button v-if="!checkedKeys.size" variant="ghost" size="icon" class="h-6 w-6 shrink-0" :disabled="selectionBusy || isReadOnlyConnection" :title="t('redisTransfer.restore')" :aria-label="t('redisTransfer.restore')" data-redis-restore @click="openTransfer('restore')">
+                  <Upload class="size-3.5" />
+                </Button>
                 <Button variant="ghost" size="icon" class="h-6 w-6 shrink-0" :disabled="mutatingKeys || loading || loadingMore || isFetchingAll" :aria-label="t('common.refresh')" @click="loadKeys({ refillExpandedGroups: true })">
                   <Loader2 v-if="loading" class="h-3 w-3 animate-spin" />
                   <RefreshCw v-else class="h-3 w-3" />
@@ -4307,7 +4403,7 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
                   <Asterisk class="redis-fuzzy-icon h-3 w-3 mr-1" />
                   <span class="redis-fuzzy-label">{{ t("redis.fuzzyMatch") }}</span>
                 </Button>
-                <!-- 仅看无过期：在已加载结果里过滤出 TTL 为 -1 的 key，方便批量定位未设置过期时间的缓存 -->
+                <!-- No expiry only: filter loaded results to keys with TTL -1, to find caches without an expiry in bulk -->
                 <Button
                   variant="ghost"
                   size="sm"
@@ -4364,6 +4460,9 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
             <Button variant="ghost" size="sm" class="h-6 text-xs" @click="groupingDialogOpen = true">{{ t("redisGrouping.settings") }}</Button>
             <span v-if="groupingError" role="alert" class="text-xs text-destructive">{{ groupingError }}</span>
           </div>
+          <div v-if="showResultKeyFilter" class="shrink-0 border-b px-2 py-1">
+            <Input v-model="resultKeyFilter" type="search" data-redis-result-key-filter class="h-7 text-xs" :aria-label="t('redis.filterLoadedKeys')" :placeholder="t('redis.filterLoadedKeys')" :disabled="isFetchingAll || mutatingKeys || legacyGroupingPreparing" autocomplete="off" />
+          </div>
           <div v-if="showSelectionBar" data-redis-selection-bar class="flex h-7 shrink-0 items-center justify-between gap-1.5 border-b bg-muted/20 px-2 text-xs">
             <button
               type="button"
@@ -4384,6 +4483,16 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
             </button>
             <div class="flex shrink-0 items-center gap-1">
               <span v-if="selectionSummary.hasUnloadedKeys && checkedKeys.size === 0" class="redis-unloaded-hint truncate text-[11px] text-muted-foreground" :title="selectionBarToggleTitle">{{ t("redis.unloadedKeysHint") }}</span>
+              <DropdownMenu v-if="checkedKeys.size">
+                <DropdownMenuTrigger as-child>
+                  <Button variant="ghost" size="sm" class="h-5 shrink-0 gap-1 px-1.5 text-xs" :disabled="selectionBusy" :title="t('redisTransfer.menu')" data-redis-transfer-menu> <ArrowRightLeft class="size-3.5" />{{ t("redisTransfer.menu") }} </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="w-max min-w-44">
+                  <DropdownMenuItem v-for="item in transferActions" :key="item.mode" :data-transfer-action="item.mode" :disabled="item.mode !== 'export' && isReadOnlyConnection" @select="openTransfer(item.mode)">
+                    <component :is="item.icon" class="size-4" />{{ t("redisTransfer." + item.mode) }}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Button
                 v-if="checkedKeys.size > 0"
                 variant="ghost"
@@ -4411,8 +4520,12 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
             </div>
           </div>
           <p v-if="legacyGroupingPreparing" role="status" class="shrink-0 px-2 py-1 text-xs text-muted-foreground">{{ t("redisGrouping.preparingLegacy") }}</p>
+          <div v-if="resultKeyFilterEmptyMessage" class="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-xs text-muted-foreground">
+            {{ t(resultKeyFilterEmptyMessage) }}
+            <Button v-if="hasMore" variant="outline" size="sm" class="h-7 text-xs" :disabled="selectionBusy" @click="loadMore()">{{ t("redis.fetchMoreKeys") }}</Button>
+          </div>
           <RedisGroupedKeyList
-            v-if="showCustomGrouping"
+            v-else-if="showCustomGrouping"
             ref="groupedKeyListRef"
             :key="`${connectionId}:${db}`"
             :keys="filteredFlatKeys"
@@ -4431,6 +4544,7 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
             @select="(key) => onRowClick(redisKeyToFlatTreeRow(key, db).node)"
             @pointerdown="(key, event) => onKeyPointerDown(redisKeyToFlatTreeRow(key, db).node, event)"
             @check="(key, event) => toggleNodeCheck(redisKeyToFlatTreeRow(key, db).node, event)"
+            :transfer-menu-items="transferMenuItems"
             @copy="(key) => copyRedisKeyName(key.key_display)"
             @delete="(key, event) => requestKeyDelete(redisKeyToFlatTreeRow(key, db).node, event)"
           />
@@ -4450,7 +4564,7 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
             <Loader2 class="w-3.5 h-3.5 animate-spin" />
             <span>{{ loadingEmptyText }}</span>
           </div>
-          <!-- 过滤开启但没有命中任何无过期 key 时，给出明确空态提示而不是空白列表 -->
+          <!-- Filter on but no matching no-expiry keys: show an explicit empty state instead of a blank list -->
           <div v-else-if="hasKeyMetadataFilter && visibleRows.length === 0" class="flex-1 flex items-center justify-center text-muted-foreground text-xs p-4 text-center">
             {{ t(hasKeyTypeFilter ? "redis.keyTypeFilterEmpty" : "redis.noExpiryKeysEmpty") }}
           </div>
@@ -4523,7 +4637,7 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
                       <RefreshCw v-else class="h-3 w-3" />
                     </Button>
                     <Badge v-if="row.node.kind === 'leaf' && redisRowKeyType(row.node)" variant="outline" class="text-xs px-1.5 py-0" :class="typeColor(redisRowKeyType(row.node))">{{ redisRowKeyType(row.node) }}</Badge>
-                    <!-- TTL 徽标：与类型徽标保持一致的胶囊样式，永不过期为琥珀色、临近过期/已过期为红色警示 -->
+                    <!-- TTL badge: same pill style as the type badge; amber for never expires, red for expiring soon/expired -->
                     <span
                       v-if="row.node.kind === 'leaf' && redisTtlBadgeText(redisRowTtl(row.node), redisRowDisplayTtl(redisRowTtl(row.node), row.node.keyRaw))"
                       class="inline-flex shrink-0 items-center whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] leading-none"
@@ -4555,11 +4669,11 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
             {{ t("redis.fuzzyTreeLimit", { count: flatKeys.length }) }}
           </div>
           <!--
-            底部操作区常驻，不再随 hasMore 卸载：
-            · 加载更多只做增量补齐（原语义不变），扫尽后置灰并显示“已全部加载”；
-            · 获取全部有两级：还有剩余时从当前游标续扫补齐（与旧版一致），
-              扫完之后变成“重新加载全部”，点击则从游标 0 重扫整个库并替换列表，
-              可以反复触发。
+            The footer actions stay mounted instead of unmounting with hasMore:
+            · Load more only loads incrementally (unchanged); once fully scanned it is disabled and shows "All loaded";
+            · Fetch all has two modes: while something is left it continues from the current cursor (as before);
+              once done it becomes "Reload all", which rescans the whole database from cursor 0 and replaces the list,
+              and can be repeated.
           -->
           <div v-if="!isFetchingAll && (flatKeys.length > 0 || hasMore)" class="shrink-0 border-t px-2 py-1.5 flex items-center gap-1.5">
             <Button variant="outline" size="sm" class="h-7 text-xs flex-1" :disabled="loadingMore || loading || searchPending || mutatingKeys || !hasMore" :title="hasMore ? t('redis.fetchMoreKeysHint') : t('redis.fetchMoreAllLoadedHint')" data-redis-load-more @click="loadMore()">
@@ -4654,6 +4768,7 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
                 @deleted="onKeyDeleted"
                 @renamed="onKeyRenamed"
                 @loaded="onKeyLoaded"
+                @query-collection="queryRedisCollection"
               />
               <div v-else class="flex-1 flex items-center justify-center text-xs text-muted-foreground">
                 {{ t("redis.selectKeyForDetail") }}
@@ -4757,6 +4872,8 @@ defineExpose({ focusSearch, insertCommand, executeCommand: executeAiCommand });
       :close-on-confirm="pendingDanger?.kind === 'delete-keys' || pendingDanger?.kind === 'delete-group'"
       @confirm="applyDangerAction"
     />
+
+    <RedisTransferDialog v-if="transfer" :connection-id="connectionId" :db="db" :aliases="connectionStore.getConfig(connectionId)?.redis_database_aliases" :mode="transfer.mode" :key-raws="transfer.keys" :read-only="isReadOnlyConnection" @close="transfer = undefined" @changed="afterTransfer" />
 
     <Dialog :open="showBatchExpiryDialog" @update:open="onBatchExpiryDialogOpenChange">
       <DialogContent class="sm:max-w-[420px]">

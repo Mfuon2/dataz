@@ -16,24 +16,24 @@ afterEach(() => {
 function createTestI18n() {
   return createI18n({
     legacy: false,
-    locale: "zh-CN",
+    locale: "en",
     messages: {
-      "zh-CN": {
+      en: {
         schemaDiff: {
-          selectConfig: "选择配置",
-          newConfig: "新建配置",
-          newConfigName: "新配置",
-          renameConfig: "重命名配置",
-          duplicateConfig: "复制配置",
-          deleteConfig: "删除配置",
-          exportConfig: "导出配置",
-          importConfig: "导入配置",
-          exportAllConfigs: "导出所有配置",
-          configName: "配置名称",
+          selectConfig: "Select config",
+          newConfig: "New config",
+          newConfigName: "New config name",
+          renameConfig: "Rename config",
+          duplicateConfig: "Duplicate config",
+          deleteConfig: "Delete config",
+          exportConfig: "Export config",
+          importConfig: "Import config",
+          exportAllConfigs: "Export all configs",
+          configName: "Config name",
         },
         common: {
-          cancel: "取消",
-          save: "保存",
+          cancel: "Cancel",
+          save: "Save",
         },
       },
     },
@@ -83,7 +83,7 @@ function mountSelector(props: { configs: SchemaDiffConfig[]; activeConfigId: str
 describe("SchemaDiffConfigSelector", () => {
   const sampleConfig: SchemaDiffConfig = {
     id: "sd-1",
-    name: "测试结构对比",
+    name: "Test schema diff",
     createdAt: Date.now(),
     updatedAt: Date.now(),
     sourceConnectionId: "c1",
@@ -104,17 +104,17 @@ describe("SchemaDiffConfigSelector", () => {
     const createBtn = host.querySelector('[data-testid="schema-diff-config-create"]') as HTMLButtonElement | null;
 
     expect(createBtn).not.toBeNull();
-    expect(createBtn?.title).toBe("新建配置");
+    expect(createBtn?.title).toBe("New config");
 
     expect(renameBtn).not.toBeNull();
-    expect(renameBtn?.title).toBe("重命名配置");
-    expect(renameBtn?.getAttribute("aria-label")).toBe("重命名配置");
+    expect(renameBtn?.title).toBe("Rename config");
+    expect(renameBtn?.getAttribute("aria-label")).toBe("Rename config");
     expect(renameBtn?.querySelector("svg")).not.toBeNull();
     expect(renameBtn?.querySelector(".lucide-pencil")).not.toBeNull();
 
     expect(duplicateBtn).not.toBeNull();
-    expect(duplicateBtn?.title).toBe("复制配置");
-    expect(duplicateBtn?.getAttribute("aria-label")).toBe("复制配置");
+    expect(duplicateBtn?.title).toBe("Duplicate config");
+    expect(duplicateBtn?.getAttribute("aria-label")).toBe("Duplicate config");
     expect(duplicateBtn?.querySelector("svg")).not.toBeNull();
     expect(duplicateBtn?.querySelector(".lucide-copy")).not.toBeNull();
   });
@@ -133,10 +133,10 @@ describe("SchemaDiffConfigSelector", () => {
 
     const input = document.body.querySelector('[data-testid="schema-diff-config-rename-input"]') as HTMLInputElement | null;
     expect(input).not.toBeNull();
-    expect(input?.value).toBe("测试结构对比");
+    expect(input?.value).toBe("Test schema diff");
 
     if (input) {
-      input.value = "新结构对比名称";
+      input.value = "New schema diff name";
       input.dispatchEvent(new Event("input"));
       await nextTick();
     }
@@ -147,7 +147,7 @@ describe("SchemaDiffConfigSelector", () => {
     saveBtn?.click();
     await nextTick();
 
-    expect(emitted.rename).toEqual([["sd-1", "新结构对比名称"]]);
+    expect(emitted.rename).toEqual([["sd-1", "New schema diff name"]]);
   });
 
   it("emits duplicate with config id when duplicate button is clicked", () => {

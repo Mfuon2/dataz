@@ -14,6 +14,7 @@ import DriverStoreAgentRow from "@/components/config/DriverStoreAgentRow.vue";
 import AgentOfflineExportDialog from "@/components/config/AgentOfflineExportDialog.vue";
 import { useToast } from "@/composables/useToast";
 import { isTauriRuntime } from "@/lib/backend/tauriRuntime";
+import { createBrowserFilePicker } from "@/lib/common/browserFilePicker";
 import { uuid } from "@/lib/common/utils";
 import { countAvailableDriverUpdates } from "@/lib/connection/agentDriverUpdateBadge";
 import type { JdbcDriverInfo, JdbcLocalBundleInfo, JdbcMavenBundleInfo, JdbcPluginStatus } from "@/types/database";
@@ -303,7 +304,6 @@ const usageSummary = computed(() => {
   ];
 });
 const canClearDownloadCache = computed(() => !clearingDownloadCache.value && installing.value === null && !upgradingAll.value && reinstallingJre.value === null && downloadCacheBytes.value > 0);
-const downloadSourceBusy = computed(() => refreshing.value || installing.value !== null || upgradingAll.value || queuedDriverInstalls.value.length > 0 || reinstallingJre.value !== null);
 const jreUsageByKey = computed(() => {
   const map = new Map<string, number>();
   for (const item of driverStoreUsage.value?.jres || []) {
@@ -426,13 +426,6 @@ async function forceRefresh() {
 
 function handleComponentDriverUpdatesChanged() {
   void Promise.allSettled([forceRefresh(), loadJdbcDrivers(), loadJdbcPluginStatus()]);
-}
-
-function setUpdateDownloadSource(value: unknown) {
-  if (value !== "official" && value !== "cnb") return;
-  if (value === settingsStore.editorSettings.updateDownloadSource) return;
-  settingsStore.updateEditorSettings({ updateDownloadSource: value });
-  void forceRefresh().catch(() => undefined);
 }
 
 async function loadJavaRuntimeConfig() {
@@ -696,41 +689,14 @@ async function exportOfflinePackage(driverKeys: string[], includeJres = true) {
 }
 
 function chooseWebOfflineZip(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".zip,.tar.zst";
-    input.onchange = () => resolve(input.files?.[0] ?? null);
-    input.click();
-  });
+  return chooseWebFile(".zip,.tar.zst");
 }
 
-function chooseWebFiles(accept: string, multiple: boolean): Promise<File[] | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.multiple = multiple;
-    input.onchange = () => {
-      const files = input.files;
-      if (!files || files.length === 0) {
-        resolve(null);
-        return;
-      }
-      resolve(Array.from(files));
-    };
-    input.click();
-  });
-}
+const driverPicker = createBrowserFilePicker();
 
-function chooseWebFile(accept: string): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.onchange = () => resolve(input.files?.[0] ?? null);
-    input.click();
-  });
+async function chooseWebFile(accept: string): Promise<File | null> {
+  const [file] = await driverPicker.pick(accept);
+  return file ?? null;
 }
 
 async function importOfflineZip() {
@@ -792,14 +758,26 @@ async function importDriverFile(driver: AgentDriverInfo) {
     await importJdbcDrivers();
     return;
   }
-  const blockers = await api.checkAgentUpdateBlockers([dbType]);
-  if (blockers.length > 0) {
-    toast(t("driverStore.driverUpdateBlocked", { labels: driverUpdateBlockedMessage(blockers) }));
-    return;
-  }
   const label = driverLabel(dbType);
   const requiresJavaRuntime = driverRequiresJavaRuntime(driver);
   const isWindows = navigator.userAgent.toLowerCase().includes("windows");
+  let webFile: File | null = null;
+  try {
+    if (isWeb) {
+      // WebKitGTK drops user activation across the blocker request. Pick
+      // synchronously, then check immediately before uploading the file.
+      webFile = await chooseWebFile(webDriverImportAccept(requiresJavaRuntime, isWindows));
+      if (!webFile || agentPackageBusy.value) return;
+    }
+    const blockers = await api.checkAgentUpdateBlockers([dbType]);
+    if (blockers.length > 0) {
+      toast(t("driverStore.driverUpdateBlocked", { labels: driverUpdateBlockedMessage(blockers) }));
+      return;
+    }
+  } catch (e: any) {
+    toast(t("driverStore.driverImportFailed", { label, error: backendError(e) }));
+    return;
+  }
   const installSelectedFile = async (selected: string | File) => {
     if (isOfflineDriverPackage(selected)) {
       activeAgentOperationId.value = uuid();
@@ -830,12 +808,8 @@ async function importDriverFile(driver: AgentDriverInfo) {
       importingDriver.value = null;
     }
   };
-  if (isWeb) {
-    // Native release assets have no extension on macOS/Linux, so do not apply
-    // a browser accept filter that would make the correct file unselectable.
-    const file = await chooseWebFile(webDriverImportAccept(requiresJavaRuntime, isWindows));
-    if (!file) return;
-    await runSelectedFileImport(file);
+  if (webFile) {
+    await runSelectedFileImport(webFile);
     return;
   }
   const { open } = await import("@tauri-apps/plugin-dialog");
@@ -1373,8 +1347,8 @@ async function importJdbcDriverPaths(paths: string[]) {
 
 async function importJdbcDrivers() {
   if (isWeb) {
-    const files = await chooseWebFiles(".jar", true);
-    if (!files || !files.length) return;
+    const files = await driverPicker.pick(".jar", true);
+    if (!files.length) return;
     try {
       jdbcDrivers.value = await api.importJdbcDrivers(files);
       jdbcLocalBundles.value = await api.listJdbcLocalBundles();
@@ -1506,6 +1480,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  driverPicker.cancel();
   window.removeEventListener(COMPONENT_DRIVER_UPDATES_CHANGED_EVENT, handleComponentDriverUpdatesChanged);
   unlisten?.();
   stopDriverRuntimePolling();
@@ -1540,18 +1515,6 @@ watch(driverStoreTab, (tab) => {
               </TabsTrigger>
             </TabsList>
             <div v-if="driverStoreTab !== 'storage'" class="flex flex-wrap items-center gap-2">
-              <div v-if="driverStoreTab === 'agent' && !isWeb" class="flex items-center gap-1.5">
-                <span class="text-xs text-muted-foreground">{{ t("settings.updateDownloadSource") }}</span>
-                <Select :model-value="settingsStore.editorSettings.updateDownloadSource" :disabled="downloadSourceBusy" @update:model-value="setUpdateDownloadSource">
-                  <SelectTrigger class="h-7 w-[160px] rounded-md text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="official">{{ t("settings.updateDownloadSourceOfficial") }}</SelectItem>
-                    <SelectItem value="cnb">{{ t("settings.updateDownloadSourceCnb") }}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <Button v-if="driverStoreTab === 'agent' && !isWeb" data-testid="agent-offline-export-button" variant="ghost" size="sm" class="h-7 rounded-md text-xs gap-1 text-muted-foreground" :disabled="agentExportImportBlocked" @click="openOfflineExportDialog">
                 <Loader2 v-if="offlineExportLoading || offlineExporting" class="h-3.5 w-3.5 animate-spin" />
                 <FileArchive v-else class="h-3.5 w-3.5" />
@@ -2171,20 +2134,20 @@ watch(driverStoreTab, (tab) => {
   display: flex !important;
 }
 
-/* 覆盖 tailwind space-y-5 产生的子元素间距 */
+/* Override the child spacing from tailwind space-y-5 */
 .driver-store-agent-tab > :not([hidden]) ~ :not([hidden]),
 .driver-store-jdbc-tab > :not([hidden]) ~ :not([hidden]) {
   margin-top: 0 !important;
 }
 
-/* 全局更新区自身可收缩并在内部滚动，避免把下方驱动列表挤到零高度 */
+/* The global update area can shrink and scroll internally, so it doesn't squeeze the driver list below to zero height */
 .driver-store-global-updates {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
 }
 
-/* 列表行和操作区保持不收缩 */
+/* List rows and the action area don't shrink */
 .driver-store-agent-row,
 .driver-store-agent-meta,
 .driver-store-agent-actions,

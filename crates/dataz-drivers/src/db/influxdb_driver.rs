@@ -954,7 +954,7 @@ async fn handle_influx_error<T>(resp: Response) -> Result<T, String> {
     let error_msg = if let Some(msg) = status_message {
         msg.to_string()
     } else {
-        // 尝试从响应体中解析错误信息
+        // Try to parse the error message from the response body
         let error_body = resp.text().await.unwrap_or_default();
         extract_error_message(&error_body).unwrap_or_else(|| {
             if error_body.trim().is_empty() {
@@ -969,14 +969,14 @@ async fn handle_influx_error<T>(resp: Response) -> Result<T, String> {
     Err(format!("InfluxDB error: status = {}, message = {}", status.as_str(), error_msg))
 }
 
-/// 从 InfluxDB 错误响应中提取错误消息
+/// Extracts the error message from an InfluxDB error response
 fn extract_error_message(body: &str) -> Option<String> {
     if body.trim().is_empty() {
         return None;
     }
 
     serde_json::from_str::<InfluxErrorResult>(body).ok().and_then(|error_json| {
-        // 优先使用 error 字段，其次使用 message 字段
+        // Prefer the error field, then the message field
         error_json
             .error
             .filter(|msg| !msg.trim().is_empty())

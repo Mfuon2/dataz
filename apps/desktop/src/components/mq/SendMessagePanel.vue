@@ -300,7 +300,7 @@ watch(
         </template>
       </div>
 
-      <!-- 消息键 -->
+      <!-- Message key -->
       <div class="form-group">
         <label>{{ t("mqMessages.messageKey") }}</label>
         <input v-model="messageKey" type="text" :placeholder="t('mqMessages.optional')" :disabled="readOnly" />
@@ -323,7 +323,7 @@ watch(
         </div>
       </template>
 
-      <!-- 消息内容 -->
+      <!-- Message body -->
       <div class="form-group">
         <div class="label-row">
           <label>{{ t("mqMessages.messageContent") }} <span class="required">*</span></label>
@@ -332,7 +332,7 @@ watch(
         <textarea v-model="messageValue" :disabled="readOnly" :placeholder="t('mqMessages.jsonBodyPlaceholder')" rows="8" class="code-textarea" />
       </div>
 
-      <!-- 消息头（可折叠） -->
+      <!-- Message headers (collapsible) -->
       <div class="form-group">
         <button type="button" class="collapse-toggle" @click="headersExpanded = !headersExpanded">
           <span class="collapse-arrow" :class="{ expanded: headersExpanded }">▶</span>
@@ -390,7 +390,7 @@ watch(
         </div>
       </div>
 
-      <!-- 发送按钮 -->
+      <!-- Send button -->
       <div class="form-actions">
         <button @click="sendMessage" :disabled="loading || readOnly || !topicName || !messageValue" class="btn-primary">
           {{ loading ? t("mqMessages.sending") : t("mqMessages.sendMessage") }}

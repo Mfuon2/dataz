@@ -1,5 +1,5 @@
-// Regression tests for upstream issue t8y2/dbx#11956:
-// 「对查询表数据进行搜索时，数据存在但搜索不到」
+// Regression tests for upstream issue Mfuon2/dataz#11956:
+// "Searching query table data finds nothing even though the data exists"
 // The result-grid Ctrl+F search runs over the FORMATTED DISPLAY text of each
 // cell, which DataGrid.vue truncates with limitDataGridCellDisplay at
 // DATA_GRID_CELL_DISPLAY_MAX_LENGTH (256) characters. A search term past that

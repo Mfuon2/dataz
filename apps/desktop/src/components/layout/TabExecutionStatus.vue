@@ -10,8 +10,8 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-// 源码加载中（issue #9035）与查询执行中共用这一个 tab 栏转圈：两者都是
-// 「这个 tab 正在等后端」，用户需要的反馈是同一种。
+// Source loading (issue #9035) and query execution share this one tab-bar spinner: both mean
+// "this tab is waiting on the backend", and the user needs the same feedback.
 const status = computed<"running" | "cancelling" | "source-loading" | undefined>(() => {
   if (props.tab.mode !== "query") return undefined;
   if (props.tab.sourceLoad && !props.tab.sourceLoad.error) return "source-loading";

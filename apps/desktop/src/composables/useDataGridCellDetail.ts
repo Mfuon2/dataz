@@ -1,4 +1,4 @@
-import { nextTick, ref, watch, type Ref } from "vue";
+import { ref, watch, type Ref } from "vue";
 import { useCellDetailEditor, type UseCellDetailEditorReturn } from "@/composables/useCellDetailEditor";
 import { isSaveShortcut } from "@/lib/editor/keyboardShortcuts";
 import { useTheme } from "@/composables/useTheme";
@@ -27,10 +27,7 @@ export function useDataGridCellDetail(options: { detail: Ref<DataGridCellDetail>
     folding: true,
   });
 
-  watch(geometryPreviewOpen, async (open) => {
-    if (!open) return;
-    await nextTick();
-    const canvas = geometryCanvas.value;
+  watch(geometryCanvas, (canvas) => {
     const detail = options.detail.value;
     if (canvas && detail.value !== null && detail.value !== undefined) renderWktOnCanvas(canvas, String(detail.value));
   });
@@ -40,9 +37,9 @@ export function useDataGridCellDetail(options: { detail: Ref<DataGridCellDetail>
       const editor = useCellDetailEditor({
         onChange: (value) => (options.editValue.value = value),
         onEscape: options.onCancel,
-        // 详情面板 CodeMirror 里的 Ctrl/Cmd+S：提交草稿成待保存变更并保存（#10515）。
-        // useCellDetailEditor 对每个 keydown 都会回调本钩子，必须先用 isSaveShortcut
-        // 过滤，否则普通按键也会被吞掉（preventDefault）导致无法输入。
+        // Ctrl/Cmd+S in the detail panel's CodeMirror: commit the draft as a pending change and save (#10515).
+        // useCellDetailEditor calls this hook for every keydown, so filter with isSaveShortcut first,
+        // or ordinary keys would be swallowed (preventDefault) and typing would break.
         onSaveShortcut: options.onSave
           ? (event) => {
               if (!isSaveShortcut(event, settingsStore.editorSettings.shortcuts)) return false;

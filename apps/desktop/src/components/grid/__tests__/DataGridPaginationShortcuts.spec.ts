@@ -48,7 +48,7 @@ const RecycleScroller = defineComponent({
       h(
         "div",
         attrs,
-        props.items.map((item) => slots.default?.({ item })),
+        props.items.map((item, index) => slots.default?.({ item, index })),
       );
   },
 });
@@ -635,8 +635,8 @@ describe("DataGrid SQL load-all exhaustion", () => {
     const button = host.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.global.t("grid.loadAllAndGoToLastRow")}"]`)!;
     button.click();
     await settle();
-    expect(paginate.mock.calls[0]?.slice(0, 2)).toEqual([100, 100]);
-    gridState.value = { ...gridState.value, executedPageOffset: 100, result: result(100 + tailRows, 100) };
+    expect(paginate.mock.calls[0]?.slice(0, 2)).toEqual([0, 100_000]);
+    gridState.value = { ...gridState.value, executedPageOffset: 0, executedPageLimit: 100_000, result: result(100 + tailRows) };
     await settle();
     button.click();
     await settle();
@@ -653,7 +653,7 @@ describe("DataGrid SQL load-all exhaustion", () => {
     expect(paginate).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("probes past a cached total and stops at an empty tail (infiniteScroll=%s)", async (infiniteScroll) => {
+  it.each([false, true])("reloads beyond a cached total in one request (infiniteScroll=%s)", async (infiniteScroll) => {
     const { host, paginate, settingsStore, gridState } = mountGrid({ infiniteScroll, pageOffset: 0, totalRowCount: 100 });
     settingsStore.updateEditorSettings({ queryResultMaxRowsEnabled: true, queryResultMaxRows: 1000 });
     const rows = Array.from({ length: 100 }, (_, index) => [index]);
@@ -663,20 +663,14 @@ describe("DataGrid SQL load-all exhaustion", () => {
     button.click();
     await settle();
     expect(paginate).toHaveBeenCalledOnce();
-    expect(paginate.mock.calls[0]?.slice(0, 2)).toEqual([100, 100]);
-    expect(paginate.mock.calls[0]?.[4]).toBe(true);
+    expect(paginate.mock.calls[0]?.slice(0, 2)).toEqual([0, 1000]);
+    expect(paginate.mock.calls[0]?.[4]).toBe(false);
 
-    // COUNT said 100, but the original session has another full page.
-    gridState.value = { ...gridState.value, executedPageOffset: 100, result: { columns: ["id"], rows: [...rows, ...rows], has_more: false, appended_from_row_count: 100, affected_rows: 0, execution_time_ms: 0 } };
-    await settle();
-    expect(paginate).toHaveBeenCalledTimes(2);
-    expect(paginate.mock.calls[1]?.slice(0, 2)).toEqual([200, 100]);
-
-    gridState.value = { ...gridState.value, executedPageOffset: 200, result: { columns: ["id"], rows: [...rows, ...rows], has_more: false, appended_from_row_count: 200, affected_rows: 0, execution_time_ms: 0 } };
+    gridState.value = { ...gridState.value, executedPageOffset: 0, executedPageLimit: 1000, result: { columns: ["id"], rows: [...rows, ...rows], has_more: false, page_has_more: false, affected_rows: 0, execution_time_ms: 0 } };
     await settle();
     button.click();
     await settle();
-    expect(paginate).toHaveBeenCalledTimes(2);
+    expect(paginate).toHaveBeenCalledOnce();
   });
 });
 

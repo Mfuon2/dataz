@@ -100,13 +100,15 @@ describe("KafkaMessagesPanel", () => {
   it("keeps topic selection, partition offsets, and newest-message browsing together", async () => {
     const panel = await mountPanel();
     await expect.poll(() => backend.mqListTopics.mock.calls.length).toBe(1);
-    await expect.poll(() => backend.mqGetTopicStats.mock.calls.length).toBeGreaterThan(0);
     await flushUi();
 
     const overview = panel.querySelector('[data-testid="kafka-partition-overview"]');
     expect((overview as HTMLElement).style.display).toBe("none");
+    // Partition stats load only once the partitions section is opened.
+    expect(backend.mqGetTopicStats).not.toHaveBeenCalled();
     const partitionButton = panel.querySelector<HTMLButtonElement>(".topic-actions button");
     partitionButton?.click();
+    await expect.poll(() => backend.mqGetTopicStats.mock.calls.length).toBe(1);
     await flushUi();
     expect(partitionButton?.getAttribute("aria-expanded")).toBe("true");
     expect((overview as HTMLElement).style.display).not.toBe("none");
@@ -239,6 +241,7 @@ describe("KafkaMessagesPanel", () => {
   it("keeps message browsing available when partition stats fail", async () => {
     backend.mqGetTopicStats.mockRejectedValueOnce(new Error("stats unavailable"));
     const panel = await mountPanel();
+    panel.querySelector<HTMLButtonElement>(".topic-actions button")?.click();
     await expect.poll(() => panel.textContent).toContain("stats unavailable");
 
     expect(panel.querySelector('[data-testid="message-browser"]')).not.toBeNull();
@@ -248,6 +251,9 @@ describe("KafkaMessagesPanel", () => {
     const onTopicSelected = vi.fn();
     const panel = await mountPanel(onTopicSelected);
     await expect.poll(() => backend.mqListTopics.mock.calls.length).toBe(1);
+    // With the partitions section open, switching topics reloads its stats.
+    panel.querySelector<HTMLButtonElement>(".topic-actions button")?.click();
+    await flushUi();
     await selectTopic(panel, "payments");
     await expect.poll(() => backend.mqGetTopicStats.mock.calls.some((call) => call[1]?.topic === "payments")).toBe(true);
     await expect.poll(() => onTopicSelected.mock.calls.some((call) => call[0]?.shortName === "payments")).toBe(true);

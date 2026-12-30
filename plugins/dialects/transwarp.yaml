@@ -1,6 +1,6 @@
 dialect:
   name: Transwarp
-  display_name: 星环Inceptor
+  display_name: Transwarp Inceptor
 
 types:
   - name: TINYINT

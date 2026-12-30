@@ -2844,8 +2844,8 @@ body.dbx-is-resizing [data-shared-result-surface],
   pointer-events: none !important;
 }
 
-/* 核心优化：在拖拽期间，锁定 CodeMirror 的视口测量与内部 reflow，
-   同时让内容区域以固定 layout 运行，拖拽结束再恢复真实排版 */
+/* Key optimization: while dragging, lock CodeMirror's viewport measurement and internal reflow,
+   and run the content area with a fixed layout; real layout is restored when dragging ends */
 body.dbx-is-resizing .cm-editor,
 .splitpanes--dragging .cm-editor {
   contain: strict !important;
@@ -3257,4 +3257,44 @@ html.dbx-bg-active .cm-gutters.cm-gutters-scrolled-x {
 .dbx-panel {
   border-radius: var(--panel-radius);
   box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--border) 35%, transparent);
+}
+
+
+.table-info-columns {
+  container-type: inline-size;
+}
+
+/* Bound the name/comment cell so one long comment cannot push every type out of the drawer. */
+.table-info-columns .table-info-column-name {
+  min-width: 6rem;
+  max-width: 9rem;
+  max-width: clamp(6rem, 40cqw, 20rem);
+  overflow-wrap: anywhere;
+}
+
+.table-info-columns .table-info-column-label > span {
+  max-width: 100%;
+}
+
+@container (min-width: 32rem) {
+  .table-info-columns .table-info-column-label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .table-info-columns .table-info-column-label:has(> .table-info-column-comment) > span {
+    max-width: 55%;
+  }
+
+  .table-info-columns .table-info-column-label > span > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .table-info-columns .table-info-column-comment {
+    min-width: 0;
+    margin-top: 0;
+  }
 }

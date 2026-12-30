@@ -1434,7 +1434,7 @@ describe("queryStore table data refresh", () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
     const tabId = store.createTab("pg-1", "app", "users", "data", "public");
-    // 断链前的旧结构：只有 [id]
+    // Old structure before the disconnect: only [id]
     store.setTableMeta(tabId, {
       schema: "public",
       tableName: "users",
@@ -1443,9 +1443,9 @@ describe("queryStore table data refresh", () => {
       primaryKeys: ["id"],
     });
     const tab = store.tabs.find((candidate) => candidate.id === tabId)!;
-    // 外部 ALTER TABLE ... ADD age：Dataz 断开→重连。disconnect 会 bump 连接代次
-    // 并清 freshness 戳（staleConnectionDataTabMetadata），此处等价模拟：
-    // 旧代次(0)的 tableMeta 已与新代次(1)失配，reload 必须重建结构
+    // External ALTER TABLE ... ADD age: Dataz disconnects → reconnects. disconnect bumps the connection generation
+    // and clears the freshness stamp (staleConnectionDataTabMetadata); simulated equivalently here:
+    // the old generation (0) tableMeta no longer matches the new generation (1), so reload must rebuild the structure
     mocks.metadataGeneration = 1;
     tab.tableMetaUpdatedAt = undefined;
     mocks.loadTableMetadata.mockResolvedValue({
@@ -1468,7 +1468,7 @@ describe("queryStore table data refresh", () => {
 
     await store.refreshDataTab(tabId);
 
-    // 重建从新连接源头强制拉取（force），不再使用旧显式列列表
+    // The rebuild force-fetches from the new connection source and no longer uses the old explicit column list
     expect(mocks.loadTableMetadata).toHaveBeenCalledTimes(1);
     expect(mocks.loadTableMetadata).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1479,7 +1479,7 @@ describe("queryStore table data refresh", () => {
         force: true,
       }),
     );
-    // 重建后的新列 [id, age] 进入 SQL 构建并写回 tab
+    // The rebuilt columns [id, age] go into SQL building and are written back to the tab
     expect(mocks.buildTableSelectSql).toHaveBeenCalledWith(expect.objectContaining({ columns: ["id", "age"] }));
     expect(tab.tableMeta?.columns.map((column) => column.name)).toEqual(["id", "age"]);
     expect(tab.tableMetaUpdatedAt).toBeDefined();
@@ -1500,7 +1500,7 @@ describe("queryStore table data refresh", () => {
 
     await store.refreshDataTab(tabId);
 
-    // 同代次（0）内正常刷新：直接复用 tab 元数据，不重新拉取结构
+    // Normal refresh within the same generation (0): reuse the tab metadata directly without refetching the structure
     expect(mocks.loadTableMetadata).not.toHaveBeenCalled();
     expect(mocks.buildTableSelectSql).toHaveBeenCalledWith(expect.objectContaining({ columns: ["id"] }));
   });

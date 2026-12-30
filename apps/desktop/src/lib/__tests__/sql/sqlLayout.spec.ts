@@ -441,3 +441,56 @@ describe("sql layout", () => {
     expect(await format(ddlSql, { keywordCase: "preserve" })).toBe("create table test (id int, name varchar(255));");
   });
 });
+
+async function formatTrigger(sql: string, dialect: Dialect, overrides: Partial<SqlFormatterSettings> = {}) {
+  const output = await format(sql, overrides, dialect);
+  expect(await format(output, overrides, dialect)).toBe(output);
+  return output;
+}
+
+it("accepts colon placeholders with the default settings", async () => {
+  expect(await format("select * from user where id = :id;")).toContain(":id");
+});
+
+describe("SQL trigger formatting", () => {
+  it("keeps a SQLite trigger declaration together and preserves the body", async () => {
+    const output = await formatTrigger('CREATE TEMP TRIGGER IF NOT EXISTS "log_items" AFTER UPDATE OF name, status ON "items" WHEN NEW.status > 0 BEGIN INSERT INTO "item_log" (name) VALUES (NEW.name); UPDATE "item_log" SET name = NEW.name WHERE id = NEW.id; END;', "sqlite");
+
+    expect(output).toMatch(/CREATE TEMP TRIGGER IF NOT EXISTS "log_items" AFTER UPDATE OF name, status ON "items" WHEN NEW\.status > 0 BEGIN/);
+    expect(output).toContain('INSERT INTO "item_log"');
+    expect(output).toContain("VALUES (NEW.name)");
+    expect(output).toContain('UPDATE "item_log"');
+    expect(output).toContain("WHERE id = NEW.id");
+    expect(output).toContain("END;");
+  });
+
+  it("keeps a line comment in the SQLite header and formats the SELECT body separately", async () => {
+    const output = await formatTrigger("CREATE TRIGGER audit AFTER UPDATE ON items -- audit changes\nBEGIN SELECT NEW.id FROM items WHERE id = NEW.id; END;", "sqlite");
+
+    expect(output).toBe("CREATE TRIGGER audit AFTER UPDATE ON items -- audit changes\nBEGIN\n  SELECT NEW.id\n  FROM items\n  WHERE id = NEW.id;\nEND;");
+  });
+
+  it("keeps a MySQL DEFINER and row trigger declaration together", async () => {
+    const output = await formatTrigger("CREATE DEFINER = `root`@`%` TRIGGER tr BEFORE INSERT ON items FOR EACH ROW SET NEW.created_at = CURRENT_TIMESTAMP;", "mysql");
+
+    expect(output).toMatch(/CREATE DEFINER = `root`\s+@`%` TRIGGER tr BEFORE INSERT ON items FOR EACH ROW/);
+    expect(output).toContain("SET NEW.created_at = CURRENT_TIMESTAMP;");
+  });
+
+  it("preserves PostgreSQL trigger clauses and keyword casing", async () => {
+    const output = await formatTrigger("create trigger audit_row after insert on items for each row execute function write_audit();", "postgres", { keywordCase: "upper" });
+
+    expect(output).toContain("CREATE TRIGGER audit_row");
+    expect(output).toContain("AFTER INSERT ON items FOR EACH ROW");
+    expect(output).toMatch(/EXECUTE FUNCTION write_audit\s*\(\)/);
+  });
+
+  it("leaves ordinary SELECT clause layout intact", async () => {
+    const output = await formatTrigger("SELECT id, name FROM items WHERE active = 1 ORDER BY name;", "sqlite");
+
+    expect(output).toMatch(/SELECT id,\s+name/);
+    expect(output).toContain("FROM items");
+    expect(output).toContain("WHERE active = 1");
+    expect(output).toContain("ORDER BY name;");
+  });
+});

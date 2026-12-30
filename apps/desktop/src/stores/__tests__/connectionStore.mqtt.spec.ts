@@ -72,7 +72,7 @@ describe("connectionStore MQTT sidebar tree", () => {
     setActivePinia(createPinia());
   });
 
-  it("stores a stable i18n key for the MQTT console node", async () => {
+  it("keeps the MQTT connection row a leaf: the console opens as a tab instead", async () => {
     mockApi();
 
     const { useConnectionStore } = await import("@/stores/connectionStore");
@@ -93,12 +93,8 @@ describe("connectionStore MQTT sidebar tree", () => {
 
     await store.refreshTreeNode(node);
 
-    expect(node.children).toHaveLength(1);
-    expect(node.children?.[0]).toMatchObject({
-      id: `${connection.id}:mqtt-topic:__console__`,
-      type: "mqtt-topic",
-      label: "connection.mqttConsoleTitle",
-    });
+    expect(node.children).toEqual([]);
+    expect(node.isExpanded).toBe(false);
   });
 
   it("updates an existing MQTT tab title across locale changes and reopen", async () => {
@@ -120,12 +116,12 @@ describe("connectionStore MQTT sidebar tree", () => {
     expect(originalTab?.title).toBe("connection.mqttConsoleTitle");
     expect(originalTab && tabDisplayTitle(originalTab, translate)).toBe("test-mqtt - MQTT Console");
 
-    await setLocale("zh-CN");
+    await setLocale("ja");
     const reusedTabId = queryStore.openMqttAdmin("mqtt-1");
 
     expect(reusedTabId).toBe(originalTabId);
     expect(queryStore.tabs).toHaveLength(1);
-    expect(originalTab && tabDisplayTitle(originalTab, translate)).toBe("test-mqtt - MQTT 控制台");
+    expect(originalTab && tabDisplayTitle(originalTab, translate)).toBe("test-mqtt - MQTT コンソール");
 
     queryStore.closeTab(originalTabId, { force: true });
     const reopenedTabId = queryStore.openMqttAdmin("mqtt-1");
@@ -133,7 +129,7 @@ describe("connectionStore MQTT sidebar tree", () => {
 
     expect(reopenedTabId).not.toBe(originalTabId);
     expect(reopenedTab?.title).toBe("connection.mqttConsoleTitle");
-    expect(reopenedTab && tabDisplayTitle(reopenedTab, translate)).toBe("test-mqtt - MQTT 控制台");
+    expect(reopenedTab && tabDisplayTitle(reopenedTab, translate)).toBe("test-mqtt - MQTT コンソール");
   });
 
   it("reopens an MQTT connection with synced savedTopics after disconnect without restart (#16107)", async () => {
@@ -150,7 +146,7 @@ describe("connectionStore MQTT sidebar tree", () => {
 
     const addedTopic = {
       topic: "sensors/+/temp",
-      alias: "温度传感器",
+      alias: "Temperature sensor",
       qos: "atleastonce" as const,
       noLocal: true,
       enabled: true,

@@ -231,10 +231,10 @@ describe("TreeItem trigger status", () => {
     expect(disabled?.getAttribute("title")).toBe(i18n.global.t("objects.disabled"));
     expect(disabled?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
 
-    await setLocale("zh-CN");
+    await setLocale("ja");
     await nextTick();
-    expect(disabled?.getAttribute("aria-label")).toBe("禁用");
-    expect(disabled?.getAttribute("title")).toBe("禁用");
+    expect(disabled?.getAttribute("aria-label")).toBe("無効");
+    expect(disabled?.getAttribute("title")).toBe("無効");
     expect(container.querySelector(".tree-object-label")?.textContent).toBe(initialNode.label);
 
     const row = container.querySelector<HTMLElement>("[data-node-id]")!;

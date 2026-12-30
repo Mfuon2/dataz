@@ -35,12 +35,12 @@ function evaluateCondition(content, github, steps = {}) {
 
 function commentEvent(body, { userType = "User", login = "contributor", pullRequest = false } = {}) {
   return {
-    repository_owner: "t8y2",
+    repository_owner: "Mfuon2",
     event_name: "issue_comment",
     event: {
       action: "created",
       sender: { type: userType, login },
-      issue: { pull_request: pullRequest ? { url: "https://api.github.com/repos/t8y2/dbx/pulls/123" } : undefined },
+      issue: { pull_request: pullRequest ? { url: "https://api.github.com/repos/Mfuon2/dataz/pulls/123" } : undefined },
       comment: { body, user: { type: userType, login } },
     },
   };
@@ -85,28 +85,18 @@ test("spam guard delegates matching to the tested script and also watches edits"
   assert.doesNotMatch(spamStep, /\$\{\{\s*github\.event\.(?:comment|issue)\.body/);
 });
 
-test("PR notification automation stays disabled while its configuration is retained", () => {
-  const content = workflow("notify");
-  assert.match(content, /# pull_request_target:\s+#\s+types: \[closed\]/);
-  assert.match(content, /^  workflow_dispatch:/m);
-  assert.doesNotMatch(content, /^  (?:pull_request_target|pull_request|issues|release|push|schedule):/m);
-  assert.equal(evaluateCondition(job(content, "notify"), { event: { pull_request: { merged: true } } }), true);
-  assert.equal(evaluateCondition(job(content, "notify"), { event: { pull_request: { merged: false } } }), false);
-  assert.equal(evaluateCondition(job(content, "notify"), { event: { pull_request: {} } }), false);
-});
-
 test("plugin checks run once before unchanged cross-platform verification", () => {
   const content = workflow("plugin-dev-host");
   const checks = job(content, "checks");
   const tests = job(content, "test");
   assert.match(checks, /runs-on: ubuntu-24\.04/);
-  assert.match(checks, /npm run lint --prefix plugins\/sdk\/dev-host/);
-  assert.match(checks, /npm run fmt:check --prefix plugins\/sdk\/dev-host/);
+  assert.match(checks, /pnpm --dir plugins\/sdk\/dev-host run lint/);
+  assert.match(checks, /pnpm --dir plugins\/sdk\/dev-host run fmt:check/);
   assert.doesNotMatch(checks, /cargo|setup-go|rust-toolchain/);
   assert.match(tests, /needs: checks/);
   assert.match(tests, /os: \[ubuntu-24\.04, macos-15, windows-2022\]/);
-  assert.doesNotMatch(tests, /npm run (?:lint|fmt:check)/);
-  for (const command of ["npm test --prefix plugins/sdk/dev-host", "cargo nextest run", "cargo test --doc", "npm test --prefix packages/plugin-cli", "node scripts/verify-plugin-cli-package.mjs", "DATAZ_PLUGIN_CLI_VERIFY_NATIVE: '1'"]) {
+  assert.doesNotMatch(tests, /run (?:lint|fmt:check)/);
+  for (const command of ["pnpm --dir plugins/sdk/dev-host test", "cargo nextest run", "cargo test --doc", "pnpm --dir packages/plugin-cli test", "node scripts/verify-plugin-cli-package.mjs", "DATAZ_PLUGIN_CLI_VERIFY_NATIVE: '1'"]) {
     assert.ok(tests.includes(command), command);
   }
   assert.match(content, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\s+cancel-in-progress: true/);
@@ -147,7 +137,7 @@ async function snapshotFixture(context) {
 }
 
 function snapshot() {
-  return { repository: "t8y2/dbx", generatedAt: "2026-10-01T18:00:00.000Z", stars: 10, contributors: [{ login: "contributor", commits: 3, mergedPullRequests: 1 }] };
+  return { repository: "Mfuon2/dataz", generatedAt: "2026-10-01T18:00:00.000Z", stars: 10, contributors: [{ login: "contributor", commits: 3, mergedPullRequests: 1 }] };
 }
 
 test("a missing contributor snapshot is created and timestamp-only refreshes preserve exact bytes", async (context) => {

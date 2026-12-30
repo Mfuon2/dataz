@@ -2,54 +2,60 @@ import type { ObjectSourceKind } from "@/types/database";
 import { stripPlSqlComments } from "@/lib/debug/plDebugAnonymousBlock";
 
 /**
- * 子程序入口断点的行号解析。
+ * Line-number resolution for routine entry breakpoints.
  *
- * DBMS_DEBUG 的断点只能给「程序 + 行号」。对象的入口有两处可放：
- *   1. **子程序头行**（`PROCEDURE NAME(...) IS` / `FUNCTION NAME RETURN ... IS`）——
- *      DBMS_DEBUG.PROGRAM_INFO 的 `entrypointname` 臂就是把它当成入口点，但真机上
- *      「头行是否可断」仍在用探针验证（结论回来前不要当成既定事实）；
- *   2. **子程序体第一条可执行语句**（`BEGIN` 之后第一条非空非注释行）—— 头行不被
- *      服务器接受时的回退点。
- * 两者都由本模块给出，调用方**先试头行、失败再试回退行**，并把最终失败原样报给用户。
+ * DBMS_DEBUG breakpoints only accept "program + line". A routine has two candidate entry points:
+ *   1. **The routine header line** (`PROCEDURE NAME(...) IS` / `FUNCTION NAME RETURN ... IS`) —
+ *      the `entrypointname` arm of DBMS_DEBUG.PROGRAM_INFO treats it as the entry point, but
+ *      whether the header line accepts a breakpoint on a real server is still being probed
+ *      (don't treat it as settled until the result is in);
+ *   2. **The first executable statement of the routine body** (first non-blank, non-comment line
+ *      after `BEGIN`) — the fallback when the server rejects the header line.
+ * This module returns both; callers **try the header line first, then the fallback**, and report
+ * the final failure to the user verbatim.
  *
- * 解析是纯文本的、有意保守：宁可返回 null 让调用方报错，也不要猜一个行号把断点设到
- * 错误的行上（断点错位的表现是「程序不按预期停」，比一个明确的失败难查得多）。
+ * Parsing is plain-text and deliberately conservative: better to return null and let the caller
+ * report an error than to guess a line and put the breakpoint on the wrong line (a misplaced
+ * breakpoint shows up as "the program doesn't stop where expected", which is far harder to debug
+ * than an explicit failure).
  *
- * **真机探针未决项**：头行是否可断（`entrypointname` 臂）正在真机验证；结论回来之前调用方
- * 一律「先试头行、失败再试候选行」。结论回来后唯一需要改的地方就是**入口行号的来源**：
- * 若头行可断，删掉调用方的回退即可（本模块与 `ObjectBrowser.setRoutineEntryBreakpoint`
- * 的尝试顺序），解析规则本身不必改。
+ * **Open real-server probe**: whether the header line accepts a breakpoint (`entrypointname` arm)
+ * is being verified. Until then callers always "try the header line, then the candidate line".
+ * Once settled, the only thing to change is **where the entry line comes from**: if the header
+ * line works, drop the caller's fallback (the attempt order in this module and in
+ * `ObjectBrowser.setRoutineEntryBreakpoint`); the parsing rules stay as they are.
  */
 
-/** 一次入口解析的结果；`candidateLine` 为 null 表示该子程序体没有单独的语句行。 */
+/** Result of one entry resolution; `candidateLine` is null when the routine body has no separate statement line. */
 export interface OracleRoutineEntryLines {
-  /** 子程序头行的 1-based 行号。 */
+  /** 1-based line number of the routine header. */
   headLine: number;
-  /** 子程序体 `BEGIN` 之后第一条非空非注释行的 1-based 行号；没有则为 null。 */
+  /** 1-based line number of the first non-blank, non-comment line after the body's `BEGIN`; null if none. */
   candidateLine: number | null;
 }
 
-/** 子程序头：允许 `CREATE [OR REPLACE]` / `EDITIONABLE` 前缀，名字可带双引号。 */
+/** Routine header: allows a `CREATE [OR REPLACE]` / `EDITIONABLE` prefix; the name may be double-quoted. */
 const ROUTINE_HEADER = /^\s*(?:CREATE\s+(?:OR\s+REPLACE\s+)?)?(?:EDITIONABLE\s+|NONEDITIONABLE\s+)?(PROCEDURE|FUNCTION)\s+("?[A-Za-z_][A-Za-z0-9_$#]*"?)/i;
 
-/** 去掉标识符两端的双引号；引号内的名字大小写敏感，比较时由调用方决定。 */
+/** Strips surrounding double quotes from an identifier; quoted names are case-sensitive, and the caller decides how to compare. */
 function unquoteIdentifier(raw: string): string {
   return raw.startsWith('"') && raw.endsWith('"') && raw.length > 1 ? raw.slice(1, -1) : raw;
 }
 
 /**
- * 在对象源码里找到 `routineName` 的子程序头行，以及它之后的第一条可执行候选行。
+ * Finds the header line of `routineName` in the object source, plus the first executable candidate line after it.
  *
- * 找不到该子程序时返回 null（调用方据此报错，绝不静默）；找到头行但没有独立的语句行
- * （例如整段写在一行）时返回 `candidateLine: null`。
+ * Returns null when the routine is not found (the caller reports an error, never silently); returns
+ * `candidateLine: null` when the header is found but there is no separate statement line
+ * (e.g. the whole routine is on one line).
  *
- * 源码既可以是独立过程/函数的 ALL_SOURCE（`PROCEDURE NAME ...`），也可以是包体
- * （此时行号就是 ALL_SOURCE 行号，与 DBMS_DEBUG 断点行号一致）。
+ * The source can be the ALL_SOURCE of a standalone procedure/function (`PROCEDURE NAME ...`) or a
+ * package body (line numbers are then ALL_SOURCE line numbers, matching DBMS_DEBUG breakpoint lines).
  */
 export function resolveRoutineEntryLine(source: string, routineName: string): OracleRoutineEntryLines | null {
   const wanted = unquoteIdentifier(routineName.trim());
   if (!wanted) return null;
-  // 逐行剥离注释（保持行数不变），这样得到的行号可以直接用于断点。
+  // Strip comments line by line (keeping the line count) so the resulting line numbers can be used for breakpoints directly.
   const codeLines = stripPlSqlComments(source).split(/\r?\n/);
 
   let headerIndex = -1;
@@ -67,15 +73,16 @@ export function resolveRoutineEntryLine(source: string, routineName: string): Or
 }
 
 /**
- * 子程序体 `BEGIN` 之后的第一条非空非注释行。
+ * The first non-blank, non-comment line after the routine body's `BEGIN`.
  *
- * 难点是**哪个** `BEGIN` 是子程序自己的：声明区里可以再声明子程序（`PROCEDURE INNER IS
- * ... BEGIN ... END;`），包体内还有别名的兄弟子程序。所以扫描时维护一个块栈：
- *   - 见到 `PROCEDURE`/`FUNCTION` 头 → 压入一个「还没进体的子程序」帧；
- *   - 见到 `BEGIN` → 栈顶若是「还没进体」的帧，这个 `BEGIN` 就是它的体（对目标帧而言
- *     就是我们要找的那一个）；否则压入一个匿名块帧；
- *   - 见到 `END`（`END IF`/`END LOOP`/`END CASE` 除外）→ 弹栈。
- * 这样嵌套子程序与嵌套匿名块都被跳过，取到的是目标子程序自己的体。
+ * The hard part is **which** `BEGIN` belongs to the routine: the declaration section can declare
+ * nested subprograms (`PROCEDURE INNER IS ... BEGIN ... END;`), and a package body holds sibling
+ * routines. So the scan keeps a block stack:
+ *   - a `PROCEDURE`/`FUNCTION` header → push a "subprogram not yet in its body" frame;
+ *   - `BEGIN` → if the top frame has not entered its body, this `BEGIN` is that body (for the
+ *     target frame, it is the one we want); otherwise push an anonymous block frame;
+ *   - `END` (except `END IF`/`END LOOP`/`END CASE`) → pop.
+ * This skips nested subprograms and nested anonymous blocks and lands on the target routine's own body.
  */
 function routineBodyCandidateLine(codeLines: string[], headerIndex: number): number | null {
   type Frame = { kind: "routine" | "subprogram" | "block"; began: boolean };
@@ -104,7 +111,7 @@ function routineBodyCandidateLine(codeLines: string[], headerIndex: number): num
       continue;
     }
     if (/^END\b/.test(upper)) {
-      // `END IF` / `END LOOP` / `END CASE` 结束的是一条语句，不是块。
+      // `END IF` / `END LOOP` / `END CASE` end a statement, not a block.
       if (/^END\s+(IF|LOOP|CASE)\b/.test(upper)) continue;
       if (stack.length > 1) stack.pop();
     }
@@ -114,8 +121,8 @@ function routineBodyCandidateLine(codeLines: string[], headerIndex: number): num
   for (let index = bodyIndex + 1; index < codeLines.length; index += 1) {
     const code = codeLines[index].trim();
     if (!code) continue;
-    // 这一行就是子程序体自己的终结 `END`（不是嵌套块的 `END`：嵌套块的开启行必然排在它
-    // 前面，早就被当成候选返回了）——体里没有语句，回退行不存在。
+    // This line is the body's own closing `END` (not a nested block's `END`: a nested block's opening
+    // line must come before it and would already have been returned as the candidate) — the body has no statements, so there is no fallback line.
     if (/^END\b/.test(code.toUpperCase()) && !/^END\s+(IF|LOOP|CASE)\b/.test(code.toUpperCase())) return null;
     return index + 1;
   }
@@ -123,9 +130,10 @@ function routineBodyCandidateLine(codeLines: string[], headerIndex: number): num
 }
 
 /**
- * 承载一个子程序行号的字典对象：独立过程/函数取它自己，包成员取包体
- * （包成员的运行行号就是包体 ALL_SOURCE 行号，与 ODC 的 `getContentFromPL` 一致）。
- * 与 `PlDebugSourceEditor` 的取源逻辑同源，避免两处各写一份而漂移。
+ * The dictionary object that holds a routine's line numbers: a standalone procedure/function maps to
+ * itself, a package member to its package body (a member's runtime line numbers are package body
+ * ALL_SOURCE line numbers, matching ODC's `getContentFromPL`).
+ * Shares its source-lookup logic with `PlDebugSourceEditor` so the two don't drift apart.
  */
 export function routineSourceObject(input: { objectName: string; objectType: string; packageName?: string | null }): { name: string; objectType: ObjectSourceKind } | null {
   if (input.packageName) return { name: input.packageName, objectType: "PACKAGE_BODY" };
@@ -136,8 +144,8 @@ export function routineSourceObject(input: { objectName: string; objectType: str
 }
 
 /**
- * DBMS_DEBUG 寻址用的程序名：包成员是 `PKG.SUB`，独立子程序是裸名字。
- * 与 `plDebugStore` 的 `targetProgramName` 同义（那边从会话目标推导，这边从树节点推导）。
+ * Program name used by DBMS_DEBUG: `PKG.SUB` for a package member, the bare name for a standalone routine.
+ * Same meaning as `targetProgramName` in `plDebugStore` (that one derives it from the session target, this one from the tree node).
  */
 export function routineProgramName(input: { objectName: string; packageName?: string | null }): string {
   return input.packageName ? `${input.packageName}.${input.objectName}` : input.objectName;

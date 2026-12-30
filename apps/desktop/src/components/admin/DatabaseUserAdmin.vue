@@ -161,7 +161,7 @@ const createDatabases = ref<AuthorizationDatabaseOption[]>([]);
 const createDatabasesLoading = ref(false);
 const createDatabasesLoadError = ref("");
 const createDatabaseAuthorizations = ref<DatabaseAuthorizationSelection[]>([]);
-// 权限编辑面板的授权范围选择，与新增用户弹窗复用同一个范围编辑器
+// Authorization scope selection for the privilege panel, sharing the scope editor with the Add user dialog
 const privilegeAuthorizations = ref<DatabaseAuthorizationSelection[]>([]);
 const currentTableGrants = ref<DatabaseTablePrivilegeGrant[]>([]);
 const currentTableGrantsLoaded = ref(false);
@@ -517,7 +517,7 @@ function togglePrivilege(privilege: string) {
   selectedPrivileges.value = Array.from(set);
 }
 
-// 加载当前连接下的数据库列表：新增用户弹窗与权限编辑面板的授权范围编辑器共用
+// Load the database list for the current connection: shared by the scope editors of the Add user dialog and the privilege panel
 function loadDatabases(): Promise<void> {
   if (passwordReconnectRequired.value) return Promise.resolve();
   if (databaseLoadPromise) return databaseLoadPromise;
@@ -574,8 +574,8 @@ async function openCreateUserDialog() {
 }
 
 /**
- * 校验授权选择是否可生成语句：指定表时必须至少选一张表；自定义权限时必须命中至少一项可用权限。
- * 表级与库级可用权限不同（例如 MySQL 表级不支持 CREATE ROUTINE / EVENT），因此按选择的目标作用域取权限集合。
+ * Check whether the authorization selection can produce statements: specific-table scope needs at least one table; custom privileges need at least one available privilege.
+ * Table-level and database-level privileges differ (e.g. MySQL table level doesn't support CREATE ROUTINE / EVENT), so the privilege set follows the selected target scope.
  */
 function authorizationSelectionsValid(selections: DatabaseAuthorizationSelection[]): boolean {
   if (isOracle.value) {
@@ -1018,8 +1018,8 @@ function previewLoginChange(enabled: boolean) {
 }
 
 /**
- * 打开授权计划预览：多库/多表会展开为多条 GRANT / REVOKE，
- * 复用既有 SQL 预览弹窗的逐步执行结果与生产环境守卫，无需新增执行链路。
+ * Open the authorization plan preview: multiple databases/tables expand into several GRANT / REVOKE statements,
+ * reusing the existing SQL preview dialog's step-by-step results and production guard, with no new execution path.
  */
 function previewPlan(plan: AuthorizationPlan, options: { danger?: boolean } = {}) {
   if (plan.steps.length === 0) return;
@@ -1154,7 +1154,7 @@ watch(
     }
     tableGrantRequestId += 1;
     grantsLoaded.value = false;
-    // 切换用户时清空上一位用户选择的授权范围，避免把权限误授给当前用户
+    // Clear the previous user's authorization scope when switching users, so privileges aren't granted to the wrong user
     privilegeAuthorizations.value = [];
     currentTableGrants.value = [];
     currentTableGrantsLoaded.value = false;
@@ -1487,7 +1487,7 @@ onBeforeUnmount(() => {
               <input v-model="grantOption" type="checkbox" class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-primary" />
               <span class="min-w-0 flex-1">
                 {{ isOracle && privilegeScope !== "table" ? `${t("oracleSecurity.grantOption")} (WITH ADMIN OPTION)` : privilegeScope === "role" ? t("userAdmin.adminOption") : t("userAdmin.grantOption") }}
-                <!-- 撤权语句本身不带 GRANT OPTION，明确说明避免误解 -->
+                <!-- The revoke statement itself doesn't include GRANT OPTION; say so explicitly to avoid confusion -->
                 <span v-if="privilegeScope !== 'role'" class="mt-0.5 block text-[10px] text-muted-foreground">{{ t("userAdmin.grantOptionHint") }}</span>
               </span>
             </label>

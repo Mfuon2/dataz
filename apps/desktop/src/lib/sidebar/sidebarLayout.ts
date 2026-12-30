@@ -240,7 +240,7 @@ function makeConnectionNode(config: ConnectionConfig, pinned: boolean): TreeNode
     isExpanded: false,
     children: [],
     pinned,
-    // 连接备注复用 TreeNode.comment 通道，侧边栏按 sidebarObjectInfoMode 渲染。
+    // Connection notes reuse the TreeNode.comment channel; the sidebar renders them per sidebarObjectInfoMode.
     comment: config.note || null,
   };
 }
@@ -583,12 +583,12 @@ export function connectionIdsInGroups(layout: SidebarLayout, groupIds: Iterable<
   return connectionIds;
 }
 
-/** 收集单个分组下的所有连接 ID（含嵌套子分组），供分组勾选框级联选中连接使用。 */
+/** Collect all connection IDs under one group (including nested subgroups), for cascading the group checkbox to its connections. */
 export function connectionIdsUnderGroup(layout: SidebarLayout, groupId: string): string[] {
   return connectionIdsInGroups(layout, [groupId]);
 }
 
-/** 收集分组自身及其下属所有含连接的子分组 ID，供级联选中时自动展开使用。 */
+/** Collect the group and all its descendant group IDs that contain connections, for auto-expanding during cascade selection. */
 export function connectionBearingGroupIdsUnder(layout: SidebarLayout, groupId: string): string[] {
   const entry = findGroupEntry(layout.order, groupId);
   if (!entry) return [];
@@ -606,7 +606,7 @@ export function connectionBearingGroupIdsUnder(layout: SidebarLayout, groupId: s
   return ids;
 }
 
-/** 批量展开指定分组（collapsed 置为 false），无变化时返回原布局。 */
+/** Expand the given groups (collapsed = false) in bulk; returns the original layout when nothing changes. */
 export function expandGroups(layout: SidebarLayout, groupIds: Iterable<string>): SidebarLayout {
   const targets = new Set(groupIds);
   if (!targets.size) return layout;
@@ -652,31 +652,26 @@ export function deleteGroup(layout: SidebarLayout, groupId: string): SidebarLayo
 }
 
 export function toggleGroupCollapsed(layout: SidebarLayout, groupId: string): SidebarLayout {
-  const targetGroup = layout.groups.find((group) => group.id === groupId);
-  const willCollapse = targetGroup ? !targetGroup.collapsed : false;
-  if (!willCollapse) {
-    return {
-      ...layout,
-      groups: layout.groups.map((group) => (group.id === groupId ? { ...group, collapsed: false } : group)),
-    };
-  }
+  const group = layout.groups.find((item) => item.id === groupId);
+  if (!group) return layout;
+  return group.collapsed ? expandGroups(layout, [groupId]) : collapseGroupSubtree(layout, groupId);
+}
 
+export function collapseGroupSubtree(layout: SidebarLayout, groupId: string): SidebarLayout {
   const groupEntry = findGroupEntry(layout.order, groupId);
-  const descendantGroupIds = new Set<string>();
+  const groupIds = new Set([groupId]);
   const collectDescendants = (entry: Extract<SidebarOrderEntry, { type: "group" }>) => {
     for (const child of entryChildren(entry)) {
       if (child.type === "group") {
-        descendantGroupIds.add(child.id);
+        groupIds.add(child.id);
         collectDescendants(child);
       }
     }
   };
   if (groupEntry) collectDescendants(groupEntry);
 
-  return {
-    ...layout,
-    groups: layout.groups.map((group) => (group.id === groupId || descendantGroupIds.has(group.id) ? { ...group, collapsed: true } : group)),
-  };
+  const groups = layout.groups.map((group) => (groupIds.has(group.id) && !group.collapsed ? { ...group, collapsed: true } : group));
+  return groups.some((group, index) => group !== layout.groups[index]) ? { ...layout, groups } : layout;
 }
 
 export function collapseAllGroups(layout: SidebarLayout): SidebarLayout {

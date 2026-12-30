@@ -15,7 +15,7 @@ export interface BuildRenameObjectSqlOptions {
   identifierQuote?: string;
 }
 
-// openGauss 兼容 PostgreSQL 的 ALTER TABLE/VIEW ... RENAME TO 语法，需与 gaussdb 等 PG 系数据库同等开放重命名能力
+// openGauss supports PostgreSQL's ALTER TABLE/VIEW ... RENAME TO syntax, so enable rename like gaussdb and other PG-family databases
 const postgresLikeRenameTypes = new Set<DatabaseType>(["postgres", "redshift", "gaussdb", "kwdb", "opengauss", "kingbase", "highgo", "uxdb", "vastbase"]);
 
 const oracleLikeRenameTypes = new Set<DatabaseType>(["oracle", "dameng"]);

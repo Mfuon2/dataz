@@ -54,6 +54,13 @@ pub struct MqKafkaTlsConfig {
     pub client_key_path: String,
 }
 
+/// RabbitMQ Management HTTP Basic credentials. Absence means reuse AMQP auth.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RabbitMqManagementAuth {
+    pub username: String,
+    pub password: String,
+}
+
 /// Configuration for an MQ admin connection, decoded from
 /// `ConnectionConfig.external_config`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,6 +71,8 @@ pub struct MqAdminConfig {
     pub admin_url: String,
     #[serde(default)]
     pub auth: MqAuth,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub management_auth: Option<RabbitMqManagementAuth>,
     /// Skip TLS certificate verification (self-signed clusters only).
     #[serde(default)]
     pub tls_skip_verify: bool,
@@ -256,6 +265,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: crate::models::connection::default_keepalive_interval_secs(),
             ssl: false,
@@ -465,7 +475,7 @@ mod tests {
         assert_eq!(tls.client_cert_path, "/certs/client.crt");
         assert_eq!(tls.client_key_path, "/certs/client.key");
 
-        // 没有 tls section 时字段缺省为 None，不影响旧连接反序列化。
+        // Without a tls section the field defaults to None, so older connections still deserialize.
         let legacy: MqAdminConfig =
             serde_json::from_value(serde_json::json!({ "systemKind": "kafka", "adminUrl": "" })).unwrap();
         assert!(legacy.tls.is_none());

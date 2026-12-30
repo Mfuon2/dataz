@@ -130,8 +130,8 @@ fn validate_database_backup_file(raw: &str, allowed_roots: &[PathBuf]) -> Result
         let resolved = match std::fs::canonicalize(&path) {
             Ok(resolved) => resolved,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                // 文件已不存在（例如目标目录已断开）：能确认在受管根目录内的仍返回以便删除，
-                // 无法确认归属的直接跳过（Ok(None)），避免让同批其他运行记录的清理整体失败。
+                // The file no longer exists (e.g. the target directory was disconnected): return it if it can be confirmed to be inside a managed root so it can be deleted,
+                // and skip it (Ok(None)) if ownership can't be confirmed, so cleanup of other run records in the same batch doesn't fail as a whole.
                 if allowed_roots.iter().any(|root| path.starts_with(root) && path != *root) {
                     return Ok(Some(path));
                 }
@@ -215,7 +215,7 @@ mod tests {
         assert!(validate_database_backup_file("relative/backup.sql", &[]).is_err());
         let invalid_extension = if cfg!(windows) { "C:/tmp/backup.txt" } else { "/tmp/backup.txt" };
         assert!(validate_database_backup_file(invalid_extension, &[]).is_err());
-        // 不存在的自定义命名备份：归属无法确认时按跳过处理（Ok(None)）而不是报错。
+        // A custom-named backup that doesn't exist: when ownership can't be confirmed it is skipped (Ok(None)) instead of failing.
         let missing = format!("before-migration__{}.sql", uuid::Uuid::new_v4().simple(),);
         let custom_missing = if cfg!(windows) { format!("C:/tmp/{missing}") } else { format!("/tmp/{missing}") };
         assert_eq!(validate_database_backup_file(&custom_missing, &[]), Ok(None));
@@ -240,7 +240,7 @@ mod tests {
         std::fs::write(&kept, b"kept placeholder").unwrap();
         let gone = disconnected.join("before-migration__gone.sql");
         std::fs::write(&gone, b"gone placeholder").unwrap();
-        // 目标目录断开：整个目录被移除，文件路径随之失效。
+        // Target directory disconnected: the whole directory is removed, so the file path is no longer valid.
         std::fs::remove_dir_all(&disconnected).unwrap();
 
         let deleted = delete_database_backup_files(

@@ -73,7 +73,7 @@ const patternMatchCount = computed(() => {
   return objectNames.value.filter((name) => databaseNameMatchesVisiblePatterns(name, parsedPatterns.value)).length;
 });
 const userPatterns = computed(() => visibleDatabasePatternsWithoutMatchAll(parsedPatterns.value));
-// 通配符与勾选取并集：命中的库无论是否勾选都会显示，列表里画成锁定的勾选，避免看起来"填了通配符没效果"（#14221）。
+// Wildcards and checked items are unioned: matching databases show whether checked or not, drawn as locked checks so it doesn't look like "the wildcard did nothing" (#14221).
 const patternMatchedNames = computed(() => visibleDatabasePatternMatches(objectNames.value, userPatterns.value));
 const showsNothing = computed(() => visibleDatabaseFilterShowsNothing(selectedNames.value, userPatterns.value, patternMatchedNames.value));
 const selectedCount = computed(() => listedObjectNames.value.filter((name) => selectedNames.value.has(name) || patternMatchedNames.value.has(name)).length);
@@ -170,8 +170,8 @@ async function showAllDatabases() {
   if (isSchemaFilterMode.value) {
     await connectionStore.clearVisibleSchemas(props.connectionId, databaseKey.value);
   } else if (showSystemDatabases.value && hasSystemObjects.value) {
-    // 未筛选时系统库默认隐藏；用全匹配通配符保留“显示全部（含系统库）”，
-    // 同时不冻结当前库名，之后新建的库仍会自动出现。
+    // Unfiltered, system databases are hidden by default; a match-all wildcard keeps "Show all (including system databases)",
+    // without freezing current database names, so databases created later still appear automatically.
     await connectionStore.setVisibleDatabaseFilter(props.connectionId, undefined, [MATCH_ALL_VISIBLE_DATABASE_PATTERN]);
   } else {
     await connectionStore.clearVisibleDatabases(props.connectionId);
@@ -186,8 +186,8 @@ async function saveSelection() {
     emit("update:open", false);
     return;
   }
-  // 勾选等于"默认可见库"且没有通配符时等价于不筛选：不能存成当时的库名快照，
-  // 否则之后新建的库永远不会出现在侧边栏（用户视角就是"库丢了"）。
+  // Checked items equal to the "default visible databases" with no wildcard means no filter: don't store a snapshot of current names,
+  // or databases created later would never appear in the sidebar (from the user's view, "databases went missing").
   const action = resolveVisibleDatabaseSaveAction({
     selection: selectedNames.value,
     allNames: objectNames.value,
@@ -227,7 +227,7 @@ async function saveSelection() {
         {{ t(searchHintKey) }}<template v-if="isSearching"> · {{ t(searchMatchCountKey, { count: filteredObjectNames.length }) }}</template>
       </p>
 
-      <!-- 通配符模式：与勾选取并集，命中的库（含之后新建的）始终显示（#7164） -->
+      <!-- Wildcard mode: unioned with checked items; matching databases (including ones created later) always show (#7164) -->
       <div v-if="!isSchemaFilterMode" class="space-y-1">
         <div class="flex items-center gap-2 rounded-md border bg-background px-2" :title="t('visibleDatabases.patternsHint')">
           <Asterisk class="h-4 w-4 shrink-0 text-muted-foreground" />

@@ -3,12 +3,12 @@ export interface TableFilterOptions {
 }
 
 /**
- * 编译单个过滤 token（可能是 /pattern/flags 正则，也可能是普通文本子串）
- * 返回一个判断函数 (name: string) => boolean
+ * Compile a single filter token (either a /pattern/flags regex or a plain substring)
+ * into a predicate (name: string) => boolean
  */
 /**
- * 尝试将字符串解析为 /pattern/flags 正则
- * 如果成功返回已配置的 RegExp，否则返回 null
+ * Try to parse a string as a /pattern/flags regex
+ * Returns the configured RegExp on success, otherwise null
  */
 function tryParseRegex(text: string, defaultCaseSensitive: boolean): RegExp | null {
   if (!text.startsWith("/")) return null;
@@ -33,8 +33,8 @@ function tryParseRegex(text: string, defaultCaseSensitive: boolean): RegExp | nu
 }
 
 /**
- * 编译单个过滤 token（可能是 /pattern/flags 正则，也可能是普通文本子串）
- * 返回一个判断函数 (name: string) => boolean
+ * Compile a single filter token (either a /pattern/flags regex or a plain substring)
+ * into a predicate (name: string) => boolean
  */
 function compileMatcher(token: string, defaultCaseSensitive: boolean): (name: string) => boolean {
   const trimmed = token.trim();
@@ -42,13 +42,13 @@ function compileMatcher(token: string, defaultCaseSensitive: boolean): (name: st
     return () => false;
   }
 
-  // 检查是否是 /pattern/flags 形式的正则
+  // Check for a /pattern/flags regex
   const regex = tryParseRegex(trimmed, defaultCaseSensitive);
   if (regex) {
     return (name: string) => regex.test(name);
   }
 
-  // 普通文本匹配（包含匹配，若带斜杠等非法正则自动降级为此处）
+  // Plain substring match (invalid regexes, e.g. with stray slashes, fall back here)
   if (defaultCaseSensitive) {
     return (name: string) => name.includes(trimmed);
   }
@@ -57,23 +57,23 @@ function compileMatcher(token: string, defaultCaseSensitive: boolean): (name: st
 }
 
 /**
- * 智能切分查询 tokens：支持逗号分隔，但保留正则表达式内部的逗号
+ * Smart token split: comma-separated, but keeps commas inside regexes
  */
 function splitFilterQuery(raw: string): string[] {
-  // 如果没有逗号，直接作为单个 token
+  // No comma: treat as a single token
   if (!raw.includes(",") && !raw.includes("，")) {
     return [raw];
   }
 
-  // 如果首尾形式上像一个正则 /.../flags，但中间包含了逗号，
-  // 我们需要判断它是一个包含逗号的单体正则（例如 `/(users|orders)/`），
-  // 还是逗号分隔的多个 token（例如 `/^user/, orders, /_bak$/`）。
-  // 如果在第一个逗号之前存在未转义的闭合斜杠 `/`，或者切分后的每一项能有效匹配独立规则，
-  // 则应该作为逗号分隔处理。
+  // If it looks like a regex /.../flags overall but contains commas,
+  // decide whether it is one regex containing commas (e.g. `/(users|orders)/`)
+  // or several comma-separated tokens (e.g. `/^user/, orders, /_bak$/`).
+  // If an unescaped closing `/` appears before the first comma, or every split item is a valid standalone rule,
+  // treat it as comma-separated.
   const firstComma = Math.min(raw.indexOf(",") === -1 ? Infinity : raw.indexOf(","), raw.indexOf("，") === -1 ? Infinity : raw.indexOf("，"));
   const firstSlashAfterStart = raw.indexOf("/", 1);
 
-  // 如果在逗号之前就已经出现了斜杠闭合（如 `/^user/, orders`），说明整体绝不是单个正则
+  // A closing slash before the comma (e.g. `/^user/, orders`) means it is definitely not a single regex
   if (firstSlashAfterStart > 0 && firstSlashAfterStart < firstComma) {
     return raw
       .split(/[,，]/)
@@ -81,13 +81,13 @@ function splitFilterQuery(raw: string): string[] {
       .filter(Boolean);
   }
 
-  // 尝试看整体是否是合法正则
+  // Check whether the whole thing is a valid regex
   const wholeRegex = tryParseRegex(raw, false);
   if (wholeRegex) {
     return [raw];
   }
 
-  // 否则按照中英文逗号切分
+  // Otherwise split on ASCII and full-width commas
   return raw
     .split(/[,，]/)
     .map((t) => t.trim())
@@ -95,8 +95,8 @@ function splitFilterQuery(raw: string): string[] {
 }
 
 /**
- * 判断单张表是否匹配过滤查询
- * 满足逗号分隔中的任一项或正则即视为匹配（OR 逻辑）
+ * Whether a single table matches the filter query
+ * Matching any comma-separated item or regex counts as a match (OR logic)
  */
 export function matchTableFilter(tableName: string, query: string, options?: TableFilterOptions): boolean {
   const raw = query.trim();
@@ -110,8 +110,8 @@ export function matchTableFilter(tableName: string, query: string, options?: Tab
 }
 
 /**
- * 过滤表名列表
- * 导出 filterTableNames 与 filterExportTables 别名以兼顾不同命名习惯
+ * Filter a list of table names
+ * Exported as both filterTableNames and filterExportTables to suit different naming habits
  */
 export function filterTableNames(tables: readonly string[], query: string, options?: TableFilterOptions): string[] {
   const raw = query.trim();
@@ -125,6 +125,6 @@ export function filterTableNames(tables: readonly string[], query: string, optio
 }
 
 /**
- * 别名，兼容 architect 设计方案中的方法命名
+ * Alias, matching the method name from the architect's design
  */
 export const filterExportTables = filterTableNames;

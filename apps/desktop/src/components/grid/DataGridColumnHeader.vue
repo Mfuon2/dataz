@@ -28,7 +28,7 @@ const props = defineProps<{
   dragClass?: HTMLAttributes["class"];
   columnStyle?: CSSProperties;
   copyColumnNameLabel: string;
-  /** 与 nullableLabel 等同属「按条件渲染」的文案，未传时按钮 title 为空。 */
+  /** Conditionally rendered text like nullableLabel; when omitted the button title is empty. */
   copyColumnCommentLabel?: string;
   columnNameLabel: string;
   columnTypeLabel: string;
@@ -44,15 +44,15 @@ const props = defineProps<{
   columnPrimaryIndexHint?: string;
   columnUniqueIndexHint?: string;
   columnRegularIndexHint?: string;
-  /** 该列的索引类型，undefined 时不显示标识 */
+  /** Index type of the column; no marker when undefined */
   columnIndexKind?: ColumnIndexKind;
-  /** 该列当前展示值应用了格式化规则。 */
+  /** A formatting rule is applied to the column's displayed values. */
   formatterActive?: boolean;
   formatterLabel?: string;
-  /** 该列当前启用了重复值或空值高亮。 */
+  /** Duplicate or null highlighting is enabled for the column. */
   highlightActive?: boolean;
   highlightLabel?: string;
-  /** 该列存在生效中的结构化筛选规则（#14969）。 */
+  /** The column has an active structured filter rule (#14969). */
   filterActive?: boolean;
   filterLabel?: string;
   /** Resolved CSS background for a structural column color (primary key / NOT NULL); painted as an overlay under the content. */
@@ -110,7 +110,7 @@ const emit = defineEmits<{
     <!-- The tint is a positioned overlay that paints above unpositioned blocks, so every content row after it must stay `relative`. -->
     <span v-if="columnColor && !selected && !searchMatch" data-column-color-tint aria-hidden="true" class="pointer-events-none absolute inset-0" :style="{ backgroundColor: columnColor }" />
     <span class="relative flex min-w-0 items-center gap-1 overflow-hidden">
-      <!-- 索引标识：显示在列名左侧 -->
+      <!-- Index marker: shown to the left of the column name -->
       <LightTooltip v-if="columnIndexKind && columnIndexKind !== 'none'" :text="columnIndexTooltip(columnIndexKind)" side="bottom" :side-offset="4" :delay="150" :disabled="tooltipDisabled">
         <span class="inline-flex shrink-0 cursor-help items-center justify-center">
           <KeyRound v-if="columnIndexKind === 'primary'" data-column-index-icon :data-index-kind="columnIndexKind" class="h-3 w-3" :class="columnIndexColorClass(columnIndexKind)" :aria-label="columnIndexTooltip(columnIndexKind)" />

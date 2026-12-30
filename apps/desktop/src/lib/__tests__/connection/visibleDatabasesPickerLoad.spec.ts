@@ -36,7 +36,7 @@ describe("loadVisibleDatabasesPickerNames", () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
-  // #12426：服务端接受了连接探测，但 CONFIG/INFO 一直不回答时，选择器必须结束等待。
+  // #12426: when the server accepts the connection probe but CONFIG/INFO never answer, the picker must stop waiting.
   it("stops waiting and reports a timeout when the list request never answers", async () => {
     vi.useFakeTimers();
     const disconnect = vi.fn(async () => {});

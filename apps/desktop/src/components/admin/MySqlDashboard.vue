@@ -148,8 +148,8 @@ async function fetchStatus(options: { silent?: boolean } = {}) {
   if (!options.silent) loading.value = true;
   error.value = "";
   try {
-    // 轮询/静默刷新走被动重连：失败后退避，避免后台每次 tick 都新建连接
-    // （企业安全/零信任客户端会为每次新连接弹一次授权框）。手动刷新不受影响。
+    // Polling/silent refresh uses passive reconnect: back off after failures so each background tick doesn't open a new connection
+    // (enterprise security/zero-trust clients show an authorization prompt for each new connection). Manual refresh is unaffected.
     await connectionStore.ensureConnected(props.connectionId, { skipIfClosedByUser: true, ...(options.silent === true ? { passive: true } : {}) });
     const result = await api.executeQuery(props.connectionId, "", GLOBAL_STATUS_SQL, undefined, undefined, { maxRows: 2000, clientSessionId: props.clientSessionId });
     const sample: StatusSample = { at: Date.now(), status: parseStatusResult(result) };

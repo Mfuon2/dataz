@@ -21,50 +21,6 @@ export const tableColumnPasteEn = {
   precision: "CURRENT_TIMESTAMP precision must match the DATETIME / TIMESTAMP column precision (0–6).",
 };
 
-export const tableColumnPasteZhCN = {
-  typeAndAttributes: "类型 / 属性",
-  helpTitle: "字段定义从哪里获取？",
-  helpSourceDdl: "在 dataz 中打开来源表的 DDL，复制需要的字段行。",
-  helpSourceQuery: "执行 SHOW CREATE TABLE 表名，从结果中复制字段定义。",
-  helpSourceCopy: "若要复用已有表的字段，也可直接使用“复制其他表字段”。",
-  helpFormats: "支持逗号分隔的字段定义：不要包含 CREATE TABLE 外壳、表选项、索引或约束。也支持从 SQL 脚本或工具中复制分号分隔的 ALTER TABLE … ADD COLUMN 语句，每条语句添加一个字段。",
-  helpNotes: "仅支持 MySQL 语法。原语句表名会被忽略，预览后字段加入当前表草稿，保存时才生效。自增、字符集和排序规则会保留，但不会自动创建索引；自增字段请在保存前配置合适的键。重复字段名或不支持的语法会阻止整批导入；暂不支持 FIRST / AFTER 位置子句。",
-  title: "粘贴字段",
-  description: "粘贴逗号分隔的 MySQL 字段定义，或分号分隔的 ALTER TABLE … ADD COLUMN 语句。原语句的表名会被忽略：预览后字段加入当前表的草稿，保存时才应用变更。",
-  input: "字段定义",
-  preview: "可添加 {count} 个字段",
-  import: "添加 {count} 个字段",
-  position: "第 {line} 行，第 {column} 列",
-  syntax: "字段定义不完整或格式错误，请检查分隔符、引号、括号及重复属性。",
-  unsupported: "不支持此定义。支持字段定义及 ALTER TABLE … ADD COLUMN，包括 AUTO_INCREMENT、CHARACTER SET 和 COLLATE；不支持其他语句、约束及字段位置子句。",
-  ambiguous: "引号或转义存在歧义。字段名请使用反引号，字符串请使用单引号并将内部单引号写成两个单引号；暂不支持反斜杠转义。",
-  duplicate: "字段名与表中字段或本次粘贴内容重复，包含已标记删除的字段。请修改名称或移除此定义后再导入。",
-  tooLarge: "单次粘贴不能超过 65,536 个字符。",
-  precision: "CURRENT_TIMESTAMP 精度必须与 DATETIME / TIMESTAMP 字段精度一致（0–6）。",
-} satisfies typeof tableColumnPasteEn;
-
-export const tableColumnPasteZhTW = {
-  typeAndAttributes: "類型 / 屬性",
-  helpTitle: "欄位定義從哪裡取得？",
-  helpSourceDdl: "在 dataz 開啟來源資料表的 DDL，複製需要的欄位行。",
-  helpSourceQuery: "執行 SHOW CREATE TABLE 表名，從結果中複製欄位定義。",
-  helpSourceCopy: "要重用既有資料表的欄位，也可直接使用「複製其他資料表欄位」。",
-  helpFormats: "支援逗號分隔的欄位定義：不要包含 CREATE TABLE 外層、資料表選項、索引或約束。也支援從 SQL 指令碼或工具複製分號分隔的 ALTER TABLE … ADD COLUMN 陳述式，每條新增一個欄位。",
-  helpNotes: "僅支援 MySQL 語法。原表名會被忽略，預覽後欄位加入目前資料表草稿，儲存時才生效。保留自增、字元集及定序，但不會自動建立索引；自增欄位請先設定合適的鍵。重複名稱或不支援的語法會阻止整批匯入；不支援 FIRST / AFTER。",
-  title: "貼上欄位",
-  description: "貼上逗號分隔的 MySQL 欄位定義，或分號分隔的 ALTER TABLE … ADD COLUMN 陳述式。原表名會被忽略：預覽後欄位加入目前資料表的草稿，儲存時才套用變更。",
-  input: "欄位定義",
-  preview: "可新增 {count} 個欄位",
-  import: "新增 {count} 個欄位",
-  position: "第 {line} 行，第 {column} 欄",
-  syntax: "欄位定義不完整或格式錯誤，請檢查分隔符號、引號、括號及重複屬性。",
-  unsupported: "不支援此定義。支援欄位定義及 ALTER TABLE … ADD COLUMN，包含 AUTO_INCREMENT、CHARACTER SET 和 COLLATE；不支援其他陳述式、約束及欄位位置子句。",
-  ambiguous: "引號或跳脫字元存在歧義。欄位名稱請使用反引號，字串請使用單引號並將內部單引號寫成兩個單引號；暫不支援反斜線跳脫。",
-  duplicate: "欄位名稱與資料表或本次貼上內容重複，包含已標記刪除的欄位。請修改名稱或移除此定義後再匯入。",
-  tooLarge: "單次貼上不能超過 65,536 個字元。",
-  precision: "CURRENT_TIMESTAMP 精度必須與 DATETIME / TIMESTAMP 欄位精度一致（0–6）。",
-} satisfies typeof tableColumnPasteEn;
-
 export const tableColumnPasteJa = {
   typeAndAttributes: "型 / 属性",
   helpTitle: "列定義の取得方法",

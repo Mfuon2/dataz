@@ -2,7 +2,7 @@ import type { DatabaseType } from "@/types/database.ts";
 import * as api from "@/lib/backend/api.ts";
 import { supportsBulkDatabaseSearch } from "@/lib/database/databaseSearchCapabilities.ts";
 
-/** 批量取列的最小列形状:数据搜索路径只消费 name / data_type / is_primary_key。 */
+/** Minimal column shape for batch column loading: the data search path only uses name / data_type / is_primary_key. */
 export interface DatabaseSearchColumnLite {
   name: string;
   data_type: string;
@@ -15,7 +15,7 @@ export interface DatabaseSearchColumnsSqlOptions {
   schema?: string;
 }
 
-/** (schema, 表名) → 列列表。键统一小写兜底:listTables 与目录行大小写偶有差异。 */
+/** (schema, table name) → columns. Keys are lowercased as a fallback: listTables and catalog rows sometimes differ in case. */
 export type SearchColumnsByTable = Map<string, DatabaseSearchColumnLite[]>;
 
 export function searchColumnsTableKey(schema: string | undefined, database: string, tableName: string): string {
@@ -35,9 +35,9 @@ function isTruthyPrimaryKey(value: unknown): boolean {
 }
 
 /**
- * 一次目录查询取回整个 schema 的列信息并按表分组。
- * 任何失败(方言不支持、目录视图不可见、执行出错)都返回空 Map,
- * 调用方对缺列的表逐表回退 getColumns——绝不抛错中断搜索。
+ * Fetch the whole schema's column info with one catalog query and group it by table.
+ * Any failure (unsupported dialect, catalog view not visible, execution error) returns an empty Map;
+ * callers fall back to getColumns per table for missing tables, and the search is never aborted.
  */
 export async function fetchDatabaseSearchColumns(options: {
   databaseType?: DatabaseType;
@@ -91,7 +91,7 @@ export async function fetchDatabaseSearchColumns(options: {
       });
     }
   } catch {
-    // 目录查询失败——返回已收集部分,未命中的表由调用方逐表回退
+    // Catalog query failed: return what was collected; callers fall back per table for the rest
   }
   return map;
 }

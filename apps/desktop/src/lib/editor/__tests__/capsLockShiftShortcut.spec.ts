@@ -4,15 +4,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
- * #16559: 开启 Caps Lock 后 SQL 格式化快捷键失效。
+ * #16559: the SQL format shortcut stops working with Caps Lock on.
  *
- * Caps Lock 反转 Shift 对字母作用：Shift+F 的 `event.key` 从 "F" 变成 "f"，而
- * CodeMirror 的 keymap 对字符键先按「去掉 Shift」的名字探测（"Ctrl-f"），命中不带
- * Shift 的 Mod+F 查找绑定并吞掉按键，"Shift-Ctrl-f" 的格式化再没机会。
+ * Caps Lock inverts Shift for letters: `event.key` for Shift+F becomes "f" instead of "F", and
+ * CodeMirror's keymap first probes character keys by their Shift-less name ("Ctrl-f"), hits the
+ * Shift-less Mod+F find binding and swallows the key, so "Shift-Ctrl-f" formatting never runs.
  *
- * 这里照 QueryEditor 的接线挂同一套扩展：高优先级 DOM 处理器（键位语义分派）+
- * 高优先级 keymap（CodeMirror 原生解析），用真实 EditorView 派发真实 keydown，
- * 断言哪个命令被调用，以及未被占用的组合没有被吞掉。
+ * This mounts the same extensions QueryEditor wires up: a high-priority DOM handler (key-semantic dispatch) plus
+ * a high-priority keymap (CodeMirror's native parsing), dispatches real keydown events on a real EditorView,
+ * and asserts which command ran and that unbound combinations are not swallowed.
  */
 
 const winNavigator = {
@@ -34,8 +34,8 @@ interface KeyInit {
 
 function keyEvent(init: KeyInit): KeyboardEvent {
   const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
-  // KeyboardEvent 的 init 字典不含 keyCode，但 CodeMirror 的字母回退分支读
-  // `base[keyCode]`（真实 webview 一定提供），缺了它就无法复现 #16559。
+  // KeyboardEvent's init dictionary has no keyCode, but CodeMirror's letter fallback reads
+  // `base[keyCode]` (a real webview always provides it); without it #16559 can't be reproduced.
   Object.defineProperty(event, "keyCode", { get: () => init.keyCode });
   return event;
 }
@@ -65,8 +65,8 @@ async function createQueryEditorShortcutHarness(options: HarnessOptions = {}) {
     redo: vi.fn(options.redo ?? (() => true)),
   };
 
-  // 与 QueryEditor.vue 的 runKeymapExtension 同形：Shift+字母绑定既进 keymap，
-  // 也收进 Caps Lock 处理器的分派表。
+  // Same shape as runKeymapExtension in QueryEditor.vue: Shift+letter bindings go into the keymap
+  // and into the Caps Lock handler's dispatch table.
   const capsLockShiftBindings: { shortcut: string; run: () => boolean; preventDefault: boolean }[] = [];
   const binding = (shortcut: string, run: () => boolean, preventDefault = true) => {
     if (!shortcut) return [];
@@ -91,8 +91,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
-  it("Caps Lock 开启时 Shift+Ctrl+F 仍执行格式化，而不是被查找抢走", async () => {
+describe("Shift+letter shortcuts with Caps Lock on (#16559)", () => {
+  it("Shift+Ctrl+F still formats with Caps Lock on instead of being taken by find", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     const event = keyEvent({ key: "f", code: "KeyF", keyCode: 70, ctrlKey: true, shiftKey: true });
@@ -104,7 +104,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("Caps Lock 关闭时 Shift+Ctrl+F 的既有行为不变", async () => {
+  it("keeps the existing Shift+Ctrl+F behaviour with Caps Lock off", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     const event = keyEvent({ key: "F", code: "KeyF", keyCode: 70, ctrlKey: true, shiftKey: true });
@@ -115,7 +115,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("不带 Shift 的 Ctrl+F 在 Caps Lock 下仍然是查找", async () => {
+  it("Ctrl+F without Shift is still find with Caps Lock on", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     const event = keyEvent({ key: "f", code: "KeyF", keyCode: 70, ctrlKey: true });
@@ -126,7 +126,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("同类的 Shift+Ctrl+Z 在 Caps Lock 下执行重做而不是撤销", async () => {
+  it("Shift+Ctrl+Z likewise redoes rather than undoes with Caps Lock on", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     view.contentDOM.dispatchEvent(keyEvent({ key: "z", code: "KeyZ", keyCode: 90, ctrlKey: true, shiftKey: true }));
@@ -136,7 +136,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("未配置的 Shift+Ctrl 字母组合不被吞掉", async () => {
+  it("does not swallow unbound Shift+Ctrl letter combinations", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     const event = keyEvent({ key: "q", code: "KeyQ", keyCode: 81, ctrlKey: true, shiftKey: true });
@@ -148,7 +148,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("命令拒绝执行时不回落到无 Shift 的同名绑定（重做到头再按一次不会变成撤销）", async () => {
+  it("does not fall back to the Shift-less binding when the command declines (redo at the end doesn't become undo)", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness({ redo: () => false });
 
     const event = keyEvent({ key: "z", code: "KeyZ", keyCode: 90, ctrlKey: true, shiftKey: true });
@@ -160,7 +160,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("Caps Lock 关闭时命令拒绝执行仍交给 keymap 兜底，行为不变", async () => {
+  it("with Caps Lock off a declined command still falls through to the keymap, unchanged", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness({ redo: () => false });
 
     view.contentDOM.dispatchEvent(keyEvent({ key: "Z", code: "KeyZ", keyCode: 90, ctrlKey: true, shiftKey: true }));
@@ -170,7 +170,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("只按 Shift+字母（无 Ctrl / Alt）是普通输入：不触发命令也不被吞掉", async () => {
+  it("Shift+letter alone (no Ctrl / Alt) is plain input: no command fires and nothing is swallowed", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     for (const key of ["F", "f"]) {
@@ -183,7 +183,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("Caps Lock 开启时 Ctrl+F 的 key 是大写，仍然是查找", async () => {
+  it("Ctrl+F with an uppercase key under Caps Lock is still find", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness();
 
     view.contentDOM.dispatchEvent(keyEvent({ key: "F", code: "KeyF", keyCode: 70, ctrlKey: true }));
@@ -193,7 +193,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("macOS 上 Shift+Cmd+F 走同一条分派", async () => {
+  it("Shift+Cmd+F on macOS takes the same dispatch path", async () => {
     const { view, commands } = await createQueryEditorShortcutHarness({ platform: "MacIntel" });
 
     view.contentDOM.dispatchEvent(keyEvent({ key: "f", code: "KeyF", keyCode: 70, metaKey: true, shiftKey: true }));
@@ -203,7 +203,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
     view.destroy();
   });
 
-  it("带 Alt 的 Shift+字母绑定同样先于 keymap 的同名无 Shift 绑定", async () => {
+  it("Shift+letter bindings with Alt also win over the keymap's Shift-less binding of the same name", async () => {
     vi.stubGlobal("navigator", winNavigator);
     vi.resetModules();
     const [{ EditorState, Prec }, { EditorView, keymap }, { createCapsLockShiftShortcutHandler }] = await Promise.all([import("@codemirror/state"), import("@codemirror/view"), import("../../editor/capsLockShiftShortcut")]);
@@ -225,7 +225,7 @@ describe("Caps Lock 下的 Shift+字母快捷键 (#16559)", () => {
 });
 
 describe("needsCapsLockShiftGuard", () => {
-  it("只认 Shift + 单个字母的快捷键", async () => {
+  it("only handles shortcuts of Shift plus a single letter", async () => {
     const { needsCapsLockShiftGuard } = await import("../../editor/capsLockShiftShortcut");
 
     expect(needsCapsLockShiftGuard("Shift+Mod+F")).toBe(true);
@@ -235,7 +235,7 @@ describe("needsCapsLockShiftGuard", () => {
     expect(needsCapsLockShiftGuard("Shift+Mod+1")).toBe(false);
     expect(needsCapsLockShiftGuard("Shift+Mod+Enter")).toBe(false);
     expect(needsCapsLockShiftGuard("")).toBe(false);
-    // 多段组合一次只处理一段按键，否则单按最后一段就会命中。
+    // Multi-stroke chords handle one stroke at a time, or pressing only the last stroke would match.
     expect(needsCapsLockShiftGuard("Shift+K Ctrl+S")).toBe(false);
   });
 });

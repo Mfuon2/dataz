@@ -18,7 +18,7 @@ const emit = defineEmits<{ (e: "update:modelValue", value: string): void }>();
 const { t } = useI18n();
 
 const open = ref(false);
-// 面板弹出方向：下方空间不足（会被弹窗 overflow-hidden 裁剪）时改为向上弹出
+// Panel direction: open upward when there isn't enough room below (it would be clipped by the dialog's overflow-hidden)
 const placement = ref<"top" | "bottom">("bottom");
 const rootRef = ref<HTMLElement | null>(null);
 const spectrumRef = ref<HTMLElement | null>(null);
@@ -123,10 +123,10 @@ function onDocumentPointerDown(event: PointerEvent) {
   if (!rootRef.value.contains(event.target as Node)) open.value = false;
 }
 
-// 面板整体高度的估算值（内边距 16 + 渐变区 132 + 色相条 20 + 读数行 32 + 按钮行 36 + 边框 2 = 238，向上取整留余量）
+// Estimated panel height (padding 16 + gradient 132 + hue bar 20 + readout row 32 + button row 36 + border 2 = 238, rounded up for margin)
 const PANEL_HEIGHT_ESTIMATE = 240;
 
-// 向上查找会裁剪面板的祖先容器（例如弹窗的 overflow-hidden 内容区）
+// Walk up to find an ancestor that would clip the panel (e.g. a dialog's overflow-hidden content area)
 function findClippingAncestor(element: HTMLElement | null): HTMLElement | null {
   let node = element?.parentElement ?? null;
   while (node) {
@@ -137,7 +137,7 @@ function findClippingAncestor(element: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-// 打开前双向比较上下方剩余空间，选出不会被裁剪的弹出方向（具体规则见 floatingPanelPlacement 的单元测试）
+// Before opening, compare the space above and below and pick a direction that won't be clipped (rules in floatingPanelPlacement's unit tests)
 function updatePlacement() {
   const trigger = rootRef.value;
   if (!trigger) return;

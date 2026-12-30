@@ -259,8 +259,8 @@ export function useComponentUpdates(options: { isDesktop: boolean }) {
     if (!options.isDesktop) return result;
     if (activeUpdatePromise) return activeUpdatePromise;
     updating.value = true;
-    // 作废更新窗口开始前发出的刷新：旧的 refreshPromise 带的是升级前快照，
-    // 必须一并清掉，否则更新流程会复用它而拿不到安装后的权威状态。
+    // Invalidate refreshes sent before the update window started: the old refreshPromise carries a pre-upgrade snapshot
+    // and must be cleared too, or the update flow would reuse it and miss the post-install authoritative state.
     refreshVersion += 1;
     refreshPromise = null;
     const operation = (async () => {
@@ -277,7 +277,7 @@ export function useComponentUpdates(options: { isDesktop: boolean }) {
       return await operation;
     } finally {
       if (activeUpdatePromise === operation) activeUpdatePromise = null;
-      // 安装结束后同样作废在途刷新，确保权威状态不会被旧快照覆盖。
+      // Also invalidate in-flight refreshes after install so the authoritative state isn't overwritten by a stale snapshot.
       refreshVersion += 1;
       refreshPromise = null;
       updating.value = false;

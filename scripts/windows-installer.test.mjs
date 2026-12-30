@@ -16,7 +16,7 @@ const template = readFileSync(new URL("../src-tauri/windows/nsis/installer.nsi",
 const diagnosticVariables = template.match(/^Var Dbx.*$/gm).join("\n");
 const diagnostics = template.slice(template.indexOf("AllowSkipFiles off"), template.indexOf("; Probe without truncating"));
 const elevationInit = template.slice(template.indexOf("Function .onInit\n") + "Function .onInit\n".length, template.indexOf('  \u0024{GetOptions} $CMDLINE "/P" $PassiveMode'));
-const languages = ["English", "SimpChinese", "TradChinese"].map((language) => `!insertmacro MUI_LANGUAGE "${language}"`).join("\n");
+const languages = ["English"].map((language) => `!insertmacro MUI_LANGUAGE "${language}"`).join("\n");
 
 test("Windows installer access checks and elevation handoff", { skip: !available }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "dbx installer test "));
@@ -260,8 +260,6 @@ SectionEnd
     await t.test("Windows locked-file extraction stops and reports diagnostics", { skip: !available }, () => {
       for (const [language, diagnosticLabel, instruction] of [
         ["1033", "Diagnostic code:", "Please run the installer as administrator."],
-        ["2052", "诊断码：", "请以管理员权限运行安装程序。"],
-        ["1028", "診斷碼：", "請以系統管理員權限執行安裝程式。"],
       ]) {
         for (const action of ["writable", "readonly", "retry", "cancel", "manual"]) {
           t.diagnostic(`Windows extraction: language=${language}, action=${action}`);
@@ -284,7 +282,7 @@ SectionEnd
             exitCode = error.status;
           }
           const output = readFileSync(report, "utf16le");
-          assert.doesNotMatch(output, /Installer:|安装包：|安裝套件：/);
+          assert.doesNotMatch(output, /Installer:/);
           assert.ok(output.includes(target), output);
           assert.ok(output.includes(diagnosticLabel), output);
           assert.match(output, new RegExp(`A[01]-E[01]-F${locked ? 32 : 0}-D0`));

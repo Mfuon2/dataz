@@ -190,7 +190,7 @@ describe("sqlFormatter", () => {
     // Doris FIXED RANGE partitions list their bounds as `VALUES [(...), (...))`
     // (the list opens with `[` and closes with `)`). Neither the MySQL nor
     // the generic grammar parses that shape, so formatting used to throw and
-    // the editor reported "SQL 格式化失败". The bracket lists are masked
+    // the editor reported "SQL format failed". The bracket lists are masked
     // before formatting and restored byte-for-byte afterwards.
     const sql =
       'CREATE TABLE IF NOT EXISTS example_db.my_table (`user_id` LARGEINT NOT NULL COMMENT "user id", `date` DATE NOT NULL COMMENT "date", `city` VARCHAR(20) COMMENT "city", `age` SMALLINT COMMENT "age", `cost` BIGINT SUM DEFAULT "0" COMMENT "cost", `max_dwell_time` INT MAX DEFAULT "0" COMMENT "max") ENGINE=OLAP AGGREGATE KEY(`user_id`, `date`, `city`, `age`) COMMENT "test" PARTITION BY RANGE(`date`) (PARTITION p202001 VALUES [("2020-01-01"), ("2020-02-01")), PARTITION p202002 VALUES [("2020-02-01"), ("2020-03-01"))) DISTRIBUTED BY HASH(`user_id`) BUCKETS 10 PROPERTIES ("replication_allocation" = "tag.location.default: 1");';
@@ -731,22 +731,22 @@ AND owner_id = 42`,
     for (const dialect of ["mysql", "postgres", "generic"] as const) {
       const formatted = await formatSqlText(sql, dialect, { logicalOperatorNewline: "none" });
 
-      // 注释内部多行结构必须保留
+      // Multi-line structure inside the comment must be preserved
       expect(formatted).toContain("/* note:");
       expect(formatted).toContain("AND is a keyword here");
       expect(formatted).toContain("OR also */");
-      // 注释内部 AND/OR 仍各自独占一行（前面是换行）
+      // AND/OR inside the comment still each start their own line (preceded by a newline)
       expect(formatted).toMatch(/note:\n\s*AND is a keyword here/);
       expect(formatted).toMatch(/keyword here\n\s*OR also/);
-      // 真正子句间的 AND 换行应被折叠：AND b = 2 不再独占行首
+      // Line breaks before AND between real clauses are folded: AND b = 2 no longer starts a line
       expect(formatted).toContain("*/ AND b = 2");
       expect(formatted).not.toMatch(/\n\s*AND b = 2/);
     }
   });
 
   it("does not collapse AND/OR inside single-quoted string literals", async () => {
-    // 字符串字面量内的 AND/OR 也不应被当作逻辑算子折叠。这里用一个含换行的
-    // 字符串（虽然 sql-formatter 通常会把字符串单行化，但遮罩应防御性覆盖）。
+    // AND/OR inside string literals must not be folded as logical operators either. This uses a string
+    // containing a newline (sql-formatter usually puts strings on one line, but the mask should cover it defensively).
     const sql = "SELECT 'a\nAND b\nOR c' AS s WHERE x = 1 AND y = 2";
 
     const formatted = await formatSqlText(sql, "postgres", { logicalOperatorNewline: "none" });

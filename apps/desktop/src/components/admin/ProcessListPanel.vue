@@ -354,8 +354,8 @@ async function load(options: { silent?: boolean } = {}) {
   loadError.value = "";
   versionProbeWarning.value = "";
   try {
-    // 轮询/静默刷新走被动重连：失败后退避，避免后台每次 tick 都新建连接
-    // （企业安全/零信任客户端会为每次新连接弹一次授权框）。手动刷新不受影响。
+    // Polling/silent refresh uses passive reconnect: back off after failures so background ticks don't open a new connection each time
+    // (enterprise security/zero-trust clients show an authorization prompt for every new connection). Manual refresh is unaffected.
     await connectionStore.ensureConnected(connectionId, { skipIfClosedByUser: true, ...(options.silent === true ? { passive: true } : {}) });
     if (!isCurrent()) return;
     if (activeDriver.versionSql && versionMajor.value === null) {

@@ -53,8 +53,8 @@ vi.mock("@/stores/queryStore", () => ({
           return existing.id;
         }
       }
-      // 与真实 store 一致：tab 是响应式对象，settle watcher 才能观察到
-      // isExecuting/result 的变化（#13308 detached open 依赖此行为）。
+      // Same as the real store: tabs are reactive objects so the settle watcher can observe
+      // isExecuting/result changes (#13308 detached open relies on this).
       const tab = reactive({
         id: `tab-${mocks.tabs.length + 1}`,
         connectionId,
@@ -90,10 +90,10 @@ vi.mock("@/stores/queryStore", () => ({
       const tab = mocks.tabs.find((item) => item.id === id);
       if (tab) {
         tab.tableMeta = tableMeta;
-        // 与真实 store 一致：记录写入时的连接元数据代次
+        // Same as the real store: records the connection metadata generation at write time
         tab.tableMetaGeneration = mocks.metadataGeneration;
         tab.tableMetaUpdatedAt = Date.now();
-        // 与真实 store 一致：仅真实元数据（columns 非空）落地才结束行标识等待
+        // Same as the real store: the row-identity wait ends only when real metadata (non-empty columns) lands
         if (tableMeta.columns.length > 0) tab.tableMetaPending = false;
       }
     },
@@ -162,7 +162,7 @@ vi.mock("@/lib/metadata/tableMetadataCache", async (importOriginal) => {
 
 vi.mock("@/lib/common/utils", () => ({ uuid: () => "open-data-id" }));
 vi.mock("@/lib/backend/debugLog", () => ({ appendDebugLog: vi.fn(), isDebugLoggingEnabled: () => false }));
-// dataTabOpenPolicy 使用真实实现，覆盖设置开关对应的复用范围
+// dataTabOpenPolicy uses the real implementation, covering the reuse scope for each setting
 vi.mock("@/lib/sidebar/treeNodeContext", () => ({ hasTreeNodeDatabaseContext: () => true }));
 vi.mock("@/lib/table/tableSelectSql", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/table/tableSelectSql")>()), buildTableSelectSql: mocks.buildTableSelectSql }));
 vi.mock("@/lib/table/tableEditing", () => ({
@@ -422,7 +422,7 @@ describe("useSidebarDataOpenRuntime", () => {
     const open = useSidebarDataOpenRuntime().openData(tableNode);
     await vi.waitFor(() => expect(mocks.ensureConnected).toHaveBeenCalledTimes(1));
     const tab = mocks.tabs[0]!;
-    // 同页签的手动执行接管：替换 executionId 并进入执行态，导航代次不变
+    // A manual run takes over the same tab: replaces executionId and enters the running state; the navigation generation is unchanged
     tab.executionId = "newer-execution";
     tab.isExecuting = true;
 
@@ -902,7 +902,7 @@ describe("useSidebarDataOpenRuntime", () => {
   });
 
   it("keeps row identity pending while delayed metadata is in flight and the query finishes first", async () => {
-    // 元数据延迟：查询先返回，元数据仍挂起
+    // Metadata delayed: the query returns first while metadata still hangs
     let releaseMetadata: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
       releaseMetadata = resolve;
@@ -929,8 +929,8 @@ describe("useSidebarDataOpenRuntime", () => {
 
     await useSidebarDataOpenRuntime().openData(tableNode);
 
-    // 查询已完成、元数据尚未返回：行标识必须仍处于等待状态，
-    // primaryKeys 为空不得被当作"确认无主键"（#3727 整行 WHERE 保存路径）
+    // Query done, metadata not yet returned: row identity must still be waiting,
+    // and empty primaryKeys must not be taken as "confirmed no primary key" (#3727 whole-row WHERE save path)
     expect(mocks.callOrder).toEqual(["metadata-start", "query"]);
     expect(mocks.tabs[0]?.tableMeta?.primaryKeys).toEqual([]);
     expect(mocks.tabs[0]?.tableMetaPending).toBe(true);
@@ -950,14 +950,14 @@ describe("useSidebarDataOpenRuntime", () => {
       expect(mocks.loadTableMetadata).toHaveBeenCalled();
     });
 
-    // 行标识仍然未知：保持只读兜底，不回退到整行 WHERE 写入；
-    // 刷新或重开表会重试元数据加载并恢复可编辑
+    // Row identity still unknown: keep the read-only fallback, don't fall back to whole-row WHERE writes;
+    // refreshing or reopening the table retries metadata loading and restores editing
     expect(mocks.tabs[0]?.tableMetaPending).toBe(true);
     expect(mocks.tabs[0]?.tableMeta?.primaryKeys).toEqual([]);
   });
 
   it("keeps the superseded tab read-only when metadata never starts", async () => {
-    // openData 在 ensureConnected 阶段被新请求取代：元数据请求不会启动
+    // openData is superseded by a new request during ensureConnected: the metadata request never starts
     let releaseConnect: () => void = () => {};
     mocks.ensureConnected.mockImplementation(
       () =>
@@ -979,7 +979,7 @@ describe("useSidebarDataOpenRuntime", () => {
     releaseConnect();
     await open;
 
-    // 行标识从未确认：保持只读兜底；重开该表或刷新会重新加载元数据恢复
+    // Row identity never confirmed: keep the read-only fallback; reopening the table or refreshing reloads metadata to recover
     expect(mocks.loadTableMetadata).not.toHaveBeenCalled();
     expect(mocks.executeTabSql).not.toHaveBeenCalled();
     expect(mocks.tabs[0]?.tableMetaPending).toBe(true);
@@ -1007,7 +1007,7 @@ describe("useSidebarDataOpenRuntime", () => {
         primaryKeys: ["id"],
       },
       tableMetaUpdatedAt: Date.now(),
-      // 真实 tab 的 tableMeta 必经 setTableMeta 写入并记录当前代次（0）
+      // A real tab's tableMeta is always written via setTableMeta, which records the current generation (0)
       tableMetaGeneration: 0,
     } as QueryTab);
     mocks.activeTabId = null;
@@ -1117,13 +1117,13 @@ describe("useSidebarDataOpenRuntime", () => {
     });
 
     await useSidebarDataOpenRuntime().openData(tableNode);
-    // 第一次打开已把 tab-local tableMetaUpdatedAt 置为新鲜
+    // The first open already marked the tab-local tableMetaUpdatedAt as fresh
     expect(mocks.tabs[0]?.tableMetaUpdatedAt).toBeDefined();
-    // 复位执行态，让第二次打开走重开（reuse）路径而非 activate 早退
+    // Reset the running state so the second open takes the reopen (reuse) path rather than the activate early return
     mocks.tabs[0]!.isExecuting = false;
     mocks.tabs[0]!.executionId = undefined;
 
-    // 未发生连接生命周期变化：TTL 窗口内重开同表直接复用 tab-local 元数据
+    // No connection lifecycle change: reopening the same table within the TTL window reuses tab-local metadata
     await useSidebarDataOpenRuntime().openData(tableNode);
 
     expect(reload).toHaveBeenCalledTimes(1);
@@ -1131,20 +1131,20 @@ describe("useSidebarDataOpenRuntime", () => {
   });
 
   it("reloads tab metadata after a reconnect boundary (issue #6623 reconnect regression)", async () => {
-    // 第一次打开的元数据：[id]
+    // Metadata from the first open: [id]
     await useSidebarDataOpenRuntime().openData(tableNode);
     expect(mocks.loadTableMetadata).toHaveBeenCalledTimes(1);
     expect(mocks.tabs[0]?.tableMeta?.columns.map((column) => column.name)).toEqual(["id"]);
     expect(mocks.tabs[0]?.tableMetaUpdatedAt).toBeDefined();
 
-    // 外部 ALTER TABLE ... ADD age：Dataz 断开→重连。断开时 connectionStore 会
-    // 清掉该连接下数据标签页的 freshness 戳（staleConnectionDataTabMetadata），
-    // 此处等价模拟该生命周期边界。
+    // External ALTER TABLE ... ADD age: Dataz disconnects → reconnects. On disconnect connectionStore
+    // clears the freshness stamps of that connection's data tabs (staleConnectionDataTabMetadata);
+    // this simulates that lifecycle boundary.
     mocks.tabs[0]!.tableMetaUpdatedAt = undefined;
     mocks.tabs[0]!.isExecuting = false;
     mocks.tabs[0]!.executionId = undefined;
 
-    // 第二次打开（重连后）：即使处于原 30s TTL 窗口内，也必须重新拉取结构
+    // Second open (after reconnect): even within the original 30s TTL window, the structure must be refetched
     mocks.loadTableMetadata.mockImplementationOnce(async () => ({
       metadata: {
         schema: "public",
@@ -1171,7 +1171,7 @@ describe("useSidebarDataOpenRuntime", () => {
   });
 
   it("does not write stale in-flight metadata back to the tab after a disconnect boundary", async () => {
-    // 手动挂起的元数据加载：openData 启动后台加载后停留在 in-flight
+    // Manually suspended metadata load: openData starts the background load and it stays in flight
     let resolveMetadata!: (value: Awaited<ReturnType<typeof mocks.loadTableMetadata>>) => void;
     const pendingMetadata = new Promise<Awaited<ReturnType<typeof mocks.loadTableMetadata>>>((resolve) => {
       resolveMetadata = resolve;
@@ -1183,13 +1183,13 @@ describe("useSidebarDataOpenRuntime", () => {
       expect(mocks.loadTableMetadata).toHaveBeenCalledTimes(1);
     });
 
-    // 模拟 disconnect 生命周期边界：连接代次递增 + freshness 戳被清
-    // （staleConnectionDataTabMetadata）
+    // Simulate the disconnect lifecycle boundary: connection generation increments + freshness stamps cleared
+    // (staleConnectionDataTabMetadata)
     mocks.metadataGeneration = 1;
     mocks.tabs[0]!.tableMetaUpdatedAt = undefined;
 
-    // 旧连接在途的结果此时才返回：shared 缓存写回已被 per-scope 失效代数
-    // 挡住，tab-local 写回必须被连接代次校验拦下（PR #6640 review blocker 1）
+    // The old connection's in-flight result returns only now: the shared cache write-back is already blocked by the per-scope
+    // invalidation generation, and the tab-local write-back must be blocked by the connection generation check (PR #6640 review blocker 1)
     resolveMetadata({
       metadata: {
         schema: "public",
@@ -1209,7 +1209,7 @@ describe("useSidebarDataOpenRuntime", () => {
       expect(mocks.tabs[0]?.tableMetaUpdatedAt).toBeUndefined();
     });
 
-    // 占位元数据未被旧列覆盖：freshness 保持在失效后的"冷"状态
+    // Placeholder metadata isn't overwritten by old columns: freshness stays in the post-invalidation "cold" state
     expect(mocks.tabs[0]?.tableMeta?.columns).toEqual([]);
     expect(mocks.tabs[0]?.tableMetaGeneration).toBe(0);
   });

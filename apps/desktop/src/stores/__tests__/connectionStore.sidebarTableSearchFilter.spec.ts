@@ -141,12 +141,12 @@ describe("sidebar table search index respects the per-connection table filter", 
     const group = tablesGroupNode(store);
     const scopeKey = store.tableNameFilterScopeKey({ connectionId: group.connectionId!, database: group.database, schema: group.schema, nodeKind: group.type, catalog: group.catalog });
 
-    // 无过滤时先建一次索引（未过滤的旧索引会一直留在缓存里）。
+    // Build the index once without a filter (the old unfiltered index stays in the cache).
     await store.refreshSidebarTableSearchIndex(group.id);
     const cached = await store.loadSidebarTableSearchIndex(group.id);
     expect((cached ?? []).map((entry) => entry.name)).toEqual(["t_order", "t_user"]);
 
-    // 用户修改过滤条件：树刷新 + 索引失效，重建时必须带上过滤器。
+    // The user changes the filter: tree refresh + index invalidation; the rebuild must include the filter.
     store.setSidebarTableNameFilter(scopeKey, { includePatterns: ["t_user%"], excludePatterns: [] });
     await store.refreshTreeNodeForTableNameFilter(group, scopeKey, 1);
 

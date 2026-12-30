@@ -1,21 +1,21 @@
-/// 为 WinLibs MinGW-w64 (POSIX UCRT) 提供 nanosleep64 桩实现。
+/// nanosleep64 stub for WinLibs MinGW-w64 (POSIX UCRT).
 ///
-/// WinLibs 的 pthread 头文件声明了 `nanosleep64`，但 `libpthread.a` 库中
-/// 未导出该符号，导致 `aws-lc-sys` 等依赖的 C 代码链接失败。
-/// 此模块仅在 `x86_64-pc-windows-gnu` 目标下编译，提供一个弱符号桩
-/// 来满足链接器需求。该函数仅用于线程退避计时，非关键路径。
+/// WinLibs' pthread header declares `nanosleep64`, but `libpthread.a`
+/// doesn't export the symbol, so C code in dependencies such as `aws-lc-sys` fails to link.
+/// This module is only compiled for the `x86_64-pc-windows-gnu` target and provides a weak stub
+/// to satisfy the linker. The function is only used for thread backoff timing, not on a critical path.
 #[cfg(all(target_os = "windows", target_env = "gnu"))]
 use std::time::Duration;
 
 #[cfg(all(target_os = "windows", target_env = "gnu"))]
 #[repr(C)]
 struct Timespec64 {
-    tv_sec: i64,  // __time64_t — Windows 上始终为 64 位
-    tv_nsec: i32, // long — Windows 上始终为 32 位
+    tv_sec: i64,  // __time64_t — always 64-bit on Windows
+    tv_nsec: i32, // long — always 32-bit on Windows
 }
 
-/// nanosleep64 桩实现：使用 std::thread::sleep 替代。
-/// 当 WinLibs 更新并正确导出该符号后，可移除此模块。
+/// nanosleep64 stub: uses std::thread::sleep instead.
+/// Remove this module once WinLibs exports the symbol correctly.
 #[cfg(all(target_os = "windows", target_env = "gnu"))]
 #[no_mangle]
 extern "C" fn nanosleep64(request: *const Timespec64, remain: *mut Timespec64) -> i32 {
@@ -24,8 +24,8 @@ extern "C" fn nanosleep64(request: *const Timespec64, remain: *mut Timespec64) -
     }
     unsafe {
         let ms = ((*request).tv_sec * 1000).saturating_add((*request).tv_nsec as i64 / 1_000_000);
-        // 防止极端超时值导致 panic（thread::sleep 不接受过长 duration）
-        let ms = ms.clamp(1, 60_000); // 最少 1ms，最多 60 秒
+        // Guard against extreme timeouts causing a panic (thread::sleep rejects overly long durations)
+        let ms = ms.clamp(1, 60_000); // at least 1 ms, at most 60 s
         std::thread::sleep(Duration::from_millis(ms as u64));
     }
     if !remain.is_null() {

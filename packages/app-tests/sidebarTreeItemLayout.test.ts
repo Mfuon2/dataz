@@ -42,11 +42,19 @@ test("Nacos namespace rows can show the pin action", () => {
 
 test("labels with trailing comments consume the available row width when aligned", () => {
   assert.equal(treeLabelWidthClass({ fullWidth: false, hasTrailingComment: true, alignLeading: true }), "min-w-0 flex-1 truncate");
-  // inline/right 模式 label 不撑满，让 comment 紧跟
+  // In inline/right modes the label does not stretch, so the comment follows right after it
   assert.equal(treeLabelWidthClass({ fullWidth: false, hasTrailingComment: true, alignLeading: false }), "min-w-0 shrink truncate");
   assert.equal(treeLabelWidthClass({ fullWidth: false, hasTrailingComment: false }), "min-w-0 truncate");
 });
 
 test("horizontal-scroll labels keep their intrinsic width", () => {
   assert.equal(treeLabelWidthClass({ fullWidth: true, hasTrailingComment: true }), "shrink-0 whitespace-nowrap");
+});
+
+test("MQTT 连接即使残留旧控制台子节点也不显示展开箭头", () => {
+  for (const children of [[], [{ id: "mqtt:mqtt-topic:__console__", label: "Console", type: "mqtt-topic" as const }]]) {
+    const node = { id: "mqtt", label: "MQTT", type: "connection" as const, children };
+    assert.equal(canSidebarTreeNodeShowExpander(node, { databaseType: "mqtt" }), false);
+    assert.equal(canSidebarTreeNodeShowExpander(node, { databaseType: "mysql" }), true);
+  }
 });

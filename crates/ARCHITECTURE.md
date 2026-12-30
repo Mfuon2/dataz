@@ -1,9 +1,9 @@
-# Dataz Rust 模块边界
+# Dataz Rust module boundaries
 
-## 依赖方向
+## Dependency direction
 
-`dataz-core` 是应用编排层，不再承载所有底层实现。桌面、Web、CLI、MCP
-继续通过 core 调用连接、查询、导入导出等业务；独立工具可直接使用下层 crate。
+`dataz-core` is the application orchestration layer and no longer holds every low-level implementation. Desktop, Web, CLI and MCP
+still go through core for connections, queries, import/export and other business logic; standalone tools can use the lower crates directly.
 
 ```text
 desktop / web / cli / mcp
@@ -20,90 +20,90 @@ desktop / web / cli / mcp
             └── dataz-platform
 ```
 
-下层 crate 不得反向依赖 core，包括 build 和 dev 依赖。涉及多层的测试放在
-`dataz-core/tests/`，避免为了测试把数据库连接引入 SQL、类型或格式 crate。
-`scripts/core-architecture.test.mjs` 校验 workspace 依赖、功能转发、源码归属、
-构建输入和前端测试引用路径；CI 的 Rust 检查执行此守卫。
+Lower crates must not depend back on core, including build and dev dependencies. Tests that span layers live in
+`dataz-core/tests/`, so testing never pulls database connections into the SQL, type or format crates.
+`scripts/core-architecture.test.mjs` checks workspace dependencies, feature forwarding, source ownership,
+build inputs and frontend test import paths; the CI Rust check runs this guard.
 
-## 所有权
+## Ownership
 
-| Crate | 拥有的实现 | 不应引入 |
+| Crate | Owns | Must not pull in |
 | --- | --- | --- |
-| `dataz-types` | 连接配置、数据库身份、查询与元数据 DTO、JS 安全 JSON、MQTT/GridFS 数据记录 | 连接池、应用状态、驱动 SDK |
-| `dataz-sql` | 解析、方言注册与加载、SQL 风险、DDL/DML、结构差异计划 | 查询执行、凭据、core 业务 |
-| `dataz-drivers` | 原生驱动、隧道、JDBC/Agent 运行与分发、超时取消、SQLite 元数据读取 | 导入/迁移编排、应用配置持久化 |
-| `dataz-formats` | CSV/XLSX/文本/时间格式与 ZIP 编码 | 数据库请求、连接管理 |
-| `dataz-ai-provider` | 模型与 CLI 适配器、流式协议、事件和 token 用量 | 数据库工具执行和 Agent 业务循环 |
-| `dataz-plugin-runtime` | manifest、签名与安装、Marketplace、子进程会话及 host 请求 | 数据库驱动实现、core 应用状态 |
-| `dataz-platform` | 进程、路径、代理、下载、版本比较与共享用户提示网关 | 数据库身份和业务规则 |
+| `dataz-types` | Connection config, database identity, query and metadata DTOs, JS-safe JSON, MQTT/GridFS data records | Connection pools, application state, driver SDKs |
+| `dataz-sql` | Parsing, dialect registry and loading, SQL risk, DDL/DML, schema diff plans | Query execution, credentials, core business logic |
+| `dataz-drivers` | Native drivers, tunnels, JDBC/agent runtime and distribution, timeouts and cancellation, SQLite metadata reads | Import/migration orchestration, application config persistence |
+| `dataz-formats` | CSV/XLSX/text/time formats and ZIP encoding | Database requests, connection management |
+| `dataz-ai-provider` | Model and CLI adapters, streaming protocols, events and token usage | Database tool execution and the agent business loop |
+| `dataz-plugin-runtime` | Manifests, signing and installation, Marketplace, child-process sessions and host requests | Database driver implementations, core application state |
+| `dataz-platform` | Processes, paths, proxies, downloads, version comparison and the shared user prompt gateway | Database identity and business rules |
 
-`dataz-sql` 包含方言文件加载/监听，因此不是完全无 I/O 的函数库；边界是“不执行数据库业务”。
-平台的 `host-prompts`、`downloads` 和类型库的 `mq-admin` 等能力显式启用，
-避免只使用类型或纯格式的消费者意外加载驱动或应用层。
+`dataz-sql` loads and watches dialect files, so it is not entirely I/O-free; the boundary is "no database business logic".
+Capabilities such as the platform's `host-prompts` and `downloads` and the type crate's `mq-admin` are opt-in,
+so consumers that only need types or pure formats do not load drivers or the application layer by accident.
 
-## Core 业务目录
+## Core business directories
 
 ```text
 dataz-core/src/
-  lib.rs          对外模块与旧 API 兼容导出
-  connection/     连接路由、凭据、运行配置、JDBC 配置、任务监督
-  query/          查询编排、取消、文档/Redis/HBase 操作、事务与对象缓存
-  schema/         元数据编排、运行时 SQLite 表重建
-  data/           导入导出、迁移、比较、备份、文档与脚本工作流
-  ai/             数据库 Agent 循环、工具、解释、模板与 MCP 策略
-  admin/          Nacos、Consul、MQ、MQTT
-  persistence/    本地存储、历史、保存的 SQL、配置与云同步
-  safety/         生产安全、写入解锁和风险指标
-  host/           更新、变更日志和外部应用集成
-  db/             驱动兼容导出与 Cloudflare D1 业务接口覆盖
+  lib.rs          public modules and legacy API re-exports
+  connection/     connection routing, credentials, runtime config, JDBC config, task supervision
+  query/          query orchestration, cancellation, document/Redis/HBase operations, transactions and object cache
+  schema/         metadata orchestration, runtime SQLite table rebuilds
+  data/           import/export, migration, compare, backup, document and script workflows
+  ai/             database agent loop, tools, explanations, templates and MCP policy
+  admin/          Nacos, Consul, MQ, MQTT
+  persistence/    local storage, history, saved SQL, config and cloud sync
+  safety/         production safety, write unlocks and risk indicators
+  host/           updates, changelog and external app integration
+  db/             driver compatibility re-exports and Cloudflare D1 business interface overrides
 ```
 
-目录内存放实际实现，不以 `#[path]` 把旧根目录伪装成新目录。已存在但未声明的
-实验文件不会因迁移而自动启用。
+The directories hold the real implementation; `#[path]` is not used to dress old root files up as new directories. Existing but
+undeclared experimental files are not enabled by the move.
 
-Cloudflare D1 的批量导入依赖迁移逻辑，保留在 `data/cloudflare_d1/`；HTTP 驱动、
-SQL 限制与词法处理位于 drivers。SQLite 表重建执行留在 core，SQL 生成位于 sql。
-数据库查询驱动的 CSV 导出编排留在 core，CSV 编码位于 formats。
+Cloudflare D1 bulk import depends on migration logic and stays in `data/cloudflare_d1/`; the HTTP driver,
+SQL limits and lexing live in drivers. SQLite table rebuild execution stays in core; SQL generation lives in sql.
+CSV export orchestration for database queries stays in core; CSV encoding lives in formats.
 
-## 兼容性
+## Compatibility
 
-- 原有 `dataz_core::models`、`dataz_core::types`、`dataz_core::db`、`dataz_core::sql*`、
-  `dataz_core::ai`、`dataz_core::plugins` 及业务模块路径继续通过重导出可用。
-- 同一 DTO、连接池、提示请求和插件类型不复制定义；旧路径与新 crate 具有相同类型身份。
-  `public_api_compatibility` 测试覆盖这些跨层身份。
-- 协议、序列化字段、默认配置、数据库语义、安装目录与进程生命周期不因搬迁而改变。
-  原测试随实现迁移；依赖 core 的跨层测试移入 core 集成测试目录。
-- `test-support` 仅提供原有 stub/测试钩子，由 dev-dependency 启用，不在生产依赖启用。
-- 模块路径产生的日志 target 和 Rust 调试类型名会随 crate/目录变化。自定义
-  `RUST_LOG=dataz_core=debug` 不会覆盖新 crate；需要加入
-  `dataz_drivers=debug,dataz_sql=debug,dataz_plugin_runtime=debug,dataz_ai_provider=debug,dataz_platform=debug`
-  等目标。默认桌面日志级别及 Web 默认过滤策略保持原样。
+- The existing `dataz_core::models`, `dataz_core::types`, `dataz_core::db`, `dataz_core::sql*`,
+  `dataz_core::ai`, `dataz_core::plugins` and business module paths remain available through re-exports.
+- DTOs, connection pools, prompt requests and plugin types are not duplicated; old paths and new crates share the same type identity.
+  The `public_api_compatibility` test covers these cross-layer identities.
+- Protocols, serialized fields, default config, database semantics, install directories and process lifecycles do not change with the move.
+  Existing tests moved with their implementation; cross-layer tests that depend on core moved to the core integration test directory.
+- `test-support` only provides the existing stubs/test hooks, enabled through a dev-dependency and never in production dependencies.
+- Log targets and Rust debug type names derived from module paths change with the crate/directory. A custom
+  `RUST_LOG=dataz_core=debug` does not cover the new crates; add targets such as
+  `dataz_drivers=debug,dataz_sql=debug,dataz_plugin_runtime=debug,dataz_ai_provider=debug,dataz_platform=debug`.
+  The default desktop log level and the Web default filter are unchanged.
 
-## Features 与资源
+## Features and resources
 
-core 保留原来的 default feature 集合，并向实际实现 crate 转发
-`duckdb-sidecar`、`dynamodb`、`mq-admin`、`openapi` 与 SQLite 能力。
-`sqlite-bundled`、`sqlite-sqlcipher`、`sqlite-multiple-ciphers` 是不同的 SQLite
-后端选择，不要用 workspace `--all-features` 代替合法组合测试。
+core keeps its original default feature set and forwards
+`duckdb-sidecar`, `dynamodb`, `mq-admin`, `openapi` and SQLite capabilities to the crates that implement them.
+`sqlite-bundled`, `sqlite-sqlcipher` and `sqlite-multiple-ciphers` are alternative SQLite
+backends; do not replace tests of valid combinations with workspace `--all-features`.
 
-- `dataz-types/build.rs` 消费 `plugins/connection-types/`。
-- `dataz-sql/build.rs` 消费 `plugins/dialects/`。
-- Pi MCP bridge 随 AI provider；Agent v2 协议 JSON 随 drivers，并与 Java resource 对照。
-- 数据库文档导出的 JS/CSS 仍在 `dataz-core/assets/`，由 `pnpm build:docs-export` 生成。
-- Docker 的依赖缓存阶段必须包含所有 workspace manifest 和 stub，实际构建阶段
-  必须包含方言与连接类型目录。Nix 保留整个仓库源码输入。
+- `dataz-types/build.rs` consumes `plugins/connection-types/`.
+- `dataz-sql/build.rs` consumes `plugins/dialects/`.
+- The Pi MCP bridge ships with the AI provider; the Agent v2 protocol JSON ships with drivers and is checked against the Java resource.
+- The JS/CSS for database documentation export is still in `dataz-core/assets/`, generated by `pnpm build:docs-export`.
+- The Docker dependency cache stage must include every workspace manifest and stub, and the real build stage
+  must include the dialect and connection type directories. Nix keeps the whole repository as source input.
 
-## 验证
+## Verification
 
-本机不启动数据库/引擎或 Docker 实例。单元测试包含内存 SQLite 与本地协议模拟器；
-真实数据库验证复用 SSH 测试服务器上的专用测试实例，使用 SSH 隧道访问。
-Linux 的文件权限回归测试应由非 root 用户执行；root 可绕过目录写权限，会让测试
-前提失效。测试进程的代理应排除 localhost，避免本地 HTTP 模拟器请求被转发。
+Do not start database/engine or Docker instances locally. Unit tests use in-memory SQLite and local protocol simulators;
+real database verification reuses dedicated test instances on the SSH test server, reached through an SSH tunnel.
+Linux file permission regression tests must run as a non-root user; root bypasses directory write permissions and
+invalidates the test's premise. Exclude localhost from the test process's proxy so local HTTP simulator requests are not forwarded.
 
-Rust 单元与集成测试使用 `cargo nextest run`，CI 固定 nextest `0.9.137`。
-首次使用执行 `cargo install cargo-nextest --locked --version 0.9.137`。
-文档测试仍单独使用 `cargo test --doc`；`make cargo-test-fast` 会依次运行 nextest
-和文档测试，并保留跳过 DuckDB、启用 bundled SQLite 的本地验证配置。
+Rust unit and integration tests use `cargo nextest run`; CI pins nextest `0.9.137`.
+On first use run `cargo install cargo-nextest --locked --version 0.9.137`.
+Doc tests still run separately with `cargo test --doc`; `make cargo-test-fast` runs nextest
+and then doc tests, keeping the local configuration that skips DuckDB and enables bundled SQLite.
 
 ```sh
 pnpm test:architecture
@@ -121,10 +121,10 @@ cargo nextest run -p dataz-core --no-default-features --features sqlite-bundled 
   --test public_api_compatibility --test connection_url_compatibility --no-fail-fast
 ```
 
-交付验证还应覆盖桌面/Web/CLI/MCP 消费者、合法 feature 组合、前端类型与源码契约、
-Agent 安装/恢复以及远程数据库查询/元数据/导入导出。`#[ignore]` 的 live 测试需要其
-声明的测试环境变量；未运行的 live 用例不算通过。禁止把静态构建输入检查描述成
-Docker/Nix 镜像已构建，也不能把单元测试通过描述成所有数据库版本均已实测。
+Delivery verification should also cover the desktop/Web/CLI/MCP consumers, valid feature combinations, frontend type and source contracts,
+agent install/recovery, and remote database queries/metadata/import/export. `#[ignore]` live tests need the
+test environment variables they declare; live cases that did not run do not count as passing. Do not describe static build input checks as
+built Docker/Nix images, or passing unit tests as every database version having been tested for real.
 
-拆分的直接收益是可独立检查的依赖边界、实现所有权与回归范围；编译时间、内存和
-运行速度的提升需要同环境 benchmark，不能仅凭目录拆分推断。
+The direct benefit of the split is dependency boundaries, implementation ownership and regression scope that can be checked independently; gains in
+compile time, memory or runtime speed need same-environment benchmarks and cannot be inferred from the directory split alone.

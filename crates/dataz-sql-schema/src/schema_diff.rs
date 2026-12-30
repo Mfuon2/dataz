@@ -1953,6 +1953,16 @@ pub fn generate_rollback_sync_sql_with_missing(
     schema: Option<&str>,
     cascade_delete: bool,
 ) -> (String, Vec<MissingRollbackObject>) {
+    generate_rollback_sync_sql_with_qualifier(rollback_graph, db_type, schema, cascade_delete, false)
+}
+
+fn generate_rollback_sync_sql_with_qualifier(
+    rollback_graph: &RollbackGraph,
+    db_type: DatabaseType,
+    schema: Option<&str>,
+    cascade_delete: bool,
+    qualify_unqualified: bool,
+) -> (String, Vec<MissingRollbackObject>) {
     let rollback_diffs: Vec<TableDiff> = rollback_graph.rollback_nodes.iter().map(|n| n.table_diff.clone()).collect();
     generate_schema_sync_sql_inner(
         &rollback_diffs,
@@ -1966,6 +1976,7 @@ pub fn generate_rollback_sync_sql_with_missing(
         None,
         &[],
         true,
+        qualify_unqualified,
     )
 }
 
@@ -2567,6 +2578,7 @@ pub fn prepare_schema_diff(options: SchemaDiffPreparationOptions) -> SchemaDiffP
             options.source_dialect,
             &options.field_mappings,
             options.compare_charset,
+            false,
         );
         if !sync_sql.is_empty() {
             diff.sync_sql = Some(sync_sql);
@@ -2585,6 +2597,7 @@ pub fn prepare_schema_diff(options: SchemaDiffPreparationOptions) -> SchemaDiffP
         options.source_dialect,
         &options.field_mappings,
         options.compare_charset,
+        false,
     );
     if let Some(context) = &options.oracle_routines {
         for diff in &function_diffs {
@@ -3048,7 +3061,12 @@ fn diff_schema(options: &SchemaDiffPreparationOptions) -> Vec<TableDiff> {
             options.ignore_column_name_case,
             compare_mysql_column_charset(options),
         );
-        let index_diffs = diff_indexes_with_options(&source.indexes, &target.indexes, options.ignore_column_name_case);
+        let index_diffs = diff_indexes_with_options(
+            &source.indexes,
+            &target.indexes,
+            options.ignore_column_name_case,
+            options.database_type == DatabaseType::SqlServer,
+        );
         let normalized_source_fks: Vec<ForeignKeyInfo> = source
             .foreign_keys
             .iter()
@@ -4030,7 +4048,7 @@ fn column_add_position(columns: &[ColumnInfo], index: usize) -> ColumnAddPositio
 }
 
 pub fn diff_indexes(source: &[IndexInfo], target: &[IndexInfo]) -> Vec<IndexDiff> {
-    diff_indexes_with_options(source, target, false)
+    diff_indexes_with_options(source, target, false, false)
 }
 
 fn index_columns_equal(source: &IndexInfo, target: &IndexInfo, ignore_column_name_case: bool) -> bool {
@@ -4065,14 +4083,58 @@ fn index_name_is_server_generated(name: &str) -> bool {
     upper.starts_with("SQLITE_AUTOINDEX_")
 }
 
+fn normalized_index_key_directions(index: &IndexInfo) -> Option<Vec<String>> {
+    if index.key_directions.is_empty() || index.key_directions.len() != index.columns.len() {
+        return None;
+    }
+    let directions: Vec<String> =
+        index.key_directions.iter().map(|direction| direction.trim().to_ascii_uppercase()).collect();
+    directions.iter().all(|direction| matches!(direction.as_str(), "ASC" | "DESC")).then_some(directions)
+}
+
+/// Use the same ordered keys for table DDL, structured schema sync and standalone
+/// indexes. Older agents may omit direction metadata entirely.
+pub fn sqlserver_index_keys(index: &IndexInfo) -> Vec<String> {
+    let directions = normalized_index_key_directions(index).unwrap_or_default();
+    index
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(position, name)| {
+            let key = quote_id(name, DatabaseType::SqlServer);
+            if directions.get(position).is_some_and(|direction| direction == "DESC") {
+                format!("{key} DESC")
+            } else {
+                key
+            }
+        })
+        .collect()
+}
+
+/// Sort directions are compared only when both sides expose aligned metadata;
+/// sources that do not report directions (legacy JDBC, older agents) keep the
+/// previous "equal" result instead of flagging a phantom index change.
+fn index_key_directions_equal(source: &IndexInfo, target: &IndexInfo) -> bool {
+    match (normalized_index_key_directions(source), normalized_index_key_directions(target)) {
+        (Some(source), Some(target)) => source == target,
+        _ => true,
+    }
+}
+
 /// Everything that identifies an index apart from its name. Used to pair up two indexes
 /// whose names differ only because the server generated them.
-fn index_signatures_equal(source: &IndexInfo, target: &IndexInfo, ignore_column_name_case: bool) -> bool {
+fn index_signatures_equal(
+    source: &IndexInfo,
+    target: &IndexInfo,
+    ignore_column_name_case: bool,
+    compare_key_directions: bool,
+) -> bool {
     source.is_unique == target.is_unique
         && source.index_type == target.index_type
         && source.filter == target.filter
         && source.column_opclasses == target.column_opclasses
         && source.key_options == target.key_options
+        && (!compare_key_directions || index_key_directions_equal(source, target))
         && index_columns_equal(source, target, ignore_column_name_case)
         && identifier_lists_equal(
             &source.included_columns.clone().unwrap_or_default(),
@@ -4089,6 +4151,7 @@ fn match_server_generated_indexes(
     source: &[IndexInfo],
     target: &[IndexInfo],
     ignore_column_name_case: bool,
+    compare_key_directions: bool,
 ) -> Vec<Option<usize>> {
     let source_names: HashSet<&str> = source.iter().map(|index| index.name.as_str()).collect();
     let target_names: HashSet<&str> = target.iter().map(|index| index.name.as_str()).collect();
@@ -4113,7 +4176,8 @@ fn match_server_generated_indexes(
             {
                 return None;
             }
-            index_signatures_equal(source_index, target_index, ignore_column_name_case).then_some(position)
+            index_signatures_equal(source_index, target_index, ignore_column_name_case, compare_key_directions)
+                .then_some(position)
         }) else {
             continue;
         };
@@ -4128,15 +4192,38 @@ fn diff_indexes_with_options(
     source: &[IndexInfo],
     target: &[IndexInfo],
     ignore_column_name_case: bool,
+    compare_key_directions: bool,
 ) -> Vec<IndexDiff> {
     let mut diffs = Vec::new();
     let target_map: HashMap<&str, &IndexInfo> = target.iter().map(|index| (index.name.as_str(), index)).collect();
     let source_map: HashMap<&str, &IndexInfo> = source.iter().map(|index| (index.name.as_str(), index)).collect();
-    let server_generated_pairs = match_server_generated_indexes(source, target, ignore_column_name_case);
+    let server_generated_pairs =
+        match_server_generated_indexes(source, target, ignore_column_name_case, compare_key_directions);
     let paired_targets: HashSet<usize> = server_generated_pairs.iter().flatten().copied().collect();
 
     for (source_position, source_index) in source.iter().enumerate() {
         if source_index.is_primary {
+            // Constraint names can be server-generated. Pair by role, and
+            // only compare sort order when the key columns themselves match.
+            if compare_key_directions {
+                if let Some(primary) = target.iter().find(|idx| idx.is_primary) {
+                    if index_columns_equal(source_index, primary, ignore_column_name_case)
+                        && !index_key_directions_equal(source_index, primary)
+                    {
+                        diffs.push(IndexDiff {
+                            diff_type: "modified".into(),
+                            name: source_index.name.clone(),
+                            source: Some(source_index.clone()),
+                            target: Some(primary.clone()),
+                            changes: vec![format!(
+                                "directions: {} → {}",
+                                primary.key_directions.join(", "),
+                                source_index.key_directions.join(", ")
+                            )],
+                        });
+                    }
+                }
+            }
             continue;
         }
         let Some(target_index) = target_map.get(source_index.name.as_str()) else {
@@ -4196,6 +4283,14 @@ fn diff_indexes_with_options(
             let src_str = source_index.column_opclasses.iter().map(fmt_opclass).collect::<Vec<_>>().join(", ");
             let tgt_str = target_index.column_opclasses.iter().map(fmt_opclass).collect::<Vec<_>>().join(", ");
             changes.push(format!("opclass: {} → {}", tgt_str, src_str));
+        }
+        if compare_key_directions
+            && index_columns_equal(source_index, target_index, ignore_column_name_case)
+            && !index_key_directions_equal(source_index, target_index)
+        {
+            let fmt_directions =
+                |index: &IndexInfo| normalized_index_key_directions(index).unwrap_or_default().join(", ");
+            changes.push(format!("directions: {} → {}", fmt_directions(target_index), fmt_directions(source_index)));
         }
         if !changes.is_empty() {
             diffs.push(IndexDiff {
@@ -4816,6 +4911,43 @@ fn column_def_with_charset(
     definition
 }
 
+/// Engines whose schema-diff `target_schema` is the selected database name.
+/// For these engines that qualifier is optional: the connection already points
+/// at the database, and "Include database name in generated SQL" decides
+/// whether deploy SQL repeats it.
+fn schema_diff_uses_optional_database_qualifier(db_type: DatabaseType) -> bool {
+    matches!(
+        db_type,
+        DatabaseType::Mysql
+            | DatabaseType::Doris
+            | DatabaseType::StarRocks
+            | DatabaseType::Goldendb
+            | DatabaseType::Sundb
+            | DatabaseType::Databend
+            | DatabaseType::Gbase
+    )
+}
+
+/// `None` keeps the historical schema-diff SQL, where a supplied MySQL-like
+/// database name still qualifies generated `ALTER`/`DROP` statements.
+/// `Some(false)` drops that optional database qualifier. `Some(true)` keeps it
+/// and also writes it onto native `CREATE` DDL that arrived unqualified.
+fn schema_sync_emit_schema(
+    db_type: DatabaseType,
+    schema: Option<&str>,
+    include_database_name: Option<bool>,
+) -> Option<&str> {
+    if include_database_name == Some(false) && schema_diff_uses_optional_database_qualifier(db_type) {
+        None
+    } else {
+        schema
+    }
+}
+
+fn schema_sync_qualifies_unqualified_ddl(db_type: DatabaseType, include_database_name: Option<bool>) -> bool {
+    include_database_name == Some(true) && schema_diff_uses_optional_database_qualifier(db_type)
+}
+
 fn qualified_name(name: &str, db_type: DatabaseType, schema: Option<&str>) -> String {
     let schema = schema
         .map(str::trim)
@@ -4869,14 +5001,24 @@ fn starts_with_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
 /// unqualified name (e.g. MySQL DDL relying on the connection's current
 /// database) is left untouched, since it already resolves correctly wherever
 /// the sync script runs.
-fn rewrite_ddl_header_qualifier(ddl: &str, header_keywords: &[&str], schema: Option<&str>, qualified: &str) -> String {
+fn rewrite_ddl_header_qualifier(
+    ddl: &str,
+    header_keywords: &[&str],
+    schema: Option<&str>,
+    qualified: &str,
+    qualify_unqualified: bool,
+) -> String {
     let Some((ident_start, parsed)) = parse_ddl_header_name(ddl, header_keywords) else {
         return ddl.to_string();
     };
     let Some((schema_start, schema_end)) = parsed.schema_span else {
         // Unqualified name (e.g. MySQL DDL relying on the connection's
         // current database) already resolves correctly wherever the sync
-        // script runs — leave it untouched.
+        // script runs — leave it untouched unless the caller asked to write
+        // the optional database qualifier.
+        if qualify_unqualified && schema.map(str::trim).is_some_and(|schema| !schema.is_empty()) {
+            return format!("{}{}{}", &ddl[..ident_start], qualified, &ddl[parsed.end..]);
+        }
         return ddl.to_string();
     };
     let embedded_schema = strip_identifier_quotes(&ddl[schema_start..schema_end]);
@@ -4914,7 +5056,7 @@ fn rewrite_oracle_native_table_ddl(ddl: &str, schema: Option<&str>, qualified: &
     let source_schema = parse_ddl_header_name(ddl, TABLE_DDL_HEADER_KEYWORDS)
         .and_then(|(_, parsed)| parsed.schema_span)
         .map(|(start, end)| strip_identifier_quotes(&ddl[start..end]));
-    let rewritten = rewrite_ddl_header_qualifier(ddl, TABLE_DDL_HEADER_KEYWORDS, schema, qualified);
+    let rewritten = rewrite_ddl_header_qualifier(ddl, TABLE_DDL_HEADER_KEYWORDS, schema, qualified, false);
     let target_schema = schema.map(str::trim).filter(|schema| !schema.is_empty());
     match (source_schema, target_schema) {
         (Some(source), Some(target)) if source != target => {
@@ -5060,6 +5202,10 @@ fn strip_identifier_quotes(segment: &str) -> String {
     inner.replace(&format!("{last}{last}"), &last.to_string())
 }
 
+fn is_primary_index_diff(diff: &IndexDiff) -> bool {
+    diff.source.iter().chain(diff.target.iter()).any(|index| index.is_primary)
+}
+
 fn drop_index_sql(table_name: &str, index_name: &str, db_type: DatabaseType, schema: Option<&str>) -> String {
     let profile = profile_for(db_type);
     let table = qualified_name(table_name, db_type, schema);
@@ -5167,33 +5313,37 @@ pub fn create_index_sql(table_name: &str, index: &IndexInfo, db_type: DatabaseTy
             index.name
         );
     }
-    let mut columns = index
-        .columns
-        .iter()
-        .enumerate()
-        .map(|(i, column)| {
-            if db_type == DatabaseType::Mysql {
-                mysql_index_column_sql(column)
-            } else if is_postgres_family_ddl(db_type) {
-                let opclass = index.column_opclasses.get(i).and_then(|opclass| opclass.as_deref());
-                let key_options = index
-                    .index_type
-                    .as_deref()
-                    .filter(|index_type| index_type.trim().eq_ignore_ascii_case("btree"))
-                    .and_then(|_| index.key_options.get(i).copied());
-                postgres_index_column_sql(
-                    column,
-                    index.key_is_expression.get(i).copied(),
-                    opclass,
-                    key_options,
-                    db_type,
-                )
-            } else {
-                quote_id(column, db_type)
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
+    let mut columns = if db_type == DatabaseType::SqlServer {
+        sqlserver_index_keys(index).join(", ")
+    } else {
+        index
+            .columns
+            .iter()
+            .enumerate()
+            .map(|(i, column)| {
+                if db_type == DatabaseType::Mysql {
+                    mysql_index_column_sql(column)
+                } else if is_postgres_family_ddl(db_type) {
+                    let opclass = index.column_opclasses.get(i).and_then(|opclass| opclass.as_deref());
+                    let key_options = index
+                        .index_type
+                        .as_deref()
+                        .filter(|index_type| index_type.trim().eq_ignore_ascii_case("btree"))
+                        .and_then(|_| index.key_options.get(i).copied());
+                    postgres_index_column_sql(
+                        column,
+                        index.key_is_expression.get(i).copied(),
+                        opclass,
+                        key_options,
+                        db_type,
+                    )
+                } else {
+                    quote_id(column, db_type)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let source_index_type = index.index_type.as_deref().unwrap_or_default().trim();
     let index_type = if db_type == DatabaseType::SqlServer {
         match source_index_type.to_ascii_uppercase().as_str() {
@@ -6424,6 +6574,14 @@ fn generate_create_table_sql(
     let mut create = format!("CREATE TABLE {} (\n", table);
     create.push_str(&format!("  {}", col_defs.join(",\n  ")));
 
+    if db_type == DatabaseType::SqlServer && effective_source_dialect(source_dialect, db_type) == DialectKind::SqlServer
+    {
+        if let Some(primary) =
+            indexes.iter().filter_map(|diff| diff.source.as_ref()).find(|idx| idx.is_primary && !idx.columns.is_empty())
+        {
+            pk_cols = sqlserver_index_keys(primary);
+        }
+    }
     if !pk_cols.is_empty() {
         create.push_str(&format!(",\n  PRIMARY KEY ({})", pk_cols.join(", ")));
     }
@@ -6703,6 +6861,7 @@ pub fn generate_schema_sync_sql(
         source_dialect,
         field_mappings,
         true,
+        false,
     )
     .0
 }
@@ -6794,6 +6953,7 @@ pub fn generate_schema_sync_sql_plan_with_oracle_ddl(
         ignore_foreign_key_checks,
         oracle_ddl,
         true,
+        None,
     )
 }
 
@@ -6814,7 +6974,12 @@ pub fn generate_schema_sync_sql_plan_with_charset(
     ignore_foreign_key_checks: bool,
     oracle_ddl: Option<&OracleSchemaSyncDdlSources>,
     compare_charset: bool,
+    include_database_name: Option<bool>,
 ) -> SchemaSyncSqlPlan {
+    // Comparison still receives the target database as `schema` so foreign keys
+    // can be remapped. Only the emitted SQL follows the database-name preference.
+    let emit_schema = schema_sync_emit_schema(db_type, schema, include_database_name);
+    let qualify_unqualified = schema_sync_qualifies_unqualified_ddl(db_type, include_database_name);
     let (sync_sql, forward_issues) = generate_schema_sync_sql_inner_with_oracle_ddl(
         diffs,
         function_diffs,
@@ -6822,13 +6987,14 @@ pub fn generate_schema_sync_sql_plan_with_charset(
         rule_diffs,
         owner_diffs,
         db_type,
-        schema,
+        emit_schema,
         cascade_delete,
         source_dialect,
         field_mappings,
         oracle_ddl.map(|sources| sources.forward.as_slice()),
         oracle_ddl.map_or(&[], |sources| sources.table_mappings.as_slice()),
         compare_charset,
+        qualify_unqualified,
     );
     let sync_sql =
         if ignore_foreign_key_checks { wrap_script_with_foreign_key_checks(&sync_sql, db_type) } else { sync_sql };
@@ -6846,16 +7012,23 @@ pub fn generate_schema_sync_sql_plan_with_charset(
                 &[],
                 &[],
                 db_type,
-                schema,
+                emit_schema,
                 cascade_delete,
                 None,
                 &[],
                 Some(&sources.rollback),
                 &[],
                 true,
+                qualify_unqualified,
             )
         } else {
-            generate_rollback_sync_sql_with_missing(&rollback_graph, db_type, schema, cascade_delete)
+            generate_rollback_sync_sql_with_qualifier(
+                &rollback_graph,
+                db_type,
+                emit_schema,
+                cascade_delete,
+                qualify_unqualified,
+            )
         };
         let sql = if ignore_foreign_key_checks { wrap_script_with_foreign_key_checks(&sql, db_type) } else { sql };
         (Some(sql), missing)
@@ -7061,6 +7234,7 @@ fn generate_schema_sync_sql_inner(
     source_dialect: Option<DialectKind>,
     field_mappings: &[FieldMapping],
     compare_charset: bool,
+    qualify_unqualified: bool,
 ) -> (String, Vec<MissingRollbackObject>) {
     generate_schema_sync_sql_inner_with_oracle_ddl(
         diffs,
@@ -7076,6 +7250,7 @@ fn generate_schema_sync_sql_inner(
         None,
         &[],
         compare_charset,
+        qualify_unqualified,
     )
 }
 
@@ -7094,6 +7269,7 @@ fn generate_schema_sync_sql_inner_with_oracle_ddl(
     oracle_ddl: Option<&[OracleSchemaSyncTableDdl]>,
     table_mappings: &[SchemaDiffTableMapping],
     compare_charset: bool,
+    qualify_unqualified: bool,
 ) -> (String, Vec<MissingRollbackObject>) {
     let mut lines = Vec::new();
     let mut deferred_oracle_foreign_keys = Vec::new();
@@ -7132,7 +7308,13 @@ fn generate_schema_sync_sql_inner_with_oracle_ddl(
         if diff.diff_type == "added" && diff.object_type.as_deref() == Some("view") {
             if let Some(ddl) = &diff.ddl {
                 if is_same_dialect || source_dialect.is_none() {
-                    let ddl = rewrite_ddl_header_qualifier(ddl, VIEW_DDL_HEADER_KEYWORDS, schema, &table);
+                    let ddl = rewrite_ddl_header_qualifier(
+                        ddl,
+                        VIEW_DDL_HEADER_KEYWORDS,
+                        schema,
+                        &table,
+                        qualify_unqualified,
+                    );
                     lines.push(format!("-- Create view: {}", diff.name));
                     lines.push(format!("{};", ddl.trim_end().trim_end_matches(';')));
                     lines.push(String::new());
@@ -7223,7 +7405,13 @@ fn generate_schema_sync_sql_inner_with_oracle_ddl(
                     // rollback re-runs against, so the rewrite below is normally a
                     // no-op — kept for symmetry with the other native-DDL
                     // passthrough sites in case that invariant ever changes.
-                    let ddl = rewrite_ddl_header_qualifier(ddl, TABLE_DDL_HEADER_KEYWORDS, schema, &table);
+                    let ddl = rewrite_ddl_header_qualifier(
+                        ddl,
+                        TABLE_DDL_HEADER_KEYWORDS,
+                        schema,
+                        &table,
+                        qualify_unqualified,
+                    );
                     lines.push(format!("-- Recreate table from native target DDL: {}", diff.name));
                     lines.push(format!("{};", ddl.trim_end_matches(';')));
                     lines.push(String::new());
@@ -7239,7 +7427,13 @@ fn generate_schema_sync_sql_inner_with_oracle_ddl(
                     let ddl = if db_type == DatabaseType::Oracle {
                         rewrite_oracle_native_table_ddl(ddl, schema, &table)
                     } else {
-                        rewrite_ddl_header_qualifier(ddl, TABLE_DDL_HEADER_KEYWORDS, schema, &table)
+                        rewrite_ddl_header_qualifier(
+                            ddl,
+                            TABLE_DDL_HEADER_KEYWORDS,
+                            schema,
+                            &table,
+                            qualify_unqualified,
+                        )
                     };
                     lines.push(format!("-- Create {}: {}", diff.object_type.as_deref().unwrap_or("table"), diff.name));
                     lines.push(format!("{};", ddl.trim_end().trim_end_matches(';')));
@@ -7335,6 +7529,19 @@ fn generate_schema_sync_sql_inner_with_oracle_ddl(
         if db_type == DatabaseType::SqlServer {
             if let Some(indexes) = &diff.indexes {
                 for index in indexes {
+                    if is_primary_index_diff(index) {
+                        // A referenced primary key cannot be replaced as an ordinary
+                        // index. Keep it intact until dependent constraints are known.
+                        let reason = "SQL Server primary key changes require manual migration of dependent constraints";
+                        lines.push(format!("-- {reason}: {}", table.replace(['\r', '\n'], " ")));
+                        missing_objects.push(MissingRollbackObject {
+                            kind: "index".into(),
+                            name: index.name.clone(),
+                            table: Some(target_name.into()),
+                            reason: reason.into(),
+                        });
+                        continue;
+                    }
                     if index.diff_type == "removed" || (index.diff_type == "modified" && index.source.is_some()) {
                         // SQL Server will reject DROP/ALTER COLUMN while a changed
                         // index still depends on it. Drop changed indexes before
@@ -7629,6 +7836,9 @@ fn generate_schema_sync_sql_inner_with_oracle_ddl(
 
         if let Some(indexes) = &diff.indexes {
             for index in indexes {
+                if db_type == DatabaseType::SqlServer && is_primary_index_diff(index) {
+                    continue;
+                }
                 if let Some(captured) = captured {
                     if matches!(index.diff_type.as_str(), "added" | "removed" | "modified") {
                         let drops = matches!(index.diff_type.as_str(), "removed" | "modified");
@@ -7934,7 +8144,7 @@ mod tests {
     #[test]
     fn mysql_modify_column_keeps_the_comment_after_a_recovered_empty_default() {
         // The reported statement shape: the unterminated default used to swallow
-        // ` COMMENT '产品名称'` (#16581).
+        // the trailing ` COMMENT '...'` clause (#16581).
         let mut col = column("product_name", "varchar(255)", Some("产品名称"));
         col.column_default = Some("'".to_string());
         col.is_nullable = false;
@@ -8166,6 +8376,7 @@ mod tests {
             false,
             None,
             enabled,
+            None,
         )
     }
 
@@ -8249,6 +8460,7 @@ mod tests {
                 false,
                 None,
                 false,
+                None,
             );
             assert!(
                 plan.sync_sql.contains("varchar(128) CHARACTER SET `latin1` COLLATE `latin1_swedish_ci`"),
@@ -9722,6 +9934,155 @@ mod tests {
         let fk_sql = add_foreign_key_sql("events", &fk.into(), DatabaseType::SqlServer, Some("dbo"));
         assert!(fk_sql.contains("ON DELETE SET NULL ON UPDATE NO ACTION"), "FK actions: {fk_sql}");
         assert!(!fk_sql.contains("RESTRICT"), "SQL Server does not accept RESTRICT: {fk_sql}");
+    }
+
+    #[test]
+    fn sqlserver_create_index_sql_preserves_descending_key_direction() {
+        let index = IndexInfo {
+            owner: None,
+            key_directions: vec!["ASC".into(), "DESC".into()],
+            visibility: None,
+            key_metadata_complete: false,
+            name: "ix_events_tenant_created".into(),
+            columns: vec!["tenant_id".into(), "created_at".into()],
+            is_unique: false,
+            is_primary: false,
+            filter: None,
+            index_type: Some("NONCLUSTERED".into()),
+            included_columns: None,
+            comment: None,
+            key_is_expression: Vec::new(),
+            column_opclasses: vec![],
+            key_options: Vec::new(),
+            constraint_backed: false,
+        };
+
+        assert_eq!(
+            create_index_sql("events", &index, DatabaseType::SqlServer, Some("dbo")),
+            "CREATE NONCLUSTERED INDEX [ix_events_tenant_created] ON [dbo].[events] ([tenant_id], [created_at] DESC);"
+        );
+    }
+
+    #[test]
+    fn sqlserver_primary_index_preserves_key_order_and_never_drops_referenced_constraints() {
+        let mut primary = named_index("PK_source", &["a,b", "tenant]"], true);
+        primary.is_primary = true;
+        primary.key_directions = vec!["DESC".into(), "ASC".into()];
+        let added = TableDiff {
+            diff_type: "added".into(),
+            object_type: Some("table".into()),
+            name: "accounts".into(),
+            columns: Some(
+                ["tenant]", "a,b"]
+                    .into_iter()
+                    .map(|name| ColumnDiff {
+                        diff_type: "added".into(),
+                        name: name.into(),
+                        source: Some(ColumnInfo { is_primary_key: true, ..column(name, "int", None) }),
+                        target: None,
+                        changes: vec![],
+                        add_position: None,
+                    })
+                    .collect(),
+            ),
+            indexes: Some(vec![IndexDiff {
+                diff_type: "added".into(),
+                name: primary.name.clone(),
+                source: Some(primary.clone()),
+                target: None,
+                changes: vec![],
+            }]),
+            ..Default::default()
+        };
+        let render = |diff| {
+            generate_schema_sync_sql(
+                &[diff],
+                &[],
+                &[],
+                &[],
+                &[],
+                DatabaseType::SqlServer,
+                Some("dbo"),
+                false,
+                Some(DialectKind::SqlServer),
+                &[],
+            )
+        };
+        let sql = render(added);
+        assert!(sql.contains("PRIMARY KEY ([a,b] DESC, [tenant]]])"), "{sql}");
+        assert!(!sql.contains("CREATE INDEX"), "{sql}");
+
+        let mut target = primary.clone();
+        target.name = "PK_target".into();
+        target.key_directions[0] = "ASC".into();
+        let changes = diff_indexes_with_options(&[primary], &[target], false, true);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].changes, ["directions: ASC, ASC → DESC, ASC"]);
+        let sql = render(TableDiff {
+            diff_type: "modified".into(),
+            object_type: Some("table".into()),
+            name: "accounts".into(),
+            indexes: Some(changes),
+            ..Default::default()
+        });
+        assert!(sql.contains("primary key changes require manual migration"), "{sql}");
+        assert!(!sql.contains("DROP") && !sql.contains("CREATE"), "{sql}");
+    }
+
+    #[test]
+    fn sqlserver_index_comparison_detects_direction_only_change() {
+        let mut source = IndexInfo {
+            owner: None,
+            key_directions: vec!["ASC".into(), "ASC".into()],
+            visibility: None,
+            key_metadata_complete: false,
+            name: "ix_events_tenant_created".into(),
+            columns: vec!["tenant_id".into(), "created_at".into()],
+            is_unique: false,
+            is_primary: false,
+            filter: None,
+            index_type: Some("NONCLUSTERED".into()),
+            included_columns: None,
+            comment: None,
+            key_is_expression: Vec::new(),
+            column_opclasses: vec![],
+            key_options: Vec::new(),
+            constraint_backed: false,
+        };
+        let mut target = source.clone();
+        target.key_directions = vec!["ASC".into(), "DESC".into()];
+
+        let diffs = diff_indexes_with_options(&[source.clone()], &[target.clone()], false, true);
+
+        assert_eq!(diffs.len(), 1, "direction-only change should be reported: {diffs:?}");
+        assert_eq!(diffs[0].diff_type, "modified");
+        assert!(
+            diffs[0].changes.iter().any(|change| change.contains("directions")),
+            "changes should mention directions: {:?}",
+            diffs[0].changes
+        );
+        assert!(
+            diff_indexes_with_options(&[source.clone()], &[target], false, false).is_empty(),
+            "non-SQL-Server comparisons stay direction-agnostic"
+        );
+
+        let mut key_changed = source.clone();
+        key_changed.columns = vec!["tenant_id".into()];
+        key_changed.key_directions = vec!["ASC".into()];
+        let mut key_added = key_changed.clone();
+        key_added.columns = vec!["tenant_id".into(), "created_at".into()];
+        key_added.key_directions = vec!["ASC".into(), "ASC".into()];
+        let key_diffs = diff_indexes_with_options(&[key_changed], &[key_added], false, true);
+        assert_eq!(key_diffs.len(), 1);
+        assert!(
+            !key_diffs[0].changes.iter().any(|change| change.contains("directions")),
+            "key-list differences should not also report positional direction changes: {:?}",
+            key_diffs[0].changes
+        );
+
+        // Missing direction metadata on either side keeps the legacy equal result.
+        source.key_directions.clear();
+        assert!(diff_indexes_with_options(&[source], &[diffs[0].target.clone().unwrap()], false, true).is_empty());
     }
 
     #[test]
@@ -11677,6 +12038,171 @@ mod tests {
         );
 
         assert!(sql.contains("CREATE TABLE `orders`"), "{sql}");
+    }
+
+    fn mysql_include_database_name_diffs() -> Vec<TableDiff> {
+        vec![
+            TableDiff {
+                diff_type: "added".to_string(),
+                object_type: Some("table".to_string()),
+                name: "t_only_src".to_string(),
+                ddl: Some("CREATE TABLE `t_only_src` (\n  `id` int NOT NULL\n)".to_string()),
+                ..TableDiff::default()
+            },
+            TableDiff {
+                diff_type: "modified".to_string(),
+                name: "t_changed".to_string(),
+                columns: Some(vec![ColumnDiff {
+                    diff_type: "added".to_string(),
+                    name: "extra_col".to_string(),
+                    source: Some(column("extra_col", "int", None)),
+                    target: None,
+                    changes: Vec::new(),
+                    add_position: None,
+                }]),
+                ..TableDiff::default()
+            },
+        ]
+    }
+
+    fn mysql_include_database_name_sql(include_database_name: Option<bool>) -> String {
+        generate_schema_sync_sql_plan_with_charset(
+            &mysql_include_database_name_diffs(),
+            &[],
+            &[],
+            &[],
+            &[],
+            DatabaseType::Mysql,
+            Some("dbx_tgt"),
+            false,
+            Some(DialectKind::Mysql),
+            &[],
+            false,
+            false,
+            None,
+            true,
+            include_database_name,
+        )
+        .sync_sql
+    }
+
+    #[test]
+    fn mysql_schema_sync_sql_omits_database_name_when_preference_is_off() {
+        let sql = mysql_include_database_name_sql(Some(false));
+        assert!(sql.contains("CREATE TABLE `t_only_src`"), "{sql}");
+        assert!(sql.contains("ALTER TABLE `t_changed`"), "{sql}");
+        assert!(!sql.contains("`dbx_tgt`.`t_only_src`"), "{sql}");
+        assert!(!sql.contains("`dbx_tgt`.`t_changed`"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_schema_sync_sql_qualifies_create_and_alter_when_preference_is_on() {
+        let sql = mysql_include_database_name_sql(Some(true));
+        assert!(sql.contains("CREATE TABLE `dbx_tgt`.`t_only_src`"), "{sql}");
+        assert!(sql.contains("ALTER TABLE `dbx_tgt`.`t_changed`"), "{sql}");
+    }
+
+    #[test]
+    fn postgres_schema_sync_sql_keeps_schema_when_database_name_preference_is_off() {
+        let diffs = vec![TableDiff {
+            diff_type: "modified".to_string(),
+            name: "t_changed".to_string(),
+            columns: Some(vec![ColumnDiff {
+                diff_type: "added".to_string(),
+                name: "extra_col".to_string(),
+                source: Some(column("extra_col", "integer", None)),
+                target: None,
+                changes: Vec::new(),
+                add_position: None,
+            }]),
+            ..TableDiff::default()
+        }];
+        let sql = generate_schema_sync_sql_plan_with_charset(
+            &diffs,
+            &[],
+            &[],
+            &[],
+            &[],
+            DatabaseType::Postgres,
+            Some("public"),
+            false,
+            Some(DialectKind::Postgres),
+            &[],
+            false,
+            false,
+            None,
+            true,
+            Some(false),
+        )
+        .sync_sql;
+        assert!(sql.contains("ALTER TABLE \"public\".\"t_changed\""), "{sql}");
+    }
+
+    #[test]
+    fn mysql_schema_sync_sql_keeps_cross_database_reference_when_preference_is_off() {
+        let diffs = vec![TableDiff {
+            diff_type: "added".to_string(),
+            object_type: Some("table".to_string()),
+            name: "orders".to_string(),
+            columns: Some(vec![
+                ColumnDiff {
+                    diff_type: "added".to_string(),
+                    name: "id".to_string(),
+                    source: Some(column("id", "int", None)),
+                    target: None,
+                    changes: Vec::new(),
+                    add_position: None,
+                },
+                ColumnDiff {
+                    diff_type: "added".to_string(),
+                    name: "region_id".to_string(),
+                    source: Some(column("region_id", "int", None)),
+                    target: None,
+                    changes: Vec::new(),
+                    add_position: None,
+                },
+            ]),
+            foreign_keys: Some(vec![ForeignKeyDiff {
+                diff_type: "added".to_string(),
+                name: "orders_region_fk".to_string(),
+                source: Some(
+                    ForeignKeyInfo {
+                        name: "orders_region_fk".into(),
+                        column: "region_id".into(),
+                        ref_schema: Some("shared_lookup_db".into()),
+                        ref_table: "external_lookup".into(),
+                        ref_column: "id".into(),
+                        on_update: None,
+                        on_delete: None,
+                    }
+                    .into(),
+                ),
+                target: None,
+                changes: Vec::new(),
+            }]),
+            ..TableDiff::default()
+        }];
+        let sql = generate_schema_sync_sql_plan_with_charset(
+            &diffs,
+            &[],
+            &[],
+            &[],
+            &[],
+            DatabaseType::Mysql,
+            Some("dbx_tgt"),
+            false,
+            Some(DialectKind::Mysql),
+            &[],
+            false,
+            false,
+            None,
+            true,
+            Some(false),
+        )
+        .sync_sql;
+        assert!(sql.contains("CREATE TABLE `orders`"), "{sql}");
+        assert!(!sql.contains("`dbx_tgt`.`orders`"), "{sql}");
+        assert!(sql.contains("REFERENCES `shared_lookup_db`.`external_lookup`"), "{sql}");
     }
 
     #[test]
@@ -17390,9 +17916,9 @@ mod tests {
         }
     }
 
-    /// #9261：Oracle 给未命名的 PRIMARY KEY/UNIQUE 约束自动取的索引名（`SYS_C<编号>`）
-    /// 是对象级的，两张结构完全相同的表也必然不同。按签名配对后不能再报出这对凭空
-    /// 多出/消失的索引。
+    /// #9261: the index names Oracle generates for unnamed PRIMARY KEY/UNIQUE constraints (`SYS_C<number>`)
+    /// are per object, so two structurally identical tables always differ. After pairing by signature, the diff must not
+    /// report such phantom added/removed indexes.
     #[test]
     fn server_generated_index_names_do_not_report_index_churn() {
         let result = prepare_schema_diff(oracle_table_pair(
@@ -17407,7 +17933,7 @@ mod tests {
         assert!(result.diffs.is_empty(), "{:?}", result.diffs);
     }
 
-    /// 兜底只覆盖「服务器自己命名」的索引：用户命名的索引改名仍然要报出来。
+    /// The fallback only covers server-named indexes: renaming a user-named index is still reported.
     #[test]
     fn differently_named_user_indexes_still_report_index_churn() {
         let result = prepare_schema_diff(oracle_table_pair(
@@ -17423,7 +17949,7 @@ mod tests {
         assert!(indexes.iter().any(|diff| diff.diff_type == "removed" && diff.name == "IDX_CODE_OLD"));
     }
 
-    /// 名字是服务器生成的、但定义不同（列不一样），必须仍然报差异。
+    /// A server-generated name with a different definition (different columns) must still be reported.
     #[test]
     fn server_generated_index_with_a_different_definition_is_still_a_difference() {
         let result = prepare_schema_diff(oracle_table_pair(
@@ -17439,8 +17965,8 @@ mod tests {
         assert!(result.diffs[0].indexes.as_ref().is_some_and(|indexes| indexes.len() == 2));
     }
 
-    /// #9261：Oracle 报的 `NUMBER` 不带精度，`NUMBER(10,2)` 与 `NUMBER(12,2)` 的类型串
-    /// 一模一样，差别只在 data_precision/data_scale 里 —— 必须能比较出来。
+    /// #9261: Oracle reports `NUMBER` without precision, so the type strings of `NUMBER(10,2)` and `NUMBER(12,2)`
+    /// are identical and the difference lives only in data_precision/data_scale — it must still be detected.
     #[test]
     fn reported_numeric_precision_changes_are_detected() {
         let result = prepare_schema_diff(single_column_table_pair(
@@ -17454,7 +17980,7 @@ mod tests {
         assert_eq!(columns[0].changes, vec!["type: NUMBER(12,2) → NUMBER(10,2)".to_string()]);
     }
 
-    /// 字符长度同理：驱动把它放在 character_maximum_length 里。
+    /// Same for character length: the driver puts it in character_maximum_length.
     #[test]
     fn reported_character_length_changes_are_detected() {
         let result = prepare_schema_diff(single_column_table_pair(
@@ -17467,7 +17993,7 @@ mod tests {
         assert_eq!(columns[0].changes, vec!["type: VARCHAR2(20) → VARCHAR2(40)".to_string()]);
     }
 
-    /// 驱动根本没报精度/长度时不能臆造差异（两侧都为空 => 相等）。
+    /// When the driver reports no precision/length at all, no difference may be invented (both empty => equal).
     #[test]
     fn columns_without_reported_parameters_do_not_invent_a_difference() {
         let result = prepare_schema_diff(single_column_table_pair(
@@ -17478,8 +18004,8 @@ mod tests {
         assert!(result.diffs.is_empty(), "{:?}", result.diffs);
     }
 
-    /// MySQL 的 `int` 也会带 numeric_precision，但 `int(10)` 不是它的声明类型（跨方言会
-    /// 变成非法 DDL），所以整数族不在拼接白名单里。
+    /// MySQL `int` also carries numeric_precision, but `int(10)` is not its declared type (across dialects it would
+    /// become invalid DDL), so the integer family is not on the append whitelist.
     #[test]
     fn integer_precision_metadata_is_not_spliced_into_the_type() {
         let result = prepare_schema_diff(SchemaDiffPreparationOptions {
@@ -17552,9 +18078,9 @@ mod tests {
         }
     }
 
-    /// Oracle 没有 `ADD COLUMN`/`MODIFY COLUMN`，列变更子句要写成 `ADD (定义)` /
-    /// `MODIFY (定义)`；定义内部 `DEFAULT` 又必须排在 `NOT NULL` 前面，否则 11g 直接
-    /// 报 ORA-00907（都是真机实测过的语法）。
+    /// Oracle has no `ADD COLUMN`/`MODIFY COLUMN`; column change clauses must be written as `ADD (definition)` /
+    /// `MODIFY (definition)`, and inside the definition `DEFAULT` must come before `NOT NULL`, otherwise 11g
+    /// raises ORA-00907 (all syntax verified on real servers).
     #[test]
     fn oracle_column_clauses_follow_the_oracle_grammar() {
         let result = prepare_schema_diff(oracle_column_pair(
@@ -17577,8 +18103,8 @@ mod tests {
         assert!(default_at < not_null_at, "DEFAULT must precede NOT NULL: {sql}");
     }
 
-    /// 把列改成可空时，Oracle 重述定义的 `MODIFY (列 定义)` **不会**去掉已有的
-    /// `NOT NULL`（11g 实测），所以生成的语句必须显式写 `NULL`，否则脚本报成功但约束还在。
+    /// When a column becomes nullable, Oracle's restated `MODIFY (col definition)` does **not** remove an existing
+    /// `NOT NULL` (verified on 11g), so the generated statement must say `NULL` explicitly, or the script reports success while the constraint remains.
     #[test]
     fn oracle_modify_spells_null_when_dropping_not_null() {
         let with_type_change = prepare_schema_diff(oracle_column_pair(
@@ -17610,9 +18136,9 @@ mod tests {
         }
     }
 
-    /// #9261：`DBMS_METADATA` 抓到的 Oracle 视图文本里 owner 出现在头部
-    /// （`CREATE OR REPLACE FORCE VIEW "DBX_TEST"."V_SAME"`）和每一处限定名上，两张不同
-    /// schema 的**同一张**视图必然处处不同 —— 归一化 owner 之后不能再报差异。
+    /// #9261: in Oracle view text captured by `DBMS_METADATA`, the owner appears in the header
+    /// (`CREATE OR REPLACE FORCE VIEW "DBX_TEST"."V_SAME"`) and on every qualified name, so the **same** view in two different
+    /// schemas differs everywhere — after normalizing the owner no difference may be reported.
     #[test]
     fn oracle_views_with_different_owners_compare_equal() {
         let result = prepare_schema_diff(oracle_view_options(
@@ -17627,7 +18153,7 @@ mod tests {
         assert!(result.diffs.is_empty(), "{:?}", result.diffs);
     }
 
-    /// 真正不同（列少了、条件不同）的视图仍然要报出来。
+    /// Views that really differ (missing columns, different conditions) must still be reported.
     #[test]
     fn oracle_views_with_a_different_definition_are_reported() {
         let result = prepare_schema_diff(oracle_view_options(
@@ -17644,26 +18170,26 @@ mod tests {
         assert_eq!(result.diffs[0].diff_type, "modified");
     }
 
-    /// 字符串字面量里的 `'DBX_TEST.CMP_SAME'` 不是限定名：归一化只改 owner 的限定引用，
-    /// 字面量原样保留 —— 所以两侧字面量不同时，视图仍然算不同。
+    /// `'DBX_TEST.CMP_SAME'` inside a string literal is not a qualified name: normalization only rewrites owner-qualified references
+    /// and keeps literals as-is — so when the literals differ, the views still count as different.
     #[test]
     fn oracle_view_owner_normalization_leaves_literals_alone() {
         let source = "CREATE OR REPLACE FORCE VIEW \"DBX_TEST\".\"V_LIT\" AS SELECT 'DBX_TEST.CMP_SAME' AS TAG, ID FROM DBX_TEST.CMP_SAME";
         let target = "CREATE OR REPLACE FORCE VIEW \"DBX_TGT\".\"V_LIT\" AS SELECT 'DBX_TEST.CMP_SAME' AS TAG, ID FROM DBX_TGT.CMP_SAME";
 
         let normalized = normalize_oracle_view_ddl(source);
-        // 只有头部 owner 和 `FROM` 后面的限定名被替换，字面量原样保留。
+        // Only the header owner and the qualified name after `FROM` are replaced; the literal is kept as-is.
         assert!(normalized.contains("'DBX_TEST.CMP_SAME' AS TAG"), "{normalized}");
         assert_eq!(normalized.matches("__dbx_schema__").count(), 2, "{normalized}");
         assert_eq!(normalized, normalize_oracle_view_ddl(target), "{normalized}");
 
-        // 字面量真的不一样时仍然是差异（说明字面量没有被一起改写掉）。
+        // Literals that really differ are still a difference (proving the literal was not rewritten too).
         let changed_literal = target.replace("'DBX_TEST.CMP_SAME' AS TAG", "'DBX_TGT.CMP_SAME' AS TAG");
         assert_ne!(normalized, normalize_oracle_view_ddl(&changed_literal));
     }
 
-    /// dbx 自己生成的脚本只改写视图头，落库后目标视图的正文可能仍限定源 schema；这时两侧
-    /// 必须判为相同，否则脚本执行完差异也不会消失。只有第三个 schema 的限定名才算差异。
+    /// Scripts generated by dbx only rewrite the view header, so after deployment the target view body may still qualify the source schema; both sides
+    /// must then compare equal, or the difference would never go away after running the script. Only names qualified by a third schema count as differences.
     #[test]
     fn oracle_views_whose_body_keeps_the_other_schema_compare_equal() {
         let source =
@@ -17673,18 +18199,18 @@ mod tests {
         let oracle = (Some(DialectKind::Oracle), Some(DialectKind::Oracle));
         assert!(!view_definitions_differ(source, target, oracle.0, oracle.1));
 
-        // 目标侧按自己的 schema 写正文，同样不能算差异。
+        // A target side whose body is written against its own schema must not count as a difference either.
         let target_self = target.replace("from DBX_TEST.CMP_OK", "from DBX_TGT.CMP_OK");
         assert!(!view_definitions_differ(source, &target_self, oracle.0, oracle.1));
 
-        // 第三个 schema 的限定名不在归一化范围内：正文确实不同时仍然报差异。
+        // Names qualified by a third schema are outside normalization: a body that really differs is still reported.
         let other_schema = target.replace("from DBX_TEST.CMP_OK", "from DBX_OTHER.CMP_OK");
         assert!(view_definitions_differ(source, &other_schema, oracle.0, oracle.1));
         let changed_body = target.replace("select id from", "select id, name from");
         assert!(view_definitions_differ(source, &changed_body, oracle.0, oracle.1));
     }
 
-    /// 跨方言的视图文本本来就不是同一种 SQL，不参与比较。
+    /// View text across dialects is not the same SQL to begin with, so it is not compared.
     #[test]
     fn oracle_view_text_is_not_compared_across_dialects() {
         assert!(!view_definitions_differ(
@@ -17695,8 +18221,8 @@ mod tests {
         ));
     }
 
-    /// Oracle 的视图头带 `FORCE`，生成的脚本要把它改写成目标 schema，否则会在源 schema
-    /// 上建视图（或因为权限直接失败）。
+    /// Oracle view headers carry `FORCE`; the generated script must rewrite them to the target schema, otherwise the view is created
+    /// in the source schema (or fails outright on privileges).
     #[test]
     fn added_oracle_view_native_ddl_rewrites_source_schema_to_target_schema() {
         let diffs = vec![TableDiff {

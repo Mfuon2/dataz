@@ -57,7 +57,7 @@ const props = withDefaults(
     initialEditing?: boolean;
     initialSection?: ObjectDetailsSection;
     createTrigger?: OracleTriggerSqlBinding;
-    /** 树上选中的包成员：源码到位后把光标放到它的实现上。 */
+    /** Package member selected in the tree: once the source loads, put the cursor on its implementation. */
     focusMember?: PackageMemberFocus;
   }>(),
   {
@@ -68,6 +68,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   "update:open": [value: boolean];
   saved: [];
+  "dirty-change": [dirty: boolean];
   "open-object": [context: ObjectDependencyTarget, target: SqlObjectNavigationTarget];
   "trigger-read": [snapshot: OracleTriggerSnapshot];
   "trigger-result": [target: Readonly<OracleTriggerTarget>, result: OracleTriggerExecutionResult];
@@ -213,9 +214,9 @@ watch(
 );
 
 /**
- * 把光标放到包成员的实现上。行号按**弹窗里显示的那份文本**解析（展示用的源码经过
- * 格式化，行号与服务端的 ALL_SOURCE 并不一致），所以解析和定位始终自洽。
- * 包里没有这个子程序时停在文件开头，不猜位置。
+ * Put the cursor on the package member's implementation. Line numbers are resolved against **the text shown in the dialog** (the displayed source is
+ * formatted, so its line numbers don't match the server's ALL_SOURCE), so resolving and positioning always agree.
+ * If the package has no such subprogram, stay at the top of the file instead of guessing.
  */
 function revealFocusMember(displayed: string) {
   const focus = props.focusMember;
@@ -257,8 +258,8 @@ async function loadSource(nextEditing = props.initialEditing && canEdit.value, r
       return;
     }
     if (!target.databaseType) throw new Error("Connection type is unavailable.");
-    // issue #9035：连接建立也纳入弹窗的加载态。调用方不再先 await ensureConnected
-    // 才打开弹窗，否则弹窗挂载前会有一段没有任何反馈的等待。
+    // issue #9035: connecting is part of the dialog's loading state too. Callers no longer await ensureConnected
+    // before opening the dialog; otherwise there'd be a wait with no feedback before it mounts.
     await connectionStore.ensureConnected(target.connectionId);
     if (serial !== loadSerial) return;
     connectionStore.activeConnectionId = target.connectionId;
@@ -571,7 +572,17 @@ function closeDialog() {
   emit("update:open", false);
 }
 
-defineExpose({ hasUnsavedDraft: () => editing.value && draft.value !== editableText.value });
+const hasUnsavedDraft = computed(() => editing.value && draft.value !== editableText.value);
+watch(
+  hasUnsavedDraft,
+  (dirty) => {
+    emit("dirty-change", dirty);
+  },
+  { immediate: true, flush: "sync" },
+);
+onBeforeUnmount(() => emit("dirty-change", false));
+
+defineExpose({ hasUnsavedDraft: () => hasUnsavedDraft.value });
 </script>
 
 <template>

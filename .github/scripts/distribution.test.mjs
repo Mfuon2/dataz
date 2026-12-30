@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,4 +62,18 @@ test("Docker Hub credentials stay in the dedicated release environment", () => {
   assert.match(hub, /vars\.DOCKERHUB_USERNAME/);
   assert.match(hub, /secrets\.DOCKERHUB_TOKEN/);
   assert.ok(hub.includes('skopeo login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin'));
+});
+
+test("stable releases refresh the Docker Hub overview without risking the release", () => {
+  const workflow = readFileSync(new URL("../workflows/release.yml", import.meta.url), "utf8");
+  const hub = workflow.split("\n  docker-hub:\n")[1];
+  assert.match(hub, /sparse-checkout: \|\n +\.github\/scripts\n +deploy\/dockerhub\n/);
+  const step = hub.split("- name: Publish the Docker Hub overview\n")[1];
+  assert.ok(step, "overview step exists");
+  assert.match(step, /^ +if: steps\.login\.outputs\.ready == 'true' && !contains\(github\.ref_name, '-beta\.'\)\n +continue-on-error: true\n/);
+  assert.match(step, /peter-evans\/dockerhub-description@[a-f0-9]{40} # v5/);
+  assert.match(step, /repository: mfuon2\/dataz\n/);
+  assert.match(step, /readme-filepath: \.\/deploy\/dockerhub\/README\.md/);
+  // The old standalone workflow could never reach the tag-only token.
+  assert.equal(existsSync(new URL("../workflows/dockerhub-description.yml", import.meta.url)), false);
 });

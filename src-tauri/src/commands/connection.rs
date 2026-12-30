@@ -132,7 +132,8 @@ async fn test_agent_connection(
 
     let response = match result {
         Ok(response) => response,
-        Err(err) => {
+        Err(dataz_core::agent_runtime::AgentDaemonCallError::Startup(error)) => return Err(error),
+        Err(dataz_core::agent_runtime::AgentDaemonCallError::Call(err)) => {
             if let Some(alternate_config) = oracle_alternate_connect_config(config, &err) {
                 state
                     .agent_manager
@@ -240,6 +241,42 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
     use tauri::Manager;
+
+    #[tokio::test]
+    async fn test_connection_does_not_treat_launch_paths_as_oracle_listener_errors() {
+        let directory = tempfile::tempdir().unwrap();
+        let storage = dataz_core::persistence::test_storage::open(&directory.path().join("storage.db")).await.unwrap();
+        let state = Arc::new(AppState::new_with_plugin_and_agent_dir_and_app_version(
+            storage,
+            directory.path().join("plugins"),
+            directory.path().join("agents"),
+            "test",
+        ));
+        let driver_dir = state.agent_manager.driver_dir("oracle");
+        std::fs::create_dir_all(&driver_dir).unwrap();
+        let config: ConnectionConfig = serde_json::from_value(serde_json::json!({
+            "id": "oracle-test", "name": "Oracle", "db_type": "oracle", "host": "localhost", "port": 1521,
+            "username": "user", "password": "", "database": "service", "oracle_connection_type": "service_name"
+        }))
+        .unwrap();
+        for (marker, unexpected) in
+            [("ORA-12514", "alternate Oracle descriptor"), ("ORA-12541", "Oracle listener was not reachable")]
+        {
+            std::fs::write(
+                state.agent_manager.driver_launch_config_path("oracle"),
+                serde_json::json!({"command": driver_dir.join(marker), "working_dir": "{driver_dir}"}).to_string(),
+            )
+            .unwrap();
+            for env in [vec![], vec![("DBX_FIXTURE".to_string(), "test".to_string())]] {
+                let error = super::test_agent_connection(&state, &config, "localhost", 1521, &env, None)
+                    .await
+                    .expect_err("the agent executable does not exist");
+                assert!(error.contains("Failed to spawn agent process"), "{error}");
+                assert!(error.contains(marker) && error.contains("working directory:"), "{error}");
+                assert!(!error.contains(unexpected), "{error}");
+            }
+        }
+    }
 
     #[tokio::test]
     async fn tauri_load_response_is_flat_and_does_not_put_hint_in_storage_or_runtime_cache() {
@@ -540,6 +577,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: dataz_core::models::connection::default_idle_timeout_secs(),
             manual_transaction_timeout_secs: dataz_core::models::connection::default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: dataz_core::models::connection::default_idle_disconnect_secs(),
             keepalive_interval_secs: dataz_core::models::connection::default_keepalive_interval_secs(),
             ssl: false,
@@ -1256,8 +1294,8 @@ mod tests {
         let _ = state.session_credentials.set("", "conn-a", "session-secret");
         state.configs.write().await.insert(initial.id.clone(), initial.clone());
 
-        // 持久化同步的空密码 config 覆盖运行态：save_password=false 连接仅密码
-        // 差异不应销毁池（会话密码由内存仓库提供，与运行态 config 无关）。
+        // The persisted-sync config with an empty password overwrites the runtime one: for save_password=false connections a password-only
+        // difference must not destroy the pool (the session password comes from the in-memory store, independent of the runtime config).
         let mut updated = initial.clone();
         updated.password.clear();
         let sync = sync_connection_configs(&state, std::slice::from_ref(&updated)).await;
@@ -1265,7 +1303,7 @@ mod tests {
         assert_eq!(state.configs.read().await.get("conn-a").map(|c| c.password.as_str()), Some(""));
         assert!(state.session_credentials.has("", "conn-a"));
 
-        // 真实连接参数（host）变化应销毁池，并清除旧会话凭据以便重新输入。
+        // A change in a real connection parameter (host) must destroy the pool and clear the old session credential so it can be re-entered.
         let mut host_changed = updated.clone();
         host_changed.host = "other-host".to_string();
         let sync2 = sync_connection_configs(&state, std::slice::from_ref(&host_changed)).await;
@@ -1275,11 +1313,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 保存任意连接都会重发整张连接表，`sync_connection_configs` 因此会在每次保存时
-    /// 重新比较所有连接。插件连接的池条目持有 sidecar 会话句柄，销毁池会发
-    /// connection/disconnect 杀掉该连接全部会话——一旦比较被派生字段/密钥差异判成
-    /// “已变更”，就会连带拆掉其他 tab 的活跃终端（dbx-plugin-ssh#251）。插件连接的
-    /// 自身配置变更由前端显式重连路径处理，持久化同步不得销毁插件池。
+    /// Saving any connection resends the whole connection table, so `sync_connection_configs` compares every connection
+    /// on each save. A plugin connection's pool entry holds the sidecar session handle, and destroying the pool sends
+    /// connection/disconnect, killing all of that connection's sessions; once a derived-field/secret difference makes the comparison
+    /// report "changed", the active terminals in other tabs get torn down with it (dbx-plugin-ssh#251). A plugin connection's
+    /// own config changes go through the frontend's explicit reconnect path, so persisted sync must never destroy plugin pools.
     #[tokio::test]
     async fn sync_connection_configs_never_drops_open_plugin_pools() {
         let dir = std::env::temp_dir().join(format!("dbx-tauri-plugin-sync-test-{}", uuid::Uuid::new_v4()));
@@ -1293,14 +1331,14 @@ mod tests {
         plugin.plugin_connection_provider = Some("io.dbx.ssh.connection".to_string());
         state.configs.write().await.insert(plugin.id.clone(), plugin.clone());
 
-        // 即使端点变化（会被 pool_equivalent 判为不同），插件池也不得由同步销毁。
+        // Even if the endpoint changed (which pool_equivalent treats as different), sync must not destroy the plugin pool.
         let mut changed = plugin.clone();
         changed.host = "other-host".to_string();
         let sync = sync_connection_configs(&state, std::slice::from_ref(&changed)).await;
         assert!(sync.connection_pool_ids_to_drop.is_empty());
         assert_eq!(state.configs.read().await.get("ssh-a").map(|c| c.host.as_str()), Some("other-host"));
 
-        // 删除（不再出现在持久化列表）仍必须清理池，删除语义不受本豁免影响。
+        // Deletion (no longer in the persisted list) must still clean up the pool; delete semantics are unaffected by this exemption.
         let sync_deleted = sync_connection_configs(&state, &[]).await;
         assert_eq!(sync_deleted.connection_pool_ids_to_drop.as_slice(), &["ssh-a".to_string()]);
 
@@ -1472,7 +1510,7 @@ mod tests {
         connect_db(app.state::<Arc<AppState>>(), stale_empty_config.clone(), None).await.unwrap();
         let saved_topic = MqttSavedTopic {
             topic: "sensors/temp".to_string(),
-            alias: "温度".to_string(),
+            alias: "Temperature".to_string(),
             qos: MqttQoS::AtLeastOnce,
             no_local: false,
             enabled: true,
@@ -1504,7 +1542,7 @@ mod tests {
                 .unwrap();
         assert_eq!(restored_configs.len(), 1);
         assert_eq!(restored_configs[0].topic, "sensors/temp");
-        assert_eq!(restored_configs[0].alias, "温度");
+        assert_eq!(restored_configs[0].alias, "Temperature");
         assert_eq!(restored_configs[0].qos, MqttQoS::AtLeastOnce);
         assert!(restored_configs[0].enabled);
 
@@ -1621,7 +1659,7 @@ async fn sync_connection_configs(state: &AppState, configs: &[ConnectionConfig])
             true
         } else {
             connection_pool_ids_to_drop.insert(id.clone());
-            // 连接已被删除：同步清理本次运行期会话凭据。
+            // The connection was deleted: also clear its session credentials for this run.
             state.session_credentials.clear_connection(id);
             if existing.db_type == DatabaseType::Nacos {
                 nacos_adapter_ids_to_drop.insert(id.clone());
@@ -1646,13 +1684,13 @@ async fn sync_connection_configs(state: &AppState, configs: &[ConnectionConfig])
             if previous.db_type == DatabaseType::MessageQueue {
                 mq_adapter_ids_to_drop.insert(config.id.clone());
             }
-            // 插件连接的池条目持有 sidecar 会话句柄：关闭池会向插件发
-            // connection/disconnect（删注册表 + 杀掉该连接全部会话）。保存任意
-            // 连接都会重发整张连接表，这里一旦因派生字段/密钥差异把插件连接判成
-            // “已变更”，就会连带拆掉其他 tab 的活跃终端（dbx-plugin-ssh#251）。
-            // 插件连接自身的配置变更由前端显式重连路径负责——connect_db_inner 对
-            // Plugin 走 upsert-without-close 再建新会话；显式断开/删除仍走完整关闭
-            // 路径。因此持久化同步只清理会话凭据、绝不销毁插件池。
+            // A plugin connection's pool entry holds the sidecar session handle: closing the pool sends the plugin
+            // connection/disconnect (drop from the registry + kill all of that connection's sessions). Saving any
+            // connection resends the whole connection table, so if a derived-field/secret difference made a plugin connection look
+            // "changed" here, the active terminals in other tabs would be torn down with it (dbx-plugin-ssh#251).
+            // A plugin connection's own config changes are handled by the frontend's explicit reconnect path: connect_db_inner
+            // does upsert-without-close for Plugin and then opens a new session; explicit disconnect/delete still take the full close
+            // path. So persisted sync only clears session credentials and never destroys plugin pools.
             if config.db_type == DatabaseType::Plugin && previous.db_type == DatabaseType::Plugin {
                 if !connection_configs_session_credentials_compatible(&previous, config) {
                     state.session_credentials.clear_connection(&config.id);
@@ -1660,12 +1698,12 @@ async fn sync_connection_configs(state: &AppState, configs: &[ConnectionConfig])
                 continue;
             }
             if !connection_configs_session_credentials_compatible(&previous, config) {
-                // 端点或认证身份变化后，旧密码不能安全复用。显示范围等本地设置
-                // 不影响凭据归属，因此必须保留 no-save 连接的新会话密码。
+                // Once the endpoint or auth identity changes, the old password can't be safely reused. Local settings such as display scope
+                // don't affect credential ownership, so the new session password of a no-save connection must be kept.
                 state.session_credentials.clear_connection(&config.id);
             }
-            // 仅在真实连接参数变化时销毁池；save_password=false 连接因持久化
-            // 空密码与运行态密码产生的差异被忽略（见 connection_configs_pool_equivalent）。
+            // Only destroy the pool when a real connection parameter changed; for save_password=false connections the difference between the persisted
+            // empty password and the runtime password is ignored (see connection_configs_pool_equivalent).
             if !connection_configs_pool_equivalent(&previous, config) {
                 connection_pool_ids_to_drop.insert(config.id.clone());
             }
@@ -2427,8 +2465,7 @@ async fn test_connection_with_info_impl(
                     // a live cached MQ agent for this connection id (same pattern as Nacos).
                     let mqc = state.mq_admin_config_for_connection(connection_id, &config).await?;
                     let agent_launch = dataz_core::mq::service::resolve_mq_agent_launch_spec(&mqc, state);
-                    let adapter = state.mq_registry.build_transient_config(mqc, agent_launch).await?;
-                    let info = adapter.test_connection().await?;
+                    let info = state.mq_registry.test_transient_config(mqc, agent_launch).await?;
                     database_info = Some(DatabaseConnectionInfo {
                         product_name: Some(
                             match info.system_kind {
@@ -2650,18 +2687,18 @@ async fn connect_db_inner(
     }
     let id = config.id.clone();
     let mut db_config = metadata_connection_config(&config);
-    // save_password=false 连接：前端在会话凭据存在时跳过弹窗并以空密码请求，
-    // 此处从运行期会话凭据仓库补主密码，使重连/AI 新建池不再 ORA-01005。
+    // save_password=false connections: when a session credential exists the frontend skips the prompt and sends an empty password,
+    // so the main password is filled in here from the runtime session credential store, and reconnects/new AI pools no longer hit ORA-01005.
     state.apply_session_credential(&config, &mut db_config, &id);
     let attempt = state.begin_connection_attempt_with_client_attempt(&id, client_attempt).await;
     let mut connected_config = config.clone();
     let mut connected_db_config = db_config.clone();
 
-    // Plugin 连接的 connection/connect 是幂等 upsert：连接路径（首连、重推、
-    // 重连）只替换池条目，完全跳过旧池拆除——close 会向 sidecar 发
-    // connection/disconnect，其语义是"删注册表 + 杀掉该连接全部会话"，会把
-    // 同连接其他 tab 的活跃终端一起杀死。用户显式断开仍走 disconnect_db 的
-    // 完整关闭路径（会发 disconnect）。其他类型维持 detached 关闭不变。
+    // connection/connect for Plugin connections is an idempotent upsert: the connect paths (first connect, re-push,
+    // reconnect) only replace the pool entry and skip tearing down the old pool entirely, because close sends the sidecar
+    // connection/disconnect, which means "drop from the registry + kill all of that connection's sessions" and would
+    // also kill the active terminals in the connection's other tabs. An explicit user disconnect still goes through disconnect_db's
+    // full close path (which sends disconnect). Other types keep the detached close unchanged.
     if db_config.db_type == DatabaseType::Plugin {
         state.drop_connection_pools_without_close_checked(&id).await?;
     } else {
@@ -3112,7 +3149,7 @@ async fn connect_db_inner(
             )
             .await?;
         record_session_credential(state.inner(), &connected_config, &id);
-        // 存入全局运行态 configs 的配置脱敏（no-save 密码恒为空），明文只存在于会话凭据仓库。
+        // Configs stored in the global runtime `configs` are redacted (no-save passwords always empty); plaintext lives only in the session credential store.
         let mut stored = connected_config;
         if !stored.save_password {
             stored.password.clear();
@@ -3261,15 +3298,15 @@ pub async fn close_database_connection(
     state.close_database_pool(&connection_id, database).await
 }
 
-/// 查询连接在本次运行期是否已输入并暂存密码（`save_password=false`）。
-/// 供前端决定是否需要弹密码框；仅返回布尔状态，不泄露密码本身。
+/// Whether a password has been entered and cached for the connection during this run (`save_password=false`).
+/// Lets the frontend decide whether to prompt for a password; returns only a boolean, never the password itself.
 #[tauri::command]
 pub async fn session_credential_status(state: State<'_, Arc<AppState>>, connection_id: String) -> Result<bool, String> {
     Ok(state.session_credentials.has("", &connection_id))
 }
 
-/// "断开并忘记本次密码"：清除连接本次运行期的临时密码，下次连接需重新输入。
-/// 只清内存会话凭据，不影响持久化配置与已保存密码。
+/// "Disconnect and forget password": clears the connection's temporary password for this run; the next connection must enter it again.
+/// Only clears in-memory session credentials; persisted settings and saved passwords are unaffected.
 #[tauri::command]
 pub async fn forget_session_credential(state: State<'_, Arc<AppState>>, connection_id: String) -> Result<(), String> {
     if !state.session_credentials.has("", &connection_id) {
@@ -3296,8 +3333,8 @@ pub async fn replace_nacos_session_credential(
         .await
 }
 
-/// 清空全部运行期会话凭据（桌面端退出前调用；Web 端登出时走 `auth.rs logout`）。
-/// 密码只存在于本次进程内存，进程退出本就会丢失；显式清除用于退出前兜底。
+/// Clears all runtime session credentials (called before the desktop app exits; the web app uses `auth.rs logout` on logout).
+/// Passwords exist only in this process's memory and are lost on exit anyway; the explicit clear is a safeguard before exit.
 #[tauri::command]
 pub async fn clear_all_session_credentials(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     state.session_credentials.clear();
@@ -3370,27 +3407,27 @@ pub fn install_connection_liveness_bridge(app: &tauri::AppHandle, state: Arc<App
     });
 }
 
-/// 「空闲自动断开」定时清扫与事件转发（issue #12112）。
+/// Periodic idle auto-disconnect sweep and event forwarding (issue #12112).
 ///
-/// 分两步，与 `install_connection_liveness_bridge` 同一分工（core 负责发布事件，各 shell
-/// 只负责自己的传输）：
-/// 1. 定时任务周期调用 `sweep_idle_connections` 触发清扫；
-/// 2. 订阅转发任务把 core 发布的 `ConnectionIdleClosedEvent` 以 `dbx:connection-idle-closed`
-///    事件发给前端；前端据此把该连接标记为未连接（保留已打开的查询页签与结果，且不写
-///    「用户已关闭」标记，便于自动重连）。
+/// Two steps, with the same split as `install_connection_liveness_bridge` (core publishes events, each shell
+/// only handles its own transport):
+/// 1. a timer task periodically calls `sweep_idle_connections` to trigger a sweep;
+/// 2. a forwarding task sends the `ConnectionIdleClosedEvent`s published by core to the frontend as `dbx:connection-idle-closed`
+///    events; the frontend then marks the connection as disconnected (keeping open query tabs and results, and not writing
+///    the "closed by user" flag, so it can reconnect automatically).
 ///
-/// 间隔取 30 秒：该功能面向「分钟级」的长时间空闲，这个检测粒度足够；成本也很低——
-/// 未启用 `idle_disconnect_secs` 的连接在 core 的第一步就被过滤掉，不会有额外开销。
+/// The interval is 30 seconds: the feature targets minute-scale idleness, so this granularity is enough; the cost is low too,
+/// since connections without `idle_disconnect_secs` are filtered out in core's first step at no extra cost.
 pub fn install_connection_idle_closed_bridge(app: &tauri::AppHandle, state: Arc<AppState>) {
     const SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
     let sweep_state = state.clone();
     tauri::async_runtime::spawn(async move {
         let mut ticker = tokio::time::interval(SWEEP_INTERVAL);
-        // 间隔型任务不需要「追赶」错过的 tick：若上一轮因为系统休眠等原因被推迟，
-        // 只需在下一轮正常执行，避免休眠唤醒后连续补跑多次清扫。
+        // An interval task doesn't need to catch up on missed ticks: if a round was delayed by system sleep or similar,
+        // just run normally on the next one instead of sweeping several times in a row after wake-up.
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
-            // 首次 tick 会立即就绪，此时通常还没有任何连接池，属于正常空跑。
+            // The first tick is ready immediately, usually before any pool exists; an empty run is expected.
             ticker.tick().await;
             sweep_state.sweep_idle_connections().await;
         }
@@ -3414,8 +3451,8 @@ pub fn install_connection_idle_closed_bridge(app: &tauri::AppHandle, state: Arc<
                     }
                     let _ = app_handle.emit("dbx:connection-idle-closed", event);
                 }
-                // 丢弃事件不影响正确性：前端下次触发查询时会经 `ensureConnected` 自动重连，
-                // 侧边栏状态也会在下一次刷新时对齐，因此这里只记日志、不做补偿。
+                // Dropping events doesn't affect correctness: the next query from the frontend reconnects automatically via `ensureConnected`,
+                // and the sidebar state catches up on the next refresh, so this only logs and does no compensation.
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                     log::warn!("Desktop idle-closed bridge skipped {skipped} messages");
                 }

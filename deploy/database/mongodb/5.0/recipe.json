@@ -3,7 +3,7 @@
   "name": "MongoDB",
   "version": "5.0.5",
   "displayVersion": "5.0",
-  "image": "docker.cnb.cool/znb/images/mongo:5.0.5",
+  "image": "mongo:5.0.5",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 27017,

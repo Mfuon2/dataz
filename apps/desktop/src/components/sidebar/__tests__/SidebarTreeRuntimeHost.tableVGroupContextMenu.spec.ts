@@ -254,7 +254,7 @@ describe("table virtual group context menus and dialog", () => {
     const groupId = connectionStore.createTableVGroup(scope, "Group A");
     expect(groupId).toBeTruthy();
 
-    // 首页之外的表：搜索投影出该行，但 live 树里没有同 id 节点。
+    // A table beyond the first page: search projects the row, but the live tree has no node with that id.
     const projectedRow: TreeNode = { id: `${connection.id}:app:public:t_hidden`, label: "t_hidden", type: "table", connectionId: connection.id, database: "app", schema: "public" };
     const items = host.buildContextMenu(projectedRow);
     const moveItem = items.find((item) => item.label === tr("tableVGroup.moveToGroup"));

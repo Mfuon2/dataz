@@ -44,7 +44,7 @@ To run it locally against a dataz-web that already runs somewhere (all of record
 the starting):
 
 ```sh
-cd .github/ui-preview && npm install && npx playwright install chromium
+cd .github/ui-preview && pnpm install --frozen-lockfile && pnpm exec playwright install chromium
 DBX_URL=http://127.0.0.1:4280 PLAN_API_KEY=… DIFF_FILE=pr.diff PR_TITLE=… \
   OUT_DIR=/tmp/out SRC_DIR=../.. node record.mjs          # a plan from DeepSeek
 PLAN_FILE=plan.json DBX_URL=… … node record.mjs           # or a hand-written plan

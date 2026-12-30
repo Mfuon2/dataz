@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const supportedLocales = ["az", "en", "es", "id", "it", "ja", "ko", "pt-BR", "ru", "th", "tr", "zh-CN", "zh-TW"];
+const supportedLocales = ["az", "en", "es", "id", "it", "ja", "ko", "pt-BR", "ru", "th", "tr"];
 const viewKeys = [
   "viewMode",
   "viewManage",

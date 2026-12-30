@@ -9,7 +9,7 @@ if (process.argv.includes("--clean")) {
   rmSync(destination, { recursive: true, force: true });
 } else {
   if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Building dev runtime requires Node.js 22+");
-  if (!existsSync(resolve(root, "node_modules/vite"))) throw new Error("Run npm ci --prefix plugins/sdk/dev-host before packing the CLI");
+  if (!existsSync(resolve(root, "node_modules/vite"))) throw new Error("Run pnpm --dir plugins/sdk/dev-host install --frozen-lockfile before packing the CLI");
   const result = spawnSync(process.execPath, [resolve(root, "build.mjs")], { stdio: "inherit" });
   if (result.status !== 0) throw new Error("Development runtime build failed");
   rmSync(destination, { recursive: true, force: true });

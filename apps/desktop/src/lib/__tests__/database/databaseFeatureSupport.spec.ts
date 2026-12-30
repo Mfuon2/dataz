@@ -69,7 +69,7 @@ describe("schema awareness", () => {
     // catalog. Without both traits the sidebar expanded the database node with
     // loadTables(database, undefined) and the agent sent the catalog name as the
     // getTables schemaPattern; the driver matched `TABLE_SCHEMA LIKE '<catalog>'`
-    // and the tree showed "表 0" (issue #11360).
+    // and the tree showed "Tables 0" (issue #11360).
     expect(isSchemaAware("sundb")).toBe(true);
     expect(usesTreeSchemaMode("sundb")).toBe(true);
   });

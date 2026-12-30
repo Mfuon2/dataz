@@ -130,7 +130,7 @@ export class Sidecar extends EventEmitter {
               }),
             ),
           ).catch(() => undefined);
-          this.emit("diagnostic", { level: "info", message: "宿主请求无法在开发宿主中应答", details: { method: protocolName(message.method) } });
+          this.emit("diagnostic", { level: "info", message: "Host request cannot be answered by the dev host", details: { method: protocolName(message.method) } });
           return;
         }
         const waiter = this.pending.get(message.id);
@@ -145,7 +145,7 @@ export class Sidecar extends EventEmitter {
       try {
         decoder.push(chunk);
       } catch {
-        this.emit("diagnostic", { level: "error", message: "后端协议解析失败", details: { reason: "invalid-frame" } });
+        this.emit("diagnostic", { level: "error", message: "Backend protocol parsing failed", details: { reason: "invalid-frame" } });
         this.fail("Invalid sidecar frame");
         child.kill();
       }
@@ -155,7 +155,7 @@ export class Sidecar extends EventEmitter {
     child.on("error", () => this.fail("Cannot start sidecar executable"));
     child.stdin.on("error", () => this.fail("Sidecar input closed"));
     child.on("exit", (code) => {
-      this.emit("diagnostic", { level: this.state === "stopping" ? "info" : "error", message: "后端进程退出", details: { exitCode: code } });
+      this.emit("diagnostic", { level: this.state === "stopping" ? "info" : "error", message: "Backend process exited", details: { exitCode: code } });
       this.child = undefined;
       this.cleanup = stopProcessTree(child);
       if (this.state !== "stopping") this.fail("Sidecar exited");
@@ -169,7 +169,7 @@ export class Sidecar extends EventEmitter {
       if (!this.identityMatches(info)) {
         const refreshed = await this.refreshManifestFromDisk();
         if (!refreshed || !this.identityMatches(info)) throw new Error("Sidecar identity or protocol does not match manifest");
-        this.emit("diagnostic", { level: "info", message: "manifest.json 已重新加载", details: { version: this.manifest.version } });
+        this.emit("diagnostic", { level: "info", message: "manifest.json reloaded", details: { version: this.manifest.version } });
       }
       this.state = "ready";
       this.emit("status", this.state);
@@ -204,7 +204,7 @@ export class Sidecar extends EventEmitter {
     if (this.pending.size >= 256) return Promise.reject(new Error("Too many pending requests"));
     const id = ++this.sequence;
     const started = performance.now();
-    this.emit("diagnostic", { level: "debug", message: "RPC 开始", details: { requestId: id, method, transport: this.transport, params } });
+    this.emit("diagnostic", { level: "debug", message: "RPC started", details: { requestId: id, method, transport: this.transport, params } });
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
@@ -218,12 +218,12 @@ export class Sidecar extends EventEmitter {
       });
     }).then(
       (result) => {
-        this.emit("diagnostic", { level: "debug", message: "RPC 完成", details: { requestId: id, method, result, durationMs: Math.round(performance.now() - started) } });
+        this.emit("diagnostic", { level: "debug", message: "RPC completed", details: { requestId: id, method, result, durationMs: Math.round(performance.now() - started) } });
         return result;
       },
       (error) => {
         const reason = error.message.startsWith("Sidecar request timed out") ? "timeout" : error.rpc ? "backend-error" : "transport-error";
-        this.emit("diagnostic", { level: "error", message: "RPC 失败", details: { requestId: id, method, reason, error: error.rpc ? { code: error.rpc.code, data: error.rpc.data } : { reason }, durationMs: Math.round(performance.now() - started) } });
+        this.emit("diagnostic", { level: "error", message: "RPC failed", details: { requestId: id, method, reason, error: error.rpc ? { code: error.rpc.code, data: error.rpc.data } : { reason }, durationMs: Math.round(performance.now() - started) } });
         throw error;
       },
     );

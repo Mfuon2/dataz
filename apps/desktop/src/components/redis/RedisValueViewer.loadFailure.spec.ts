@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 //
-// 覆盖键详情的读取失败路径：服务端拒绝读取时（早期是 TongRDS 对越界
-// GETRANGE 直接报错），面板以前是纯空白，失败只进了调试日志，用户看不出
-// 是读取失败还是键里没有内容。
+// Covers the key details read-failure path: when the server refuses the read (originally TongRDS erroring on an out-of-range
+// GETRANGE), the pane used to be blank and the failure went only to the debug log, so users couldn't tell
+// whether the read failed or the key was empty.
 
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -139,8 +139,8 @@ function stringValue(text: string) {
   };
 }
 
-describe("RedisValueViewer 读取失败", () => {
-  it("读取失败时显示原因而不是空白面板", async () => {
+describe("RedisValueViewer read failure", () => {
+  it("shows the reason instead of a blank pane when the read fails", async () => {
     mocks.redisGetValue.mockRejectedValue(new Error("0-65536 is out of bounds"));
 
     await mountViewer();
@@ -151,7 +151,7 @@ describe("RedisValueViewer 读取失败", () => {
     expect(mocks.toast).toHaveBeenCalledWith("0-65536 is out of bounds", 4000);
   });
 
-  it("重试按钮重新读取并渲染值", async () => {
+  it("the retry button rereads and renders the value", async () => {
     mocks.redisGetValue.mockRejectedValueOnce(new Error("0-65536 is out of bounds")).mockResolvedValueOnce(stringValue("hello"));
 
     await mountViewer();

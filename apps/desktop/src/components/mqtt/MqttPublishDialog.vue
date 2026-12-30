@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { mqttPublish } from "@/lib/backend/api";
+import { ChevronUp, X } from "@lucide/vue";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { historyEntryKey, loadPublishHistory, rememberPublish, removePublishHistory, type MqttPublishHistoryEntry } from "@/lib/mqtt/mqttPublishHistory";
 import { Button } from "@/components/ui/button";
+import LightDropdown from "@/components/ui/LightDropdown.vue";
 import { PAYLOAD_ENCODINGS, PAYLOAD_ENCODING_LABELS, encodePayload, type PayloadEncoding } from "@/lib/mqtt/mqttPayloadCodec";
 
 interface Props {
@@ -19,10 +23,48 @@ const { t } = useI18n();
 
 const topic = ref(props.initialTopic || "");
 watch(topic, (value) => emit("topic-changed", value));
+const historyOpen = ref(false);
+const historyListRef = ref<HTMLElement | null>(null);
+const topicInputRef = ref<HTMLInputElement | null>(null);
+const history = ref(loadPublishHistory(props.connectionId));
+watch(
+  () => props.connectionId,
+  () => {
+    historyOpen.value = false;
+    history.value = loadPublishHistory(props.connectionId);
+  },
+);
+watch(historyOpen, (open) => {
+  if (open) history.value = loadPublishHistory(props.connectionId);
+});
+function focusLatestHistory(event: Event) {
+  event.preventDefault();
+  void nextTick(() => {
+    const list = historyListRef.value;
+    if (!list) return;
+    list.scrollTop = list.scrollHeight;
+    list
+      .querySelectorAll<HTMLButtonElement>("[data-history-entry]")
+      .item(history.value.length - 1)
+      ?.focus({ preventScroll: true });
+  });
+}
+function selectHistory(entry: MqttPublishHistoryEntry) {
+  topic.value = entry.topic;
+  qos.value = entry.qos;
+  retain.value = entry.retain;
+  historyOpen.value = false;
+  void nextTick(() => topicInputRef.value?.focus());
+}
+function deleteHistory(entry: MqttPublishHistoryEntry) {
+  history.value = removePublishHistory(props.connectionId, entry);
+  if (!history.value.length) historyOpen.value = false;
+}
 const qos = ref<0 | 1 | 2>(0);
 const retain = ref(false);
 const payloadText = ref("");
 const encoding = ref<PayloadEncoding>("plaintext");
+const encodingOptions = PAYLOAD_ENCODINGS.map((value) => ({ value, label: PAYLOAD_ENCODING_LABELS[value], role: "menuitemradio" as const }));
 const loading = ref(false);
 const error = ref<string | null>(null);
 const success = ref(false);
@@ -52,7 +94,7 @@ watch(
   { flush: "sync" },
 );
 
-/* 根据编码格式调整输入提示和占位符 */
+/* Adjust the input hint and placeholder to the encoding */
 const payloadPlaceholder = computed(() => {
   switch (encoding.value) {
     case "json":
@@ -69,7 +111,7 @@ const payloadPlaceholder = computed(() => {
   }
 });
 
-/* 监听 topic prop 变化 */
+/* Watch the topic prop */
 watch(
   () => props.initialTopic,
   (val) => {
@@ -159,7 +201,7 @@ function rememberLastPublishedMessage() {
   }
 }
 
-/** 计算消息输入框允许使用的最大高度，避免挤占全部消息列表区域 */
+/** Max height allowed for the message input, so it doesn't take over the whole message list area */
 function maxPayloadHeight() {
   const containerHeight = publishPanelRef.value?.parentElement?.clientHeight || window.innerHeight || 0;
   const panelHeight = publishPanelRef.value?.offsetHeight || 0;
@@ -168,7 +210,7 @@ function maxPayloadHeight() {
   return Math.max(MQTT_PAYLOAD_MIN_HEIGHT_PX, Math.floor(containerHeight * MQTT_PAYLOAD_MAX_PANEL_RATIO - panelChromeHeight));
 }
 
-/** 将消息输入框高度限制在可用区域内 */
+/** Clamp the message input height to the available area */
 function clampPayloadHeight(height: number) {
   return Math.max(MQTT_PAYLOAD_MIN_HEIGHT_PX, Math.min(maxPayloadHeight(), Math.round(height)));
 }
@@ -178,12 +220,12 @@ function persistPayloadHeight(height: number) {
   localStorage.setItem(MQTT_PAYLOAD_HEIGHT_STORAGE_KEY, payloadHeight.value.toString());
 }
 
-/** 容器尺寸变化时同步收缩输入框，保证消息列表仍可见 */
+/** Shrink the input when the container resizes so the message list stays visible */
 function handlePanelResize() {
   payloadHeight.value = clampPayloadHeight(payloadHeight.value);
 }
 
-/** 开始拖动消息输入框顶部的高度调节条 */
+/** Start dragging the resize bar at the top of the message input */
 function startResize(event: MouseEvent) {
   event.preventDefault();
   resizing.value = true;
@@ -196,7 +238,7 @@ function startResize(event: MouseEvent) {
   document.body.style.cursor = "ns-resize";
 }
 
-/** 根据向上拖动的距离实时调整消息输入框高度 */
+/** Resize the message input live as it's dragged upward */
 function handleResize(event: MouseEvent) {
   if (!resizing.value) return;
   payloadHeight.value = clampPayloadHeight(resizeStartHeight + resizeStartY - event.clientY);
@@ -209,7 +251,7 @@ function handleResizeKeydown(event: KeyboardEvent) {
   persistPayloadHeight(payloadHeight.value + direction * MQTT_PAYLOAD_KEYBOARD_STEP_PX);
 }
 
-/** 结束拖动并记住用户设置的高度 */
+/** Stop dragging and remember the user's height */
 function stopResize() {
   if (!resizing.value) return;
   resizing.value = false;
@@ -257,18 +299,22 @@ async function publish() {
   error.value = null;
   success.value = false;
   try {
+    const connectionId = props.connectionId;
+    const entry: MqttPublishHistoryEntry = { topic: publishTopic, qos: qos.value, retain: retain.value };
     const payloadBase64 = encodePayload(payloadText.value, encoding.value);
-    await mqttPublish(props.connectionId, {
+    await mqttPublish(connectionId, {
       topic: publishTopic,
       payloadBase64,
       payloadText: encoding.value === "plaintext" ? payloadText.value : null,
-      qos: qos.value === 0 ? "atmostonce" : qos.value === 1 ? "atleastonce" : "exactlyonce",
-      retain: retain.value,
+      qos: entry.qos === 0 ? "atmostonce" : entry.qos === 1 ? "atleastonce" : "exactlyonce",
+      retain: entry.retain,
     });
+    const updatedHistory = rememberPublish(connectionId, entry);
+    if (props.connectionId === connectionId) history.value = updatedHistory;
     success.value = true;
     rememberLastPublishedMessage();
     emit("published");
-    /* 成功后保留表单内容便于连续测试，1.5 秒后清除成功提示 */
+    /* Keep the form after success for repeated testing; clear the success message after 1.5 seconds */
     setTimeout(() => {
       success.value = false;
     }, 1500);
@@ -316,11 +362,38 @@ function clearForm() {
       <Button size="sm" variant="ghost" class="h-6 text-xs" @click="clearForm">{{ t("common.clear") }}</Button>
     </div>
 
-    <!-- Topic + QoS + Retain 行 -->
+    <!-- Topic + QoS + Retain row -->
     <div class="form-row">
       <div class="form-group flex-1">
         <label class="form-label">{{ t("connection.mqttTopic") }}</label>
-        <input v-model="topic" class="form-input font-mono text-xs" :placeholder="t('connection.mqttTopicExample')" @keydown.enter="publish()" />
+        <div class="relative flex min-w-0 items-center">
+          <input ref="topicInputRef" v-model="topic" class="form-input w-full pr-9! font-mono text-xs" :placeholder="t('connection.mqttTopicExample')" @keydown.enter="publish()" />
+          <Popover v-model:open="historyOpen">
+            <PopoverTrigger as-child>
+              <button type="button" class="absolute right-1 flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted disabled:opacity-40" :disabled="!history.length" :aria-label="t('connection.mqttPublishHistory')" :title="t('connection.mqttPublishHistory')">
+                <ChevronUp class="h-3.5 w-3.5" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="end" :avoid-collisions="false" class="w-[min(480px,calc(100vw-24px))] gap-0 p-1" @open-auto-focus="focusLatestHistory">
+              <div ref="historyListRef" class="max-h-[min(320px,50vh)] overflow-y-auto" :aria-label="t('connection.mqttPublishHistory')">
+                <div v-for="entry in history" :key="historyEntryKey(entry)" class="group flex items-center rounded hover:bg-accent focus-within:bg-accent">
+                  <button type="button" data-history-entry class="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left text-xs outline-hidden focus-visible:ring-1 focus-visible:ring-ring" :title="entry.topic" @click="selectHistory(entry)">
+                    <span class="min-w-0 flex-1 truncate font-mono text-primary">{{ entry.topic }}</span>
+                    <span class="shrink-0 text-muted-foreground">QoS:{{ entry.qos }} &nbsp; retain:{{ entry.retain ? 1 : 0 }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 hover:text-destructive focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                    :aria-label="t('connection.mqttDeletePublishHistory', { topic: entry.topic })"
+                    @click="deleteHistory(entry)"
+                  >
+                    <X class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
     </div>
 
@@ -344,14 +417,17 @@ function clearForm() {
         </label>
       </div>
 
-      <!-- 编码格式 -->
+      <!-- Encoding -->
       <div class="form-group">
         <label class="form-label">{{ t("connection.mqttPayloadEncoding") }}</label>
-        <select v-model="encoding" class="form-select text-xs">
-          <option v-for="enc in PAYLOAD_ENCODINGS" :key="enc" :value="enc">
-            {{ PAYLOAD_ENCODING_LABELS[enc] }}
-          </option>
-        </select>
+        <LightDropdown
+          :model-value="encoding"
+          :items="encodingOptions"
+          :aria-label="t('connection.mqttPayloadEncoding')"
+          trigger-class="inline-flex h-7 items-center justify-between gap-2 rounded border bg-background px-1.5 text-xs hover:bg-muted"
+          :match-trigger-width="false"
+          @update:model-value="encoding = $event as PayloadEncoding"
+        />
       </div>
     </div>
 
@@ -362,11 +438,11 @@ function clearForm() {
       <span class="form-hint">{{ t("connection.mqttPublishShortcut") }}</span>
     </div>
 
-    <!-- 状态提示 -->
+    <!-- Status message -->
     <div v-if="error" class="publish-error">{{ error }}</div>
     <div v-if="success" class="publish-success">✓ {{ t("connection.mqttPublishSuccess") }}</div>
 
-    <!-- 操作按钮 -->
+    <!-- Action buttons -->
     <div class="form-actions">
       <Button size="sm" class="publish-btn" :disabled="loading || !topic.trim()" @click="publish">
         {{ loading ? t("connection.mqttPublishing") : t("connection.mqttPublish") }}
@@ -489,22 +565,6 @@ function clearForm() {
 .form-textarea:focus {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 1px var(--color-primary-alpha);
-}
-
-.form-select {
-  height: 28px;
-  padding: 0 6px;
-  border: var(--hairline, 1px) solid var(--color-border);
-  border-radius: var(--dbx-radius-sm);
-  background: var(--color-background);
-  color: var(--color-text);
-  font-size: 12px;
-  outline: none;
-  cursor: pointer;
-}
-
-.form-select:focus {
-  border-color: var(--color-primary);
 }
 
 .form-checkbox {

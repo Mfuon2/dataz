@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { translateBackendError } from "@/i18n/backend-errors";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
-import zhTW from "@/i18n/locales/zh-TW";
 import ja from "@/i18n/locales/ja";
 import es from "@/i18n/locales/es";
 import itLocale from "@/i18n/locales/it";
@@ -37,7 +35,7 @@ describe("MySQL legacy compatibility UI contracts", () => {
   });
   it("explains constraints in every locale and translates core policy errors", () => {
     const keys = ["mysqlDataCharset", "mysqlDataCharsetHint", "mysqlDataCharsetReadOnly", "mysqlDataCharsetExportHint", "mysqlDataCharsetInvalid", "mysqlDataCharsetConflict", "mysqlDataCharsetCloseTabs", "mysqlDataCharsetUnsupported"] as const;
-    for (const locale of [en, zhCN, zhTW, ja, es, itLocale, ptBR, az, id, ko, ru, th, tr]) {
+    for (const locale of [en, ja, es, itLocale, ptBR, az, id, ko, ru, th, tr]) {
       for (const key of keys) expect(locale.connection[key]).toBeTruthy();
       for (const key of ["largeValuePendingDecode", "largeValueOriginalKeyUnavailable", "largeValuePendingDecodeExport"] as const) expect(locale.grid[key]).toBeTruthy();
     }

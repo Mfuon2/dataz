@@ -9,7 +9,7 @@ function rgbChannels(color: string): number[] {
   return match[1]!.split(",").slice(0, 3).map((part) => Number.parseFloat(part.trim()));
 }
 
-/** 最大单通道差值：用于证明「一眼可辨」，而不是仅仅不相等。 */
+/** Largest single-channel difference: proves the colours are distinguishable at a glance, not merely unequal. */
 function channelDistance(first: string, second: string): number {
   const left = rgbChannels(first);
   const right = rgbChannels(second);
@@ -77,7 +77,7 @@ test("pending new rows are visually distinct from striped rows and the base surf
 
   for (const isDark of [false, true]) {
     const theme = resolveDataGridPaintTheme({ getVar, isDark });
-    // 19/20 世纪那种「243 vs 240」的差距在屏幕上不可辨：要求至少一个通道差 ≥ 8
+    // A "243 vs 240" gap like the old one is invisible on screen: require at least one channel to differ by ≥ 8
     assert.ok(channelDistance(theme.rowNew, theme.rowMuted) >= 8, `new vs striped (dark=${isDark}): ${theme.rowNew} / ${theme.rowMuted}`);
     assert.ok(channelDistance(theme.rowNew, theme.background) >= 8, `new vs background (dark=${isDark}): ${theme.rowNew} / ${theme.background}`);
     assert.ok(channelDistance(theme.rowMuted, theme.background) >= 8, `striped vs background (dark=${isDark}): ${theme.rowMuted} / ${theme.background}`);
@@ -89,10 +89,10 @@ test("pending new rows keep their own colour when they hold the active cursor", 
   const newRow = { displayIndex: 0, isDeleted: false, isNew: true, isDraft: false };
   const baseRow = { displayIndex: 0, isDeleted: false, isNew: false, isDraft: false };
 
-  // 光标总在新行上（新增后立即进入编辑），活动行底色不得盖掉「这行还没保存」
+  // The cursor is always on the new row (editing starts right after insert); the active-row background must not hide "this row is unsaved"
   assert.equal(resolveCanvasDataGridRowBase(theme, newRow, { isActive: true }), "row-new");
   assert.equal(resolveCanvasDataGridRowFill(theme, "row-new", { isActive: true, isDeleted: false, isSelected: false, isNew: true }), "row-new");
-  // 对照：普通行的活动底色与选中底色保持不变
+  // Control: active and selected backgrounds of normal rows stay unchanged
   assert.equal(resolveCanvasDataGridRowFill(theme, "bg-base", { isActive: true, isDeleted: false, isSelected: false }), "active-blue");
   assert.equal(resolveCanvasDataGridRowFill(theme, "row-new", { isActive: true, isDeleted: false, isSelected: true, isNew: true }), "selected-blue");
 });

@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/zookeeper:3.9.5
+    image: zookeeper:3.9.5
     container_name: dbx-zookeeper-3.9
     restart: always
     ports:

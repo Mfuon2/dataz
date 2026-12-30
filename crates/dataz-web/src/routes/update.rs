@@ -24,7 +24,7 @@ pub struct UpdateCheckParams {
 }
 
 pub async fn check_for_updates(Query(params): Query<UpdateCheckParams>) -> Result<Json<serde_json::Value>, AppError> {
-    let locale = params.locale.unwrap_or_else(|| "zh-CN".to_string());
+    let locale = params.locale.unwrap_or_else(|| "en".to_string());
     let info = update::check_update_info(
         &locale,
         params.source.unwrap_or_default(),

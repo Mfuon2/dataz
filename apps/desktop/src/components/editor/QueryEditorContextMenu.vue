@@ -388,7 +388,7 @@ const contextMenuItems = computed<ContextMenuItem[]>(() => {
       shortcut: "Mod+V",
     },
     {
-      // 显式入口：即使关闭了「粘贴时自动还原源码 SQL」设置也能使用
+      // Explicit entry: works even when the "Restore source SQL on paste" setting is off
       sidebarActionId: "editor.contextMenu.pasteRestoringSourceSql",
       label: t("editor.contextMenu.pasteRestoringSourceSql"),
       action: actions.pasteClipboardSqlRestoringSource,

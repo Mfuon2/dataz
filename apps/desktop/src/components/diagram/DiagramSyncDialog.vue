@@ -42,7 +42,7 @@ const structureCapabilities = computed(() => getTableStructureCapabilities(props
 const validationErrors = ref<string[]>([]);
 const sqlText = ref("");
 const warnings = ref<string[]>([]);
-// 仅 GIN 缺 opclass 警告阻断同步；其余降级类警告（如 “… not supported … ignored”）保持可继续。
+// Only the GIN missing-opclass warning blocks sync; other degradation warnings (e.g. "… not supported … ignored") still allow continuing.
 // Match the warning's stable semantic core ("has no operator class specified")
 // rather than its prefix, so rewording the leading "GIN index …" doesn't
 // silently disable the gate.

@@ -8,7 +8,6 @@ import { evaluateAgentVersionBump, getAgentVersionChanges, isAgentPublishRelevan
 const REPO = "Mfuon2/dataz";
 const PACKAGES_WORKFLOW = "mcp-release.yml";
 const APP_PUBLISH_WORKFLOW = "publish-packages.yml";
-const APP_CNB_SYNC_WORKFLOW = "sync-cnb-release-assets.yml";
 const APP_DOCKER_ROLLBACK_WORKFLOW = "rollback-docker-latest.yml";
 const PACKAGE_TAG_PREFIX = "packages-v";
 const AGENT_TAG_PREFIX = "agents-v";
@@ -57,6 +56,9 @@ let dryRun = false;
 let yes = false;
 let skipFetch = false;
 let force = false;
+// Comparison/tagging head: stays "HEAD" unless the checkout is behind
+// origin/stable, in which case fetchReleaseTags() switches it to "origin/stable".
+let releaseHeadRef = "HEAD";
 
 // NO_COLOR (https://no-color.org) wins, then FORCE_COLOR, then autodetect TTY.
 const USE_COLOR = !process.env.NO_COLOR && (process.stdout.isTTY || (process.env.FORCE_COLOR && process.env.FORCE_COLOR !== "0"));
@@ -189,7 +191,7 @@ async function releaseAgents(bump) {
   }
   console.log(kv("New agent tag", releaseTag, yellow));
   console.log(kv("Workflow", "Agents Release (.github/workflows/agents-release.yml)", magenta));
-  console.log(kv("Commands", `git tag ${releaseTag} && git push origin ${releaseTag}`, dim));
+  console.log(kv("Commands", `git tag ${releaseTag} ${releaseHeadRef} && git push origin ${releaseTag}`, dim));
 
   if (dryRun) {
     console.log(dim("Dry run only; tag was not created or pushed."));
@@ -198,7 +200,7 @@ async function releaseAgents(bump) {
 
   await confirmOrExit(`Confirm creating and pushing tag ${bold(releaseTag)}? [y/N] `);
 
-  run("git", ["tag", releaseTag], { stdio: "inherit" });
+  run("git", ["tag", releaseTag, releaseHeadRef], { stdio: "inherit" });
   run("git", ["push", "origin", releaseTag], { stdio: "inherit" });
   console.log(green(`Pushed ${releaseTag}; Agents Release will run from the tag push.`));
 }
@@ -229,15 +231,13 @@ async function publishApp(tagInput) {
 
 async function rollbackApp(tagInput) {
   const releaseTag = resolveRollbackTag(tagInput ?? (await promptRollbackTag()));
-  const publishArgs = ["workflow", "run", APP_PUBLISH_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`, "-f", "notify=false"];
-  const cnbArgs = ["workflow", "run", APP_CNB_SYNC_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`];
+  const publishArgs = ["workflow", "run", APP_PUBLISH_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`];
   const dockerArgs = ["workflow", "run", APP_DOCKER_ROLLBACK_WORKFLOW, "--repo", REPO, "-f", `tag=${releaseTag}`];
 
   console.log(kv("Release target", "Emergency app rollback", bold));
   console.log(kv("Rollback tag", releaseTag, yellow));
   console.log(yellow("This stops further rollout but does not downgrade clients that already installed a newer version."));
   console.log(kv("GitHub / R2 / Homebrew / Scoop", `gh ${publishArgs.join(" ")}`, dim));
-  console.log(kv("CNB release assets", `gh ${cnbArgs.join(" ")}`, dim));
   console.log(kv("Docker latest", `gh ${dockerArgs.join(" ")}`, dim));
 
   if (dryRun) {
@@ -245,7 +245,7 @@ async function rollbackApp(tagInput) {
     return;
   }
 
-  ensureGhWorkflowsReady([APP_PUBLISH_WORKFLOW, APP_CNB_SYNC_WORKFLOW, APP_DOCKER_ROLLBACK_WORKFLOW]);
+  ensureGhWorkflowsReady([APP_PUBLISH_WORKFLOW, APP_DOCKER_ROLLBACK_WORKFLOW]);
   const latestRelease = getGithubRelease();
   const rollbackRelease = getGithubRelease(releaseTag);
   validateRollbackRelease(rollbackRelease, latestRelease);
@@ -256,9 +256,8 @@ async function rollbackApp(tagInput) {
 
   // Dispatch existing credential-owning workflows instead of handling release secrets locally.
   run("gh", publishArgs, { stdio: "inherit" });
-  run("gh", cnbArgs, { stdio: "inherit" });
   run("gh", dockerArgs, { stdio: "inherit" });
-  console.log(green(`Triggered emergency rollback to ${releaseTag}. Monitor all three workflows before announcing completion.`));
+  console.log(green(`Triggered emergency rollback to ${releaseTag}. Monitor both workflows before announcing completion.`));
 }
 
 async function promptTarget() {
@@ -465,7 +464,7 @@ function getAgentReleaseStatus(latest = getLatestAgentTag()) {
     };
   }
 
-  const effectiveBaseline = resolveAgentReleaseBaseline({ prevTag: latest.tag });
+  const effectiveBaseline = resolveAgentReleaseBaseline({ prevTag: latest.tag, headRef: releaseHeadRef });
   const changedFiles = effectiveBaseline.changedFiles.filter((file) => AGENT_RELEASE_PATHS.some((path) => file === path || file.startsWith(path))).filter(isAgentPublishRelevantFile);
   return {
     needed: changedFiles.length > 0,
@@ -485,7 +484,7 @@ function getLatestAppTag() {
 }
 
 function getChangedFilesSince(ref, paths) {
-  const output = run("git", ["diff", "--name-only", `${ref}..HEAD`, "--", ...paths]).stdout.trim();
+  const output = run("git", ["diff", "--name-only", `${ref}..${releaseHeadRef}`, "--", ...paths]).stdout.trim();
   if (!output) return [];
   return output.split(/\r?\n/).filter(Boolean);
 }
@@ -661,6 +660,16 @@ function ensureGhWorkflowsReady(workflows) {
 
 function fetchReleaseTags() {
   run("git", ["fetch", "--quiet", "origin", "+refs/tags/v*:refs/tags/v*", "+refs/tags/packages-v*:refs/tags/packages-v*", "+refs/tags/agents-v*:refs/tags/agents-v*"]);
+  run("git", ["fetch", "--quiet", "origin", "+refs/heads/stable:refs/remotes/origin/stable"]);
+  // A stale checkout makes `tag..HEAD` diffs silently empty (false "no
+  // release needed") and would tag old code. When origin/stable has commits
+  // the local HEAD lacks, compare and tag origin/stable instead.
+  const behindCount = Number.parseInt(run("git", ["rev-list", "--count", "HEAD..origin/stable"]).stdout.trim(), 10);
+  if (behindCount > 0) {
+    releaseHeadRef = "origin/stable";
+    const remoteSha = run("git", ["rev-parse", "--short=9", "origin/stable"]).stdout.trim();
+    console.log(yellow(`Local checkout is ${behindCount} commit(s) behind origin/stable; comparing and tagging ${remoteSha} (origin/stable).`));
+  }
 }
 
 function run(command, commandArgs, options = {}) {

@@ -36,8 +36,8 @@ describe("visibleDatabasesDialogState", () => {
   });
 
   it("persists a match-all wildcard when every database, including system ones, is selected", () => {
-    // “显示系统库”后全选：不能存库名快照（新增库会丢失），也不能按未筛选保存
-    // （默认视图又会隐藏系统库），用全匹配通配符保持动态的全量可见。
+    // Select all after "Show system databases": must not store a snapshot of names (new databases would be lost), nor save as unfiltered
+    // (the default view hides system databases again); use a match-all wildcard to keep everything dynamically visible.
     expect(resolve([...allNames])).toEqual({ type: "set", databaseNames: undefined, patterns: ["%"] });
     expect(resolve([...allNames], { configuredPatterns: ["%"] })).toEqual({ type: "none" });
     expect(resolve([...allNames], { configured: [...allNames] })).toEqual({ type: "set", databaseNames: undefined, patterns: ["%"] });

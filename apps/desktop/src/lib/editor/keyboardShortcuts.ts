@@ -139,12 +139,12 @@ function matchesShortcutKey(event: ShortcutLikeEvent, key: string, platform = gl
     return true;
   }
 
-  // KeyboardEvent.code 回退：event.key 随布局/修饰键变形时按物理键位匹配
-  // （macOS Option+字母 → 变形字符如 ⌥W="∑"；俄文等非拉丁布局 → "Ц"）。
-  // 仅限 Alt 组合键场景
+  // KeyboardEvent.code fallback: match by physical key when event.key is transformed by layout/modifiers
+  // (macOS Option+letter → transformed characters such as ⌥W="∑"; non-Latin layouts such as Russian → "Ц").
+  // Alt combinations only
   if (event.altKey && /^Key[A-Z]$/.test(event.code ?? "") && /^[A-Z]$/i.test(key)) {
-    // 非 macOS 的 Ctrl+Alt 是 AltGr 特征：用户可能在输入字符（如波兰语
-    // AltGr+W → "ł"），按 code 强制匹配会让全局快捷键在打字时误触发
+    // Ctrl+Alt on non-macOS is the AltGr signature: the user may be typing a character (e.g. Polish
+    // AltGr+W → "ł"), and forcing a code match would trigger global shortcuts while typing
     if (!isMacShortcutPlatform(platform) && event.ctrlKey) return false;
     return event.code!.slice(3).toLowerCase() === key.toLowerCase();
   }
@@ -284,6 +284,10 @@ export function isCloseTabShortcut(event: ShortcutLikeEvent, shortcuts?: Partial
 
 export function isReopenClosedTabShortcut(event: ShortcutLikeEvent, shortcuts?: Partial<ShortcutSettings>): boolean {
   return matchesShortcut(event, actionShortcut("reopenClosedTab", shortcuts));
+}
+
+export function isOpenRecentTabsShortcut(event: ShortcutLikeEvent, shortcuts?: Partial<ShortcutSettings>): boolean {
+  return matchesShortcut(event, actionShortcut("openRecentTabs", shortcuts));
 }
 
 export function isOpenRecentTablesShortcut(event: ShortcutLikeEvent, shortcuts?: Partial<ShortcutSettings>): boolean {

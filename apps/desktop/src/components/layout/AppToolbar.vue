@@ -208,7 +208,7 @@ function saveWorkspaceWindowRename() {
   }
   workspaceWindowRenameTarget.value = undefined;
 }
-// The always-on-top control is opt-in (外观 → 工具栏): the right side of the
+// The always-on-top control is opt-in (Appearance → Toolbar): the right side of the
 // toolbar is the most crowded strip in the app. It stays visible while the
 // window is actually pinned even with the setting off, so turning the setting
 // off can never leave the user with a pinned window and no way to unpin it.
@@ -1027,7 +1027,7 @@ function setSqlLibraryMorphToBookmarkRef(el: unknown): void {
       <Button data-toolbar-item="driverManager" v-if="toolbarKey === 'driverManager' && !toolbarCollapsed && toolbarItems.driverManager" variant="ghost" size="sm" :class="[toolbarTextButtonClass, { 'bg-accent': showDriverStore }]" @click="emit('open-driver-store')">
         <Package class="h-3.5 w-3.5" />
         <span :class="toolbarTextLabelClass">{{ t("toolbar.driverManager") }}</span>
-        <!-- 小圆点仅提示"有可更新驱动"，具体数量交给对话框内标签页红点展示，避免工具栏长期挂红数字。 -->
+        <!-- The dot only signals "driver updates available"; the count is shown by the tab badge in the dialog, so the toolbar doesn't carry a red number permanently. -->
         <span v-if="agentDriverUpdateCount > 0" class="ml-0.5 inline-block h-2 w-2 rounded-full bg-red-500" :aria-label="t('toolbar.updatableDriverCount')" :title="t('toolbar.updatableDriverCount')" />
       </Button>
       <div data-toolbar-item="pluginCenter" v-if="toolbarKey === 'pluginCenter' && !toolbarCollapsed && (toolbarItems.pluginCenter || showPluginCenterShortcuts)" :ref="setPluginCenterGroup" class="flex shrink-0 items-center rounded-md" :class="{ 'bg-accent': showPluginCenter }">

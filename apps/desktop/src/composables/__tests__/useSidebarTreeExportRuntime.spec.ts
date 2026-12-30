@@ -104,7 +104,7 @@ describe("useSidebarTreeExportRuntime", () => {
       // The preview's own switch still does.
       structurePreviewDdlPreferences.value = { ...structurePreviewDdlPreferences.value, includeDdlStorage: true };
       await nextTick();
-      expect(structurePreviewSql.value).toContain("PCTFREE 20");
+      await vi.waitFor(() => expect(structurePreviewSql.value).toContain("PCTFREE 20"));
     } finally {
       scope.stop();
     }
@@ -486,6 +486,30 @@ describe("useSidebarTreeExportRuntime", () => {
     expect(toastMock).toHaveBeenCalledWith("grid.exported");
   });
 
+  it.each([true, false])("exports from the context target on the web (target is selected: %s)", async (targetIsSelected) => {
+    apiMock.exportMongodbQuery.mockResolvedValue(undefined);
+    const active = { id: "orders", type: "mongo-collection", label: "orders", connectionId: "conn-1", database: "shop" } as TreeNode;
+    const invoices = { ...active, id: "invoices", label: "invoices" };
+    const stock = { ...active, id: "stock", label: "stock" };
+    const runtime = useSidebarTreeExportRuntime({
+      activeNode: shallowRef(active),
+      connectionStore: { ensureConnected: vi.fn(), treeNodes: [active, invoices, stock], selectedTreeNodeIds: targetIsSelected ? [active.id, invoices.id] : [invoices.id, stock.id] } as never,
+      settingsStore: exportSettings() as never,
+      acceptedSelectionIds: () => null,
+    });
+
+    await runtime.exportMongoCollection("ndjson");
+
+    expect(apiMock.exportMongodbQuery.mock.calls.map(([request]) => [request.collection, request.filePath])).toEqual(
+      targetIsSelected
+        ? [
+            ["orders", "orders.ndjson"],
+            ["invoices", "invoices.ndjson"],
+          ]
+        : [["orders", "orders.ndjson"]],
+    );
+  });
+
   it.each(["bson", "bsonGzip"] as const)("exports an official-compatible %s collection dump", async (mode) => {
     apiMock.exportMongodbQuery.mockImplementation(async (_request, onProgress) => {
       onProgress({ exportId: "export-1", status: "done", documentsRead: 2, bytesWritten: 64, elapsedMs: 4 });
@@ -769,11 +793,11 @@ describe("useSidebarTreeExportRuntime", () => {
       acceptedSelectionIds: () => null,
     });
 
-    // 设置关闭（默认）：INSERT 目标省略库名，恢复脚本不受目标库影响 (#10771)。
+    // Setting off (default): INSERT targets omit the database name so the restore script doesn't depend on the target database (#10771).
     await runtime.exportData("sql");
     expect(apiMock.startTableExport).toHaveBeenLastCalledWith(expect.objectContaining({ format: "sql", omitDatabaseQualifier: true }), expect.any(Function));
 
-    // 设置开启：保留限定名。
+    // Setting on: keep qualified names.
     settingsStore.editorSettings.generateSqlIncludeDatabaseName = true;
     await runtime.exportData("sql");
     expect(apiMock.startTableExport).toHaveBeenLastCalledWith(expect.objectContaining({ format: "sql", omitDatabaseQualifier: false }), expect.any(Function));

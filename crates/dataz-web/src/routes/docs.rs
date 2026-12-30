@@ -239,6 +239,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: default_idle_timeout_secs(),
             manual_transaction_timeout_secs: default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: default_idle_disconnect_secs(),
             keepalive_interval_secs: default_keepalive_interval_secs(),
             ssl: false,
@@ -301,17 +302,17 @@ mod tests {
         let (state, _data_dir_guard) = test_web_state(Vec::new()).await;
         let data_dir = state.data_dir.clone();
 
-        // 未配置 docsNotesPath 时使用默认的 data_dir/docs-notes/<id>.json。
+        // Without docsNotesPath, the default data_dir/docs-notes/<id>.json is used.
         let config = postgres_config("conn-1", None);
         let path = notes_path_for(&state, &config).unwrap();
         assert_eq!(path, data_dir.join("docs-notes").join("conn-1.json"));
 
-        // 指向 docs-notes 内部的相对路径可用（仓库笔记工作流的受控形态）。
+        // A relative path inside docs-notes works (the controlled form of the repo notes workflow).
         let config = postgres_config("conn-1", Some("repo/notes.json"));
         let path = notes_path_for(&state, &config).unwrap();
         assert_eq!(path, data_dir.join("docs-notes").join("repo").join("notes.json"));
 
-        // ../ 逃逸与 default root 之外的绝对路径都拒绝：settings 写入不得变成任意文件覆盖。
+        // ../ escapes and absolute paths outside the default root are rejected: writing settings must not become an arbitrary file overwrite.
         let escaping = postgres_config("conn-1", Some("../escape.json"));
         assert!(notes_path_for(&state, &escaping).is_err());
         let absolute_outside = postgres_config("conn-1", Some(data_dir.join("escape.json").to_str().unwrap()));
@@ -324,21 +325,21 @@ mod tests {
         let (state, _data_dir_guard) = test_web_state(vec![repo_root.path().to_path_buf()]).await;
         let data_dir = state.data_dir.clone();
 
-        // allowlist 之外的绝对路径仍拒绝。
+        // Absolute paths outside the allowlist are still rejected.
         let outside = postgres_config("conn-1", Some(data_dir.join("escape.json").to_str().unwrap()));
         assert!(notes_path_for(&state, &outside).is_err());
 
-        // allowlist 之内的绝对路径放行（solo 部署把笔记指到仓库）。
+        // Absolute paths inside the allowlist are allowed (solo deployments point notes at a repo).
         let inside =
             postgres_config("conn-1", Some(repo_root.path().join("project").join("notes.json").to_str().unwrap()));
         let path = notes_path_for(&state, &inside).unwrap();
         assert_eq!(path, repo_root.path().join("project").join("notes.json"));
 
-        // root 本身也放行。
+        // The root itself is allowed too.
         let at_root = postgres_config("conn-1", Some(repo_root.path().to_str().unwrap()));
         assert_eq!(notes_path_for(&state, &at_root).unwrap(), repo_root.path());
 
-        // suffix 里的 `..` 爬出 root 仍拒绝。
+        // A `..` in the suffix that climbs out of the root is still rejected.
         let climbing = postgres_config(
             "conn-1",
             Some(repo_root.path().join("project").join("..").join("escape.json").to_str().unwrap()),

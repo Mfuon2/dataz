@@ -7,8 +7,8 @@
   "version": "1.0.0",
   "publisher": "Dataz",
   "description": "A complete Dataz plugin example with a native sidecar, events, workbench UI, connection provider, virtual filesystem provider, AI tools, and a result view that reads data through host.data:read.",
-  "source": "https://github.com/t8y2/dbx",
-  "homepage": "https://github.com/t8y2/dbx/tree/main/plugins/examples/hello-workbench",
+  "source": "https://github.com/Mfuon2/dataz",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/plugins/examples/hello-workbench",
   "engines": {
     "dbx": ">=0.5.68",
     "host_api": "^1.0"
@@ -117,52 +117,6 @@
     }
   ],
   "localizations": {
-    "zh-CN": {
-      "name": "Dataz Hello 工作台",
-      "description": "完整的 Dataz 插件示例，包含原生 Sidecar、事件、工作台界面、连接提供者、虚拟文件系统提供者、AI 工具，以及通过 host.data:read 读取数据的结果视图。",
-      "contributions": {
-        "dbx.example.hello.connection": {
-          "label": "Hello 连接",
-          "description": "演示插件如何声明连接字段，而无需在 Dataz 前端增加专用分支。",
-          "fields": {
-            "display_name": { "label": "连接名称" },
-            "host": { "label": "主机" },
-            "port": { "label": "端口" },
-            "greeting": { "label": "问候语" },
-            "api_token": { "label": "示例密钥令牌", "description": "保存在 Dataz connection_secrets 中，不会写入 config_json。" }
-          },
-          "actions": {
-            "suggest-greeting": { "label": "填入示例问候语", "description": "保存前调用插件 Sidecar，并把返回值回填到表单。" }
-          }
-        },
-        "dbx.example.hello.main": { "label": "Hello 工作台", "description": "托管在普通 Dataz 工作台标签页中的沙箱插件界面。" },
-        "dbx.example.hello.files": { "label": "Hello 虚拟文件", "description": "最小化的只读文件系统提供者契约示例。" },
-        "dbx.example.hello.rows": { "label": "Hello 结果行", "description": "通过 host.data:read 重新执行当前查询，演示需用户授权的插件数据访问。" }
-      }
-    },
-    "zh-TW": {
-      "name": "Dataz Hello 工作台",
-      "description": "完整的 Dataz 外掛範例，包含原生 Sidecar、事件、工作台介面、連線提供者、虛擬檔案系統提供者、AI 工具，以及透過 host.data:read 讀取資料的結果檢視。",
-      "contributions": {
-        "dbx.example.hello.connection": {
-          "label": "Hello 連線",
-          "description": "示範外掛如何宣告連線欄位，而不需要在 Dataz 前端增加專用分支。",
-          "fields": {
-            "display_name": { "label": "連線名稱" },
-            "host": { "label": "主機" },
-            "port": { "label": "連接埠" },
-            "greeting": { "label": "問候語" },
-            "api_token": { "label": "範例密鑰權杖", "description": "儲存在 Dataz connection_secrets 中，不會寫入 config_json。" }
-          },
-          "actions": {
-            "suggest-greeting": { "label": "填入範例問候語", "description": "儲存前呼叫外掛 Sidecar，並將回傳值填回表單。" }
-          }
-        },
-        "dbx.example.hello.main": { "label": "Hello 工作台", "description": "託管在一般 Dataz 工作台分頁中的沙箱外掛介面。" },
-        "dbx.example.hello.files": { "label": "Hello 虛擬檔案", "description": "最小化的唯讀檔案系統提供者契約範例。" },
-        "dbx.example.hello.rows": { "label": "Hello 結果列", "description": "透過 host.data:read 重新執行目前查詢，示範需使用者授權的外掛資料存取。" }
-      }
-    },
     "ja": {
       "name": "Dataz Hello ワークベンチ",
       "description": "ネイティブ Sidecar、イベント、ワークベンチ UI、接続プロバイダー、仮想ファイルシステムプロバイダー、AI ツール、host.data:read でデータを読む結果ビューを含む完全な Dataz プラグイン例です。",

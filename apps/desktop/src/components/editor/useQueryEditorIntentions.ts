@@ -1,3 +1,4 @@
+import { sqlDocumentText } from "@/lib/editor/sqlDocumentText";
 import { ref, onBeforeUnmount, type ShallowRef } from "vue";
 import type { EditorView as EditorViewType } from "@codemirror/view";
 import { analyzeIntentionActions, prepareExpandWildcardContext, buildExpandWildcardReplacement, type IntentionAction } from "@/lib/editor/sqlIntentionActions";
@@ -8,7 +9,7 @@ export // ==================== Intention Popup ====================
 
 interface IntentionPopupState {
   visible: boolean;
-  // 直接复用 IntentionAction 类型，避免手动重声明导致 replacements 等字段丢失（TS2551）
+  // Reuse the IntentionAction type directly; redeclaring it by hand loses fields such as replacements (TS2551)
   actions: IntentionAction[];
   position: { x: number; y: number };
   selectedIndex: number;
@@ -62,7 +63,7 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
 
     switch (action.kind) {
       case "expand_wildcard": {
-        const sql = currentView.state.doc.toString();
+        const sql = sqlDocumentText(currentView.state.doc);
         const cursor = currentView.state.selection.main.head;
         void (async () => {
           try {
@@ -84,7 +85,7 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
               return result.metadata.columns.map((c) => c.name);
             });
             const v = view.value;
-            if (!v || v.state.doc.toString() !== sql) return;
+            if (!v || sqlDocumentText(v.state.doc) !== sql) return;
             v.dispatch({ changes: { from: ctx.starSpan.start, to: ctx.starSpan.end, insert: replacement } });
           } catch {
             // metadata load failed
@@ -100,7 +101,7 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
         break;
 
       case "batch_qualify_identifiers": {
-        // 按从后往前的顺序逐一替换，避免 offset 漂移
+        // Replace one by one from back to front to avoid offset drift
         const reps = action.replacements ?? [];
         for (let i = reps.length - 1; i >= 0; i--) {
           const r = reps[i];
@@ -116,7 +117,7 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
   function handleSqlIntentionActions(currentView: EditorViewType): boolean {
     if (props.readOnly) return false;
     try {
-      const sql = currentView.state.doc.toString();
+      const sql = sqlDocumentText(currentView.state.doc);
       const sel = currentView.state.selection.main;
 
       const actions = analyzeIntentionActions({
@@ -129,11 +130,11 @@ export function useQueryEditorIntentions(options: QueryEditorIntentionsOptions) 
 
       if (actions.length === 0) return false;
 
-      // 计算光标视口坐标，用于定位弹出菜单
+      // Compute the cursor's viewport coordinates to position the popup menu
       const coords = currentView.coordsAtPos(sel.head);
       if (!coords) return false;
 
-      // 显示弹出菜单（参考 DataGrip Alt+Enter 意图操作弹出菜单）
+      // Show the popup menu (modeled on DataGrip's Alt+Enter intention popup)
       intentionPopup.value = {
         visible: true,
         actions,

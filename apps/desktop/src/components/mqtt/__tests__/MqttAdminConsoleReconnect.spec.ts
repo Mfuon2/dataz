@@ -101,7 +101,7 @@ async function setInputValue(input: HTMLInputElement, value: string) {
 }
 
 async function openNewSubscriptionDialog(container: HTMLElement) {
-  const button = Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent?.includes("新建订阅"));
+  const button = Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent?.includes("New subscription"));
   expect(button).toBeTruthy();
   button!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   await settleConsole();
@@ -127,8 +127,8 @@ beforeEach(async () => {
   mqttDeleteTopicConfigMock.mockReset();
   mqttClearMessagesMock.mockReset();
   mqttDeleteMessageMock.mockReset();
-  await loadLocaleMessages("zh-CN");
-  i18n.global.locale.value = "zh-CN";
+  await loadLocaleMessages("en");
+  i18n.global.locale.value = "en";
   vi.useFakeTimers();
 });
 

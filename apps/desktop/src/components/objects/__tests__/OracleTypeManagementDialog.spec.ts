@@ -131,7 +131,7 @@ async function mount(production = false, isCurrent = () => true, baseSource?: st
   const queryStore = useQueryStore();
   await queryStore.initOpenTabs();
   const { default: i18n, setLocale } = await import("@/i18n");
-  await setLocale("zh-CN");
+  await setLocale("ja");
   const { default: Dialog } = await import("../OracleTypeManagementDialog.vue");
   const requests = await import("@/lib/table/oracleTypeManagementRequest");
   host = document.createElement("div");

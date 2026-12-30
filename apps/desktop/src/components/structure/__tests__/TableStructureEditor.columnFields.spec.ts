@@ -200,7 +200,7 @@ vi.mock("@/composables/useToast", () => ({ useToast: () => ({ toast: mocks.toast
 vi.mock("@/lib/sql/sqlHighlighter", () => ({ createShikiSqlHighlighter: vi.fn(async () => (sql: string) => sql) }));
 vi.mock("@/lib/metadata/objectDdlCache", () => ({
   loadObjectDdl: mocks.loadObjectDdl,
-  invalidateObjectDdl: mocks.invalidateObjectDdl,
+  invalidateObjectDdlCache: mocks.invalidateObjectDdl,
 }));
 vi.mock("@/lib/metadata/objectMetadataCache", () => ({ loadObjectMetadataFacet: mocks.loadObjectMetadataFacet, invalidateObjectMetadataCache: mocks.invalidateObjectMetadataCache }));
 vi.mock("@/lib/metadata/tableMetadataCache", () => ({ invalidateTableMetadataCache: mocks.invalidateTableMetadataCache }));
@@ -354,7 +354,7 @@ describe("TableStructureEditor column search", () => {
 describe("TableStructureEditor column name whitespace", () => {
   // MySQL rejects identifiers that end with a space (ERROR 1166 "Incorrect column
   // name"), so a pasted name carrying a trailing space produced an unexecutable
-  // `ALTER TABLE ... CHANGE COLUMN ...` statement reported as "可执行".
+  // `ALTER TABLE ... CHANGE COLUMN ...` statement reported as "executable".
   it("trims a user-entered trailing space before the name reaches the DDL builder", async () => {
     await mountEditor(draftWithColumns([{ name: "device_app_face_status ", originalName: "app_auth_status" }]));
 

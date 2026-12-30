@@ -11,8 +11,8 @@ function installLocalStorage() {
   return data;
 }
 
-// queryStore 是巨型模块，每个用例 vi.resetModules() 后动态 import 需要数秒，
-// 显式放宽超时（与 queryStore.database-open.spec.ts 的做法一致）。
+// queryStore is a huge module; the dynamic import after vi.resetModules() in each case takes seconds,
+// so the timeout is raised explicitly (same as queryStore.database-open.spec.ts).
 const QUERY_STORE_TEST_TIMEOUT = 30_000;
 
 describe("queryStore MySQL Event create navigation", () => {

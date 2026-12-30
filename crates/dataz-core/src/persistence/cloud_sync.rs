@@ -22,10 +22,11 @@ pub use s3::{
 
 use crate::ai::AiConfigItem;
 use crate::connection_secrets::{
-    is_rocketmq_connection, normalize_rocketmq_credentials, plugin_connection_secret_key,
-    CASSANDRA_KEYSTORE_PASSWORD_KEY, CASSANDRA_TRUSTSTORE_PASSWORD_KEY, MQTT_AUTH_PASSWORD_KEY,
-    MQ_AUTH_API_KEY_VALUE_KEY, MQ_AUTH_CLIENT_SECRET_KEY, MQ_AUTH_PASSWORD_KEY, MQ_AUTH_TOKEN_KEY,
-    MQ_TOKEN_SIGNING_KEY, NACOS_AUTH_PASSWORD_KEY, NACOS_RNACOS_CONSOLE_PASSWORD_KEY, PLUGIN_CONNECTION_SECRET_PREFIX,
+    is_rocketmq_connection, normalize_rocketmq_credentials, plugin_connection_secret_key, rabbitmq_management_auth,
+    scrub_mq_management_secret, CASSANDRA_KEYSTORE_PASSWORD_KEY, CASSANDRA_TRUSTSTORE_PASSWORD_KEY,
+    MQTT_AUTH_PASSWORD_KEY, MQ_AUTH_API_KEY_VALUE_KEY, MQ_AUTH_CLIENT_SECRET_KEY, MQ_AUTH_PASSWORD_KEY,
+    MQ_AUTH_TOKEN_KEY, MQ_MANAGEMENT_PASSWORD_KEY, MQ_TOKEN_SIGNING_KEY, NACOS_AUTH_PASSWORD_KEY,
+    NACOS_RNACOS_CONSOLE_PASSWORD_KEY, PLUGIN_CONNECTION_SECRET_PREFIX,
 };
 use crate::models::connection::{ConnectionConfig, DatabaseType, TransportLayerConfig};
 use crate::saved_sql::SavedSqlLibrary;
@@ -60,6 +61,7 @@ const SECRET_KEYS: &[&str] = &[
     "init_script",
     MQ_AUTH_TOKEN_KEY,
     MQ_AUTH_PASSWORD_KEY,
+    MQ_MANAGEMENT_PASSWORD_KEY,
     MQ_AUTH_API_KEY_VALUE_KEY,
     MQ_AUTH_CLIENT_SECRET_KEY,
     MQ_TOKEN_SIGNING_KEY,
@@ -1448,6 +1450,11 @@ pub async fn apply_sync_snapshot_with_selection(
                     .connection_secrets
                     .iter()
                     .filter(|secret| {
+                        if secret.key == MQ_MANAGEMENT_PASSWORD_KEY {
+                            return connections.iter().any(|config| {
+                                config.id == secret.connection_id && rabbitmq_management_auth(config).is_some()
+                            });
+                        }
                         let forbidden_rocketmq_auth =
                             secret.key.starts_with(crate::connection_secrets::MQ_AUTH_SECRET_PREFIX)
                                 && connections.iter().any(|config| {
@@ -2465,20 +2472,19 @@ fn apply_mqtt_subscriptions(
     let mut seen_connections = HashSet::new();
     for entry in entries {
         if !seen_connections.insert(entry.connection_id.clone()) {
-            return Err(format!("重复的 MQTT 同步连接 ID: {}", entry.connection_id));
+            return Err(format!("Duplicate MQTT sync connection ID: {}", entry.connection_id));
         }
-        let config = connections
-            .iter_mut()
-            .find(|config| config.id == entry.connection_id)
-            .ok_or_else(|| format!("MQTT 同步配置引用了不存在的连接: {}", entry.connection_id))?;
+        let config = connections.iter_mut().find(|config| config.id == entry.connection_id).ok_or_else(|| {
+            format!("MQTT sync config references a connection that does not exist: {}", entry.connection_id)
+        })?;
         if config.db_type != DatabaseType::Mqtt {
-            return Err(format!("同步连接 {} 不是 MQTT 连接", entry.connection_id));
+            return Err(format!("Sync connection {} is not an MQTT connection", entry.connection_id));
         }
         validate_mqtt_subscriptions(config, &entry.subscriptions)?;
         let mut external = config.external_config.take().unwrap_or_else(|| serde_json::json!({}));
-        let object = external
-            .as_object_mut()
-            .ok_or_else(|| format!("MQTT 连接 {} 的 externalConfig 必须是 JSON 对象", entry.connection_id))?;
+        let object = external.as_object_mut().ok_or_else(|| {
+            format!("externalConfig of MQTT connection {} must be a JSON object", entry.connection_id)
+        })?;
         object
             .insert("savedTopics".to_string(), serde_json::to_value(&entry.subscriptions).map_err(|e| e.to_string())?);
         config.external_config = Some(external);
@@ -2537,16 +2543,22 @@ fn validate_mqtt_subscriptions(
     let mut topics = HashSet::new();
     for subscription in subscriptions {
         if !valid_mqtt_filter(&subscription.topic) {
-            return Err(format!("MQTT 连接 {} 包含无效 Topic Filter: {}", config.id, subscription.topic));
+            return Err(format!(
+                "MQTT connection {} contains an invalid topic filter: {}",
+                config.id, subscription.topic
+            ));
         }
         if !topics.insert(subscription.topic.clone()) {
-            return Err(format!("MQTT 连接 {} 包含重复 Topic Filter: {}", config.id, subscription.topic));
+            return Err(format!(
+                "MQTT connection {} contains a duplicate topic filter: {}",
+                config.id, subscription.topic
+            ));
         }
         if !matches!(subscription.qos.as_str(), "atmostonce" | "atleastonce" | "exactlyonce") {
-            return Err(format!("MQTT 连接 {} 包含无效 QoS: {}", config.id, subscription.qos));
+            return Err(format!("MQTT connection {} contains an invalid QoS: {}", config.id, subscription.qos));
         }
         if subscription.no_local && protocol != "v5" {
-            return Err(format!("MQTT 连接 {} 使用了 MQTT 3.x 不支持的 No Local", config.id));
+            return Err(format!("MQTT connection {} uses No Local, which MQTT 3.x does not support", config.id));
         }
     }
     Ok(())
@@ -2771,6 +2783,9 @@ async fn load_sync_credentials(storage: &Storage) -> Result<Vec<SyncCredentialSn
 }
 
 fn push_mq_external_config_secrets(secrets: &mut Vec<ConnectionSecretSnapshot>, config: &ConnectionConfig) {
+    if let Some(auth) = rabbitmq_management_auth(config) {
+        push_json_secret(secrets, &config.id, MQ_MANAGEMENT_PASSWORD_KEY, auth, "password");
+    }
     let Some(external_config) = config.external_config.as_ref() else {
         return;
     };
@@ -2808,6 +2823,7 @@ fn push_mqtt_external_config_secret(secrets: &mut Vec<ConnectionSecretSnapshot>,
 }
 
 fn scrub_mq_external_config_secrets(config: &mut ConnectionConfig) {
+    scrub_mq_management_secret(config);
     if config.db_type != DatabaseType::MessageQueue {
         return;
     }
@@ -3842,6 +3858,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: 0,
             ssl: false,
@@ -3926,14 +3943,14 @@ mod tests {
         assert!(tls.get("ca_cert_path").is_none());
         assert!(tls.get("client_cert_path").is_none());
         assert!(tls.get("client_key_path").is_none());
-        // 密码类字段不存在、也不会被误伤（Kafka TLS 无密码）。
+        // Password fields don't exist and can't be affected by mistake (Kafka TLS has no password).
         assert!(tls.get("truststore_password").is_none());
     }
 
     #[test]
     fn kafka_tls_paths_survive_cloud_restore() {
-        // 远端快照在上传时已清空路径字段，但 tls section 本身保留为空对象，
-        // 恢复时据此把本机路径回填回去。
+        // The remote snapshot cleared the path fields on upload, but the tls section itself is kept as an empty object,
+        // which tells restore to fill the local paths back in.
         let mut remote = kafka_mq_connection("kafka");
         remote.external_config = Some(serde_json::json!({ "systemKind": "kafka", "adminUrl": "", "tls": {} }));
         let local = kafka_mq_connection("kafka");
@@ -3980,6 +3997,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: 0,
             ssl: false,
@@ -4235,6 +4253,26 @@ mod tests {
     }
 
     #[test]
+    fn rabbitmq_sync_scrubs_and_collects_management_password_separately() {
+        let mut config = postgres_connection("rabbit", "");
+        config.db_type = DatabaseType::MessageQueue;
+        config.external_config = Some(serde_json::json!({
+            "systemKind": "rabbitmq",
+            "auth": {"kind": "basic", "username": "sender", "password": "app-pass"},
+            "managementAuth": {"username": "reader", "password": "mgmt-pass"}
+        }));
+        let mut secrets = Vec::new();
+        super::collect_connection_secrets(&mut secrets, &config, false).unwrap();
+        assert!(secrets.iter().any(|s| s.key == super::MQ_AUTH_PASSWORD_KEY && s.secret == "app-pass"));
+        assert!(secrets.iter().any(|s| s.key == super::MQ_MANAGEMENT_PASSWORD_KEY && s.secret == "mgmt-pass"));
+        scrub_connection_secrets(&mut config);
+        let external = config.external_config.unwrap();
+        assert_eq!(external["auth"]["password"], "");
+        assert_eq!(external["managementAuth"]["password"], "");
+        assert_eq!(external["managementAuth"]["username"], "reader");
+    }
+
+    #[test]
     fn rocketmq_legacy_sync_secrets_use_auth_and_never_leak_extra_copies() {
         let mut config = postgres_connection("rocket", "");
         config.db_type = DatabaseType::MessageQueue;
@@ -4360,6 +4398,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: 0,
             ssl: false,

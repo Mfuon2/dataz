@@ -38,7 +38,7 @@ const NONE: AiSqlActionFeedback = { level: "none" };
  * - Target tab on screen → `none`: the tab itself shows the result and error,
  *   and #9902 promises the workspace is never disturbed by an AI action.
  * - Target tab off screen → the error path is always visible, and the success
- *   path is announced with a `[查看]` reveal action; never an automatic switch.
+ *   path is announced with a `[View]` reveal action; never an automatic switch.
  */
 export function aiSqlActionFeedback(outcome: AiSqlActionOutcome, context: AiSqlActionFeedbackContext): AiSqlActionFeedback {
   if (outcome.status === "not-started") {

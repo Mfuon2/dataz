@@ -381,8 +381,8 @@ function parseMysqlCompoundRule(fragments: FilterFragment[], columns: readonly s
   return null;
 }
 
-/** 把「选中列名」映射到驱动上报的逐列声明类型（按结果列索引对齐），
- *  供 LIKE 文本族门控使用（#15448 复审）。 */
+/** Map the selected column names to the per-column declared types reported by the driver
+ *  (aligned by result column index), used to gate the LIKE text family (#15448 review). */
 export function structuredImportColumnTypesFor(selectedColumns: readonly string[], resultColumns: readonly string[], resultColumnTypes: readonly (string | undefined)[] | undefined): Array<string | undefined> {
   return selectedColumns.map((name) => {
     const index = resultColumns.indexOf(name);

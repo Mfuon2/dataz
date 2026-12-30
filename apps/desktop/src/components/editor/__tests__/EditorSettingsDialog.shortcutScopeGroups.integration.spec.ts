@@ -430,21 +430,21 @@ describe("EditorSettingsDialog shortcut scope grouping (behaviour)", () => {
 
     const search = shortcutsPane(host).querySelector<HTMLInputElement>('input[placeholder="settings.shortcutSearchPlaceholder"]')!;
 
-    // 搜索只留下 editTableStructure 一行：对方 viewTableDdl 被过滤掉，但冲突
-    // 判定仍基于全局绑定，这组重叠必须继续计入（恰好 1 组）。
+    // Search leaves only the editTableStructure row: its counterpart viewTableDdl is filtered out, but conflict
+    // detection still uses global bindings, so this overlap must still count (exactly 1 group).
     search.value = "shortcutEditTableStructure";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await flushAsyncUpdates();
     expect(rows(host).length).toBe(1);
     expect(crossBadge()!.textContent!.trim()).toBe("settings.shortcutCrossScopeBadge count=1");
 
-    // 无搜索结果：徽章随空结果隐藏。
+    // No search results: the badge hides with the empty result.
     search.value = "noSuchShortcutZZZ";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await flushAsyncUpdates();
     expect(crossBadge()).toBeNull();
 
-    // 清空搜索：恢复全局口径。
+    // Clear search: back to global counting.
     search.value = "";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await flushAsyncUpdates();
@@ -459,25 +459,25 @@ describe("EditorSettingsDialog shortcut scope grouping (behaviour)", () => {
     const conflictBadge = () => shortcutsPane(host).querySelector<HTMLElement>('span[class*="border-destructive/25"]');
     const search = shortcutsPane(host).querySelector<HTMLInputElement>('input[placeholder="settings.shortcutSearchPlaceholder"]')!;
 
-    // explainSql 与 formatSql 同属 editor 作用域：走真实捕获输入重绑成同键，
-    // 制造一组阻断冲突（草稿被改动后页脚门禁才会出现，与产品语义一致）。
+    // explainSql and formatSql share the editor scope: rebind them to the same key through real capture input,
+    // creating a blocking conflict (the footer gate only appears once the draft is modified, matching product semantics).
     rowFor(host, "explainSql").querySelector<HTMLButtonElement>("button")!.click();
     await flushAsyncUpdates();
     inputFor(host, "explainSql").dispatchEvent(shortcutKeyEvent(base.formatSql));
     await flushAsyncUpdates();
 
-    // 全局：冲突映射双向各记一行，2 项冲突（1 组重复）。
+    // Global: the conflict map records a row in each direction, 2 conflicts (1 duplicate group).
     expect(conflictBadge()!.textContent!.trim()).toBe("settings.shortcutConflictBadge count=2");
     expect(hasFooterBlockerReason(host)).toBe(true);
 
-    // 搜索只留 formatSql：对方 explainSql 不可见，但冲突真实存在，仍计入。
+    // Search leaves only formatSql: its counterpart explainSql is hidden, but the conflict is real and still counts.
     search.value = "shortcutFormatSql";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await flushAsyncUpdates();
     expect(conflictBadge()!.textContent!.trim()).toBe("settings.shortcutConflictBadge count=2");
     expect(hasFooterBlockerReason(host)).toBe(true);
 
-    // 当前结果无冲突：徽章隐藏，但页脚全局门禁不随搜索消失。
+    // No conflicts in the current results: the badge hides, but the footer's global gate doesn't disappear with search.
     search.value = "shortcutUndo";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await flushAsyncUpdates();

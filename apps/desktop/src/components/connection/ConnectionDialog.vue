@@ -157,7 +157,7 @@ import { appendConnectionErrorHints, isJdbcMissingRuntimeDependencyError, isMysq
 import { isSameConnectionPasswordTarget } from "@/lib/connection/connectionPassword";
 import { transportLayerDefaultName as sharedTransportLayerDefaultName, transportRouteSegments } from "@/lib/connection/transportRoute";
 import { buildCassandraExternalConfig, cassandraTlsConfigFromExternalConfig, type CassandraTlsConfig } from "@/lib/connection/cassandraTlsOptions";
-import { savedMysqlTlsFormFields, supportsMysqlTlsOptions as mysqlTlsOptionsSupported, supportsMysqlTlsTab } from "@/lib/connection/mysqlTlsCapabilities";
+import { mysqlTlsServerName, savedMysqlTlsFormFields, supportsMysqlTlsOptions as mysqlTlsOptionsSupported, supportsMysqlTlsTab } from "@/lib/connection/mysqlTlsCapabilities";
 import { copyDialogPasswordFieldValue, preventDialogDocumentSelectAll } from "@/lib/connection/dialogTextSelection";
 import { postgresLegacyTlsEnabled, postgresTlsModeForForm, setPostgresLegacyTlsEnabled } from "@/lib/connection/postgresTlsMode";
 import { buildMqKafkaConnectionExtra, mqKafkaConnectionTarget, resolveMqKafkaConnectionSource, type MqKafkaConnectionSource } from "@/lib/connection/mqKafkaConnection";
@@ -168,7 +168,7 @@ import { loadConnectionPickerFavorites, saveConnectionPickerFavorites, toggleCon
 import { buildRocketMqConfig, hydrateRocketMqConfig, isRocketMqConfigValid, rocketMqConnectionTarget } from "@/lib/connection/rocketmqConfig";
 import { normalizeRabbitmqAddresses, parseRabbitmqAddress } from "@/lib/connection/rabbitmqAddresses";
 import { pluginFieldHasValue as pluginFieldHasValueOf, pluginFieldIsRequired, pluginFieldIsVisible } from "@/lib/plugins/pluginFieldConditions";
-import { detectMqUiAuthKind, isMqAuthKindAllowedForSystem, type MqUiAuthKind } from "@/lib/connection/mqAuth";
+import { buildRabbitMqManagementAuth, detectMqUiAuthKind, isMqAuthKindAllowedForSystem, rabbitMqTestResults, type MqUiAuthKind } from "@/lib/connection/mqAuth";
 import { driverInstallProgressChannel, driverInstallProgressPercent, isDriverInstallProgressForOperation, requestAgentInstallCancellation, resolveAgentInstallOutcome, type DriverInstallProgress } from "@/lib/connection/driverInstallProgressUi";
 import { requiresSqlServerLegacyCompatibilityComponent, setSqlServerLegacyCompatibilityConfig, sqlServerUsesLegacyCompatibility, SQLSERVER_LEGACY_COMPATIBILITY_DRIVER_KEY } from "@/lib/connection/sqlServerLegacyCompatibility";
 import {
@@ -304,7 +304,7 @@ type DbCategory = { key: DbCategoryKey; title: string; options: DbOption[] };
 type DbPickerCategoryKey = DbCategoryKey | "favorites";
 type DbPickerCategory = Omit<DbCategory, "key"> & { key: DbPickerCategoryKey };
 type DialogStep = "select" | "config";
-export type ConfigTab = "connection" | "advanced" | "tls" | "transport";
+export type ConfigTab = "connection" | "advanced" | "tls" | "transport" | "parameters";
 type ProductionScope = "connection" | "databases";
 type MqTokenSigningMode = "none" | "hs256" | "rs256";
 type NacosAuthKind = NacosAuthConfig["kind"];
@@ -341,13 +341,11 @@ const IGNITE_CONNECTION_PROFILES: ReadonlyArray<{ value: IgniteConnectionProfile
   { value: "ignite3", title: "Ignite 3.x" },
 ];
 
-// The picker merges the Ignite 2.x/3.x cards into a single "Apache Ignite"
-// entry; the version is picked inside the connection form instead.
-const MERGED_PICKER_OPTION_FOR_TYPE: Record<string, string> = { ignite3: "ignite" };
+// These products expose one picker entry and select the profile inside the form.
+const MERGED_PICKER_OPTION_FOR_TYPE: Record<string, string> = { ignite3: "ignite", "polardb-postgres": "polardb" };
 const PICKER_SEARCH_ALIASES: Record<string, string[]> = {
   ignite: ["ignite3", "ignite 3"],
-  polardb: ["polar db"],
-  postgres: ["polardb for postgresql", "polardb postgresql", "polardb pg", "polar db"],
+  polardb: ["polar db", "polardb mysql", "polardb for mysql", "polardb for postgresql", "polardb postgresql", "polardb pg"],
 };
 
 type LegacyTransportFields = {
@@ -370,7 +368,7 @@ type LegacyTransportFields = {
 };
 type LegacyConnectionConfig = ConnectionConfig & LegacyTransportFields;
 type ConnectionForm = Omit<ConnectionConfig, "id">;
-type ConnectionTestState = ConnectionTestResult & { ok: boolean; scope?: "connection" | "ssh" };
+type ConnectionTestState = ConnectionTestResult & { ok: boolean; scope?: "connection" | "ssh"; rabbitmqEndpoints?: ReturnType<typeof rabbitMqTestResults> };
 type PluginActionStatus = { ok: boolean; message: string };
 type SaveConnectionOptions = { connectAfterSave?: boolean; closeOnSuccess?: boolean };
 
@@ -495,7 +493,7 @@ let testRunId = 0;
 let unlistenAgentInstallProgress: (() => void) | null = null;
 
 function initialConfigTab(): ConfigTab {
-  return props.initialTab ?? "connection";
+  return props.initialTab === "parameters" ? "connection" : (props.initialTab ?? "connection");
 }
 
 const defaultForm = (): ConnectionForm => ({
@@ -519,9 +517,10 @@ const defaultForm = (): ConnectionForm => ({
   query_timeout_inherit: true,
   write_timeout_secs: settingsStore.editorSettings.globalWriteTimeoutSecs,
   write_timeout_inherit: true,
+  mysql_connection_limit: 0,
   idle_timeout_secs: 60,
   manual_transaction_timeout_secs: DEFAULT_MANUAL_TRANSACTION_TIMEOUT_SECS,
-  // 空闲自动断开默认不启用（0）。
+  // Idle auto-disconnect is off by default (0).
   idle_disconnect_secs: settingsStore.editorSettings.globalIdleDisconnectSecs,
   idle_disconnect_inherit: true,
   keepalive_interval_secs: settingsStore.editorSettings.globalKeepaliveIntervalSecs,
@@ -960,9 +959,9 @@ function handleHostPaste(event: ClipboardEvent) {
 }
 
 /**
- * 「空闲自动断开」的软校验：开启后阈值若不大于「保持连接间隔」，保活探测还没来得及跑一次，
- * 连接就已经被关掉了，等于保活白开。这里只提示、不阻止保存——两者相等或更短的组合仍有
- * 合理场景（例如用户只是不想要保活），不该把配置挡在门外。
+ * Soft check for "idle auto-disconnect": if the threshold is not greater than the keep-alive interval,
+ * the connection is closed before the keep-alive probe ever runs, making keep-alive pointless. This only warns
+ * and does not block saving: equal or shorter values can be legitimate (e.g. the user doesn't want keep-alive).
  */
 const idleDisconnectKeepaliveWarning = computed(() => {
   const idle = form.value.idle_disconnect_inherit === true ? Number(editGlobalIdleDisconnectSecs.value) : Number(form.value.idle_disconnect_secs);
@@ -1003,7 +1002,7 @@ const oracleMode = computed(() => {
   if (mode === "sid" || mode === "descriptor_sid") return "sid";
   return "service_name";
 });
-/** 每次进入 OCI 模式只提醒一次 Instant Client 目录，避免反复点“测试”时刷屏。 */
+/** Remind about the Instant Client directory only once per OCI mode entry, so repeated "Test" clicks don't spam. */
 const oracleOciClientPathReminded = ref(false);
 const oceanbaseSubMode = ref<"mysql" | "oracle">("mysql");
 const h2ConnectionMode = ref<H2ConnectionMode>("file");
@@ -1035,14 +1034,14 @@ const selectedDbCategory = ref<DbPickerCategoryKey>("sql");
 const dbPickerTouchedSinceOpen = ref(false);
 const configTab = ref<ConfigTab>("connection");
 
-// 对话框拖动功能
+// Dialog dragging
 const dragOffset = ref({ x: 0, y: 0 });
 const isDraggingDialog = ref(false);
 const dragStartPos = ref({ x: 0, y: 0 });
 const dragStartOffset = ref({ x: 0, y: 0 });
 const activePointerId = ref<number | null>(null);
 
-// 计算对话框的定位样式（通过 transform 实现拖动）
+// Dialog position style (dragging is done via transform)
 const dialogContentStyle = computed(() => {
   if (isDraggingDialog.value || dragOffset.value.x !== 0 || dragOffset.value.y !== 0) {
     return {
@@ -1053,7 +1052,7 @@ const dialogContentStyle = computed(() => {
   return {};
 });
 
-// 开始拖动（在 DialogHeader 上按下鼠标/触摸）
+// Start dragging (mouse/touch down on DialogHeader)
 function onDialogHeaderPointerDown(e: PointerEvent) {
   if (e.button !== undefined && e.button !== 0) return;
   isDraggingDialog.value = true;
@@ -1063,7 +1062,7 @@ function onDialogHeaderPointerDown(e: PointerEvent) {
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 }
 
-// 拖动中
+// Dragging
 function onDialogHeaderPointerMove(e: PointerEvent) {
   if (!isDraggingDialog.value || e.pointerId !== activePointerId.value) return;
   const dx = e.clientX - dragStartPos.value.x;
@@ -1074,7 +1073,7 @@ function onDialogHeaderPointerMove(e: PointerEvent) {
   };
 }
 
-// 结束拖动
+// End dragging
 function onDialogHeaderPointerEnd(e: PointerEvent) {
   if (!isDraggingDialog.value || e.pointerId !== activePointerId.value) return;
   isDraggingDialog.value = false;
@@ -1082,18 +1081,18 @@ function onDialogHeaderPointerEnd(e: PointerEvent) {
   try {
     (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
   } catch {
-    // 忽略 release 失败的错误
+    // Ignore release failures
   }
 }
 
-// 重置拖动位置
+// Reset drag position
 function resetDialogDragOffset() {
   dragOffset.value = { x: 0, y: 0 };
   isDraggingDialog.value = false;
   activePointerId.value = null;
 }
 
-// 监听对话框 open 状态，重置位置
+// Reset position when the dialog opens
 watch(open, (isOpen) => {
   if (isOpen) {
     nextTick(() => resetDialogDragOffset());
@@ -1124,6 +1123,9 @@ const rocketMqFormFields = () => ({
 });
 const mqRabbitmqAddresses = ref("127.0.0.1:5672");
 const mqRabbitmqVirtualHost = ref("/");
+const mqRabbitmqSeparateManagement = ref(false);
+const mqRabbitmqManagementUsername = ref("");
+const mqRabbitmqManagementPassword = ref("");
 const mqKafkaBootstrapServers = ref("127.0.0.1:9092");
 const mqKafkaUseBootstrapForBrokers = ref(false);
 const mqKafkaZooKeeperServers = ref("");
@@ -1147,7 +1149,7 @@ const mqOauthScope = ref("");
 const mqTlsSkipVerify = ref(false);
 const mqPinnedVersion = ref(pinnedVersionToSelection(undefined));
 const kafkaTls = reactive<KafkaTlsConfig>(kafkaTlsFromExternalConfig(undefined));
-// mTLS 开关是派生态：由 cert/key 是否有值反推，不写入 external_config，旧连接零迁移。
+// The mTLS switch is derived from whether cert/key are set; not written to external_config, so old connections need no migration.
 const mqKafkaMtlsEnabled = ref(false);
 const mqTokenSigningMode = ref<MqTokenSigningMode>("none");
 const mqTokenSigningKey = ref("");
@@ -1197,7 +1199,7 @@ const mqKafkaTlsVisible = computed(() => {
   if (mqKafkaSecurityProtocol.value === "SSL" || mqKafkaSecurityProtocol.value === "SASL_SSL") return true;
   if (mqKafkaSecurityProtocol.value !== MQ_KAFKA_SECURITY_PROTOCOL_AUTO) return false;
   try {
-    // AUTO 协议下按 bootstrap 端口推断是否走 TLS；ZooKeeper 发现模式始终非 TLS。
+    // With AUTO protocol, infer TLS from the bootstrap port; ZooKeeper discovery mode is always non-TLS.
     return mqKafkaConnectionTarget({
       connectionSource: mqKafkaConnectionSource.value,
       bootstrapServers: mqKafkaBootstrapServers.value,
@@ -1533,6 +1535,10 @@ function resetMqFields(config?: Partial<MqAdminConfig>) {
   mqRocketmqManagementEnabled.value = rocketmq.managementEnabled;
   mqRabbitmqAddresses.value = mqExtraString(extra, "addresses") || "127.0.0.1:5672";
   mqRabbitmqVirtualHost.value = mqExtraString(extra, "virtualHost") || "/";
+  const managementAuth = systemKind === "rabbitmq" ? config?.managementAuth : undefined;
+  mqRabbitmqSeparateManagement.value = !!managementAuth;
+  mqRabbitmqManagementUsername.value = managementAuth?.username ?? "";
+  mqRabbitmqManagementPassword.value = managementAuth?.password ?? "";
   mqKafkaSecurityProtocol.value = mqExtraString(extra, "securityProtocol") || MQ_KAFKA_SECURITY_PROTOCOL_AUTO;
   mqKafkaSaslMechanism.value = mqExtraString(extra, "saslMechanism") || "PLAIN";
   mqKafkaKerberosPrincipal.value = parseJaasStringProperty(jaasConfig, "principal");
@@ -1540,9 +1546,9 @@ function resetMqFields(config?: Partial<MqAdminConfig>) {
   mqKafkaKerberosServiceName.value = typeof properties["sasl.kerberos.service.name"] === "string" ? properties["sasl.kerberos.service.name"] : "kafka";
   mqKafkaKrb5ConfPath.value = typeof properties["java.security.krb5.conf"] === "string" ? properties["java.security.krb5.conf"] : "";
   mqTlsSkipVerify.value = !!config?.tlsSkipVerify;
-  // Kafka TLS PEM 路径来自顶层 tls section；无 config 时返回全空，顺带清空表单。
+  // Kafka TLS PEM paths come from the top-level tls section; with no config return all empty, which also clears the form.
   Object.assign(kafkaTls, kafkaTlsFromExternalConfig(config));
-  // 开关由 cert/key 反推：任一非空即勾选，兼容已存三字段的旧连接。
+  // The switch is derived from cert/key: on if either is non-empty, compatible with old connections that store all three fields.
   mqKafkaMtlsEnabled.value = !!(kafkaTls.client_cert_path.trim() || kafkaTls.client_key_path.trim());
   mqPinnedVersion.value = pinnedVersionToSelection(config?.pinnedVersion);
   const auth = (config?.auth || { kind: "none" }) as MqAuth;
@@ -2325,9 +2331,9 @@ function buildMqAdminConfig(): MqAdminConfig {
       }
     }
     if (Object.keys(properties).length) extra.properties = properties;
-    // TLS 区只在协议实际启用 TLS 时参与构建与校验（与表单显隐用同一判据）：
-    // PLAINTEXT 等场景下隐藏字段里的残留值不应触发误拦截，tls 也不落盘。
-    // 开关关闭时 cert/key 不落盘；半套配置在此硬拦截，错误沿 requireMqField 同一展示路径。
+    // The TLS section is built and validated only when the protocol actually uses TLS (same rule as form visibility):
+    // leftover values in hidden fields (e.g. PLAINTEXT) must not cause false blocks, and tls is not persisted.
+    // With the switch off, cert/key are not persisted; a half-filled config is blocked here, shown via the same path as requireMqField.
     const kafkaTlsSection = mqKafkaTlsVisible.value ? buildKafkaTlsSection(kafkaTls, { clientCertEnabled: mqKafkaMtlsEnabled.value }) : { ok: true as const, tls: undefined };
     if (!kafkaTlsSection.ok) throw new Error(t(kafkaTlsSection.messageKey));
     return {
@@ -2359,6 +2365,7 @@ function buildMqAdminConfig(): MqAdminConfig {
       systemKind: "rabbitmq",
       adminUrl: mqAdminUrl.value.trim(),
       auth: buildMqAuth(),
+      managementAuth: buildRabbitMqManagementAuth(mqRabbitmqSeparateManagement.value, mqRabbitmqManagementUsername.value, mqRabbitmqManagementPassword.value, t("connection.mqRabbitmqManagementRequired")),
       tlsSkipVerify: mqTlsSkipVerify.value || undefined,
       extra,
     };
@@ -2792,7 +2799,7 @@ function applySavedDatabaseInfo(config: ConnectionConfig) {
 }
 
 function applySuccessfulConnectionTest(result: ConnectionTestResult, config: ConnectionConfig, sourceName: string) {
-  testResult.value = { ok: true, ...result };
+  testResult.value = { ok: true, ...result, rabbitmqEndpoints: rabbitMqTestResults(config.external_config as MqAdminConfig | undefined) };
   testedConfigFingerprint.value = connectionConfigFingerprint(config, sourceName);
   testedConfigId.value = config.id;
   testedGeneratedName.value = config.name;
@@ -3273,11 +3280,11 @@ function applyRequestedPluginProvider(target: PluginCenterFocus | null | undefin
 }
 
 /**
- * 深链指向插件连接（`type=ssh` 这类由插件注册的 `database_type`）时，选中该提供者并把
- * 链接上的通用字段（名称/主机/端口/用户/口令）落到插件表单。
+ * When a deep link targets a plugin connection (a plugin-registered `database_type` such as `type=ssh`), select that provider and
+ * apply the link's common fields (name/host/port/user/password) to the plugin form.
  *
- * 插件字段的 `binding` 与内置连接的通用字段一一对应，所以这里复用一个等价的
- * `ConnectionConfig` 交给 {@link pluginConnectionFormValues} 做绑定，而不是再实现一遍。
+ * Plugin field `binding`s map one-to-one to built-in common connection fields, so this reuses an equivalent
+ * `ConnectionConfig` with {@link pluginConnectionFormValues} for binding instead of reimplementing it.
  */
 function applyPluginConnectionPrefill(draft: ConnectionDeepLinkDraft): boolean {
   const target = draft.pluginProvider;
@@ -3333,6 +3340,23 @@ function switchOceanbaseMode(mode: "mysql" | "oracle") {
   resetTestState();
 }
 
+function switchPolarDbProfile(profile: "polardb" | "polardb-postgres") {
+  if (selectedType.value === profile) return;
+  const previous = selectedProfile();
+  const next = driverProfiles[profile];
+  // Keep custom endpoints and credentials, but don't pass driver-specific options to the other protocol.
+  applyProfile(profile, true);
+  if (form.value.port === previous.port) form.value.port = next.port;
+  if (form.value.username === previous.user) form.value.username = next.user;
+  form.value.url_params = next.urlParams || "";
+  form.value.connection_string = undefined;
+  form.value.default_schema = undefined;
+  connectionUrlInput.value = "";
+  appliedConnectionUrlInput.value = "";
+  resetTestState();
+  resetVisibleSchemasState();
+}
+
 const gbaseFormProfile = computed(() => gbaseProfileFromConfig(form.value));
 
 function switchGbaseProfile(profile: GbaseProfile) {
@@ -3345,8 +3369,8 @@ let applyingConnectionUpdate = false;
 let appliedConnectionUpdate: ConnectionEditPrefill | null = null;
 
 /**
- * 免确认保存的去重键。必须早于下面这个 `immediate` watcher 声明——更新链接的
- * 自动保存就在该 watcher 里触发，晚声明会命中 TDZ。
+ * Dedup key for confirmation-free saves. Must be declared before the `immediate` watcher below: the update link's
+ * auto-save fires inside that watcher, so declaring it later hits the TDZ.
  */
 const submittedAutoCreatePrefillKey = ref<string | null>(null);
 
@@ -3425,6 +3449,7 @@ watch(
         query_timeout_inherit: config.query_timeout_inherit === true,
         write_timeout_secs: config.write_timeout_inherit === true ? settingsStore.editorSettings.globalWriteTimeoutSecs : (config.write_timeout_secs ?? DEFAULT_WRITE_TIMEOUT_SECS),
         write_timeout_inherit: config.write_timeout_inherit === true,
+        mysql_connection_limit: config.mysql_connection_limit ?? 0,
         idle_timeout_secs: config.idle_timeout_secs ?? 60,
         manual_transaction_timeout_secs: normalizeManualTransactionTimeoutSecs(config.manual_transaction_timeout_secs),
         idle_disconnect_secs: config.idle_disconnect_inherit === true ? settingsStore.editorSettings.globalIdleDisconnectSecs : (config.idle_disconnect_secs ?? 0),
@@ -3469,8 +3494,8 @@ watch(
         production_badge_scope: sidebarProductionBadgeScope(config),
         watermark: config.watermark,
         visible_databases: config.visible_databases,
-        // 通配符筛选由侧栏弹窗维护；编辑连接时也要带上，否则保存会把它清掉，
-        // “显示全部（含系统库）”的 `%` 也会在下次打开编辑器时丢失。
+        // Wildcard filters are maintained by the sidebar dialog; keep them when editing the connection, otherwise saving clears them
+        // and the `%` from "Show all (including system databases)" is lost the next time the editor opens.
         visible_database_patterns: config.visible_database_patterns,
         visible_schemas: config.visible_schemas,
         save_password: config.save_password !== false,
@@ -3560,6 +3585,7 @@ watch(
       customDriverName.value = isCustomCompatibleProfile() ? config.driver_label || "" : "";
       dialogStep.value = "config";
       configTab.value = initialConfigTab();
+      parameterEditorOpen.value = isOpen && props.initialTab === "parameters";
       if (connectionUpdate) {
         finishApplyingConnectionUpdate();
         if (connectionUpdate.source !== "plugin") submitUpdateIfAutoConfirmed(connectionUpdate);
@@ -3615,8 +3641,8 @@ watch(
   },
 );
 
-// 删除连接时若开启了「记住连接名与数据库」，新建同名**同类型**连接会自动选中记住的数据库。
-// 只在数据库字段为空、或仍是上一次自动回填的值时才覆盖，避免抢走用户手输的内容。
+// If "remember connection name and database" was on when a connection was deleted, a new connection with the same name **and type** auto-selects the remembered database.
+// Only overwrite when the database field is empty or still holds the last auto-filled value, so user input isn't clobbered.
 const lastRememberedDatabaseAutofill = ref("");
 watch(
   () => [open.value, editingId.value, form.value.name, form.value.db_type] as const,
@@ -3735,6 +3761,16 @@ function selectDbTypeFromPicker(value: string) {
 }
 
 function onDbTypeChange(val: string) {
+  if (val === "polardb") {
+    // An edition-specific search opens that mode directly. Returning to the same card keeps any edits.
+    const query = dbSearchQuery.value;
+    const profile = /\b(?:pg|postgres(?:ql)?)\b/i.test(query) ? "polardb-postgres" : "polardb";
+    if (isPickerOptionSelected("polardb")) {
+      if (profile === "polardb-postgres" || /\bmysql\b/i.test(query)) switchPolarDbProfile(profile);
+      return;
+    }
+    val = profile;
+  }
   if (!editingId.value && val === selectedType.value) return;
   if (!editingId.value) {
     resetForm({ preservePickerState: true });
@@ -3785,6 +3821,11 @@ function switchH2ConnectionMode(mode: H2ConnectionMode) {
   resetTestState();
 }
 
+function switchDuckDbEngine(profile: "duckdb" | "duckdb-2") {
+  form.value.driver_profile = profile;
+  resetTestState();
+}
+
 function switchEtcdApiVersion(profile: "etcd" | "etcd-v2") {
   form.value.driver_profile = profile;
   resetTestState();
@@ -3817,9 +3858,9 @@ function switchH2DriverProfile(profile: "h2" | "h2-v1" | "h2-v2" | "h2-v3" | "h2
  * lives in the global settings on purpose — one configuration is shared by
  * every OCI connection, and new OCI connections backfill it automatically.
  */
-// OCI（thick）驱动目前只发布 Windows x64 产物：非 Windows 平台不显示模式切换，
-// 避免用户选到无法安装的驱动。已保存的 OCI 连接仍按原样打开（连接时会得到
-// 明确的“驱动未安装”错误），并把 Thin 按钮留在原地便于切回。
+// The OCI (thick) driver currently ships only for Windows x64: hide the mode switch on other platforms
+// so users can't pick a driver that can't be installed. Saved OCI connections still open as-is (connecting gives
+// a clear "driver not installed" error), and the Thin button stays in place to switch back.
 const oracleOciDriverSelectable = isWindows();
 
 function switchOracleDriverMode(mode: "thin" | "oci") {
@@ -3898,9 +3939,9 @@ async function saveOciNlsLangAsGlobalDefault() {
 }
 
 /**
- * 连接级 TNS_ADMIN（tnsnames.ora / sqlnet.ora / 钱包目录）：留空跟随全局默认，
- * 填写后本连接使用自己的目录——ADB 钱包、sqlnet.ora 网络选项因此不依赖
- * TNS 连接方式。目录同样是进程级的，随 agent 启动注入。
+ * Per-connection TNS_ADMIN (tnsnames.ora / sqlnet.ora / wallet directory): empty follows the global default;
+ * when set, this connection uses its own directory, so ADB wallets and sqlnet.ora network options don't depend on
+ * the TNS connection method. The directory is also process-level and injected when the agent starts.
  */
 const oracleOciTnsAdminPlaceholder = computed(() => {
   const globalValue = settingsStore.editorSettings.oracleOciTnsAdmin?.trim();
@@ -4097,11 +4138,10 @@ function isPickerOptionSelected(optionValue: string): boolean {
 }
 
 const selectedDbOptionIsVisible = computed(() => visibleDbCategories.value.some((category) => category.options.some((option) => isPickerOptionSelected(option.value))));
-const selectedDatabaseTypeLabel = computed(() => (selectedType.value === "polardb" ? (dbOptions.find((option) => option.value === "polardb")?.label ?? selectedProfile().label) : selectedProfile().label));
+const selectedDatabaseTypeLabel = computed(() => (isPickerOptionSelected("polardb") ? driverProfiles.polardb.label : selectedProfile().label));
 const showPolarDbPickerHint = computed(() => {
-  if (selectedType.value === "polardb" && selectedDbOptionIsVisible.value) return true;
-  if (!/\bpolar/i.test(dbSearchQuery.value)) return false;
-  return visibleDbCategories.value.some((category) => category.options.some((option) => option.value === "polardb" || option.value === "postgres"));
+  if (isPickerOptionSelected("polardb") && selectedDbOptionIsVisible.value) return true;
+  return /\bpolar/i.test(dbSearchQuery.value) && visibleDbCategories.value.some((category) => category.options.some((option) => option.value === "polardb"));
 });
 
 function selectDbCategory(category: DbPickerCategoryKey) {
@@ -4211,6 +4251,8 @@ const filePathPlaceholder = computed(() => {
   return "/path/to/database.db or :memory:";
 });
 const supportsMemoryDatabasePath = computed(() => form.value.db_type === "sqlite" || form.value.db_type === "duckdb");
+const defaultDuckdbEngineVersion = "1.5.6";
+const duckdbUsesPreviewEngine = computed(() => form.value.db_type === "duckdb" && form.value.driver_profile === "duckdb-2");
 const sqliteExtensionPaths = computed({
   get: () => sqliteExtensionPathsFromParams(form.value.url_params),
   set: (value: string) => {
@@ -4297,8 +4339,9 @@ const damengSslProtocol = computed({
     form.value.url_params = applyDamengSslUrlParams(form.value.url_params, true, current.sslFilesPath, current.sslKeystorePassword, value);
   },
 });
+const mysqlServerName = computed(() => mysqlTlsServerName(form.value.url_params));
 const mysqlTlsMode = computed({
-  get: () => mysqlTlsModeFromParams(form.value.url_params, form.value.ssl),
+  get: () => (mysqlServerName.value ? "verify_identity" : mysqlTlsModeFromParams(form.value.url_params, form.value.ssl)),
   set: (value: string) => {
     form.value.ssl = value !== "preferred" && value !== "disabled";
     form.value.url_params = applyMysqlTlsMode(form.value.url_params, value);
@@ -4351,9 +4394,9 @@ const postgresClientKeyPath = computed({
     form.value.url_params = setUrlParam(form.value.url_params, "sslkey", value);
   },
 });
-// Firebird 的 Java 驱动（Jaybird）默认按 JVM 编码（UTF-8）解码 CHARACTER SET NONE
-// 字段，历史数据若以 GBK 等编码存放就会显示为乱码。这里把连接字符集映射到 JDBC URL 的
-// charSet 参数（复用通用 URL 参数通道），交给用户按数据实际编码选择。
+// Firebird's Java driver (Jaybird) decodes CHARACTER SET NONE columns using the JVM encoding (UTF-8) by default,
+// so legacy data stored as GBK etc. shows up garbled. Map the connection charset to the JDBC URL
+// charSet parameter (via the generic URL parameter channel) so users can choose the actual data encoding.
 const FIREBIRD_CHARSET_OPTIONS = ["UTF8", "GBK", "GB18030", "BIG5", "ISO8859_1", "Cp1252"];
 const firebirdCharsetItems = computed(() => {
   const current = getUrlParam(form.value.url_params, "charSet");
@@ -4501,12 +4544,12 @@ function hasNacosNamespaceScopeForSave(): boolean {
 }
 const canChooseVisibleDatabases = computed(() => !canChooseVisibleNacosNamespaces.value && connectionCanChooseVisibleDatabases(form.value));
 const visibleFilterUsesSchemas = computed(() => connectionUsesVisibleSchemaFilter(form.value));
-// 这里没有通配符输入框，只展示和锁定可见对象过滤器里配置的通配符；schema 模式下的通配符是内部兜底，不算用户筛选。
+// No wildcard input here; only show and lock the wildcards from the visible-object filter. The schema-mode wildcard is an internal fallback, not a user filter.
 const visibleDatabaseUserPatterns = computed(() => (visibleFilterUsesSchemas.value ? [] : visibleDatabasePatternsWithoutMatchAll(form.value.visible_database_patterns)));
 const hasVisibleDatabaseFilter = computed(() => Array.isArray(form.value.visible_databases) || visibleDatabaseUserPatterns.value.length > 0);
 const visibleDatabaseSummary = computed(() => {
   const configured = form.value.visible_databases;
-  // 只有通配符时也要显示成已筛选，否则按钮看起来像没有设置过滤（#14221）。
+  // A wildcard alone must also show as filtered, otherwise the button looks unfiltered (#14221).
   if (visibleDatabaseUserPatterns.value.length > 0) {
     return t("visibleDatabases.selectedCount", { selected: filterVisibleDatabaseNames(visibleDatabaseNames.value, configured, visibleDatabaseUserPatterns.value).length, total: visibleDatabaseNames.value.length });
   }
@@ -5039,7 +5082,7 @@ async function testConnection() {
       configTab.value = "advanced";
     }
     clearTestedConnectionInfo();
-    testResult.value = { ok: false, message };
+    testResult.value = { ok: false, message, rabbitmqEndpoints: rabbitMqTestResults(config?.external_config as MqAdminConfig | undefined, initialRawMessage) };
     showConnectionError(message);
   } finally {
     if (runId === testRunId) {
@@ -5415,7 +5458,7 @@ function connectionConfigForSubmit(id: string, generatedName = "", validatePlugi
     config.read_only = form.value.read_only;
     config.save_password = form.value.save_password;
     config.one_time = form.value.one_time;
-    // 生产保护只拦截 SQL/数据编辑路径，插件连接走不到；表单已隐藏该区块，提交时清掉历史残留标志。
+    // Production protection only guards SQL/data editing paths, which plugin connections never reach; the form hides this section, so clear any leftover flag on submit.
     config.is_production = false;
     config.production_databases = [];
   } else {
@@ -5506,7 +5549,7 @@ function connectionConfigForSubmit(id: string, generatedName = "", validatePlugi
     config.connection_string = undefined;
   }
   if (config.db_type === "oracle" && config.driver_profile === "oci" && !settingsStore.editorSettings.oracleOciClientPath?.trim() && !oracleOciClientPathReminded.value) {
-    // 非阻断提醒：没有配置 Instant Client 目录时，agent 进程只能依赖系统 PATH 里已有的 oci.dll。
+    // Non-blocking reminder: without an Instant Client directory, the agent process can only rely on an oci.dll already on the system PATH.
     oracleOciClientPathReminded.value = true;
     toast(t("connection.oracleOciClientPathMissing"), 5000);
   }
@@ -5576,7 +5619,7 @@ function connectionConfigForSubmit(id: string, generatedName = "", validatePlugi
     config.connection_string = undefined;
     config.url_params = "";
   } else if (config.db_type === "cassandra") {
-    // Go 侧在配置了 truststore/keystore 时会自动启用 TLS，前端保持一致：有 store 配置就不丢弃 external_config。
+    // The Go side enables TLS automatically when a truststore/keystore is configured; match that here: keep external_config if any store is set.
     const cassandraHasTlsStore = Boolean(cassandraTls.truststore_path.trim() || cassandraTls.truststore_password) || Boolean(cassandraTls.keystore_path.trim() || cassandraTls.keystore_password);
     if (!config.ssl && !cassandraHasTlsStore) {
       config.external_config = undefined;
@@ -6653,12 +6696,12 @@ function showAllVisibleDatabases() {
   if (visibleFilterUsesSchemas.value) {
     handleDraftSchemasShowAll();
     form.value.visible_databases = undefined;
-    // schema 模式下的兜底通配符同样会重新隐藏对象；"显示全部"要一并清掉。
+    // The schema-mode fallback wildcard also re-hides objects; "Show all" must clear it too.
     form.value.visible_database_patterns = undefined;
   } else {
     form.value.visible_databases = undefined;
-    // 未筛选时系统库默认隐藏。用户展开系统库后点“显示全部”，说明全选范围包含系统库：
-    // 用全匹配通配符记住这一意图，既不冻结当前库名，之后新建的库也仍然自动可见。
+    // System databases are hidden by default when unfiltered. If the user expanded them and clicked "Show all", the selection includes system databases:
+    // remember that intent with a match-all wildcard, which doesn't freeze the current names, so databases created later stay visible.
     form.value.visible_database_patterns = visibleDatabaseShowSystem.value && visibleDatabaseHasSystemObjects.value ? [MATCH_ALL_VISIBLE_DATABASE_PATTERN] : undefined;
   }
   visibleDatabaseSelection.value = new Set();
@@ -6676,7 +6719,7 @@ function saveVisibleDatabaseSelection() {
       [key]: normalizeVisibleSchemaSelection([...visibleDatabaseSelection.value], visibleDatabaseNames.value),
     };
   } else {
-    // "全选"等价于不筛选：存成当时的库名快照会让之后新建的库永远看不到。
+    // "Select all" means no filter: storing a snapshot of current names would hide databases created later forever.
     const action = resolveVisibleDatabaseSaveAction({
       selection: visibleDatabaseSelection.value,
       allNames: visibleDatabaseNames.value,
@@ -6896,14 +6939,14 @@ function prefillDraftKey(draft: ConnectionDeepLinkDraft) {
 }
 
 /**
- * 免确认保存连接深链。
+ * Save connection deep links without confirmation.
  *
- * `one_time` 临时连接一直是自动提交的；设置项 `deepLinkConnectionConfirmMode`
- * 打开对应形态后，新建（`create`）与带 `id` 的更新（`update`）链接也走同一条路径：
- * 弹窗完成预填后立刻保存，用户不需要再点确认。
+ * `one_time` temporary connections have always auto-submitted; when the `deepLinkConnectionConfirmMode` setting
+ * enables the matching mode, create (`create`) and update-with-`id` (`update`) links take the same path:
+ * save immediately once the dialog has prefilled, with no confirm click needed.
  *
- * 仍然复用弹窗自己的 `save()`，因此驱动安装、URL 解析、校验等逻辑与手动保存完全一致；
- * 一旦校验失败，`save()` 返回 false 且弹窗保持打开，用户可以继续手动补全。
+ * This still reuses the dialog's own `save()`, so driver install, URL parsing and validation match a manual save exactly;
+ * if validation fails, `save()` returns false and the dialog stays open for the user to finish manually.
  */
 function submitPrefillIfAutoConfirmed(draft: ConnectionDeepLinkDraft) {
   if (!shouldAutoConfirmConnectionPrefill(draft, settingsStore.editorSettings.deepLinkConnectionConfirmMode)) return;
@@ -6913,13 +6956,13 @@ function submitPrefillIfAutoConfirmed(draft: ConnectionDeepLinkDraft) {
   void nextTick(() => save());
 }
 
-/** 带 `id` 的更新链接：预填完成后按设置决定是否直接保存。 */
+/** Update links with `id`: after prefilling, save directly depending on the setting. */
 function submitUpdateIfAutoConfirmed(update: ConnectionDeepLinkUpdate) {
   if (!shouldAutoConfirmConnectionDeepLink("update", settingsStore.editorSettings.deepLinkConnectionConfirmMode)) return;
   const key = `update:${update.connectionId}:${JSON.stringify(update.patch)}`;
   if (submittedAutoCreatePrefillKey.value === key) return;
   submittedAutoCreatePrefillKey.value = key;
-  // 让表单 watcher 先跑完一轮派生字段归一化，再按当前表单内容保存。
+  // Let the form watchers finish one round of derived-field normalization, then save the current form.
   void nextTick(() => save());
 }
 
@@ -6990,10 +7033,10 @@ function applyConnectionDraftToForm(draft: ConnectionDeepLinkDraft): boolean {
 }
 
 /**
- * 插件深链的预填必须等 `listPlugins` 返回，否则选中提供者时插件表还是空的。
+ * Plugin deep-link prefill must wait for `listPlugins`, otherwise the plugin list is still empty when selecting the provider.
  *
- * `notifyFailure` 只在「插件表已经就绪」的调用点为真：此时仍然找不到提供者说明插件
- * 没装或被禁用，需要告诉用户，而不是静默留一个空表单。
+ * `notifyFailure` is true only at call sites where the plugin list is ready: a provider still missing then means the plugin
+ * is not installed or is disabled, so tell the user instead of silently leaving an empty form.
  */
 function applyDeferredPluginConnectionPrefill(notifyFailure = true): boolean {
   const draft = props.prefillConfig;
@@ -7009,8 +7052,8 @@ function applyDeferredPluginConnectionPrefill(notifyFailure = true): boolean {
 function applyConnectionPrefill(draft: ConnectionDeepLinkDraft) {
   resetForm();
   if (draft.pluginProvider) {
-    // 插件表在这里可能还没加载完（首次打开时 `installedPlugins` 为空），
-    // 因此先等插件就绪再落表单，避免预填成一条没有 provider 的连接。
+    // The plugin list may not be loaded yet here (`installedPlugins` is empty on first open),
+    // so wait for plugins before filling the form, to avoid prefilling a connection with no provider.
     if (!applyDeferredPluginConnectionPrefill(false)) {
       void loadInstalledPlugins().then(() => applyDeferredPluginConnectionPrefill());
     }
@@ -8324,6 +8367,14 @@ function openExternalUrl(url: string) {
                   </div>
                 </div>
 
+                <div v-if="isPickerOptionSelected('polardb')" class="grid grid-cols-4 items-center gap-4">
+                  <Label :class="connectionLabelSmallClass">{{ t("connection.mode") }}</Label>
+                  <div class="col-span-3 flex flex-wrap gap-2" role="group" :aria-label="t('connection.mode')">
+                    <Button size="sm" :variant="selectedType === 'polardb' ? 'default' : 'outline'" :aria-pressed="selectedType === 'polardb'" @click="switchPolarDbProfile('polardb')">MySQL</Button>
+                    <Button size="sm" :variant="selectedType === 'polardb-postgres' ? 'default' : 'outline'" :aria-pressed="selectedType === 'polardb-postgres'" @click="switchPolarDbProfile('polardb-postgres')">PostgreSQL</Button>
+                  </div>
+                </div>
+
                 <div v-if="selectedType === 'gbase'" class="grid grid-cols-4 items-center gap-4">
                   <Label :class="connectionLabelSmallClass">{{ t("connection.version") }}</Label>
                   <div class="col-span-3 flex gap-2">
@@ -8340,8 +8391,8 @@ function openExternalUrl(url: string) {
 
                 <div class="grid grid-cols-4 items-center gap-4">
                   <Label :class="connectionLabelClass">{{ t("connection.color") }}</Label>
-                  <div class="col-span-3 flex min-w-0 items-center">
-                    <div class="flex shrink-0 items-center gap-1.5">
+                  <div class="col-span-3 flex min-w-0 flex-wrap items-center gap-y-2">
+                    <div class="flex max-w-full flex-wrap items-center gap-1.5">
                       <button
                         v-for="color in colorOptions"
                         :key="color.value || 'none'"
@@ -8637,6 +8688,18 @@ function openExternalUrl(url: string) {
                         </p>
                       </div>
                     </div>
+                    <div v-if="form.db_type === 'duckdb'" class="grid grid-cols-4 items-start gap-4">
+                      <Label :class="connectionLabelTopClass">{{ t("connection.duckdbEngine") }}</Label>
+                      <div class="col-span-3 space-y-1.5">
+                        <div class="flex flex-wrap gap-2">
+                          <Button size="sm" :variant="duckdbUsesPreviewEngine ? 'outline' : 'default'" @click="switchDuckDbEngine('duckdb')">DuckDB {{ defaultDuckdbEngineVersion }}</Button>
+                          <Button size="sm" :variant="duckdbUsesPreviewEngine ? 'default' : 'outline'" @click="switchDuckDbEngine('duckdb-2')">DuckDB 2.0.1</Button>
+                        </div>
+                        <p v-if="duckdbUsesPreviewEngine" class="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-amber-700 dark:text-amber-400">
+                          {{ t("connection.duckdbEnginePreviewHint", { defaultVersion: defaultDuckdbEngineVersion }) }}
+                        </p>
+                      </div>
+                    </div>
                     <div v-if="form.db_type === 'sqlite' && sqliteUsesSsh" class="grid grid-cols-4 items-start gap-4">
                       <Label :class="connectionLabelTopClass">{{ t("connection.sqliteWorkerPlacement") }}</Label>
                       <div class="col-span-3 space-y-2">
@@ -8817,8 +8880,22 @@ function openExternalUrl(url: string) {
                           <p class="text-xs text-muted-foreground">
                             {{ t("connection.mqRabbitmqAdminUrlHint") }}
                           </p>
+                          <label class="flex items-center gap-2 pt-1 text-sm">
+                            <input v-model="mqRabbitmqSeparateManagement" type="checkbox" />
+                            {{ t("connection.mqRabbitmqSeparateManagement") }}
+                          </label>
                         </div>
                       </div>
+                      <template v-if="mqRabbitmqSeparateManagement">
+                        <div class="grid grid-cols-4 items-center gap-4">
+                          <Label for="rabbitmq-management-username" :class="connectionLabelClass">{{ t("connection.mqRabbitmqManagementUsername") }}</Label>
+                          <Input id="rabbitmq-management-username" v-model="mqRabbitmqManagementUsername" class="col-span-3" autocomplete="off" />
+                        </div>
+                        <div class="grid grid-cols-4 items-center gap-4">
+                          <Label for="rabbitmq-management-password" :class="connectionLabelClass">{{ t("connection.mqRabbitmqManagementPassword") }}</Label>
+                          <PasswordInput id="rabbitmq-management-password" v-model="mqRabbitmqManagementPassword" class="col-span-3" />
+                        </div>
+                      </template>
                     </template>
                     <template v-else>
                       <div class="grid grid-cols-4 items-center gap-4">
@@ -8827,7 +8904,7 @@ function openExternalUrl(url: string) {
                       </div>
                     </template>
                     <div class="grid grid-cols-4 items-center gap-4">
-                      <Label :class="connectionLabelClass">{{ t("connection.mqAuth") }}</Label>
+                      <Label :class="connectionLabelClass">{{ mqSystemKind === "rabbitmq" && mqRabbitmqSeparateManagement ? "AMQP " : "" }}{{ t("connection.mqAuth") }}</Label>
                       <div class="col-span-3 flex flex-wrap gap-2">
                         <Button size="sm" :variant="mqAuthKind === 'none' ? 'default' : 'outline'" @click="mqAuthKind = 'none'">{{ t("connection.mqAuthNone") }}</Button>
                         <Button v-if="mqSystemKind === 'pulsar'" size="sm" :variant="mqAuthKind === 'token' ? 'default' : 'outline'" @click="mqAuthKind = 'token'">{{ t("connection.mqAuthToken") }}</Button>
@@ -8968,13 +9045,13 @@ function openExternalUrl(url: string) {
                       </div>
                       <div class="grid grid-cols-4 items-center gap-4">
                         <span></span>
-                        <!-- 开关行：样式复用 redisSentinelTls checkbox 行；hint 段参照 mongo 的说明文字样式 -->
+                        <!-- Switch row: styled like the redisSentinelTls checkbox row; hint follows mongo's help-text style -->
                         <label class="col-span-3 inline-flex items-center gap-2">
                           <input type="checkbox" v-model="mqKafkaMtlsEnabled" class="mr-0" />
                           <span class="text-xs text-muted-foreground">{{ t("connection.mqKafkaMtlsEnabled") }}</span>
                         </label>
                       </div>
-                      <!-- hint 行：独立 grid 容器，第一列空 div 对齐 Label 列；Kerberos hint 行同结构 -->
+                      <!-- Hint row: its own grid container, empty first div aligns with the Label column; same structure as the Kerberos hint row -->
                       <div class="grid grid-cols-4 items-start gap-4">
                         <div></div>
                         <div class="col-span-3 text-xs leading-5 text-muted-foreground">{{ t("connection.mqKafkaMtlsHint") }}</div>
@@ -10204,7 +10281,7 @@ function openExternalUrl(url: string) {
                       <Label :class="connectionLabelClass">{{ t("connection.host") }}</Label>
                       <Input v-model="meilisearchHostInput" class="col-span-3" :placeholder="connectionUrlPlaceholder" @input="resetTestState" />
                     </div>
-                    <div v-else-if="form.db_type !== 'oracle' || form.oracle_connection_type !== 'tns'" class="grid grid-cols-4 items-center gap-4">
+                    <div v-else-if="form.db_type !== 'oracle' || form.oracle_connection_type !== 'tns'" class="connection-host-row grid grid-cols-4 items-center gap-4">
                       <Label :class="connectionLabelClass">{{ form.db_type === "elasticsearch" && elasticsearchConnectionMode === "kibana" ? t("connection.elasticsearchKibanaHost") : t("connection.host") }}</Label>
                       <Input v-model="form.host" class="col-span-2" @blur="handleHostBlur" @paste="handleHostPaste" />
                       <Input v-model.number="form.port" type="number" class="col-span-1" @input="markSqlServerPortExplicit" />
@@ -10995,7 +11072,7 @@ function openExternalUrl(url: string) {
 
                   <div class="grid grid-cols-4 items-center gap-4">
                     <Label :class="connectionLabelSmallClass">{{ t("connection.mysqlTlsMode") }}</Label>
-                    <Select v-model="mysqlTlsMode">
+                    <Select v-model="mysqlTlsMode" :disabled="!!mysqlServerName">
                       <SelectTrigger class="col-span-3 h-9">
                         <SelectValue />
                       </SelectTrigger>
@@ -11007,6 +11084,7 @@ function openExternalUrl(url: string) {
                         <SelectItem value="verify_identity">{{ t("connection.mysqlTlsModeVerifyIdentity") }}</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p v-if="mysqlServerName" class="col-span-3 col-start-2 break-all font-mono text-xs text-muted-foreground">tlsServerName={{ mysqlServerName }}</p>
                   </div>
 
                   <div class="grid grid-cols-4 items-start gap-4">
@@ -11515,6 +11593,13 @@ function openExternalUrl(url: string) {
                     <Label :class="connectionLabelSmallClass">{{ t("connection.schemaChangeTimeout") }}</Label>
                     <p class="col-span-3 text-xs leading-5 text-muted-foreground">{{ t("connection.schemaChangeTimeoutHint") }}</p>
                   </div>
+                  <div v-if="form.db_type === 'mysql' && !['doris', 'selectdb', 'starrocks'].includes(selectedType)" class="grid grid-cols-4 items-center gap-x-4 gap-y-1">
+                    <Label for="connection-mysql-limit" :class="connectionLabelSmallClass"
+                      ><span class="inline-flex items-center gap-1">{{ t("connection.mysqlConnectionLimit") }} <HelpTooltip :label="t('connection.mysqlConnectionLimitHint')" content-class="max-w-[320px]" /></span
+                    ></Label>
+                    <Input id="connection-mysql-limit" v-model.number="form.mysql_connection_limit" type="number" min="0" max="100" step="1" class="col-span-3" />
+                    <p class="col-span-3 col-start-2 text-xs leading-5 text-muted-foreground">{{ t("connection.mysqlConnectionLimitShort") }}</p>
+                  </div>
                   <div v-show="supportsIdleTimeoutSetting" class="grid grid-cols-4 items-center gap-x-4 gap-y-1">
                     <Label for="connection-idle-timeout" :class="connectionLabelSmallClass">{{ t("connection.idleTimeout") }}</Label>
                     <Input id="connection-idle-timeout" v-model.number="form.idle_timeout_secs" type="number" min="0" :max="MAX_IDLE_TIMEOUT_SECS" step="1" class="col-span-3" @input="clampIdleTimeoutInput($event)" />
@@ -11525,8 +11610,8 @@ function openExternalUrl(url: string) {
                     <Input id="connection-manual-transaction-timeout" v-model.number="form.manual_transaction_timeout_secs" type="number" :min="MIN_MANUAL_TRANSACTION_TIMEOUT_SECS" :max="MAX_MANUAL_TRANSACTION_TIMEOUT_SECS" step="1" class="col-span-3" />
                     <p class="col-span-3 col-start-2 text-xs leading-5 text-muted-foreground">{{ t("connection.manualTransactionTimeoutHint", { min: MIN_MANUAL_TRANSACTION_TIMEOUT_SECS, max: MAX_MANUAL_TRANSACTION_TIMEOUT_SECS }) }}</p>
                   </div>
-                  <!-- 空闲自动断开由后端在连接池层面实现，所有方言均适用，故不做方言门控：
-                     即使上面的「空闲超时」被 v-show 隐藏，这里也要展示。 -->
+                  <!-- Idle auto-disconnect is implemented by the backend at the pool level and applies to all dialects, so it is not dialect-gated:
+                     it is shown even when the "idle timeout" above is hidden by v-show. -->
                   <div class="grid grid-cols-4 items-center gap-4">
                     <Label :class="connectionLabelSmallClass">
                       <span class="inline-flex items-center gap-1">{{ t("connection.idleDisconnect") }} <HelpTooltip :label="t('connection.idleDisconnectHint')" content-class="max-w-[280px]" /></span>
@@ -12082,7 +12167,10 @@ function openExternalUrl(url: string) {
               </span>
             </template>
             <template v-else-if="testResult">
-              <span class="block min-w-0 flex-1 basis-0 truncate text-xs" :class="testResult.ok ? 'text-green-600' : 'text-red-600'" :title="testResultMessage" role="status" aria-live="polite">
+              <div v-if="testResult.rabbitmqEndpoints" class="grid min-w-0 text-xs" role="status" aria-live="polite" :title="testResultMessage">
+                <span v-for="endpoint in testResult.rabbitmqEndpoints" :key="endpoint.name" class="truncate" :class="endpoint.ok ? 'text-green-600' : 'text-red-600'"> {{ endpoint.name }} · {{ t(endpoint.ok ? "connection.testSuccess" : "connection.connectFailedTitle") }} </span>
+              </div>
+              <span v-else class="block min-w-0 flex-1 basis-0 truncate text-xs" :class="testResult.ok ? 'text-green-600' : 'text-red-600'" :title="testResultMessage" role="status" aria-live="polite">
                 {{ testResultMessage }}
               </span>
               <Button v-if="!testResult.ok" variant="ghost" size="icon-xs" class="h-5 w-5 shrink-0" :title="testResultCopied ? t('grid.copied') : t('connection.copyTestResult')" :aria-label="testResultCopied ? t('grid.copied') : t('connection.copyTestResult')" @click="copyTestResult">
@@ -12169,7 +12257,17 @@ function openExternalUrl(url: string) {
     </DialogContent>
   </Dialog>
 
-  <ConnectionParametersDialog v-if="open" v-model:open="parameterEditorOpen" :model-value="form.url_params" :context="form" :definitions="parameterDriverDefinitions" :loading="parameterMetadataLoading" :metadata-error="parameterMetadataError" @apply="applyConnectionParameters" />
+  <ConnectionParametersDialog
+    v-if="open"
+    v-model:open="parameterEditorOpen"
+    :initial-parameter="initialTab === 'parameters' ? 'charset' : undefined"
+    :model-value="form.url_params"
+    :context="form"
+    :definitions="parameterDriverDefinitions"
+    :loading="parameterMetadataLoading"
+    :metadata-error="parameterMetadataError"
+    @apply="applyConnectionParameters"
+  />
 
   <DangerConfirmDialog
     v-if="open && showConnectionUrlCopyConfirm"
@@ -12612,6 +12710,11 @@ html.dbx-legacy-webview.dark .connection-transport-layer-option--selected:hover 
 
 .connection-dialog-content--config .grid.grid-cols-4 {
   grid-template-columns: minmax(5.5rem, 0.7fr) repeat(3, minmax(0, 1fr));
+}
+
+/* Keep all five port digits visible alongside the number input controls. */
+.connection-dialog-content--config .grid.grid-cols-4.connection-host-row {
+  grid-template-columns: minmax(5.5rem, 0.7fr) repeat(2, minmax(0, 1fr)) minmax(5.5rem, 1fr);
 }
 
 /* Group padding reduces the label space; keep short labels on one line. */

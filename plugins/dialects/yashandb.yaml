@@ -1,6 +1,6 @@
 dialect:
   name: "YashanDB"
-  display_name: "崖山数据库 (YashanDB)"
+  display_name: "YashanDB"
   versions:
     - version: "23"
       status: "RECOMMENDED"

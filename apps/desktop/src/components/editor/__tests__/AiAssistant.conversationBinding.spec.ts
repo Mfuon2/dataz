@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Regression coverage for https://github.com/t8y2/dbx/issues/9902:
+// Regression coverage for https://github.com/Mfuon2/dataz/issues/9902:
 //
 // The AI panel used to take its connection from whatever editor tab was active
 // (App.vue passes `:connection="activeConnection"` / `:tab="activeTab"` into a
@@ -51,6 +51,20 @@ describe("AI conversation owns its connection binding (#9902)", () => {
     expect(contextMarkup).toContain('v-if="connectionStore.connections.length"');
     expect(contextMarkup).toContain("<ConnectionTreeSelect");
     expect(contextMarkup).toContain('@update:model-value="(v) => changeConnection(v)"');
+  });
+
+  it("lets shared pickers render their own icons and marks the target in the database list", () => {
+    const start = source.indexOf('v-if="connectionStore.connections.length"', source.lastIndexOf("data-ai-composer-context-row"));
+    const selectors = source.slice(start, source.indexOf("</template>", start));
+
+    expect(selectors).toContain("<ConnectionTreeSelect");
+    expect(selectors).not.toContain("<ConnectionIcon");
+    expect(selectors).toContain('object-kind="SCHEMA"');
+    expect(selectors).not.toContain("<Layers");
+    expect(selectors).toContain("<Database ");
+    expect(selectors).not.toContain("<Target ");
+    expect(selectors).toContain('v-if="isTargetNamespace(option.database)"');
+    expect(selectors).toContain("data-ai-database-target-action");
   });
 
   it("does not expose Agent mode for a plugin conversation without a connection", () => {

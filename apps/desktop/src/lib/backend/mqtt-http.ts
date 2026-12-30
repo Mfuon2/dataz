@@ -4,7 +4,7 @@
 import type { MqttMessage } from "@/types/mqtt";
 
 function mqttWebNotAvailable(name: string): never {
-  throw new Error(`MQTT ${name}: MQTT 功能暂不支持 Web/Docker 模式。请使用桌面版。`);
+  throw new Error(`MQTT ${name}: MQTT is not supported in Web/Docker mode yet. Please use the desktop app.`);
 }
 
 export async function mqttGetBrokerInfo(_connectionId: string) {
@@ -45,6 +45,10 @@ export async function mqttGetTopicTree(_connectionId: string) {
 
 export async function mqttGetMessages(_connectionId: string, _topicFilter?: string | string[] | null, _limit?: number | null) {
   mqttWebNotAvailable("mqttGetMessages");
+}
+
+export async function mqttMessageRetentionMinutes(_connectionId: string, _minutes?: number): Promise<number> {
+  mqttWebNotAvailable("mqttMessageRetentionMinutes");
 }
 
 export async function mqttClearMessages(_connectionId: string) {

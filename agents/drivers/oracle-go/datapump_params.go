@@ -4,31 +4,31 @@ import (
 	"strings"
 )
 
-// oracle_datapump_start RPC 的请求体。
-// wire 字段名用驼峰，与宿主侧 serde 契约对齐。
+// Request body of the oracle_datapump_start RPC.
+// Wire field names are camelCase to match the host-side serde contract.
 type datapumpStartRequest struct {
 	OperationID string `json:"operationId"`
-	// Kind 选择 DBMS_DATAPUMP 的操作类型："export"（导出）或 "import"（导入）。
+	// Kind selects the DBMS_DATAPUMP operation: "export" or "import".
 	Kind string `json:"kind"`
-	// Mode 选择任务模式："schema"（按模式）或 "table"（按表）；v1 不做 FULL。
+	// Mode selects the job mode: "schema" or "table"; v1 has no FULL.
 	Mode string `json:"mode"`
-	// Directory 是 Oracle 的 DIRECTORY 对象名；dump/log 文件由数据库
-	// 服务端写进该对象指向的服务器路径。
+	// Directory is the Oracle DIRECTORY object name; the database server writes the dump/log files
+	// to the server path the object points to.
 	Directory string `json:"directory"`
 	DumpFile  string `json:"dumpfile"`
-	// LogFile 可不填；不填时由 defaultDatapumpLogFile 从 DumpFile 推导。
+	// LogFile is optional; when empty, defaultDatapumpLogFile derives it from DumpFile.
 	LogFile string `json:"logfile"`
-	// Schemas 配合 schema 模式、Tables 配合 table 模式；
-	// 两个列表只能填一个，且必须与 Mode 匹配。
+	// Schemas goes with schema mode and Tables with table mode;
+	// only one list may be set, and it must match Mode.
 	Schemas []string `json:"schemas"`
 	Tables  []string `json:"tables"`
-	// RemapSchemaFrom/To：导入时把 dump 里的源 schema 映射到目标 schema
-	// （DBMS_DATAPUMP 的 METADATA_REMAP REMAP_SCHEMA）。仅导入可用。
+	// RemapSchemaFrom/To: on import, map the dump's source schema to a target schema
+	// (DBMS_DATAPUMP METADATA_REMAP REMAP_SCHEMA). Import only.
 	RemapSchemaFrom string `json:"remapSchemaFrom"`
 	RemapSchemaTo   string `json:"remapSchemaTo"`
-	// TableExistsAction 取值 SKIP/TRUNCATE/APPEND/REPLACE。仅导入可用。
+	// TableExistsAction is SKIP/TRUNCATE/APPEND/REPLACE. Import only.
 	TableExistsAction string `json:"tableExistsAction"`
-	// Compression 为 true 时导出启用 COMPRESSION=ALL。
+	// Compression enables COMPRESSION=ALL on export.
 	Compression bool `json:"compression"`
 }
 
@@ -49,8 +49,8 @@ func datapumpTableExistsActionValid(action string) bool {
 	}
 }
 
-// validate 对齐 prepareLegacyJob 的原因码风格：返回机器可读的蛇形命名
-// 原因码 + 出错字段名，让宿主侧能给出精确报错而不是笼统的 "invalid request"。
+// validate follows prepareLegacyJob's reason-code style: it returns a machine-readable snake_case
+// reason code plus the failing field name, so the host can report precisely instead of a vague "invalid request".
 func (r datapumpStartRequest) validate() (reason, field string) {
 	if r.OperationID == "" || len(r.OperationID) > 128 || strings.ContainsRune(r.OperationID, '\x00') {
 		return "datapump_request_invalid", "operationId"
@@ -75,7 +75,7 @@ func (r datapumpStartRequest) validate() (reason, field string) {
 			return reason, field
 		}
 	}
-	// 对象列表只能填一个，且必须和模式匹配。
+	// Only one object list may be set, and it must match the mode.
 	if len(r.Schemas) > 0 && len(r.Tables) > 0 {
 		return "datapump_mode_conflict", "schemas"
 	}
@@ -98,7 +98,7 @@ func (r datapumpStartRequest) validate() (reason, field string) {
 			}
 		}
 	}
-	// remap 的 from/to 要么都填要么都空。
+	// Remap from/to must both be set or both be empty.
 	if (r.RemapSchemaFrom == "") != (r.RemapSchemaTo == "") {
 		return "datapump_remap_incomplete", "remapSchemaFrom"
 	}
@@ -127,9 +127,9 @@ func (r datapumpStartRequest) validate() (reason, field string) {
 	return "", ""
 }
 
-// datapumpValidateName 校验会被拼进 PL/SQL 表达式字符串的标识符
-// （METADATA_FILTER 的值）：绝不允许携带引号、NUL 字节、路径分隔符。
-// 长度按 Oracle 标识符上限约束。
+// datapumpValidateName validates identifiers that are concatenated into PL/SQL expression strings
+// (METADATA_FILTER values): quotes, NUL bytes and path separators are never allowed.
+// Length is capped at Oracle's identifier limit.
 func datapumpValidateName(value, field string, maxLen int) (reason, fieldName string) {
 	if value == "" {
 		return "datapump_name_required", field
@@ -140,8 +140,8 @@ func datapumpValidateName(value, field string, maxLen int) (reason, fieldName st
 	return "", ""
 }
 
-// datapumpValidateFilePart 把 dump/log 文件名限制为"单个文件名"：
-// 不许带目录分隔符（路径由 DIRECTORY 对象承担）。
+// datapumpValidateFilePart restricts dump/log file names to a single file name:
+// no directory separators (the DIRECTORY object supplies the path).
 func datapumpValidateFilePart(value, field string) (reason, fieldName string) {
 	if len(value) > 255 || strings.ContainsRune(value, '\x00') || strings.ContainsAny(value, "/\\") {
 		return "datapump_filename_invalid", field
@@ -149,8 +149,8 @@ func datapumpValidateFilePart(value, field string) (reason, fieldName string) {
 	return "", ""
 }
 
-// datapumpValidateTableName 接受 TABLE 或 SCHEMA.TABLE 两种形式（最多一个点），
-// 每一段都按 datapumpValidateName 的标识符规则校验。
+// datapumpValidateTableName accepts TABLE or SCHEMA.TABLE (at most one dot);
+// each part is validated with datapumpValidateName's identifier rules.
 func datapumpValidateTableName(value string) (reason, fieldName string) {
 	parts := strings.Split(value, ".")
 	if len(parts) > 2 {
@@ -164,7 +164,7 @@ func datapumpValidateTableName(value string) (reason, fieldName string) {
 	return "", ""
 }
 
-// defaultDatapumpLogFile 在请求未填日志文件名时从 dump 文件名推导。
+// defaultDatapumpLogFile derives the log file name from the dump file name when the request has none.
 func defaultDatapumpLogFile(dumpFile string) string {
 	if strings.HasSuffix(strings.ToLower(dumpFile), ".dmp") {
 		return dumpFile[:len(dumpFile)-len(".dmp")] + ".log"
@@ -172,17 +172,17 @@ func defaultDatapumpLogFile(dumpFile string) string {
 	return dumpFile + ".log"
 }
 
-// datapumpJobName 为每个操作生成确定性的 DBMS_DATAPUMP 任务名：
-// DBX_EXPORT_<operationId> / DBX_IMPORT_<operationId>，做字符消毒并
-// 截断到 Oracle 任务名 30 字节上限。确定性命名的好处：
-//  1. 同一 operationId 重试幂等，不会开出第二个任务；
-//  2. 服务器上残留的 master table 一眼能认出是 DBX 留下的。
+// datapumpJobName produces a deterministic DBMS_DATAPUMP job name per operation:
+// DBX_EXPORT_<operationId> / DBX_IMPORT_<operationId>, sanitised and
+// truncated to Oracle's 30-byte job name limit. Deterministic names mean:
+//  1. retries with the same operationId are idempotent and never start a second job;
+//  2. leftover master tables on the server are easy to recognise as DBX's.
 func datapumpJobName(request datapumpStartRequest) string {
 	var builder strings.Builder
 	builder.WriteString("DBX_")
 	builder.WriteString(strings.ToUpper(request.Kind))
 	builder.WriteString("_")
-	// 非字母数字字符统一替换为 X（Oracle 对象名不允许 - 等字符）。
+	// Replace non-alphanumeric characters with X (Oracle object names do not allow characters such as -).
 	for _, r := range request.OperationID {
 		switch {
 		case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':

@@ -7,11 +7,11 @@ use crate::sql_dialect::{
 
 use crate::database_search_sql::{build_table_search_conditions, clamp_limit, DatabaseSearchColumn};
 
-/// 多表探测查询：把一批表的搜索条件合并为一条 UNION ALL 语句，
-/// 每个分支返回 (序号标签, 命中数)——分支内套与单表查询一致的 WHERE 条件和
-/// 该方言的行数限额，COUNT 结果即"该表最多有 limit 条命中"。
-/// 标签用分支序号 t0..tN 而非表名字面量，彻底绕开标识符转义；
-/// included_indices[k] 是第 k 个分支对应的输入表下标。
+/// Multi-table probe query: merges the search conditions of a batch of tables into one UNION ALL statement;
+/// each branch returns (index label, hit count) and wraps the same WHERE condition as the single-table query plus
+/// the dialect's row limit, so the COUNT means "this table has at most limit hits".
+/// Labels use branch indices t0..tN instead of table-name literals, avoiding identifier escaping entirely;
+/// included_indices[k] is the input table index for branch k.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseSearchProbeTable {
@@ -51,7 +51,7 @@ pub fn build_database_search_probe_sql(options: DatabaseSearchProbeSqlOptions) -
     let mut branches = Vec::new();
     let mut included_indices = Vec::new();
     for (index, table) in options.tables.iter().enumerate() {
-        // 无可搜列的表剔除出探测批，不中断其余表（进度由调用方按已处理推进）。
+        // Tables without searchable columns are dropped from the probe batch without stopping the rest (the caller advances progress by processed count).
         let Some(conditions) =
             build_table_search_conditions(database_type, driver_profile, &table.columns, &options.term)
         else {
@@ -100,8 +100,8 @@ fn probe_branch_sql(
         TablePaginationStrategy::Rownum => {
             format!("SELECT 1 FROM {qualified_table} WHERE ({where_clause}) AND ROWNUM <= {limit}")
         }
-        // 这些策略没有服务端限额可用，COUNT 会数完所有命中行——正确性不变，代价交给调用方批次控制。
-        // OffsetLimit（Trino/PrestoDB，#16800）同样只受 `LIMIT` 限额，探针从不带 OFFSET。
+        // These strategies have no server-side limit, so COUNT counts every matching row — still correct; the caller's batching bounds the cost.
+        // OffsetLimit (Trino/PrestoDB, #16800) is likewise bounded only by `LIMIT`; probes never use OFFSET.
         TablePaginationStrategy::AgentMaxRows
         | TablePaginationStrategy::QuestDbLimit
         | TablePaginationStrategy::LimitOffset
@@ -220,7 +220,7 @@ mod tests {
         ))
         .unwrap();
 
-        // 无可搜列表被剔除，included_indices 指向原输入下标
+        // Tables without searchable columns are dropped; included_indices points at the original input indices
         assert_eq!(probe.included_indices, vec![1]);
         assert!(probe.sql.contains("'t0' AS table_label"));
         assert!(probe.sql.contains("FROM `users`"));
@@ -269,7 +269,7 @@ mod tests {
         ))
         .unwrap();
 
-        // 探测分支内的 WHERE 条件与单表查询完全一致（含数值词场景由共享拼装函数保证）
+        // The WHERE condition inside a probe branch is identical to the single-table query (numeric-term cases are guaranteed by the shared builder)
         let single_conds = single.sql.split(" WHERE (").nth(1).unwrap().split(")) WHERE ROWNUM").next().unwrap();
         assert!(probe.sql.contains(&format!("WHERE ({single_conds}) AND ROWNUM <= 20) probe_branch")));
     }

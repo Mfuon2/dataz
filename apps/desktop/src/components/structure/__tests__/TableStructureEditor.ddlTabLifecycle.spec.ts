@@ -179,7 +179,7 @@ vi.mock("@/lib/editor/editorThemes", () => ({
 }));
 vi.mock("@/lib/metadata/objectDdlCache", () => ({
   loadObjectDdl: mocks.loadObjectDdl,
-  invalidateObjectDdl: mocks.invalidateObjectDdl,
+  invalidateObjectDdlCache: mocks.invalidateObjectDdl,
 }));
 vi.mock("@/lib/metadata/objectMetadataCache", () => ({
   loadObjectMetadataFacet: mocks.loadObjectMetadataFacet,

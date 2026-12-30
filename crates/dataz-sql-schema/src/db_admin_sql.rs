@@ -1079,7 +1079,7 @@ pub fn build_duplicate_table_structure_sql(options: DuplicateTableStructureSqlOp
     }
 
     // `SELECT ... INTO` copies the IDENTITY property but not constraints, so the cloned table
-    // would silently lose its primary key (t8y2/dbx#8931). Recreate it from the source metadata.
+    // would silently lose its primary key. Recreate it from the source metadata.
     let mut constraint_sql = Vec::new();
     if options.database_type == Some(DatabaseType::SqlServer) && !options.primary_key_columns.is_empty() {
         let raw_constraint_name: String = match options.primary_key_constraint_name.as_deref() {
@@ -1499,7 +1499,7 @@ fn mysql_charset_option<'a>(label: &str, value: Option<&'a str>) -> Result<Optio
 }
 
 fn is_postgres_like_rename(database_type: DatabaseType) -> bool {
-    // openGauss 兼容 PG 的 ALTER TABLE/VIEW ... RENAME TO 语法，与 gaussdb 等同开放重命名能力。
+    // openGauss supports PG's ALTER TABLE/VIEW ... RENAME TO syntax, so renaming is enabled just like for gaussdb.
     matches!(
         database_type,
         DatabaseType::Postgres
@@ -1515,8 +1515,8 @@ fn is_postgres_like_rename(database_type: DatabaseType) -> bool {
 }
 
 fn is_oracle_like_rename(database_type: DatabaseType) -> bool {
-    // 神通 Oscar 实测支持 `ALTER TABLE old RENAME TO new`（PG 风格，与 Dameng/Oracle 一致）。
-    // OceanBase Oracle 模式同样接受该语法。
+    // ShenTong (Oscar) was verified to support `ALTER TABLE old RENAME TO new` (PG style, same as Dameng/Oracle).
+    // OceanBase Oracle mode accepts the same syntax.
     matches!(
         database_type,
         DatabaseType::Oracle | DatabaseType::Dameng | DatabaseType::OceanbaseOracle | DatabaseType::Oscar
@@ -3269,7 +3269,7 @@ mod tests {
 
     #[test]
     fn duplicate_table_structure_vastbase_keeps_constraints_and_indexes() {
-        // Regression for t8y2/dbx#10345: Vastbase G100 used to clone through
+        // Regression for Vastbase G100 used to clone through
         // `CREATE TABLE ... AS SELECT ... WHERE 1=0`, which silently dropped the primary key,
         // unique constraints and secondary indexes. `LIKE ... INCLUDING ALL` copies all of them
         // (verified against a live Vastbase G100 3.0.9 instance).
@@ -3501,7 +3501,7 @@ mod tests {
         // Regression for #9950: the generic fallback used `WHERE 0`. PostgreSQL-family
         // engines require a boolean there, so cloning a HighGo/Kingbase table failed with
         // "argument of WHERE must be type boolean, not type integer". Vastbase now clones
-        // through `LIKE ... INCLUDING ALL` (t8y2/dbx#10345) and no longer hits this branch.
+        // through `LIKE ... INCLUDING ALL` and no longer hits this branch.
         for database_type in [DatabaseType::Highgo, DatabaseType::Kingbase, DatabaseType::DuckDb, DatabaseType::Sqlite]
         {
             assert_eq!(
@@ -4230,7 +4230,7 @@ mod tests {
 
     #[test]
     fn builds_opengauss_table_and_view_rename_sql() {
-        // openGauss 兼容 PG 重命名语法，与 gaussdb 等 PG 系数据库保持一致（右键“重命名”菜单入口）。
+        // openGauss supports PG rename syntax, consistent with gaussdb and other PG-family databases (the right-click "Rename" menu entry).
         assert!(supports_object_rename(Some(DatabaseType::OpenGauss), DatabaseObjectType::Table));
         assert!(supports_object_rename(Some(DatabaseType::OpenGauss), DatabaseObjectType::View));
         assert!(supports_object_rename(Some(DatabaseType::OpenGauss), DatabaseObjectType::MaterializedView));
@@ -4322,7 +4322,7 @@ mod tests {
 
     #[test]
     fn builds_oscar_table_rename_sql() {
-        // 神通实测支持 `ALTER TABLE old RENAME TO new`（issue #5505 探测）。
+        // ShenTong was verified to support `ALTER TABLE old RENAME TO new` (issue #5505 probe).
         assert_eq!(
             build_rename_object_sql(RenameObjectSqlOptions {
                 database_type: Some(DatabaseType::Oscar),

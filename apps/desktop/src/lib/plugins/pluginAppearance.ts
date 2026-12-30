@@ -1,7 +1,7 @@
-// 插件沙箱外观契约与快照工具：PluginAppearance 描述宿主下发的 appearance
-// 对象（1.0 部分下发、1.1 theme 通道只带颜色令牌）；buildPluginAppearance
-// 组装快照，buildPluginEditorAppearance 产出结构化 editor 字段。实际推送
-// 链路在 PluginWorkbenchHost.currentBridgeTheme → PluginHostBridge.updateTheme。
+// Plugin sandbox appearance contract and snapshot helpers: PluginAppearance describes the appearance object
+// sent by the host (partially in 1.0; the 1.1 theme channel carries only color tokens); buildPluginAppearance
+// assembles the snapshot and buildPluginEditorAppearance produces the structured editor field. The actual push
+// path is PluginWorkbenchHost.currentBridgeTheme → PluginHostBridge.updateTheme.
 
 import type { PluginEditorAppearance } from "./pluginHostBridge";
 
@@ -43,7 +43,7 @@ export function buildPluginEditorAppearance(editor: { fontFamily?: string; fontS
   return { fontFamily, fontSize, theme };
 }
 
-// camelCase 字段 → Dataz globals.css 的 CSS 令牌名。
+// camelCase field → CSS token name in Dataz globals.css.
 const APPEARANCE_TOKENS = [
   ["background", "--background"],
   ["foreground", "--foreground"],
@@ -55,7 +55,7 @@ const APPEARANCE_TOKENS = [
   ["destructive", "--destructive"],
 ] as const;
 
-// 读取失败时的兜底：与 Dataz globals.css 的 :root（pearl）/.dark 规范块一致。
+// Fallback when reading fails: matches the :root (pearl) / .dark blocks in Dataz globals.css.
 export const FALLBACK_APPEARANCE_COLORS: Record<"light" | "dark", PluginAppearanceColors> = {
   light: {
     background: "rgb(255 255 255)",

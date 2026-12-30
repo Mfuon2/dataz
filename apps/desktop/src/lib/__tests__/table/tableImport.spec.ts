@@ -20,8 +20,8 @@ import {
 
 describe("tableImport", () => {
   it("keeps empty fields as empty strings for every source format by default", () => {
-    // 导出端默认用 `\N` 表示 NULL，空字段代表空字符串；导入端默认必须与之一致，
-    // 否则 Dataz 导出的 CSV 再导回时会把 '' 变成 NULL。
+    // The exporter writes NULL as `\N` and an empty field as an empty string; the importer default must match,
+    // or re-importing a CSV exported by Dataz turns '' into NULL.
     expect(defaultTableImportEmptyStringAsNull("excel")).toBe(false);
     expect(defaultTableImportEmptyStringAsNull("csv")).toBe(false);
     expect(defaultTableImportEmptyStringAsNull("tsv")).toBe(false);

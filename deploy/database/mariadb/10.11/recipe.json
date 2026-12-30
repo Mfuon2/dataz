@@ -3,7 +3,7 @@
   "name": "MariaDB",
   "version": "10.11.11",
   "displayVersion": "10.11",
-  "image": "docker.cnb.cool/znb/images/mariadb:10.11.11",
+  "image": "mariadb:10.11.11",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 3306,

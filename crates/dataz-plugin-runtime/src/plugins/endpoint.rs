@@ -338,8 +338,8 @@ mod tests {
             "username": "ak",
             "password": "",
             "database": null,
-            "plugin_id": "io.github.t8y2.s3",
-            "plugin_connection_provider": "io.github.t8y2.s3.connection",
+            "plugin_id": "io.github.mfuon2.s3",
+            "plugin_connection_provider": "io.github.mfuon2.s3.connection",
             "plugin_connection_type": "s3",
             "external_config": external
         }))
@@ -348,7 +348,7 @@ mod tests {
 
     fn s3_provider() -> PluginConnectionProviderContribution {
         serde_json::from_value(serde_json::json!({
-            "id": "io.github.t8y2.s3.connection",
+            "id": "io.github.mfuon2.s3.connection",
             "label": "S3 connection",
             "database_type": "s3",
             "fields": [

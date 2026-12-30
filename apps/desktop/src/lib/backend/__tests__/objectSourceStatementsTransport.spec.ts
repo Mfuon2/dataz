@@ -26,9 +26,9 @@ const input: BuildEditableObjectSourceSqlInput = {
 };
 
 /**
- * 模板草稿的首次保存只走这一条命令（issue #16030）。前端函数名、Tauri 命令、HTTP 路由与
- * 两端的注册之间没有任何类型检查：任何一侧漏了，保存 spec 里被 mock 掉的 api 照样全绿，
- * 而真实应用里草稿会保存失败。
+ * The first save of a template draft goes through this single command (issue #16030). Nothing type-checks the frontend function name,
+ * Tauri command, HTTP route and their registrations on both sides: if any one is missing, the save specs with the api mocked stay green
+ * while saving drafts fails in the real app.
  */
 describe("new object source statements transport contract", () => {
   it("registers the command end to end", () => {

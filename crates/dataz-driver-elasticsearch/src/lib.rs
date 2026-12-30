@@ -66,18 +66,18 @@ pub struct EsClient {
     transport_mode: ElasticsearchTransportMode,
     /// GET path used for connect / health / test (default "/").
     connectivity_check_path: String,
-    /// 为 true 时完全跳过连通性检查（test_connection 直接返回 Ok）。
-    /// 用于账号连 `/` 或任何检查路径都无权限、且集群间权限不统一的场景。
+    /// When true, skip the connectivity check entirely (test_connection returns Ok immediately).
+    /// For accounts with no permission on `/` or any check path, and clusters with inconsistent permissions.
     connectivity_check_disabled: bool,
-    /// 正则:把易变的时间/滚动后缀折叠成 `*`，将同一前缀的滚动索引聚合成一个
-    /// pattern 节点。`None` 表示关闭聚合，展示原始索引名。
+    /// Regex that folds volatile time/rollover suffixes into `*`, grouping rollover indices with the same prefix
+    /// into one pattern node. `None` disables grouping and shows raw index names.
     index_grouping: Option<Regex>,
-    /// 该集群能否用 PIT + `search_after` 深分页。用 `Arc` 是因为连接池里的实例会被
-    /// `clone()` 出去执行每次查询，探测结果必须回流到同一个连接上。
+    /// Whether this cluster supports deep paging with PIT + `search_after`. `Arc` because pooled instances are
+    /// `clone()`d for each query, and the probe result must flow back to the same connection.
     pit_search_supported: Arc<AtomicBool>,
-    /// 该集群的 `_sql` 端点是否只接受 PUT。ES 6.x 的 `_sql` 只注册了 GET/PUT，
-    /// POST 会返回 405（`allowed: [GET, PUT, HEAD, DELETE]`）；ES 7/8 反过来只认
-    /// GET/POST。默认先按 POST 发，命中 405 后按连接改记 PUT。
+    /// Whether this cluster's `_sql` endpoint only accepts PUT. ES 6.x registers `_sql` only for GET/PUT, and
+    /// POST returns 405 (`allowed: [GET, PUT, HEAD, DELETE]`); ES 7/8 only accept GET/POST. Send POST first
+    /// and switch this connection to PUT after a 405.
     sql_endpoint_uses_put: Arc<AtomicBool>,
 }
 
@@ -283,7 +283,7 @@ impl Clone for EsClient {
             connectivity_check_path: self.connectivity_check_path.clone(),
             connectivity_check_disabled: self.connectivity_check_disabled,
             index_grouping: self.index_grouping.clone(),
-            // 共享标记而不是复制值：探测结果要对整个连接生效。
+            // Share the flag instead of copying the value: the probe result applies to the whole connection.
             pit_search_supported: Arc::clone(&self.pit_search_supported),
             sql_endpoint_uses_put: Arc::clone(&self.sql_endpoint_uses_put),
         }
@@ -333,14 +333,14 @@ pub fn elasticsearch_connectivity_check_path(external_config: Option<&Value>) ->
     }
 }
 
-/// 解析连接配置里的索引聚合正则。**默认关闭**（命名格式因环境而异，不做全局假设）。
-/// - 缺省/空/`off`/`none`/`false` → 关闭聚合，展示原始索引名。
-/// - 其它 → 作为自定义正则；编译失败同样视为关闭，避免意外折叠。
+/// Parses the index-grouping regex from the connection config. **Off by default** (naming schemes vary by environment, so no global assumption).
+/// - missing/empty/`off`/`none`/`false` → grouping off, raw index names shown.
+/// - anything else → custom regex; a compile failure also means off, to avoid unexpected folding.
 ///
-/// 语义：用 `${1}*` 模板替换匹配区间——正则带捕获组 1 时保留其内容做前缀，
-/// 不带捕获组时即把匹配到的“易变尾巴”替换成 `*`。
-/// 是否完全跳过连通性检查。读取配置 `connectivityCheckDisabled`（布尔）。
-/// 也兼容字符串 "true"/"1"/"yes"/"on"。用于账号无任何集群/索引探活权限的场景。
+/// Semantics: replace the matched range with the `${1}*` template; with capture group 1 its content is kept
+/// as the prefix, without a capture group the matched "volatile tail" is replaced by `*`.
+/// Whether to skip the connectivity check entirely. Reads the `connectivityCheckDisabled` (boolean) config.
+/// Also accepts the strings "true"/"1"/"yes"/"on". For accounts with no cluster/index probe permission at all.
 pub fn elasticsearch_connectivity_check_disabled(external_config: Option<&Value>) -> bool {
     let Some(value) = external_config.and_then(Value::as_object).and_then(|c| c.get("connectivityCheckDisabled"))
     else {
@@ -373,14 +373,14 @@ pub fn elasticsearch_index_grouping(external_config: Option<&Value>) -> Option<R
     Regex::new(raw).ok()
 }
 
-/// 用分组正则把索引名聚合成 pattern。`None` 表示关闭聚合，原样返回。
+/// Groups index names into patterns with the grouping regex. `None` disables grouping and returns them unchanged.
 fn group_index_names(names: Vec<String>, pattern: Option<&Regex>) -> Vec<String> {
     let Some(re) = pattern else {
         return names;
     };
     let mut buckets: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for name in names {
-        // `${1}*`：有捕获组则保留组1做前缀，无组则把匹配尾巴替换成 `*`。
+        // `${1}*`: keep group 1 as the prefix if present, otherwise replace the matched tail with `*`.
         let key = re.replace(&name, "${1}*").into_owned();
         buckets.entry(key).or_default().push(name);
     }
@@ -391,7 +391,7 @@ fn group_index_names(names: Vec<String>, pattern: Option<&Regex>) -> Vec<String>
 }
 
 pub async fn test_connection(client: &mut EsClient, timeout: Duration) -> Result<(), String> {
-    // 用户显式关闭连通性检查：不发探活请求，直接视为可连。
+    // The user disabled the connectivity check: send no probe and treat it as reachable.
     if client.connectivity_check_disabled {
         return Ok(());
     }
@@ -586,7 +586,7 @@ struct ResolveAlias {
     indices: Vec<String>,
 }
 
-/// 去掉 ES 内部索引（以 `.` 开头），排序并去重后返回可见索引名。
+/// Drops ES internal indices (leading `.`), sorts and dedupes, and returns the visible index names.
 fn normalize_index_names(names: impl Iterator<Item = String>) -> Vec<String> {
     let mut names: Vec<String> = names.filter(|name| !name.starts_with('.') && !name.is_empty()).collect();
     names.sort();
@@ -660,8 +660,8 @@ fn index_aliases_from_pairs(pairs: impl Iterator<Item = (String, String)>) -> BT
 }
 
 async fn list_raw_indices(client: &EsClient, include_aliases: bool) -> Result<ListedIndexNames, String> {
-    // 主路径 `_cat/indices` 需要集群级 `monitor` 权限。仅有索引级权限的账号
-    // （例如日志采集用户）会在这里拿到 401/403，此时降级到索引级元数据端点。
+    // The main path `_cat/indices` needs the cluster-level `monitor` privilege. Accounts with only index-level
+    // privileges (e.g. log shippers) get 401/403 here, so fall back to index-level metadata endpoints.
     let resp = client
         .get("/_cat/indices?format=json&h=index")
         .send()
@@ -682,11 +682,11 @@ async fn list_raw_indices(client: &EsClient, include_aliases: bool) -> Result<Li
     Err(format!("Elasticsearch error: {body}"))
 }
 
-/// 集群 `monitor` 不可用时的降级：`_resolve/index` 与 `_alias` 属于
-/// `indices:admin/*` 动作，`view_index_metadata`/`read` 索引权限即可访问，
-/// 且 ES 安全层会把结果过滤为当前账号可见的索引。
+/// Fallback when cluster `monitor` is unavailable: `_resolve/index` and `_alias` are
+/// `indices:admin/*` actions reachable with the `view_index_metadata`/`read` index privileges,
+/// and the ES security layer filters the result to indices visible to the current account.
 async fn list_indices_via_metadata(client: &EsClient) -> Result<ListedIndexNames, String> {
-    // 优先 `_resolve/index`：同时覆盖普通索引、数据流（data stream）和别名。
+    // Prefer `_resolve/index`: it covers regular indices, data streams and aliases.
     if let Some(listed) = resolve_index_entries(client).await? {
         return Ok(listed);
     }
@@ -700,8 +700,8 @@ async fn alias_map_or_empty(client: &EsClient) -> BTreeMap<String, Vec<String>> 
     }
 }
 
-/// 通过 `GET /_resolve/index/*` 列举索引与别名。该端点缺权限时返回 `Ok(None)`，
-/// 以便继续尝试 `_alias`；其它错误如实上抛。
+/// Lists indices and aliases via `GET /_resolve/index/*`. Returns `Ok(None)` when the endpoint lacks
+/// permission so `_alias` can be tried next; other errors are propagated.
 async fn resolve_index_entries(client: &EsClient) -> Result<Option<ListedIndexNames>, String> {
     let resp =
         client.get("/_resolve/index/*").send().await.map_err(|e| format!("Elasticsearch request failed: {e}"))?;
@@ -723,7 +723,7 @@ async fn resolve_index_entries(client: &EsClient) -> Result<Option<ListedIndexNa
     Ok(Some(ListedIndexNames { indices: normalize_index_names(indices), index_aliases }))
 }
 
-/// 通过 `GET /_alias` 列举索引（对象 key）和嵌套别名。
+/// Lists indices (object keys) and nested aliases via `GET /_alias`.
 async fn alias_endpoint_entries(client: &EsClient) -> Result<ListedIndexNames, String> {
     let resp = client.get("/_alias").send().await.map_err(|e| format!("Elasticsearch request failed: {e}"))?;
     if !client.response_status(&resp).is_success() {
@@ -955,7 +955,7 @@ const ES_PIT_KEEP_ALIVE: &str = "1m";
 const ES_SCROLL_KEEP_ALIVE: &str = "1m";
 const ES_MAX_RESULT_WINDOW: usize = 10_000;
 
-/// 一页检索的分页方式。PIT + `search_after` 是首选；集群不支持时降级为 from/size。
+/// How one page of search is paginated. PIT + `search_after` is preferred; falls back to from/size when the cluster lacks support.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum EsPageMode {
@@ -964,9 +964,9 @@ enum EsPageMode {
     Offset { from: u64 },
 }
 
-/// 三条链路共用的分页游标。`body` 只含 `query` / `sort`——随分页方式变化的
-/// `from`/`size`/`pit`/`search_after` 由 [`es_build_page_request_body`] 现拼，
-/// 因此 `body` 可以直接拿来比对「翻页途中过滤条件或排序是否被改过」。
+/// Page cursor shared by all three paths. `body` holds only `query` / `sort`; the paging-dependent
+/// `from`/`size`/`pit`/`search_after` are built on the fly by [`es_build_page_request_body`],
+/// so `body` can be compared directly to detect a filter or sort change mid-pagination.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct EsPageCursor {
     index: String,
@@ -1109,7 +1109,7 @@ pub async fn close_cursor(client: &EsClient, cursor: &str) -> Result<(), String>
                     close_es_scroll(client, &scroll_id).await
                 }
                 EsPageMode::Scroll { .. } => Ok(()),
-                // from/size 分页在服务端没有留下任何状态，无需释放。
+                // from/size paging leaves no server-side state, so nothing to release.
                 EsPageMode::Offset { .. } => Ok(()),
             },
             EsSearchCursor::Sql { cursor, .. } => close_es_sql_cursor(client, &cursor).await,
@@ -1134,21 +1134,20 @@ fn should_use_search_cursor(body: &serde_json::Value, has_offset: bool, cursor: 
     body.get("from").and_then(serde_json::Value::as_u64).is_none_or(|from| from == 0)
 }
 
-/// PIT + `search_after` 需要一个稳定的分片级 tiebreaker。`_shard_doc` 只在 PIT 检索下
-/// 存在，所以仅在 PIT 模式追加；退回 from/size 时不需要它。
+/// PIT + `search_after` needs a stable shard-level tiebreaker. `_shard_doc` only exists in PIT searches,
+/// so it is appended only in PIT mode; the from/size fallback does not need it.
 fn elasticsearch_apply_pit_sort_tiebreaker(items: &mut Vec<serde_json::Value>) {
-    // 无显式排序时通用文档排序给出的是 `"_doc"`——字符串形式，不是 `{"_doc": ...}`。
-    // 两种形式都要认，否则会拼出 `["_doc", {"_shard_doc":"asc"}]`。
-    let is_plain_doc_sort = items.len() == 1 && (items[0].as_str() == Some("_doc") || items[0].get("_doc").is_some());
-    if is_plain_doc_sort {
+    // Only the document browser's bare default can be replaced. An explicit
+    // _doc order must remain the primary sort, including on limited exports.
+    if items.len() == 1 && items[0].as_str() == Some("_doc") {
         items.clear();
     }
-    if items.iter().all(|item| item.get("_shard_doc").is_none()) {
+    if items.iter().all(|item| item.as_str() != Some("_shard_doc") && item.get("_shard_doc").is_none()) {
         items.push(serde_json::json!({ "_shard_doc": "asc" }));
     }
 }
 
-/// 取出基础检索体里的 `sort`。非数组形式（对象/字符串）包成单元素数组而不是丢弃。
+/// Takes `sort` from the base search body. Non-array forms (object/string) are wrapped in a one-element array instead of dropped.
 fn elasticsearch_sort_items(body: &serde_json::Value) -> Vec<serde_json::Value> {
     match body.get("sort") {
         Some(serde_json::Value::Array(items)) => items.clone(),
@@ -1167,12 +1166,12 @@ struct EsPageOutcome {
     status: u16,
     response: serde_json::Value,
     next_cursor: Option<String>,
-    /// 指向当前页的游标，供调用方在翻完后释放 PIT。
+    /// Cursor pointing at the current page, so the caller can release the PIT when done.
     active_cursor: Option<String>,
 }
 
-/// `es_send_page` 的失败原因。只有「ES 收到并拒绝了请求」才值得换一种分页方式重试；
-/// 传输层失败（超时、连接断开）重发一次只会把用户的等待时间翻倍。
+/// Why `es_send_page` failed. Only "ES received and rejected the request" is worth retrying with another
+/// paging method; resending after a transport failure (timeout, disconnect) only doubles the user's wait.
 struct EsPageError {
     message: String,
     rejected_by_server: bool,
@@ -1184,13 +1183,13 @@ impl From<EsPageError> for String {
     }
 }
 
-/// 集群接受了 PIT，却不认 PIT 专属的 `_shard_doc` 排序字段。这是能力缺失，
-/// 对整个连接永久生效；其余错误只回退本次请求。
+/// The cluster accepted the PIT but rejects the PIT-only `_shard_doc` sort field. This is a missing capability
+/// and applies to the whole connection permanently; other errors only fall back for this request.
 fn elasticsearch_error_lacks_pit_sort(error: &str) -> bool {
     error.contains("_shard_doc")
 }
 
-/// 按分页方式拼出真正发给 ES 的检索体；游标里只存不变的部分。
+/// Builds the search body actually sent to ES for the paging method; the cursor only stores the invariant part.
 fn es_build_page_request_body(page: &EsPageCursor) -> serde_json::Value {
     let mut body = page.body.clone();
     let Some(map) = body.as_object_mut() else {
@@ -1199,7 +1198,7 @@ fn es_build_page_request_body(page: &EsPageCursor) -> serde_json::Value {
     map.insert("size".to_string(), serde_json::json!(page.size));
     match &page.mode {
         EsPageMode::Pit { pit_id, keep_alive, search_after } => {
-            // PIT 检索自带快照范围，不能再带 `from`。
+            // A PIT search carries its own snapshot scope and must not include `from`.
             map.remove("from");
             map.insert("track_total_hits".to_string(), serde_json::json!(true));
             let mut sort = elasticsearch_sort_items(&page.body);
@@ -1215,8 +1214,8 @@ fn es_build_page_request_body(page: &EsPageCursor) -> serde_json::Value {
         }
         EsPageMode::Offset { from } => {
             map.insert("from".to_string(), serde_json::json!(from));
-            // from/size 各页之间没有快照，排序有并列值时页边界会重复或漏行。
-            // `_doc` 在所有 ES 版本都可用，作为次级键把并列打散。
+            // from/size pages share no snapshot, so ties in the sort can duplicate or skip rows at page boundaries.
+            // `_doc` is available in every ES version; use it as a secondary key to break ties.
             let mut sort = elasticsearch_sort_items(&page.body);
             let has_doc_key = sort.iter().any(|item| item.as_str() == Some("_doc") || item.get("_doc").is_some());
             if !sort.is_empty() && !has_doc_key {
@@ -1228,15 +1227,15 @@ fn es_build_page_request_body(page: &EsPageCursor) -> serde_json::Value {
     body
 }
 
-/// 发出一页检索并算出下一页游标。`is_continuation` 为 false 表示这是首页，
-/// 出错或翻到底时由这里关闭刚开的 PIT；续页的 PIT 归调用方持有，不能关。
+/// Sends one page of search and computes the next-page cursor. `is_continuation` false means this is the first
+/// page, so this function closes the newly opened PIT on error or at the end; a continuation's PIT belongs to the caller.
 async fn es_send_page(
     client: &EsClient,
     page: &EsPageCursor,
     is_continuation: bool,
 ) -> Result<EsPageOutcome, EsPageError> {
     let request_body = es_build_page_request_body(page);
-    // PIT 检索必须打全局 `/_search`——PIT 自带索引信息，路径里再带索引名会被拒。
+    // PIT searches must hit the global `/_search`: the PIT carries the index, and an index name in the path is rejected.
     let path = match &page.mode {
         EsPageMode::Pit { .. } => "/_search".to_string(),
         EsPageMode::Scroll { scroll_id, keep_alive } if !scroll_id.is_empty() => {
@@ -1278,14 +1277,14 @@ async fn es_send_page(
 
     let response: serde_json::Value = resp.json().await.unwrap_or(serde_json::Value::Null);
     let hits = response.pointer("/hits/hits").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
-    // `!hits.is_empty()` 不能省：`LIMIT 0` 时 `0 == 0` 会让空页被当成满页，
-    // offset 模式下就会不断吐出停在同一个 from 上的游标，翻页永远结束不了。
+    // `!hits.is_empty()` is required: with `LIMIT 0`, `0 == 0` would treat an empty page as full, and
+    // offset mode would keep emitting cursors stuck at the same from, so paging would never end.
     let is_full_page = !hits.is_empty() && hits.len() == page.size;
     let last_sort = hits.last().and_then(|hit| hit.get("sort").and_then(serde_json::Value::as_array).cloned());
 
     let (current_mode, next_mode) = match &page.mode {
         EsPageMode::Pit { pit_id, keep_alive, search_after } => {
-            // 每次响应都可能给出新的 pit_id，必须跟着换，否则续页会用到过期的。
+            // Every response may return a new pit_id; it must be swapped in, or continuations would use a stale one.
             let pit_id = response
                 .get("pit_id")
                 .and_then(serde_json::Value::as_str)
@@ -1317,7 +1316,7 @@ async fn es_send_page(
         }
         EsPageMode::Offset { from } => {
             let next_from = from.saturating_add(page.size as u64);
-            // 下一页整页都要落在 max_result_window 内，否则那次请求必被 ES 拒绝。
+            // The whole next page must fit within max_result_window, or ES will reject that request.
             let next = if is_full_page && next_from.saturating_add(page.size as u64) <= ES_MAX_RESULT_WINDOW as u64 {
                 Some(EsPageMode::Offset { from: next_from })
             } else {
@@ -1335,7 +1334,7 @@ async fn es_send_page(
         Some(mode) => Some(encode(mode)?),
         None => None,
     };
-    // 首页就翻到底时没有「上一页」可回，直接关掉 PIT 而不是挂着等它过期。
+    // If the first page already reaches the end there is no "previous page"; close the PIT now instead of letting it expire.
     if next_cursor.is_none() && !is_continuation {
         match &current_mode {
             EsPageMode::Pit { pit_id, .. } => {
@@ -1352,8 +1351,8 @@ async fn es_send_page(
     Ok(EsPageOutcome { status: status.as_u16(), response, next_cursor, active_cursor })
 }
 
-/// 三条链路共用的分页入口。首页优先 PIT + `search_after`，被拒就退回 from/size。
-/// 判据是集群的实际响应而非版本号——`GET /` 可能没权限或被改写，兼容实现的版本号也不可信。
+/// Paging entry point shared by all three paths. The first page tries PIT + `search_after` and falls back to from/size if rejected.
+/// The decision is based on the cluster's actual response, not its version: `GET /` may be forbidden or rewritten, and compatible implementations report unreliable versions.
 async fn es_execute_paged_search(
     client: &EsClient,
     request: EsPageRequest,
@@ -1384,7 +1383,7 @@ async fn es_execute_paged_search(
 
     if client.supports_pit_search() {
         let keep_alive = ES_PIT_KEEP_ALIVE.to_string();
-        // PIT 开不起来（版本过老、无权限、代理拦截）时静默退回 from/size。
+        // When a PIT cannot be opened (version too old, no permission, blocked by a proxy), silently fall back to from/size.
         if let Ok(pit_id) = open_es_pit(client, &request.index, &keep_alive).await {
             let page = EsPageCursor {
                 index: request.index.clone(),
@@ -1394,11 +1393,11 @@ async fn es_execute_paged_search(
             };
             match es_send_page(client, &page, false).await {
                 Ok(outcome) => return Ok(outcome),
-                // 请求压根没送到（超时、连接断开）时不重试：换个分页方式也送不到，
-                // 只会让用户多等一倍。
+                // Do not retry when the request never arrived (timeout, disconnect): another paging method would not arrive
+                // either and would only double the user's wait.
                 Err(error) if !error.rejected_by_server => return Err(error.message),
                 Err(error) => {
-                    // 只有能力缺失才记到连接上；偶发 5xx 仅回退本次请求。
+                    // Only a missing capability is recorded on the connection; an occasional 5xx only falls back for this request.
                     if elasticsearch_error_lacks_pit_sort(&error.message) {
                         client.disable_pit_search();
                     }
@@ -1428,8 +1427,8 @@ async fn es_execute_paged_search(
     }
 }
 
-/// 首页解析失败时游标不会交到调用方手上，这里释放它可能持有的 PIT。
-/// 续页的 PIT 归调用方所有，不能碰。
+/// When parsing the first page fails, the cursor never reaches the caller, so release any PIT it holds here.
+/// A continuation's PIT belongs to the caller and must not be touched.
 async fn es_release_unreturned_cursor(client: &EsClient, outcome_cursor: Option<&String>, is_first_page: bool) {
     if !is_first_page {
         return;
@@ -1439,7 +1438,7 @@ async fn es_release_unreturned_cursor(client: &EsClient, outcome_cursor: Option<
     }
 }
 
-/// 把一个不透明游标串解出分页游标；SQL 游标不能用来续 `_search`。
+/// Decodes an opaque cursor string into a page cursor; SQL cursors cannot continue a `_search`.
 async fn es_page_cursor_from_str(
     client: &EsClient,
     cursor: Option<&str>,
@@ -1457,7 +1456,7 @@ async fn es_page_cursor_from_str(
     }
 }
 
-/// 分页浏览一个 ES 索引。`cursor` 是上一次调用返回的不透明串；`None` 表示第一页。
+/// Pages through an ES index. `cursor` is the opaque string returned by the previous call; `None` means the first page.
 pub async fn find_documents_with_cursor(
     client: &EsClient,
     index: &str,
@@ -1467,7 +1466,7 @@ pub async fn find_documents_with_cursor(
     cursor: Option<&str>,
 ) -> Result<DocumentQueryResult, String> {
     let size = limit.max(1).min(ES_MAX_RESULT_WINDOW as i64) as usize;
-    // 基础检索体只留 query/sort，from 与 size 交给分页执行器。
+    // The base search body keeps only query/sort; from and size are left to the paging executor.
     let mut body = build_find_documents_body(0, size as i64, filter, sort)?;
     if let Some(map) = body.as_object_mut() {
         map.remove("from");
@@ -1537,24 +1536,24 @@ pub async fn count_documents(client: &EsClient, index: &str, filter: Option<&str
     Ok(result.count)
 }
 
-/// `GET /{index}/_mapping` —— 字段映射。
+/// `GET /{index}/_mapping`: field mappings.
 pub async fn get_index_mapping(client: &EsClient, index: &str) -> Result<Value, String> {
     get_index_metadata(client, index, "_mapping").await
 }
 
-/// `GET /{index}/_settings` —— 索引配置（分片数、副本数、analysis 等）。
+/// `GET /{index}/_settings`: index settings (shards, replicas, analysis, etc.).
 pub async fn get_index_settings(client: &EsClient, index: &str) -> Result<Value, String> {
     get_index_metadata(client, index, "_settings").await
 }
 
-/// `GET /{index}/_stats` —— 索引统计（文档数、存储大小、各类操作计数）。
+/// `GET /{index}/_stats`: index statistics (doc count, store size, per-operation counters).
 pub async fn get_index_stats(client: &EsClient, index: &str) -> Result<Value, String> {
     get_index_metadata(client, index, "_stats").await
 }
 
-/// 侧边栏的索引节点可能是 `index_grouping` 折叠出的通配模式（如 `logs-*`）。
-/// 这三个端点都原生接受通配，`elasticsearch_path_segment` 也不转义 `*`，
-/// 因此聚合节点会如实返回该模式命中的全部索引。
+/// A sidebar index node may be a wildcard pattern folded by `index_grouping` (e.g. `logs-*`).
+/// All three endpoints accept wildcards natively and `elasticsearch_path_segment` does not escape `*`,
+/// so a grouped node returns every index the pattern matches.
 async fn get_index_metadata(client: &EsClient, index: &str, endpoint: &str) -> Result<Value, String> {
     let path = elasticsearch_index_path(index, endpoint);
     let resp = client.get(&path).send().await.map_err(|e| format!("Elasticsearch request failed: {e}"))?;
@@ -1565,20 +1564,20 @@ async fn get_index_metadata(client: &EsClient, index: &str, endpoint: &str) -> R
     resp.json().await.map_err(|e| format!("Elasticsearch parse error: {e}"))
 }
 
-/// 清空索引数据的结果。文档删除可能部分失败（分片错误、并发写入），
-/// 所以返回计数与失败明细，让调用方能如实告知用户而不是笼统报成功。
+/// Result of clearing an index's data. Document deletion can partially fail (shard errors, concurrent writes),
+/// so counts and failure details are returned to let the caller report accurately instead of a blanket success.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ElasticsearchDeleteByQueryResult {
-    /// 匹配到的文档数。
+    /// Number of documents matched.
     pub total: u64,
-    /// 实际删除的文档数。
+    /// Number of documents actually deleted.
     pub deleted: u64,
-    /// 因并发写入导致的版本冲突数（`conflicts=proceed` 下会被跳过而非中断）。
+    /// Version conflicts caused by concurrent writes (skipped rather than aborting under `conflicts=proceed`).
     pub version_conflicts: u64,
-    /// 请求是否在删完前超时。
+    /// Whether the request timed out before finishing.
     pub timed_out: bool,
-    /// 分片级失败的原始 JSON，逐条保留以便排查。
+    /// Raw JSON of shard-level failures, kept one by one for troubleshooting.
     pub failures: Vec<String>,
 }
 
@@ -1596,12 +1595,12 @@ struct DeleteByQueryResponse {
     failures: Vec<Value>,
 }
 
-/// 清空索引数据：`POST /{index}/_delete_by_query` + `match_all`，只删文档，
-/// 保留 mapping、settings、别名。
+/// Clears an index's data: `POST /{index}/_delete_by_query` + `match_all` deletes only documents,
+/// keeping mappings, settings and aliases.
 ///
-/// `conflicts=proceed` 让并发写入引起的版本冲突被跳过而不是中断整批删除；
-/// `refresh=true` 让删除立即对随后的搜索与计数可见，否则清空后刷新数据页
-/// 仍会看到旧文档。
+/// `conflicts=proceed` skips version conflicts from concurrent writes instead of aborting the whole batch;
+/// `refresh=true` makes the deletion visible to subsequent searches and counts, otherwise refreshing the
+/// data page after clearing would still show old documents.
 pub async fn delete_all_documents(client: &EsClient, index: &str) -> Result<ElasticsearchDeleteByQueryResult, String> {
     let path = format!("{}?conflicts=proceed&refresh=true", elasticsearch_index_path(index, "_delete_by_query"));
     let body = serde_json::json!({ "query": { "match_all": {} } });
@@ -2171,8 +2170,104 @@ fn validate_elasticsearch_ndjson(body: &str) -> Result<String, String> {
 
 pub type SqlResponseParser = fn(&serde_json::Value, std::time::Instant) -> Option<QueryResult>;
 
+// Only replay plain, unbounded hit searches. URL parameters can carry routing,
+// query or pagination semantics that cannot be moved to a PIT request.
+fn rest_export_search(request: &ElasticsearchRestRequest) -> Option<(String, Value)> {
+    if !matches!(request.method, Method::GET | Method::POST) {
+        return None;
+    }
+    let path = request.path.strip_suffix("?track_total_hits=true").unwrap_or(&request.path);
+    let index = match path {
+        "/_search" => "*",
+        path => path.strip_prefix('/')?.strip_suffix("/_search")?,
+    };
+    if index.is_empty() || index == "." || index == ".." || index.contains(['/', '?', '#', '%']) {
+        return None;
+    }
+    let body: Value = serde_json::from_str(request.body.as_deref().unwrap_or("{}")).ok()?;
+    if body.as_object()?.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "query"
+                | "post_filter"
+                | "sort"
+                | "_source"
+                | "track_total_hits"
+                | "track_scores"
+                | "min_score"
+                | "runtime_mappings"
+                | "timeout"
+                | "version"
+                | "seq_no_primary_term"
+                | "fields"
+                | "docvalue_fields"
+        )
+    }) {
+        return None;
+    }
+    Some((index.to_string(), body))
+}
+
+pub fn supports_rest_search_export(input: &str) -> bool {
+    parse_elasticsearch_rest_request(input).ok().and_then(|request| rest_export_search(&request)).is_some()
+}
+
+fn exact_hit_count(body: &Value) -> Option<u64> {
+    let total: HitsTotal = serde_json::from_value(body.pointer("/hits/total")?.clone()).ok()?;
+    total.is_exact().then(|| total.value())
+}
+
+fn partial_search(body: &Value) -> bool {
+    body["timed_out"] == true
+        || body["terminated_early"] == true
+        || body.pointer("/_shards/failed").and_then(Value::as_u64).unwrap_or(0) > 0
+}
+
+/// Use the same PIT/scroll lifecycle as the document browser, but keep the
+/// original REST query, projection and sort. Never replay an arbitrary command.
+pub async fn export_rest_search_page(
+    client: &EsClient,
+    input: &str,
+    size: usize,
+    offset: usize,
+    cursor: Option<&str>,
+) -> Result<QueryResult, String> {
+    let start = std::time::Instant::now();
+    let (index, mut body) = rest_export_search(&parse_elasticsearch_rest_request(input)?)
+        .ok_or("Expected an unbounded Elasticsearch REST search")?;
+    body["track_total_hits"] = Value::Bool(true);
+    if body.get("sort").is_none() {
+        body["sort"] = serde_json::json!(["_score"]);
+    }
+    let page = es_page_cursor_from_str(client, cursor, "Expected an Elasticsearch search cursor").await?;
+    let outcome =
+        es_execute_paged_search(client, EsPageRequest { index, body, size: size.clamp(1, 1000) }, page).await?;
+    let has_more = outcome.next_cursor.is_some();
+    let session_id = outcome.next_cursor.or(outcome.active_cursor);
+    let response = outcome.response;
+    // The offset fallback can run out of result window with hits still pending.
+    // Also reject partial HTTP 200 responses instead of committing a short file.
+    let count =
+        response.pointer("/hits/hits").and_then(Value::as_array).map(|hits| offset.saturating_add(hits.len()) as u64);
+    let more = match (count, exact_hit_count(&response)) {
+        (Some(seen), Some(total)) if !partial_search(&response) && (seen == total || (seen < total && has_more)) => {
+            seen < total
+        }
+        _ => {
+            if let Some(id) = session_id.as_deref() {
+                let _ = close_cursor(client, id).await;
+            }
+            return Err("Elasticsearch returned incomplete search results during export".to_string());
+        }
+    };
+    let mut result = parse_elasticsearch_response_with_sql_parser(outcome.status, response, start, parse_sql_response)?;
+    result.session_id = session_id;
+    result.has_more = more;
+    Ok(result)
+}
+
 pub async fn execute_rest_query(client: &EsClient, input: &str) -> Result<QueryResult, String> {
-    execute_rest_query_with_sql_parser(client, input, parse_sql_response, None).await
+    execute_rest_query_with_cursor(client, input, None).await
 }
 
 pub async fn execute_rest_query_with_cursor(
@@ -2180,7 +2275,7 @@ pub async fn execute_rest_query_with_cursor(
     input: &str,
     cursor: Option<&str>,
 ) -> Result<QueryResult, String> {
-    execute_rest_query_with_sql_parser(client, input, parse_sql_response, cursor).await
+    execute_rest_query_inner(client, input, parse_sql_response, cursor, true).await
 }
 
 pub async fn execute_rest_query_with_sql_parser(
@@ -2188,6 +2283,17 @@ pub async fn execute_rest_query_with_sql_parser(
     input: &str,
     sql_response_parser: SqlResponseParser,
     cursor: Option<&str>,
+) -> Result<QueryResult, String> {
+    // Easysearch shares the REST parser, but has a separate export path.
+    execute_rest_query_inner(client, input, sql_response_parser, cursor, false).await
+}
+
+async fn execute_rest_query_inner(
+    client: &EsClient,
+    input: &str,
+    sql_response_parser: SqlResponseParser,
+    cursor: Option<&str>,
+    enable_search_export: bool,
 ) -> Result<QueryResult, String> {
     let start = std::time::Instant::now();
     let input = strip_leading_elasticsearch_comments(input);
@@ -2221,8 +2327,12 @@ pub async fn execute_rest_query_with_sql_parser(
     // CAT APIs default to text, so request JSON for an unformatted CAT call.
     // The frontend renders the returned HTTP body in its JSON response panel.
     let request = add_default_cat_json_format(parse_elasticsearch_rest_request(input)?);
+    let search = if enable_search_export { rest_export_search(&request) } else { None };
+    let exportable_search = search.is_some();
     let mut builder = client.request(request.method, &request.path);
-    if let Some(body) = request.body {
+    if let Some((_, json)) = search.filter(|_| request.body.is_some()) {
+        builder = builder.json(&json);
+    } else if let Some(body) = request.body {
         builder = match request.body_kind {
             ElasticsearchRestBodyKind::Json => {
                 let json: serde_json::Value =
@@ -2239,7 +2349,7 @@ pub async fn execute_rest_query_with_sql_parser(
     let status = client.response_status(&resp).as_u16();
     let body = resp.text().await.map_err(|e| format!("Elasticsearch response read failed: {e}"))?;
 
-    parse_elasticsearch_rest_response_with_sql_parser(status, &body, start, sql_response_parser)
+    parse_elasticsearch_rest_response_with_sql_parser(status, &body, start, sql_response_parser, exportable_search)
 }
 
 // Size to use when `SELECT *` is run without an explicit LIMIT — large enough
@@ -2260,13 +2370,13 @@ struct ElasticsearchSearchQuery {
     from_plan_pagination: bool,
 }
 
-/// `SELECT *` 快路径与 SQL 翻译路径只有字段来源不同，检索与分页逻辑收敛到这里。
+/// The `SELECT *` fast path and the SQL translation path differ only in where fields come from; search and paging logic converge here.
 struct EsIndexedSearch {
     index: String,
     body: serde_json::Value,
-    /// SQL 里带了 OFFSET，说明分页由前端的分页计划驱动（而不是用户手写的 LIMIT）。
+    /// The SQL has an OFFSET, meaning paging is driven by the frontend's paging plan (not a user-written LIMIT).
     from_plan_pagination: bool,
-    /// 用索引的真实命中总数覆盖 `affected_rows`，让表格能算出总页数。
+    /// Overrides `affected_rows` with the index's real total hits so the grid can compute the page count.
     report_index_total: bool,
 }
 
@@ -2300,7 +2410,7 @@ async fn execute_indexed_search(
     let page_cursor =
         es_page_cursor_from_str(client, cursor, "Elasticsearch SQL cursor cannot be used to continue a _search query")
             .await?;
-    // 基础检索体只留 query/sort，from 与 size 交给分页执行器。
+    // The base search body keeps only query/sort; from and size are left to the paging executor.
     let size =
         body.get("size").and_then(serde_json::Value::as_u64).unwrap_or(AUTO_PAGED_SELECT_STAR_SIZE as u64) as usize;
     if let Some(map) = body.as_object_mut() {
@@ -2329,7 +2439,7 @@ async fn execute_indexed_search(
             result.affected_rows = total;
         }
     }
-    // 翻到底后仍要把最后一个游标交回去，调用方据此释放 PIT。
+    // Even at the end, hand back the last cursor so the caller can release the PIT.
     result.session_id = outcome.next_cursor.or(outcome.active_cursor).or_else(|| cursor.map(str::to_string));
     result.has_more = has_more;
     Ok(result)
@@ -2436,15 +2546,30 @@ fn parse_elasticsearch_search_hits(
 
     for mut hit in hits {
         let mut row = vec![serde_json::Value::Null; columns.len()];
-        if let Some(source) = hit.get_mut("_source").and_then(serde_json::Value::as_object_mut) {
-            for (key, value) in std::mem::take(source) {
+        // Elasticsearch returns fields and docvalue_fields together in hit.fields.
+        // A stable namespace keeps projected columns distinct across pages even
+        // when _source is present in only some of the matching indices.
+        for section in ["_source", "fields"] {
+            let Some(values) = hit.get_mut(section).and_then(Value::as_object_mut) else {
+                continue;
+            };
+            for (key, value) in std::mem::take(values) {
+                let column = if section == "fields" {
+                    format!("fields.{key}")
+                } else if key.starts_with("fields.") || key.starts_with("_source.") {
+                    // Escape both reserved prefixes so a literal dotted key cannot
+                    // overwrite a projected value or another escaped source key.
+                    format!("_source.{key}")
+                } else {
+                    key
+                };
                 append_elasticsearch_json_cell(
                     &mut columns,
                     &mut column_indexes,
                     &mut json_column_indexes,
                     &mut rows,
                     &mut row,
-                    key,
+                    column,
                     value,
                 );
             }
@@ -2552,14 +2677,16 @@ fn elasticsearch_rest_search_exceeds_table_limits(body: &serde_json::Value) -> b
         return true;
     }
 
-    let mut columns = HashSet::<&str>::new();
-    columns.insert("_id");
+    let mut columns = HashSet::new();
+    columns.insert(("", "_id"));
     for hit in hits {
         if hit.get("_routing").is_some() {
-            columns.insert("_routing");
+            columns.insert(("", "_routing"));
         }
-        if let Some(source) = hit.get("_source").and_then(serde_json::Value::as_object) {
-            columns.extend(source.keys().map(String::as_str));
+        for section in ["_source", "fields"] {
+            if let Some(values) = hit.get(section).and_then(Value::as_object) {
+                columns.extend(values.keys().map(|key| (section, key.as_str())));
+            }
         }
         if hits.len().saturating_mul(columns.len()) > ELASTICSEARCH_REST_TABLE_MAX_CELLS {
             return true;
@@ -2605,7 +2732,7 @@ fn parse_elasticsearch_rest_response(
     body_text: &str,
     start: std::time::Instant,
 ) -> Result<QueryResult, String> {
-    parse_elasticsearch_rest_response_with_sql_parser(status, body_text, start, parse_sql_response)
+    parse_elasticsearch_rest_response_with_sql_parser(status, body_text, start, parse_sql_response, false)
 }
 
 fn parse_elasticsearch_rest_response_with_sql_parser(
@@ -2613,6 +2740,7 @@ fn parse_elasticsearch_rest_response_with_sql_parser(
     body_text: &str,
     start: std::time::Instant,
     sql_response_parser: SqlResponseParser,
+    exportable_search: bool,
 ) -> Result<QueryResult, String> {
     if body_text.trim().is_empty() {
         return Ok(json_response_result(status, &serde_json::Value::Null, start));
@@ -2634,7 +2762,15 @@ fn parse_elasticsearch_rest_response_with_sql_parser(
         // responses, and aggregations so the desktop data grid can display and
         // copy rows like relational results. Other JSON (mapping, cluster
         // info, …) stays as a lossless status/response panel with the raw body.
+        // The grid otherwise treats an implicit ten-hit page as fully loaded
+        // and bypasses streaming export. Do not open a cursor for preview.
+        let truncated = exportable_search
+            && body
+                .pointer("/hits/hits")
+                .and_then(Value::as_array)
+                .is_some_and(|hits| partial_search(&body) || exact_hit_count(&body) != Some(hits.len() as u64));
         let mut result = parse_elasticsearch_response_with_sql_parser(status, body, start, sql_response_parser)?;
+        result.truncated = truncated;
         if result.columns == ["status".to_string(), "response".to_string()] {
             return Ok(raw_json_response_result(status, body_text, start));
         }
@@ -2778,7 +2914,7 @@ async fn execute_translated_select_star(
         index: translated.index,
         body: translated.body,
         from_plan_pagination: translated.from_plan_pagination,
-        // 用户自己写了 LIMIT 时不覆盖行数，否则会把「取 10 条」显示成索引总量。
+        // When the user wrote their own LIMIT, do not override the row count, or "take 10 rows" would show the index total.
         report_index_total: !translated.user_limited,
     };
     execute_indexed_search(client, search, start, sql_response_parser, cursor).await
@@ -3327,7 +3463,7 @@ mod tests {
         let names = normalize_index_names(
             [".kibana", "ngx-log-2", "ngx-log-1", "ngx-log-1", ".security-7"].into_iter().map(String::from),
         );
-        // 去掉点前缀内部索引、排序、去重。
+        // Drop dot-prefixed internal indices, sort, dedupe.
         assert_eq!(names, vec!["ngx-log-1".to_string(), "ngx-log-2".to_string()]);
     }
 
@@ -3381,7 +3517,7 @@ mod tests {
 
     #[test]
     fn group_index_names_off_by_default() {
-        // 缺省配置 → 关闭聚合，原样返回。
+        // Default config → grouping off, returned unchanged.
         assert!(elasticsearch_index_grouping(None).is_none());
         let raw = vec!["a-2026.08.04".to_string(), "a-2026.08.05".to_string()];
         assert_eq!(group_index_names(raw.clone(), None), raw);
@@ -3389,7 +3525,7 @@ mod tests {
 
     #[test]
     fn group_index_names_tenant_level_with_capture_group() {
-        // 保留 `@<第一段>`（到第一个下划线），其后全部折叠成 `*`。用中性占位名。
+        // Keep `@<first segment>` (up to the first underscore) and fold everything after it into `*`. Uses neutral placeholder names.
         let cfg = serde_json::json!({ "indexGroupingPattern": r"^([^@]*@[^_]+)_.*$" });
         let re = elasticsearch_index_grouping(Some(&cfg));
         let out = group_index_names(
@@ -3397,7 +3533,7 @@ mod tests {
                 "svc@alpha_r1-2026.08.06@0-000001".to_string(),
                 "svc@alpha_r1-2026.08.07@0-000001".to_string(),
                 "svc@beta_r1-2026.08.06@0-000001".to_string(),
-                "svc_err-2026.08.06@0-000001".to_string(), // 无 @ → 不匹配 → 原样
+                "svc_err-2026.08.06@0-000001".to_string(), // no @ → no match → unchanged
             ],
             re.as_ref(),
         );
@@ -3409,7 +3545,7 @@ mod tests {
 
     #[test]
     fn group_index_names_tail_strip_without_capture_group() {
-        // 无捕获组：按 ES 惯例剥掉“日期+滚动号”尾巴，`${1}` 为空即替换成 `*`。
+        // No capture group: strip the "date + rollover number" tail per ES convention; `${1}` is empty, so it becomes `*`.
         let cfg = serde_json::json!({ "indexGroupingPattern": r"[-_.@]\d{4}[-_.]?\d{2}[-_.]?\d{2}.*$" });
         let re = elasticsearch_index_grouping(Some(&cfg));
         let out = group_index_names(
@@ -3421,17 +3557,17 @@ mod tests {
 
     #[test]
     fn group_index_names_mixed_tenant_and_plain_scheme() {
-        // 同一条正则同时处理：真租户（@后跟字母）折到 @租户；无租户的按名字剥日期尾巴；
-        // 普通非时间序列索引保持原样。区分点：真租户 @ 后是字母，滚动号 @ 后是数字。用中性名。
+        // One regex handles all cases: real tenants (@ followed by a letter) fold to @tenant; names without a tenant get
+        // the date tail stripped; plain non-time-series indices stay as-is. A real tenant has a letter after @, a rollover number a digit. Uses neutral names.
         let cfg = serde_json::json!({ "indexGroupingPattern": r"^([^@]*@[a-zA-Z][a-zA-Z0-9]*|[^-@]*)[-_.@].*$" });
         let re = elasticsearch_index_grouping(Some(&cfg));
         let out = group_index_names(
             vec![
-                "svc_err-2026.08.10@0-000001".to_string(), // 无租户 → svc_err*
+                "svc_err-2026.08.10@0-000001".to_string(), // no tenant → svc_err*
                 "svc_err-2026.08.11@0-000001".to_string(),
-                "svc@alpha_r1-2026.08.10@0-000001".to_string(), // 带区域租户 → svc@alpha*
-                "svc@beta-2026.08.10@0-000001".to_string(),     // 无区域租户 → svc@beta*
-                "catalog".to_string(),                          // 普通索引无尾巴 → 原样
+                "svc@alpha_r1-2026.08.10@0-000001".to_string(), // tenant with region → svc@alpha*
+                "svc@beta-2026.08.10@0-000001".to_string(),     // tenant without region → svc@beta*
+                "catalog".to_string(),                          // plain index, no tail → unchanged
             ],
             re.as_ref(),
         );
@@ -4000,7 +4136,7 @@ mod tests {
 
     #[test]
     fn pit_sort_tiebreaker_replaces_plain_doc_sort() {
-        // 无排序时文档链路给出的是字符串形式的 "_doc"，必须被替换而不是叠加。
+        // Without a sort, the document path yields the string form "_doc"; it must be replaced, not appended to.
         let mut items = vec![serde_json::json!("_doc")];
         super::elasticsearch_apply_pit_sort_tiebreaker(&mut items);
         assert_eq!(items, vec![serde_json::json!({ "_shard_doc": "asc" })]);
@@ -4022,7 +4158,7 @@ mod tests {
         assert!(super::elasticsearch_error_lacks_pit_sort(
             r#"Elasticsearch error: {"error":{"root_cause":[{"type":"query_shard_exception","reason":"No mapping found for [_shard_doc] in order to sort on","index":"products"}]},"status":400}"#
         ));
-        // 偶发故障不该被当成能力缺失。
+        // An occasional failure must not be treated as a missing capability.
         assert!(!super::elasticsearch_error_lacks_pit_sort("Elasticsearch request failed: operation timed out"));
         assert!(!super::elasticsearch_error_lacks_pit_sort(
             r#"Elasticsearch error: {"error":{"type":"search_phase_execution_exception"},"status":503}"#
@@ -4065,10 +4201,10 @@ mod tests {
             size: 25,
             mode: super::EsPageMode::Offset { from: 50 },
         };
-        // 退回 from/size 时绝不能出现 `_shard_doc`。
+        // The from/size fallback must never include `_shard_doc`.
         assert_eq!(
             super::es_build_page_request_body(&page),
-            // 回退路径刻意不带 track_total_hits：那会让每页都对整个索引做精确计数。
+            // The fallback deliberately omits track_total_hits: it would make every page count the whole index exactly.
             json!({
                 "size": 25,
                 "from": 50,
@@ -4209,7 +4345,7 @@ mod tests {
         }
     }
 
-    /// 依次应答固定的一串响应，并记下收到的请求。
+    /// Replies with a fixed sequence of responses and records the requests received.
     async fn serve_responses(
         listener: tokio::net::TcpListener,
         responses: Vec<(u16, String)>,
@@ -4233,7 +4369,7 @@ mod tests {
         })
     }
 
-    /// PIT 开得成功、但不认 `_shard_doc` 的集群返回的报错体。
+    /// Error body from a cluster that opens a PIT but rejects `_shard_doc`.
     fn missing_shard_doc_error_body() -> String {
         r#"{"error":{"root_cause":[{"type":"query_shard_exception","reason":"No mapping found for [_shard_doc] in order to sort on","index":"products"}],"type":"search_phase_execution_exception","reason":"all shards failed"},"status":400}"#
             .to_string()
@@ -4241,6 +4377,111 @@ mod tests {
 
     fn one_hit_response() -> String {
         r#"{"hits":{"total":{"value":42,"relation":"eq"},"hits":[{"_id":"1","_source":{"name":"one"}}]},"_shards":{"total":1,"successful":1,"skipped":0,"failed":0}}"#.to_string()
+    }
+
+    #[test]
+    fn rest_export_only_replays_unbounded_hit_searches() {
+        assert!(super::supports_rest_search_export("GET /_search"));
+        assert!(super::supports_rest_search_export("GET /events/_search?track_total_hits=true"));
+        assert!(super::supports_rest_search_export("POST events-*/_search\n{\"query\":{\"match_all\":{}}}"));
+        for input in [
+            "DELETE /events/_search",
+            "POST /events/_delete_by_query",
+            "GET /events/_search?routing=1",
+            "GET /events/_search\n{}\nDELETE /events",
+            "GET /events/_search\n{\"size\":10}",
+            "GET /events/_search\n{\"from\":2}",
+            "GET /events/_search\n{\"aggs\":{}}",
+            "POST /_search\n{\"pit\":{},\"search_after\":[1]}",
+        ] {
+            assert!(!super::supports_rest_search_export(input), "{input}");
+        }
+    }
+
+    #[tokio::test]
+    async fn rest_preview_marks_only_incomplete_unbounded_searches_for_export() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = serve_responses(
+            listener,
+            vec![
+                (200, one_hit_response()),
+                (200, one_hit_response()),
+                (200, one_hit_response().replace("42", "1")),
+                (200, one_hit_response().replace("42", "1").replace("eq", "gte")),
+            ],
+        )
+        .await;
+        let client = EsClient::new(&format!("http://{addr}"), None, None, false, Duration::from_secs(2));
+        for (query, truncated) in [
+            ("GET /products/_search", true),
+            ("GET /products/_search\n{\"size\":1}", false),
+            ("GET /products/_search", false),
+            ("GET /products/_search", true),
+        ] {
+            let preview = super::execute_rest_query(&client, query).await.unwrap();
+            assert_eq!(preview.truncated, truncated);
+            assert_eq!(preview.rows.len(), 1);
+            assert!(preview.elasticsearch_raw_body.is_some());
+            assert!(preview.session_id.is_none());
+        }
+        assert!(server.await.unwrap().iter().all(|request| request.starts_with("GET /products/_search ")));
+    }
+
+    #[test]
+    fn rest_export_keeps_projected_arrays_separate_from_source_values() {
+        let body = json!({"hits":{"hits":[
+            {"_id":"a","_source":{"seq":1},"fields":{"seq":[1,2]}},
+            {"_id":"b","_source":{"seq":2}},
+            {"_id":"c","fields":{"seq":[3]}}
+        ]}});
+        let result =
+            super::parse_elasticsearch_rest_response(200, &body.to_string(), std::time::Instant::now()).unwrap();
+        assert_eq!(result.columns, ["seq", "fields.seq", "_id"]);
+        assert_eq!(result.rows[0], [json!(1), json!("[1,2]"), json!("a")]);
+        assert_eq!(result.column_types[1], "json");
+        assert!(result.rows[1][1].is_null());
+        assert_eq!(result.rows[2], [json!(null), json!("[3]"), json!("c")]);
+    }
+
+    #[test]
+    fn rest_export_keeps_dotted_source_keys_distinct_from_projections() {
+        let body = json!({"hits":{"hits":[
+            {"_id":"a","_source":{"fields.seq":1,"_source.fields.seq":2},"fields":{"seq":[3]}}
+        ]}});
+        let result =
+            super::parse_elasticsearch_rest_response(200, &body.to_string(), std::time::Instant::now()).unwrap();
+        for (key, value) in
+            [("_source.fields.seq", json!(1)), ("_source._source.fields.seq", json!(2)), ("fields.seq", json!("[3]"))]
+        {
+            let index = result.columns.iter().position(|name| name == key).unwrap();
+            assert_eq!(result.rows[0][index], value);
+        }
+    }
+
+    #[test]
+    fn rest_export_includes_projected_fields_in_sparse_table_budget() {
+        let hits = (0..450).map(|n| json!({"fields":{(format!("f{n}")):[n]}})).collect::<Vec<_>>();
+        assert!(super::elasticsearch_rest_search_exceeds_table_limits(&json!({"hits":{"hits":hits}})));
+    }
+
+    #[tokio::test]
+    async fn rest_export_rejects_partial_pages_and_releases_the_pit() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = serve_responses(
+            listener,
+            vec![
+                (200, r#"{"id":"pit-1"}"#.to_string()),
+                (200, r#"{"_shards":{"failed":1},"hits":{"total":1,"hits":[{"_id":"1","sort":[1]}]}}"#.to_string()),
+                (200, "{}".to_string()),
+            ],
+        )
+        .await;
+        let client = EsClient::new(&format!("http://{addr}"), None, None, false, Duration::from_secs(2));
+        let error = super::export_rest_search_page(&client, "GET /products/_search", 1, 0, None).await.unwrap_err();
+        assert!(error.contains("incomplete"));
+        assert!(server.await.unwrap()[2].starts_with("DELETE /_pit "));
     }
 
     #[tokio::test]
@@ -4314,7 +4555,7 @@ mod tests {
         assert_eq!(result.documents.len(), 1);
         assert_eq!(result.total, 42);
 
-        // 回退后仍要给出游标，否则数据浏览器只能停在第一页。
+        // A cursor is still needed after falling back, or the data browser would be stuck on the first page.
         let page = match super::decode_es_search_cursor(result.next_cursor.as_deref().unwrap()).unwrap() {
             super::EsSearchCursor::Page(page) => page,
             super::EsSearchCursor::Sql { .. } => panic!("expected page cursor"),
@@ -4346,7 +4587,7 @@ mod tests {
         let second = super::find_documents_with_cursor(&client, "products", 1, None, None, None).await.unwrap();
         let requests = server.await.unwrap();
 
-        // 探测结果记在连接上：第二次查询不再尝试开 PIT。
+        // The probe result is stored on the connection: the second query does not try opening a PIT.
         assert_eq!(requests.len(), 5);
         assert!(requests[4].starts_with("POST /products/_search?scroll=1m "), "{}", requests[4]);
         assert_eq!(second.documents.len(), 1);
@@ -4376,7 +4617,7 @@ mod tests {
         let _ = super::find_documents_with_cursor(&client, "products", 1, None, None, None).await.unwrap();
         let requests = server.await.unwrap();
 
-        // 偶发 5xx 只回退这一次请求，下一次查询仍旧先试 PIT。
+        // An occasional 5xx only falls back for this request; the next query still tries PIT first.
         assert!(requests[3].starts_with("POST /products/_search?scroll=1m "), "{}", requests[3]);
         assert!(requests[4].starts_with("POST /products/_pit?keep_alive=1m "), "{}", requests[4]);
     }
@@ -4402,7 +4643,7 @@ mod tests {
             .unwrap()
         };
 
-        // from=0：下一页是 5000..10000，正好落在窗口内，可以继续翻。
+        // from=0: the next page is 5000..10000, exactly within the window, so paging can continue.
         let first = super::find_documents_with_cursor(&client, "products", 5_000, None, None, Some(&cursor_at(0)))
             .await
             .unwrap();
@@ -4412,8 +4653,8 @@ mod tests {
         };
         assert_eq!(page.mode, super::EsPageMode::Offset { from: 5_000 });
 
-        // from=5000：再下一页要到 10000..15000，越过 max_result_window，必须停在这里，
-        // 否则那次请求一定会被 ES 拒绝。
+        // from=5000: the page after is 10000..15000, beyond max_result_window, so paging must stop here,
+        // or ES would certainly reject that request.
         let second = super::find_documents_with_cursor(&client, "products", 5_000, None, None, Some(&cursor_at(5_000)))
             .await
             .unwrap();
@@ -4431,8 +4672,8 @@ mod tests {
         let server = serve_responses(listener, vec![(200, empty.to_string())]).await;
 
         let client = EsClient::new(&format!("http://{addr}"), None, None, false, Duration::from_secs(1));
-        // `LIMIT 0` 会让 size 为 0；空页若被当成「满页」就会不断吐出停在同一个
-        // from 上的游标，翻页永远结束不了。
+        // `LIMIT 0` makes size 0; treating an empty page as "full" would keep emitting cursors stuck at the same
+        // from, so paging would never end.
         let cursor = super::encode_es_search_cursor(&super::EsSearchCursor::Page(super::EsPageCursor {
             index: "products".to_string(),
             body: serde_json::json!({}),
@@ -4472,11 +4713,11 @@ mod tests {
         let requests = server.await.unwrap();
 
         let fallback = &requests[3];
-        // Scroll 持有搜索快照，保留用户的排序即可，无需追加 `_doc`。
+        // Scroll holds a search snapshot, so keep the user's sort without appending `_doc`.
         assert!(fallback.starts_with("POST /products/_search?scroll=1m "), "{fallback}");
         assert!(fallback.contains(r#""sort":[{"created_at":{"order":"desc"}}]"#), "{fallback}");
-        // 回退路径不加 track_total_hits：那会让每页都对整个索引做一次精确计数，
-        // 而这条路径针对的正是老的大集群。
+        // The fallback omits track_total_hits: it would make every page count the whole index exactly,
+        // and this path exists precisely for large, older clusters.
         assert!(!fallback.contains("track_total_hits"), "{fallback}");
         assert!(requests[1].contains(r#""track_total_hits":true"#), "{}", requests[1]);
     }
@@ -4485,7 +4726,7 @@ mod tests {
     async fn transport_failure_is_not_retried_through_the_offset_path() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        // 开 PIT 成功后直接断连，模拟检索请求根本没送到。
+        // Disconnect right after the PIT opens, simulating a search request that never arrives.
         let server = tokio::spawn(async move {
             use tokio::io::AsyncWriteExt;
             let (mut socket, _) = listener.accept().await.unwrap();
@@ -4506,7 +4747,7 @@ mod tests {
         let error = super::find_documents_with_cursor(&client, "products", 1, None, None, None).await.unwrap_err();
         server.abort();
 
-        // 传输层失败换个分页方式也送不到，只会让用户多等一倍。
+        // A transport failure would not get through with another paging method either; it would only double the user's wait.
         assert!(error.starts_with("Elasticsearch request failed:"), "{error}");
         assert!(client.supports_pit_search(), "transport failures must not downgrade the connection");
     }
@@ -4527,7 +4768,7 @@ mod tests {
         .await;
 
         let client = EsClient::new(&format!("http://{addr}"), None, None, false, Duration::from_secs(1));
-        // 查询编辑器与文档浏览器共用同一个分页执行器，兜底行为必须一致。
+        // The query editor and document browser share one paging executor, so fallback behaviour must match.
         let result = super::execute_rest_query_with_cursor(&client, "SELECT * FROM products LIMIT 2 OFFSET 0", None)
             .await
             .unwrap();
@@ -4538,7 +4779,7 @@ mod tests {
         assert!(requests[3].starts_with("POST /products/_search?scroll=1m "), "{}", requests[3]);
         assert!(!requests[3].contains("_shard_doc"), "fallback must not sort on _shard_doc: {}", requests[3]);
         assert_eq!(result.rows.len(), 1);
-        // 分页计划要拿索引真实总数来算总页数。
+        // The paging plan needs the index's real total to compute the page count.
         assert_eq!(result.affected_rows, 42);
     }
 
@@ -4586,7 +4827,7 @@ mod tests {
         assert!(!second.has_more);
     }
 
-    /// ES 6.x 的 `_sql` 只注册了 GET/PUT，POST 会返回 405（#9484）。
+    /// ES 6.x registers `_sql` only for GET/PUT; POST returns 405 (#9484).
     fn es6_method_not_allowed_body() -> String {
         r#"{"error":"Incorrect HTTP method for uri [/_sql] and method [POST], allowed: [GET, PUT, HEAD, DELETE]","status":405}"#
             .to_string()
@@ -4617,7 +4858,7 @@ mod tests {
         );
         assert_eq!(result.rows, vec![vec![json!("es6-row")]]);
 
-        // 探测结果按连接保存：后续查询直接走 PUT，不再多打一次 POST。
+        // The probe result is stored per connection: later queries go straight to PUT without an extra POST.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = serve_responses(listener, vec![(200, es_sql_rows_body("es6-row-2"))]).await;
@@ -4675,7 +4916,7 @@ mod tests {
 
         assert!(requests[1].starts_with("PUT /_sql "), "{}", requests[1]);
         assert!(error.contains("405"), "{error}");
-        // 两次都是 405 时不锁定 PUT，避免把只认 POST 的集群永久改坏。
+        // When both attempts return 405, do not lock in PUT, to avoid permanently breaking a POST-only cluster.
         assert!(!client.sql_endpoint_uses_put());
     }
 

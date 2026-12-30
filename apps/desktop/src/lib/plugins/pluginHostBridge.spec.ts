@@ -1245,7 +1245,7 @@ describe("PluginHostBridge", () => {
 
   it("keeps every declared origin beyond the old eight-entry cap", () => {
     // A bookmark collection legitimately tracks dozens of origins
-    // (t8y2/dbx#14299); the manifest validator owns the bound now.
+    //; the manifest validator owns the bound now.
     const permissions = Array.from({ length: 12 }, (_, index) => `host.network:https://api${index}.vendor.com`);
     const allowed = pluginSandboxDocument("<html><head></head><body></body></html>", permissions);
     for (let index = 0; index < 12; index++) {
@@ -1254,13 +1254,13 @@ describe("PluginHostBridge", () => {
   });
 
   it("injects a <base> and widens resource CSP sources for the plugin asset origin", () => {
-    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="dataz-plugin://localhost/io.github.t8y2.s3/entry/app.mjs"></script><script type="module" src="https://cdn.example.test/app.mjs"></script></body></html>', [], undefined, {
-      baseUrl: "dataz-plugin://localhost/io.github.t8y2.s3/assets/",
+    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="dataz-plugin://localhost/io.github.mfuon2.s3/entry/app.mjs"></script><script type="module" src="https://cdn.example.test/app.mjs"></script></body></html>', [], undefined, {
+      baseUrl: "dataz-plugin://localhost/io.github.mfuon2.s3/assets/",
     });
-    expect(document).toContain('<base href="dataz-plugin://localhost/io.github.t8y2.s3/assets/">');
+    expect(document).toContain('<base href="dataz-plugin://localhost/io.github.mfuon2.s3/assets/">');
     expect(document).toContain("script-src 'unsafe-inline' blob: dataz-plugin:;");
     expect(document).toContain("font-src data: blob: dataz-plugin:;");
-    expect(document).toContain('src="dataz-plugin://localhost/io.github.t8y2.s3/entry/app.mjs"');
+    expect(document).toContain('src="dataz-plugin://localhost/io.github.mfuon2.s3/entry/app.mjs"');
     const scriptPolicy = document.match(/script-src[^;]+;/)?.[0] ?? "";
     expect(scriptPolicy).not.toContain("https://cdn.example.test");
     // <base> leads the head injection so inlined CSS url() resolves against it.
@@ -1268,10 +1268,10 @@ describe("PluginHostBridge", () => {
   });
 
   it("allows the WebView2-mapped asset origin exactly", () => {
-    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="http://dataz-plugin.localhost/io.github.t8y2.s3/entry/app.mjs"></script></body></html>', [], undefined, { baseUrl: "http://dataz-plugin.localhost/io.github.t8y2.s3/assets/" });
+    const document = pluginSandboxDocument('<html><head></head><body><script type="module" src="http://dataz-plugin.localhost/io.github.mfuon2.s3/entry/app.mjs"></script></body></html>', [], undefined, { baseUrl: "http://dataz-plugin.localhost/io.github.mfuon2.s3/assets/" });
     expect(document).toContain("script-src 'unsafe-inline' blob: http://dataz-plugin.localhost;");
-    expect(document).toContain('<base href="http://dataz-plugin.localhost/io.github.t8y2.s3/assets/">');
-    expect(document).toContain('src="http://dataz-plugin.localhost/io.github.t8y2.s3/entry/app.mjs"');
+    expect(document).toContain('<base href="http://dataz-plugin.localhost/io.github.mfuon2.s3/assets/">');
+    expect(document).toContain('src="http://dataz-plugin.localhost/io.github.mfuon2.s3/entry/app.mjs"');
   });
 
   it("rejects malformed asset base URLs without touching the CSP", () => {
@@ -1289,7 +1289,7 @@ describe("PluginHostBridge", () => {
 
   it("adds unsafe-eval to script-src only for the granted plugin", () => {
     const granted = pluginSandboxDocument("<html><head></head><body></body></html>", [], undefined, {
-      baseUrl: "http://dataz-plugin.localhost/io.github.t8y2.s3/assets/",
+      baseUrl: "http://dataz-plugin.localhost/io.github.mfuon2.s3/assets/",
       allowUnsafeEval: true,
     });
     expect(granted).toContain("script-src 'unsafe-inline' 'unsafe-eval' blob: http://dataz-plugin.localhost;");
@@ -1298,7 +1298,7 @@ describe("PluginHostBridge", () => {
     expect(granted).not.toContain("img-src data: blob: http://dataz-plugin.localhost 'unsafe-eval'");
 
     const withheld = pluginSandboxDocument("<html><head></head><body></body></html>", [], undefined, {
-      baseUrl: "http://dataz-plugin.localhost/io.github.t8y2.s3/assets/",
+      baseUrl: "http://dataz-plugin.localhost/io.github.mfuon2.s3/assets/",
     });
     expect(withheld).not.toContain("unsafe-eval");
   });

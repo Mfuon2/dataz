@@ -40,7 +40,7 @@ function valuesEqual(left: unknown, right: unknown): boolean {
   return left === right;
 }
 
-/** 将失效 match 编译为作用于 metadataScopeParts 结果的谓词，供缓存外的在途登记复用同一匹配语义 */
+/** Compile an invalidation match into a predicate over metadataScopeParts results, so in-flight registrations outside the cache reuse the same matching semantics */
 export function metadataCacheInvalidationMatcher(match: MetadataCacheInvalidation): (scope: ReturnType<typeof metadataScopeParts>) => boolean {
   const normalized = normalizeInvalidation(match);
   return (scope) => Object.entries(normalized).every(([field, value]) => valuesEqual(scope[field as keyof typeof scope], value));

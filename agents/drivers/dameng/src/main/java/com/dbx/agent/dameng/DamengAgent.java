@@ -435,15 +435,15 @@ public final class DamengAgent extends AbstractJdbcAgent {
                     if ("0A000".equalsIgnoreCase(sqlState)
                         || "42000".equalsIgnoreCase(sqlState)
                         || "42501".equalsIgnoreCase(sqlState)
-                        // DM 在无 DBMS_OUTPUT 权限时用 28000（invalid authorization
-                        // specification），与 Oracle 的 42000/42501 对应。
+                        // DM uses 28000 (invalid authorization specification) when DBMS_OUTPUT
+                        // is not permitted, matching Oracle's 42000/42501.
                         || "28000".equalsIgnoreCase(sqlState)) {
                         return true;
                     }
-                    // 达梦中文环境只回「权限不足」（vendorCode -5669，SQLState 28000），消息里
-                    // 不含 `dbms_output` 字样，无法走 isDbmsOutputUnavailableMessage 的匹配。
-                    // DBMS_OUTPUT.ENABLE 是可选步骤，这里执行的也只可能是这一句，因此权限类失败
-                    // 一律只让该功能降级，不能阻断用户自己的 SQL（#11875）。
+                    // A Chinese-locale DM only answers "权限不足" (vendorCode -5669, SQLState 28000), with no
+                    // `dbms_output` in the message, so isDbmsOutputUnavailableMessage cannot match it.
+                    // DBMS_OUTPUT.ENABLE is optional and is the only statement run here, so any permission
+                    // failure only disables that feature and must not block the user's own SQL (#11875).
                     if (isDamengPermissionError(candidate)) {
                         return true;
                     }
@@ -685,6 +685,10 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     private List<TableInfo> executeJdbcMetadataTables(String schema, MetadataListConstraints constraints) {
+        return executeJdbcMetadataTables(schema, constraints, false);
+    }
+
+    private List<TableInfo> executeJdbcMetadataTables(String schema, MetadataListConstraints constraints, boolean exactOwner) {
         return unchecked(() -> {
             DatabaseMetaData metadata = requireConnected().getMetaData();
             String schemaPattern = escapeJdbcMetadataPattern(metadata, schema);
@@ -692,6 +696,8 @@ public final class DamengAgent extends AbstractJdbcAgent {
             List<TableInfo> result = new ArrayList<>();
             try (ResultSet rs = metadata.getTables(null, schemaPattern, "%", null)) {
                 while (rs.next()) {
+                    // JDBC accepts a pattern, not an exact owner. Check before filtering and paging.
+                    if (exactOwner && !schema.equals(rs.getString("TABLE_SCHEM"))) continue;
                     String name = rs.getString("TABLE_NAME");
                     String tableType = normalizeObjectType(rs.getString("TABLE_TYPE"));
                     if (name == null || name.isBlank() || !supportedTypes.contains(tableType)) {
@@ -815,10 +821,10 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     /**
-     * 判断错误是否属于「元数据不可用」：DBMS_METADATA 系统包未安装/无权限、
-     * 或系统字典视图缺失/无权限。典型 DM 错误码：[‑3325] 包/对象解析失败、
-     * [‑2207] 无法解析的成员访问表达式（如 SF_DBMS_METADATA_RETURN_DDL）。
-     * 此类错误应触发源码/DDL 降级，而不是让双击对象查看源码直接报错。
+     * Whether the error means "metadata unavailable": the DBMS_METADATA system package is missing or not permitted,
+     * or a system dictionary view is missing or not permitted. Typical DM codes: [‑3325] package/object resolution failed,
+     * [‑2207] unresolvable member access expression (e.g. SF_DBMS_METADATA_RETURN_DDL).
+     * Such errors should trigger the source/DDL fallback instead of failing when an object is opened.
      */
     private static boolean isDamengMetadataUnavailableError(Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause()) {
@@ -876,9 +882,9 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     /**
-     * 达梦中文环境在无权限时只返回「权限不足」（vendorCode -5669），消息里不带对象名，
-     * 无法通过 {@link #isDamengMetadataUnavailableError} 的对象名匹配识别。
-     * 这类错误同样应按「元数据不可用」处理：走字典视图降级，而不是让查看对象直接报错。
+     * A Chinese-locale DM only returns "权限不足" (vendorCode -5669) without an object name, so
+     * {@link #isDamengMetadataUnavailableError} cannot recognise it by object name.
+     * Treat it as "metadata unavailable" too: fall back to dictionary views instead of failing to open the object.
      */
     private static boolean isDamengPermissionError(SQLException error) {
         if (error.getErrorCode() == -5669) {
@@ -896,7 +902,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
             || normalized.contains("not authorized");
     }
 
-    /** 连接类错误（断连/超时等）不属于元数据不可用，必须继续上抛。 */
+    /** Connection errors (disconnects, timeouts, etc.) are not "metadata unavailable" and must propagate. */
     private static boolean isDamengConnectionError(Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause()) {
             if (current instanceof SQLRecoverableException
@@ -1882,13 +1888,13 @@ public final class DamengAgent extends AbstractJdbcAgent {
         return queryConstrainedObjectsWithoutValidity(schema, constraints, false);
     }
 
-    private List<ObjectInfo> queryConstrainedObjectsWithoutValidity(String schema, MetadataListConstraints constraints, boolean requireDictionary) {
+    private List<ObjectInfo> queryConstrainedObjectsWithoutValidity(String schema, MetadataListConstraints constraints, boolean exactOwner) {
         if (constraints.isExactIdentity()) {
             if (legacyJdbcMetadata) throw new UnsupportedOperationException("Legacy DM metadata does not support exact_metadata_identity_v1");
             return executeConstrainedObjects(schema, buildAccessibleConstrainedObjectsQuery(schema, constraints), constraints);
         }
         if (legacyJdbcMetadata) {
-            return executeJdbcMetadataObjects(schema, constraints);
+            return executeJdbcMetadataObjects(schema, constraints, false);
         }
         if (!includesSupportedObjectTypes(constraints)) {
             return List.of();
@@ -1938,23 +1944,28 @@ public final class DamengAgent extends AbstractJdbcAgent {
             }
             permissionError.addSuppressed(e);
         }
-        // Exact-identity reads promise an exact name match that JDBC getTables cannot honour, so
-        // they must not silently degrade to the JDBC tier.
-        if (requireDictionary) throw permissionError;
+        // Only missing or inaccessible dictionary views reach here. JDBC can still list tables
+        // for mixed trigger discovery, but cannot satisfy a dedicated exact read.
+        boolean mixedTriggerDiscovery = constraints.includesTableLikeTypes()
+            && constraints.objectTypeAllowed("TRIGGER")
+            && !constraints.objectTypeAllowed("INDEX");
+        if (exactOwner && !mixedTriggerDiscovery) {
+            throw permissionError;
+        }
         try {
-            return executeJdbcMetadataObjects(schema, constraints);
+            return executeJdbcMetadataObjects(schema, constraints, exactOwner);
         } catch (RuntimeException e) {
             e.addSuppressed(permissionError);
             throw e;
         }
     }
 
-    private List<ObjectInfo> executeJdbcMetadataObjects(String schema, MetadataListConstraints constraints) {
+    private List<ObjectInfo> executeJdbcMetadataObjects(String schema, MetadataListConstraints constraints, boolean exactOwner) {
         if (!constraints.includesTableLikeTypes()) {
             return List.of();
         }
         List<ObjectInfo> objects = new ArrayList<>();
-        for (TableInfo table : executeJdbcMetadataTables(schema, constraints)) {
+        for (TableInfo table : executeJdbcMetadataTables(schema, constraints, exactOwner)) {
             objects.add(new ObjectInfo(table.getName(), table.getTable_type(), schema, table.getComment(), table.getValid()));
         }
         return objects;
@@ -2150,7 +2161,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
                     return new ObjectSource(name, objectType, schema, source, !isOracleFamilyType(objectType));
                 }
             } catch (Exception error) {
-                // 检查型异常（SQLException 等）由 unchecked 透传后在此处统一处理。
+                // Checked exceptions (SQLException etc.) are tunnelled as unchecked and handled here.
                 RuntimeException runtimeError = error instanceof RuntimeException runtime ? runtime : new RuntimeException(error);
                 if (!isDamengMetadataUnavailableError(runtimeError)) {
                     throw runtimeError;
@@ -2199,18 +2210,18 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     /**
-     * 在 DBMS_METADATA 系统包缺失/无权限时（典型错误：[‑3325] 包/对象解析失败、
-     * [‑2207] 无法解析的成员访问表达式，如 SF_DBMS_METADATA_RETURN_DDL），
-     * 从系统字典视图重建对象源码：
+     * When the DBMS_METADATA system package is missing or not permitted (typical errors: [‑3325] package/object
+     * resolution failed, [‑2207] unresolvable member access expression such as SF_DBMS_METADATA_RETURN_DDL),
+     * rebuilds object source from system dictionary views:
      * <ul>
      *   <li>VIEW/MATERIALIZED_VIEW → ALL_VIEWS.TEXT</li>
      *   <li>TRIGGER → ALL_TRIGGERS.TRIGGER_BODY</li>
-     *   <li>SEQUENCE → 由 ALL_SEQUENCES 元数据重建 CREATE SEQUENCE 语句</li>
-     *   <li>PROCEDURE/FUNCTION/PACKAGE/PACKAGE_BODY/TYPE/TYPE_BODY → ALL_SOURCE 按 LINE 拼接，
-     *       再以 SYS.SYSOBJECTS + SYS.SYSTEXTS(TXT/SEQNO) 作为最后一层</li>
+     *   <li>SEQUENCE → CREATE SEQUENCE rebuilt from ALL_SEQUENCES metadata</li>
+     *   <li>PROCEDURE/FUNCTION/PACKAGE/PACKAGE_BODY/TYPE/TYPE_BODY → ALL_SOURCE joined by LINE,
+     *       with SYS.SYSOBJECTS + SYS.SYSTEXTS(TXT/SEQNO) as the last resort</li>
      * </ul>
-     * 所有字典来源都不可用时返回带原因说明的占位源码（不可编辑），避免双击对象查看源码直接报错；
-     * 连接类错误（断连/超时等）不属于元数据不可用，继续上抛由上层处理会话。
+     * When no dictionary source is available, returns read-only placeholder source explaining why, instead of failing
+     * when the object is opened. Connection errors (disconnects, timeouts, etc.) propagate so the caller can handle the session.
      */
     private ObjectSource buildCatalogObjectSource(
         String schema,
@@ -2269,13 +2280,13 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     /**
-     * 字典视图来源（ALL_VIEWS.TEXT / ALL_TRIGGERS.TRIGGER_BODY）通常只包含对象正文、
-     * 不含完整的 CREATE/ALTER 语句头，不能作为可执行 DDL 保存，故标记为不可在线编辑。
+     * Dictionary view sources (ALL_VIEWS.TEXT / ALL_TRIGGERS.TRIGGER_BODY) usually hold only the object body
+     * without the full CREATE/ALTER header, so they cannot be saved as executable DDL and are marked read-only.
      */
     private static final String CATALOG_BODY_HINT =
-        "-- 以下内容来自系统字典视图，仅为对象正文，可能不包含完整语句头，不可在线编辑。\n";
+        "-- The following comes from the system dictionary views: object body only, possibly without the full statement header. Read-only.\n";
 
-    /** 读取单行单列文本（视图/触发器源码），空结果返回空串。 */
+    /** Reads single-row, single-column text (view/trigger source); returns an empty string when there is no row. */
     private String scalarText(String sql, String schema, String name) throws Exception {
         try (PreparedStatement stmt = requireConnected().prepareStatement(sql)) {
             stmt.setString(1, schema);
@@ -2339,7 +2350,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
                     ddl.append("Y".equalsIgnoreCase(rs.getString("CYCLE_FLAG")) ? " CYCLE" : " NOCYCLE");
                     ddl.append("Y".equalsIgnoreCase(rs.getString("ORDER_FLAG")) ? " ORDER" : " NOORDER");
                     ddl.append(";");
-                    // 序列 DDL 由元数据重建，不提供在线编辑。
+                    // Sequence DDL is rebuilt from metadata and is read-only.
                     return new ObjectSource(name, objectType, schema, ddl.toString(), false);
                 }
             }
@@ -2514,8 +2525,8 @@ public final class DamengAgent extends AbstractJdbcAgent {
 
     private ObjectSource catalogRoutineSystemText(String schema, String name, String objectType) {
         try {
-            // DM 将过程/函数/包/类型的定义文本按行存放在 SYS.SYSTEXTS，
-            // SYS.SYSOBJECTS 的 SCHID 关联所属 schema；适用于 ALL_SOURCE 不可用的实例。
+            // DM stores procedure/function/package/type text line by line in SYS.SYSTEXTS;
+            // SYS.SYSOBJECTS.SCHID links the owning schema. Used when ALL_SOURCE is unavailable.
             String sql = """
                 SELECT t.TXT
                 FROM SYS.SYSTEXTS t
@@ -2564,8 +2575,8 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     /**
-     * 元数据降级分层中的单层错误处理：连接类错误继续上抛（会话处理需要真实错误），
-     * 元数据不可用/未知错误返回 {@code null} 让调用方尝试下一层。
+     * Error handling for one metadata fallback layer: connection errors propagate (session handling needs the real error);
+     * metadata-unavailable or unknown errors return {@code null} so the caller tries the next layer.
      */
     private static ObjectSource metadataTierError(RuntimeException error) {
         if (isDamengConnectionError(error)) {
@@ -2579,24 +2590,24 @@ public final class DamengAgent extends AbstractJdbcAgent {
         return null;
     }
 
-    /** 所有降级来源都不可用时返回带原因说明的占位源码，避免双击对象查看源码直接报错。 */
+    /** Placeholder source explaining why, used when every fallback source is unavailable, so opening the object does not fail. */
     private ObjectSource unavailableObjectSource(
         String schema,
         String name,
         String objectType,
         RuntimeException dbmsError
     ) {
-        String reason = dbmsError == null ? "未知" : firstLine(dbmsError.getMessage());
-        String source = "-- 无法获取 " + qualifiedName(schema, name) + "（" + objectType + "）的完整定义。\n"
-            + "-- 当前连接缺少 DBMS_METADATA 系统包（未安装或无执行权限），系统字典中也没有可用源码。\n"
-            + "-- 如需完整 DDL，请由 DBA 执行 SP_CREATE_SYSTEM_PACKAGES(1) 安装系统包后重试。\n"
-            + "-- 底层错误：" + reason;
+        String reason = dbmsError == null ? "unknown" : firstLine(dbmsError.getMessage());
+        String source = "-- Cannot get the full definition of " + qualifiedName(schema, name) + " (" + objectType + ").\n"
+            + "-- This connection lacks the DBMS_METADATA system package (not installed or no execute permission), and the system dictionary has no usable source.\n"
+            + "-- For the full DDL, ask a DBA to run SP_CREATE_SYSTEM_PACKAGES(1) to install the system packages, then retry.\n"
+            + "-- Underlying error: " + reason;
         return new ObjectSource(name, objectType, schema, source, false);
     }
 
     private static String firstLine(String message) {
         if (message == null || message.isEmpty()) {
-            return "未知";
+            return "unknown";
         }
         int newline = message.indexOf('\n');
         return newline < 0 ? message.trim() : message.substring(0, newline).trim();
@@ -2618,7 +2629,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
             case "PACKAGE_BODY", "PACKAGE BODY" -> "PKG_BODY";
             // DM DBMS_METADATA accepts TRIGGER directly and returns executable CREATE OR REPLACE DDL.
             case "TRIGGER" -> "TRIGGER";
-            // 用户自定义类型：与 Oracle 兼容的 DBMS_METADATA 对象类型名。
+            // User-defined types: Oracle-compatible DBMS_METADATA object type names.
             case "TYPE" -> "TYPE";
             case "TYPE_BODY", "TYPE BODY" -> "TYPE BODY";
             default -> throw new IllegalArgumentException("Unsupported object type: " + objectType);
@@ -3319,8 +3330,8 @@ public final class DamengAgent extends AbstractJdbcAgent {
             try {
                 return readTriggerDetails(schema, table);
             } catch (Exception error) {
-                // 字典视图不可读（权限/旧版本视图缺失）时退回只取名字与事件的实现，
-                // 保证表结构编辑器的触发器列表不会因为新增列整体失败。
+                // If the dictionary view is unreadable (permissions, or columns missing in older versions), fall back to
+                // reading only names and events so the table editor's trigger list does not fail because of the new columns.
                 if (isDamengConnectionError(error)) {
                     throw error;
                 }
@@ -3336,11 +3347,11 @@ public final class DamengAgent extends AbstractJdbcAgent {
     }
 
     /**
-     * 读取表上触发器的完整字典信息，供表结构编辑器的触发器页签展示与编辑。
+     * Reads full dictionary information for a table's triggers, shown and edited in the table editor's Triggers tab.
      *
-     * <p>达梦不同版本的 ALL_TRIGGERS 列并不完全一致（部分版本没有 Oracle 的 TRIGGER_TYPE、
-     * WHEN_CLAUSE、TRIGGER_BODY 等列），所以这里用 SELECT * 后再按列名容错读取：
-     * 有列就带回正文/类型/状态，缺列只影响对应字段，不会让整个触发器列表失败。</p>
+     * <p>ALL_TRIGGERS columns differ between DM versions (some lack Oracle's TRIGGER_TYPE,
+     * WHEN_CLAUSE, TRIGGER_BODY, etc.), so this uses SELECT * and reads columns by name leniently:
+     * present columns supply body/type/status; a missing column only affects its own field, never the whole list.</p>
      */
     private List<TriggerInfo> readTriggerDetails(String schema, String table) throws Exception {
         List<TriggerInfo> result = new ArrayList<>();
@@ -3370,7 +3381,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
         return result;
     }
 
-    /** 修复前的降级实现：字典视图缺列时只返回触发器名字与事件。 */
+    /** The pre-fix fallback: returns only trigger names and events when dictionary view columns are missing. */
     private List<TriggerInfo> readTriggerNames(String schema, String table) throws Exception {
         List<TriggerInfo> result = new ArrayList<>();
         String sql = """
@@ -3391,7 +3402,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
         return result;
     }
 
-    /** 按列名读取字典文本；当前达梦版本的视图没有该列时返回空串而不是抛错。 */
+    /** Reads dictionary text by column name; returns an empty string instead of throwing when this DM version lacks the column. */
     private static String triggerColumnText(ResultSet rs, String column) {
         try {
             return coalesce(readTextColumn(rs, rs.findColumn(column)));
@@ -3400,7 +3411,7 @@ public final class DamengAgent extends AbstractJdbcAgent {
         }
     }
 
-    /** TRIGGER_TYPE 与 Oracle 一致（BEFORE/AFTER + STATEMENT/EACH ROW），只做空白与大小写归一化。 */
+    /** TRIGGER_TYPE matches Oracle (BEFORE/AFTER + STATEMENT/EACH ROW); only whitespace and case are normalised. */
     private static String normalizeTriggerTiming(String value) {
         return coalesce(value).trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
     }

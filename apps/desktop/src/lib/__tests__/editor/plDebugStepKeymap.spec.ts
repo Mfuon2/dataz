@@ -8,20 +8,20 @@ import { createPlDebugStepKeyBindings } from "@/lib/editor/plDebugStepShortcut";
 import { DEFAULT_SHORTCUT_SETTINGS } from "@/lib/editor/shortcutRegistry";
 
 /**
- * 调试源码编辑器内的单步键位（App.vue 之外的第二个装配点）。
+ * Step keys inside the debug source editor (the second wiring point besides App.vue).
  *
- * 这里要钉死的是**与 CodeMirror 内置键位的共存**：`PlDebugSourceEditor.vue` 用
- * `basicSetup` 建视图，其中 `@codemirror/commands` 的 `defaultKeymap` 有
- * `{ key: "Mod-i", run: selectParentSyntax, preventDefault: true }`。所以
- *  - 可单步时要**赢过**它（Step into 生效，`selectParentSyntax` 不执行）；
- *  - 不可单步时要**原样让回**它（返回 false、不改写 preventDefault ⇒ 行为与加本
- *    功能之前逐位一致）。
- * 第二条是「不许静默吃掉默认键位」的护栏，因此断言必须落到「默认命令仍然执行」。
+ * What this pins is **coexistence with CodeMirror's built-in keys**: `PlDebugSourceEditor.vue` builds its view with
+ * `basicSetup`, whose `@codemirror/commands` `defaultKeymap` contains
+ * `{ key: "Mod-i", run: selectParentSyntax, preventDefault: true }`. So
+ *  - when stepping is possible it must **win** (Step into runs, `selectParentSyntax` doesn't);
+ *  - when stepping isn't possible it must **yield unchanged** (return false, don't rewrite preventDefault ⇒ behaviour is bit-for-bit
+ *    the same as before this feature).
+ * The second is a guard against "silently eating default keys", so the assertion must land on "the default command still runs".
  */
 
-// CodeMirror 在模块加载时按宿主的 navigator.platform 解析 `Mod`，合成事件影响不到它；
-// 把 `Mod` 显式写成 Meta/Ctrl 并配上同形态的事件，才能在任何宿主上都是确定行为
-// （与 codemirrorDefaultKeymap.spec.ts / QueryEditorSearchKeymap.spec.ts 同一套路）。
+// CodeMirror resolves `Mod` from the host's navigator.platform at module load, which synthetic events can't affect;
+// writing `Mod` explicitly as Meta/Ctrl with matching events makes the behaviour deterministic on any host
+// (same approach as codemirrorDefaultKeymap.spec.ts / QueryEditorSearchKeymap.spec.ts).
 const platforms = [
   { name: "macOS", modifier: "Meta", event: { metaKey: true } },
   { name: "Windows", modifier: "Ctrl", event: { ctrlKey: true } },
@@ -32,7 +32,7 @@ function rewriteMod(bindings: readonly KeyBinding[], modifier: "Meta" | "Ctrl"):
   return bindings.map((binding) => ({ ...binding, key: binding.key?.replace("Mod", modifier) }));
 }
 
-/** 真实的 `defaultKeymap` 里那条 Mod-i（run 换成 spy，其余字段原样保留，含 preventDefault）。 */
+/** The Mod-i entry from the real `defaultKeymap` (run replaced by a spy, other fields kept as-is, including preventDefault). */
 function builtInModI(modifier: "Meta" | "Ctrl") {
   const binding = defaultKeymap.find((item) => item.key === "Mod-i");
   if (!binding?.run) throw new Error("defaultKeymap no longer binds Mod-i; the conflict this test guards has changed");
@@ -42,9 +42,9 @@ function builtInModI(modifier: "Meta" | "Ctrl") {
 
 interface Harness {
   view: EditorView;
-  /** 单步命令的落地 spy。 */
+  /** Spy where the step commands land. */
   step: ReturnType<typeof vi.fn>;
-  /** 内置 `selectParentSyntax` 是否被执行（即默认键位还在不在）。 */
+  /** Whether the built-in `selectParentSyntax` ran (i.e. whether the default key is still there). */
   builtInParentSyntax: ReturnType<typeof vi.fn>;
   pressModI: (event: KeyboardEventInit) => boolean;
 }
@@ -73,14 +73,14 @@ describe("debug source editor step bindings", () => {
     const bindings = createPlDebugStepKeyBindings({ shortcuts: DEFAULT_SHORTCUT_SETTINGS, canStep: () => true, run: () => undefined, platform: "Win32" });
 
     expect(bindings.map((binding) => binding.key)).toEqual(["Mod-i", "Mod-o", "Mod-p"]);
-    // 让出键位时不得改写 basicSetup 的消费语义：preventDefault 必须完全交给 defaultKeymap。
+    // When yielding the key, basicSetup's consumption semantics must not be rewritten: preventDefault is left entirely to defaultKeymap.
     for (const binding of bindings) expect(binding.preventDefault).toBeUndefined();
   });
 
   it("honours a rebind and skips actions the user unbound", () => {
     const bindings = createPlDebugStepKeyBindings({ shortcuts: { stepOver: "Ctrl+Alt+O", stepInto: "" }, canStep: () => true, run: () => undefined, platform: "Win32" });
 
-    // 未绑定的 stepInto 直接消失；顺序仍是 stepOut → stepOver。
+    // An unbound stepInto simply disappears; the order is still stepOut → stepOver.
     expect(bindings.map((binding) => binding.key)).toEqual(["Mod-o", "Ctrl-Alt-o"]);
   });
 
@@ -105,8 +105,8 @@ describe("debug source editor step bindings", () => {
     it(`${name}: the built-in Mod-i command still runs when the debugger cannot step`, () => {
       const harness = mountHarness({ canStep: () => false, modifier, event });
 
-      // CodeMirror 的 keymap 对同一个键是「先跑高优先级的 run，返回 false 就继续跑下一个」，
-      // 所以这条同时证明了「我们没处理」与「默认命令确实执行了」两件事。
+      // For one key, CodeMirror's keymap "runs the higher-priority run first, and if it returns false moves on to the next",
+      // so this proves both "we didn't handle it" and "the default command really ran".
       expect(harness.pressModI(event)).toBe(true);
       expect(harness.step).not.toHaveBeenCalled();
       expect(harness.builtInParentSyntax).toHaveBeenCalledOnce();
@@ -114,8 +114,8 @@ describe("debug source editor step bindings", () => {
     });
 
     it(`${name}: an unbindable session leaves the editor keymap exactly as it was before this feature`, () => {
-      // 对照组：完全不装调试键位时，Mod-i 也照样落到内置命令上 —— 说明上面的
-      // 「让回」不是巧合，也让这条护栏不会因为哪天 spy 装配方式变化而失去意义。
+      // Control group: with no debug keys installed at all, Mod-i still lands on the built-in command, showing that the
+      // "yield" above isn't a coincidence, and keeping this guard meaningful if the spy wiring ever changes.
       const builtIn = builtInModI(modifier);
       const view = new EditorView({
         parent: document.createElement("div"),

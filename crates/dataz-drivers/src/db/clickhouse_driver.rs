@@ -17,8 +17,8 @@ pub struct ChClient {
     base_url: String,
     username: Option<String>,
     password: Option<String>,
-    /// 用户在连接配置「URL 参数」中填写的自定义 HTTP query 参数（已归一化），
-    /// 例如 `dialect_type=ANSI`，会追加到每次请求的 URL query string 上。
+    /// Custom HTTP query parameters (normalized) entered in the connection's "URL parameters" field,
+    /// e.g. `dialect_type=ANSI`; appended to the query string of every request URL.
     extra_params: Option<String>,
 }
 
@@ -74,9 +74,9 @@ impl ChClient {
 
 const CLICKHOUSE_CLIENT_ONLY_PARAMS: [&str; 2] = ["secure", "ssl"];
 
-/// 归一化用户填写的「URL 参数」，并排除传输层参数。ClickHouse HTTP
-/// 会把其余 URL 参数解释为服务端 setting，因此 JDBC 风格的 SSL 参数
-/// 不能继续透传，否则连接测试本身就会触发 UNKNOWN_SETTING。
+/// Normalizes the user's "URL parameters" and drops transport-level ones. ClickHouse HTTP treats every
+/// other URL parameter as a server setting, so JDBC-style SSL parameters must not be passed through,
+/// or the connection test itself would fail with UNKNOWN_SETTING.
 fn normalize_extra_params(params: Option<&str>) -> Option<String> {
     let trimmed = params?.trim().trim_start_matches(['?', '&', ';']).trim();
     let params = trimmed
@@ -202,7 +202,7 @@ fn build_query_url_with_format(
 }
 
 fn append_extra_params(url: &mut String, extra_params: Option<&str>) {
-    // 用户自定义服务端 setting 放在最后，允许其覆盖驱动默认值。
+    // User-defined server settings go last so they can override driver defaults.
     if let Some(params) = extra_params.filter(|params| !params.is_empty()) {
         url.push('&');
         url.push_str(params);
@@ -284,8 +284,8 @@ fn process_stream_buffer(
     while let Some(newline) = buffer.iter().position(|byte| *byte == b'\n') {
         let line_bytes: Vec<u8> = buffer.drain(..=newline).collect();
         let line_bytes = &line_bytes[..line_bytes.len().saturating_sub(1)];
-        // String 列可以存任意字节，JSONCompactEachRow* 不校验 UTF-8 就原样输出；
-        // 与 JSONCompact 一样把非法字节换成 U+FFFD，而不是让整个查询失败。
+        // String columns can hold arbitrary bytes and JSONCompactEachRow* outputs them as-is without UTF-8 checks;
+        // like JSONCompact, replace invalid bytes with U+FFFD instead of failing the whole query.
         let line = String::from_utf8_lossy(line_bytes);
         if let Some(item) = parser.parse_line(&line)? {
             on_item(item)?;
@@ -1419,7 +1419,7 @@ mod tests {
 
     #[test]
     fn query_url_appends_custom_url_params() {
-        // 用户在「URL 参数」填 dialect_type=ANSI，应追加到 query string 末尾
+        // dialect_type=ANSI entered in "URL parameters" should be appended to the end of the query string
         let url = build_query_url(
             "http://localhost:8123",
             Some("analytics"),
@@ -1432,12 +1432,12 @@ mod tests {
 
     #[test]
     fn query_url_normalizes_leading_symbols_and_ignores_blank_params() {
-        // 允许用户带上开头的 ? 或 &，也允许多个参数
+        // Allow a leading ? or &, and multiple parameters
         let params = normalize_extra_params(Some("?dialect_type=ANSI&max_threads=8"));
         let url = build_query_url("http://localhost:8123", None, QueryResultLimit::Unlimited, params.as_deref());
         assert_eq!(url, "http://localhost:8123/?default_format=JSONCompact&dialect_type=ANSI&max_threads=8");
 
-        // 空白参数不产生多余的 &
+        // Blank parameters must not produce extra &
         let params = normalize_extra_params(Some("   "));
         let url = build_query_url("http://localhost:8123", None, QueryResultLimit::Unlimited, params.as_deref());
         assert_eq!(url, "http://localhost:8123/?default_format=JSONCompact");
@@ -1535,7 +1535,7 @@ mod tests {
 
     #[test]
     fn stream_parser_replaces_invalid_utf8_in_string_values() {
-        // String 列里的 Latin-1 "café" 走整行路径，GBK "中文" 走末尾无换行的余量路径
+        // Latin-1 "café" in a String column takes the full-line path; GBK "中文" takes the trailing-remainder path without a newline
         let mut buffer =
             b"[\"id\",\"name\"]\n[\"UInt64\",\"String\"]\n[1,\"caf\xe9\"]\n[2,\"\xd6\xd0\xce\xc4\"]".to_vec();
         let mut parser = ClickHouseStreamParser::default();

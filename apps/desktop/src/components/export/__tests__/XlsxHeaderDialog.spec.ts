@@ -3,7 +3,7 @@
 import { createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "@/i18n";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import XlsxHeaderDialog from "../XlsxHeaderDialog.vue";
 import type { XlsxExportOptions } from "@/lib/export/xlsxHeader";
 
@@ -136,8 +136,8 @@ describe("XlsxHeaderDialog", () => {
 
   it("explains the include filters option with a help tooltip that does not toggle the checkbox", async () => {
     const previousLocale = i18n.global.locale.value;
-    i18n.global.setLocaleMessage("zh-CN", zhCN);
-    i18n.global.locale.value = "zh-CN";
+    i18n.global.setLocaleMessage("ja", ja);
+    i18n.global.locale.value = "ja";
     const container = document.createElement("div");
     document.body.appendChild(container);
     let selectedOptions: XlsxExportOptions | undefined;
@@ -151,7 +151,7 @@ describe("XlsxHeaderDialog", () => {
     app.mount(container);
     await nextTick();
 
-    const hint = "在导出的 Excel 表头添加筛选下拉按钮，不改变导出的数据。";
+    const hint = "エクスポートした Excel のヘッダーにフィルターのドロップダウンボタンを追加します。エクスポートするデータは変更されません。";
     const option = document.querySelector<HTMLElement>("[data-xlsx-include-auto-filter]")!;
     const help = option.querySelector<HTMLButtonElement>(`button[aria-label="${hint}"]`);
     expect(help).toBeTruthy();

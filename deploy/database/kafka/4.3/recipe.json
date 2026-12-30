@@ -3,7 +3,7 @@
   "name": "Kafka",
   "version": "4.3.1",
   "displayVersion": "4.3",
-  "image": "docker.cnb.cool/znb/images/kafka:4.3.1",
+  "image": "apache/kafka:4.3.1",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 9092,

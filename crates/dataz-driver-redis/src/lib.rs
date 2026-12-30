@@ -1,3 +1,6 @@
+mod transfer;
+pub use transfer::{transfer_keys, RedisTransfer, RedisTransferResult};
+
 use base64::Engine;
 use dataz_driver_support::db::{connection_timeout, json_value_for_js, safe_i64_to_json, CONNECTION_TIMEOUT_SECS};
 use dataz_types::models::connection::{ConnectionConfig, DatabaseConnectionInfo};
@@ -66,8 +69,8 @@ const VALUE_SCAN_BATCH_SIZE: usize = 32;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RedisDatabaseInfo {
     pub db: u32,
-    /// 该库的键数量。`None` 表示服务端无法给出可信数量：kvrocks 的 DBSIZE / INFO keyspace
-    /// 键数是异步统计的（要先执行 `DBSIZE SCAN`），未统计前一律返回 0，这里不把 0 当作事实。
+    /// Number of keys in this database. `None` means the server cannot give a trustworthy count: kvrocks computes
+    /// DBSIZE / INFO keyspace counts asynchronously (`DBSIZE SCAN` must run first) and reports 0 until then, so 0 is not taken as fact.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keys: Option<u64>,
 }
@@ -385,29 +388,29 @@ pub enum RedisValueData {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         next_cursor: Option<String>,
     },
-    /// kvrocks 把位图实现成独立类型（`TYPE` 返回 `bitmap`），而 Redis 里 SETBIT 写入的
-    /// 就是普通字符串，所以这个分支只会在 kvrocks 一类兼容服务上出现。kvrocks 上
-    /// `GETRANGE`/`STRLEN` 对该类型会报 WRONGTYPE，只有 `GET` 能读到与 Redis 位序一致的
-    /// 原始字节，因此这里用 GET 取内容、用 BITCOUNT 取置位数量。
+    /// kvrocks implements bitmaps as a separate type (`TYPE` returns `bitmap`), whereas SETBIT in Redis writes a
+    /// plain string, so this variant only appears on kvrocks-style compatible servers. On kvrocks,
+    /// `GETRANGE`/`STRLEN` return WRONGTYPE for this type and only `GET` reads the raw bytes in Redis bit order,
+    /// so the content comes from GET and the set-bit count from BITCOUNT.
     Bitmap {
         content: RedisBlob,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         total_bytes: Option<u64>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         truncated: bool,
-        /// `BITCOUNT` 得到的置位数量；命令不可用时为 None。
+        /// Set-bit count from `BITCOUNT`; None when the command is unavailable.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         set_bits: Option<u64>,
     },
-    /// kvrocks 的 HyperLogLog 独立类型（`TYPE` 返回 `hyperloglog`）：原始字节不可读，
-    /// 只能通过 `PFCOUNT` 展示基数估计。
+    /// kvrocks' separate HyperLogLog type (`TYPE` returns `hyperloglog`): the raw bytes are unreadable,
+    /// so only the `PFCOUNT` cardinality estimate is shown.
     #[serde(rename = "hyperloglog")]
     HyperLogLog {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         count: Option<u64>,
     },
-    /// 服务端返回了 Dataz 尚未支持的类型（如 kvrocks 的 `timeseries`/`TDIS-TYPE`）。
-    /// 带上原始类型名，前端据此给出明确提示，而不是渲染成空值。
+    /// The server returned a type Dataz does not support yet (e.g. kvrocks `timeseries`/`TDIS-TYPE`).
+    /// Carries the raw type name so the frontend can show a clear message instead of rendering an empty value.
     Unknown { redis_type: String },
 }
 
@@ -464,8 +467,13 @@ pub enum RedisConnection {
     Cluster(RedisClusterPool),
 }
 
+struct InteractiveConnection {
+    connection: redis::aio::MultiplexedConnection,
+    scan_db: Option<u32>,
+}
+
 pub struct RedisDirectConnection {
-    interactive: Mutex<redis::aio::MultiplexedConnection>,
+    interactive: Mutex<InteractiveConnection>,
     client: redis::Client,
     timeout: Duration,
 }
@@ -473,11 +481,38 @@ pub struct RedisDirectConnection {
 impl RedisDirectConnection {
     async fn new(client: redis::Client, timeout: Duration) -> Result<Self, String> {
         let connection = connect_client_with_timeout(&client, timeout, "Redis").await?;
-        Ok(Self { interactive: Mutex::new(connection), client, timeout })
+        Ok(Self { interactive: Mutex::new(InteractiveConnection { connection, scan_db: None }), client, timeout })
     }
 
-    pub async fn lock(&self) -> MutexGuard<'_, redis::aio::MultiplexedConnection> {
-        self.interactive.lock().await
+    pub async fn lock(&self) -> tokio::sync::MappedMutexGuard<'_, redis::aio::MultiplexedConnection> {
+        // Arbitrary operations (including console commands) may change SELECT.
+        MutexGuard::map(self.interactive.lock().await, |state| {
+            state.scan_db = None;
+            &mut state.connection
+        })
+    }
+
+    /// Only consecutive key scans may reuse SELECT. Keep the selection under
+    /// the same lock as the socket, and invalidate it before awaiting a switch
+    /// so cancellation or a refused SELECT cannot leave a stale database.
+    pub async fn scan_keys_in_db(
+        &self,
+        db: u32,
+        cursor: u64,
+        pattern: &str,
+        count: usize,
+        max_iterations: usize,
+        include_types: bool,
+        limit: &mut RedisScanCountLimit,
+    ) -> Result<RedisScanResult, String> {
+        let mut state = self.interactive.lock().await;
+        if state.scan_db != Some(db) {
+            state.scan_db = None;
+            select_db(&mut state.connection, db).await?;
+            state.scan_db = Some(db);
+        }
+        scan_keys_batch_with_limit(&mut state.connection, cursor, pattern, count, max_iterations, include_types, limit)
+            .await
     }
 
     pub async fn value_scan_connection(&self, db: u32) -> Result<redis::aio::MultiplexedConnection, String> {
@@ -1719,10 +1754,10 @@ where
 {
     let info: String = redis::cmd("INFO").arg("keyspace").query_async(con).await.map_err(|e| e.to_string())?;
 
-    // kvrocks 的键数是异步统计出来的（官方文档：需要先执行 `DBSIZE SCAN` 才会更新
-    // DBSIZE 与 INFO keyspace），未统计前它会把 dbN 的 keys 全部报成 0，并在 keyspace
-    // 段里带上 `last_dbsize_scan_timestamp:0`。识别到这个标记时不把 0 当成真实数量，
-    // 避免侧边栏显示 "db0 (0)" 这类误导信息。
+    // kvrocks computes key counts asynchronously (per its docs, `DBSIZE SCAN` must run before DBSIZE and
+    // INFO keyspace are updated); until then it reports 0 keys for every dbN and adds
+    // `last_dbsize_scan_timestamp:0` to the keyspace section. When that marker is present, 0 is not treated as
+    // a real count, so the sidebar does not show misleading entries like "db0 (0)".
     let keyspace_counts_are_stale = info.lines().any(|line| {
         line.split_once(':').is_some_and(|(key, value)| {
             key.trim().eq_ignore_ascii_case("last_dbsize_scan_timestamp") && value.trim() == "0"
@@ -3441,6 +3476,7 @@ async fn scan_command_with_server_count_limit<C>(
     pattern: &str,
     count: usize,
     limit: &mut RedisScanCountLimit,
+    mut total: Option<&mut u64>,
 ) -> Result<RedisRawValue, String>
 where
     C: ConnectionLike + Send + Sync + Unpin,
@@ -3448,8 +3484,24 @@ where
     let mut requested = limit.wanted(count);
     let mut negotiated = false;
     loop {
-        let response: redis::RedisResult<RedisRawValue> =
-            redis::cmd("SCAN").arg(cursor).arg("MATCH").arg(pattern).arg("COUNT").arg(requested).query_async(con).await;
+        let mut scan = redis::cmd("SCAN");
+        scan.arg(cursor).arg("MATCH").arg(pattern).arg("COUNT").arg(requested);
+        let response = if let Some(total) = total.take() {
+            // Read raw replies separately: an ACL may deny DBSIZE while allowing
+            // SCAN. Only a refused SCAN should trigger COUNT negotiation.
+            let mut pipe = redis::pipe();
+            pipe.cmd("DBSIZE").add_command(scan);
+            match con.req_packed_commands(&pipe, 0, 2).await {
+                Ok(replies) => {
+                    let mut replies = replies.into_iter();
+                    *total = replies.next().and_then(|v| u64::from_redis_value(v).ok()).unwrap_or(0);
+                    replies.next().ok_or("Missing Redis SCAN response")?.extract_error()
+                }
+                Err(error) => Err(error),
+            }
+        } else {
+            scan.query_async::<RedisRawValue>(con).await
+        };
         match response {
             Ok(raw) => {
                 if negotiated {
@@ -3644,10 +3696,11 @@ where
     C: ConnectionLike + Send + Sync + Unpin,
 {
     let iterations = max_iterations.max(1);
-    let total_keys: u64 =
-        if include_total_keys && cursor == 0 { redis::cmd("DBSIZE").query_async(con).await.unwrap_or(0) } else { 0 };
-
     let is_exact_match = !pattern.contains('*') && !pattern.contains('?') && !pattern.contains('[');
+    let need_total = include_total_keys && cursor == 0;
+    let pipeline_total = need_total && !include_types && !is_exact_match && iterations == 1;
+    let mut total_keys: u64 =
+        if need_total && !pipeline_total { redis::cmd("DBSIZE").query_async(con).await.unwrap_or(0) } else { 0 };
     if cursor == 0 && is_exact_match && !pattern.is_empty() {
         match redis::cmd("EXISTS").arg(pattern).query_async::<bool>(con).await {
             Ok(true) => {
@@ -3656,8 +3709,8 @@ where
                 } else {
                     String::new()
                 };
-                // 精确命中单个 key 时顺带查询一次 TTL（O(1) 命令），
-                // 让前端列表行无需再点开 key 就能看到过期信息。
+                // On an exact single-key match, also fetch its TTL (an O(1) command)
+                // so the frontend list row shows expiry without opening the key.
                 let key_ttl: i64 = if include_types {
                     redis::cmd("TTL").arg(pattern).query_async(con).await.unwrap_or(-2)
                 } else {
@@ -3688,7 +3741,15 @@ where
     let mut current_cursor = cursor;
 
     for iteration in 0..iterations {
-        let raw = scan_command_with_server_count_limit(con, current_cursor, pattern, count, limit).await?;
+        let raw = scan_command_with_server_count_limit(
+            con,
+            current_cursor,
+            pattern,
+            count,
+            limit,
+            pipeline_total.then_some(&mut total_keys),
+        )
+        .await?;
 
         let (next_cursor, keys) = parse_scan_keys(raw)?;
 
@@ -3870,7 +3931,8 @@ where
         });
     }
 
-    let Some(raw) = control.wait(scan_command_with_server_count_limit(con, cursor, pattern, count, limit)).await else {
+    let Some(raw) = control.wait(scan_command_with_server_count_limit(con, cursor, pattern, count, limit, None)).await
+    else {
         return Ok(RedisValueScanPage::cancelled(cursor, total_keys));
     };
     let (next_cursor, candidates) = parse_scan_keys(raw?)?;
@@ -4025,24 +4087,24 @@ where
                 redis::cmd("JSON.GET").arg(key).query_async(con).await.map_err(|e| e.to_string())?;
             RedisValueData::Json { value: redis_json_raw_to_text(raw)? }
         }
-        // kvrocks 的位图/HLL 是独立类型，标准 Redis 类型表里没有它们；不处理就会落到
-        // Unknown，界面上表现为“能看到 Key、看不到值”（issue #10406）。
+        // kvrocks bitmaps/HLLs are separate types missing from the standard Redis type table; without handling they
+        // fall into Unknown, which shows up as "key visible, value missing" (issue #10406).
         "bitmap" => {
-            // kvrocks 对位图类型只开放 GET（GETRANGE/STRLEN 会报 WRONGTYPE），
-            // 且 GET 返回的字节与 Redis 位序一致，可直接按字符串预览。
+            // kvrocks only allows GET on bitmaps (GETRANGE/STRLEN return WRONGTYPE),
+            // and GET returns bytes in Redis bit order, so they can be previewed as a string.
             let raw: RedisRawValue = redis::cmd("GET").arg(key).query_async(con).await.map_err(|e| e.to_string())?;
             let mut bytes = redis_value_to_bytes(raw).unwrap_or_default();
             let truncated = bytes.len() > preview_limit_bytes;
             if truncated {
                 bytes.truncate(preview_limit_bytes);
             }
-            // 截断后拿不到准确长度（kvrocks 位图没有可用的 STRLEN），置空交给前端按未知处理
+            // After truncation the exact length is unknown (kvrocks bitmaps have no usable STRLEN); leave it empty for the frontend to treat as unknown
             let total_bytes = (!truncated).then_some(bytes.len() as u64);
             let set_bits: Option<u64> = redis::cmd("BITCOUNT").arg(key).query_async(con).await.ok();
             RedisValueData::Bitmap { content: redis_blob_from_bytes(&bytes), total_bytes, truncated, set_bits }
         }
         "hyperloglog" => {
-            // HLL 原始字节不可读，基数估计是唯一可展示的数据
+            // HLL raw bytes are unreadable; the cardinality estimate is the only displayable data
             let count: Option<u64> = redis::cmd("PFCOUNT").arg(key).query_async(con).await.ok();
             RedisValueData::HyperLogLog { count }
         }
@@ -6084,6 +6146,22 @@ fn take_vec_page<T>(items: &mut Vec<T>, count: usize) -> Vec<T> {
     std::mem::replace(items, overflow)
 }
 
+// Older Redis versions echo arguments verbatim in unknown-command errors.
+// Discover support with ASCII arguments first: invalid UTF-8 or CRLF in
+// the echoed data would prevent redis-rs from parsing the error response.
+fn unsafe_error_arg(bytes: &[u8]) -> bool {
+    std::str::from_utf8(bytes).is_err() || bytes.windows(2).any(|pair| pair == b"\r\n")
+}
+
+async fn command_available<C>(con: &mut C, name: &str) -> redis::RedisResult<bool>
+where
+    C: ConnectionLike + Send + Sync + Unpin,
+{
+    let info: RedisRawValue = redis::cmd("COMMAND").arg("INFO").arg(name).query_async(con).await?;
+    Ok(!matches!(info, RedisRawValue::Nil)
+        && !matches!(&info, RedisRawValue::Array(commands) if commands.is_empty() || matches!(commands.first(), Some(RedisRawValue::Nil))))
+}
+
 async fn attach_hash_field_ttls<C>(con: &mut C, key: &[u8], items: &mut [RedisHashItem]) -> Result<(), String>
 where
     C: ConnectionLike + Send + Sync + Unpin,
@@ -6101,22 +6179,12 @@ where
         })
         .collect::<Result<Vec<_>, _>>()?;
 
-    // Redis < 7.4 echoes command arguments verbatim in unknown-command errors.
-    // Binary arguments can make that RESP error invalid UTF-8 (or inject CRLF),
-    // so redis-rs fails to parse it before the optional-error fallback can run.
-    // Discover support using ASCII-only arguments before sending unsafe bytes.
-    let unsafe_error_arg =
-        |bytes: &[u8]| std::str::from_utf8(bytes).is_err() || bytes.windows(2).any(|pair| pair == b"\r\n");
     if unsafe_error_arg(key) || fields.iter().any(|field| unsafe_error_arg(field)) {
-        let info: RedisRawValue = match redis::cmd("COMMAND").arg("INFO").arg("HTTL").query_async(con).await {
-            Ok(info) => info,
+        match command_available(con, "HTTL").await {
+            Ok(false) => return Ok(()),
+            Ok(true) => {}
             Err(error) if is_optional_hash_field_expiry_error(&error) => return Ok(()),
             Err(error) => return Err(error.to_string()),
-        };
-        if matches!(info, RedisRawValue::Nil)
-            || matches!(&info, RedisRawValue::Array(commands) if commands.is_empty() || matches!(commands.first(), Some(RedisRawValue::Nil)))
-        {
-            return Ok(());
         }
     }
 
@@ -8530,7 +8598,7 @@ mod tests {
         server.abort();
     }
 
-    // 既有的降级路径：CONFIG 被改名/拒绝时用 Dataz 默认值，键数量仍来自 INFO keyspace。
+    // Existing fallback: when CONFIG is renamed/denied, use Dataz defaults; key counts still come from INFO keyspace.
     #[tokio::test]
     async fn database_list_degrades_when_the_config_probe_is_denied() {
         let (address, server) = database_list_mock(MetadataReply::Deny, MetadataReply::Answer).await;
@@ -8543,7 +8611,7 @@ mod tests {
         server.abort();
     }
 
-    // #12426：服务端/代理不回答 CONFIG 时返回超时错误，而不是让选择器一直等待。
+    // #12426: when the server/proxy never answers CONFIG, return a timeout error instead of leaving the picker waiting.
     #[tokio::test]
     async fn database_list_reports_a_timeout_when_the_config_probe_stays_silent() {
         let (address, server) = database_list_mock(MetadataReply::Silent, MetadataReply::Answer).await;
@@ -8555,7 +8623,7 @@ mod tests {
         server.abort();
     }
 
-    // #12426：INFO keyspace 一直不回答时返回超时错误，而不是无限等待。
+    // #12426: when INFO keyspace never answers, return a timeout error instead of waiting forever.
     #[tokio::test]
     async fn database_list_reports_a_timeout_when_the_keyspace_probe_stays_silent() {
         let (address, server) = database_list_mock(MetadataReply::Answer, MetadataReply::Silent).await;
@@ -10377,6 +10445,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn key_only_scan_keeps_dbsize_when_only_the_pipelined_scan_is_refused() {
+        let refused = redis::parse_redis_value(b"-ERR Server.Common.MaxItemsReturned(1000)\r\n").unwrap();
+        let mut con = FakeRedisConnection::new(vec![
+            RedisRawValue::Int(331_000),
+            refused,
+            scan_response("41", vec!["session:a"]),
+        ]);
+        let mut limit = super::RedisScanCountLimit::new();
+
+        let result =
+            super::scan_keys_batch_with_limit(&mut con, 0, "*session*", 10_000, 1, false, &mut limit).await.unwrap();
+
+        assert_eq!(result.total_keys, 331_000);
+        assert_eq!(result.cursor, 41);
+        assert_eq!(result.keys[0].key_display, "session:a");
+        assert_eq!(limit.max_count(), Some(1000));
+        assert_eq!(con.commands.len(), 2);
+        assert!(con.commands[0].contains("\r\nDBSIZE\r\n"));
+        assert!(con.commands[0].contains("\r\n10000\r\n"));
+        assert!(!con.commands[1].contains("\r\nDBSIZE\r\n"));
+        assert!(con.commands[1].contains("\r\n1000\r\n"));
+    }
+
+    #[tokio::test]
     async fn scan_keys_batch_starts_at_a_limit_learned_earlier() {
         let mut con = FakeRedisConnection::new(vec![RedisRawValue::Int(2), scan_response("0", vec!["session:a"])]);
         let mut limit = super::RedisScanCountLimit::with_max_count(Some(10000));
@@ -10421,6 +10513,52 @@ mod tests {
         let scans: Vec<&String> = con.commands.iter().filter(|packed| packed.contains("\r\nSCAN\r\n")).collect();
         assert_eq!(scans.len(), 2);
         assert!(scans[1].contains("\r\n10000\r\n"), "{:?}", scans[1]);
+    }
+
+    #[tokio::test]
+    async fn key_only_scan_pipelines_optional_dbsize_and_keeps_the_first_matches() {
+        let denied = redis::parse_redis_value(b"-NOPERM cannot read DBSIZE\r\n").unwrap();
+        let mut con = FakeRedisConnection::new(vec![denied, scan_response("41", vec!["session:a"])]);
+        let result = super::scan_keys_batch(&mut con, 0, "*session*", 10_000, 1, false).await.unwrap();
+        assert_eq!(con.commands.len(), 1);
+        assert!(con.commands[0].contains("\r\nDBSIZE\r\n"));
+        assert!(con.commands[0].contains("\r\nSCAN\r\n"));
+        assert_eq!(result.total_keys, 0);
+        assert_eq!(result.cursor, 41);
+        assert_eq!(result.keys[0].key_display, "session:a");
+        assert!(result.keys[0].key_type.is_empty());
+    }
+
+    #[tokio::test]
+    async fn consecutive_key_scans_reselect_after_switch_failure_or_console_access() {
+        let (address, server) = sentinel_mock(
+            None,
+            vec![vec![
+                SentinelMockReply::immediate("PING", b"+PONG\r\n"),
+                SentinelMockReply::immediate("SELECT", b"+OK\r\n"),
+                SentinelMockReply::immediate("SCAN", b"*2\r\n$1\r\n2\r\n*0\r\n"),
+                SentinelMockReply::immediate("SCAN", b"*2\r\n$1\r\n0\r\n*0\r\n"),
+                SentinelMockReply::immediate("SELECT", b"+OK\r\n"),
+                SentinelMockReply::immediate("SCAN", b"*2\r\n$1\r\n0\r\n*0\r\n"),
+                SentinelMockReply::immediate("SELECT", b"-ERR invalid DB index\r\n"),
+                SentinelMockReply::immediate("SELECT", b"+OK\r\n"),
+                SentinelMockReply::immediate("SCAN", b"*2\r\n$1\r\n0\r\n*0\r\n"),
+                SentinelMockReply::immediate("SELECT", b"+OK\r\n"),
+                SentinelMockReply::immediate("SCAN", b"*2\r\n$1\r\n0\r\n*0\r\n"),
+            ]],
+        )
+        .await;
+        let client = redis::Client::open(format!("redis://{address}")).unwrap();
+        let direct = super::RedisDirectConnection::new(client, Duration::from_secs(2)).await.unwrap();
+        let mut limit = super::RedisScanCountLimit::new();
+        for (db, cursor) in [(0, 1), (0, 2), (1, 1), (999, 1), (1, 2), (1, 3)] {
+            if cursor == 3 {
+                drop(direct.lock().await);
+            }
+            let result = direct.scan_keys_in_db(db, cursor, "*session*", 10_000, 1, false, &mut limit).await;
+            assert_eq!(result.is_err(), db == 999, "{result:?}");
+        }
+        server.await.unwrap();
     }
 
     #[tokio::test]
@@ -10628,7 +10766,7 @@ mod tests {
 
     #[tokio::test]
     async fn scan_keys_batch_skips_type_and_ttl_when_metadata_disabled() {
-        // include_types=false 是“加载全部”的百万 key 链路，不能多发出任何 TYPE/TTL 命令
+        // include_types=false is the "load all" path for millions of keys; it must not send any extra TYPE/TTL commands
         let mut con = FakeRedisConnection::new(vec![RedisRawValue::Int(1), scan_response("0", vec!["cache:b"])]);
 
         let result = super::scan_keys_batch(&mut con, 0, "*", 100, 1, false).await.unwrap();
@@ -13335,6 +13473,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: dataz_types::models::connection::default_idle_timeout_secs(),
             manual_transaction_timeout_secs: dataz_types::models::connection::default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: dataz_types::models::connection::default_idle_disconnect_secs(),
             keepalive_interval_secs: dataz_types::models::connection::default_keepalive_interval_secs(),
             ssl: false,

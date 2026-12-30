@@ -60,6 +60,10 @@ vi.mock("@/lib/backend/api", () => ({
   saveHistory: mocks.saveHistory,
 }));
 
+vi.mock("@/stores/queryStore", () => ({
+  // Only used to open a command in a query tab.
+  useQueryStore: () => ({ createTab: vi.fn(() => "query-tab"), executeTabSql: vi.fn() }),
+}));
 vi.mock("@/stores/connectionStore", () => ({
   useConnectionStore: () => ({
     ensureConnected: vi.fn().mockResolvedValue(undefined),
@@ -484,7 +488,10 @@ describe("RedisKeyBrowser fuzzy search select-all (#16815)", () => {
     const page2 = [makeKey("order:3")];
     mocks.redisScanKeysBatch.mockImplementation((_connectionId: string, _db: number, cursor: number, pattern: string) => {
       if (pattern === "*order*") {
-        if (cursor === 0) return Promise.resolve({ cursor: 7, keys: page1, total_keys: 500 });
+        // A 500-key database gets the minimum 5-call budget, so page2 only
+        // arrives through a manual continuation.
+        if (cursor === 0) return Promise.resolve({ cursor: 1, keys: page1, total_keys: 500 });
+        if (cursor < 5) return Promise.resolve({ cursor: cursor + 1, keys: [], total_keys: 0 });
         return Promise.resolve({ cursor: 0, keys: page2, total_keys: 0 });
       }
       return Promise.resolve({ cursor: 0, keys: [], total_keys: 0 });
@@ -496,6 +503,8 @@ describe("RedisKeyBrowser fuzzy search select-all (#16815)", () => {
     host.querySelector<HTMLButtonElement>('button[title="Fuzzy match"]')!.click();
     await settle();
     await submitSearch(host, "order");
+    await vi.waitFor(() => expect(mocks.redisScanKeysBatch.mock.calls.filter((call) => call[3] === "*order*")).toHaveLength(5));
+    await settle();
 
     const scansBeforeSelect = mocks.redisScanKeysBatch.mock.calls.length;
     const bar = host.querySelector<HTMLElement>("[data-redis-selection-bar]")!;

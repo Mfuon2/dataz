@@ -183,8 +183,8 @@ async function confirmDeleteSelectedConnections() {
   try {
     await connectionStore.removeConnections(ids);
     for (const connectionId of ids) {
-      // 页签已由 removeConnections 按「删除连接」策略处理，这里只清会话。
-      // 删除是终态，不该留下"用户已关闭"标记（配置都没了）。
+      // Tabs were already handled by removeConnections under the "delete connection" policy; only clear the session here.
+      // Deletion is final and shouldn't leave a "closed by user" marker (the config is gone).
       connectionStore.disconnect(connectionId, { skipTabHandling: true, markClosedByUser: false }).catch((error) => {
         console.warn("[Dataz][connection:delete:disconnect-failed]", { connectionId, error });
       });

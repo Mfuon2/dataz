@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import { uuid } from "@/lib/common/utils";
 import { useI18n } from "vue-i18n";
-import { AlertCircle, Loader2, Search, Square, Table2 } from "@lucide/vue";
+import { AlertCircle, ChevronDown, Loader2, Search, Square, Table2 } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import TableMultiSelect from "@/components/diff/TableMultiSelect.vue";
 import { useConnectionStore } from "@/stores/connectionStore";
 import * as api from "@/lib/backend/api";
@@ -56,6 +55,7 @@ const keyword = ref(props.initialState?.keyword ?? "");
 const searchScope = ref<DatabaseSearchScope>(props.initialState?.searchScope ?? "data");
 const selectedObjects = ref<string[]>(props.initialState?.selectedObjects ?? []);
 const scopePickerOpen = ref(false);
+const scopePickerId = useId();
 const scopeObjects = ref<DatabaseSearchTableTask[]>([]);
 const loadingScopeObjects = ref(false);
 const scopeLoadError = ref("");
@@ -72,7 +72,7 @@ const generalError = ref(props.initialState?.generalError ?? "");
 const currentExecutionId = ref("");
 const tableTasks = ref<DatabaseSearchTableTask[]>(props.initialState?.tableTasks ? [...props.initialState.tableTasks] : []);
 const nextTableIndex = ref(props.initialState?.nextTableIndex ?? 0);
-// 批量取列结果(键小写)。不进持久化 tab state:组件存活期间复用,重建后为空走逐表回退。
+// Batched column results (lowercase keys). Not in persisted tab state: reused while the component lives, empty after rebuild (falls back to per-table).
 const columnsByTable = ref<SearchColumnsByTable>(new Map());
 const activeKeyword = ref(props.initialState?.activeKeyword ?? "");
 const activePerTableLimit = ref(props.initialState?.activePerTableLimit ?? 20);
@@ -288,8 +288,8 @@ async function startSearch() {
     emitState();
     if (!objectKeys.size) await loadBulkColumns(currentRun);
     if (currentRun !== runId || cancelled.value) return;
-    // 首轮默认扫完全部表：仍按 DATABASE_SEARCH_TABLE_BATCH_SIZE 分批推进，
-    // 批间让出事件循环，保证进度实时刷新且“停止”按钮可响应。
+    // The first round scans all tables by default: still in DATABASE_SEARCH_TABLE_BATCH_SIZE batches,
+    // yielding to the event loop between batches so progress updates live and the "Stop" button responds.
     while (currentRun === runId && !cancelled.value && nextTableIndex.value < tableTasks.value.length) {
       await scanTableRange(currentRun, false);
       if (nextTableIndex.value < tableTasks.value.length) {
@@ -378,7 +378,7 @@ async function runStructureSearch(currentRun: number, selectedTasks?: DatabaseSe
         executeQuery: (sql, runExecutionId) => api.executeQuery(props.connectionId, props.database, sql, undefined, runExecutionId),
       });
       for (const [index, hit] of hits.entries()) {
-        // 表注释命中没有列名，用固定占位符保证结果行 id 唯一。
+        // Table comment hits have no column name; use a fixed placeholder to keep result row ids unique.
         const columnKey = hit.columnName ?? "__table__";
         merged.push({
           id: `${hit.schema ? `${hit.schema}.` : ""}${hit.tableName}:${columnKey}:${index}`,
@@ -405,7 +405,7 @@ async function runStructureSearch(currentRun: number, selectedTasks?: DatabaseSe
   }
 }
 
-/** 批量取列:按任务表涉及的 schema 各发一条目录查询,失败静默(空 Map → 逐表回退)。 */
+/** Batch column fetch: one catalog query per schema of the task tables; fails silently (empty Map → per-table fallback). */
 async function loadBulkColumns(currentRun: number) {
   const databaseType = connection.value?.db_type;
   if (!databaseType || !supportsBulkDatabaseSearch(databaseType)) return;
@@ -433,7 +433,7 @@ async function scanTableRange(currentRun: number, scanAllRemaining: boolean) {
   const range = databaseSearchBatchRange(nextTableIndex.value, tableTasks.value.length, scanAllRemaining);
   const databaseType = connection.value!.db_type;
   const probeReady = supportsBulkDatabaseSearch(databaseType) && columnsByTable.value.size > 0;
-  // 每张任务的预取列(可能为 undefined——该表无目录信息,批内走逐表回退)
+  // Prefetched columns per task (may be undefined: no catalog info for that table, so it falls back per-table in the batch)
   const taskColumns = tableTasks.value.map((task) => findSearchColumns(columnsByTable.value, task.schema, props.database, task.table.name));
 
   while (nextTableIndex.value < range.end) {
@@ -454,9 +454,9 @@ async function scanTableRange(currentRun: number, scanAllRemaining: boolean) {
       const taskIndex = chunkStart + offset;
       const task = chunk[offset];
       const prefetched = taskColumns[taskIndex];
-      // 探测路径下:未命中的表跳过取数;无目录信息的表恒走逐表
+      // On the probe path: skip fetching tables that missed; tables without catalog info always go per-table
       if (hitChunkIndexes && prefetched && !hitChunkIndexes.has(taskIndex)) {
-        // skip: 探测未命中
+        // skip: probe missed
       } else {
         await searchTable(task, databaseType, currentRun, prefetched);
       }
@@ -467,7 +467,7 @@ async function scanTableRange(currentRun: number, scanAllRemaining: boolean) {
   }
 }
 
-/** 对一个探测批执行多表探测,返回命中表的全局下标集合;语句失败整批回退(全部视为待取数)。 */
+/** Run a multi-table probe for one probe batch, returning global indexes of hit tables; on statement failure the whole batch falls back (all treated as to-fetch). */
 async function probeChunk(chunk: DatabaseSearchTableTask[], chunkColumns: Array<DatabaseSearchColumnLite[] | undefined>, databaseType: DatabaseType, currentRun: number): Promise<Set<number>> {
   const chunkStart = nextTableIndex.value;
   const probeable: number[] = [];
@@ -495,7 +495,7 @@ async function probeChunk(chunk: DatabaseSearchTableTask[], chunkColumns: Array<
       executionId,
     });
   } catch {
-    // 探测批失败(单表权限/中途 DDL 等):整批回退逐表,错误重新隔离到单表
+    // Probe batch failed (single-table permission / DDL mid-way etc.): fall back per-table for the whole batch, isolating errors to single tables
     hitProbeIndexes = new Set(probeable.map((_, index) => index));
   }
   if (currentExecutionId.value === executionId) currentExecutionId.value = "";
@@ -513,7 +513,7 @@ async function searchTable(task: DatabaseSearchTableTask, databaseType: Database
   const tableLabel = task.schema ? `${task.schema}.${task.table.name}` : task.table.name;
   try {
     const schema = task.schema || props.database;
-    // 批量取列命中时跳过逐表 getColumns;数据搜索单表查询只消费这三个字段
+    // Skip per-table getColumns when the batch column fetch hit; single-table data search only uses these three fields
     const columns: ColumnInfo[] = prefetchedColumns?.length
       ? prefetchedColumns.map((column) => ({
           name: column.name,
@@ -688,21 +688,22 @@ defineExpose({
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <Popover v-model:open="scopePickerOpen">
-          <PopoverTrigger as-child>
-            <Button variant="outline" size="sm" :disabled="running || !props.connectionId || !props.database">
-              <Table2 class="h-4 w-4" />
-              {{ selectedObjects.length ? t("databaseSearch.selectedObjects", { count: selectedObjects.length }) : t("databaseSearch.chooseObjects") }}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" class="w-[min(24rem,calc(100vw-2rem))] p-2">
-            <p v-if="loadingScopeObjects" class="p-2 text-xs text-muted-foreground">{{ t("databaseSearch.loadingTables") }}</p>
+      <div class="shrink-0 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" :aria-expanded="scopePickerOpen" :aria-controls="scopePickerId" :disabled="running || !props.connectionId || !props.database" @click="scopePickerOpen = !scopePickerOpen">
+            <Table2 class="h-4 w-4" />
+            {{ selectedObjects.length ? t("databaseSearch.selectedObjects", { count: selectedObjects.length }) : t("databaseSearch.chooseObjects") }}
+            <ChevronDown class="h-3.5 w-3.5 text-muted-foreground" :class="{ 'rotate-180': scopePickerOpen }" />
+          </Button>
+          <Button v-if="selectedObjects.length" variant="ghost" size="sm" :disabled="running" @click="selectedObjects = []">{{ t("databaseSearch.resetObjectScope") }}</Button>
+        </div>
+        <div v-show="scopePickerOpen" :id="scopePickerId" data-database-search-objects>
+          <template v-if="scopePickerOpen">
+            <p v-if="loadingScopeObjects" role="status" class="p-2 text-xs text-muted-foreground">{{ t("databaseSearch.loadingTables") }}</p>
             <p v-else-if="scopeLoadError" role="alert" class="p-2 text-xs text-destructive">{{ scopeLoadError }}</p>
-            <TableMultiSelect v-else v-model="selectedObjects" :tables="scopeObjectKeys" :kind-for-item="(key) => scopeObjectKinds.get(key) ?? 'TABLE'" :labels="scopeObjectLabels" :title="t('databaseSearch.chooseObjects')" :disabled="running" />
-          </PopoverContent>
-        </Popover>
-        <Button v-if="selectedObjects.length" variant="ghost" size="sm" :disabled="running" @click="selectedObjects = []">{{ t("databaseSearch.resetObjectScope") }}</Button>
+            <TableMultiSelect v-else v-model="selectedObjects" :tables="scopeObjectKeys" :kind-for-item="(key) => scopeObjectKinds.get(key) ?? 'TABLE'" :labels="scopeObjectLabels" :title="t('databaseSearch.chooseObjects')" expanded :disabled="running" />
+          </template>
+        </div>
       </div>
 
       <div class="rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground shrink-0">
@@ -727,7 +728,7 @@ defineExpose({
         <span>{{ generalError }}</span>
       </div>
 
-      <div :class="['space-y-2 flex flex-col', inDialog ? '' : 'flex-1 min-h-0']">
+      <div :class="['space-y-2 flex flex-col', inDialog ? '' : 'flex-1 min-h-28']">
         <div class="flex items-center justify-between shrink-0">
           <div class="text-sm font-medium">{{ t("databaseSearch.results") }}</div>
           <Badge variant="outline">{{ results.length }}</Badge>

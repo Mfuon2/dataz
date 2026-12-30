@@ -128,7 +128,7 @@ async function loadMessages() {
           if (parsedEndTime < parsedTime) throw new Error(t("mqMessages.endTimestampBeforeStart"));
           options.endTimestamp = parsedEndTime;
         }
-        // 时间窗口下「时间顺序」即读取方向：最新优先让 agent 从截止时间一侧倒序回扫。
+        // In a time window, "chronological order" is the read direction: newest first makes the agent scan backward from the end time.
         options.sortOrder = kafkaMessageDisplayOrder.value;
       }
     } else {

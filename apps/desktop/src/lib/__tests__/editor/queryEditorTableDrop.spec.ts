@@ -97,7 +97,7 @@ describe("query editor table reference drop", () => {
   });
 
   it("inserts smart-quoted names per selected column joined by comma + newline", () => {
-    // 普通名称裸输出，保留字/含特殊字符才加方言引号
+    // Ordinary names are output bare; only reserved words/names with special characters get dialect quotes
     const mysql = createColumnReferencePayload({
       connectionId: "conn-1",
       database: "app-db",
@@ -146,7 +146,7 @@ describe("query editor table reference drop", () => {
   });
 
   it("keeps smart quoting for dialects without a dedicated keyword table", () => {
-    // 未知方言用通用保守判定：普通名裸输出，特殊字符走全量引号回退
+    // Unknown dialects use a generic conservative check: ordinary names bare, special characters fall back to full quoting
     const oracle = createColumnReferencePayload({
       connectionId: "conn-1",
       database: "app-db",

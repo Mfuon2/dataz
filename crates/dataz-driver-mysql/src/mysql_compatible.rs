@@ -37,7 +37,7 @@ pub async fn list_indexes_with_ddl_fallback(
 
 // Doris and StarRocks keep secondary indexes (BITMAP, INVERTED, NGRAM_BF) and table keys out of
 // information_schema.STATISTICS, so an empty STATISTICS answer is normal and the DDL is the only
-// source. A failed DDL read must surface as an error, not as "no indexes" (t8y2/dbx#14067).
+// source. A failed DDL read must surface as an error, not as "no indexes".
 fn combine_statistics_and_ddl_indexes(
     statistics_result: Result<Vec<IndexInfo>, String>,
     ddl_result: Result<String, String>,
@@ -652,7 +652,7 @@ DISTRIBUTED BY HASH(`id`) BUCKETS 1
     #[test]
     fn ddl_index_merge_reports_ddl_failure_instead_of_empty_indexes() {
         // StarRocks returns no STATISTICS rows, so an empty list here would hide every index
-        // whenever the DDL read fails (t8y2/dbx#14067).
+        // whenever the DDL read fails.
         let error =
             combine_statistics_and_ddl_indexes(Ok(Vec::new()), Err("Pool was disconnected".to_string())).unwrap_err();
 

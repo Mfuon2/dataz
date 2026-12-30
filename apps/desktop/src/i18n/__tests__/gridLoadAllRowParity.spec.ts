@@ -8,8 +8,6 @@ import ja from "../locales/ja";
 import ko from "../locales/ko";
 import ptBR from "../locales/pt-BR";
 import tr from "../locales/tr";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
 const locales: Array<[string, Record<string, unknown>]> = [
   ["az", az],
@@ -21,8 +19,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["ko", ko],
   ["pt-BR", ptBR],
   ["tr", tr],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 // The grid toolbar renders in whatever locale the user runs, so a missing key

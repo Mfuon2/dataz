@@ -11,7 +11,7 @@ use crate::docs::snapshot::SchemaSnapshot;
 const EXPORT_JS: &str = include_str!("../../../assets/docs-export.js");
 const EXPORT_CSS: &str = include_str!("../../../assets/docs-export.css");
 
-pub const EXPORT_LANGUAGES: [&str; 8] = ["en", "es", "it", "ja", "ko", "pt-BR", "zh-CN", "zh-TW"];
+pub const EXPORT_LANGUAGES: [&str; 6] = ["en", "es", "it", "ja", "ko", "pt-BR"];
 
 /// Render a snapshot as one self-contained HTML file.
 ///

@@ -269,6 +269,7 @@ describe("drag park selection-write suppression", () => {
     // a parked selection always looks stale to it, so the write is shadowed and
     // the read half is kept.
     expect(Object.prototype.hasOwnProperty.call(docView, "updateSelection")).toBe(true);
+    observer!.selectionRange.focusNode = contentDOM;
     docView!.updateSelection(true);
     expect(observer!.readSelectionRange).toHaveBeenCalled();
     expect(document.getSelection()?.anchorNode).toBe(contentDOM);
@@ -309,8 +310,8 @@ describe("drag park selection-write suppression", () => {
     expect(docView!.updateSelection).toBe(existing);
   });
 
-  it("waits for the gesture's own write and only restores when the selection is still parked", () => {
-    const frames = manualFrames();
+  it("publishes a collapsed caret immediately on release", () => {
+    manualFrames();
     const { view, contentDOM, setSelection } = fakeView(0, NATIVE_SELECTION_PARK_MIN_CHARS, { withSelectionInternals: true });
     const park = keepNativeSelectionParkedDuringDrag(view);
     expect(document.getSelection()?.anchorNode).toBe(contentDOM);
@@ -320,22 +321,18 @@ describe("drag park selection-write suppression", () => {
     // re-create the whole selection only to have CodeMirror collapse it again.
     setSelection(0, 0);
     park.release();
-    expect(document.getSelection()?.anchorNode).toBe(contentDOM);
-
-    frames.runFrame();
     expect(contentDOM.contains(document.getSelection()?.anchorNode ?? null)).toBe(true);
     expect(document.getSelection()?.anchorNode).not.toBe(contentDOM);
   });
 
   it("leaves a browser selection CodeMirror wrote itself alone", () => {
-    const frames = manualFrames();
+    manualFrames();
     const { view, contentDOM, setSelection } = fakeView(0, NATIVE_SELECTION_PARK_MIN_CHARS, { withSelectionInternals: true });
     const park = keepNativeSelectionParkedDuringDrag(view);
 
     setSelection(0, 0);
     document.getSelection()!.collapse(view.contentDOM.querySelector("p")!.firstChild!, 7);
     park.release();
-    frames.runFrame();
 
     // The parked selection is gone, so there is nothing to put back.
     expect(document.getSelection()!.anchorOffset).toBe(7);
@@ -353,7 +350,6 @@ describe("drag park selection-write suppression", () => {
     // the restore must key on "outside the content", not on the exact parked coordinates.
     document.getSelection()!.collapse(view.dom, 1);
     park.release();
-    frames.runFrame();
 
     expect(contentDOM.contains(document.getSelection()?.anchorNode ?? null)).toBe(true);
     expect(document.getSelection()?.anchorNode).not.toBe(contentDOM);
@@ -371,7 +367,6 @@ describe("drag park selection-write suppression", () => {
     panelInput.focus();
     document.getSelection()!.collapse(view.dom, 1);
     park.release();
-    frames.runFrame();
 
     expect(contentDOM.contains(document.getSelection()?.anchorNode ?? null)).toBe(false);
   });

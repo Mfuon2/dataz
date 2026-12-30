@@ -1,6 +1,6 @@
 dialect:
   name: "Xugu"
-  display_name: "虚谷数据库 (XuguDB)"
+  display_name: "XuguDB"
   versions:
     - version: "12"
       status: "RECOMMENDED"

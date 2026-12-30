@@ -124,9 +124,9 @@ afterEach(() => {
   connectionStore.selectedTreeNodeIds = [];
   connectionStore.selectedTreeNodeIdsSet = new Set<string>();
   connectionStore.connectionMultiSelectActive = false;
-  // 重置测试中修改的连接列表，避免残留数据影响后续用例的选择过滤
+  // Reset the connection list modified in tests so leftovers don't affect later tests' selection filtering
   connectionStore.connections = [];
-  // 清空分组展开的调用记录，避免上一个用例的调用历史污染断言
+  // Clear group-expand call records so the previous test's call history doesn't pollute assertions
   connectionStore.expandConnectionGroups.mockClear();
   connectionStore.sidebarLayout = { groups: [], order: [] };
   connectionStore.treeNodes = [];
@@ -144,7 +144,7 @@ describe("TreeItem load-more activation", () => {
       children: [],
     };
     connectionStore.treeNodes = [group];
-    // 分组下挂一个连接，勾选框会级联选中该连接
+    // A group with one connection; the checkbox cascades the selection to that connection
     connectionStore.sidebarLayout = {
       groups: [{ id: group.id, name: group.label, collapsed: false }],
       order: [{ type: "group", id: group.id, children: [{ type: "connection", id: "connection-2" }] }],
@@ -156,7 +156,7 @@ describe("TreeItem load-more activation", () => {
 
     toggle?.click();
 
-    // 勾选后级联选中分组下的连接，并自动展开该分组
+    // Checking cascades to the group's connections and expands the group
     expect(connectionStore.selectedTreeNodeIds).toEqual(["connection-2"]);
     expect(connectionStore.selectedTreeNodeId).toBe("connection-2");
     expect(connectionStore.treeSelectionAnchorId).toBe("connection-2");
@@ -165,7 +165,7 @@ describe("TreeItem load-more activation", () => {
 
     toggle?.click();
 
-    // 再次点击取消勾选分组下的全部连接
+    // Clicking again unchecks all connections in the group
     expect(connectionStore.selectedTreeNodeIds).toEqual([]);
     expect(connectionStore.selectedTreeNodeId).toBeNull();
     expect(connectionStore.treeSelectionAnchorId).toBeNull();
@@ -190,7 +190,7 @@ describe("TreeItem load-more activation", () => {
 
     toggle?.click();
 
-    // 空分组没有可级联的连接，点击不产生任何选择变化
+    // An empty group has no connections to cascade to, so clicking changes nothing
     expect(connectionStore.selectedTreeNodeIds).toEqual([]);
     expect(connectionStore.connectionMultiSelectActive).toBe(false);
     expect(connectionStore.expandConnectionGroups).not.toHaveBeenCalled();

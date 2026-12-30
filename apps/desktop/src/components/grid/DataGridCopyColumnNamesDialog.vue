@@ -18,7 +18,7 @@ const separator = ref<ColumnNameCopySeparator>(loadColumnNameCopySeparator());
 const quote = ref(false);
 const showByComment = ref(false);
 
-// 每次打开时重新读取上次分隔符选择；转义选项每次默认关闭
+// Reload the last separator choice on every open; the escape option is off by default each time
 watch(open, (value) => {
   if (!value) return;
   separator.value = loadColumnNameCopySeparator();

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import en from "../locales/en";
 import es from "../locales/es";
-import zhCN from "../locales/zh-CN";
 
 // The Salesforce save dialog and the toolbar identity badge explain *why* a
 // write may fail. The first wording claimed a non-administrator's records "are
@@ -20,13 +19,12 @@ import zhCN from "../locales/zh-CN";
 const locales: Array<[string, Record<string, unknown>]> = [
   ["en", en as Record<string, unknown>],
   ["es", es],
-  ["zh-CN", zhCN],
 ];
 
 const saveIdentityKeys = ["salesforceSaveAdminIdentity", "salesforceSaveNonAdminIdentity", "salesforceSaveUnknownRights"] as const;
 
 /** Words that would put the admin flag back at the centre of a field-level warning. */
-const adminWords = ["administrator", "administrador", "administrateur", "系统管理员", "管理员"] as const;
+const adminWords = ["administrator", "administrador", "administrateur"] as const;
 
 function entry(locale: Record<string, unknown>, namespace: string, key: string): string | undefined {
   const section = locale[namespace];
@@ -67,14 +65,8 @@ describe("salesforce identity copy", () => {
     // the profile, never a flat "this user is not an administrator".
     const nonAdmin = (entry(locale, "toolbar", "salesforceIdentityNonAdmin") ?? "").toLowerCase();
     expect(
-      ["profile", "perfil", "简档"].some((word) => nonAdmin.includes(word)),
+      ["profile", "perfil"].some((word) => nonAdmin.includes(word)),
       `${name} toolbar.salesforceIdentityNonAdmin should scope the claim to the profile`,
     ).toBe(true);
-  });
-
-  it("zh-CN translates Profile as 简档, not 配置文件", () => {
-    // "配置文件" reads as a config file; Salesforce's Profile is 简档.
-    expect(entry(zhCN, "toolbar", "salesforceIdentityUnknownProfile")).toBe("简档未知");
-    expect(entry(zhCN, "grid", "salesforceSaveProfile")).toContain("简档");
   });
 });

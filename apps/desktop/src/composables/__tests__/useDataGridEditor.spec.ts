@@ -1155,14 +1155,18 @@ describe("useDataGridEditor appendPastedRowsToNewRow", () => {
     result.value = { columns: Array.from({ length: 50 }, (_, i) => `c${i}`), rows: [] };
     editor.newRows.value = [];
     editor.addRows(20_000);
-    for (let i = 0; i < 6; i++) editor.applyCellValue(-1, 0, `edit-${i}`);
+    // Cell edits are recorded as small inverse entries, so recent steps stay
+    // undoable on a million-cell grid while history keeps its 100-entry cap.
+    for (let i = 0; i < 150; i++) editor.applyCellValue(-1, 0, `edit-${i}`);
     editor.undoPendingChange();
-    expect(editor.newRows.value[0]![0]).toBe("edit-4");
+    expect(editor.newRows.value[0]![0]).toBe("edit-148");
     editor.undoPendingChange();
-    expect(editor.newRows.value[0]![0]).toBe("edit-3");
+    expect(editor.newRows.value[0]![0]).toBe("edit-147");
+    for (let i = 2; i < 100; i++) editor.undoPendingChange();
+    expect(editor.newRows.value[0]![0]).toBe("edit-49");
     expect(editor.canUndoPendingChange.value).toBe(false);
     editor.redoPendingChange();
-    expect(editor.newRows.value[0]![0]).toBe("edit-4");
+    expect(editor.newRows.value[0]![0]).toBe("edit-50");
   });
 
   it("cancels a large paste without consuming blank rows or adding undo history", async () => {
@@ -2012,7 +2016,7 @@ describe("useDataGridEditor saveChanges reload", () => {
     expect(editor.newRows.value).toHaveLength(1);
   });
 
-  // https://github.com/t8y2/dbx/issues/8321: without a primary key the row is
+  // https://github.com/Mfuon2/dataz/issues/8321: without a primary key the row is
   // addressed by matching every column value, and the loaded page cannot show
   // whether another physical row matches the same condition.
   const keylessGuard = {
@@ -2848,7 +2852,7 @@ describe("useDataGridEditor pending-row cancel and cell revert", () => {
 
     editor.newRows.value = [];
     editor.addRows(1);
-    // 未触碰的新行整行都是 NULL，没有可回退的内容
+    // An untouched new row is NULL throughout, so there's nothing to revert
     expect(editor.restoreCellValue(-1, 0)).toBe(false);
     editor.applyCellValue(-1, 0, "typed");
     expect(editor.restoreCellValue(-1, 0)).toBe(true);
@@ -2859,12 +2863,12 @@ describe("useDataGridEditor pending-row cancel and cell revert", () => {
     editor.newRows.value = [];
     editor.addRows(2);
 
-    // 已落库的行不是「新增行」，取消新增不适用于它
+    // A persisted row isn't a "new row", so cancel-insert doesn't apply to it
     expect(editor.cancelUntouchedPendingRow(0)).toBe(false);
     expect(editor.cancelUntouchedPendingRow(-1)).toBe(true);
     expect(editor.newRows.value).toHaveLength(1);
 
-    // 填写过再清空的行不再是「未触碰」，必须留在网格与保存预览里
+    // A row that was filled in and then cleared is no longer "untouched" and must stay in the grid and save preview
     editor.applyCellValue(-1, 0, "kept");
     editor.restoreCellValue(-1, 0);
     expect(editor.cancelUntouchedPendingRow(-1)).toBe(false);

@@ -2,39 +2,39 @@ import type { SqlSemanticToken } from "@/lib/sql/semantic/types";
 import { tokenizeSqlSemantic, tokenIsIdentifier, unquoteSqlSemanticIdentifier } from "@/lib/sql/semantic/tokens";
 
 /**
- * Oracle 包源码里的一个子程序头。
+ * A subprogram header in Oracle package source.
  *
- * 同一份文本既可能是包头（`PROCEDURE X(...);` 声明）也可能是包体
- * （`PROCEDURE X(...) IS ... END X;` 实现），两者的头部形状在 `implemented` 上区分。
+ * The same text may be a package spec (`PROCEDURE X(...);` declarations) or a package body
+ * (`PROCEDURE X(...) IS ... END X;` implementations); `implemented` tells the two header shapes apart.
  */
 export interface OraclePackageMemberEntry {
-  /** 去引号后的子程序名，大小写保持源码原样。 */
+  /** Subprogram name without quotes, case as in the source. */
   name: string;
   /** Identifier as stored in the Oracle data dictionary. */
   databaseName: string;
   isFunction: boolean;
-  /** `PROCEDURE` / `FUNCTION` 关键字的字符偏移，直接可用于编辑器定位。 */
+  /** Character offset of the `PROCEDURE` / `FUNCTION` keyword, usable directly for editor positioning. */
   offset: number;
-  /** 头部里子程序名本身的字符区间，用来判断一次点击是否落在这个头上。 */
+  /** Character range of the subprogram name in the header, used to tell whether a click landed on this header. */
   nameStart: number;
   nameEnd: number;
-  /** 1-based 行号。 */
+  /** 1-based line number. */
   line: number;
-  /** 形参名（大写，按声明顺序）；无参或空参数表为 `[]`。 */
+  /** Parameter names (upper case, in declaration order); `[]` when there are none or the list is empty. */
   parameters: string[];
   databaseParameterNames: string[];
   /** Datatypes without parameter modes, defaults, or precision modifiers. */
   parameterTypes: string[];
-  /** 头部后跟 `IS`/`AS`（包体实现）为 true；后跟 `;`（包头声明）为 false。 */
+  /** True when the header is followed by `IS`/`AS` (body implementation); false when followed by `;` (spec declaration). */
   implemented: boolean;
 }
 
-/** 要定位的成员身份。`signature` 用于重载消歧，取数据字典给出的形参文本。 */
+/** Identity of the member to locate. `signature` disambiguates overloads, using the parameter text from the data dictionary. */
 export interface OraclePackageMemberQuery {
   name: string;
   kind?: "procedure" | "function";
   signature?: string;
-  /** 源码里这个名字是带引号写的：Oracle 下引号标识符大小写敏感，不能再退回大小写不敏感匹配。 */
+  /** The name was quoted in the source: quoted identifiers are case-sensitive in Oracle, so don't fall back to case-insensitive matching. */
   nameQuoted?: boolean;
 }
 
@@ -107,16 +107,16 @@ function readMemberShape(tokens: SqlSemanticToken[], start: number) {
 }
 
 /**
- * 最近一次解析结果。一个大包体要完整 tokenize 一遍，真机实测（SCOTT.SALES_PKG，
- * 11459 行 / 849 KB）约 180 ms，而同一份源码会被解析两次：成员大纲侧栏一次、
- * 打开时的光标定位一次。两边都走这里，第二次就是一次字符串比较。
+ * Most recent parse result. A large package body needs a full tokenize pass; measured on a real database (SCOTT.SALES_PKG,
+ * 11459 lines / 849 KB) it takes about 180 ms, and the same source is parsed twice: once for the member outline sidebar
+ * and once for cursor positioning on open. Both go through here, so the second time is a string comparison.
  *
- * 只留一格：源码 tab 一次只看一个对象，留更多只是占着内存。返回的数组是只读的，
- * 调用方拿到的是同一个引用。
+ * One slot only: a source tab shows one object at a time, and more slots would just hold memory. The returned array is read-only;
+ * callers get the same reference.
  */
 let lastParsedPackage: { source: string; entries: readonly OraclePackageMemberEntry[] } | undefined;
 
-/** 包头/包体源码里全部顶层子程序头，按出现顺序。 */
+/** All top-level subprogram headers in package spec/body source, in order of appearance. */
 export function oraclePackageMemberEntries(source: string): readonly OraclePackageMemberEntry[] {
   if (lastParsedPackage?.source === source) return lastParsedPackage.entries;
   const tokens = tokenizeSqlSemantic(source, "oracle").filter((token) => token.kind !== "comment");
@@ -172,8 +172,8 @@ export function oraclePackageMemberEntries(source: string): readonly OraclePacka
 }
 
 /**
- * 数据字典给出的形参文本（`VO IN PKG.T, IRET OUT VARCHAR2`）里的形参名序列。
- * 直接复用参数表解析：补一对括号就是同一种形状。
+ * Parameter names from the data dictionary's parameter text (`VO IN PKG.T, IRET OUT VARCHAR2`).
+ * Reuses the parameter list parser: wrapping it in parentheses gives the same shape.
  */
 export function oracleRoutineSignatureParameters(signature: string): string[] {
   const text = signature.trim();
@@ -201,7 +201,7 @@ export function findOraclePackageMember(source: string, query: OraclePackageMemb
   if (!wanted) return null;
   const all = oraclePackageMemberEntries(source).filter((entry) => !query.kind || entry.isFunction === (query.kind === "function"));
   const exactName = all.filter((entry) => entry.name === wanted);
-  // 引号标识符在 Oracle 下大小写敏感：`"MyProc"` 不该落到 MYPROC 上，所以不走大小写不敏感回退。
+  // Quoted identifiers are case-sensitive in Oracle: `"MyProc"` must not resolve to MYPROC, so skip the case-insensitive fallback.
   const named = exactName.length ? exactName : query.nameQuoted ? [] : all.filter((entry) => entry.name.toUpperCase() === wanted.toUpperCase());
   const signature = query.signature === undefined ? undefined : readSignature(query.signature);
   const candidates = signature ? named.filter((entry) => entry.parameters.length === signature.parameters.length && entry.parameters.every((name, index) => name === signature.parameters[index])) : named;
@@ -217,10 +217,10 @@ export function findOraclePackageMember(source: string, query: OraclePackageMemb
 }
 
 /**
- * 落在某个子程序头名字上的点击命中的那个头部，没有则为 null。
+ * The header whose subprogram name a click lands on, or null.
  *
- * 用于 Ctrl+点击：包头里的 `PROCEDURE X(...)` 是声明而不是调用，但点在名字上同样是
- * 「我要看 X」，不能被当成一个同名的独立过程去查数据字典。
+ * Used for Ctrl+click: `PROCEDURE X(...)` in a package spec is a declaration, not a call, but clicking the name still means
+ * "show me X"; it must not be looked up in the data dictionary as a standalone procedure of the same name.
  */
 export function oraclePackageMemberHeaderAt(source: string, position: number): OraclePackageMemberEntry | null {
   return oraclePackageMemberEntries(source).find((entry) => position >= entry.nameStart && position <= entry.nameEnd) ?? null;

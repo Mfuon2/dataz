@@ -281,7 +281,7 @@ class PlDebugControlTest {
         var response = jdbc.session(List.of(breakpoint(7))).resumeIgnoreBreakpoints();
         assertEquals(false, response.get("terminated"));
         assertEquals(7, response.get("breakpoint"));
-        assertTrue(response.get("message").toString().contains("断点"));
+        assertTrue(response.get("message").toString().contains("breakpoint"));
         assertEquals(List.of(7), jdbc.disabled);
         assertEquals(List.of(7), jdbc.enabled);
     }

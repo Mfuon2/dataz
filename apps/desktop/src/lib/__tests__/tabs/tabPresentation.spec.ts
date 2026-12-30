@@ -243,7 +243,7 @@ describe("query result labels", () => {
     expect(withDatabase?.label).toBe("cosimulation2.0.data_monitor");
     expect(withoutDatabase?.label).toBe("data_monitor");
     expect(withoutDatabase?.displayLabel).toBe("data_monitor");
-    // 完整名称（含库名）仍保留在悬浮提示中
+    // The full name (including the database) stays in the tooltip
     expect(withoutDatabase?.title).toBe("cosimulation2.0.data_monitor");
   });
 
@@ -368,7 +368,7 @@ describe("query result grid identity", () => {
 });
 
 describe("result run labels", () => {
-  // 与 store 真实创建批次的方式保持一致：默认标题是 `Run N`，只有重命名/多库执行才标记 customTitle
+  // Mirror how the store really creates runs: the default title is `Run N`; only renames and multi-database runs set customTitle
   const run = (id: string, sequence: number, result?: QueryResult, overrides: Partial<QueryResultRun> = {}): QueryResultRun => ({ id, title: `Run ${sequence}`, sequence, sql: "SELECT * FROM users", createdAt: sequence, result, ...overrides });
   const sourceResult = (label: string, qualifier: string, name: string): QueryResult => ({ columns: ["id"], rows: [[1]], affected_rows: 0, execution_time_ms: 1, sourceLabel: label, sourceQualifier: qualifier, sourceName: name }) as QueryResult;
 
@@ -441,8 +441,8 @@ describe("result run labels", () => {
 });
 
 describe("tab group presentation", () => {
-  // 编号由 store 在标签列表变化时分配，渲染函数只读结果；这里把两步串起来，
-  // 与真实调用顺序保持一致（#9938）。
+  // The store assigns numbers when the tab list changes and the render function only reads them; chain both steps here
+  // to match the real call order (#9938).
   const titlesWithNumbers = (tabs: QueryTab[]) => {
     syncTabTitleNumbers(tabs, translate);
     return tabDisplayTitles(tabs, translate);
@@ -621,6 +621,51 @@ describe("tab group presentation", () => {
       expect(tabDisplayTitleParts(tabs, translate).get("tab-1")).toEqual({ base: "users", suffix: "prod-db" });
       expect(findTabWithSameTitleSuffix(tabs, tabs[1]!, "prod-db", translate)?.id).toBe("tab-1");
       expect(findTabWithSameTitleSuffix(tabs, tabs[1]!, "1", translate)).toBeUndefined();
+    });
+
+    it("omits automatic suffixes when the mode is none while preserving custom suffixes and stored numbers", () => {
+      const tabs = [dataTab("tab-1", "conn-prod"), dataTab("tab-2", "conn-stage"), dataTab("tab-3", "conn-prod", { titleSuffix: "custom" })];
+      syncTabTitleNumbers(tabs, translate);
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users 1");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users 2");
+
+      useSettingsStore().editorSettings.duplicateTabTitleMode = "none";
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users");
+      expect(tabDisplayTitles(tabs, translate).get("tab-3")).toBe("users custom");
+      expect(tabDisplayTitleParts(tabs, translate).get("tab-1")).toEqual({ base: "users", suffix: "" });
+
+      // Automatic numbers are hidden, so custom suffix collision checks do not match hidden numbers,
+      // while colliding with another explicit custom suffix is still detected.
+      expect(findTabWithSameTitleSuffix(tabs, tabs[1]!, "1", translate)).toBeUndefined();
+      expect(findTabWithSameTitleSuffix(tabs, tabs[1]!, "custom", translate)?.id).toBe("tab-3");
+
+      // Stored numbers survive switching to "none" and back.
+      expect(tabs[0]!.titleNumber).toBe(1);
+      expect(tabs[1]!.titleNumber).toBe(2);
+      useSettingsStore().editorSettings.duplicateTabTitleMode = "connection";
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users prod-db");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users staging-db");
+      useSettingsStore().editorSettings.duplicateTabTitleMode = "ordinal";
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users 1");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users 2");
+    });
+
+    it("keeps minting numbers in the background while mode is none so switching back distinguishes tabs", () => {
+      useSettingsStore().editorSettings.duplicateTabTitleMode = "none";
+      const tabs = [dataTab("tab-1", "conn-prod"), dataTab("tab-2", "conn-stage")];
+      syncTabTitleNumbers(tabs, translate);
+
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users");
+
+      useSettingsStore().editorSettings.duplicateTabTitleMode = "connection";
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users prod-db");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users staging-db");
+
+      useSettingsStore().editorSettings.duplicateTabTitleMode = "ordinal";
+      expect(tabDisplayTitles(tabs, translate).get("tab-1")).toBe("users 1");
+      expect(tabDisplayTitles(tabs, translate).get("tab-2")).toBe("users 2");
     });
   });
 

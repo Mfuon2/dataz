@@ -7,6 +7,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, defineAsyncComp
 import { MCP_CALL_HISTORY_OPEN_EVENT, type McpCallHistoryRequest } from "@/lib/mcp/mcpCallHistory";
 import "vue-virtual-scroller/dist/vue-virtual-scroller.css";
 import { checkStartupAuthentication, logoutWeb, type StartupAuthentication } from "@/lib/startup/startupAuthentication";
+import { handleTextInputCaseShortcut } from "@/lib/editor/textInputCaseShortcut";
 import { markStartupPhase } from "@/lib/startup/startupTiming";
 import { clearStartupPreloadRetry } from "@/lib/startup/startupPreloadRecovery";
 import { useI18n } from "vue-i18n";
@@ -121,7 +122,7 @@ import { isOracleFamilyTypeSource } from "@/lib/database/databaseObjectCapabilit
 import { oracleTypeManagementRequest } from "@/lib/table/oracleTypeManagementRequest";
 import { saveObjectSourceTab } from "@/lib/table/objectSourceTabSave";
 import { connectionIsEffectivelyReadOnly } from "@/lib/database/readOnlyWriteAccess";
-import { buildReplayableObjectSourceSql, objectSourceExportFileName, resolveObjectSourceTabTarget, saveObjectSourceToLocalFile, type ObjectSourceSavePayload } from "@/lib/table/objectSourceExport";
+import { buildMysqlRoutineReplacementSql, buildReplayableObjectSourceSql, objectSourceExportFileName, resolveObjectSourceTabTarget, saveObjectSourceToLocalFile, type ObjectSourceSavePayload } from "@/lib/table/objectSourceExport";
 import { saveRoutineDefinitionToDatabase } from "@/lib/table/routineDefinitionSave";
 import { loadEditableObjectSourceForEditor } from "@/lib/table/objectSourceLoad";
 import { schemaAfterConnectionSwitch } from "@/lib/schema/connectionSchemaInitialization";
@@ -160,6 +161,7 @@ import {
   isCloseOtherTabsShortcut,
   isCloseTabShortcut,
   isReopenClosedTabShortcut,
+  isOpenRecentTabsShortcut,
   isOpenRecentTablesShortcut,
   isCloseWindowShortcut,
   isCommitTransactionShortcut,
@@ -251,7 +253,7 @@ import { aiTargetFromTab, type AiConversationBinding } from "@/lib/ai/aiConversa
 import { queryErrorSelection, type AiExternalContextRequest } from "@/lib/ai/aiExternalContext";
 import { isSchemaAware, isSingleDatabase, supportsConnectionQueryActions, usesTreeSchemaMode } from "@/lib/database/databaseFeatureSupport";
 import { editorTableImportFailureMessage, runQueryTabTableImport, type SqlImportTableOriginContext } from "@/lib/import/verifyEditorTableImportTarget";
-import { codeMirrorSqlDialect, codeMirrorSqlDialectForConnection, connectionObjectTreeNodeSchema, connectionUsesDatabaseObjectTreeMode, effectiveDatabaseTypeForConnection, kingbaseSqlDatabaseType } from "@/lib/database/jdbcDialect";
+import { codeMirrorSqlDialect, codeMirrorSqlDialectForConnection, connectionObjectTreeNodeSchema, connectionUsesDatabaseObjectTreeMode, effectiveDatabaseTypeForConnection, kingbaseSqlDatabaseType, quoteFoldingDatabaseTypeForConnection } from "@/lib/database/jdbcDialect";
 import { detectBlockedDdl, isInteractiveDdlBlockingEnabled } from "@/lib/sql/ddlExecutionGuard";
 import type { CodeMirrorSqlDialectName } from "@/lib/editor/codemirrorSqlDialect";
 import { canFormatSqlForDatabaseType, formatSqlForEditing, sqlFormatDialectForDbType } from "@/lib/sql/sqlFormatter";
@@ -411,7 +413,6 @@ const {
   openUrl,
   checkUpdates,
   openLatestRelease,
-  changeUpdateDownloadSource,
   ignoreCurrentVersion,
   restoreIgnoredVersion,
   ignoredReleaseVersion,
@@ -507,6 +508,7 @@ let updateCheckTimer: ReturnType<typeof setInterval> | undefined;
 const needsAuth = ref(!isDesktop && (startupProps.startupAuthentication?.required ?? true));
 const authenticated = ref(isDesktop || (startupProps.startupAuthentication?.authenticated ?? false));
 const setupRequired = ref(!isDesktop && (startupProps.startupAuthentication?.setup_required ?? false));
+const loginBranding = ref(startupProps.startupAuthentication?.login_branding);
 const { isMaximized: windowMaximized, isFullscreen: windowFullscreen } = useWindowControls();
 // The Rust side injects this flag into the main window only when a compositing manager is
 // running (see create_linux_main_window); detached-tab and plugin windows never get it.
@@ -566,7 +568,19 @@ const isSpecialPageActive = computed(() => !isDetachedWindowContext && (driverSt
 const showQuickOpen = ref(false);
 const quickOpenForceContent = ref(false);
 const showTabSwitcher = ref(false);
-const showRecentTables = ref(false);
+const recentNavigationMode = ref<"tabs" | "tables">();
+const recentNavigationOpen = ref(false);
+function openRecentNavigation(mode: "tabs" | "tables") {
+  recentNavigationMode.value = mode;
+  recentNavigationOpen.value = true;
+}
+
+async function focusRecentTab(tabId: string) {
+  await nextTick();
+  if (!recentNavigationOpen.value && queryStore.activeTabId === tabId) {
+    contentAreaRef.value?.focusActiveTabSurface(tabId);
+  }
+}
 const tabSwitcherIndex = ref(0);
 const agentDriverUpdateCount = ref(0);
 const showHistory = ref(false);
@@ -815,7 +829,7 @@ const pendingSaveShouldCloseTab = ref(true);
 const pendingAppCloseAction = ref<AppCloseAction | null>(null);
 const pendingCloseActionChoice = ref(false);
 const showAiRunsClosePrompt = ref(false);
-// 后台任务运行中退出的确认框（#13281）：仅 quit 需要确认，hide（最小化到托盘）不中断任务。
+// Confirmation when quitting with background tasks running (#13281): only quit needs confirmation; hide (minimize to tray) doesn't interrupt tasks.
 const showBackgroundTasksClosePrompt = ref(false);
 let backgroundTasksQuitConfirmed = false;
 const blockingAiRunCount = computed(() => (isDesktop ? blockingDesktopAiRunsForQuit().length : 0));
@@ -1390,9 +1404,17 @@ function requestActiveEditorExecute(source?: "pointer" | "keyboard", tabId?: str
   void tryExecute(undefined, targetTabId ? { tabId: targetTabId } : undefined);
 }
 
-function requestActiveEditorExecuteAll(_source?: "pointer" | "keyboard", tabId?: string) {
+// A pointer press can move focus and collapse the selection before the click
+// lands, so reuse the snapshot the toolbar captured on pointerdown — the same
+// path used by Execute and Execute in New Result Tab (#17415).
+function requestActiveEditorExecuteAll(source?: "pointer" | "keyboard", tabId?: string) {
+  const snapshot = pendingToolbarExecutionSnapshot.value;
   pendingToolbarExecutionSnapshot.value = undefined;
-  const targetTabId = tabId ?? activeTab.value?.id;
+  const targetTabId = tabId ?? (source === "pointer" ? snapshot?.tabId : undefined) ?? activeTab.value?.id;
+  if (source === "pointer" && snapshot && snapshot.tabId === targetTabId) {
+    void tryExecute(snapshot, { tabId: targetTabId });
+    return;
+  }
   if (contentAreaRef.value?.requestQueryEditorExecuteAll?.(targetTabId)) return;
   const tab = targetTabId ? queryStore.tabs.find((t) => t.id === targetTabId) : activeTab.value;
   void tryExecute(tab?.sql ?? undefined, targetTabId ? { tabId: targetTabId } : undefined);
@@ -1495,14 +1517,13 @@ provide(EDITOR_TOOLBAR_ACTIONS, {
   compressSql: compressActiveSql,
   toggleSqlKeywordCase,
   saveSql: (tabId: string) => void openSaveSqlDialog(tabId),
-  saveObjectSourceLocal: (tabId: string) => void saveObjectSourceTabToLocal(tabId),
+  saveObjectSourceLocal: (tabId: string, replaceRoutine?: boolean) => void saveObjectSourceTabToLocal(tabId, replaceRoutine),
   saveObjectSourceToLibrary: (tabId: string) => openObjectSourceSaveToLibraryDialogForTab(tabId),
   saveObjectSourcePayloadToLibrary: (payload: ObjectSourceSavePayload) => openObjectSourceSaveToLibraryDialog(payload),
   saveRoutineToDatabase: (tabId: string) => void saveRoutineToDatabase(tabId),
   saveAllTabs: (tabIds?: string[]) => void handleSaveAllTabs(tabIds),
-  openRecentTables: () => {
-    showRecentTables.value = true;
-  },
+  openRecentTabs: () => openRecentNavigation("tabs"),
+  openRecentTables: () => openRecentNavigation("tables"),
   openSqlFile,
   importResultArchive,
   pasteSqlInCondition: pasteClipboardAsSqlInCondition,
@@ -1632,7 +1653,7 @@ useVisibilityChange();
 useWebDavAutoUpload();
 useS3AutoUpload();
 useSnippetAutoUpload();
-useScheduledDatabaseBackups({ scheduler: true });
+const { cancelQueuedBackups } = useScheduledDatabaseBackups({ scheduler: true });
 
 const appVersion = ref("");
 const isClassicLayout = computed(() => settingsStore.editorSettings.appLayout === "classic");
@@ -1892,7 +1913,7 @@ function handleToolbarUpdateClick() {
 function syncToolbarComponentUpdateState() {
   agentDriverUpdateCount.value = componentUpdates.driverUpdateCount.value;
   applyMcpStatus(componentUpdates.mcpUpdateAvailable.value);
-  // 组件更新是权威来源；丢弃轮询期间发出的旧快照，避免其晚返回后重新点亮更新入口。
+  // Component updates are the authoritative source; drop stale snapshots sent during polling so a late reply doesn't relight the update entry.
   invalidateMcpUpdateStatus();
 }
 
@@ -1944,7 +1965,7 @@ async function consumePendingComponentUpdatesAfterRestart() {
   if (currentVersion && !appVersion.value) appVersion.value = currentVersion;
   const pending = takePendingComponentUpdatesAfterAppRestart(currentVersion);
   if (!pending) return;
-  // 丢弃重启过程中发出的后台 MCP 轮询：它们可能读到升级前快照，晚返回后会覆盖权威结果。
+  // Drop background MCP polls sent during restart: they may read the pre-upgrade snapshot and overwrite the authoritative result when they return late.
   invalidateMcpUpdateStatus();
   reportComponentUpdateResult(await runPendingComponentUpdatePlan(pending, componentUpdates));
 }
@@ -2094,7 +2115,7 @@ const newSaveSqlFolderName = computed(() => {
   return database;
 });
 
-/** 最近一次实际应用到 webview 的界面缩放（setZoom IPC 成功后才更新）。 */
+/** The UI zoom last actually applied to the webview (updated only after the setZoom IPC succeeds). */
 const appliedUiScale = ref(1);
 
 const uiScaleApplyQueue = createUiScaleApplyQueue(
@@ -2103,8 +2124,8 @@ const uiScaleApplyQueue = createUiScaleApplyQueue(
     await getCurrentWebview().setZoom(scale);
   },
   (scale) => {
-    // webview 缩放是重排式的（pageZoom / ZoomFactor）：倍率越大，CSS 视口越小。
-    // 记录实际倍率供应用外壳的最小尺寸换算，保证下限永远不超出视口。
+    // Webview zoom reflows (pageZoom / ZoomFactor): the larger the factor, the smaller the CSS viewport.
+    // Record the actual factor for the app shell's min-size conversion so the minimum never exceeds the viewport.
     appliedUiScale.value = scale;
     window.dispatchEvent(new CustomEvent("dbx:ui-scale-applied", { detail: { scale } }));
   },
@@ -2419,8 +2440,8 @@ function invokeWhenAiReady(invoke: (handle: AiAssistantHandle) => void) {
     invoke(aiAssistantRef.value);
     return;
   }
-  // AiAssistant 是异步组件，首次打开面板时单个 nextTick 不足以等待挂载完成，
-  // 因此监听 ref，待其从 null 变为组件实例后再调用。
+  // AiAssistant is an async component; a single nextTick isn't enough to wait for it to mount the first time the panel opens,
+  // so watch the ref and call it once it changes from null to the component instance.
   const stop = watch(aiAssistantRef, (handle) => {
     if (handle) {
       stop();
@@ -2625,7 +2646,7 @@ function toggleSqlKeywordCase(tabId: string) {
   const keywordCase = sqlFormatter.keywordCase === "lower" ? "upper" : "lower";
   // Clicking the button and formatting must agree, so the preference flips and
   // the editor re-cases the current document (or selection) to match — the
-  // button is labeled "使用大写/小写 SQL 关键字", and issue #11828 reported it as
+  // button is labeled "Use uppercase/lowercase SQL keywords", and issue #11828 reported it as
   // doing nothing because only the preference moved.
   settingsStore.updateEditorSettings({
     sqlFormatter: {
@@ -2744,7 +2765,7 @@ function closePendingSavedTab() {
     queryStore.closeTab(closeId, { force: true });
     return;
   }
-  // 关闭工作区时，标签会保留到保存完成；保存后继续完成挂起的窗口关闭。
+  // When closing the workspace, tabs stay until saving finishes; after saving, the pending window close continues.
   completePendingTabSave(closeId);
 }
 
@@ -2781,8 +2802,8 @@ async function finishPendingAppClose(action: AppCloseAction) {
     showAiRunsClosePrompt.value = true;
     return;
   }
-  // 后台任务（传输/导出等）运行中：退出会硬切断任务且无法恢复，先确认（#13281）。
-  // 两个确认都通过后再重置标志，否则确认完后台任务会再次弹出 AI 运行确认。
+  // Background tasks (transfer/export etc.) running: quitting cuts them off irrecoverably, so confirm first (#13281).
+  // Reset the flag only after both confirmations pass, otherwise the AI-running confirmation would pop up again after confirming background tasks.
   if (action === "quit" && !backgroundTasksQuitConfirmed && activeBackgroundTaskCount.value > 0) {
     pendingAppCloseAction.value = action;
     showBackgroundTasksClosePrompt.value = true;
@@ -2834,20 +2855,28 @@ function confirmQuitWithActiveAiRuns() {
   void finishPendingAppClose(action);
 }
 
-// 用户确认退出后：尽力给每个运行中的任务发取消通知（后端有机会清理连接/事务），
-// 随后照常走退出流程——进程终止前收不到回应也不再等待。
-function confirmQuitWithActiveBackgroundTasks() {
+async function confirmQuitWithActiveBackgroundTasks() {
   const action = pendingAppCloseAction.value ?? "quit";
   showBackgroundTasksClosePrompt.value = false;
+  // Queued backups persist across processes; if cancelling fails, keep the window open so the user can retry
+  try {
+    await cancelQueuedBackups();
+  } catch (error) {
+    cancelPendingAppClose();
+    toast(translateBackendError(t, error), 8000);
+    return;
+  }
+  if (pendingAppCloseAction.value !== action) return;
   backgroundTasksQuitConfirmed = true;
+  // Still notify running tasks best-effort, without waiting for export cleanup to finish
   for (const task of backgroundTasks.value) {
     if (task.status === "Running" || task.status === "Writing" || (task.kind === "table-copy" && task.canCancel)) void cancelBackgroundTask(task.exportId);
   }
   void finishPendingAppClose(action);
 }
 
-// Web 版：后台任务运行中时关闭标签页/刷新前弹浏览器原生确认（文案不可自定义，
-// 但能阻止误关闭导致任务静默中断）。
+// Web: while background tasks run, show the browser's native confirm before closing/reloading the tab (text can't be customized,
+// but it prevents accidental closes from silently interrupting tasks).
 function handleWebBeforeUnload(event: BeforeUnloadEvent) {
   if (activeBackgroundTaskCount.value <= 0) return;
   event.preventDefault();
@@ -3240,8 +3269,9 @@ function resolveObjectSourceSavePayloadForTab(tab: QueryTab | undefined): Object
   };
 }
 
-async function saveObjectSourcePayloadToLocal(payload: ObjectSourceSavePayload, preferredFileName?: string): Promise<boolean> {
-  const replayableSql = buildReplayableObjectSourceSql({
+async function saveObjectSourcePayloadToLocal(payload: ObjectSourceSavePayload, preferredFileName?: string, replaceRoutine = false): Promise<boolean> {
+  const buildSql = replaceRoutine ? buildMysqlRoutineReplacementSql : buildReplayableObjectSourceSql;
+  const replayableSql = buildSql({
     databaseType: payload.databaseType,
     objectType: payload.objectType,
     schema: payload.schema,
@@ -3249,8 +3279,11 @@ async function saveObjectSourcePayloadToLocal(payload: ObjectSourceSavePayload, 
     source: payload.sql,
     identifierQuote: payload.identifierQuote,
   });
-  if (!replayableSql.trim()) return false;
-  const defaultName = objectSourceExportFileName(payload.name, payload.objectType);
+  if (!replayableSql.trim()) {
+    if (replaceRoutine) toast(t("savedSql.mysqlReplacementInvalidSource"), 5000);
+    return false;
+  }
+  const defaultName = objectSourceExportFileName(replaceRoutine ? `${payload.name}-replace` : payload.name, payload.objectType);
   const fileName = preferredFileName?.trim() ? savedSqlExportFileName(preferredFileName.trim()) : defaultName;
   try {
     const result = await saveObjectSourceToLocalFile({
@@ -3268,11 +3301,11 @@ async function saveObjectSourcePayloadToLocal(payload: ObjectSourceSavePayload, 
   }
 }
 
-async function saveObjectSourceTabToLocal(tabId?: string): Promise<boolean> {
+async function saveObjectSourceTabToLocal(tabId?: string, replaceRoutine = false): Promise<boolean> {
   const tab = tabId ? queryStore.tabs.find((candidate) => candidate.id === tabId) : activeTab.value;
   const payload = resolveObjectSourceSavePayloadForTab(tab);
-  if (!payload) return false;
-  return saveObjectSourcePayloadToLocal(payload);
+  if (!payload || (replaceRoutine && (!tab?.objectSource || tab.objectSource.draft || connectionIsEffectivelyReadOnly(connectionStore.getConfig(tab.connectionId))))) return false;
+  return saveObjectSourcePayloadToLocal(payload, undefined, replaceRoutine);
 }
 
 function openObjectSourceSaveToLibraryDialog(payload: ObjectSourceSavePayload) {
@@ -3614,10 +3647,10 @@ async function openPendingDbFiles() {
 }
 
 /**
- * 深链里 `type=` 可寻址的插件连接提供者（例如 SSH 插件注册的 `ssh`）。
+ * Plugin connection providers addressable via `type=` in deep links (e.g. `ssh` registered by the SSH plugin).
  *
- * 插件在运行时注册，深链解析器又必须是纯函数，所以由这里把已安装提供者投影成
- * 只读描述表传进去；插件加载失败只是让 `type=` 退回内置数据库类型，不影响打开弹窗。
+ * Plugins register at runtime while the deep-link parser must stay pure, so installed providers are projected here into
+ * a read-only descriptor table and passed in; a plugin load failure only makes `type=` fall back to built-in database types and doesn't block opening the dialog.
  */
 async function deepLinkPluginConnectionProviders(): Promise<ConnectionDeepLinkPluginProvider[]> {
   try {
@@ -3872,6 +3905,7 @@ async function newQuery(options: NewQueryOptions = {}) {
     identifierQuote: connectionStore.connectionIdentifierQuote?.(target.connectionId),
     includeDatabaseName: settingsStore.editorSettings.generateSqlIncludeDatabaseName,
     quoteIdentifiers: settingsStore.editorSettings.generateSqlQuoteIdentifiers,
+    quoteFoldingDatabaseType: quoteFoldingDatabaseTypeForConnection(conn),
     keywordCase: settingsStore.editorSettings.sqlFormatter.keywordCase,
   });
   const tabId = queryStore.createTab(conn.id, target.database, undefined, "query", target.schema, initialSql, target.catalog, { schemaQualifiesSql: target.schemaQualifiesSql === true });
@@ -4158,8 +4192,8 @@ function onOpenObjectSource(table: SqlObjectNavigationTarget, initialEditing: bo
   if (!target || !objectType) return;
   const sourceName = sqlObjectNavigationSourceName(navigation);
   const sourceSchema = sqlObjectNavigationSourceSchema(navigation, target.schema || target.database);
-  // `PKG.MEMBER` 打开的是整个包体，成员身份只用来定位光标：它不属于包体的取源
-  // 身份，混进去会让后端按重载去匹配一个不存在的独立子程序。
+  // `PKG.MEMBER` opens the whole package body; the member identity only positions the cursor. It isn't part of the package body's source
+  // identity; mixing it in would make the backend match a nonexistent standalone subprogram as an overload.
   const focusMember = sqlObjectNavigationPackageMember(navigation);
   const sourceSignature = focusMember ? undefined : navigation.signature;
   try {
@@ -4214,24 +4248,40 @@ async function changeActiveConnection(tabId: string, connectionId: string) {
   if (connectionRequiredTabId.value === tab.id) {
     connectionRequiredTabId.value = null;
   }
+  const previousDatabase = tab.database;
+  const hasConfiguredDatabase = !!connection.database?.trim();
+  const usesOracleSessionSchema = connection.db_type === "oracle" || connection.db_type === "oceanbase-oracle";
   const initialDatabase = resolveDefaultDatabase(connection, []);
   queryStore.updateConnection(tab.id, connectionId, initialDatabase);
+  let resultGeneration = tab.resultViewGeneration;
   let isCurrentTarget = queryStore.createExecutionTargetGuard(tab.id);
+  // Asynchronous database and schema defaults must not change a target after
+  // SQL or EXPLAIN has already used it, even if the request has finished.
+  const canApplyLoadedTarget = () => isCurrentTarget() && !tab.isExecuting && !tab.isExplaining && !tab.lastExplainedSql && tab.resultViewGeneration === resultGeneration;
   if (tab.externalSqlPath) rememberExternalSqlFileTarget(tab.externalSqlPath, { connectionId, database: initialDatabase, catalog: undefined, schema: undefined });
   connectionStore.activeConnectionId = connectionId;
   try {
     await connectionStore.ensureConnected(connectionId, { activate: false });
-    if (!isCurrentTarget()) return;
-    const database = connection.database?.trim() ? initialDatabase : resolveDefaultDatabase(connection, await getDatabaseOptions(connectionId));
-    if (!isCurrentTarget()) return;
+    if (!canApplyLoadedTarget()) return;
+    let databaseOptions: string[] = [];
+    if (!hasConfiguredDatabase) {
+      databaseOptions = await getDatabaseOptions(connectionId, { databasesOnly: true });
+    } else if (previousDatabase && previousDatabase !== initialDatabase && !usesOracleSessionSchema) {
+      // A configured database is still usable if listing alternate databases fails.
+      databaseOptions = await getDatabaseOptions(connectionId, { databasesOnly: true }).catch(() => []);
+    }
+    if (!canApplyLoadedTarget()) return;
+    const keepPreviousDatabase = previousDatabase && databaseOptions.includes(previousDatabase);
+    const database = keepPreviousDatabase ? previousDatabase : resolveDefaultDatabase(connection, databaseOptions);
     queryStore.updateDatabase(tab.id, database);
+    resultGeneration = tab.resultViewGeneration;
     isCurrentTarget = queryStore.createExecutionTargetGuard(tab.id);
     if (tab.externalSqlPath) rememberExternalSqlFileTarget(tab.externalSqlPath, { connectionId, database, catalog: undefined, schema: undefined });
-    if (connection.default_schema || connection.db_type === "oracle" || connection.db_type === "oceanbase-oracle") {
+    if (connection.default_schema || usesOracleSessionSchema) {
       try {
         // A configured default wins. Otherwise Oracle/OB returns the session's current schema first.
         const orderedSchemas = connection.default_schema ? [] : await api.listSchemas(connectionId, database);
-        if (!isCurrentTarget()) return;
+        if (!canApplyLoadedTarget()) return;
         const schema = schemaAfterConnectionSwitch(connection.db_type, orderedSchemas, connection.default_schema);
         const latestTab = queryStore.tabs.find((candidate) => candidate.id === tab.id);
         if (schema && latestTab && latestTab.connectionId === connectionId) {
@@ -4243,7 +4293,7 @@ async function changeActiveConnection(tabId: string, connectionId: string) {
       }
     }
   } catch (e: any) {
-    if (!isCurrentTarget()) return;
+    if (!canApplyLoadedTarget()) return;
     toast(
       t("connection.connectFailed", {
         message: connectFailureMessage(e, connectionId),
@@ -4287,7 +4337,7 @@ async function clearActiveDefaultDatabase(tabId?: string) {
 function changeActiveSchema(tabId: string, schema: string | undefined) {
   const tab = resolveToolbarTab(tabId);
   if (!tab) return;
-  // 工具栏选择是显式执行作用域：SQL Server 未限定表名会按它改写（#8951）。
+  // The toolbar selection is the explicit execution scope: SQL Server unqualified table names are rewritten with it (#8951).
   queryStore.updateSchema(tab.id, schema, { schemaQualifiesSql: true });
   if (tab.externalSqlPath) rememberExternalSqlFileTarget(tab.externalSqlPath, { connectionId: tab.connectionId, database: tab.database, catalog: tab.catalog, schema });
 }
@@ -4296,7 +4346,7 @@ function openGitHub() {
   openUrl("https://github.com/Mfuon2/dataz");
 }
 function openMcpGuide() {
-  openUrl("https://github.com/Mfuon2/dataz/blob/main/docs/content/docs/mcp.mdx");
+  openUrl("https://github.com/Mfuon2/dataz/blob/stable/docs/content/docs/mcp.mdx");
 }
 function openDatazWebsite() {
   openUrl("https://github.com/Mfuon2/dataz");
@@ -4504,12 +4554,12 @@ function settleDeferredAiSqlAction(outcome: SqlExecutionOutcome): void {
 
 /**
  * Reports an AI action's settlement to the panel and, when the target tab is not
- * on screen, raises the toast plus `[查看]` action that gets the user there.
+ * on screen, raises the toast plus `[View]` action that gets the user there.
  *
  * Feedback lives here because the editor cannot deliver it: the target tab is
  * created without activation (#9902) and may be hidden behind another tab, a
  * maximized panel, or a settings page. Never activates the tab itself — only the
- * `[查看]` click does.
+ * `[View]` click does.
  */
 function settleAiSqlAction(requestId: number | undefined, outcome: AiSqlActionOutcome): void {
   const tabId = outcome.tabId;
@@ -4544,7 +4594,7 @@ function settleAiSqlAction(requestId: number | undefined, outcome: AiSqlActionOu
 
   if (feedback.level === "none" || feedbackText === undefined) return;
   const revealTabId = feedback.revealTabId;
-  // `[查看]` is the only path that moves the workspace (#9902): the AI action
+  // `[View]` is the only path that moves the workspace (#9902): the AI action
   // itself never activates, selects, or creates anything the user did not ask for.
   const reveal = revealTabId ? { label: t("ai.sqlActionViewTab"), onClick: () => activateQueryTab(revealTabId) } : undefined;
   toast(feedbackText, 5000, reveal);
@@ -5158,9 +5208,9 @@ function handleGlobalSearchKeydownCapture(e: KeyboardEvent) {
 function handleAuxiliarySearchKeydownCapture(e: KeyboardEvent) {
   if (e.defaultPrevented || !isFocusSearchShortcut(e, normalizeShortcutSettings(settingsStore.editorSettings.shortcuts))) return;
   const target = e.target instanceof Element ? e.target : document.activeElement instanceof Element ? document.activeElement : null;
-  // 快捷键录入表面（每行录入框、SQL 录入框、#11787 的录入态）自己拥有键盘：焦点搜索键
-  // 默认就是 Mod+F，若在这里把焦点抢到设置页顶部的全局搜索框，用户正在录入的 Ctrl+F
-  // 会被中断（录入态随焦点丢失退出），等于「录入期间执行了真实快捷键命令」。
+  // Shortcut capture surfaces (per-row capture boxes, the SQL capture box, #11787's capture state) own the keyboard: the focus-search key
+  // defaults to Mod+F, and stealing focus to the global search box at the top of settings here would interrupt the Ctrl+F the user is capturing
+  // (capture exits when focus is lost), effectively "running a real shortcut command during capture".
   if (isShortcutEditingTarget(target)) return;
   if (!focusSearchInAuxiliarySurface(target)) return;
   e.preventDefault();
@@ -5595,12 +5645,13 @@ async function handleKeydown(e: KeyboardEvent) {
     await closeActiveSurface();
     return;
   }
-  if (isOpenRecentTablesShortcut(e, shortcuts) && authenticated.value && !e.isComposing && !e.repeat && (workspaceRendered() || isZenMode.value)) {
+  const openRecentTabs = isOpenRecentTabsShortcut(e, shortcuts);
+  if ((openRecentTabs || isOpenRecentTablesShortcut(e, shortcuts)) && authenticated.value && !e.isComposing && !e.repeat && (workspaceRendered() || isZenMode.value)) {
     const target = e.target instanceof Element ? e.target : null;
     if (!target?.closest('[role="dialog"], [role="alertdialog"]')) {
       e.preventDefault();
       e.stopPropagation();
-      showRecentTables.value = true;
+      openRecentNavigation(openRecentTabs ? "tabs" : "tables");
       return;
     }
   }
@@ -5714,7 +5765,9 @@ async function handleKeydown(e: KeyboardEvent) {
   if (isDesktop && isBrowserReloadShortcut(e)) {
     e.preventDefault();
     e.stopPropagation();
+    return;
   }
+  handleTextInputCaseShortcut(e, shortcuts);
 }
 
 function onLoginSuccess() {
@@ -5761,11 +5814,11 @@ async function initApp() {
     await settingsStore.initEditorSettings();
     markStartupPhase("settings-ready");
     console.log(`[STARTUP]   settingsStore.initEditorSettings: ${(performance.now() - t0).toFixed(0)}ms`);
-    // 连接列表加载是启动链路的单点:这里的一次瞬态失败(web/docker 下偶发,
-    // 如认证握手期间的一次请求失败)会被外层 catch 收成一个一闪而过的 toast,
-    // 应用随后以空连接列表运行,除整页 reload 外没有任何恢复入口。有界重试
-    // 吸收瞬态失败;重试耗尽才交给外层 toast(认证类失败重试也无济于事,
-    // 行为不劣于现状)。
+    // Loading the connection list is a single point in the startup chain: one transient failure here (occasional on web/docker,
+    // e.g. a request failing during the auth handshake) would be caught by the outer catch as a fleeting toast,
+    // and the app would then run with an empty connection list, with no recovery short of a full page reload. Bounded retries
+    // absorb transient failures; only after retries run out does the outer toast take over (retrying doesn't help auth failures either,
+    // and behaviour is no worse than before).
     const connectionLoadAttempts = 3;
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -5790,6 +5843,13 @@ async function initApp() {
     }
     void restoreExportTasksFromStorage();
     markStartupPhase("tabs-restored");
+    if (typeof requestAnimationFrame === "function" && typeof document !== "undefined" && !document.hidden) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!document.hidden) markStartupPhase("tabs-next-frame");
+        }),
+      );
+    }
     console.log(`[STARTUP]   queryStore.initOpenTabs: ${(performance.now() - t0).toFixed(0)}ms`);
   };
 
@@ -6017,7 +6077,7 @@ onMounted(async () => {
     true,
   );
   if (!isDesktop) {
-    // Web 版没有原生关闭事件拦截，用浏览器 beforeunload 原生确认兜底（#13281）。
+    // Web has no native close-event interception, so fall back to the browser's native beforeunload confirm (#13281).
     window.addEventListener("beforeunload", handleWebBeforeUnload);
     if (!startupProps.startupAuthentication) {
       try {
@@ -6025,6 +6085,7 @@ onMounted(async () => {
         needsAuth.value = data.required;
         authenticated.value = data.authenticated;
         setupRequired.value = data.setup_required;
+        loginBranding.value = data.login_branding;
       } catch {
         /* server unreachable */
       }
@@ -6120,7 +6181,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <LoginPage v-if="setupRequired || (needsAuth && !authenticated)" :setup-mode="setupRequired" @authenticated="onLoginSuccess" />
+  <LoginPage v-if="setupRequired || (needsAuth && !authenticated)" :setup-mode="setupRequired" :branding="loginBranding" @authenticated="onLoginSuccess" />
   <div v-show="!setupRequired && (!needsAuth || authenticated)" class="dbx-app-root absolute isolate inset-0 h-screen w-screen overflow-hidden">
     <div v-if="appBackgroundActive && appBackgroundObjectUrl" data-app-background class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div class="h-full w-full" :style="appBackgroundImageStyle"></div>
@@ -6128,10 +6189,10 @@ onUnmounted(() => {
     <TooltipProvider :delay-duration="300">
       <SidebarDangerDialogHost />
       <LinuxResizeHandles v-if="drawLinuxFloatingFrame" />
-      <!-- 外壳维持 760x600 的 *视觉* 像素最小可用尺寸（参见 fix(desktop): prevent scaled window clipping）。
-           webview 缩放是重排式的，最小尺寸必须除以实际倍率换算成 CSS 像素
-           （见 appShellMinSizeStyleForScale）——固定 CSS 下限在约 165% 以上缩放
-           时会超出视口，把应用底部（如设置页脚按钮）挤出窗口导致无法点击。 -->
+      <!-- The shell keeps a minimum usable size of 760x600 *visual* pixels (see fix(desktop): prevent scaled window clipping).
+           Webview zoom reflows, so the minimum size must be divided by the actual factor to get CSS pixels
+           (see appShellMinSizeStyleForScale); a fixed CSS minimum above roughly 165% zoom
+           would exceed the viewport and push the bottom of the app (e.g. settings footer buttons) out of the window, making it unclickable. -->
       <div
         data-app-shell
         :inert="isQuitPrepared"
@@ -6234,7 +6295,7 @@ onUnmounted(() => {
                 @mousedown="rememberSidebarSearchSurface"
                 @focusin="rememberSidebarSearchSurface"
               />
-              <div v-show="showLeftSqlFilesDock && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized" ref="leftSqlFilesDockTarget" class="dbx-panel h-2/5 min-h-0 shrink-0 overflow-hidden bg-background" />
+              <div v-show="showLeftSqlFilesDock && !isSpecialPageActive && !isAiPanelMaximized && !isHistoryPanelMaximized" ref="leftSqlFilesDockTarget" class="dbx-panel [contain:inline-size] h-2/5 min-h-0 shrink-0 overflow-hidden bg-background" />
             </div>
           </SidebarReveal>
 
@@ -6745,7 +6806,6 @@ onUnmounted(() => {
           :is-updating-all="updatingAllUpdates || componentUpdates.updating.value"
           @check-updates="checkAllUpdates"
           @open-latest-release="openLatestRelease"
-          @change-download-source="changeUpdateDownloadSource"
           @download-in-background="downloadUpdateInBackground"
           @cancel-download="cancelDownload"
           @install-downloaded="installDownloadedUpdateWithComponentUpdates"
@@ -6762,7 +6822,7 @@ onUnmounted(() => {
         <BackgroundTasksClosePromptDialog v-if="isDesktop && showBackgroundTasksClosePrompt" v-model:open="showBackgroundTasksClosePrompt" :count="activeBackgroundTaskCount" @cancel="cancelPendingAppClose" @quit="confirmQuitWithActiveBackgroundTasks" />
         <QuickOpenDialog :open="showQuickOpen" :initial-content-mode="quickOpenForceContent" @update:open="showQuickOpen = $event" @select="handleQuickOpenSelect" />
         <OracleTypeManagementDialog v-if="oracleTypeManagementRequest" />
-        <RecentClosedTabsDialog v-if="showRecentTables" v-model:open="showRecentTables" tables-only />
+        <RecentClosedTabsDialog v-if="recentNavigationMode" v-model:open="recentNavigationOpen" :include-open-tabs="recentNavigationMode === 'tabs'" :tables-only="recentNavigationMode === 'tables'" @focus-tab="focusRecentTab" />
         <TabSwitcherDialog
           :open="showTabSwitcher"
           :tabs="tabSwitcherTabs"

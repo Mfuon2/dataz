@@ -8,7 +8,7 @@ import { useProductionSafetyStore } from "@/stores/productionSafetyStore";
 import { useQueryStore } from "@/stores/queryStore";
 import { useReadOnlyUnlockStore } from "@/stores/readOnlyUnlockStore";
 import { useSettingsStore } from "@/stores/settingsStore";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import type { ConnectionConfig, QueryTab } from "@/types/database";
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -20,12 +20,12 @@ function formatTemplate(template: string, params?: Record<string, unknown>): str
 }
 
 function translateKey(key: string, params?: Record<string, unknown>): string {
-  const value = key.split(".").reduce<unknown>((current, part) => (current && typeof current === "object" ? (current as Record<string, unknown>)[part] : undefined), zhCN);
+  const value = key.split(".").reduce<unknown>((current, part) => (current && typeof current === "object" ? (current as Record<string, unknown>)[part] : undefined), ja);
   return typeof value === "string" ? formatTemplate(value, params) : key;
 }
 
 vi.mock("vue-i18n", () => ({
-  createI18n: () => ({ global: { locale: { value: "zh-CN" }, setLocaleMessage: vi.fn(), t: translateKey } }),
+  createI18n: () => ({ global: { locale: { value: "ja" }, setLocaleMessage: vi.fn(), t: translateKey } }),
   useI18n: () => ({ t: translateKey }),
 }));
 

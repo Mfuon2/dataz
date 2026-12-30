@@ -86,7 +86,7 @@ test("all-database export uses the database as schema for non-schema-aware datab
 });
 
 test("all-database export treats selected items as schemas for single-database types (dameng)", () => {
-  // 达梦等单数据库架构：选中的"数据库"就是 schema 本身，不应做笛卡尔积展开
+  // Single-database architectures such as DM: the selected "database" is the schema itself, so no cartesian expansion
   const plan = buildAllDatabaseExportPlan({
     databases: ["COSIMULATION", "DATAMANAGE"],
     schemaAware: true,
@@ -104,8 +104,8 @@ test("all-database export treats selected items as schemas for single-database t
 });
 
 test("all-database export preserves real database for non-schema-aware single-database types (firebird)", () => {
-  // firebird/questdb/access 是单库但非 schema-aware：不能短路成 database:"",
-  // 否则空 database 会覆盖后端 db_config.database 破坏连接。
+  // firebird/questdb/access are single-database but not schema-aware: they must not short-circuit to database:"",
+  // otherwise the empty database overrides the backend db_config.database and breaks the connection.
   const plan = buildAllDatabaseExportPlan({
     databases: ["inventory", "archive"],
     schemaAware: false,

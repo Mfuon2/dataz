@@ -186,7 +186,8 @@ function closeOtherActiveTabs() {
 
 function closeAllTabs() {
   closeSpecialRegularSurfaces();
-  queryStore.closeAllTabs();
+  // Pinned tabs are protected from the app-level close-all action (#17540); only regular tabs close.
+  queryStore.closeRegularTabs();
 }
 
 defineExpose({ closeOtherActiveTabs, closeAllTabs });
@@ -280,7 +281,7 @@ function handleCancelClose() {
         </DialogTitle>
       </DialogHeader>
       <!-- Grid items use min-content sizing by default; shrink and wrap long file paths before they can displace the footer actions. -->
-      <!-- 限制最大高度并允许滚动，确保内容超长时底部操作按钮始终可见可点-->
+      <!-- Cap the max height and allow scrolling so the bottom action buttons stay visible and clickable when content is long -->
       <div class="max-h-120 min-h-0 min-w-0 overflow-y-auto space-y-2">
         <p class="wrap-anywhere text-sm text-muted-foreground">{{ closeConfirmMessage }}</p>
         <p v-if="closeHasTypeRecovery" role="alert" class="wrap-anywhere text-sm text-destructive">{{ t("objects.typeManagementCloseWarning") }}</p>

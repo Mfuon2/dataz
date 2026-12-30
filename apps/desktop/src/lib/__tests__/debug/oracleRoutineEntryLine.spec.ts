@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { resolveRoutineEntryLine, routineProgramName, routineSourceObject } from "@/lib/debug/oracleRoutineEntryLine";
 
 /**
- * F3：子程序入口断点的行号解析。
+ * F3: line number resolution for subprogram entry breakpoints.
  *
- * 行号错位的表现是「断点设上了但程序不按预期停」，比一个明确的失败难查得多，所以这里
- * 把「头行 + 体首条语句」的解析边界逐条钉住：独立过程、包成员（包体行号）、声明区与
- * 嵌套 BEGIN、以及**找不到就必须返回 null**（调用方据此报错，不许猜行号）。
+ * An off-by-some line number shows up as "the breakpoint is set but the program doesn't stop as expected", which is much harder to debug than a clear failure, so this
+ * pins each boundary of the "header line + first body statement" resolution: standalone procedures, package members (package body line numbers), declaration sections and
+ * nested BEGIN, and **returning null when nothing is found** (the caller reports an error based on it; no guessing line numbers).
  */
 
 const STANDALONE_PROCEDURE = ["PROCEDURE DO_WORK (P_ID IN NUMBER) IS", "  V_COUNT NUMBER;", "BEGIN", "  V_COUNT := P_ID + 1;", "  DBMS_OUTPUT.PUT_LINE(V_COUNT);", "END DO_WORK;", ""].join("\n");
@@ -48,7 +48,7 @@ describe("resolveRoutineEntryLine on a standalone routine", () => {
   });
 
   it("skips a declaration section and a nested subprogram before the routine's own BEGIN", () => {
-    // 声明的嵌套子程序自己有一个 BEGIN；头行之后的第一个 BEGIN 是**它的**，不是目标的。
+    // The declared nested subprogram has its own BEGIN; the first BEGIN after the header line is **its**, not the target's.
     const source = ["FUNCTION OUTER_F RETURN NUMBER IS", "  V NUMBER := 0;", "  PROCEDURE INNER IS", "  BEGIN", "    NULL;", "  END INNER;", "BEGIN", "  INNER;", "  RETURN V;", "END OUTER_F;"].join("\n");
     expect(resolveRoutineEntryLine(source, "OUTER_F")).toEqual({ headLine: 1, candidateLine: 8 });
     expect(resolveRoutineEntryLine(source, "INNER")).toEqual({ headLine: 3, candidateLine: 5 });
@@ -56,7 +56,7 @@ describe("resolveRoutineEntryLine on a standalone routine", () => {
 
   it("takes the first line of a body that opens with a nested block", () => {
     const source = ["PROCEDURE P IS", "  V NUMBER;", "BEGIN", "  BEGIN", "    NULL;", "  END;", "END P;"].join("\n");
-    // 体首条语句是嵌套块的 BEGIN 行（声明区与嵌套块都不会被当成体）。
+    // The first body statement is the nested block's BEGIN line (neither the declaration section nor the nested block is taken as the body).
     expect(resolveRoutineEntryLine(source, "P")).toEqual({ headLine: 1, candidateLine: 4 });
   });
 
@@ -68,7 +68,7 @@ describe("resolveRoutineEntryLine on a standalone routine", () => {
   it("returns candidateLine null when the body has no statement of its own", () => {
     const source = ["PROCEDURE EMPTY_P IS", "BEGIN", "END EMPTY_P;"].join("\n");
     expect(resolveRoutineEntryLine(source, "EMPTY_P")).toEqual({ headLine: 1, candidateLine: null });
-    // 整段写在一行时也没有单独的体行，但头行仍然可断。
+    // When everything is on one line there's no separate body line, but the header line can still take a breakpoint.
     expect(resolveRoutineEntryLine("PROCEDURE ONE_LINER IS BEGIN NULL; END;", "ONE_LINER")).toEqual({ headLine: 1, candidateLine: null });
   });
 
@@ -86,7 +86,7 @@ describe("resolveRoutineEntryLine inside a package body", () => {
   });
 
   it("does not treat the package's BEGIN as the member's body", () => {
-    // SUB_A 自己的 BEGIN 在第 4 行；第 14 行的包初始化 BEGIN 绝不能被当成它的体首行。
+    // SUB_A's own BEGIN is on line 4; the package initialization BEGIN on line 14 must never be taken as its first body line.
     expect(resolveRoutineEntryLine(PACKAGE_BODY, "PKG")).toBeNull();
     expect(resolveRoutineEntryLine(PACKAGE_BODY, "SUB_A")?.candidateLine).toBe(5);
   });

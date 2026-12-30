@@ -348,7 +348,7 @@ async fn find_documents_impl(
         raw_documents: Some(raw_documents),
         extended_documents: None,
         total,
-        // count_documents 忽略 selector，返回全库 doc_count；带过滤时不是精确总数。
+        // count_documents ignores the selector and returns the database-wide doc_count; with a filter it is not an exact total.
         total_is_exact: !has_filter,
         next_cursor,
     })

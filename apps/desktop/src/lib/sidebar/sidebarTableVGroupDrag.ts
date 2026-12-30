@@ -83,10 +83,10 @@ export function resolveTableVGroupDropTarget(x: number, y: number, treeNodes: Tr
     if (!nodeId) continue;
     const node = findTreeNodeById(treeNodes, nodeId);
     if (!node || node.connectionId !== source.connectionId || (node.database ?? "") !== (source.database ?? "")) continue;
-    // 跨 schema：双方都声明且不同 → 拒绝（任一方未知则容忍，交给 database 校验兜底）。
+    // Cross-schema: both declared and different → reject (tolerated if either is unknown; database validation is the backstop).
     if (node.schema && source.schema && node.schema !== source.schema) continue;
-    // 跨类别：视图/过程/触发器行不得落入其他类别的分组或容器，否则会写幻影成员、
-    // 同名时还会误移真实成员。objectType 缺省（表引用拖拽）保持既有行为。
+    // Cross-category: view/procedure/trigger rows must not land in another category's group or container, otherwise
+    // they write phantom members and, on name clashes, move real members by mistake. Missing objectType (table reference drag) keeps existing behaviour.
     if (source.objectType && !tableVGroupDropAcceptsRow(treeNodes, node, source.objectType)) continue;
     if (node.type === "table-vgroup" && node.vgroupId) return { node, groupId: node.vgroupId };
     if (isTableVGroupContainerNode(node)) return { node, groupId: null };

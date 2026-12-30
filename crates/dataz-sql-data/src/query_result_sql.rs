@@ -7,7 +7,8 @@ use crate::models::connection::DatabaseType;
 use crate::sql::{find_statement_at_cursor, find_statement_at_cursor_for_database};
 use crate::sql_dialect::{
     firebird_rows_clause, pagination_strategy, quote_gaussdb_jdbc_identifier, quote_iris_identifier,
-    quote_table_data_identifier, quote_table_identifier, PaginationContext, TablePaginationStrategy,
+    quote_table_data_identifier, quote_table_identifier, row_limit_clause, sqlserver_select_top_clause,
+    PaginationContext, TablePaginationStrategy,
 };
 use sqlparser::ast::{
     visit_expressions, BinaryOperator, Expr, ForClause, GroupByExpr, LimitClause, ObjectNamePart, OrderByKind, Select,
@@ -46,6 +47,11 @@ pub struct QueryPaginationExecutionPlanOptions {
     pub use_agent_cursor: bool,
     #[serde(default)]
     pub first_page_uses_actual_sql: bool,
+    /// Force the first page onto an Agent result session for callers that must
+    /// keep every page on one stable result set. This is intentionally separate
+    /// from the interactive grid's normal Oracle ROWNUM pagination policy.
+    #[serde(skip)]
+    pub force_agent_cursor: bool,
     /// Optional optimizer hint injected into the generated count (`dbx_count`)
     /// and page (`dbx_page`) statements — e.g. GaussDB `/*+ set(query_dop N) */`
     /// for parallel COUNT(*) and pagination. Only set for databases that accept
@@ -300,7 +306,9 @@ pub fn build_query_pagination_execution_plan(
         Some(DatabaseType::Kingbase) => kingbase_server_pagination_is_stable(&options.query_base_sql),
         _ => false,
     };
-    if can_use_first_page_cursor && !prefer_server_pagination {
+    let force_first_page_cursor = options.force_agent_cursor
+        && matches!(options.database_type, Some(DatabaseType::Oracle | DatabaseType::OceanbaseOracle));
+    if can_use_first_page_cursor && (!prefer_server_pagination || force_first_page_cursor) {
         if !options.first_page_uses_actual_sql && options.sql == options.query_base_sql {
             plan.sql_to_execute = options.query_base_sql;
         }
@@ -847,9 +855,9 @@ pub fn build_sorted_query_sql(options: SortedQuerySqlOptions) -> QuerySqlBuildRe
         {
             return err("unsupported");
         }
-        // 词法扫描在标准串反斜杠、Oracle `q'...'` 字面量等场景会漏掉结尾
-        // ORDER BY；定位不到就无法安全剥离，追加第二个 ORDER BY 会被
-        // Oracle 系拒绝。
+        // The lexical scan misses a trailing ORDER BY with standard-string backslashes, Oracle `q'...'` literals and
+        // similar cases; if it cannot be located it cannot be stripped safely, and appending a second ORDER BY is
+        // rejected by the Oracle family.
         let order_by_index = find_top_level_trailing_order_by(statement);
         if order_by_index.is_none() && query.order_by.is_some() {
             return err("unsupported");
@@ -954,11 +962,11 @@ pub fn build_sorted_query_sql(options: SortedQuerySqlOptions) -> QuerySqlBuildRe
         && !has_top_level_select_top(statement)
         && !sql_server_ast_has_offset_or_fetch(statement)
     {
-        // 词法定位不到结尾 ORDER BY（`#` 临时表/反斜杠字符串）时无法把它从
-        // 派生表包装里剥掉，SQL Server 会拒绝包装后的语句。
-        // 例外：带 TOP 或 OFFSET/FETCH 的语句在派生表里允许保留 ORDER BY
-        // （T-SQL Msg 1033 的豁免条件），`sql_server_statement_for_derived_table`
-        // 对这类语句本就原样包装，无需剥除。
+        // When the lexer cannot locate the trailing ORDER BY (`#` temp tables / backslash strings) it cannot be
+        // stripped from the derived-table wrapper, and SQL Server rejects the wrapped statement.
+        // Exception: statements with TOP or OFFSET/FETCH may keep ORDER BY inside a derived table
+        // (the T-SQL Msg 1033 exemption); `sql_server_statement_for_derived_table`
+        // already wraps such statements unchanged, so nothing needs stripping.
         return err("unsupported");
     }
     let wrapped_statement = if options.database_type == Some(DatabaseType::SqlServer) {
@@ -1186,14 +1194,14 @@ fn has_top_level_select_into(sql: &str) -> bool {
 
 fn add_sql_server_offset_fetch(statement: &str, limit: usize, offset: usize) -> Option<String> {
     // FOR JSON/XML produces an unnamed result value and cannot be projected
-    // from a derived table used by Dataz pagination. 词法扫描在 `#` 临时表、
-    // 反斜杠字符串后会漏检顶层 FOR JSON/XML，AST 检测补位。
+    // from a derived table used by Dataz pagination. The lexical scan misses a top-level
+    // FOR JSON/XML after `#` temp tables or backslash strings; AST detection fills the gap.
     if has_top_level_for_output_clause(statement) || sql_server_ast_has_for_output_clause(statement) {
         return None;
     }
-    // 用户已写 OFFSET/FETCH 时必须原样保留，不能再注入 TOP（两者同块会被 SQL Server 拒绝）。
-    // 词法检测与 AST 检测任一命中即视为已有分页：词法扫描器在 # 临时表、
-    // 反斜杠字符串等场景会漏检，AST 检测负责把这些情况补上。
+    // A user-written OFFSET/FETCH must be kept as-is and TOP must not be injected (SQL Server rejects both in one block).
+    // Either lexical or AST detection counts as existing pagination: the lexical scanner misses # temp tables,
+    // backslash strings and similar cases, and AST detection covers them.
     if has_top_level_offset_fetch_next(statement) || sql_server_ast_has_offset_or_fetch(statement) {
         return (offset == 0).then(|| statement.to_string());
     }
@@ -1207,8 +1215,8 @@ fn add_sql_server_offset_fetch(statement: &str, limit: usize, offset: usize) -> 
 
     // TOP injected into the first SELECT only bounds that branch of a UNION /
     // INTERSECT / EXCEPT, so the combined result comes out wrong. Bound the
-    // whole statement instead. 词法扫描在 `#` 临时表、反斜杠字符串后会漏检
-    // set 操作符，AST 检测补位。
+    // whole statement instead. The lexical scan misses set operators after `#` temp tables
+    // or backslash strings; AST detection fills the gap.
     if has_top_level_set_operator(statement) || sql_server_ast_has_set_operator(statement) {
         return Some(add_sql_server_rowcount_pagination(statement, limit, offset));
     }
@@ -1222,9 +1230,9 @@ fn add_sql_server_offset_fetch(statement: &str, limit: usize, offset: usize) -> 
         return Some(inject_sql_server_top(statement, limit));
     }
 
-    // 词法扫描对 `#` 临时表、反斜杠字符串等会漏掉结尾 ORDER BY；此时 ROW_NUMBER
-    // 包装会把 ORDER BY 留在派生表里并被 SQL Server 拒绝，也不应按 (SELECT NULL)
-    // 排序。退回 ROWCOUNT 封顶执行，保留原语句和用户排序。
+    // The lexical scan misses a trailing ORDER BY after `#` temp tables, backslash strings, etc.; a ROW_NUMBER
+    // wrapper would then leave ORDER BY in the derived table, which SQL Server rejects, and ordering by (SELECT NULL)
+    // is wrong too. Fall back to a ROWCOUNT-capped run that keeps the original statement and the user's ordering.
     if order_by_index.is_none() && sql_server_ast_has_order_by(statement) {
         return Some(add_sql_server_rowcount_pagination(statement, limit, offset));
     }
@@ -1327,7 +1335,10 @@ fn add_sql_server_existing_top_pagination(statement: &str, limit: usize, offset:
     };
     if offset == 0 {
         let derived_statement = statement_for_sql_suffix(statement);
-        return format!("SELECT TOP ({limit}) * FROM ({derived_statement}) [dbx_page] {row_number_order};");
+        return format!(
+            "SELECT {} * FROM ({derived_statement}) [dbx_page] {row_number_order};",
+            sqlserver_select_top_clause(limit)
+        );
     }
 
     let end = offset + limit;
@@ -2243,12 +2254,12 @@ fn sql_server_count_sql(statement: &str) -> Option<String> {
                 || query.fetch.is_some(),
         )
     };
-    // 词法扫描在 `#` 临时表、反斜杠字符串后会漏掉结尾 ORDER BY（见
-    // sql_server_ast_has_order_by）。定位不到就不能原样塞进派生表：SQL Server
-    // 拒绝派生表里的 ORDER BY。改走下面的 AST 重写分支，由它剥掉 ORDER BY。
-    // 例外：带 TOP 或 OFFSET/FETCH 的语句在派生表里允许保留 ORDER BY
-    // （T-SQL Msg 1033 的豁免条件），而且 AST 重写分支遇 TOP 会放弃精确计数，
-    // 因此这类语句仍走原样包装，保住精确行数。
+    // The lexical scan misses a trailing ORDER BY after `#` temp tables or backslash strings (see
+    // sql_server_ast_has_order_by). If it cannot be located the statement cannot go into a derived table as-is: SQL Server
+    // rejects ORDER BY in derived tables. Use the AST rewrite branch below, which strips the ORDER BY.
+    // Exception: statements with TOP or OFFSET/FETCH may keep ORDER BY inside a derived table
+    // (the T-SQL Msg 1033 exemption), and the AST rewrite branch gives up exact counts on TOP,
+    // so such statements still use the unchanged wrapper to keep the exact row count.
     let hidden_order_by = ast_has_order_by
         && find_top_level_trailing_order_by(statement).is_none()
         && !has_top_level_select_top(statement)
@@ -2344,18 +2355,20 @@ fn derived_projection_name(item: &SelectItem) -> Option<&str> {
 /// Inserts TOP after add_sql_server_offset_fetch has ruled out an existing
 /// TOP or OFFSET/FETCH clause, avoiding a second AST parse on the first page.
 fn inject_sql_server_top(sql: &str, limit: usize) -> String {
-    if sql.len() >= 6 && sql[..6].eq_ignore_ascii_case("SELECT") {
-        let rest = &sql[6..];
-        if let Some((leading, after_modifier)) = strip_sql_server_select_modifier(rest, "DISTINCT") {
-            return format!("SELECT{leading}DISTINCT TOP ({limit}){after_modifier}");
-        }
-        if let Some((leading, after_modifier)) = strip_sql_server_select_modifier(rest, "ALL") {
-            return format!("SELECT{leading}ALL TOP ({limit}){after_modifier}");
-        }
-        format!("SELECT TOP ({limit}){rest}")
-    } else {
-        format!("SELECT TOP ({limit}) * FROM ({sql}) [dbx_page]")
+    let top = sqlserver_select_top_clause(limit);
+    if !sql.get(..6).is_some_and(|prefix| prefix.eq_ignore_ascii_case("SELECT")) {
+        return format!("SELECT {top} * FROM ({sql}) [dbx_page]");
     }
+    let rest = &sql[6..];
+    // A projection can start without whitespace (e.g. SELECT.5). The decimal
+    // point must never join the injected integer literal.
+    let separator = |projection: &str| if projection.starts_with(char::is_whitespace) { "" } else { " " };
+    for modifier in ["DISTINCT", "ALL"] {
+        if let Some((leading, projection)) = strip_sql_server_select_modifier(rest, modifier) {
+            return format!("SELECT{leading}{modifier} {top}{}{projection}", separator(projection));
+        }
+    }
+    format!("SELECT {top}{}{rest}", separator(rest))
 }
 
 fn strip_sql_server_select_modifier<'a>(rest: &'a str, modifier: &str) -> Option<(&'a str, &'a str)> {
@@ -2445,10 +2458,10 @@ fn has_top_level_limit(sql: &str) -> bool {
     top_level_sql_tokens(sql).iter().any(|token| token.text == "LIMIT") || ast_top_level_limit(sql).is_some()
 }
 
-/// 词法扫描在字符串里的反斜杠（Postgres 标准串、SQLite 等）会让引号配对错乱，
-/// 漏掉顶层 LIMIT；AST 解析不受影响，作为 `has_top_level_limit` /
-/// `top_level_limit_row_count` 的补位。外层 `None` 表示没有顶层行数上限
-/// （单独的 `OFFSET` 不算），内层 `None` 表示有上限但行数不是字面量。
+/// Backslashes inside strings (Postgres standard strings, SQLite, etc.) break the lexical scan's quote pairing
+/// and it misses a top-level LIMIT; AST parsing is unaffected and backs up `has_top_level_limit` /
+/// `top_level_limit_row_count`. Outer `None` means no top-level row cap
+/// (a bare `OFFSET` does not count); inner `None` means there is a cap but the row count is not a literal.
 fn ast_top_level_limit(sql: &str) -> Option<Option<usize>> {
     let statements = Parser::parse_sql(&GenericDialect {}, sql).ok()?;
     let [Statement::Query(query)] = statements.as_slice() else {
@@ -2673,28 +2686,28 @@ fn has_top_level_offset_fetch_next(sql: &str) -> bool {
     has_offset && has_fetch_next
 }
 
-/// 用 sqlparser AST 判断 SQL Server 语句顶层是否已带 OFFSET 或 FETCH。
-/// 词法扫描器（top_level_sql_tokens）存在三类漏检：
-/// 1. 把 `#`/`##` 临时表前缀当成注释跳过到行尾，丢掉同一行后面的 OFFSET/FETCH；
-/// 2. 要求 OFFSET 与 FETCH NEXT 同时出现，漏掉只写 `OFFSET n ROWS` 的合法语句；
-/// 3. 把字符串里的反斜杠当转义符，引号配对错乱后丢失后续词法。
+/// Uses the sqlparser AST to check whether a SQL Server statement already has a top-level OFFSET or FETCH.
+/// The lexical scanner (top_level_sql_tokens) has three blind spots:
+/// 1. it treats the `#`/`##` temp-table prefix as a comment and skips to end of line, losing a later OFFSET/FETCH on that line;
+/// 2. it requires OFFSET and FETCH NEXT together, missing valid statements with only `OFFSET n ROWS`;
+/// 3. it treats backslashes in strings as escapes, so broken quote pairing loses the rest of the tokens.
 ///
-/// AST 解析不受这些影响，因此作为补充检测，避免向已有分页的语句注入 TOP。
+/// AST parsing is unaffected, so it serves as a supplementary check that avoids injecting TOP into already-paginated statements.
 fn sql_server_ast_has_offset_or_fetch(statement: &str) -> bool {
-    // 解析失败时返回 false，交由原有词法检测结果决定，不改变既有行为。
+    // On parse failure return false and let the existing lexical result decide; existing behaviour is unchanged.
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
     };
     let [Statement::Query(query)] = statements.as_slice() else {
         return false;
     };
-    // OFFSET 挂在 limit_clause 里（可能是 `OFFSET n ROWS` 单独出现，也可能与 FETCH 同时出现）。
+    // OFFSET lives in limit_clause (either `OFFSET n ROWS` alone or together with FETCH).
     let has_offset = matches!(&query.limit_clause, Some(LimitClause::LimitOffset { offset: Some(_), .. }));
     has_offset || query.fetch.is_some()
 }
 
-/// 词法扫描器对 `#` 临时表、反斜杠字符串等会漏掉结尾 ORDER BY，AST 解析不受影响。
-/// 用于判断这类语句是否带有无法定位的顶层 ORDER BY：定位不到就不能安全地包派生表。
+/// The lexical scanner misses a trailing ORDER BY after `#` temp tables, backslash strings, etc.; AST parsing is unaffected.
+/// Used to tell whether such a statement has a top-level ORDER BY that cannot be located: if so, it cannot safely be wrapped in a derived table.
 fn sql_server_ast_has_order_by(statement: &str) -> bool {
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
@@ -2705,8 +2718,8 @@ fn sql_server_ast_has_order_by(statement: &str) -> bool {
     query.order_by.is_some()
 }
 
-/// 词法扫描器对 `#` 临时表、反斜杠字符串等会漏掉顶层 set 操作符（UNION 等）；
-/// 此时给第一个分支注入 TOP 会返回错误的合并结果，AST 解析补位。
+/// The lexical scanner misses top-level set operators (UNION, etc.) after `#` temp tables, backslash strings, etc.;
+/// injecting TOP into the first branch would then return a wrong combined result, so AST parsing fills the gap.
 fn sql_server_ast_has_set_operator(statement: &str) -> bool {
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
@@ -2717,8 +2730,8 @@ fn sql_server_ast_has_set_operator(statement: &str) -> bool {
     matches!(query.body.as_ref(), SetExpr::SetOperation { .. })
 }
 
-/// 词法扫描器对 `#` 临时表、反斜杠字符串等会漏掉顶层 FOR JSON/XML；
-/// 这类语句与词法可见时一样不支持分页，AST 解析补位。
+/// The lexical scanner misses a top-level FOR JSON/XML after `#` temp tables, backslash strings, etc.;
+/// such statements are no more pageable than when the lexer sees them; AST parsing fills the gap.
 fn sql_server_ast_has_for_output_clause(statement: &str) -> bool {
     let Ok(statements) = Parser::parse_sql(&MsSqlDialect {}, statement) else {
         return false;
@@ -2900,7 +2913,12 @@ fn oracle_query_joins_hierarchical_subquery(sql: &str) -> bool {
 }
 
 fn oracle_rownum_wrapper_is_unsupported(statement: &str) -> bool {
-    if !rownum_wrapper_projection_is_safe(statement)
+    // A database-link statement must keep the Agent result cursor: wrapping it
+    // bounds the inline view, so the optimizer can build the outer hash join
+    // from the large user query and probe the remote link once per source row
+    // before the ROWNUM stopkey yields the first page (#16638).
+    if dataz_sql_core::sql_risk::oracle_sql_references_database_link(statement)
+        || !rownum_wrapper_projection_is_safe(statement)
         || has_top_level_rownum(statement)
         || has_top_level_fetch_first(statement)
         || has_top_level_offset_fetch_next(statement)
@@ -3017,8 +3035,8 @@ fn add_standard_limit(
         }
         return Some(format!("{statement};"));
     }
-    let offset_sql = if offset > 0 { format!(" OFFSET {offset}") } else { String::new() };
-    let limit_sql = format!("{order_sql} LIMIT {limit}{offset_sql}");
+    let row_limit = row_limit_clause(database_type, limit, (offset > 0).then_some(offset as u64));
+    let limit_sql = format!("{order_sql} {row_limit}");
     if database_type == Some(DatabaseType::ClickHouse) {
         return Some(add_clickhouse_limit(statement, &limit_sql));
     }
@@ -3078,7 +3096,8 @@ fn add_outer_standard_limit(
     order_sql: &str,
 ) -> String {
     let alias = derived_table_alias(database_type, "dbx_page");
-    derived_table_sql("SELECT * FROM", statement, &format!("{alias}{order_sql} LIMIT {limit} OFFSET {offset};"))
+    let row_limit = row_limit_clause(database_type, limit, Some(offset as u64));
+    derived_table_sql("SELECT * FROM", statement, &format!("{alias}{order_sql} {row_limit};"))
 }
 
 fn add_clickhouse_limit(statement: &str, limit_sql: &str) -> String {
@@ -3227,47 +3246,11 @@ fn statement_for_sql_suffix(statement: &str) -> String {
 }
 
 fn sql_suffix_needs_newline(sql: &str) -> bool {
-    let Some(last_line_start) = sql.rfind(['\n', '\r']).map(|index| index + 1) else {
-        return line_has_open_line_comment(sql);
-    };
-    line_has_open_line_comment(&sql[last_line_start..])
-}
-
-fn line_has_open_line_comment(line: &str) -> bool {
-    let mut index = 0;
-    while index < line.len() {
-        let ch = next_char(line, index);
-        let next = next_char_at(line, index + ch.len_utf8());
-        if matches!(ch, '\'' | '"' | '`') {
-            index = skip_sql_quoted(line, index, ch);
-            continue;
-        }
-        if ch == '[' {
-            index = skip_sql_bracket_identifier(line, index);
-            continue;
-        }
-        if ch == '/' && next == Some('*') {
-            index += 2;
-            while index < line.len() {
-                let current = next_char(line, index);
-                let following = next_char_at(line, index + current.len_utf8());
-                index += current.len_utf8();
-                if current == '*' && following == Some('/') {
-                    index += 1;
-                    break;
-                }
-            }
-            continue;
-        }
-        if ch == '-' && next == Some('-') {
-            return true;
-        }
-        if ch == '#' {
-            return true;
-        }
-        index += ch.len_utf8();
-    }
-    false
+    // The last line can start inside a multiline literal (e.g. OPENQUERY).
+    // A closing quote then looks like an opening quote to a line-only scanner.
+    // An extra newline outside the statement is safe even for a quoted marker.
+    let last_line = sql.trim_end().rsplit(['\n', '\r']).next().unwrap_or_default();
+    last_line.contains("--") || last_line.contains('#')
 }
 
 /// For dedup queries (DISTINCT / GROUP BY) without an ORDER BY clause, generate
@@ -3646,6 +3629,7 @@ mod tests {
                     pagination: QueryPagination { limit: 100, offset, session_id },
                     use_agent_cursor: true,
                     first_page_uses_actual_sql: true,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: None,
                     server_comment: None,
@@ -3675,6 +3659,7 @@ mod tests {
                     pagination: QueryPagination { limit: 100, offset, session_id: session_id.clone() },
                     use_agent_cursor: false,
                     first_page_uses_actual_sql: false,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: None,
                     server_comment: None,
@@ -3717,6 +3702,7 @@ mod tests {
             pagination: QueryPagination { limit, offset, session_id: None },
             use_agent_cursor: cursor,
             first_page_uses_actual_sql: true,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -3731,6 +3717,7 @@ mod tests {
             pagination: QueryPagination { limit, offset, session_id: None },
             use_agent_cursor: cursor,
             first_page_uses_actual_sql: true,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -3871,6 +3858,7 @@ mod tests {
                     },
                     use_agent_cursor: true,
                     first_page_uses_actual_sql: true,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: None,
                     server_comment: None,
@@ -3905,6 +3893,7 @@ mod tests {
             pagination: QueryPagination { limit: 10, offset: 50, session_id: Some("cursor".into()) },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -3965,8 +3954,8 @@ mod tests {
         }
     }
 
-    // 词法扫描在标准串反斜杠、Oracle `q'...'` 字面量后会漏掉结尾 ORDER BY；
-    // 定位不到就不能追加第二个 ORDER BY（Oracle 系会直接拒绝）。
+    // The lexical scan misses a trailing ORDER BY after standard-string backslashes or Oracle `q'...'` literals;
+    // if it cannot be located a second ORDER BY must not be appended (the Oracle family rejects it outright).
     #[test]
     fn oceanbase_sort_rejects_lexically_hidden_order_by() {
         for sql in ["SELECT * FROM t WHERE p = 'C:\\' ORDER BY id", "SELECT * FROM t WHERE p = q'[it's]' ORDER BY id"] {
@@ -3985,8 +3974,8 @@ mod tests {
             assert_eq!(sorted.reason.as_deref(), Some("unsupported"), "{sql}");
         }
 
-        // 对照：完全没有 ORDER BY 时照常在末尾追加序号排序；这条路径就是
-        // `order_by_index.unwrap_or(statement.len())` 的 None 分支。
+        // Control case: with no ORDER BY at all, the index ordering is appended at the end as usual; this path is
+        // the None branch of `order_by_index.unwrap_or(statement.len())`.
         let sorted = build_sorted_query_sql(SortedQuerySqlOptions {
             original_sql: "SELECT * FROM t".into(),
             database_type: Some(DatabaseType::OceanbaseOracle),
@@ -4029,6 +4018,7 @@ mod tests {
                     pagination: super::QueryPagination { limit: 100, offset, session_id: None },
                     use_agent_cursor: true,
                     first_page_uses_actual_sql: true,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: None,
                     server_comment: None,
@@ -4185,6 +4175,7 @@ mod tests {
                     pagination: super::QueryPagination { limit: 100, offset, session_id: None },
                     use_agent_cursor: true,
                     first_page_uses_actual_sql: true,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: None,
                     server_comment: None,
@@ -4209,7 +4200,7 @@ mod tests {
 
     /// Query shape from issue #7832: a MySQL GROUP BY over a LEFT JOIN with an
     /// aggregated derived table, COUNT(DISTINCT IF(...)) in the projection, and
-    /// inline `-- 中文` line comments. Locks in the invariants that keep Dataz's
+    /// inline Chinese `--` line comments. Locks in the invariants that keep Dataz's
     /// derived page/count SQL row-count-identical to the user's statement:
     /// the statement splitter must keep it a single statement, the page SQL
     /// must preserve the GROUP BY while injecting deterministic pagination,
@@ -4228,6 +4219,7 @@ mod tests {
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -4298,7 +4290,7 @@ mod tests {
         assert_eq!(result.sql.unwrap(), "SELECT id, name FROM users LIMIT 100 OFFSET 200;");
     }
 
-    // 词法扫描在标准串（反斜杠）后漏掉顶层 LIMIT 时，不能再追加第二个 LIMIT。
+    // When the lexical scan misses a top-level LIMIT after a standard string (backslash), a second LIMIT must not be appended.
     #[test]
     fn postgres_hidden_limit_is_not_appended_twice() {
         for (offset, expected) in [
@@ -4317,7 +4309,7 @@ mod tests {
         }
     }
 
-    // 隐藏的 LIMIT 比页大小更宽时，与可见场景一致：包一层并保持页大小。
+    // A hidden LIMIT wider than the page size behaves like the visible case: wrap it and keep the page size.
     #[test]
     fn postgres_hidden_limit_over_page_size_is_wrapped() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -4334,7 +4326,7 @@ mod tests {
         );
     }
 
-    // 只有 OFFSET 的语句不算已限行，不能被 AST 补位误判成"已有分页"。
+    // A statement with only OFFSET is not row-limited and must not be misjudged by the AST fallback as "already paginated".
     #[test]
     fn postgres_offset_only_query_still_gets_a_limit() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -4349,6 +4341,18 @@ mod tests {
     }
 
     #[test]
+    fn sqlserver_literal_top_keeps_projection_tokens_separate() {
+        for (original, expected) in [
+            ("SELECT.5 AS ratio", "SELECT TOP 25 .5 AS ratio"),
+            ("SELECT DISTINCT[code] FROM t", "SELECT DISTINCT TOP 25 [code] FROM t"),
+            ("SELECT ALL* FROM t", "SELECT ALL TOP 25 * FROM t"),
+            ("SELECT/* note */id FROM t", "SELECT TOP 25 /* note */id FROM t"),
+        ] {
+            assert_eq!(inject_sql_server_top(original, 25), expected);
+        }
+    }
+
+    #[test]
     fn uses_sqlserver_top_pagination_for_first_page() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
             original_sql: "SELECT id FROM users ORDER BY id DESC".to_string(),
@@ -4358,7 +4362,7 @@ mod tests {
         });
 
         assert!(result.ok);
-        assert_eq!(result.sql.unwrap(), "SELECT TOP (100) id FROM users ORDER BY id DESC");
+        assert_eq!(result.sql.unwrap(), "SELECT TOP 100 id FROM users ORDER BY id DESC");
     }
 
     #[test]
@@ -4417,7 +4421,7 @@ mod tests {
         });
 
         assert!(result.ok);
-        assert_eq!(result.sql.unwrap(), "SELECT TOP (100) COUNT(*) FROM TicketInfo");
+        assert_eq!(result.sql.unwrap(), "SELECT TOP 100 COUNT(*) FROM TicketInfo");
     }
 
     #[test]
@@ -4430,7 +4434,7 @@ mod tests {
         });
 
         assert!(result.ok);
-        assert_eq!(result.sql.unwrap(), "SELECT TOP (100) id + 1 FROM TicketInfo");
+        assert_eq!(result.sql.unwrap(), "SELECT TOP 100 id + 1 FROM TicketInfo");
     }
 
     #[test]
@@ -4461,7 +4465,7 @@ mod tests {
                 offset: 0,
             });
             let sql = first_page.sql.expect("build set operation first page");
-            assert!(!sql.contains("TOP ("), "{operator}: {sql}");
+            assert!(!sql.contains("TOP "), "{operator}: {sql}");
             assert_eq!(
                 sql,
                 format!("EXEC sys.sp_executesql N'SET ROWCOUNT 100; {original_sql}'; /*__dbx_result_offset=0__*/")
@@ -4479,7 +4483,7 @@ mod tests {
         }
     }
 
-    // 词法扫描漏检的 set 操作符同样不能被 TOP 只盖住第一个分支。
+    // Set operators missed by the lexical scan must not let TOP cover only the first branch either.
     #[test]
     fn sqlserver_hidden_set_operations_use_rowcount_instead_of_limiting_first_branch() {
         for (original, expected) in [
@@ -4529,7 +4533,7 @@ mod tests {
             offset: 0,
         });
 
-        assert_eq!(result.sql.unwrap(), "SELECT TOP (100) id FROM (SELECT id FROM a UNION SELECT id FROM b) t");
+        assert_eq!(result.sql.unwrap(), "SELECT TOP 100 id FROM (SELECT id FROM a UNION SELECT id FROM b) t");
     }
 
     #[test]
@@ -4544,7 +4548,7 @@ mod tests {
         assert!(result.ok);
         assert_eq!(
             result.sql.unwrap(),
-            "SELECT DISTINCT TOP (100) ProjectType FROM JDDR_sys_BasicConfig_ProjectInfo_Data"
+            "SELECT DISTINCT TOP 100 ProjectType FROM JDDR_sys_BasicConfig_ProjectInfo_Data"
         );
     }
 
@@ -4570,7 +4574,7 @@ mod tests {
         });
 
         assert!(result.ok);
-        assert_eq!(result.sql.unwrap(), "SELECT ALL TOP (100) ProjectType FROM JDDR_sys_BasicConfig_ProjectInfo_Data");
+        assert_eq!(result.sql.unwrap(), "SELECT ALL TOP 100 ProjectType FROM JDDR_sys_BasicConfig_ProjectInfo_Data");
     }
 
     #[test]
@@ -4583,7 +4587,7 @@ mod tests {
         });
 
         assert!(result.ok);
-        assert_eq!(result.sql.unwrap(), "SELECT TOP (100) AllProjectType FROM JDDR_sys_BasicConfig_ProjectInfo_Data");
+        assert_eq!(result.sql.unwrap(), "SELECT TOP 100 AllProjectType FROM JDDR_sys_BasicConfig_ProjectInfo_Data");
     }
 
     #[test]
@@ -4598,7 +4602,7 @@ mod tests {
         assert!(result.ok);
         assert_eq!(
             result.sql.unwrap(),
-            "SELECT TOP (100) * FROM (SELECT TOP 1000 * FROM TicketInfo) [dbx_page] ORDER BY (SELECT NULL);"
+            "SELECT TOP 100 * FROM (SELECT TOP 1000 * FROM TicketInfo) [dbx_page] ORDER BY (SELECT NULL);"
         );
     }
 
@@ -4630,7 +4634,7 @@ mod tests {
         assert!(result.ok);
         assert_eq!(
             result.sql.unwrap(),
-            "SELECT TOP (100) * FROM (SELECT top 10 [ID], [ProcInstID], [ActInstID], [ActInstDestID], [StartDate], [DestUser], [Status], [Data], [SerialNumber] FROM [dbo].[_WorkList] ORDER BY ID DESC) [dbx_page] ORDER BY [ID] DESC;"
+            "SELECT TOP 100 * FROM (SELECT top 10 [ID], [ProcInstID], [ActInstID], [ActInstDestID], [StartDate], [DestUser], [Status], [Data], [SerialNumber] FROM [dbo].[_WorkList] ORDER BY ID DESC) [dbx_page] ORDER BY [ID] DESC;"
         );
     }
 
@@ -4662,7 +4666,7 @@ mod tests {
         assert!(result.ok);
         assert_eq!(
             result.sql.unwrap(),
-            "SELECT TOP (100) * FROM (SELECT top 100 [ID], [StartDate] FROM [dbo].[_WorkList] ORDER BY [StartDate] DESC, ID) [dbx_page] ORDER BY [StartDate] DESC, [ID];"
+            "SELECT TOP 100 * FROM (SELECT top 100 [ID], [StartDate] FROM [dbo].[_WorkList] ORDER BY [StartDate] DESC, ID) [dbx_page] ORDER BY [StartDate] DESC, [ID];"
         );
     }
 
@@ -4678,7 +4682,7 @@ mod tests {
         assert!(result.ok);
         assert_eq!(
             result.sql.unwrap(),
-            "SELECT TOP (100) * FROM (SELECT top 100 [ID], [Name] FROM [dbo].[_WorkList] ORDER BY 2 DESC) [dbx_page] ORDER BY [Name] DESC;"
+            "SELECT TOP 100 * FROM (SELECT top 100 [ID], [Name] FROM [dbo].[_WorkList] ORDER BY 2 DESC) [dbx_page] ORDER BY [Name] DESC;"
         );
     }
 
@@ -4752,6 +4756,7 @@ mod tests {
             pagination: QueryPagination { limit: 100, offset: 100, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -4785,6 +4790,7 @@ mod tests {
                 pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -4800,6 +4806,7 @@ mod tests {
                 pagination: QueryPagination { limit: 100, offset: 100, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -4828,6 +4835,7 @@ mod tests {
                 pagination: QueryPagination { limit: 200, offset, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -4842,7 +4850,7 @@ mod tests {
             assert_eq!(plan.page_offset, Some(offset));
             assert!(!plan.sql_to_execute.contains("[column_"), "internal count aliases must not rename result columns");
             if offset == 0 {
-                assert!(plan.sql_to_execute.starts_with("SELECT TOP (200) a.town"));
+                assert!(plan.sql_to_execute.starts_with("SELECT TOP 200 a.town"));
             } else {
                 assert_eq!(sqlserver_result_offset(&plan.sql_to_execute), offset);
                 assert!(plan
@@ -4948,12 +4956,13 @@ mod tests {
                 pagination: QueryPagination { limit: 1000, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
             });
             assert_eq!(plan.count_sql.as_deref(), Some("SELECT COUNT(*) AS dbx_total_rows FROM s_room sr WHERE sr.RoomInfo LIKE N'%合肥天珺一期%' AND sr.x_JtRoomCode IS NULL;"));
-            assert!(plan.sql_to_execute.starts_with("SELECT TOP (1000)"));
+            assert!(plan.sql_to_execute.starts_with("SELECT TOP 1000 "));
         }
     }
 
@@ -5000,6 +5009,7 @@ mod tests {
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5007,7 +5017,7 @@ mod tests {
 
         assert_eq!(
             plan.sql_to_execute,
-            "SELECT TOP (500) d.*, m.* FROM WZ_CKGL_WZLLDSQ_DETAIL d LEFT JOIN WZ_CKGL_WZLLDSQ_MAIN m ON m.ID = d.ParentID"
+            "SELECT TOP 500 d.*, m.* FROM WZ_CKGL_WZLLDSQ_DETAIL d LEFT JOIN WZ_CKGL_WZLLDSQ_MAIN m ON m.ID = d.ParentID"
         );
         assert_eq!(
             plan.count_sql.as_deref(),
@@ -5035,8 +5045,8 @@ mod tests {
         }
     }
 
-    // 词法扫描漏检的结尾 ORDER BY 不能原样塞进 COUNT 派生表（SQL Server 拒绝），
-    // 走 AST 重写分支剥离后再计数。
+    // A trailing ORDER BY missed by the lexical scan cannot go into the COUNT derived table as-is (SQL Server rejects it);
+    // the AST rewrite branch strips it before counting.
     #[test]
     fn sqlserver_count_strips_lexically_hidden_order_by() {
         for (original, expected) in [
@@ -5058,8 +5068,8 @@ mod tests {
 
     #[test]
     fn sqlserver_count_wraps_top_with_lexically_hidden_order_by() {
-        // T-SQL 允许派生表在带 TOP / OFFSET-FETCH 时保留 ORDER BY（Msg 1033 豁免），
-        // 这类语句即使词法定位不到 ORDER BY 也应原样包装，保住精确行数。
+        // T-SQL lets a derived table keep ORDER BY when it has TOP / OFFSET-FETCH (the Msg 1033 exemption),
+        // so such statements should be wrapped as-is even when the lexer cannot locate ORDER BY, keeping the exact row count.
         for original in [
             "SELECT TOP (100) * FROM #Orders ORDER BY id",
             "SELECT * FROM #Orders ORDER BY id OFFSET 10 ROWS FETCH NEXT 20 ROWS ONLY",
@@ -5125,6 +5135,7 @@ mod tests {
             pagination: QueryPagination { limit: 100, offset: 100, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5147,6 +5158,7 @@ mod tests {
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5187,6 +5199,7 @@ mod tests {
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5198,7 +5211,7 @@ mod tests {
         assert_eq!(plan.exact_query_row_bound, None);
     }
 
-    // 词法扫描漏检的顶层 FOR JSON/XML 与可见时一致：不包装、不分页（否则首页被 TOP 静默截断、后续页生成非法 SQL）。
+    // A top-level FOR JSON/XML missed by the lexical scan is handled like a visible one: no wrapping, no paging (otherwise TOP silently truncates the first page and later pages produce invalid SQL).
     #[test]
     fn sqlserver_hidden_json_output_also_skips_wrappers() {
         for original in ["SELECT * FROM #t FOR JSON PATH", "SELECT * FROM t WHERE p = 'C:\\' FOR JSON PATH"] {
@@ -5227,6 +5240,7 @@ mod tests {
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5256,7 +5270,7 @@ mod tests {
         assert!(second_page.ok);
         assert_eq!(
             first_page.sql.unwrap(),
-            "SELECT TOP (100) * FROM (SELECT TOP (500) [id], [order_no], [store_id], [product_id], [customer_name], [quantity], [amount], [order_status], [created_at] FROM [sales].[orders_10k]) [dbx_page] ORDER BY [id];"
+            "SELECT TOP 100 * FROM (SELECT TOP (500) [id], [order_no], [store_id], [product_id], [customer_name], [quantity], [amount], [order_status], [created_at] FROM [sales].[orders_10k]) [dbx_page] ORDER BY [id];"
         );
         assert_eq!(
             second_page.sql.unwrap(),
@@ -5284,7 +5298,7 @@ mod tests {
         assert!(second_page.ok);
         assert_eq!(
             first_page.sql.unwrap(),
-            "SELECT TOP (100) * FROM (select top 1  t1.FSUPPLIERID,  kh.FNAME gysnm   from  GDWORKOUT t1 join  SUPPLIER kh on t1.FSUPPLIERID=kh.FITEMID join GDWORKOUTS t2 on t1.fid=t2.fid) [dbx_page] ORDER BY [FSUPPLIERID];"
+            "SELECT TOP 100 * FROM (select top 1  t1.FSUPPLIERID,  kh.FNAME gysnm   from  GDWORKOUT t1 join  SUPPLIER kh on t1.FSUPPLIERID=kh.FITEMID join GDWORKOUTS t2 on t1.fid=t2.fid) [dbx_page] ORDER BY [FSUPPLIERID];"
         );
         assert_eq!(
             second_page.sql.unwrap(),
@@ -5304,7 +5318,7 @@ mod tests {
         assert!(result.ok);
         assert_eq!(
             result.sql.unwrap(),
-            "SELECT TOP (100) * FROM (SELECT TOP 1000 [order.id] FROM TicketInfo) [dbx_page] ORDER BY [order.id];"
+            "SELECT TOP 100 * FROM (SELECT TOP 1000 [order.id] FROM TicketInfo) [dbx_page] ORDER BY [order.id];"
         );
     }
 
@@ -5323,6 +5337,33 @@ mod tests {
             result.sql.unwrap(),
             "SELECT * FROM (SELECT dbx_page_source.*, ROW_NUMBER() OVER (ORDER BY [id]) AS [__dbx_row_num] FROM (SELECT TOP (500) [id], [order_no], [store_id], [product_id], [customer_name], [quantity], [amount], [order_status], [created_at] FROM [sales].[orders_10k]) dbx_page_source) dbx_page WHERE [__dbx_row_num] > 100 AND [__dbx_row_num] <= 200 ORDER BY [__dbx_row_num];"
         );
+    }
+
+    #[test]
+    fn sqlserver_openquery_keeps_remote_predicate_and_ends_outer_comment_before_wrappers() {
+        for newline in ["\n", "\r\n"] {
+            let remote = ["SELECT id FROM charges", "WHERE status <> 9 --9为撤销", "AND paid = 1"].join(newline);
+            let source = format!("OPENQUERY(remote_db,{newline}'{remote}') --已收费");
+            let sql = format!("SELECT * FROM {source}");
+            let database_type = Some(DatabaseType::SqlServer);
+            for offset in [0, 100] {
+                let page = build_paginated_query_sql(PaginatedQuerySqlOptions {
+                    original_sql: sql.clone(),
+                    database_type,
+                    limit: 100,
+                    offset,
+                })
+                .sql
+                .unwrap();
+                if offset == 0 {
+                    assert_eq!(page, format!("SELECT TOP 100 * FROM {source}"));
+                } else {
+                    assert!(page.contains(&format!("{source}\n) dbx_page_source")), "{page}");
+                }
+            }
+            let count = build_count_query_sql(CountQuerySqlOptions { original_sql: sql, database_type }).sql.unwrap();
+            assert!(count.contains(&format!("{source}\n) [dbx_count]")), "{count}");
+        }
     }
 
     #[test]
@@ -5365,6 +5406,7 @@ mod tests {
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5392,6 +5434,7 @@ mod tests {
                 pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -5456,6 +5499,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5569,6 +5613,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5606,6 +5651,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5632,6 +5678,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 100, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -5805,7 +5852,7 @@ WHERE u.id = picked.id;
         });
 
         assert!(result.ok);
-        assert_eq!(result.sql.unwrap(), "SELECT TOP (100) @@version");
+        assert_eq!(result.sql.unwrap(), "SELECT TOP 100 @@version");
     }
 
     #[test]
@@ -5846,7 +5893,7 @@ WHERE u.id = picked.id;
                 "SELECT * FROM TABLE_NAME ORDER BY id OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY",
                 "SELECT * FROM TABLE_NAME ORDER BY id OFFSET 1 ROWS FETCH NEXT 10 ROWS ONLY",
             ),
-            ("SELECT id FROM TABLE_NAME", "SELECT TOP (100) id FROM TABLE_NAME"),
+            ("SELECT id FROM TABLE_NAME", "SELECT TOP 100 id FROM TABLE_NAME"),
         ] {
             let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
                 original_sql: original_sql.to_string(),
@@ -5860,8 +5907,8 @@ WHERE u.id = picked.id;
         }
     }
 
-    // 临时表 #tmp 会让词法扫描器把同一行后面的 OFFSET/FETCH 当成注释丢掉，
-    // 必须靠 AST 检测拦住 TOP 注入，否则 SQL Server 报“TOP 不能与 OFFSET 同用”。
+    // A #tmp temp table makes the lexical scanner treat a later OFFSET/FETCH on the same line as a comment,
+    // so AST detection must block TOP injection, or SQL Server reports that TOP cannot be used with OFFSET.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_with_temp_table_on_same_line() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5875,7 +5922,7 @@ WHERE u.id = picked.id;
         assert_eq!(result.sql.unwrap(), "SELECT * FROM #tmp ORDER BY id OFFSET 0 ROWS FETCH NEXT 62000 ROWS ONLY");
     }
 
-    // 全局临时表 ##tmp 同样不能被注入 TOP。
+    // A global ##tmp temp table must not get TOP injected either.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_with_global_temp_table() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5889,7 +5936,7 @@ WHERE u.id = picked.id;
         assert_eq!(result.sql.unwrap(), "SELECT * FROM ##tmp ORDER BY id OFFSET 0 ROWS FETCH NEXT 62000 ROWS ONLY");
     }
 
-    // 只写 OFFSET 不写 FETCH NEXT 也是 SQL Server 合法分页写法，同样不能注入 TOP。
+    // OFFSET without FETCH NEXT is also valid SQL Server paging, so TOP must not be injected either.
     #[test]
     fn keeps_sqlserver_offset_without_fetch_next() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5903,7 +5950,7 @@ WHERE u.id = picked.id;
         assert_eq!(result.sql.unwrap(), "SELECT * FROM t ORDER BY id OFFSET 0 ROWS");
     }
 
-    // 字符串里的反斜杠会让词法扫描器引号配对错乱，AST 检测需补位。
+    // Backslashes in strings break the lexical scanner's quote pairing; AST detection fills the gap.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_with_backslash_string() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -5921,8 +5968,8 @@ WHERE u.id = picked.id;
         );
     }
 
-    // `#` 临时表/反斜杠字符串让词法扫描漏掉结尾 ORDER BY 时，offset > 0 不能走
-    // ROW_NUMBER 派生表包装（SQL Server 拒绝派生表里的 ORDER BY），退回 ROWCOUNT 封顶。
+    // When `#` temp tables / backslash strings make the lexical scan miss the trailing ORDER BY, offset > 0 must not use
+    // the ROW_NUMBER derived-table wrapper (SQL Server rejects ORDER BY in derived tables); fall back to the ROWCOUNT cap.
     #[test]
     fn sqlserver_hidden_order_by_uses_bounded_rowcount_pagination() {
         for (original, expected) in [
@@ -5947,7 +5994,7 @@ WHERE u.id = picked.id;
         }
     }
 
-    // UNION 顶层的 OFFSET/FETCH 也不能被注入 TOP。
+    // A top-level OFFSET/FETCH on a UNION must not get TOP injected either.
     #[test]
     fn keeps_sqlserver_offset_fetch_next_after_union() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
@@ -6014,6 +6061,88 @@ WHERE u.id = picked.id;
         }
     }
 
+    // #16638: wrapping a database-link statement in the ROWNUM derived table
+    // flips the plan (hash-join build side) and makes the remote link run once
+    // per source row, so these statements stay on the Agent result cursor.
+    #[test]
+    fn oracle_pagination_rejects_database_link_queries() {
+        for (sql, offset) in [
+            ("SELECT id FROM users@remote_db", 0),
+            ("SELECT id FROM users @remote_db", 0),
+            ("SELECT id FROM users@remote_db", 200),
+        ] {
+            let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
+                original_sql: sql.to_string(),
+                database_type: Some(DatabaseType::Oracle),
+                limit: 100,
+                offset,
+            });
+            assert!(!result.ok, "expected database-link query to be rejected: {sql}");
+            assert_eq!(result.reason.as_deref(), Some("unsupported"), "reason mismatch: {sql}");
+        }
+    }
+
+    #[test]
+    fn oracle_database_link_guard_is_the_only_rejection_reason() {
+        // The issue-shaped form `table@link` without a space parses and is
+        // projection-safe, so before #16638 the wrapper was applied to it. Pin
+        // that the new database-link guard is the only predicate rejecting it.
+        let sql = "SELECT id FROM users@remote_db";
+        assert!(dataz_sql_core::sql_risk::oracle_sql_references_database_link(sql));
+        assert!(rownum_wrapper_projection_is_safe(sql));
+        assert!(!has_top_level_rownum(sql));
+        assert!(!has_top_level_fetch_first(sql));
+        assert!(!has_top_level_offset_fetch_next(sql));
+        assert!(!has_top_level_limit(sql));
+        assert!(!has_top_level_lock(sql));
+    }
+
+    #[test]
+    fn oracle_pagination_ignores_at_sign_outside_database_link_references() {
+        for sql in [
+            "SELECT 'a@b.com' FROM dual",
+            "SELECT 'it''s an @ sign' FROM dual",
+            "SELECT id FROM users -- @comment",
+            "SELECT id FROM users /* @comment */",
+            "SELECT 1 AS \"a@b\" FROM dual",
+            "SELECT 1 AS \"a\"\"@b\" FROM dual",
+            // Oracle alternative-quoted literal (`q'[...]'`); the shared
+            // stripper must drop it like any other literal.
+            "SELECT q'[@not a link]' FROM dual",
+        ] {
+            let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
+                original_sql: sql.to_string(),
+                database_type: Some(DatabaseType::Oracle),
+                limit: 100,
+                offset: 0,
+            });
+            assert!(result.ok, "expected query to stay wrapper-safe: {sql}");
+        }
+    }
+
+    #[test]
+    fn oracle_database_link_plan_uses_single_agent_result_session() {
+        let sql = "SELECT id FROM users@remote_db";
+        let plan = build_query_pagination_execution_plan(QueryPaginationExecutionPlanOptions {
+            sql: sql.to_string(),
+            query_base_sql: sql.to_string(),
+            database_type: Some(DatabaseType::Oracle),
+            pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
+            use_agent_cursor: true,
+            force_agent_cursor: false,
+            first_page_uses_actual_sql: true,
+            execution_hint: None,
+            server_version: None,
+            server_comment: None,
+        });
+
+        assert!(plan.use_agent_result_session);
+        assert_eq!(plan.sql_to_execute, sql);
+        assert_eq!(plan.page_limit, Some(100));
+        assert_eq!(plan.page_offset, Some(200));
+        assert!(plan.page_sql.is_none());
+    }
+
     #[test]
     fn top_level_rownum_row_count_bounds_rownum_filtered_queries() {
         for (sql, expected) in [
@@ -6066,6 +6195,22 @@ WHERE u.id = picked.id;
     }
 
     #[test]
+    fn oceanbase_oracle_database_links_keep_rownum_wrapping() {
+        // #16638 deliberately scopes the database-link guard to Oracle: the
+        // reported plan regression is Oracle-only, so OceanBase Oracle keeps
+        // its existing pagination behavior.
+        let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
+            original_sql: "SELECT id FROM users@remote_db".to_string(),
+            database_type: Some(DatabaseType::OceanbaseOracle),
+            limit: 100,
+            offset: 0,
+        });
+
+        assert!(result.ok);
+        assert_eq!(result.sql.unwrap(), "SELECT * FROM (SELECT id FROM users@remote_db) WHERE ROWNUM <= 100;");
+    }
+
+    #[test]
     fn uses_fetch_first_pagination_for_db2() {
         let result = build_paginated_query_sql(PaginatedQuerySqlOptions {
             original_sql: "SELECT id FROM users".to_string(),
@@ -6075,6 +6220,33 @@ WHERE u.id = picked.id;
         });
 
         assert_eq!(result.sql.unwrap(), "SELECT id FROM users FETCH FIRST 100 ROWS ONLY;");
+    }
+
+    #[test]
+    fn h2_user_queries_page_with_fetch_first_and_keep_their_own_limit() {
+        let page = |sql: &str, limit, offset| {
+            build_paginated_query_sql(PaginatedQuerySqlOptions {
+                original_sql: sql.to_string(),
+                database_type: Some(DatabaseType::H2),
+                limit,
+                offset,
+            })
+            .sql
+            .unwrap()
+        };
+
+        assert_eq!(page("SELECT ID FROM T", 2, 0), "SELECT ID FROM T FETCH FIRST 2 ROWS ONLY;");
+        assert_eq!(page("SELECT ID FROM T", 2, 2), "SELECT ID FROM T OFFSET 2 ROWS FETCH FIRST 2 ROWS ONLY;");
+        assert_eq!(
+            page("SELECT ID FROM T ORDER BY ID FOR UPDATE", 2, 0),
+            "SELECT ID FROM T ORDER BY ID FETCH FIRST 2 ROWS ONLY FOR UPDATE;"
+        );
+        assert_eq!(page("SELECT ID FROM T LIMIT 1", 2, 0), "SELECT ID FROM T LIMIT 1;");
+        assert_eq!(page("SELECT ID FROM T FETCH FIRST 3 ROWS ONLY", 2, 0), "SELECT ID FROM T FETCH FIRST 3 ROWS ONLY;");
+        assert_eq!(
+            page("SELECT ID FROM T LIMIT 3", 2, 2),
+            "SELECT * FROM (SELECT ID FROM T LIMIT 3) \"dbx_page\" OFFSET 2 ROWS FETCH FIRST 2 ROWS ONLY;"
+        );
     }
 
     #[test]
@@ -6222,6 +6394,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -6253,6 +6426,7 @@ WHERE u.id = picked.id;
                     pagination: QueryPagination { limit: 1000, offset, session_id: None },
                     use_agent_cursor: false,
                     first_page_uses_actual_sql: false,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: None,
                     server_comment: None,
@@ -6286,6 +6460,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -6307,6 +6482,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 1000, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7034,6 +7210,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7289,6 +7466,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7310,6 +7488,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7345,6 +7524,7 @@ WHERE u.id = picked.id;
                     pagination: QueryPagination { limit, offset, session_id: None },
                     use_agent_cursor: true,
                     first_page_uses_actual_sql: export,
+                    force_agent_cursor: false,
                     execution_hint: None,
                     server_version: (!export).then(|| "11.2.0.4".into()),
                     server_comment: None,
@@ -7388,6 +7568,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: Some("11.2.0.2.0".into()),
             server_comment: None,
@@ -7425,6 +7606,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7451,6 +7633,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7469,6 +7652,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7491,6 +7675,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 200, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7509,6 +7694,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7527,6 +7713,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 500, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7548,6 +7735,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7566,6 +7754,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 500, session_id: Some("db2-session".to_string()) },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7585,6 +7774,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7601,6 +7791,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 500, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7622,6 +7813,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7640,6 +7832,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 100, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7662,6 +7855,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7681,6 +7875,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7699,6 +7894,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 100, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7721,6 +7917,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7760,6 +7957,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
                 use_agent_cursor: true,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -7784,6 +7982,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: true,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7823,6 +8022,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7842,6 +8042,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 500, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7860,6 +8061,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7879,6 +8081,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 5, offset: 5, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7899,6 +8102,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 500, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7919,6 +8123,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7940,6 +8145,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7961,6 +8167,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -7983,6 +8190,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -8012,6 +8220,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
                 use_agent_cursor: true,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -8034,6 +8243,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -8066,6 +8276,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: true,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -8091,6 +8302,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -8179,6 +8391,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: None,
                 server_comment: None,
@@ -8205,6 +8418,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -8226,6 +8440,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 500, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: true,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -8591,6 +8806,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
             use_agent_cursor: true,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -8795,7 +9011,7 @@ WHERE u.id = picked.id;
         );
     }
 
-    // 词法扫描漏检的结尾 ORDER BY 无法从排序包装里剥离，直接拒绝而不是生成非法 SQL。
+    // A trailing ORDER BY missed by the lexical scan cannot be stripped from the sort wrapper, so reject instead of generating invalid SQL.
     #[test]
     fn sqlserver_sort_rejects_lexically_hidden_order_by() {
         for original in ["SELECT * FROM t WHERE p = 'C:\\' ORDER BY id", "SELECT id FROM #t ORDER BY id"] {
@@ -8817,8 +9033,8 @@ WHERE u.id = picked.id;
 
     #[test]
     fn sqlserver_sort_wraps_top_with_lexically_hidden_order_by() {
-        // T-SQL 允许派生表在带 TOP / OFFSET-FETCH 时保留 ORDER BY（Msg 1033 豁免），
-        // 排序包装应照常生成而不是拒绝。
+        // T-SQL lets a derived table keep ORDER BY when it has TOP / OFFSET-FETCH (the Msg 1033 exemption),
+        // so the sort wrapper should be generated as usual instead of rejected.
         for original in [
             "SELECT TOP (100) * FROM #Orders ORDER BY id",
             "SELECT * FROM #Orders ORDER BY id OFFSET 10 ROWS FETCH NEXT 20 ROWS ONLY",
@@ -9710,6 +9926,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit, offset, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: true,
+                force_agent_cursor: false,
                 execution_hint: Some("/*+ set(query_dop 8) */".to_string()),
                 server_version: None,
                 server_comment: None,
@@ -9760,6 +9977,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 20, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: true,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -9776,6 +9994,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 20, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: true,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: None,
             server_comment: None,
@@ -9805,6 +10024,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit: 5000, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: Some(version.to_string()),
                 server_comment: None,
@@ -9827,6 +10047,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 5000, offset: 0, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: Some("8.0.36".to_string()),
             server_comment: Some("MySQL Community Server - GPL".to_string()),
@@ -9850,6 +10071,7 @@ WHERE u.id = picked.id;
                 pagination: QueryPagination { limit: 100, offset: 0, session_id: None },
                 use_agent_cursor: false,
                 first_page_uses_actual_sql: false,
+                force_agent_cursor: false,
                 execution_hint: None,
                 server_version: version.map(str::to_string),
                 server_comment: comment.map(str::to_string),
@@ -9911,6 +10133,7 @@ WHERE u.id = picked.id;
             pagination: QueryPagination { limit: 5000, offset: 5000, session_id: None },
             use_agent_cursor: false,
             first_page_uses_actual_sql: false,
+            force_agent_cursor: false,
             execution_hint: None,
             server_version: Some("8.0.36-ShardingSphere-Proxy 5.5.3".to_string()),
             server_comment: None,

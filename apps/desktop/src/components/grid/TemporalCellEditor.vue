@@ -107,9 +107,9 @@ function setOpen(value: boolean) {
 
 function setModelValue(value: string, normalize = false) {
   const nextValue = normalize ? (props.normalizeValue?.(value) ?? value) : value;
-  // 用户重新输入即解除 closeHandled 闩锁：值编辑器面板里同一实例持续挂载，
-  // 失焦/关板提交（#10667）要求闩锁只覆盖「本次已提交」，否则首次提交后
-  // 后续编辑的 blur 永远不再提交。网格实例提交即卸载，复位对其无影响。
+  // New input releases the closeHandled latch: in the value editor panel the same instance stays mounted, and
+  // blur/close-panel commit (#10667) needs the latch to cover only "this edit already committed", otherwise after the first commit
+  // blur never commits later edits again. Grid instances unmount on commit, so resetting doesn't affect them.
   closeHandled = false;
   localValue.value = nextValue;
   emit("update:modelValue", nextValue);
@@ -215,11 +215,11 @@ function finishCommit() {
   closeHandled = true;
   isCommitting = true;
   emit("commit");
-  // 值编辑器面板用 commitValueEditorEdit 保持同一实例不卸载（以便连续编辑），
-  // isCommitting 若一直闩锁，第二次 ctrl+s/Enter 会在上面的短路处被吞掉（#10515）。
-  // 本 tick 内仍防重入；下一个微任务复位，让持续挂载的实例可再次提交。
-  // closeHandled 不按时间复位——它标记「本次编辑已收尾」，避免提交后的 blur
-  // 再触发一次；用户重新输入时在 setModelValue 里解除（#10667）。
+  // The value editor panel uses commitValueEditorEdit to keep the same instance mounted (for consecutive edits);
+  // if isCommitting stayed latched, a second Ctrl+S/Enter would be swallowed by the short-circuit above (#10515).
+  // Re-entry is still blocked within this tick; reset on the next microtask so a mounted instance can commit again.
+  // closeHandled isn't reset on a timer — it marks "this edit is finished" so the blur after commit doesn't
+  // trigger another one; it's released in setModelValue when the user types again (#10667).
   nextTick(() => {
     isCommitting = false;
   });
@@ -236,8 +236,8 @@ function finishCancel() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  // 编辑器的 keydown 一律 stop 掉，因此网格上的保存快捷键不会冒泡过去；
-  // 这里必须自己识别并转发，否则 datetime/date/time 单元格编辑期间按 Ctrl/Cmd+S 会被静默丢弃。
+  // The editor stops every keydown, so the grid's save shortcut never sees it;
+  // recognise and forward it here, or Ctrl/Cmd+S while editing a datetime/date/time cell is silently dropped.
   if (isSaveShortcut(event, settingsStore.editorSettings.shortcuts)) {
     event.preventDefault();
     flushInputValue(event.target);

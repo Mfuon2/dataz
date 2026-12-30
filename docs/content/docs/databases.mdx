@@ -17,3 +17,9 @@ Use the port supplied by your administrator if it differs from the default. In *
 ## If a driver is missing
 
 Follow the [driver setup guide](/en/docs/driver-management). For a database inside a private network, configure an [SSH tunnel](/en/docs/ssh-tunnel) before testing.
+
+### PolarDB Connection Mode
+
+Choose **PolarDB** when creating a connection, then select **MySQL** or **PostgreSQL** under **Connection Mode**. The default is MySQL (port `3306`, user `root`). Search for `PolarDB PG` and open PolarDB to start in PostgreSQL mode (port `5432`, user `postgres`).
+
+Switching modes keeps custom ports and usernames and resets driver-specific URL parameters. Check connection parameters and TLS settings against your instance before testing. Existing PolarDB MySQL connections continue to work.

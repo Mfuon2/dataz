@@ -73,8 +73,8 @@ async function setPayloadSearch(container: HTMLElement, value: string) {
 
 beforeEach(async () => {
   mqttGetMessagesMock.mockReset().mockResolvedValue([]);
-  await loadLocaleMessages("zh-CN");
-  i18n.global.locale.value = "zh-CN";
+  await loadLocaleMessages("en");
+  i18n.global.locale.value = "en";
   vi.useFakeTimers();
 });
 
@@ -84,8 +84,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
-  it("搜索为空时显示所有已加载消息", async () => {
+describe("MQTT console payload search (issue #8183)", () => {
+  it("shows all loaded messages when the search is empty", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("payload-alpha"), messageAt("payload-beta")]);
 
     const container = await mountConsole();
@@ -96,7 +96,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(container.querySelector('[data-testid="mqtt-message-count"]')?.textContent?.trim()).toBe("2");
   });
 
-  it("输入 payload 关键字后只显示匹配消息，不搜索 Topic", async () => {
+  it("shows only messages whose payload matches the keyword, without searching Topic", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("sensor-temperature-25", "sensor/temperature"), messageAt("sensor-humidity-60")]);
 
     const container = await mountConsole();
@@ -108,7 +108,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(container.textContent).not.toContain("sensor/temperature");
   });
 
-  it("payload 搜索大小写不敏感并忽略首尾空格", async () => {
+  it("payload search is case-insensitive and ignores surrounding whitespace", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("Device ERROR Timeout"), messageAt("Device healthy")]);
 
     const container = await mountConsole();
@@ -120,7 +120,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(container.querySelector('[data-testid="mqtt-message-count"]')?.textContent?.trim()).toBe("1 / 2");
   });
 
-  it("清空搜索后恢复完整消息列表", async () => {
+  it("restores the full message list after clearing the search", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("payload-alpha"), messageAt("payload-beta")]);
 
     const container = await mountConsole();
@@ -135,7 +135,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(container.querySelector('[data-testid="mqtt-message-count"]')?.textContent?.trim()).toBe("2");
   });
 
-  it("没有匹配的 payload 时显示专用空状态", async () => {
+  it("shows a dedicated empty state when no payload matches", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("payload-alpha")]);
 
     const container = await mountConsole();
@@ -147,7 +147,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(container.querySelector('[data-testid="mqtt-message-count"]')?.textContent?.trim()).toBe("0 / 1");
   });
 
-  it("搜索只进行本地过滤，不触发额外的消息请求", async () => {
+  it("search filters locally only and triggers no extra message requests", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("payload-alpha"), messageAt("payload-beta")]);
 
     const container = await mountConsole();
@@ -159,7 +159,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(callsAfterLoad);
   });
 
-  it("payloadText 缺失时仍使用 plaintext fallback 搜索", async () => {
+  it("still searches the plaintext fallback when payloadText is missing", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("fallback-error", "device/status", null)]);
 
     const container = await mountConsole();
@@ -170,7 +170,7 @@ describe("MQTT 控制台 payload 搜索 (issue #8183)", () => {
     expect(container.querySelector('[data-testid="mqtt-no-matching-messages"]')).toBeNull();
   });
 
-  it("轮询更新消息后继续应用 payload 搜索", async () => {
+  it("keeps applying the payload search after polling updates messages", async () => {
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt("initial-error"), messageAt("initial-ok")]).mockResolvedValueOnce([messageAt("next-error"), messageAt("next-ok")]);
 
     const container = await mountConsole();

@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/t8y2/dbx/agents/go-common/gohive"
+	"github.com/Mfuon2/dataz/agents/go-common/gohive"
 )
 
 var scriptedDriverSequence atomic.Uint64

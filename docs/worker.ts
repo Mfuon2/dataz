@@ -1,3 +1,4 @@
+import { kylinVersions } from "./lib/kylinRelease";
 import {
   ISSUE_CLAIM_TTL_MS,
   ISSUE_DRAFT_TTL_MS,
@@ -306,8 +307,7 @@ const AGENT_ASSET_URL_PATTERN = /^https:\/\/github\.com\/Mfuon2\/dataz\/releases
 /**
  * Streams GitHub agents-release assets through the site because GitHub release
  * downloads send no CORS headers; the browser custom-bundle builder on the
- * drivers page fetches tar.zst driver packages through this route. CNB stays
- * the primary source — this is the fallback for networks where CNB is slow.
+ * drivers page fetches tar.zst driver packages through this route.
  */
 async function agentReleaseAsset(request: Request): Promise<Response> {
   const target = new URL(request.url).searchParams.get("url") ?? "";
@@ -655,11 +655,11 @@ export class IssueSubmissionLimiter {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/install-mcp" || url.pathname === "/install-mcp.ps1") {
+    if (url.pathname === "/install-mcp" || url.pathname === "/install-mcp.ps1" || url.pathname === "/install-mcp.cmd") {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return new Response("Method not allowed\n", { status: 405, headers: { Allow: "GET, HEAD", "Content-Type": "text/plain; charset=utf-8" } });
       }
-      const assetPath = url.pathname === "/install-mcp" ? "/install-mcp.sh" : "/install-mcp.ps1";
+      const assetPath = url.pathname === "/install-mcp" ? "/install-mcp.sh" : url.pathname;
       const asset = await env.ASSETS.fetch(new Request(`${url.origin}${assetPath}`));
       if (!asset.ok || asset.headers.get("Content-Type")?.includes("text/html")) {
         return new Response("Installer unavailable\n", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -680,6 +680,9 @@ export default {
     if (url.pathname === "/api/auth/me" && request.method === "GET") return currentUser(request, env);
     if (url.pathname === "/api/auth/logout" && request.method === "POST") return logout();
     if (url.pathname === "/api/contributor-avatar" && request.method === "GET") return contributorAvatar(request);
+    if (url.pathname === "/api/kylin-versions" && request.method === "GET") {
+      return Response.json(await kylinVersions(), { headers: { "Cache-Control": "public, max-age=300" } });
+    }
     if (url.pathname === "/api/agent-asset" && (request.method === "GET" || request.method === "HEAD")) return agentReleaseAsset(request);
     // API paths must never fall through to the cached HTML 404 page: a navigation to an
     // unmatched /api route would otherwise be edge-cached and shadow this worker.

@@ -7,17 +7,17 @@ import { dispatchPlDebugStepShortcut, resolvePlDebugStepShortcut, isPlDebugEdita
 import { DEFAULT_SHORTCUT_SETTINGS, findCrossScopeShortcutConflicts, findShortcutConflict, normalizeShortcutSettings, SHORTCUT_DEFINITIONS } from "@/lib/editor/shortcutRegistry";
 
 /**
- * D1：PL/SQL 调试器单步快捷键（Ctrl/Cmd+I 进入 / O 跳出 / P 跳过）。
+ * D1: PL/SQL debugger step shortcuts (Ctrl/Cmd+I into / O out / P over).
  *
- * 本文件把两件容易在重构里悄悄失守的事钉死：
- *  1. **语义**：三个键来自 ODC 客户端源码而非猜测，映射到 store 的
- *     stepIn / stepOut / stepOver。
- *  2. **边界**：它们只在调试标签页被认领，且焦点不在对话框/可编辑元素里时才算数。
- *     调试页之外 `Mod+P` 必须仍是 quickOpen，`Mod+I` / `Mod+O` 必须什么都不触发。
+ * This file pins two things that easily break silently in refactors:
+ *  1. **Semantics**: the three keys come from the ODC client source rather than guesswork, mapped to the store's
+ *     stepIn / stepOut / stepOver.
+ *  2. **Boundaries**: they're claimed only on a debug tab, and only when focus isn't in a dialog/editable element.
+ *     Outside the debug page `Mod+P` must still be quickOpen, and `Mod+I` / `Mod+O` must trigger nothing.
  *
- * #9（加严焦点门控）把第 2 条从「对话框」扩到「对话框 + 输入框」：焦点在
- * INPUT/TEXTAREA/SELECT/contenteditable 里时同样返回 null，键位回到输入框；调试源码
- * 编辑器不受影响 —— 它的键由 CodeMirror 自己的绑定处理（见本文件末尾的装配契约）。
+ * #9 (stricter focus gating) extended point 2 from "dialogs" to "dialogs + inputs": with focus in
+ * INPUT/TEXTAREA/SELECT/contenteditable it also returns null and the key goes back to the input; the debug source
+ * editor is unaffected, since its keys are handled by CodeMirror's own bindings (see the wiring contract at the end of this file).
  */
 
 const DEBUG_STEP_DEFAULTS: Array<[PlDebugStepCommand, string, string]> = [
@@ -30,12 +30,12 @@ function isMac(platform: string): boolean {
   return platform.toLowerCase().includes("mac");
 }
 
-/** `Mod+<letter>` 的按键事件：macOS 是 ⌘，Windows/Linux 是 Ctrl。 */
+/** A `Mod+<letter>` key event: ⌘ on macOS, Ctrl on Windows/Linux. */
 function modKeyEvent(key: string, platform: string, extra: Partial<ShortcutLikeEvent> = {}): ShortcutLikeEvent {
   return isMac(platform) ? { key, metaKey: true, ...extra } : { key, ctrlKey: true, ...extra };
 }
 
-/** 所有会在这个平台上命中该事件的注册表动作，按注册顺序。 */
+/** All registry actions that match this event on this platform, in registration order. */
 function actionOwners(event: ShortcutLikeEvent, platform: string): string[] {
   const shortcuts = normalizeShortcutSettings(undefined, platform);
   return SHORTCUT_DEFINITIONS.filter((definition) => matchesShortcut(event, shortcuts[definition.id], platform)).map((definition) => definition.id);
@@ -61,8 +61,8 @@ describe("shortcutRegistry debug scope", () => {
   });
 
   it("reports the Mod+P overlap with quickOpen as a cross-scope notice, never a blocking conflict", () => {
-    // Step over 与 quickOpen 共用 Mod+P 是刻意的：由调试上下文分流。跨作用域只提示，
-    // 不阻断（同作用域才会挡住 Apply）。
+    // Step over sharing Mod+P with quickOpen is deliberate: the debug context routes it. Cross-scope only warns,
+    // it doesn't block (only same-scope conflicts block Apply).
     expect(findCrossScopeShortcutConflicts(DEFAULT_SHORTCUT_SETTINGS).stepOver).toContain("quickOpen");
     expect(findCrossScopeShortcutConflicts(DEFAULT_SHORTCUT_SETTINGS).quickOpen).toContain("stepOver");
     expect(findShortcutConflict("stepOver", DEFAULT_SHORTCUT_SETTINGS.stepOver, DEFAULT_SHORTCUT_SETTINGS)).toBeNull();
@@ -79,7 +79,7 @@ describe("resolvePlDebugStepShortcut", () => {
   });
 
   it("claims nothing at all outside a debug tab", () => {
-    // 这是本次唯一的行为边界：非调试态下三个键都必须原样下传。
+    // This is the only behaviour boundary of this change: outside debugging all three keys must pass through unchanged.
     for (const platform of ["Win32", "MacIntel"]) {
       const context = { isDebugTab: false, canStep: true, platform };
       for (const key of ["i", "o", "p"]) {
@@ -89,9 +89,9 @@ describe("resolvePlDebugStepShortcut", () => {
   });
 
   it("yields the key while a dialog owns the focus", () => {
-    // 对话框拥有其中的按键：调试标签页上浮着设置页（或任何对话框）时，Mod+I/O/P 必须
-    // 回到它们原本的分支，而不能去单步。判定由 App.vue 提供 —— 它手上有事件目标，并沿用
-    // 仓库既有的 `closest('[role="dialog"], [role="alertdialog"]')` 惯例。
+    // Dialogs own their keys: when settings (or any dialog) floats over a debug tab, Mod+I/O/P must
+    // go to their original branches instead of stepping. The check is provided by App.vue, which has the event target and follows
+    // the repository's existing `closest('[role="dialog"], [role="alertdialog"]')` convention.
     const context = { isDebugTab: true, canStep: true, platform: "Win32", insideDialog: true };
     for (const key of ["i", "o", "p"]) {
       expect(resolvePlDebugStepShortcut(modKeyEvent(key, "Win32"), context)).toBeNull();
@@ -105,13 +105,13 @@ describe("resolvePlDebugStepShortcut", () => {
   });
 
   it("yields the key while the focus is in an editable element", () => {
-    // 内联输入框（变量面板的筛选/改值、断点面板的条件/命中次数）拥有自己的按键：
-    // 焦点在其中时三个键都让位，而不是去单步。
+    // Inline inputs (variable panel filter/edit value, breakpoint panel condition/hit count) own their keys:
+    // with focus in them all three keys yield instead of stepping.
     const context = { isDebugTab: true, canStep: true, platform: "Win32", insideEditable: true };
     for (const key of ["i", "o", "p"]) {
       expect(resolvePlDebugStepShortcut(modKeyEvent(key, "Win32"), context)).toBeNull();
     }
-    // 让位之后事件继续下传，原有的全局分支照旧：Mod+P 仍是 quickOpen（与调试页之外一致）。
+    // After yielding, the event continues and the existing global branches apply: Mod+P is still quickOpen (same as outside the debug page).
     expect(matchesShortcut(modKeyEvent("p", "Win32"), DEFAULT_SHORTCUT_SETTINGS.quickOpen, "Win32")).toBe(true);
   });
 
@@ -122,8 +122,8 @@ describe("resolvePlDebugStepShortcut", () => {
   });
 
   it("names the editable elements by tag or contenteditable, and nothing else", () => {
-    // 判定本身：标签名大写/小写都认；contenteditable 宿主认（含焦点落在 contenteditable
-    // 内部节点、由祖先链认出的情形）；按钮、普通容器、非元素目标一律不认。
+    // The check itself: tag names match in either case; contenteditable hosts match (including focus on a node inside
+    // contenteditable, recognized via the ancestor chain); buttons, plain containers and non-element targets never match.
     for (const tagName of ["INPUT", "input", "TEXTAREA", "SELECT"]) {
       expect(isPlDebugEditableTarget({ tagName })).toBe(true);
     }
@@ -174,7 +174,7 @@ describe("resolvePlDebugStepShortcut", () => {
   });
 
   it("claims nothing while the session cannot accept a step", () => {
-    // 与工具栏按钮的 disabled 条件同源：没有停住的会话（或一次续跑在途中）时不抢键。
+    // Same source as the toolbar buttons' disabled condition: don't grab keys when no session is paused (or a resume is in flight).
     for (const platform of ["Win32", "MacIntel"]) {
       expect(resolvePlDebugStepShortcut(modKeyEvent("p", platform), { isDebugTab: true, canStep: false, platform })).toBeNull();
     }
@@ -190,7 +190,7 @@ describe("resolvePlDebugStepShortcut", () => {
   });
 
   it("keeps plain Mod+I distinct from the AI panel chords that share the letter", () => {
-    // ⌃⌘I（macOS）/ Ctrl+Alt+I（Windows）是 toggleAiPanel，绝不能被并成 Step into。
+    // ⌃⌘I (macOS) / Ctrl+Alt+I (Windows) is toggleAiPanel and must never be merged into Step into.
     const macAiPanel = { key: "i", metaKey: true, ctrlKey: true };
     const windowsAiPanel = { key: "i", ctrlKey: true, altKey: true };
     const stepContext = { isDebugTab: true, canStep: true };
@@ -213,7 +213,7 @@ describe("resolvePlDebugStepShortcut", () => {
 
 describe("outside the debugger the three keys keep their existing meaning", () => {
   it("binds Ctrl/Cmd+I and Ctrl/Cmd+O to nothing but the debugger", () => {
-    // 非调试态下这两个键必须“什么都不触发”，所以要证明注册表里没有别的动作认领它们。
+    // Outside debugging these two keys must "trigger nothing", so prove no other registry action claims them.
     for (const platform of ["Win32", "MacIntel"]) {
       expect(actionOwners(modKeyEvent("i", platform), platform)).toEqual(["stepInto"]);
       expect(actionOwners(modKeyEvent("o", platform), platform)).toEqual(["stepOut"]);
@@ -223,18 +223,18 @@ describe("outside the debugger the three keys keep their existing meaning", () =
   it("keeps Mod+P owned by quickOpen as well, so the fall-through still opens it", () => {
     for (const platform of ["Win32", "MacIntel"]) {
       const event = modKeyEvent("p", platform);
-      // Windows 的 Ctrl+P 也注册了编辑器补全导航，快速打开仍优先。
+      // Ctrl+P on Windows is also registered for editor completion navigation; quick open still takes priority.
       const owners = platform === "Win32" ? ["previousCompletion", "quickOpen", "stepOver"] : ["quickOpen", "stepOver"];
       expect(actionOwners(event, platform).sort()).toEqual(owners);
       expect(matchesShortcut(event, DEFAULT_SHORTCUT_SETTINGS.quickOpen, platform)).toBe(true);
     }
-    // 非 mac 的宿主环境下 isQuickOpenShortcut（无 platform 参数）也必须认下 Ctrl+P。
+    // On non-mac hosts isQuickOpenShortcut (without a platform argument) must also accept Ctrl+P.
     expect(isQuickOpenShortcut({ key: "p", ctrlKey: true }, DEFAULT_SHORTCUT_SETTINGS)).toBe(true);
   });
 
   it("routes Mod+P to stepOver inside a debug tab and to quickOpen everywhere else", () => {
-    // App.vue 的分支顺序镜像：先问调试上下文，未命中才轮到 quickOpen。
-    // 这里只验证快捷键解析与既有quickOpen的作用域，不作为App装配证据。
+    // Mirrors App.vue's branch order: ask the debug context first, and only if it doesn't match fall through to quickOpen.
+    // This only verifies shortcut parsing and the existing quickOpen scope; it isn't evidence of App wiring.
     const platform = "Win32";
     const event = modKeyEvent("p", platform);
     const route = (isDebugTab: boolean) => {
@@ -251,7 +251,7 @@ describe("outside the debugger the three keys keep their existing meaning", () =
 describe("debug scope translations", () => {
   it("resolves the real scope and action labels using the established locale fallback", async () => {
     const modules = import.meta.glob("../../../i18n/locales/*.ts");
-    for (const locale of ["az", "en", "es", "id", "it", "ja", "ko", "pt-BR", "pl", "ru", "th", "tr", "zh-CN", "zh-TW"]) {
+    for (const locale of ["az", "en", "es", "id", "it", "ja", "ko", "pt-BR", "pl", "ru", "th", "tr"]) {
       const loaded = (await modules[`../../../i18n/locales/${locale}.ts`]()) as { default: { plDebug?: typeof en.plDebug } };
       const translator = createI18n({ legacy: false, locale, fallbackLocale: "en", fallbackWarn: false, missingWarn: false, messages: { en: { plDebug: en.plDebug }, [locale]: { plDebug: loaded.default.plDebug ?? {} } } });
       for (const key of ["plDebug.start.title", "plDebug.shortcutsHint", ...DEBUG_STEP_DEFAULTS.map(([, , label]) => label)]) expect(translator.global.t(key), `${locale}:${key}`).not.toBe(key);

@@ -717,7 +717,7 @@ describe("connectionStore metadata loading", () => {
   it("loads SunDB tables under the discovered schema instead of the catalog name", async () => {
     // SUNDB's database is a catalog, and the driver matches getTables' schemaPattern
     // literally, so sending the catalog name returned zero rows and the sidebar showed
-    // an empty "表 0" node (issue #11360). The database node must discover schemas and
+    // an empty "Tables 0" node (issue #11360). The database node must discover schemas and
     // every table request must carry that schema.
     const listSchemaInfos = vi.fn().mockResolvedValue([{ name: "APP", comment: null }]);
     const listTables = vi.fn().mockResolvedValue([{ name: "ITEMS", table_type: "TABLE", comment: null }]);
@@ -1983,7 +1983,9 @@ describe("connectionStore metadata loading", () => {
     databaseNode.isExpanded = false;
     await store.loadSchemas(connection.id, "app");
 
-    expect(loadSchemaCache.mock.calls.map(([key]) => key)).toEqual([`${connection.id}:app:schemas-v3:hide-system`, `${connection.id}:app:schemas-v3:show-system`]);
+    // Kingbase moved to schemas-v5 so children cached by older builds are reloaded.
+    const version = dbType === "kingbase" ? "schemas-v5" : "schemas-v3";
+    expect(loadSchemaCache.mock.calls.map(([key]) => key)).toEqual([`${connection.id}:app:${version}:hide-system`, `${connection.id}:app:${version}:show-system`]);
     expect(databaseNode.children?.filter((node) => node.type === "schema").map((node) => node.label)).toEqual(["information_schema", "pg_catalog", "public"]);
   });
 

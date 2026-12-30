@@ -44,7 +44,7 @@ function mount(overrides: Record<string, unknown>) {
 }
 
 beforeEach(() => {
-  i18n.global.locale.value = "zh-CN" as never;
+  i18n.global.locale.value = "ja" as never;
 });
 
 afterEach(() => {

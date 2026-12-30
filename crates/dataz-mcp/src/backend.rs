@@ -11,6 +11,7 @@ use dataz_core::{
     agent_tools::{self, format_query_result_as_text, AgentSqlPermissions, QueryCellWindow},
     connection::{connection_configs_pool_equivalent, AppState, ConnectionLifecycleSnapshot, SalesforceCurrentUser},
     db::{mongo_driver::MongoIndexSpec, redis_driver::RedisCommandResult, ColumnInfo, TableInfo},
+    document_ops::CollectionInfo,
     history::HistoryEntry,
     mcp_policy::{connection_group_paths, McpConnectionGroupPath},
     models::connection::{ConnectionConfig, DatabaseType},
@@ -567,6 +568,12 @@ pub trait DbxBackend: Send + Sync {
         let _ = (path, body);
         Err(DBX_NOT_RUNNING_MESSAGE.to_string())
     }
+    /// Best-effort hint that schema-changing SQL executed, so a running
+    /// desktop UI can drop its in-memory object metadata/DDL caches and
+    /// refresh the visible tree. Headless and Web backends ignore it.
+    async fn notify_metadata_changed(&self, connection_id: &str, database: &str, sql: &str) {
+        let _ = (connection_id, database, sql);
+    }
     async fn approve_high_risk_sql(&self, connection_id: &str, database: &str, sql: &str) -> Result<String, String> {
         let _ = (connection_id, database, sql);
         Err("SQL_BLOCKED: Desktop approval is unavailable for this MCP backend.".to_string())
@@ -856,6 +863,27 @@ impl WebBackend {
         }
     }
 
+    async fn list_mongo_collections(&self, connection_id: &str, database: &str) -> Result<Vec<CollectionInfo>, String> {
+        let values: Vec<Value> = self
+            .request(
+                reqwest::Method::POST,
+                "/api/mongo/list-collections",
+                Some(json!({ "connectionId": connection_id, "database": database })),
+            )
+            .await?
+            .json()
+            .await
+            .map_err(|error| format!("Invalid collection list response: {error}"))?;
+        Ok(values
+            .iter()
+            .filter_map(|value| {
+                let name = value.as_str().or_else(|| value.get("name").and_then(Value::as_str))?;
+                let kind = value.get("kind").and_then(Value::as_str).map(ToOwned::to_owned);
+                Some(CollectionInfo { name: name.to_owned(), kind, ..CollectionInfo::default() })
+            })
+            .collect())
+    }
+
     async fn ensure_connected(&self, connection: &ConnectionConfig) -> Result<(), String> {
         let mut connected = self.connected.lock().await;
         if connected.get(&connection.id) == Some(connection) {
@@ -883,7 +911,35 @@ fn plugin_lacks_mcp_surface(err: &str) -> bool {
 /// cannot stall `tools/list` beyond a few seconds.
 const PLUGIN_TOOLS_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
 
+// Generated desktop configurations carry only the profile policy. Explicit
+// DATAZ_SECRET_KEY_FILE / DATAZ_SECRET_KEY still take precedence in SecretCodec.
+fn local_key_policy(
+    data_dir: &Path,
+    hint: Option<&std::ffi::OsStr>,
+) -> Result<dataz_core::persistence::secret_codec::SecretKeyPolicy, String> {
+    use dataz_core::persistence::secret_codec::{managed_key_path, SecretKeyPolicy};
+    match hint {
+        Some(value) if value == "platform" => Ok(SecretKeyPolicy::PlatformDefault),
+        Some(value) if value == "managed" => Ok(SecretKeyPolicy::ManagedDataDir),
+        Some(_) => Err("Invalid DATAZ_LOCAL_KEY_POLICY: expected platform or managed".into()),
+        None if managed_key_path(data_dir).is_file() => Ok(SecretKeyPolicy::ManagedDataDir),
+        None => Ok(SecretKeyPolicy::PlatformDefault),
+    }
+}
+
 impl LocalBackend {
+    /// Shared secret published by the desktop app's MCP bridge alongside its
+    /// port file (same directory, same 0600 permissions). Required on every
+    /// bridge request: without it, any other local process could reach the
+    /// bridge with the same Host/Content-Type headers an ordinary client
+    /// sends and run queries against whatever connections it's scoped to.
+    async fn bridge_token(&self) -> Option<String> {
+        tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-token"))
+            .await
+            .ok()
+            .map(|token| token.trim().to_string())
+    }
+
     async fn notify_connections_changed(&self) {
         // Persistence has already succeeded. A closed or unresponsive desktop
         // must not turn the mutation into an error (or block headless MCP).
@@ -958,28 +1014,25 @@ impl LocalBackend {
         // Keychain/credential-store key. Preflight only reads that provider;
         // it never provisions a key or migrates legacy credentials.
         let data_dir = path.parent().unwrap_or_else(|| Path::new("."));
-        let mut storage = Storage::open_unmigrated(path).await?.with_secret_key_creation(false);
-        if dataz_core::persistence::secret_codec::managed_key_path(data_dir).is_file() {
-            storage =
-                storage.with_secret_key_policy(dataz_core::persistence::secret_codec::SecretKeyPolicy::ManagedDataDir);
-        }
+        let policy = local_key_policy(data_dir, std::env::var_os("DATAZ_LOCAL_KEY_POLICY").as_deref())?;
+        let storage =
+            Storage::open_unmigrated(path).await?.with_secret_key_policy(policy).with_secret_key_creation(false);
         let migration = storage.inspect_data_migration().await?;
         if !migration.is_ready() {
-            // The migration wizard may have already completed on Desktop with
-            // the key provisioned in the OS keychain, which a keyring-less
-            // CLI/MCP build cannot read. Pointing those users back at the
-            // wizard loops forever, so separate the two failure shapes.
-            let migration_data_remaining = migration.database_plaintext_count > 0
-                || migration.sync_credential_count > 0
-                || migration.legacy_json_files.iter().any(|file| file.exists);
-            if !migration_data_remaining && !migration.key_provider_available {
+            // Use the same decision as Desktop, including interrupted attempts
+            // and profiles which never needed a legacy migration.
+            if migration.key_recovery_required {
+                let code = migration.error_code.as_deref().unwrap_or("KEY_PROVIDER_UNAVAILABLE");
+                let advice = match code {
+                    "SECRET_RECORD_UNREADABLE" | "SECRET_STORE_READ_FAILED" => {
+                        "Check the credential database in Dataz Desktop. Keep the original database and key."
+                    }
+                    "KEYRING_ACCESS_FAILED" => "Check access to the credential store in this process's login session.",
+                    _ => "Check the active Dataz data directory, original key and account in Dataz Desktop.",
+                };
                 return Err(format!(
-                    "SECRET_KEY_UNAVAILABLE: this process cannot read the Dataz data encryption key ({}). \
-                     If the data security upgrade was completed in Dataz Desktop, its key may live in the OS \
-                     keychain: use an MCP/CLI build with OS keychain support, or expose the key to headless \
-                     tools via the DATAZ_SECRET_KEY_FILE / DATAZ_SECRET_KEY environment variables. Otherwise open \
-                     Dataz Desktop or Web to complete the data security upgrade first.",
-                    migration.error_code.as_deref().unwrap_or("KEY_PROVIDER_UNAVAILABLE")
+                    "SECRET_KEY_UNAVAILABLE: this process cannot read the Dataz data encryption key ({code}). Key source: {}. {advice}",
+                    migration.key_source
                 ));
             }
             return Err(
@@ -1313,11 +1366,13 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| "SQL_BLOCKED: Dataz desktop is not running.".to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(100))
             .build()
             .map_err(|error| error.to_string())?
             .post(format!("http://127.0.0.1:{}/approve-high-risk-sql", port.trim()))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(&json!({ "connection_id": connection_id, "database": database, "sql": sql }))
             .send()
             .await
@@ -1346,11 +1401,13 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| "TOOL_BLOCKED: Dataz desktop is not running, so the call cannot be confirmed.".to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(100))
             .build()
             .map_err(|error| error.to_string())?
             .post(format!("http://127.0.0.1:{}/approve-high-risk-tool", port.trim()))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(request)
             .send()
             .await
@@ -1372,11 +1429,13 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| "SQL_BLOCKED: Dataz desktop is not running.".to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()
             .map_err(|error| error.to_string())?
             .post(format!("http://127.0.0.1:{}/consume-high-risk-sql-approval", port.trim()))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(&json!({ "token": token, "connection_id": connection_id, "database": database, "sql": sql }))
             .send()
             .await
@@ -2020,8 +2079,10 @@ impl DbxBackend for LocalBackend {
         let port = tokio::fs::read_to_string(self.data_dir.join("mcp-bridge-port"))
             .await
             .map_err(|_| DBX_NOT_RUNNING_MESSAGE.to_string())?;
+        let bridge_token = self.bridge_token().await.unwrap_or_default();
         let response = reqwest::Client::new()
             .post(format!("http://127.0.0.1:{}{}", port.trim(), path))
+            .header("X-Dataz-Bridge-Token", bridge_token)
             .json(&body)
             .send()
             .await
@@ -2031,6 +2092,24 @@ impl DbxBackend for LocalBackend {
         } else {
             Err(response.text().await.unwrap_or_else(|_| "Dataz bridge request failed.".to_string()))
         }
+    }
+
+    async fn notify_metadata_changed(&self, connection_id: &str, database: &str, sql: &str) {
+        // Persisted object caches were already invalidated by the core query
+        // path; the desktop renderer still holds in-memory copies. Never delay
+        // or fail the MCP result when no desktop bridge is listening.
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            self.bridge_request(
+                "/metadata-changed",
+                json!({
+                    "connection_id": connection_id,
+                    "database": database,
+                    "sql": sql,
+                }),
+            ),
+        )
+        .await;
     }
 }
 
@@ -2472,31 +2551,16 @@ impl DbxBackend for WebBackend {
     ) -> Result<Vec<TableInfo>, String> {
         self.ensure_connected(connection).await?;
         if connection.db_type == DatabaseType::MongoDb {
-            let values: Vec<Value> = self
-                .request(
-                    reqwest::Method::POST,
-                    "/api/mongo/list-collections",
-                    Some(json!({ "connectionId": connection.id, "database": database })),
-                )
-                .await?
-                .json()
-                .await
-                .map_err(|error| format!("Invalid collection list response: {error}"))?;
-            return Ok(values
+            let collections = self.list_mongo_collections(&connection.id, database).await?;
+            return Ok(collections
                 .into_iter()
-                .filter_map(|value| {
-                    let name = value
-                        .as_str()
-                        .map(ToOwned::to_owned)
-                        .or_else(|| value.get("name").and_then(Value::as_str).map(ToOwned::to_owned))?;
-                    Some(TableInfo {
-                        name,
-                        table_type: "COLLECTION".to_string(),
-                        valid: None,
-                        comment: None,
-                        parent_schema: None,
-                        parent_name: None,
-                    })
+                .map(|collection| TableInfo {
+                    name: collection.name,
+                    table_type: "COLLECTION".to_string(),
+                    valid: None,
+                    comment: None,
+                    parent_schema: None,
+                    parent_name: None,
                 })
                 .collect());
         }
@@ -2729,6 +2793,10 @@ impl DbxBackend for WebBackend {
                     .await
                     .map_err(|error| format!("Invalid MongoDB listDatabases response: {error}"))?;
                 dataz_core::mongo_ops::mongo_show_databases_query_result(result.documents, 100)
+            }
+            MongoCommand::ShowCollections => {
+                let collections = self.list_mongo_collections(connection_id, database).await?;
+                Ok(dataz_core::mongo_ops::mongo_show_collections_query_result(collections, 100))
             }
             MongoCommand::RunCommand { .. } => {
                 Err("MongoDB runCommand is not available through the Dataz MCP backend".to_string())
@@ -3838,17 +3906,17 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let plugins_dir = dir.path().join("plugins");
-        let plugin_dir = plugins_dir.join("io.github.t8y2.s3");
+        let plugin_dir = plugins_dir.join("io.github.mfuon2.s3");
         std::fs::create_dir_all(&plugin_dir).unwrap();
         std::fs::write(plugin_dir.join("unused.exe"), b"").unwrap();
         std::fs::write(
             plugin_dir.join("manifest.json"),
             json!({
                 "manifest_version": 1,
-                "id": "io.github.t8y2.s3",
+                "id": "io.github.mfuon2.s3",
                 "name": "S3 Browser",
                 "version": "0.1.19",
-                "publisher": "t8y2",
+                "publisher": "mfuon2",
                 "engines": { "dataz": ">=0.1.0", "host_api": "^1.0" },
                 "entrypoints": { "backend": {
                     "protocol_versions": [1],
@@ -3857,7 +3925,7 @@ mod tests {
                 } },
                 "contributions": [{
                     "type": "connection-provider",
-                    "id": "io.github.t8y2.s3.connection",
+                    "id": "io.github.mfuon2.s3.connection",
                     "database_type": "s3",
                     "capabilities": ["test", "connect", "disconnect"],
                     "fields": [
@@ -3896,8 +3964,8 @@ mod tests {
         config.db_type = DatabaseType::Plugin;
         config.host = String::new();
         config.port = 0;
-        config.plugin_id = Some("io.github.t8y2.s3".to_string());
-        config.plugin_connection_provider = Some("io.github.t8y2.s3.connection".to_string());
+        config.plugin_id = Some("io.github.mfuon2.s3".to_string());
+        config.plugin_connection_provider = Some("io.github.mfuon2.s3.connection".to_string());
         config.plugin_connection_type = Some("s3".to_string());
         config.external_config = Some(json!({
             "endpoint_protocol": "http",
@@ -4010,6 +4078,40 @@ mod tests {
         assert!(backend.add_connection_for_mcp(mutation_test_connection()).await.is_err());
         assert!(backend.remove_connection_for_mcp("source").await.is_err());
         assert!(received.try_recv().is_err());
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn bridge_requests_carry_the_token_published_in_the_data_dir() {
+        // The bridge's Host/Origin check alone can't tell a legitimate local
+        // client from another local process sending the same headers; the
+        // shared-secret token is what actually gates access. Verify the
+        // client reads it from disk and sends it, not just that a request
+        // goes out.
+        let data_dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(data_dir.path().join("mcp-bridge-token"), "expected-secret").await.unwrap();
+        let backend = connection_mutation_backend(data_dir.path()).await;
+        let (sent, mut received) = tokio::sync::mpsc::unbounded_channel();
+        let app = axum::Router::new().route(
+            "/reload-connections",
+            axum::routing::post(move |headers: axum::http::HeaderMap| {
+                let sent = sent.clone();
+                async move {
+                    let token = headers.get("x-dataz-bridge-token").and_then(|v| v.to_str().ok()).map(str::to_string);
+                    sent.send(token).unwrap();
+                    axum::http::StatusCode::OK
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        tokio::fs::write(data_dir.path().join("mcp-bridge-port"), listener.local_addr().unwrap().port().to_string())
+            .await
+            .unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        backend.add_connection_for_mcp(mutation_test_connection()).await.unwrap();
+
+        assert_eq!(received.try_recv().unwrap().as_deref(), Some("expected-secret"));
         server.abort();
     }
 
@@ -5935,6 +6037,41 @@ mod tests {
         let storage = Storage::open_unmigrated(&database_path).await.unwrap();
         assert!(storage.inspect_data_migration().await.unwrap().needs_migration);
         assert!(storage.load_connections().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn local_backend_reports_credential_failure_without_migrating_or_disclosing_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dbx.db");
+        let storage = Storage::open_unmigrated(&path)
+            .await
+            .unwrap()
+            .with_secret_key_policy(dataz_core::persistence::secret_codec::SecretKeyPolicy::ManagedDataDir);
+        storage.set_secret("portable", "password", "private-test-value").await.unwrap();
+        let key = dataz_core::persistence::secret_codec::managed_key_path(dir.path());
+        let original = std::fs::read(&key).unwrap();
+        std::fs::write(&key, "ab".repeat(32)).unwrap();
+        let error = LocalBackend::open(&path).await.err().unwrap();
+        assert!(error.starts_with("SECRET_KEY_UNAVAILABLE") && error.contains("SECRET_KEY_MISMATCH"));
+        assert!(error.contains("managed_data_dir"));
+        assert!(!error.contains("private-test-value") && !error.contains(&*dir.path().to_string_lossy()));
+        std::fs::write(key, original).unwrap();
+        assert!(LocalBackend::open(&path).await.is_ok());
+    }
+
+    #[test]
+    fn local_backend_honors_desktop_policy_and_preserves_legacy_detection() {
+        use dataz_core::persistence::secret_codec::{managed_key_path, SecretKeyPolicy};
+        let dir = tempfile::tempdir().unwrap();
+        let resolve = |hint: Option<&str>| super::local_key_policy(dir.path(), hint.map(std::ffi::OsStr::new));
+        assert_eq!(resolve(None).unwrap(), SecretKeyPolicy::PlatformDefault);
+        assert_eq!(resolve(Some("managed")).unwrap(), SecretKeyPolicy::ManagedDataDir);
+        let path = managed_key_path(dir.path());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "ab".repeat(32)).unwrap();
+        assert_eq!(resolve(None).unwrap(), SecretKeyPolicy::ManagedDataDir);
+        assert_eq!(resolve(Some("platform")).unwrap(), SecretKeyPolicy::PlatformDefault);
+        assert!(resolve(Some("unknown")).is_err());
     }
 
     #[tokio::test]

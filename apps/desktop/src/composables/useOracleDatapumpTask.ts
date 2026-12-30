@@ -3,8 +3,8 @@ import * as api from "@/lib/backend/api";
 import type { OracleDatapumpKind, OracleDatapumpProgress, OracleDatapumpRequest } from "@/lib/backend/oracleDatapumpTypes";
 import { uuid } from "@/lib/common/utils";
 
-// 数据泵任务状态（模块级单例）：支持多任务并发。
-// 对话框可以随意重置/重开；每个运行中的任务独立持有进度。
+// Data Pump task state (module-level singleton): supports concurrent tasks.
+// The dialog can be reset/reopened freely; each running task holds its own progress.
 
 export interface OracleDatapumpTaskState {
   taskId: string;
@@ -19,11 +19,11 @@ export interface OracleDatapumpTaskState {
 }
 
 const tasks = ref<OracleDatapumpTaskState[]>([]);
-// 对话框当前应显示哪个任务（药丸点击设置；新配置设为 null = 新任务）。
+// Which task the dialog should show (set by a pill click; a new configuration sets null = new task).
 const activeTaskId = ref<string | null>(null);
-// 对话框当前应显示的页面。
+// Which page the dialog should show.
 const viewMode = ref<"configure" | "result">("configure");
-// 对话框状态（给常驻药丸组件判断：对话框打开且非最小化时，隐藏正在展示的任务）。
+// Dialog state (lets the persistent pill hide the task being shown while the dialog is open and not minimized).
 const dialogOpen = ref(false);
 const dialogMinimized = ref(false);
 
@@ -53,7 +53,7 @@ export function useOracleDatapumpTask() {
         if (!t) return;
         t.progress = progress;
         t.running = false;
-        // 药丸绝不自动关闭：无论成功/失败/取消，都由用户手动关闭。
+        // Pills never close automatically: on success, failure or cancel the user closes them.
       })
       .catch((cause) => {
         const t = tasks.value.find((t) => t.taskId === taskId);

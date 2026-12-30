@@ -15,7 +15,7 @@ vi.mock("@/lib/common/clipboard", () => ({
   readTextFromClipboard: vi.fn().mockResolvedValue(""),
 }));
 
-// Java 风格：字符串拼接 + 源码层 `\n` 转义
+// Java style: string concatenation + source-level `\n` escapes
 const SOURCE_SQL = '"SELECT * " +\n"FROM users \\n " +\n"WHERE id = 1"';
 const RESTORED_SQL = "SELECT * FROM users \n WHERE id = 1";
 const PLAIN_SQL = "SELECT * FROM users WHERE id = 1";
@@ -58,7 +58,7 @@ async function mountEditor(overrides: Partial<QueryEditorProps> = {}) {
   return { view, props, settingsStore };
 }
 
-/** 构造带纯文本剪贴板内容的 paste 事件（happy-dom 没有 ClipboardEvent 实现） */
+/** Build a paste event with plain-text clipboard content (happy-dom has no ClipboardEvent implementation) */
 function pasteEvent(text: string): Event {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", { value: { getData: (type: string) => (type === "text/plain" ? text : "") } });
@@ -84,7 +84,7 @@ describe("QueryEditor source-code SQL paste", () => {
   it("claims the paste event when it restores the SQL", async () => {
     const { view } = await mountEditor();
 
-    // 还原路径自己完成插入并阻止默认粘贴，保证只写入一次
+    // The restore path does the insert itself and blocks the default paste, so it's written only once
     const event = await pasteInto(view, SOURCE_SQL);
     expect(event.defaultPrevented).toBe(true);
     expect(view.state.doc.toString()).toBe(RESTORED_SQL);

@@ -36,8 +36,8 @@ export function agentDriverInstallKey(dbType: DatabaseType | undefined, driverPr
   if (dbType === "sqlite") return context?.ssh ? "sqlite-worker" : undefined;
   // argo owns its dedicated argo-go agent — only kyuubi/impala still share hive-go.
   if (dbType === "kyuubi" || dbType === "impala") return "hive";
-  // Oracle 的 OCI（thick）模式由独立的 oracle-oci agent 承担；其它 Oracle 连接继续用 thin agent。
-  // agentKey 以连接类型声明（connection-types/oracle.yaml）为准，避免两处各写一份映射。
+  // Oracle OCI (thick) mode is served by the separate oracle-oci agent; other Oracle connections keep using the thin agent.
+  // agentKey follows the connection type declaration (connection-types/oracle.yaml), to avoid maintaining the mapping in two places.
   if (dbType === "oracle") {
     const entry = databaseManifestEntry(dbType);
     return entry?.driverProfiles?.find((profile) => profile.profile === driverProfile)?.agentKey ?? entry?.agentKey;

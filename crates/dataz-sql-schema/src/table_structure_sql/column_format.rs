@@ -98,8 +98,8 @@ pub(super) fn column_definition_with(
         parts.push(format!("DEFAULT {}", format_default_for_sql(dialect, &column.data_type, &default_value)));
     }
     // Oracle's column grammar is `col type [DEFAULT expr] [NOT NULL]`, so NOT NULL is skipped
-    // above and appended here, after DEFAULT, matching `build_create_table_sql` (t8y2/dbx#9477).
-    // Without it `ADD (...)` silently created a nullable column (t8y2/dbx#11234). A primary key
+    // above and appended here, after DEFAULT, matching `build_create_table_sql`.
+    // Without it `ADD (...)` silently created a nullable column. A primary key
     // column stays without it because the follow-up `ADD PRIMARY KEY` already enforces NOT NULL.
     if dialect == StructureDialect::Oracle && !column.is_nullable && !column.is_primary_key {
         parts.push("NOT NULL".to_string());
@@ -771,8 +771,8 @@ pub(super) fn unwrap_clickhouse_nullable_type(data_type: &str) -> String {
     }
 }
 
-/// QuestDB 类型处理
-/// geohash, decimal 这2种类型才能带()
+/// QuestDB type handling
+/// only the geohash and decimal types may take ()
 pub(super) fn questdb_column_type(column: &EditableStructureColumn) -> String {
     let data_type = column.data_type.trim().to_ascii_lowercase();
     let length_types: [&str; 2] = ["geohash", "decimal"];

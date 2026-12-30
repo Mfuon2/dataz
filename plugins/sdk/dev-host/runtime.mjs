@@ -79,16 +79,16 @@ export async function startDevelopment(options) {
     return child;
   }
   async function run(spec) {
-    diagnostics.record("info", "build", "构建命令开始");
+    diagnostics.record("info", "build", "Build command started");
     const child = await spawnCommand(spec);
     await new Promise((accept, reject) => {
       child.once("error", () => reject(new Error("Cannot start build command")));
       child.once("exit", (code) => (code === 0 ? accept() : reject(new Error(`Build failed (exit ${code})`))));
     }).catch((error) => {
-      diagnostics.record("error", "build", "构建命令失败");
+      diagnostics.record("error", "build", "Build command failed");
       throw error;
     });
-    diagnostics.record("info", "build", "构建命令完成");
+    diagnostics.record("info", "build", "Build command completed");
     if (stopping) throw new Error("Development host is stopping");
   }
   async function stopChildren() {
@@ -133,7 +133,7 @@ export async function startDevelopment(options) {
         for (const character of chunk) {
           if (character === "\n") {
             if (!oversized && line.replace(/\r$/, "") === "DBX_UI_BUILD_SUCCESS") {
-              void host.uiBuilt().catch(() => diagnostics.record("error", "build", "前端构建产物不可读取"));
+              void host.uiBuilt().catch(() => diagnostics.record("error", "build", "Frontend build output is unreadable"));
             }
             line = "";
             oversized = false;
@@ -141,9 +141,9 @@ export async function startDevelopment(options) {
           else oversized = true;
         }
       });
-      watcher.on("error", () => diagnostics.record("error", "build", "前端构建监听启动失败"));
+      watcher.on("error", () => diagnostics.record("error", "build", "UI watcher failed to start"));
       watcher.on("exit", (code) => {
-        if (!stopping) diagnostics.record("error", "build", "前端构建监听已退出", { exitCode: code });
+        if (!stopping) diagnostics.record("error", "build", "UI watcher exited", { exitCode: code });
       });
     }
     console.log(`Plugin dev host: ${host.origin}`);

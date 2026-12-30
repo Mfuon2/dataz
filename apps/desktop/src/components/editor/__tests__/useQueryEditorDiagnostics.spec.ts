@@ -46,7 +46,7 @@ function createHarness(overrides: Partial<QueryEditorProps> = {}, syntaxDialect?
   const currentView = new EditorView({ parent, state: EditorState.create({ doc: props.modelValue }) });
   const view = shallowRef<EditorView | null>(currentView);
   const runtime: Options["runtime"] = { editorIsActive: true, executableStatementRangeCache: null, setSqlDiagnosticsEffect: StateEffect.define<SqlSemanticDiagnostic[]>(), diagnosticComp: null, buildSqlDiagnosticExtension: null, codeMirrorCompletionStatus: () => null };
-  const settingsStore = { editorSettings: { sqlSemanticDiagnosticsEnabled: true } } as Options["settingsStore"];
+  const settingsStore = { editorSettings: { sqlSemanticDiagnosticsMode: "enabled" } } as Options["settingsStore"];
   const metadata = {
     cachedTables: [],
     cachedColumnsByTable: new Map(),
@@ -54,7 +54,7 @@ function createHarness(overrides: Partial<QueryEditorProps> = {}, syntaxDialect?
     usesOracleSessionCompletionColumns: () => false,
     findExactSemanticDiagnosticTable: vi.fn().mockResolvedValue(null),
     completionCacheKey: (table: { name: string }) => table.name,
-    ensureColumnsForTable: vi.fn().mockResolvedValue(false),
+    ensureColumnsForTable: vi.fn().mockResolvedValue([]),
     isMissingTableMetadataError: () => false,
   };
   let diagnostics!: ReturnType<typeof useQueryEditorDiagnostics>;
@@ -73,6 +73,7 @@ function createHarness(overrides: Partial<QueryEditorProps> = {}, syntaxDialect?
         sqlSyntaxDialect: () => syntaxDialect,
         queryEditorSelectionLanguage: () => "sql",
         unknownObjectHighlightEnabled: true,
+        duplicateColumnMessage: (name) => name,
         semanticCompletionEnabled: analysisOptions.semanticCompletionEnabled ?? false,
         maxCompletionTables: 100,
         metadata,
@@ -185,8 +186,7 @@ describe("QueryEditor diagnostic scheduling ownership", () => {
     expect(buildDiagnostics.mock.calls[0][0].columns.some((column: { name: string }) => column.name.includes("packetCode"))).toBe(false);
     const spans = await diagnostics.loadSqlUnknownObjectSpans(currentView);
     expect(spans).toEqual([{ from, to: from + 7 }]);
-    expect(analyze).toHaveBeenCalledTimes(2);
-    expect(analyze.mock.calls[1][0]).toBe(analyze.mock.calls[0][0]);
+    expect(analyze).toHaveBeenCalledTimes(1);
     expect(currentView.state.doc.toString()).toBe(sql);
   });
 
@@ -391,7 +391,7 @@ describe("QueryEditor diagnostic scheduling ownership", () => {
     const { diagnostics, settingsStore } = createHarness();
     diagnostics.setSemanticDiagnostics([diagnostic]);
     diagnostics.scheduleSemanticDiagnostics(10);
-    settingsStore.editorSettings.sqlSemanticDiagnosticsEnabled = false;
+    settingsStore.editorSettings.sqlSemanticDiagnosticsMode = "disabled";
     diagnostics.scheduleSemanticDiagnostics(0);
     await vi.advanceTimersByTimeAsync(20);
     expect(diagnostics.diagnostics).toEqual([]);
@@ -461,7 +461,7 @@ describe("QueryEditor diagnostic scheduling ownership", () => {
     { databaseType: "mongodb" as const, modelValue: "db.users.unknownMethod()" },
   ])("preserves native diagnostics with SQL diagnostics disabled for $databaseType", async (overrides) => {
     const { diagnostics, settingsStore } = createHarness(overrides);
-    settingsStore.editorSettings.sqlSemanticDiagnosticsEnabled = false;
+    settingsStore.editorSettings.sqlSemanticDiagnosticsMode = "disabled";
     diagnostics.scheduleSemanticDiagnostics(0);
     await vi.advanceTimersByTimeAsync(0);
     expect(diagnostics.diagnostics.length).toBeGreaterThan(0);

@@ -3,7 +3,7 @@ import type { UpdatePreparationBlockCode } from "./updatePreparation";
 /**
  * Every dialog that owns configuration state must be closed before the
  * installer can terminate the process. Naming the dialog in the message is the
- * whole point: "请先完成当前配置编辑" told nobody which window to close, so users
+ * whole point: "Please finish the current configuration edit first" told nobody which window to close, so users
  * with a dialog open in a detached window had no way to find the blocker.
  */
 export type UpdateConfigTranslator = (key: string, named?: Record<string, unknown>) => string;

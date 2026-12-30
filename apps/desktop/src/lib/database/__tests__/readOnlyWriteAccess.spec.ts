@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useReadOnlyUnlockStore } from "@/stores/readOnlyUnlockStore";
 import { connectionIsEffectivelyReadOnly, ensureReadOnlyWriteAccess, formatWriteUnlockRemaining, sqlLooksLikeMutation } from "../readOnlyWriteAccess";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ toast }) }));
-vi.mock("@/i18n", () => ({ default: { global: { t: (key: string) => (key === "connection.mysqlDataCharsetWriteBlocked" ? zhCN.connection.mysqlDataCharsetWriteBlocked : key) } } }));
+vi.mock("@/i18n", () => ({ default: { global: { t: (key: string) => (key === "connection.mysqlDataCharsetWriteBlocked" ? ja.connection.mysqlDataCharsetWriteBlocked : key) } } }));
 
 const unlockConnectionWrites = vi.fn();
 const lockConnectionWrites = vi.fn();
@@ -51,7 +51,7 @@ describe("read-only write unlock", () => {
     await expect(ensureReadOnlyWriteAccess({ connection, treatAsMutation: true })).resolves.toBe(false);
     await expect(ensureReadOnlyWriteAccess({ connection, sql: "SELECT 1" })).resolves.toBe(true);
     expect(toast).toHaveBeenCalledTimes(2);
-    expect(toast).toHaveBeenCalledWith("数据字符集兼容模式强制只读，无法执行写入，也不能临时解锁。", 5000);
+    expect(toast).toHaveBeenCalledWith("データ文字セット互換モードでは読み取り専用が強制されます。書き込みや一時的なロック解除はできません。", 5000);
     expect(store.pending).toBeUndefined();
     expect(unlockConnectionWrites).not.toHaveBeenCalled();
     expect(connection.read_only).toBe(false);
@@ -71,7 +71,7 @@ describe("read-only write unlock", () => {
     expect(connectionWriteUnlockState).not.toHaveBeenCalled();
   });
 
-  it.each(["az", "en", "es", "id", "it", "ja", "ko", "pt-BR", "ru", "th", "tr", "zh-CN", "zh-TW"])("provides the blocked-write notification in %s", async (locale) => {
+  it.each(["az", "en", "es", "id", "it", "ja", "ko", "pt-BR", "ru", "th", "tr"])("provides the blocked-write notification in %s", async (locale) => {
     const messages = await import(`../../../i18n/locales/${locale}.ts`);
     expect(messages.default.connection.mysqlDataCharsetWriteBlocked).toBeTruthy();
   });

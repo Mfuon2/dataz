@@ -6,10 +6,10 @@ use serde_json::{json, Number, Value};
 use taos::taos_query::common::Timestamp;
 use taos::BorrowedValue;
 
-/// 时间戳渲染时使用的时区。
+/// Time zone used when rendering timestamps.
 ///
-/// TDengine 的 `SELECT timezone()` 不一定返回 IANA 名称（例如 `CST (+0800)`），
-/// 这时只能拿到一个 UTC 偏移量，用固定偏移渲染出的墙钟时间同样正确。
+/// TDengine's `SELECT timezone()` does not always return an IANA name (e.g. `CST (+0800)`);
+/// then only a UTC offset is available, and rendering with that fixed offset gives the same correct wall-clock time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimestampZone {
     Iana(Tz),

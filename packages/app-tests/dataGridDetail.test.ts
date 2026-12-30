@@ -274,12 +274,12 @@ test("data grid detail copy renders textual and GBK-decodable MySQL VARBINARY as
     displayValue: (value) => String(value),
   });
 
-  // 0xdeadbeef 恰好全部组成合法 GBK 序列：MySQL 连接按 GBK 解码复制（与网格显示一致），见 binaryCellDownload.test.ts。
+  // 0xdeadbeef happens to form valid GBK sequences: MySQL connections copy it GBK-decoded (matching the grid display), see binaryCellDownload.test.ts.
   assert.equal(dataGridRowDetailJson(rowDetail, undefined, "mysql"), '{\n  "name": "abc",\n  "payload": "蕲撅"\n}');
   assert.equal(dataGridRowDetailTsv(rowDetail, "mysql"), "abc\t蕲撅");
   assert.equal(dataGridColumnDetailJson(columnDetail!, "mysql"), '[\n  {\n    "row": 1,\n    "value": "abc"\n  }\n]');
   assert.equal(dataGridColumnDetailTsv(columnDetail!, "mysql"), "abc");
-  // 非 MySQL binary 及非文本 VARBINARY 不应被误转成字符串或 replacement character。
+  // Non-MySQL binary and non-text VARBINARY must not be turned into strings or replacement characters.
   assert.equal(dataGridRowDetailJson(rowDetail), '{\n  "name": "0x616263",\n  "payload": "0xdeadbeef"\n}');
 });
 

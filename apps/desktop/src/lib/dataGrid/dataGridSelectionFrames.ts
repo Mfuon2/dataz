@@ -1,8 +1,8 @@
 import type { CellSelectionRange } from "@/lib/dataGrid/gridSelection";
 
-/** 选区外框数据：把当前选区解析为一组连续矩形（frames）。
- * 只有能表示为连续矩形的选区才画外框（Navicat 风格：淡色填充 + 一圈外框）；
- * Ctrl 点选的离散单元格无法矩形化，返回 sparse，由调用方退回逐格描边。 */
+/** Selection frame data: resolves the current selection into a set of contiguous rectangles (frames).
+ * Only selections expressible as contiguous rectangles get a frame (Navicat style: light fill + outline);
+ * discrete Ctrl-clicked cells can't be rectangularised, so return sparse and the caller falls back to per-cell outlines. */
 export interface DataGridSelectionFrames {
   frames: CellSelectionRange[];
   sparse: boolean;
@@ -54,7 +54,7 @@ export function dataGridFrameIsMultiCell(frame: CellSelectionRange): boolean {
   return frame.startRow !== frame.endRow || frame.startCol !== frame.endCol;
 }
 
-/** 行号的"选区覆盖"指示：行落在任一 frame 范围内即为被覆盖 */
+/** Row number "covered by selection" indicator: a row is covered if it falls in any frame */
 export function dataGridFrameCoversRow(frames: readonly CellSelectionRange[], rowIndex: number): boolean {
   for (const frame of frames) {
     if (rowIndex >= frame.startRow && rowIndex <= frame.endRow) return true;
@@ -62,8 +62,8 @@ export function dataGridFrameCoversRow(frames: readonly CellSelectionRange[], ro
   return false;
 }
 
-/** Navicat 风格的选区形态：单个单元格用细边框（single），
- * 多格范围用实心填充 + 文字反白（range），不在选区内返回 null。 */
+/** Navicat-style selection shape: a single cell gets a thin border (single),
+ * a multi-cell range gets a solid fill + inverted text (range); null when outside the selection. */
 export function dataGridSelectionFrameKindAtCell(frames: readonly CellSelectionRange[], rowIndex: number, colIndex: number): "single" | "range" | null {
   const frame = dataGridFrameAtCell(frames, rowIndex, colIndex);
   if (!frame) return null;
@@ -71,8 +71,8 @@ export function dataGridSelectionFrameKindAtCell(frames: readonly CellSelectionR
 }
 
 /**
- * 是否用「一圈外框」代替逐格描边。框选热路径下只算一次，避免每个可见格再查 frame kind。
- * sparse（frames 为空）与 1×1 单格均为 false。
+ * Whether to draw one outline instead of per-cell borders. Computed once on the drag-select hot path so visible cells don't each look up the frame kind.
+ * False for sparse (no frames) and for a single 1×1 cell.
  */
 export function dataGridSelectionUsesOuterFrame(frames: readonly CellSelectionRange[]): boolean {
   for (const frame of frames) {
@@ -88,7 +88,7 @@ export interface DataGridSelectionEdgeFlags {
   left: boolean;
 }
 
-/** bitmask: top=1, right=2, bottom=4, left=8。不在外框上时返回 0。 */
+/** bitmask: top=1, right=2, bottom=4, left=8. Returns 0 when not on the outline. */
 export type DataGridSelectionEdgeMask = number;
 
 export function dataGridSelectionEdgeMaskFromFlags(flags: DataGridSelectionEdgeFlags): DataGridSelectionEdgeMask {
@@ -105,8 +105,8 @@ function edgeFlagsForFrame(frame: CellSelectionRange, rowIndex: number, colIndex
   };
 }
 
-/** 单元格在选区外框上的边：相邻格不在任何 frame 内的那一侧即为外框边。
- * 不在任何 frame 内时返回 null。单 frame（框选）走边界比较，避免四次邻格探测。 */
+/** Sides of the cell on the selection outline: a side is an outline edge when the neighbouring cell is in no frame.
+ * Returns null when the cell is in no frame. A single frame (drag select) uses bounds comparison to avoid four neighbour probes. */
 export function dataGridSelectionEdgeFlags(frames: readonly CellSelectionRange[], rowIndex: number, colIndex: number): DataGridSelectionEdgeFlags | null {
   if (frames.length === 0) return null;
   if (frames.length === 1) return edgeFlagsForFrame(frames[0]!, rowIndex, colIndex);
@@ -119,7 +119,7 @@ export function dataGridSelectionEdgeFlags(frames: readonly CellSelectionRange[]
   };
 }
 
-/** DOM 用：返回外框边 bitmask（0 = 不在外框上，或不需要外框）。仅多格 frame 的边界格非 0。 */
+/** For the DOM: returns the outline edge bitmask (0 = not on the outline, or no outline needed). Only edge cells of multi-cell frames are non-zero. */
 export function dataGridSelectionEdgeMask(frames: readonly CellSelectionRange[], rowIndex: number, colIndex: number): DataGridSelectionEdgeMask {
   if (frames.length === 0) return 0;
   if (frames.length === 1) {

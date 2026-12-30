@@ -37,7 +37,7 @@ We are finishing the review-driven stabilization of the Schema Diff and synchron
 
 ## Active Files
 - `handoff.md` — this handoff document for the next AI
-- `需求问题/2026年7月24日-结构比对与同步工具-问题与优化方案.md` — new problem statement and optimization plan based on current code
+- Requirements doc "Schema compare and sync tool: problems and optimization plan" (2026-07-24) — new problem statement and optimization plan based on current code
 - `crates/dataz-core/src/query.rs` — `SchemaDiffDeployResult` and `execute_schema_diff_deploy`; current blocker lives here
 - `src-tauri/src/commands/query.rs` — Tauri deploy endpoint now delegates to `execute_schema_diff_deploy`
 - `crates/dataz-web/src/routes/query.rs` — Web deploy route now delegates to `execute_schema_diff_deploy`; includes tests
@@ -103,7 +103,7 @@ GitHub still may show `mergeable_state: dirty` until rechecked after push.
 - Start from `crates/dataz-core/src/query.rs`; that is the last review blocker that is still not fully solved.
 - Treat the new DDL profile architecture as the canonical direction; do not reintroduce scattered database-specific generator branches.
 - Do not touch table structure editor code.
-- Use the requirements doc in `需求问题/2026年7月24日-结构比对与同步工具-问题与优化方案.md` as the planning baseline.
+- Use the 2026-07-24 requirements doc "Schema compare and sync tool: problems and optimization plan" as the planning baseline.
 
 ---
 

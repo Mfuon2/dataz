@@ -21,7 +21,7 @@ UI features: per-category filters, pause/resume, clear, dropped-event counter
 In the SDK dev host (no Dataz desktop needed):
 
 ```bash
-cd plugins/sdk/dev-host && npm ci && npm run build
+cd plugins/sdk/dev-host && pnpm install --frozen-lockfile && pnpm run build
 cargo run --manifest-path plugins/sdk/cli/Cargo.toml -- dev --path plugins/examples/activity-monitor
 ```
 

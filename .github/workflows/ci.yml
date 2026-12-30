@@ -239,7 +239,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install plugin development host dependencies
-        run: npm ci --prefix plugins/sdk/dev-host
+        run: pnpm --dir plugins/sdk/dev-host install --frozen-lockfile
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
@@ -345,6 +345,10 @@ jobs:
         with:
           toolchain: 1.97.1
           targets: aarch64-pc-windows-msvc
+
+      - name: CMD MCP installer tests
+        shell: cmd
+        run: node --test .github/scripts/install-mcp-cmd.test.mjs
 
       - name: Windows PE stack reserve audit tests
         shell: pwsh
@@ -898,7 +902,6 @@ jobs:
               - 'docs/public/install-mcp*'
               - '.github/workflows/contributors.yml'
               - '.github/workflows/issue-automation.yml'
-              - '.github/workflows/notify.yml'
               - '.github/workflows/plugin-dev-host.yml'
               - '.github/workflows/mcp-release.yml'
               - '.github/workflows/publish-packages.yml'
@@ -1037,7 +1040,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install system dependencies
-        if: matrix.driver == 'duckdb'
+        if: startsWith(matrix.driver, 'duckdb')
         run: sudo python3 ../.github/scripts/ci-install-system-deps.py --group duckdb
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # 1.97.1
@@ -1180,17 +1183,10 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.20.14"
-          cache-dependency-path: agents/drivers/hive-go/go.sum
+          cache-dependency-path: agents/drivers/hive-go/go.windows-legacy.sum
       - name: Test Hive Windows-compatible native build
         if: matrix.driver == 'hive-go'
-        run: |
-          cd drivers/hive-go
-          export GOTOOLCHAIN=local
-          go test -mod=readonly ./...
-          output="$RUNNER_TEMP/dataz-agent-hive-windows-x64.exe"
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -mod=readonly -trimpath -ldflags="-s -w" -o "$output" .
-          go version -m "$output" | tee "$RUNNER_TEMP/hive-windows-x64-build-info.txt"
-          grep -q ': go1\.20\.14$' "$RUNNER_TEMP/hive-windows-x64-build-info.txt"
+        run: bash drivers/hive-go/build-windows-legacy.sh "$RUNNER_TEMP/dataz-agent-hive-windows-x64.exe"
     strategy:
       fail-fast: false
       max-parallel: 4

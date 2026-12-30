@@ -108,7 +108,7 @@ export type AppUpdateStatus = "available" | "ignored" | "upToDate" | "failed" | 
  *
  * `upToDate` means a finished check compared versions and found nothing newer.
  * "No result yet" and "the check failed" are not up to date: the settings tile
- * rendered both as "已是最新" next to a changelog that already listed a newer
+ * rendered both as "Up to date" next to a changelog that already listed a newer
  * release, which is what #16630 reported. An ignored release stays visible as
  * ignored instead of disappearing behind the same false claim.
  */
@@ -170,10 +170,9 @@ export function isPreparedUpdateObsolete(preparedVersion: string, currentVersion
   return !isNewerRemoteVersion(preparedVersion, currentVersion);
 }
 
-export function normalizeUpdateDownloadSource(value: unknown): SettingsUpdateDownloadSource {
-  // Old persisted AtomGit preferences should retain their mainland mirror behavior.
-  if (value === "atomgit") return "cnb";
-  return value === "cnb" ? "cnb" : "official";
+export function normalizeUpdateDownloadSource(_value: unknown): SettingsUpdateDownloadSource {
+  // Older "cnb" and "atomgit" preferences fall back to the only source: GitHub.
+  return "official";
 }
 
 export function tagVersion(version: string): string {
@@ -626,18 +625,6 @@ export function useAppUpdater(options: UseAppUpdaterOptions = {}) {
       void checkUpdates({ openDialog: false, downloadAutomatically: false });
     }
   }
-  async function changeUpdateDownloadSource(source: SettingsUpdateDownloadSource) {
-    if (isIgnoringUpdate.value || isInstallingUpdate.value) return;
-    try {
-      await settingsStore.updateEditorSettingsAndPersist({ updateDownloadSource: source });
-      if (downloaded.value || updateReady.value || isInstallingUpdate.value) return;
-      await cancelDownload(true);
-      retries = 0;
-      await checkUpdates();
-    } catch (error) {
-      fail(error);
-    }
-  }
   async function changeUpdateChannel(channel: SettingsUpdateChannel) {
     if (isIgnoringUpdate.value || isInstallingUpdate.value) return;
     try {
@@ -868,7 +855,6 @@ export function useAppUpdater(options: UseAppUpdaterOptions = {}) {
     checkUpdates,
     formatUpdateError,
     openLatestRelease,
-    changeUpdateDownloadSource,
     changeUpdateChannel,
     ignoreCurrentVersion,
     restoreIgnoredVersion,

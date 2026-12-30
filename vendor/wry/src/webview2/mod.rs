@@ -523,7 +523,7 @@ impl InnerWebView {
     // Detect WebView2 child-process failures while the host process stays
     // alive: losing the renderer/GPU process group turns the window black
     // with nothing to repaint it (reproduced after an overnight idle session,
-    // see t8y2/dbx#6362). wry only detects and constructs a structured
+    // see Mfuon2/dataz#6362). wry only detects and constructs a structured
     // [`WebView2ProcessFailedInfo`] signal here — the application layer
     // (registered via [`crate::set_webview2_process_failed_callback`])
     // decides recovery (reload / restart / log-only), so wry never learns
@@ -2138,7 +2138,7 @@ fn webview2_process_failed_callback() -> Option<crate::WebView2ProcessFailedCall
 
 /// Emits a diagnostic line for every ProcessFailed event.
 ///
-/// issue t8y2/dbx#6362 only proves the WebView2 process group disappeared,
+/// issue Mfuon2/dataz#6362 only proves the WebView2 process group disappeared,
 /// not which event actually fired on the affected devices, so every event is
 /// recorded with its kind / reason / exit code / process description /
 /// affected-frame info. This is the forensics channel for confirming the real
@@ -2333,12 +2333,12 @@ mod tests {
 #[inline]
 fn is_windows_7() -> bool {
   let v = windows_version::OsVersion::current();
-  // Windows 7 的内核版本是 6.1。
+  // Windows 7's kernel version is 6.1.
   v.major == 6 && v.minor == 1
 }
 
 fn should_use_fixed_runtime(is_win7_target: bool, os_major: u32, os_minor: u32) -> bool {
-  // Windows 7 与 Server 2012 R2 专用离线包都必须使用随包 Runtime，
-  // 避免旧系统依赖机器级 Evergreen 注册状态。
+  // The dedicated offline packages for Windows 7 and Server 2012 R2 must use the bundled Runtime
+  // so older systems don't depend on machine-wide Evergreen registration state.
   is_win7_target && os_major == 6 && matches!(os_minor, 1 | 3)
 }

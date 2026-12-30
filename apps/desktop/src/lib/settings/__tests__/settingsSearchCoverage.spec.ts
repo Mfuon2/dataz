@@ -5,7 +5,7 @@ import { parse } from "vue/compiler-sfc";
 import { describe, expect, it } from "vitest";
 import { SETTINGS_SEARCH_DEFINITIONS, createShortcutSettingsSearchDefinitions, resolveSettingsSearchEntries, searchSettings, type SettingsCategory } from "@/lib/settings/settingsSearch";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import { SHORTCUT_DEFINITIONS } from "@/lib/editor/shortcutRegistry";
 import { MCP_TOOL_OPTIONS } from "@/lib/mcp/mcpPolicySelection";
 import { SQL_VARIABLE_SYNTAX_KEYS } from "@/lib/sql/sqlVariableSyntax";
@@ -205,7 +205,7 @@ function messageAt(messages: object, key: string): unknown {
 describe("settings search localization coverage", () => {
   for (const [locale, messages] of [
     ["en", en],
-    ["zh-CN", zhCN],
+    ["ja", ja],
   ] as const) {
     it(`resolves every indexed translation key in ${locale}`, () => {
       const missing = [...indexedKeys].filter((key) => !key || typeof messageAt(messages, key) !== "string");
@@ -222,7 +222,7 @@ describe("settings search localization coverage", () => {
           const results = searchSettings(entries, String(messageAt(messages, `settings.${key}`)), locale, Infinity);
           expect(results).toEqual(expect.arrayContaining([expect.objectContaining({ targetId: "mcp-connections", route: { mcpManagementTab: "permissions" } })]));
         }
-        for (const query of [locale === "zh-CN" ? "通配符" : "wildcard", "dataz_ssh__*"]) {
+        for (const query of [locale === "ja" ? "ワイルドカード" : "wildcard", "dataz_ssh__*"]) {
           expect(searchSettings(entries, query, locale, Infinity)).toEqual(expect.arrayContaining([expect.objectContaining({ targetId: "mcp-capabilities", route: { mcpManagementTab: "capabilities", mcpCapabilityTarget: { kind: "advanced" } } })]));
         }
       }

@@ -72,7 +72,7 @@ export interface TabWindowPlacement {
   y: number;
 }
 
-/** 供显式标签转移选择的 Dataz 窗口。 */
+/** A Dataz window available for explicit tab transfer. */
 export interface TabWindowTarget {
   label: string;
   title: string;
@@ -369,7 +369,7 @@ export async function tabWindowAtPhysicalPosition(cursorPhysical: { x: number; y
   return candidates.filter((candidate): candidate is { label: string; focused: boolean } => !!candidate).sort((a, b) => Number(b.focused) - Number(a.focused))[0]?.label ?? null;
 }
 
-/** 列出其他可接收标签转移的 Dataz 窗口。 */
+/** List the other Dataz windows that can receive tab transfers. */
 export async function listOtherTabWindows(): Promise<TabWindowTarget[]> {
   if (!isTauriRuntime()) return [];
   const { getAllWindows, getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -558,8 +558,8 @@ export async function showTabDragPreviewWebview(title: string, cursorPhysical: {
   });
   void preview.once("tauri://created", async () => {
     tabDragPreviewWebviewCreationPending = false;
-    // 透明鼠标穿透能力在不同平台上的可用性不同，不能因为它失败而让
-    // 预览宿主窗口始终保持隐藏。
+    // Transparent mouse pass-through availability varies by platform; its failure must not leave
+    // the preview host window permanently hidden.
     await preview.setIgnoreCursorEvents(true).catch(() => undefined);
     await preview.setAlwaysOnTop(true).catch(() => undefined);
     const pending = pendingTabDragPreviewContent;

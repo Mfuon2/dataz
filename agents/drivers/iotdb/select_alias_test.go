@@ -113,7 +113,7 @@ func TestIsTimeAggregationExpressionRequiresASingleCall(t *testing.T) {
 	}
 }
 
-// https://github.com/t8y2/dbx/issues/15876: `AS alias` replaced the column name
+// https://github.com/Mfuon2/dataz/issues/15876: `AS alias` replaced the column name
 // the aggregate was recognised by, so the grid and exports showed raw epochs.
 func TestAliasedTreeTimeAggregatesPresentAsTimestamps(t *testing.T) {
 	sql := "SELECT max_time(s1) AS latest, max_by(time, s1) AS at_max, max_by(s1, time) AS value_at, count(s1) AS c, avg(s1) AS a FROM root.db.d1"

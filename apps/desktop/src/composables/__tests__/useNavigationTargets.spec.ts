@@ -76,7 +76,7 @@ vi.mock("@/stores/queryStore", () => ({
       if (tab) {
         tab.tableMeta = meta;
         tab.tableMetaUpdatedAt = Date.now();
-        // 与真实 store 一致：仅真实元数据（columns 非空）落地才结束行标识等待
+        // Same as the real store: the row-identity wait ends only when real metadata (non-empty columns) lands
         if (meta.columns.length > 0) tab.tableMetaPending = false;
       }
     }),
@@ -303,7 +303,7 @@ describe("useNavigationTargets openTableTarget", () => {
 
   it("stops landing when another entry point takes over the tab, even for the same table", async () => {
     const { beginDataTabNavigation } = await import("@/lib/tabs/dataTabNavigationGeneration");
-    // A（openTableTarget）的 getColumns 挂起
+    // A's (openTableTarget) getColumns hangs
     const columnGates = new Map<string, (columns: unknown[]) => void>();
     mocks.getColumns.mockImplementation(
       (_connectionId: string, _database: string, _schema: string, tableName: string) =>
@@ -316,24 +316,24 @@ describe("useNavigationTargets openTableTarget", () => {
     await vi.waitFor(() => expect(columnGates.has("users")).toBe(true));
     mocks.setTableMeta.mockClear();
 
-    // 侧边栏 openData 接管同一 tab（同表——目标身份校验无法区分）：登记新代次即作废旧代次
+    // Sidebar openData takes over the same tab (same table, so the target identity check can't tell them apart): registering a new generation invalidates the old one
     beginDataTabNavigation(mocks.tabs[0]!.id);
 
-    // 旧 A 晚返回：目标身份仍匹配，但代次已作废，不得落地元数据
+    // Old A returns late: the target identity still matches, but its generation is invalidated, so metadata must not land
     columnGates.get("users")?.([column("id")]);
     await openA;
     expect(mocks.setTableMeta).not.toHaveBeenCalled();
   });
 
   it("skips the tdengine requery when a cancel was requested during the first execute", async () => {
-    // tdengine 无条件走元数据后的第二次查询。模拟：首次 executeTabSql 期间
-    // 用户点击停止，但取消返回 false（查询先完成），isCancelling 被清、
-    // 结果正常——重查仍然必须被跳过（不能替用户重跑他停掉的查询）
+    // tdengine always runs a second query after metadata. Simulate: during the first executeTabSql
+    // the user clicks stop but cancel returns false (the query finished first), isCancelling is cleared,
+    // and the result is normal; the requery must still be skipped (don't rerun a query the user stopped)
     mocks.databaseType = "tdengine";
     mocks.executeTabSql.mockImplementationOnce(async (id: string) => {
       const tab = mocks.tabs.find((item) => item.id === id);
       if (tab) {
-        // 用户在执行期间请求停止：计数单调递增；随后取消失败、状态被清
+        // The user requests stop during execution: the counter increases monotonically; then cancel fails and the state is cleared
         tab.cancelRequestCount = (tab.cancelRequestCount ?? 0) + 1;
         tab.isCancelling = false;
         tab.result = { columns: ["id"], rows: [[1]], affected_rows: 0, execution_time_ms: 1 };
@@ -342,7 +342,7 @@ describe("useNavigationTargets openTableTarget", () => {
 
     await useNavigationTargets(dialogs).openLineageTarget({ connectionId: "connection-1", database: "app", schema: "public", tableName: "users" });
 
-    // 只有首次执行；tdengine 重查被取消请求拦下，元数据仍正常落地
+    // Only the first execution; the tdengine requery is blocked by the cancel request, and metadata still lands normally
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(1);
     expect(mocks.tabs[0]?.tableMeta?.columns.length).toBeGreaterThan(0);
   });
@@ -352,7 +352,7 @@ describe("useNavigationTargets openTableTarget", () => {
 
     await useNavigationTargets(dialogs).openLineageTarget({ connectionId: "connection-1", database: "app", schema: "public", tableName: "users" });
 
-    // 无取消请求：元数据落地后按既有行为执行第二次查询
+    // No cancel request: after metadata lands, the second query runs as before
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(2);
   });
 

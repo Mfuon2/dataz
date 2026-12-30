@@ -29,13 +29,13 @@ export interface ColumnWidthDensityPreset {
   valueTextLimit: number;
   maxWidth: number;
   sampleRows: number;
-  // 采样值宽度百分位（0-100）。100=最大值，<100 忽略离群值实现自适应
+  // Percentile (0-100) of sampled value widths. 100 = maximum; <100 ignores outliers for adaptive sizing
   valueWidthPercentile: number;
 }
 
 export const COLUMN_WIDTH_DENSITY_PRESETS: Record<ColumnWidthDensity, ColumnWidthDensityPreset> = {
   compact: {
-    // 紧凑：以字段名为基准。控件垂直堆叠 16px + padding 16px + gap 4px + border 1px = 37 + 渲染余量 8px = 45
+    // Compact: based on the field name. Stacked controls 16px + padding 16px + gap 4px + border 1px = 37 + render margin 8px = 45
     charWidth: 7,
     headerControlWidth: 45,
     headerControlWidthCompact: 45,
@@ -46,9 +46,9 @@ export const COLUMN_WIDTH_DENSITY_PRESETS: Record<ColumnWidthDensity, ColumnWidt
     valueWidthPercentile: 100,
   },
   standard: {
-    // 标准：紧凑表头，减少固定开销
-    // compactActions → 实际 57px + 2px 余量 = 59
-    // 非 compactActions → 实际 81px + 2px 余量 = 83
+    // Standard: compact header with less fixed overhead
+    // compactActions → actual 57px + 2px margin = 59
+    // without compactActions → actual 81px + 2px margin = 83
     charWidth: 8,
     headerControlWidth: 83,
     headerControlWidthCompact: 59,
@@ -59,7 +59,7 @@ export const COLUMN_WIDTH_DENSITY_PRESETS: Record<ColumnWidthDensity, ColumnWidt
     valueWidthPercentile: 90,
   },
   comfortable: {
-    // 宽松：展示更多内容，valueTextLimit=120 几乎不截断，maxWidth=600
+    // Relaxed: shows more content; valueTextLimit=120 rarely truncates, maxWidth=600
     charWidth: 8,
     headerControlWidth: 83,
     headerControlWidthCompact: 59,
@@ -71,7 +71,7 @@ export const COLUMN_WIDTH_DENSITY_PRESETS: Record<ColumnWidthDensity, ColumnWidt
   },
 };
 
-// 全角字符（CJK 等）按 2 倍宽度估算，确保中文字段名完整显示
+// Full-width characters (CJK etc.) count as double width so Chinese column names display in full
 function estimateTextWidth(text: string, padding: number, charWidth: number): number {
   let width = 0;
   for (const ch of text) {
@@ -85,7 +85,7 @@ function displaySampleValue(value: CellValue): string | null {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
-// 取排序后第 percentile 百分位的值
+// Value at the given percentile after sorting
 export function percentileValue(values: number[], percentile: number): number {
   if (values.length === 0) return 0;
   // P100 must be independent of input order and does not require sorting.

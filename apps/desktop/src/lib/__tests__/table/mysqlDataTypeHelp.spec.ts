@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DATA_TYPE_OPTIONS } from "@/lib/table/tableStructureEditorState";
 import { getMysqlDataTypeHelp } from "@/lib/table/mysqlDataTypeHelp";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 
 function mysqlHelpMessages(locale: unknown): Record<string, unknown> {
   const messages = locale as { structureEditor?: { mysqlDataTypeHelp?: Record<string, unknown> } };
@@ -79,17 +79,17 @@ describe("getMysqlDataTypeHelp", () => {
     expect(undocumented).toEqual([]);
   });
 
-  it("has an English and Simplified Chinese message for every supported help key", () => {
+  it("has an English and Japanese message for every supported help key", () => {
     const options = [...DATA_TYPE_OPTIONS.mysql, "inet4", "inet6", "uuid", "vector", "xmltype", "character", "char varying", "char byte", "geomcollection", "nchar", "nvarchar", "national character varying", "int(11) zerofill", "decimal(10,2) unsigned", "float(30)", "double(10,2)"];
     const english = mysqlHelpMessages(en);
-    const chinese = mysqlHelpMessages(zhCN);
+    const japanese = mysqlHelpMessages(ja);
 
     for (const option of options) {
       const key = getMysqlDataTypeHelp(option)?.key;
       expect(key, option).toBeTruthy();
       for (const helpKey of [key!, ...(getMysqlDataTypeHelp(option)?.warningKeys ?? [])]) {
         expect(english[helpKey], `English: ${option}`).toEqual(expect.any(String));
-        expect(chinese[helpKey], `Simplified Chinese: ${option}`).toEqual(expect.any(String));
+        expect(japanese[helpKey], `Japanese: ${option}`).toEqual(expect.any(String));
       }
     }
   });

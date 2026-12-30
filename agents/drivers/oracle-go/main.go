@@ -42,9 +42,9 @@ const maxAgentSessions = 256
 const oracleLegacyLOBMaxMajorVersion = 10
 const oracleDatabaseVersionProbeTimeout = 3 * time.Second
 
-// Oracle 自身的默认值，仅在旧客户端未下发 connect_timeout_secs 时兜底。
-// 配置值只受 maxOracleConnectTimeoutSecs 约束（与 Rust 侧
-// ConnectionConfig::effective_connect_timeout_secs 的 1..300 保持一致）。
+// Oracle's own default, used only when an older client sends no connect_timeout_secs.
+// The configured value is only capped by maxOracleConnectTimeoutSecs (matching the Rust side's
+// 1..300 range in ConnectionConfig::effective_connect_timeout_secs).
 const (
 	defaultOracleConnectTimeout = 15 * time.Second
 	defaultOracleTestTimeout    = 5 * time.Second
@@ -334,16 +334,16 @@ type connectParams struct {
 	SysDBA           bool   `json:"sysdba"`
 	URLParams        string `json:"url_params"`
 	ConnectionString string `json:"connection_string"`
-	// DriverProfile 由 DBX 下传；"oci" 走 OCI（thick）驱动，其余走内置的 thin 驱动。
+	// DriverProfile comes from DBX; "oci" uses the OCI (thick) driver, anything else the built-in thin driver.
 	DriverProfile string `json:"driver_profile"`
-	// ConnectTimeoutSecs 是 DBX 下发的有效连接超时（秒）。旧客户端不下发，
-	// 因此各建连入口仍保留自己的默认值作为兜底。
+	// ConnectTimeoutSecs is the effective connect timeout (seconds) from DBX. Older clients do not send it,
+	// so each connect entry point keeps its own default as a fallback.
 	ConnectTimeoutSecs int `json:"connect_timeout_secs"`
 }
 
-// effectiveConnectTimeout 返回本次建连预算。传入的 fallback 只用于
-// ConnectTimeoutSecs 缺省/非法的旧客户端；配置值不会被 fallback 压低，
-// 只按 maxOracleConnectTimeoutSecs 截断。
+// effectiveConnectTimeout returns the budget for this connection. The fallback is only used for
+// older clients with a missing/invalid ConnectTimeoutSecs; a configured value is never lowered by the fallback,
+// only capped at maxOracleConnectTimeoutSecs.
 func (p connectParams) effectiveConnectTimeout(fallback time.Duration) time.Duration {
 	if p.ConnectTimeoutSecs <= 0 {
 		return fallback
@@ -355,7 +355,7 @@ func (p connectParams) effectiveConnectTimeout(fallback time.Duration) time.Dura
 	return time.Duration(secs) * time.Second
 }
 
-// usesOCIProfile 判断本次连接是否选择了 OCI（thick）驱动。
+// usesOCIProfile reports whether this connection selected the OCI (thick) driver.
 func usesOCIProfile(params connectParams) bool {
 	return strings.EqualFold(strings.TrimSpace(params.DriverProfile), "oci")
 }
@@ -1725,9 +1725,9 @@ func openDBWithStringConverter(params connectParams, stringConverter converters.
 }
 
 func openAndPingDB(params connectParams, timeout time.Duration) (*sql.DB, error) {
-	// OCI（godror）的 Ping 只认连接串里的 connect_timeout，不认 context
-	// deadline（godror README），因此把本次实际预算写回参数，供
-	// buildOCIDSN 注入。thin 路径由 pingDB 的 ctx 约束，不读取该值。
+	// OCI (godror) Ping honours only connect_timeout in the connection string, not the context
+	// deadline (see the godror README), so write the actual budget back into the params for
+	// buildOCIDSN to inject. The thin path is bounded by pingDB's ctx and ignores this value.
 	if secs := int(timeout / time.Second); secs > 0 {
 		params.ConnectTimeoutSecs = secs
 	}
@@ -1738,7 +1738,7 @@ func openAndPingDB(params connectParams, timeout time.Duration) (*sql.DB, error)
 	if err := pingDB(db, timeout); err != nil {
 		db.Close()
 		if usesOCIProfile(params) {
-			// OCI 的字符集由客户端决定，重试 go-ora 的转换器没有意义。
+			// With OCI the client decides the charset, so retrying go-ora's converters is pointless.
 			return nil, err
 		}
 		stringConverter, ok := oracleStringConverterForUnsupportedCharsetError(err)
@@ -1876,8 +1876,8 @@ func setOracleDefaultPrefetchRowsMap(options map[string]string) {
 	options["PREFETCH_ROWS"] = oracleDefaultPrefetchRows
 }
 
-// go-ora 的 Dialer 默认只给 60s 建连超时（configurations.ParseConfig），
-// 用户配置更大的预算必须在 DSN 里显式下发，否则 TCP 建连会先被截断。
+// go-ora's Dialer defaults to a 60s connect timeout (configurations.ParseConfig);
+// a larger user budget must be set explicitly in the DSN, or the TCP connect is cut short first.
 const oracleConnectTimeoutOption = "CONNECTION TIMEOUT"
 
 type oracleConnectTimeoutKeyKind int
@@ -1885,8 +1885,8 @@ type oracleConnectTimeoutKeyKind int
 const (
 	oracleTimeoutKeyNone oracleConnectTimeoutKeyKind = iota
 	oracleTimeoutKeyCanonical
-	// go-ora 只解析带空格的 CONNECT/CONNECTION TIMEOUT；下划线写法是常见
-	// 笔误，识别后按原值改写成驱动可读的键，避免既忽略用户意图又覆盖配置。
+	// go-ora only parses CONNECT/CONNECTION TIMEOUT with a space; the underscore form is a common
+	// mistake, so it is rewritten to the key the driver reads, keeping its value, rather than ignoring the user's intent and overriding it.
 	oracleTimeoutKeyAlias
 )
 
@@ -1902,7 +1902,7 @@ func setOracleDefaultConnectTimeoutValues(values url.Values, secs int) {
 				aliasValue = entries
 			}
 			hasAlias = true
-			// go-ora 会把不认识的键当成致命错误，必须先移除再改写。
+			// go-ora treats unknown keys as fatal, so remove it before rewriting.
 			delete(values, key)
 		}
 	}
@@ -2030,7 +2030,7 @@ func parseOracleJDBCURL(value string) jdbcURLInfo {
 	if alias := oracleTnsAliasName(descriptor); alias != "" {
 		return jdbcURLInfo{Kind: "tns", Database: alias}
 	}
-	// 下面的正则按 thin 前缀书写，统一归一后再匹配，因此 oci8 与 thin 共用一套解析。
+	// The regexes below are written for the thin prefix; input is normalised first, so oci8 and thin share one parser.
 	normalized := "jdbc:oracle:thin:@" + descriptor
 	if match := oracleJDBCServiceRegexp.FindStringSubmatch(normalized); len(match) == 4 {
 		return jdbcURLInfo{Kind: "service", Host: match[1], Port: parsePort(match[2]), Database: match[3]}
@@ -2044,10 +2044,10 @@ func parseOracleJDBCURL(value string) jdbcURLInfo {
 	return jdbcURLInfo{}
 }
 
-// oracleTnsAliasName 返回 `@` 之后、查询串之前的 TNS 别名；不是别名时返回空串。
+// oracleTnsAliasName returns the TNS alias after `@` and before any query string, or "" when it is not an alias.
 //
-// 判定与前端 parseOracleTnsConnectionString 保持一致：别名不含描述符括号、
-// 网络前缀（//）以及路径/端口分隔符（: / \）。
+// Matches the frontend's parseOracleTnsConnectionString: an alias contains no descriptor parentheses,
+// network prefix (//) or path/port separators (: / \).
 func oracleTnsAliasName(value string) string {
 	alias := value
 	if index := strings.IndexByte(alias, '?'); index >= 0 {
@@ -3254,12 +3254,20 @@ func (s *server) getColumnsWithIdentity(schema, table string, exactIdentity bool
 	if exactIdentity {
 		return s.getColumnsByName(schema, table)
 	}
+	_, columns, err := s.resolveTableColumns(schema, table)
+	return columns, err
+}
+
+// Return the dictionary name that supplied the columns so dependent DDL
+// cannot accidentally use a different spelling of the same request.
+func (s *server) resolveTableColumns(schema, table string) (string, []columnInfo, error) {
 	exact, uppercase, hasUppercaseFallback := oracleObjectNameCandidates(table)
-	result, err := s.getColumnsByName(schema, exact)
-	if err != nil || len(result) > 0 || !hasUppercaseFallback {
-		return result, err
+	columns, err := s.getColumnsByName(schema, exact)
+	if err != nil || len(columns) > 0 || !hasUppercaseFallback {
+		return exact, columns, err
 	}
-	return s.getColumnsByName(schema, uppercase)
+	columns, err = s.getColumnsByName(schema, uppercase)
+	return uppercase, columns, err
 }
 
 func (s *server) getColumnsByName(schema, table string) ([]columnInfo, error) {
@@ -3616,11 +3624,11 @@ func oracleSystemNotNullConstraint(kind string, generated sql.NullString, defini
 	return strings.EqualFold(matches[2], column.String)
 }
 
-// listConstraints returns primary key, unique, and check constraints for a
-// table. Oracle represents every NOT NULL column as a system-generated CHECK
-// constraint (e.g. "COL" IS NOT NULL); those are excluded here so the result
-// only contains constraints a user would recognize as such, matching how
-// tools like DBeaver/Navicat present Oracle constraints.
+// listConstraints returns primary key, unique, check, and system-generated
+// NOT NULL constraints for a table. Oracle represents every NOT NULL column as
+// a system-generated CHECK constraint (e.g. "COL" IS NOT NULL); those are
+// reported as "NOT NULL" so the constraints tab can show them alongside
+// user-defined CHECK constraints without mixing them into CHECK.
 func (s *server) listConstraints(schema, table string) ([]constraintInfo, error) {
 	return s.listConstraintsWithIdentity(schema, table, false)
 }
@@ -3670,7 +3678,6 @@ ORDER BY ac.CONSTRAINT_NAME, acc.POSITION`, []any{schema, table})
 	defer s.closeRows(rows)
 
 	byName := map[string]*constraintInfo{}
-	skipped := map[string]bool{}
 	order := []string{}
 	for rows.Next() {
 		var name, kind string
@@ -3679,22 +3686,19 @@ ORDER BY ac.CONSTRAINT_NAME, acc.POSITION`, []any{schema, table})
 		if err := rows.Scan(&name, &kind, &condition, &generated, &status, &deferrable, &deferred, &validated, &rely, &indexOwner, &indexName, &column, &position, &nullable); err != nil {
 			return nil, err
 		}
-		if skipped[name] {
-			continue
-		}
 		item := byName[name]
 		if item == nil {
 			definition := ""
 			if condition.Valid {
 				definition = strings.TrimSpace(condition.String)
 			}
+			constraintType := oracleConstraintTypeName(kind)
 			if oracleSystemNotNullConstraint(kind, generated, definition, column, nullable) {
-				skipped[name] = true
-				continue
+				constraintType = "NOT NULL"
 			}
 			item = &constraintInfo{
 				Name:              name,
-				ConstraintType:    oracleConstraintTypeName(kind),
+				ConstraintType:    constraintType,
 				Definition:        definition,
 				Columns:           []string{},
 				RefColumns:        []string{},
@@ -4191,7 +4195,9 @@ func (s *server) getTableDDLWithIdentity(schema, table, objectType string, porta
 				table,
 				schema,
 			).Scan(&ddl)
-			indexDDLs, _ = loadTableIndexDDLsFromConn(conn, schema, table)
+			if metadataErr == nil && strings.TrimSpace(ddl) != "" {
+				indexDDLs, _ = loadTableIndexDDLsFromConn(conn, schema, table)
+			}
 			return nil
 		})
 		if err != nil {
@@ -4217,14 +4223,27 @@ func (s *server) getTableDDLWithIdentity(schema, table, objectType string, porta
 			}
 			return "", errors.New("exact table DDL is unavailable")
 		}
-		fallback, fallbackErr := s.buildTableDDL(schema, table)
-		if fallbackErr != nil {
-			return "", fallbackErr
+		resolved, columns, err := s.resolveTableColumns(schema, table)
+		if err != nil {
+			return "", err
 		}
+		if len(columns) == 0 {
+			return "", fmt.Errorf("table not found: %s.%s", schema, table)
+		}
+		fallback := s.buildTableDDL(schema, resolved, columns)
 		if portable {
-			return s.appendTableDependentDDLWithIndexes(schema, table, fallback, indexDDLs), nil
+			// Resolve columns outside the pinned session so a single-connection
+			// pool can also load portable indexes for the resolved name.
+			err = withOraclePortableMetadataSession(db, func(conn *sql.Conn) error {
+				indexDDLs, _ = loadTableIndexDDLsFromConn(conn, schema, resolved)
+				return nil
+			})
+			if err != nil {
+				return "", err
+			}
+			return s.appendTableDependentDDLWithIndexes(schema, resolved, fallback, indexDDLs), nil
 		}
-		return s.appendTableDependentDDL(schema, table, fallback), nil
+		return s.appendTableDependentDDL(schema, resolved, fallback), nil
 	}
 	return "", err
 }
@@ -4583,14 +4602,63 @@ func (s *server) getViewSource(schema, name string) (string, error) {
 	return "", fmt.Errorf("view source not found: %s.%s", schema, viewName)
 }
 
-func (s *server) buildTableDDL(schema, table string) (string, error) {
-	columns, err := s.getColumns(schema, table)
+const oracleTableSupportingConstraintsSQL = `
+SELECT ac.CONSTRAINT_NAME, ac.CONSTRAINT_TYPE, ac.STATUS, acc.COLUMN_NAME
+FROM ALL_CONSTRAINTS ac
+JOIN ALL_CONS_COLUMNS acc ON acc.OWNER = ac.OWNER AND acc.CONSTRAINT_NAME = ac.CONSTRAINT_NAME
+WHERE ac.OWNER = :1 AND ac.TABLE_NAME = :2 AND ac.CONSTRAINT_TYPE IN ('P', 'U')
+ORDER BY CASE ac.CONSTRAINT_TYPE WHEN 'P' THEN 0 ELSE 1 END, ac.CONSTRAINT_NAME, acc.POSITION`
+
+type oracleTableSupportingConstraint struct {
+	name           string
+	constraintType string
+	disabled       bool
+	columns        []string
+}
+
+func (s *server) oracleTableSupportingConstraints(schema, table string) []oracleTableSupportingConstraint {
+	rows, err := s.queryRows(oracleTableSupportingConstraintsSQL, []any{schema, table})
 	if err != nil {
-		return "", err
+		return nil
 	}
-	if len(columns) == 0 {
-		return "", fmt.Errorf("table not found: %s.%s", schema, table)
+	defer s.closeRows(rows)
+	byName := map[string]*oracleTableSupportingConstraint{}
+	order := make([]string, 0)
+	for rows.Next() {
+		var name, kind, status, column sql.NullString
+		if err := rows.Scan(&name, &kind, &status, &column); err != nil {
+			return nil
+		}
+		if !name.Valid || !kind.Valid {
+			continue
+		}
+		item := byName[name.String]
+		if item == nil {
+			item = &oracleTableSupportingConstraint{
+				name:           name.String,
+				constraintType: strings.ToUpper(strings.TrimSpace(kind.String)),
+				disabled:       status.Valid && strings.EqualFold(strings.TrimSpace(status.String), "DISABLED"),
+			}
+			byName[name.String] = item
+			order = append(order, name.String)
+		}
+		if column.Valid && strings.TrimSpace(column.String) != "" {
+			item.columns = append(item.columns, column.String)
+		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil
+	}
+	result := make([]oracleTableSupportingConstraint, 0, len(order))
+	for _, name := range order {
+		if len(byName[name].columns) > 0 {
+			result = append(result, *byName[name])
+		}
+	}
+	return result
+}
+
+func (s *server) buildTableDDL(schema, table string, columns []columnInfo) string {
 	var builder strings.Builder
 	builder.WriteString("CREATE TABLE ")
 	builder.WriteString(quoteIdentifier(schema))
@@ -4613,19 +4681,45 @@ func (s *server) buildTableDDL(schema, table string) (string, error) {
 			builder.WriteString(" NOT NULL")
 		}
 	}
-	primary := make([]string, 0)
-	for _, column := range columns {
-		if column.IsPrimaryKey {
-			primary = append(primary, quoteIdentifier(column.Name))
+	// Keep the real constraint names: system-generated names such as
+	// SYS_C... are what ALL_CONSTRAINTS reports, and independent-index
+	// separation matches the DDL's constraints against that dictionary.
+	constraints := s.oracleTableSupportingConstraints(schema, table)
+	for _, constraint := range constraints {
+		kind := "UNIQUE"
+		if constraint.constraintType == "P" {
+			kind = "PRIMARY KEY"
+		}
+		quoted := make([]string, len(constraint.columns))
+		for i, column := range constraint.columns {
+			quoted[i] = quoteIdentifier(column)
+		}
+		builder.WriteString(",\n  CONSTRAINT ")
+		builder.WriteString(quoteIdentifier(constraint.name))
+		builder.WriteByte(' ')
+		builder.WriteString(kind)
+		builder.WriteString(" (")
+		builder.WriteString(strings.Join(quoted, ", "))
+		builder.WriteByte(')')
+		if constraint.disabled {
+			builder.WriteString(" DISABLE")
 		}
 	}
-	if len(primary) > 0 {
-		builder.WriteString(",\n  PRIMARY KEY (")
-		builder.WriteString(strings.Join(primary, ", "))
-		builder.WriteByte(')')
+	if len(constraints) == 0 {
+		primary := make([]string, 0)
+		for _, column := range columns {
+			if column.IsPrimaryKey {
+				primary = append(primary, quoteIdentifier(column.Name))
+			}
+		}
+		if len(primary) > 0 {
+			builder.WriteString(",\n  PRIMARY KEY (")
+			builder.WriteString(strings.Join(primary, ", "))
+			builder.WriteByte(')')
+		}
 	}
 	builder.WriteString("\n)")
-	return builder.String(), nil
+	return builder.String()
 }
 
 func oracleColumnTypeDDL(column columnInfo) string {

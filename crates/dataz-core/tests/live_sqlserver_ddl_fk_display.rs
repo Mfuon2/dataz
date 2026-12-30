@@ -2,7 +2,7 @@
 //! foreign key: `sys.foreign_keys.delete_referential_action` /
 //! `update_referential_action` are `tinyint` and used to be read with
 //! `row.get::<i32>()`, which panicked inside tiberius and aborted the process
-//! (the desktop app crashed on "查看 DDL" and on the hover DDL preview).
+//! (the desktop app crashed on "View DDL" and on the hover DDL preview).
 
 use dataz_core::connection::AppState;
 use dataz_core::models::connection::{ConnectionConfig, DatabaseType};

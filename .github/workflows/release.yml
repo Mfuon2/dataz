@@ -7,6 +7,10 @@ on:
         description: Must match the automatically created tag
         type: string
         required: true
+      release_agents:
+        description: "Publish changed drivers from this stable-source beta to the shared registry"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +24,9 @@ env:
 
 jobs:
   release-ready:
+    outputs:
+      agent_tag: ${{ steps.agents.outputs.tag }}
+      agent_sha: ${{ steps.agents.outputs.sha }}
     if: github.repository == 'Mfuon2/dataz' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +41,59 @@ jobs:
           branch=stable
           if [[ "$RELEASE_TAG" == *-beta.* ]]; then branch=beta; fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq .sha)" == "$GITHUB_SHA" ]]
+
+      - name: Validate requested agent release source
+        if: inputs.release_agents && (github.repository != 'Mfuon2/dataz' || github.ref_type != 'tag' || github.ref_name != inputs.release_tag || !contains(inputs.release_tag, '-beta.'))
+        run: |
+          echo "::error::For driver publication, dispatch on the upstream beta tag matching release_tag."
+          exit 1
+
+      - name: Checkout daily beta with agent history
+        id: beta-source
+        if: contains(inputs.release_tag, '-beta.')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect unpublished driver changes
+        id: agents
+        if: steps.beta-source.outcome == 'success'
+        env:
+          VERIFY_EXISTING_AGENTS: ${{ !inputs.release_agents }}
+        run: node .github/scripts/plan-beta-agents.mjs
+      # The default GITHUB_TOKEN would suppress the agents-v* push workflow.
+      - name: Create Dataz bot tag token
+        id: agent-token
+        if: steps.agents.outputs.create == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ vars.DBX_BOT_APP_ID }}
+          private-key: ${{ secrets.DBX_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: dataz
+          permission-contents: write
+          permission-workflows: write
+      - name: Trigger Agents Release at the beta commit
+        if: steps.agents.outputs.create == 'true'
+        env:
+          GH_TOKEN: ${{ steps.agent-token.outputs.token }}
+          AGENT_TAG: ${{ steps.agents.outputs.tag }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$AGENT_TAG" -f "sha=$GITHUB_SHA"
+
+  kylin-beta:
+    # Upload to the same draft as the desktop matrix. Stable packages are
+    # rebuilt by Publish Packages, including for plain version tags.
+    permissions:
+      contents: write
+    needs: release-ready
+    if: contains(inputs.release_tag || github.ref_name, '-beta.')
+    uses: ./.github/workflows/kylin-compat.yml
+    with:
+      release_tag: ${{ inputs.release_tag || github.ref_name }}
+      source_ref: ${{ inputs.release_tag || github.ref }}
+
 
   build:
     environment: ${{ startsWith(matrix.platform, 'macos') && 'dataz-apple' || 'dataz-r2' }}
@@ -539,10 +599,11 @@ jobs:
           overwrite: true
 
   publish:
-    needs: sign-updater
+    needs: [release-ready, sign-updater]
     if: always() && !cancelled() && needs.sign-updater.result == 'success' && github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -553,6 +614,53 @@ jobs:
         with:
           name: signed-dataz
           path: assets
+      # Let the two builds run in parallel. A versioned GitHub release exists
+      # before asset upload and registry promotion, so check the workflow result.
+      - name: Wait for the matching Agents Release ${{ needs.release-ready.outputs.agent_tag }} at ${{ needs.release-ready.outputs.agent_sha }}
+        if: contains(inputs.release_tag, '-beta.')
+        timeout-minutes: 60
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AGENT_TAG: ${{ needs.release-ready.outputs.agent_tag }}
+          AGENT_SHA: ${{ needs.release-ready.outputs.agent_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${AGENT_TAG:?Missing agent release tag}" "${AGENT_SHA:?Missing agent release commit}"
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/agents-release.yml/runs?head_sha=$AGENT_SHA"
+          for attempt in {1..120}; do
+            run="$(gh api "$endpoint" | jq -c --arg tag "$AGENT_TAG" --arg sha "$AGENT_SHA" \
+              '[.workflow_runs[] | select(.head_branch == $tag and .head_sha == $sha)] |
+               (map(select(.event == "push"))[0] // map(select(.conclusion == "success"))[0] // .[0])')"
+            if [[ "$run" == null && "$attempt" -ge 5 ]]; then
+              echo "::error::No Agents Release run found for $AGENT_TAG at $AGENT_SHA. Check the tag's publication before retrying publish."
+              exit 1
+            fi
+            if [[ "$(jq -r .status <<<"$run")" == completed ]]; then
+              echo "$AGENT_TAG: $(jq -r '.html_url, .conclusion' <<<"$run")"
+              if [[ "$(jq -r .conclusion <<<"$run")" == success ]]; then exit 0; fi
+              echo "::error::Recover $AGENT_TAG before retrying this beta."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for $AGENT_TAG."
+          exit 1
+
+      - name: Check that the signed registry reached the shared release
+        if: contains(inputs.release_tag, '-beta.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENT_TAG: ${{ needs.release-ready.outputs.agent_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tag in "$AGENT_TAG" agents-latest; do
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "agent-registry.signed.json" and .size > 0) | .digest' > "$RUNNER_TEMP/$tag.digest"
+            grep -Eq '^sha256:[0-9a-f]{64}$' "$RUNNER_TEMP/$tag.digest"
+          done
+          cmp "$RUNNER_TEMP/$AGENT_TAG.digest" "$RUNNER_TEMP/agents-latest.digest"
+
       - name: Publish signed GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -742,7 +850,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            deploy/dockerhub
       - name: Ensure Skopeo is available
         run: |
           if ! command -v skopeo >/dev/null; then
@@ -783,3 +893,16 @@ jobs:
           for channel in "${channels[@]}"; do
             skopeo copy --all --preserve-digests "$source" "docker://$HUB:$channel"
           done
+      # The Docker Hub token only reaches release tags (dataz-dockerhub allows v*), so
+      # the overview is refreshed here from the released README. A failure must never
+      # fail the release: the image is already published by this point.
+      - name: Publish the Docker Hub overview
+        if: steps.login.outputs.ready == 'true' && !contains(github.ref_name, '-beta.')
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: mfuon2/dataz
+          short-description: Self-hosted Dataz Web, a database IDE for 89 database types
+          readme-filepath: ./deploy/dockerhub/README.md

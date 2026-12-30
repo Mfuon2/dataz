@@ -46,7 +46,7 @@ function mount(options: Partial<{ plan: OracleRoutineRenamePlan | null; drafts: 
 
 describe("Oracle routine rename preview", () => {
   beforeEach(async () => {
-    await setLocale("zh-CN");
+    await setLocale("ja");
   });
   afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
 

@@ -32,12 +32,12 @@ const SKILL_BODY_SENTINEL = "Always prefix reviews with EXPLAIN checks.";
 
 // Rendered through the real formatter so the test pins the prompt/catalog
 // integration rather than a hand-written copy of the listing text.
-function listing(isZh = false): string[] {
-  return buildSkillListingLines(buildSkillListing({ skills: catalog, selectedIds: ["d-abc123"] }), isZh);
+function listing(): string[] {
+  return buildSkillListingLines(buildSkillListing({ skills: catalog, selectedIds: ["d-abc123"] }));
 }
 
-// buildSystemPrompt picks zh/en copy via currentLocale(); pin to en so the
-// English-string assertions are deterministic regardless of the host OS locale.
+// Pin the UI locale to English so the assertions are deterministic
+// regardless of the host OS locale.
 beforeAll(async () => {
   await setLocale("en");
 });
@@ -53,17 +53,6 @@ describe("skill listing prompt injection", () => {
       expect(prompt).toContain("were chosen explicitly by the user");
       expect(prompt).not.toContain("<ai-skill");
       expect(prompt).not.toContain(SKILL_BODY_SENTINEL);
-    }
-  });
-
-  it("injects the zh listing header for zh locale", async () => {
-    await setLocale("zh-CN");
-    try {
-      const prompt = buildSystemPrompt("general", context(), "ask", { skillListing: listing(true) });
-      expect(prompt).toContain("## 可用 Skills（按需加载）");
-      expect(prompt).toContain("由用户显式选择");
-    } finally {
-      await setLocale("en");
     }
   });
 

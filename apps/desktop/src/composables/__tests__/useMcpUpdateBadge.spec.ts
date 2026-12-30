@@ -72,21 +72,21 @@ beforeEach(() => {
 });
 
 describe("useMcpUpdateBadge", () => {
-  it("更新通知关闭时不发起检查", async () => {
+  it("doesn't check when update notifications are off", async () => {
     const badge = makeBadge(false);
     await badge.refreshMcpUpdateStatus();
     expect(mockedCheck).not.toHaveBeenCalled();
     expect(badge.mcpUpdateAvailable.value).toBe(false);
   });
 
-  it("update_available 为真时置亮红点", async () => {
+  it("lights the red dot when update_available is true", async () => {
     mockedCheck.mockResolvedValue(makeStatus(true));
     const badge = makeBadge(true);
     await badge.refreshMcpUpdateStatus();
     expect(badge.mcpUpdateAvailable.value).toBe(true);
   });
 
-  it("更新后通过事件 payload 清除红点", () => {
+  it("clears the red dot via the event payload after updating", () => {
     const badge = makeBadge(true);
     badge.applyMcpStatus(true);
     expect(badge.mcpUpdateAvailable.value).toBe(true);
@@ -94,21 +94,21 @@ describe("useMcpUpdateBadge", () => {
     expect(badge.mcpUpdateAvailable.value).toBe(false);
   });
 
-  it("乱序响应保护：旧请求晚返回不覆盖新结果", async () => {
+  it("out-of-order protection: a late old request doesn't overwrite the newer result", async () => {
     const pending = deferred<McpServerStatus>();
     mockedCheck.mockReturnValueOnce(pending.promise);
     const badge = makeBadge(true);
     const refreshA = badge.refreshMcpUpdateStatus();
-    // 用户升级，事件回传 false，使在途的请求 A 失效
+    // The user upgrades and the event returns false, invalidating in-flight request A
     badge.handleMcpStatusChanged(new CustomEvent("dbx:mcp-status-changed", { detail: { updateAvailable: false } }));
     expect(badge.mcpUpdateAvailable.value).toBe(false);
-    // 旧请求 A 晚返回 true（升级前的状态），必须被忽略
+    // Old request A returns true late (the pre-upgrade state) and must be ignored
     pending.resolve(makeStatus(true));
     await refreshA;
     expect(badge.mcpUpdateAvailable.value).toBe(false);
   });
 
-  it("忽略早于当前根组件请求的设置页事件", async () => {
+  it("ignores settings page events older than the current root component request", async () => {
     const settingsRequestId = beginMcpStatusRequest();
     const pending = deferred<McpServerStatus>();
     mockedCheck.mockReturnValueOnce(pending.promise);
@@ -123,7 +123,7 @@ describe("useMcpUpdateBadge", () => {
     expect(badge.mcpUpdateAvailable.value).toBe(true);
   });
 
-  it("registry 结果未知时保留已知红点", async () => {
+  it("keeps a known red dot when the registry result is unknown", async () => {
     mockedCheck.mockResolvedValue(makeStatus(false, { latest_version: null }));
     const badge = makeBadge(true);
     badge.applyMcpStatus(true);
@@ -133,14 +133,14 @@ describe("useMcpUpdateBadge", () => {
     expect(badge.mcpUpdateAvailable.value).toBe(true);
   });
 
-  it("Web 端（非桌面）不发起检查", async () => {
+  it("doesn't check on the web (non-desktop)", async () => {
     const badge = makeBadge(true, false);
     await badge.refreshMcpUpdateStatus();
     expect(mockedCheck).not.toHaveBeenCalled();
     expect(badge.mcpUpdateAvailable.value).toBe(false);
   });
 
-  it("组件更新窗口内暂停后台轮询", async () => {
+  it("pauses background polling during the component update window", async () => {
     mockedCheck.mockResolvedValue(makeStatus(true));
     const badge = makeDeferrableBadge(() => true);
     badge.applyMcpStatus(false);
@@ -151,7 +151,7 @@ describe("useMcpUpdateBadge", () => {
     expect(badge.mcpUpdateAvailable.value).toBe(false);
   });
 
-  it("权威状态切换使在途轮询失效，晚返回的旧快照不会重新点亮入口", async () => {
+  it("an authoritative state change invalidates in-flight polls, so a late old snapshot doesn't relight the entry", async () => {
     const pending = deferred<McpServerStatus>();
     mockedCheck.mockReturnValueOnce(pending.promise);
     let defer = false;
@@ -160,19 +160,19 @@ describe("useMcpUpdateBadge", () => {
     const refresh = badge.refreshMcpUpdateStatus();
     expect(mockedCheck).toHaveBeenCalledOnce();
 
-    // 组件更新安装完成：权威来源确认无更新，并使在途轮询失效。
+    // Component update install finished: the authoritative source confirms no update and invalidates in-flight polls.
     defer = true;
     badge.applyMcpStatus(false);
     badge.invalidateMcpUpdateStatus();
 
-    // 更新前的旧快照晚返回，必须被忽略。
+    // The old pre-update snapshot returns late and must be ignored.
     pending.resolve(makeStatus(true));
     await refresh;
 
     expect(badge.mcpUpdateAvailable.value).toBe(false);
   });
 
-  it("无 payload 的事件回退到重新检查", async () => {
+  it("falls back to rechecking for an event without payload", async () => {
     mockedCheck.mockResolvedValue(makeStatus(true));
     const badge = makeBadge(true);
     badge.handleMcpStatusChanged(new CustomEvent("dbx:mcp-status-changed"));

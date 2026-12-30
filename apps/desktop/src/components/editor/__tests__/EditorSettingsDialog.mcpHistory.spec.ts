@@ -6,7 +6,7 @@ import { History } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import dialogSource from "../EditorSettingsDialog.vue?raw";
 
 // Mount the actual transport header with real tabs/buttons, without loading
@@ -21,7 +21,7 @@ afterEach(() => cleanup.splice(0).forEach((unmount) => unmount()));
 describe("MCP transport header", () => {
   it.each([
     ["en", en.settings],
-    ["zh-CN", zhCN.settings],
+    ["ja", ja.settings],
   ])("keeps the history action available in both transports with an accessible name in %s", async (_locale, messages) => {
     const settings = messages as Record<string, string>;
     const mcpTransportTab = ref("stdio");

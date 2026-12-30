@@ -181,7 +181,7 @@ describe("settings search", () => {
   });
 
   it("indexes the global connection/query timeouts under editor settings (#13233)", () => {
-    // 全局超时现已在设置页展示（issue #13233），设置搜索需要索引这两个控件。
+    // The global timeouts are now shown on the settings page (issue #13233), so settings search must index both controls.
     expect(SETTINGS_SEARCH_DEFINITIONS.map((definition) => definition.id)).toContain("editor-global-connect-timeout");
     expect(SETTINGS_SEARCH_DEFINITIONS.map((definition) => definition.id)).toContain("editor-global-query-timeout");
   });
@@ -247,10 +247,10 @@ describe("settings search", () => {
   });
 
   it("points the debug logging result at the About tab that renders the switch", () => {
-    // The 启用调试日志 switch (id="debug-logging-enabled") is rendered inside the
+    // The "Enable debug logging" switch (id="debug-logging-enabled") is rendered inside the
     // About section, next to the debug log copy/download/clear actions. The
     // search entry used to claim "appearance", so picking the result switched
-    // to 外观 and never revealed the control (regression from #10308).
+    // to Appearance and never revealed the control (regression from #10308).
     expect(SETTINGS_SEARCH_DEFINITIONS).toContainEqual({
       id: "about-debug-logs",
       category: "about",
@@ -507,5 +507,19 @@ describe("settings search", () => {
   it("indexes the clauseNewline option under the SQL formatter layout style entry", () => {
     const layoutStyleDef = SETTINGS_SEARCH_DEFINITIONS.find((definition) => definition.id === "formatter-layout-style");
     expect(layoutStyleDef?.keywordKeys).toContain("settings.sqlFormatterLayoutStyleClauseNewline");
+  });
+
+  it("finds duplicate tab title mode by its 'none' option label", () => {
+    const entries = resolveSettingsSearchEntries(
+      SETTINGS_SEARCH_DEFINITIONS,
+      { isWeb: false, visibleCategories: allCategories },
+      (key) =>
+        ({
+          "settings.duplicateTabTitleMode": "重名标签页的区分方式",
+          "settings.duplicateTabTitleModeNone": "不区分",
+        })[key] ?? key,
+      categoryLabels,
+    );
+    expect(searchSettings(entries, "不区分", "zh-CN")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "navigation-duplicate-tab-title-mode", category: "navigation", targetId: "navigation" })]));
   });
 });

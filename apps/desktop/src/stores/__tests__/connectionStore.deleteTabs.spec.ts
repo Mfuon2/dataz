@@ -32,7 +32,7 @@ function installApiMocks() {
     deleteTableVGroupsForConnection: vi.fn().mockResolvedValue(undefined),
     saveOpenTabsState: vi.fn().mockResolvedValue(undefined),
     loadOpenTabsState: vi.fn().mockResolvedValue(null),
-    // 关闭页签会顺带回收结果/客户端会话；缺失的导出会让清理路径报错刷屏。
+    // Closing tabs also releases results/client sessions; a missing export makes the cleanup path spam errors.
     closeQuerySession: vi.fn().mockResolvedValue(undefined),
     closeClientConnectionSession: vi.fn().mockResolvedValue(undefined),
     connectionDatabaseInfo: vi.fn().mockResolvedValue(undefined),
@@ -93,7 +93,7 @@ describe("connectionStore delete-time tab handling", () => {
     expect(queryStore.tabs.some((tab) => tab.id === sqlId)).toBe(true);
     expect(queryStore.tabs.some((tab) => tab.id === dataId)).toBe(false);
     const kept = queryStore.tabs.find((tab) => tab.id === sqlId);
-    // 页签仍指向已删除的连接，但记录了原连接名，供新建同名连接重绑。
+    // The tab still points to the deleted connection but records the original connection name, so a new connection with the same name can rebind it.
     expect(kept?.connectionId).toBe("conn-a");
     expect(kept?.detachedConnectionName).toBe("prod");
     expect(settingsStore.editorSettings.rememberedConnectionDatabases.prod).toEqual({ database: "app", dbType: "postgres" });
@@ -155,14 +155,14 @@ describe("connectionStore delete-time tab handling", () => {
     store.connections = [pgConnection("conn-a", "prod", "app")];
     const queryStore = useQueryStore();
     const defaultDbTab = queryStore.createTab("conn-a", "app", "draft.sql", "query");
-    // 页签可能指向该连接下的另一个库，重绑不应改写它的执行上下文。
+    // The tab may point to another database under that connection; rebinding must not rewrite its execution context.
     const otherDbTab = queryStore.createTab("conn-a", "reporting", "report.sql", "query");
     const noDbTab = queryStore.createTab("conn-a", "", "scratch.sql", "query");
 
     await store.removeConnection("conn-a");
     expect(queryStore.tabs.some((tab) => tab.id === defaultDbTab)).toBe(true);
 
-    // 新建同名连接（表单未填数据库）时，回填记住的数据库并把脱离页签重绑过来。
+    // When a same-name connection is created (no database in the form), fill in the remembered database and rebind the detached tab.
     await store.addConnection(pgConnection("conn-b", "prod"));
 
     expect(store.getConfig("conn-b")?.database).toBe("app");
@@ -171,7 +171,7 @@ describe("connectionStore delete-time tab handling", () => {
     expect(rebound?.database).toBe("app");
     expect(rebound?.detachedConnectionName).toBeUndefined();
     expect(queryStore.tabs.find((tab) => tab.id === otherDbTab)).toMatchObject({ connectionId: "conn-b", database: "reporting" });
-    // 页签没有库时才回落到新连接的默认库。
+    // Only when the tab has no database does it fall back to the new connection's default database.
     expect(queryStore.tabs.find((tab) => tab.id === noDbTab)).toMatchObject({ connectionId: "conn-b", database: "app" });
   });
 
@@ -191,11 +191,11 @@ describe("connectionStore delete-time tab handling", () => {
 
     await store.removeConnection("conn-a");
 
-    // 删除连接不能静默丢掉未保存的草稿：先弹保存/放弃确认，而不是直接关掉。
+    // Deleting a connection must not silently drop unsaved drafts: ask to save/discard first instead of closing directly.
     expect(queryStore.showCloseConfirm).toBe(true);
     expect(queryStore.pendingCloseTabId).toBe(dirtyId);
 
-    // 用户在确认框里选择取消时页签会留下，此时它仍带着原连接名，可被新建的同名连接接管。
+    // If the user cancels in the confirm dialog the tab stays; it still carries the original connection name and can be taken over by a new same-name connection.
     expect(queryStore.tabs.find((tab) => tab.id === dirtyId)?.detachedConnectionName).toBe("prod");
 
     queryStore.forceCloseAllPendingTabs();
@@ -217,11 +217,11 @@ describe("connectionStore delete-time tab handling", () => {
     const sqlId = queryStore.createTab("conn-a", "app", "draft.sql", "query");
     await store.removeConnection("conn-a");
 
-    // "test" 这类名字常被不同数据库类型复用；跨类型回填会把无意义的库名写进新连接配置。
+    // Names like "test" are often reused across database types; filling in across types would write a meaningless database name into the new connection config.
     await store.addConnection({ ...pgConnection("conn-b", "test"), db_type: "sqlite", driver_profile: "sqlite" } as ConnectionConfig);
 
     expect(store.getConfig("conn-b")?.database).toBeUndefined();
-    // 页签重绑只看连接名，与类型无关。
+    // Tab rebinding only looks at the connection name, not the type.
     expect(queryStore.tabs.find((tab) => tab.id === sqlId)?.connectionId).toBe("conn-b");
   });
 
@@ -243,7 +243,7 @@ describe("connectionStore delete-time tab handling", () => {
 
     await store.removeConnection("conn-a");
 
-    // SQL 页签按策略保留；未保存的表结构草稿仍要先确认，不能静默丢弃。
+    // SQL tabs are kept per the policy; unsaved table-structure drafts still need confirmation and must not be silently dropped.
     expect(queryStore.tabs.some((tab) => tab.id === sqlId)).toBe(true);
     expect(queryStore.showCloseConfirm).toBe(true);
     expect(queryStore.pendingCloseTabId).toBe(structureId);
@@ -267,7 +267,7 @@ describe("connectionStore delete-time tab handling", () => {
 
     await store.removeConnection("conn-a");
 
-    // 连表格页签也保留，且结果不被清空（对应断开设置里的「不关闭相关页签」）。
+    // Table tabs are kept too, and their results are not cleared (matches the "Don't close related tabs" disconnect setting).
     expect(queryStore.tabs.map((tab) => tab.id)).toEqual([sqlId, dataId]);
     expect(queryStore.tabs.find((tab) => tab.id === sqlId)?.result).toBeDefined();
     expect(queryStore.tabs.find((tab) => tab.id === sqlId)?.detachedConnectionName).toBe("prod");
@@ -280,7 +280,7 @@ describe("connectionStore delete-time tab handling", () => {
     const { useQueryStore } = await import("@/stores/queryStore");
     const { useSettingsStore } = await import("@/stores/settingsStore");
     const settingsStore = useSettingsStore();
-    // 走设置面板真实使用的写入路径（而不是直接改字段），确保草稿/patch/归一化链路都覆盖。
+    // Use the write path the settings panel really uses (not a direct field change) so the draft/patch/normalization chain is covered.
     settingsStore.updateEditorSettings({ deleteConnectionTabHandlingMode: "keep-all-tabs", rememberConnectionDatabaseOnDelete: true });
     expect(settingsStore.editorSettings.deleteConnectionTabHandlingMode).toBe("keep-all-tabs");
 
@@ -290,7 +290,7 @@ describe("connectionStore delete-time tab handling", () => {
     const sqlId = queryStore.createTab("conn-a", "app", "draft.sql", "query");
     queryStore.updateSql(sqlId, "select 1;");
 
-    // 真实删除流程：removeConnections 应用删除策略，随后 disconnect 只清会话。
+    // Real delete flow: removeConnections applies the delete policy, then disconnect only clears the session.
     await store.removeConnections(["conn-a"]);
     await store.disconnect("conn-a", { skipTabHandling: true });
 
@@ -314,13 +314,13 @@ describe("connectionStore delete-time tab handling", () => {
 
     await store.removeConnection("conn-a");
 
-    // 三个页签都保留，且都要记录原连接名——非 SQL 页签漏标记就会一直指向已删除的连接。
+    // All three tabs are kept and all must record the original connection name; a non-SQL tab missing the marker would keep pointing to the deleted connection.
     expect(queryStore.tabs.map((tab) => tab.id).sort()).toEqual([sqlId, dataId, structureId].sort());
     for (const id of [sqlId, dataId, structureId]) {
       expect(queryStore.tabs.find((tab) => tab.id === id)?.detachedConnectionName).toBe("prod");
     }
 
-    // DeepLink 打开连接弹窗、用户保存后走的就是 addConnection。
+    // Saving the connection dialog opened by a DeepLink goes through addConnection.
     await store.addConnection(pgConnection("conn-b", "prod", "app"));
 
     for (const id of [sqlId, dataId, structureId]) {

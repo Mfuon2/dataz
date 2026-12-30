@@ -42,7 +42,7 @@ describe("applySqlKeywordCase", () => {
     // upper-cased both columns — the exact corruption this must avoid.
     await expect(convert("select by, key from t group by by", "upper", "postgres")).resolves.toBe("SELECT by, key FROM t GROUP BY by");
     // MySQL genuinely reserves `by`/`key`, and its own formatter upper-cases
-    // them too; matching 格式化 is the contract here.
+    // them too; matching Format's output is the contract here.
     await expect(convert("select by, key from t group by by", "upper", "mysql")).resolves.toBe("SELECT BY, KEY FROM t GROUP BY BY");
   });
 

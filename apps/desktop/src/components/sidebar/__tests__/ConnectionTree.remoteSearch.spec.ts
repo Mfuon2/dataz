@@ -11,7 +11,7 @@ import type { TreeNode } from "@/types/database";
 import { runSidebarSearchTasks } from "../sidebarSearchTaskRunner";
 import { compileConnectionTreeTestScript } from "./connectionTreeTestScript";
 
-const compiled = compileConnectionTreeTestScript(["globalSearchConnectionRoots", "loadGlobalRemoteSearchResults", "isGlobalTableIndexParent", "discoverGlobalSearchChildren", "globalSearchContext", "remoteSearchResults"]);
+const compiled = compileConnectionTreeTestScript(["globalSearchConnectionRoots", "globalSearchDatabaseScope", "loadGlobalRemoteSearchResults", "isGlobalTableIndexParent", "discoverGlobalSearchChildren", "globalSearchContext", "remoteSearchResults"]);
 const cleanups: Array<() => void> = [];
 
 beforeEach(() => vi.useFakeTimers());
@@ -40,6 +40,10 @@ function mountSearch() {
   });
   const toast = vi.fn();
   const bindings = {
+    // "Search only the selected database" is off and nothing is selected.
+    selectedSearchDatabase: ref(undefined),
+    searchOnlySelectedDatabase: ref(false),
+    activeSearchDatabase: ref(undefined),
     ref,
     computed,
     searchQuery,

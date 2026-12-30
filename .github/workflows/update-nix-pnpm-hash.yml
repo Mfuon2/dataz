@@ -25,8 +25,8 @@ concurrency:
 
 jobs:
   update:
-    # 这条流水线用上游的 owner PAT 往受保护的 main 推 hash 更新，
-    # fork 不该跑它，否则 fork 的 main 会被推离上游镜像（同 contributors.yml）。
+    # This workflow pushes hash updates to the protected main branch with the upstream owner PAT.
+    # Forks must not run it, or their main drifts from the upstream mirror (same as contributors.yml).
     if: github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-22.04
     steps:

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { createGitHubClient, detectIssueCommand, findEligibleMergedPullRequest, handleIssueCommand } from "./issue-commands.mjs";
 
-const repository = "t8y2/dbx";
+const repository = "Mfuon2/dataz";
 
 function issueContext(overrides = {}) {
   return {

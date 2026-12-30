@@ -338,8 +338,8 @@ describe("PluginContributionsPanel external links", () => {
   it("hands GitHub and homepage clicks to the desktop shell without selecting the card", async () => {
     const linkedCatalog = catalog("first", ["linked"]);
     Object.assign(linkedCatalog.catalog!.plugins[0], {
-      source: "https://github.com/dbxio/linked",
-      homepage: "https://dbxio.com/plugins/linked",
+      source: "https://github.com/example/linked",
+      homepage: "https://example.com/plugins/linked",
     });
     state.catalogResults = [linkedCatalog];
     state.marketplaceViewMode = "grid";
@@ -356,7 +356,7 @@ describe("PluginContributionsPanel external links", () => {
     homepageButton.click();
     await vi.waitFor(() => expect(mocks.openExternal).toHaveBeenCalledTimes(2));
 
-    expect(mocks.openExternal.mock.calls).toEqual([["https://github.com/dbxio/linked"], ["https://dbxio.com/plugins/linked"]]);
+    expect(mocks.openExternal.mock.calls).toEqual([["https://github.com/example/linked"], ["https://example.com/plugins/linked"]]);
     expect(cardClick).not.toHaveBeenCalled();
   });
 });
@@ -1347,7 +1347,7 @@ describe("PluginContributionsPanel narrow-pane layout contracts", () => {
   // #10582: the plugin center is mounted in the editor-content pane, whose width is independent of the
   // window (window minWidth is 900, but the sidebar or a split group can leave the pane far narrower).
   // A viewport breakpoint therefore keys the layout off the wrong width: the marketplace toolbar row
-  // overflowed its scroller and 批量管理 / 刷新 left the visible area (measured 155px overflow at a 650px
+  // overflowed its scroller and Bulk manage / Refresh left the visible area (measured 155px overflow at a 650px
   // pane). happy-dom cannot measure layout, so this guards the class contract the measurement rig
   // validates — same style as the #10444 grid guard above.
   it("keeps the marketplace toolbar compact and wraps within the panel", () => {
@@ -1893,7 +1893,7 @@ describe("PluginContributionsPanel uninstall with dependent connections", () => 
 
     await state.uninstallSelectedPlugin();
 
-    // 该消息命中 backend-errors 的 pattern，走 t(key, params) 而不是原始消息直传。
+    // This message matches a backend-errors pattern, so it goes through t(key, params) instead of passing the raw message through.
     expect(mocks.toast).toHaveBeenLastCalledWith('pluginPlatform.uninstallBlockedByConnections:{"plugin":"a","labels":"待办 Todo"}', 5000);
   });
 });
@@ -1913,7 +1913,7 @@ describe("PluginContributionsPanel uninstall cascade locking and batch skip", ()
     await flushUi();
     expect(state.mutationRunning).toBe(true);
 
-    // 连接删除在途时，单个卸载必须被 mutationRunning 挡住，不能开第二个对话框或重复删除。
+    // While a connection delete is in flight, a single uninstall must be blocked by mutationRunning: no second dialog or duplicate delete.
     await state.uninstallSelectedPlugin();
     expect(state.uninstallDependents).toBeNull();
     expect(mocks.removeConnections).toHaveBeenCalledTimes(1);

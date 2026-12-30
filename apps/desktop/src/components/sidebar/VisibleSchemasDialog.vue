@@ -140,7 +140,7 @@ function selectAll() {
 }
 
 function selectFiltered() {
-  // 与可见数据库弹窗一致：直接选中当前搜索结果，省掉“先取消全选再逐个勾选”（#15109）。
+  // Same as the visible databases dialog: select the current search results directly, skipping "deselect all, then check one by one" (#15109).
   selectedNames.value = new Set(filteredSchemaNames.value);
 }
 

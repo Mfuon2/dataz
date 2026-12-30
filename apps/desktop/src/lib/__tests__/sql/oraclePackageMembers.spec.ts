@@ -68,9 +68,9 @@ END P;`;
 
   it("reuses the last parse so the outline and the cursor jump tokenize once", () => {
     const first = oraclePackageMemberEntries(PACKAGE_BODY);
-    // 同一份源码（大包体 tokenize 一次约 180ms，两个调用方各跑一次就是两倍）。
+    // the same source (tokenizing a large package body takes about 180ms; two callers each doing it doubles that).
     expect(oraclePackageMemberEntries(PACKAGE_BODY)).toBe(first);
-    // 内容变了必须重新解析，不能把上一份结果端出来。
+    // Changed content must be reparsed, never served from the previous result.
     const edited = PACKAGE_BODY.replace("LOAD_SHIPMENTS", "LOAD_SHIPMENTS_V2");
     const second = oraclePackageMemberEntries(edited);
     expect(second).not.toBe(first);
@@ -201,9 +201,9 @@ END P;`;
   });
 
   it("matches a dictionary signature against a body that omits the mode and type owner", () => {
-    // 真机形状（SCOTT.SALES_PKG）：包体写 `V0   ID_LIST_TYPE`（不写 IN、不带 owner）、
-    // 参数表跨多行，而数据字典给的是 `V0 IN SCOTT.ID_LIST_TYPE`。消歧只比形参名，
-    // 所以两边对得上；用类型文本匹配就会在这里落空。
+    // Real-world shape (SCOTT.SALES_PKG): the body writes `V0   ID_LIST_TYPE` (no IN, no owner),
+    // the parameter list spans lines, and the data dictionary gives `V0 IN SCOTT.ID_LIST_TYPE`. Disambiguation compares only parameter names,
+    // so both sides line up; matching on type text would fail here.
     const source = `CREATE OR REPLACE PACKAGE BODY SCOTT.SALES_PKG AS
   PROCEDURE LOAD_FEEDS(V0   ID_LIST_TYPE,
                        IRET OUT VARCHAR2,
