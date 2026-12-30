@@ -2685,7 +2685,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "入力されたパスワードが一致しません。",
     expiredPasswordSubmit: "パスワードを更新して接続",
     expiredPasswordSubmitting: "パスワードを更新しています...",
-    agentStartupTrustDirHint: "Agent の起動に失敗した場合、セキュリティソフトが DBX の Agent ファイルをスキャンまたはブロックしている可能性があります。次のディレクトリをセキュリティソフトの信頼ゾーン（ホワイトリスト）に追加してから、再試行してください：{dir}",
+    agentStartupTrustDirHint: "Agent の起動に失敗した場合、セキュリティソフトが Dataz の Agent ファイルをスキャンまたはブロックしている可能性があります。次のディレクトリをセキュリティソフトの信頼ゾーン（ホワイトリスト）に追加してから、再試行してください：{dir}",
     disconnectSelectedPartialFailures: "{succeeded} 個の接続を切断しました。{failed} 個が失敗しました：{failures}",
     disconnectAllFailed: "切断に失敗しました：{failures}",
   },
@@ -4941,9 +4941,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "チャージ 10% オフ",
     apinebulaDescription:
       "APINebula は Galaxy Recording Bureau が運営する企業向け AI 集約プラットフォームで、Claude、GPT、Gemini などのフル性能モデルを 1 つの API で安定かつ割安に利用できます（定価の最大 60% まで）。高い同時接続数、正式な契約、法人払い、請求書発行に対応しています。\n🎁 専用リンクから登録し、チャージ時にプロモーションコード dataz を入力すると 10% オフになります。",
-    modelgoSponsored: "DeepSeek 半額",
-    modelgoDescription:
-      "ModelGo では 1 つの API キーで Claude、GPT、Gemini、DeepSeek や最新の画像・音声・動画モデルを利用できます。OpenAI と Anthropic の API に対応し、Claude Code、Codex、Cursor と連携できます。稼働率は 99.99% で、技術サポートは年中無休です。ダッシュボードでリクエストごとの料金を確認し、予算や利用上限を設定できます。🎁 登録すると DeepSeek V4.1 Flash 1214 が半額になり、初回チャージで最大 25 ドルのボーナスを獲得できます。",
+    modelgoDescription: "ModelGo では 1 つの API キーで Claude、GPT、Gemini、DeepSeek や最新の画像・音声・動画モデルを利用できます。",
     x6aiSponsored: "20%オフクーポン",
     x6aiDescription:
       "x6.ai は、1 つのキーで Claude、GPT、Gemini、Grok などの 100 以上のモデル（中国の主要モデルを含む）に接続でき、キャッシュヒット率は最低 91% を保証します。クライアントはワンクリックでダウンロード・ログインでき、設定は不要です。月額 $5 からで、Alipay、Visa、Mastercard に対応しています。",

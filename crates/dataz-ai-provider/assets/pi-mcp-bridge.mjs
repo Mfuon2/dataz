@@ -10,12 +10,12 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // These entries in the application's allowlist depend on the capabilities of
 // the connections exposed by the MCP server. Only discovery is unconditional.
 const CONNECTION_SPECIFIC_TOOLS = new Set([
-  "dbx_list_tables",
-  "dbx_describe_table",
-  "dbx_get_schema_context",
-  "dbx_execute_query",
-  "dbx_execute_redis_command",
-  "dbx_salesforce_current_user",
+  "dataz_list_tables",
+  "dataz_describe_table",
+  "dataz_get_schema_context",
+  "dataz_execute_query",
+  "dataz_execute_redis_command",
+  "dataz_salesforce_current_user",
 ]);
 
 function parseJsonEnv(name, fallback) {

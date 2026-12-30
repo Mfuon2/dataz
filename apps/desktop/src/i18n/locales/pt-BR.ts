@@ -2511,7 +2511,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "As senhas digitadas não coincidem.",
     expiredPasswordSubmit: "Atualizar senha e conectar",
     expiredPasswordSubmitting: "Atualizando a senha...",
-    agentStartupTrustDirHint: "A falha na inicialização do Agent pode ocorrer porque o software de segurança está verificando ou bloqueando os arquivos do Agent do DBX. Adicione o diretório a seguir à zona de confiança (lista de permissões) do software de segurança e tente novamente: {dir}",
+    agentStartupTrustDirHint: "A falha na inicialização do Agent pode ocorrer porque o software de segurança está verificando ou bloqueando os arquivos do Agent do Dataz. Adicione o diretório a seguir à zona de confiança (lista de permissões) do software de segurança e tente novamente: {dir}",
     disconnectSelectedPartialFailures: "{succeeded} conexões desconectadas, {failed} falharam: {failures}",
     disconnectAllFailed: "Falha ao desconectar: {failures}",
   },
@@ -4772,9 +4772,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "10% de desconto na recarga",
     apinebulaDescription:
       "A APINebula é uma plataforma empresarial de agregação de IA da Galaxy Recording Bureau: Claude, GPT, Gemini e outros modelos em capacidade total com uma única API, estável e econômica, a partir de 60% do preço de tabela, com alta concorrência, contrato formal, pagamento corporativo e nota fiscal.\n🎁 Cadastre-se por este link e informe o código promocional dataz ao recarregar para ganhar 10% de desconto.",
-    modelgoSponsored: "DeepSeek −50%",
-    modelgoDescription:
-      "Com uma única chave de API, o ModelGo dá acesso ao Claude, GPT, Gemini, DeepSeek e aos modelos mais recentes de imagem, voz e vídeo. É compatível com as APIs da OpenAI e da Anthropic e funciona com Claude Code, Codex e Cursor. Oferece 99,99% de disponibilidade e suporte técnico 24 horas por dia. Consulte o custo de cada solicitação e defina orçamentos e limites de gastos no painel. 🎁 Cadastre-se para ganhar 50% de desconto no DeepSeek V4.1 Flash 1214 e até US$ 25 de bônus na primeira recarga.",
+    modelgoDescription: "Com uma única chave de API, o ModelGo dá acesso ao Claude, GPT, Gemini, DeepSeek e aos modelos mais recentes de imagem, voz e vídeo.",
     x6aiSponsored: "cupom de 20%",
     x6aiDescription:
       "O x6.ai conecta Claude, GPT, Gemini, Grok e mais de 100 modelos populares, incluindo os principais modelos chineses, com uma única chave, com taxa de acerto de cache garantida de pelo menos 91%. O cliente baixa e entra com um clique, sem configuração; a assinatura começa em US$ 5/mês e aceita Alipay, Visa e Mastercard.",

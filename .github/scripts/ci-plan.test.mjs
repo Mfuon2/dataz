@@ -542,4 +542,3 @@ test("CMD installer changes exercise Windows in CI", () => {
     assert.equal(result.windows_standard, true, file);
   }
 });
-

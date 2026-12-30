@@ -91,7 +91,7 @@ try {
         Assert-True (Test-Path -LiteralPath $lockPath) 'Contender removed the active lock'
         Assert-True (!(Test-Path -LiteralPath $binary) -and !(Test-Path -LiteralPath $marker)) 'Contender published files'
     } finally { $holder.Dispose() }
-    Install-DbxMcp | Out-Null
+    Install-DatazMcp | Out-Null
     Assert-True ((Get-Content -LiteralPath $marker -Raw).Trim() -eq '0.4.96') 'Retry after lock release failed'
     Assert-True (!(Test-Path -LiteralPath $lockPath)) 'Installer leaked the lock'
     $script:count++

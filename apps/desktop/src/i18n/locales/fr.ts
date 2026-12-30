@@ -2384,7 +2384,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Les mots de passe saisis ne correspondent pas.",
     expiredPasswordSubmit: "Mettre à jour le mot de passe et se connecter",
     expiredPasswordSubmitting: "Mise à jour du mot de passe...",
-    agentStartupTrustDirHint: "L'échec du démarrage de l'Agent peut être dû à un logiciel de sécurité qui analyse ou bloque les fichiers Agent de DBX. Veuillez ajouter le répertoire suivant à la zone de confiance (liste blanche) de votre logiciel de sécurité, puis réessayez : {dir}",
+    agentStartupTrustDirHint: "L'échec du démarrage de l'Agent peut être dû à un logiciel de sécurité qui analyse ou bloque les fichiers Agent de Dataz. Veuillez ajouter le répertoire suivant à la zone de confiance (liste blanche) de votre logiciel de sécurité, puis réessayez : {dir}",
     disconnectSelectedPartialFailures: "Déconnecté {succeeded} connexions, {failed} échecs : {failures}",
     disconnectAllFailed: "Échec de la déconnexion : {failures}",
   },
@@ -5276,9 +5276,7 @@ export default withEnglishFallback({
     skillsExpand: "Développer les compétences sélectionnées",
     skillsSelectedCount: "{count} compétences sélectionnées",
     unpinConversation: "Désépingler la conversation",
-    modelgoSponsored: "DeepSeek −50 %",
-    modelgoDescription:
-      "Avec une seule clé API, ModelGo donne accès à Claude, GPT, Gemini, DeepSeek et aux derniers modèles pour l’image, la voix et la vidéo. Compatible avec les API OpenAI et Anthropic, le service fonctionne avec Claude Code, Codex et Cursor. Il offre 99,99 % de disponibilité et une assistance 24 h/24 et 7 j/7. Le tableau de bord permet de suivre les coûts par requête et de fixer des budgets et des plafonds de dépenses. 🎁 À l’inscription, profitez de 50 % de réduction sur DeepSeek V4.1 Flash 1214 et d’un bonus allant jusqu’à 25 $ US au premier rechargement.",
+    modelgoDescription: "Avec une seule clé API, ModelGo donne accès à Claude, GPT, Gemini, DeepSeek et aux derniers modèles pour l’image, la voix et la vidéo.",
     x6aiDescription:
       "x6.ai connecte Claude, GPT, Gemini, Grok et plus de 100 modèles grand public avec une seule clé API, avec un taux de cache garanti d'au moins 91 %. Le client se télécharge et se connecte en un clic, sans configuration ; l'abonnement démarre à 5 $/mois et prend en charge Alipay, Visa et Mastercard.",
     apinebulaSponsored: "10 % de remise sur la recharge",

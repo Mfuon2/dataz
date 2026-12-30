@@ -1879,7 +1879,7 @@ export default withEnglishFallback({
     expiredPasswordMismatch: "Kata sandi yang dimasukkan tidak cocok.",
     expiredPasswordSubmit: "Perbarui kata sandi dan sambungkan",
     expiredPasswordSubmitting: "Memperbarui kata sandi...",
-    agentStartupTrustDirHint: "Agent gagal dimulai mungkin karena perangkat lunak keamanan sedang memindai atau memblokir file Agent DBX. Tambahkan direktori berikut ke daftar tepercaya (whitelist) perangkat lunak keamanan, lalu coba lagi: {dir}",
+    agentStartupTrustDirHint: "Agent gagal dimulai mungkin karena perangkat lunak keamanan sedang memindai atau memblokir file Agent Dataz. Tambahkan direktori berikut ke daftar tepercaya (whitelist) perangkat lunak keamanan, lalu coba lagi: {dir}",
     disconnectSelectedPartialFailures: "Berhasil memutus {succeeded} koneksi, {failed} gagal: {failures}",
     disconnectAllFailed: "Gagal memutus: {failures}",
   },
@@ -3896,9 +3896,7 @@ export default withEnglishFallback({
     apinebulaSponsored: "Diskon 10% untuk top-up",
     apinebulaDescription:
       "APINebula adalah platform agregasi AI tingkat perusahaan dari Galaxy Recording Bureau: Claude, GPT, Gemini, dan model berkapasitas penuh lainnya lewat satu API yang stabil dan hemat, mulai dari 60% harga resmi, dengan konkurensi tinggi, kontrak formal, pembayaran korporat, dan faktur.\n🎁 Daftar lewat tautan ini dan masukkan kode promo dataz saat top-up untuk diskon 10%.",
-    modelgoSponsored: "DeepSeek diskon 50%",
-    modelgoDescription:
-      "Dengan satu kunci API ModelGo, Anda dapat mengakses Claude, GPT, Gemini, DeepSeek serta model gambar, suara, dan video terbaru. ModelGo mendukung API OpenAI dan Anthropic serta terintegrasi dengan Claude Code, Codex, dan Cursor. Layanan ini menawarkan ketersediaan 99,99% dan dukungan teknis 24/7. Pantau biaya tiap permintaan, atur anggaran, dan tetapkan batas pengeluaran di dasbor. 🎁 Daftar untuk mendapatkan diskon 50% untuk DeepSeek V4.1 Flash 1214 dan bonus hingga US$25 saat pertama kali mengisi saldo.",
+    modelgoDescription: "Dengan satu kunci API ModelGo, Anda dapat mengakses Claude, GPT, Gemini, DeepSeek serta model gambar, suara, dan video terbaru.",
     x6aiSponsored: "kupon diskon 20%",
     x6aiDescription:
       "x6.ai menghubungkan Claude, GPT, Gemini, Grok, dan 100+ model populer termasuk model utama Tiongkok dengan satu kunci, dengan tingkat cache hit yang dijamin minimal 91%. Klien diunduh dan masuk dengan sekali klik tanpa konfigurasi; keanggotaan mulai $5/bulan dan mendukung Alipay, Visa, serta Mastercard.",

@@ -614,10 +614,9 @@ export const AI_PROVIDER_PARTNER_PRESETS: readonly AiPartnerProviderPreset[] = [
     apiStyle: "completions",
     authMethod: "bearer",
     requiresApiKey: true,
-    websiteUrl: "https://modelgo.ai/?utm_source=dbx&utm_medium=sponsorship&utm_campaign=app&utm_adgroup=provider",
-    apiKeyUrl: "https://modelgo.ai/?utm_source=dbx&utm_medium=sponsorship&utm_campaign=app&utm_adgroup=provider",
+    websiteUrl: "https://modelgo.ai/",
+    apiKeyUrl: "https://modelgo.ai/",
     descriptionKey: "ai.modelgoDescription",
-    badgeKey: "ai.modelgoSponsored",
   },
   {
     id: "x6ai",
