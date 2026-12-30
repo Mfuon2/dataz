@@ -80,6 +80,7 @@ async fn ddl_notifies_desktop_bridge_but_read_only_sql_does_not() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::fs::write(dir.path().join("mcp-bridge-port"), port.to_string()).await.unwrap();
+    tokio::fs::write(dir.path().join("mcp-bridge-token"), "fixture-token").await.unwrap();
     let received: Arc<Mutex<Vec<serde_json::Value>>> = Arc::new(Mutex::new(Vec::new()));
     let received_for_bridge = received.clone();
     let bridge = tokio::spawn(async move {
@@ -117,6 +118,7 @@ async fn ddl_notifies_desktop_bridge_but_read_only_sql_does_not() {
                 let text = String::from_utf8_lossy(&request).into_owned();
                 let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
                 assert!(head.starts_with("POST /metadata-changed HTTP/1.1"), "{head}");
+                assert!(head.lines().any(|line| line.eq_ignore_ascii_case("x-dataz-bridge-token: fixture-token")));
                 if let Ok(payload) = serde_json::from_str(body) {
                     received.lock().unwrap().push(payload);
                 }
@@ -142,9 +144,9 @@ async fn ddl_notifies_desktop_bridge_but_read_only_sql_does_not() {
         }
     };
 
-    let result = call("dbx_execute_query", "CREATE TABLE users (id INTEGER)").await;
+    let result = call("dataz_execute_query", "CREATE TABLE users (id INTEGER)").await;
     assert_ne!(result.is_error, Some(true), "{result:?}");
-    let result = call("dbx_execute_query", "ALTER TABLE users ADD COLUMN email TEXT; SELECT 1").await;
+    let result = call("dataz_execute_query", "ALTER TABLE users ADD COLUMN email TEXT; SELECT 1").await;
     assert_ne!(result.is_error, Some(true), "{result:?}");
     {
         let received = received.lock().unwrap();
@@ -155,11 +157,11 @@ async fn ddl_notifies_desktop_bridge_but_read_only_sql_does_not() {
         assert_eq!(received[1]["sql"], "ALTER TABLE users ADD COLUMN email TEXT; SELECT 1");
     }
 
-    let result = call("dbx_execute_query", "SELECT * FROM users").await;
+    let result = call("dataz_execute_query", "SELECT * FROM users").await;
     assert_ne!(result.is_error, Some(true), "{result:?}");
     assert_eq!(received.lock().unwrap().len(), 2);
 
-    let result = call("dbx_execute_batch", "ALTER TABLE users ADD COLUMN from_batch INTEGER; SELECT 1").await;
+    let result = call("dataz_execute_batch", "ALTER TABLE users ADD COLUMN from_batch INTEGER; SELECT 1").await;
     assert_ne!(result.is_error, Some(true), "{result:?}");
     {
         let received = received.lock().unwrap();

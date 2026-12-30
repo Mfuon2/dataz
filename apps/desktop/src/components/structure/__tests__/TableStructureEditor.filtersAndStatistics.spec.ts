@@ -238,7 +238,7 @@ vi.mock("@/composables/useToast", () => ({ useToast: () => ({ toast: mocks.toast
 vi.mock("@/lib/sql/sqlHighlighter", () => ({ createShikiSqlHighlighter: vi.fn(async () => (sql: string) => sql) }));
 vi.mock("@/lib/metadata/objectDdlCache", () => ({
   loadObjectDdl: mocks.loadObjectDdl,
-  invalidateObjectDdl: mocks.invalidateObjectDdl,
+  invalidateObjectDdlCache: mocks.invalidateObjectDdl,
 }));
 vi.mock("@/lib/metadata/objectMetadataCache", () => ({
   loadObjectMetadataFacet: mocks.loadObjectMetadataFacet,
