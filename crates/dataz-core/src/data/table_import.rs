@@ -1970,7 +1970,7 @@ fn sql_import_ident_display(ident: &Ident, family: SqlImportDialectFamily) -> St
 
 /// Whether two sets of column names refer to the same column list.
 /// - PostgreSQL: unquoted names are already lowercased and quoted ones kept as-is, so exact comparison tells "Foo" from
-/// foo.
+///   foo.
 /// - Other dialects (MySQL/SQLite/…): column names are case-insensitive.
 fn sql_import_names_match(a: &[String], b: &[String], family: SqlImportDialectFamily) -> bool {
     a.len() == b.len()
