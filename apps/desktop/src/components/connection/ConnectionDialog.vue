@@ -157,7 +157,7 @@ import { appendConnectionErrorHints, isJdbcMissingRuntimeDependencyError, isMysq
 import { isSameConnectionPasswordTarget } from "@/lib/connection/connectionPassword";
 import { transportLayerDefaultName as sharedTransportLayerDefaultName, transportRouteSegments } from "@/lib/connection/transportRoute";
 import { buildCassandraExternalConfig, cassandraTlsConfigFromExternalConfig, type CassandraTlsConfig } from "@/lib/connection/cassandraTlsOptions";
-import { savedMysqlTlsFormFields, supportsMysqlTlsOptions as mysqlTlsOptionsSupported, supportsMysqlTlsTab } from "@/lib/connection/mysqlTlsCapabilities";
+import { mysqlTlsServerName, savedMysqlTlsFormFields, supportsMysqlTlsOptions as mysqlTlsOptionsSupported, supportsMysqlTlsTab } from "@/lib/connection/mysqlTlsCapabilities";
 import { copyDialogPasswordFieldValue, preventDialogDocumentSelectAll } from "@/lib/connection/dialogTextSelection";
 import { postgresLegacyTlsEnabled, postgresTlsModeForForm, setPostgresLegacyTlsEnabled } from "@/lib/connection/postgresTlsMode";
 import { buildMqKafkaConnectionExtra, mqKafkaConnectionTarget, resolveMqKafkaConnectionSource, type MqKafkaConnectionSource } from "@/lib/connection/mqKafkaConnection";
@@ -168,7 +168,7 @@ import { loadConnectionPickerFavorites, saveConnectionPickerFavorites, toggleCon
 import { buildRocketMqConfig, hydrateRocketMqConfig, isRocketMqConfigValid, rocketMqConnectionTarget } from "@/lib/connection/rocketmqConfig";
 import { normalizeRabbitmqAddresses, parseRabbitmqAddress } from "@/lib/connection/rabbitmqAddresses";
 import { pluginFieldHasValue as pluginFieldHasValueOf, pluginFieldIsRequired, pluginFieldIsVisible } from "@/lib/plugins/pluginFieldConditions";
-import { detectMqUiAuthKind, isMqAuthKindAllowedForSystem, type MqUiAuthKind } from "@/lib/connection/mqAuth";
+import { buildRabbitMqManagementAuth, detectMqUiAuthKind, isMqAuthKindAllowedForSystem, rabbitMqTestResults, type MqUiAuthKind } from "@/lib/connection/mqAuth";
 import { driverInstallProgressChannel, driverInstallProgressPercent, isDriverInstallProgressForOperation, requestAgentInstallCancellation, resolveAgentInstallOutcome, type DriverInstallProgress } from "@/lib/connection/driverInstallProgressUi";
 import { requiresSqlServerLegacyCompatibilityComponent, setSqlServerLegacyCompatibilityConfig, sqlServerUsesLegacyCompatibility, SQLSERVER_LEGACY_COMPATIBILITY_DRIVER_KEY } from "@/lib/connection/sqlServerLegacyCompatibility";
 import {
@@ -304,7 +304,7 @@ type DbCategory = { key: DbCategoryKey; title: string; options: DbOption[] };
 type DbPickerCategoryKey = DbCategoryKey | "favorites";
 type DbPickerCategory = Omit<DbCategory, "key"> & { key: DbPickerCategoryKey };
 type DialogStep = "select" | "config";
-export type ConfigTab = "connection" | "advanced" | "tls" | "transport";
+export type ConfigTab = "connection" | "advanced" | "tls" | "transport" | "parameters";
 type ProductionScope = "connection" | "databases";
 type MqTokenSigningMode = "none" | "hs256" | "rs256";
 type NacosAuthKind = NacosAuthConfig["kind"];
@@ -370,7 +370,7 @@ type LegacyTransportFields = {
 };
 type LegacyConnectionConfig = ConnectionConfig & LegacyTransportFields;
 type ConnectionForm = Omit<ConnectionConfig, "id">;
-type ConnectionTestState = ConnectionTestResult & { ok: boolean; scope?: "connection" | "ssh" };
+type ConnectionTestState = ConnectionTestResult & { ok: boolean; scope?: "connection" | "ssh"; rabbitmqEndpoints?: ReturnType<typeof rabbitMqTestResults> };
 type PluginActionStatus = { ok: boolean; message: string };
 type SaveConnectionOptions = { connectAfterSave?: boolean; closeOnSuccess?: boolean };
 
@@ -495,7 +495,7 @@ let testRunId = 0;
 let unlistenAgentInstallProgress: (() => void) | null = null;
 
 function initialConfigTab(): ConfigTab {
-  return props.initialTab ?? "connection";
+  return props.initialTab === "parameters" ? "connection" : (props.initialTab ?? "connection");
 }
 
 const defaultForm = (): ConnectionForm => ({
@@ -519,6 +519,7 @@ const defaultForm = (): ConnectionForm => ({
   query_timeout_inherit: true,
   write_timeout_secs: settingsStore.editorSettings.globalWriteTimeoutSecs,
   write_timeout_inherit: true,
+  mysql_connection_limit: 0,
   idle_timeout_secs: 60,
   manual_transaction_timeout_secs: DEFAULT_MANUAL_TRANSACTION_TIMEOUT_SECS,
   // Idle auto-disconnect is off by default (0).
@@ -1124,6 +1125,9 @@ const rocketMqFormFields = () => ({
 });
 const mqRabbitmqAddresses = ref("127.0.0.1:5672");
 const mqRabbitmqVirtualHost = ref("/");
+const mqRabbitmqSeparateManagement = ref(false);
+const mqRabbitmqManagementUsername = ref("");
+const mqRabbitmqManagementPassword = ref("");
 const mqKafkaBootstrapServers = ref("127.0.0.1:9092");
 const mqKafkaUseBootstrapForBrokers = ref(false);
 const mqKafkaZooKeeperServers = ref("");
@@ -1533,6 +1537,10 @@ function resetMqFields(config?: Partial<MqAdminConfig>) {
   mqRocketmqManagementEnabled.value = rocketmq.managementEnabled;
   mqRabbitmqAddresses.value = mqExtraString(extra, "addresses") || "127.0.0.1:5672";
   mqRabbitmqVirtualHost.value = mqExtraString(extra, "virtualHost") || "/";
+  const managementAuth = systemKind === "rabbitmq" ? config?.managementAuth : undefined;
+  mqRabbitmqSeparateManagement.value = !!managementAuth;
+  mqRabbitmqManagementUsername.value = managementAuth?.username ?? "";
+  mqRabbitmqManagementPassword.value = managementAuth?.password ?? "";
   mqKafkaSecurityProtocol.value = mqExtraString(extra, "securityProtocol") || MQ_KAFKA_SECURITY_PROTOCOL_AUTO;
   mqKafkaSaslMechanism.value = mqExtraString(extra, "saslMechanism") || "PLAIN";
   mqKafkaKerberosPrincipal.value = parseJaasStringProperty(jaasConfig, "principal");
@@ -2359,6 +2367,7 @@ function buildMqAdminConfig(): MqAdminConfig {
       systemKind: "rabbitmq",
       adminUrl: mqAdminUrl.value.trim(),
       auth: buildMqAuth(),
+      managementAuth: buildRabbitMqManagementAuth(mqRabbitmqSeparateManagement.value, mqRabbitmqManagementUsername.value, mqRabbitmqManagementPassword.value, t("connection.mqRabbitmqManagementRequired")),
       tlsSkipVerify: mqTlsSkipVerify.value || undefined,
       extra,
     };
@@ -2792,7 +2801,7 @@ function applySavedDatabaseInfo(config: ConnectionConfig) {
 }
 
 function applySuccessfulConnectionTest(result: ConnectionTestResult, config: ConnectionConfig, sourceName: string) {
-  testResult.value = { ok: true, ...result };
+  testResult.value = { ok: true, ...result, rabbitmqEndpoints: rabbitMqTestResults(config.external_config as MqAdminConfig | undefined) };
   testedConfigFingerprint.value = connectionConfigFingerprint(config, sourceName);
   testedConfigId.value = config.id;
   testedGeneratedName.value = config.name;
@@ -3425,6 +3434,7 @@ watch(
         query_timeout_inherit: config.query_timeout_inherit === true,
         write_timeout_secs: config.write_timeout_inherit === true ? settingsStore.editorSettings.globalWriteTimeoutSecs : (config.write_timeout_secs ?? DEFAULT_WRITE_TIMEOUT_SECS),
         write_timeout_inherit: config.write_timeout_inherit === true,
+        mysql_connection_limit: config.mysql_connection_limit ?? 0,
         idle_timeout_secs: config.idle_timeout_secs ?? 60,
         manual_transaction_timeout_secs: normalizeManualTransactionTimeoutSecs(config.manual_transaction_timeout_secs),
         idle_disconnect_secs: config.idle_disconnect_inherit === true ? settingsStore.editorSettings.globalIdleDisconnectSecs : (config.idle_disconnect_secs ?? 0),
@@ -3560,6 +3570,7 @@ watch(
       customDriverName.value = isCustomCompatibleProfile() ? config.driver_label || "" : "";
       dialogStep.value = "config";
       configTab.value = initialConfigTab();
+      parameterEditorOpen.value = isOpen && props.initialTab === "parameters";
       if (connectionUpdate) {
         finishApplyingConnectionUpdate();
         if (connectionUpdate.source !== "plugin") submitUpdateIfAutoConfirmed(connectionUpdate);
@@ -4297,8 +4308,9 @@ const damengSslProtocol = computed({
     form.value.url_params = applyDamengSslUrlParams(form.value.url_params, true, current.sslFilesPath, current.sslKeystorePassword, value);
   },
 });
+const mysqlServerName = computed(() => mysqlTlsServerName(form.value.url_params));
 const mysqlTlsMode = computed({
-  get: () => mysqlTlsModeFromParams(form.value.url_params, form.value.ssl),
+  get: () => (mysqlServerName.value ? "verify_identity" : mysqlTlsModeFromParams(form.value.url_params, form.value.ssl)),
   set: (value: string) => {
     form.value.ssl = value !== "preferred" && value !== "disabled";
     form.value.url_params = applyMysqlTlsMode(form.value.url_params, value);
@@ -5039,7 +5051,7 @@ async function testConnection() {
       configTab.value = "advanced";
     }
     clearTestedConnectionInfo();
-    testResult.value = { ok: false, message };
+    testResult.value = { ok: false, message, rabbitmqEndpoints: rabbitMqTestResults(config?.external_config as MqAdminConfig | undefined, initialRawMessage) };
     showConnectionError(message);
   } finally {
     if (runId === testRunId) {
@@ -8817,8 +8829,22 @@ function openExternalUrl(url: string) {
                           <p class="text-xs text-muted-foreground">
                             {{ t("connection.mqRabbitmqAdminUrlHint") }}
                           </p>
+                          <label class="flex items-center gap-2 pt-1 text-sm">
+                            <input v-model="mqRabbitmqSeparateManagement" type="checkbox" />
+                            {{ t("connection.mqRabbitmqSeparateManagement") }}
+                          </label>
                         </div>
                       </div>
+                      <template v-if="mqRabbitmqSeparateManagement">
+                        <div class="grid grid-cols-4 items-center gap-4">
+                          <Label for="rabbitmq-management-username" :class="connectionLabelClass">{{ t("connection.mqRabbitmqManagementUsername") }}</Label>
+                          <Input id="rabbitmq-management-username" v-model="mqRabbitmqManagementUsername" class="col-span-3" autocomplete="off" />
+                        </div>
+                        <div class="grid grid-cols-4 items-center gap-4">
+                          <Label for="rabbitmq-management-password" :class="connectionLabelClass">{{ t("connection.mqRabbitmqManagementPassword") }}</Label>
+                          <PasswordInput id="rabbitmq-management-password" v-model="mqRabbitmqManagementPassword" class="col-span-3" />
+                        </div>
+                      </template>
                     </template>
                     <template v-else>
                       <div class="grid grid-cols-4 items-center gap-4">
@@ -8827,7 +8853,7 @@ function openExternalUrl(url: string) {
                       </div>
                     </template>
                     <div class="grid grid-cols-4 items-center gap-4">
-                      <Label :class="connectionLabelClass">{{ t("connection.mqAuth") }}</Label>
+                      <Label :class="connectionLabelClass">{{ mqSystemKind === "rabbitmq" && mqRabbitmqSeparateManagement ? "AMQP " : "" }}{{ t("connection.mqAuth") }}</Label>
                       <div class="col-span-3 flex flex-wrap gap-2">
                         <Button size="sm" :variant="mqAuthKind === 'none' ? 'default' : 'outline'" @click="mqAuthKind = 'none'">{{ t("connection.mqAuthNone") }}</Button>
                         <Button v-if="mqSystemKind === 'pulsar'" size="sm" :variant="mqAuthKind === 'token' ? 'default' : 'outline'" @click="mqAuthKind = 'token'">{{ t("connection.mqAuthToken") }}</Button>
@@ -10995,7 +11021,7 @@ function openExternalUrl(url: string) {
 
                   <div class="grid grid-cols-4 items-center gap-4">
                     <Label :class="connectionLabelSmallClass">{{ t("connection.mysqlTlsMode") }}</Label>
-                    <Select v-model="mysqlTlsMode">
+                    <Select v-model="mysqlTlsMode" :disabled="!!mysqlServerName">
                       <SelectTrigger class="col-span-3 h-9">
                         <SelectValue />
                       </SelectTrigger>
@@ -11007,6 +11033,7 @@ function openExternalUrl(url: string) {
                         <SelectItem value="verify_identity">{{ t("connection.mysqlTlsModeVerifyIdentity") }}</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p v-if="mysqlServerName" class="col-span-3 col-start-2 break-all font-mono text-xs text-muted-foreground">tlsServerName={{ mysqlServerName }}</p>
                   </div>
 
                   <div class="grid grid-cols-4 items-start gap-4">
@@ -11514,6 +11541,13 @@ function openExternalUrl(url: string) {
                   <div v-if="!isPluginConnection" class="grid grid-cols-4 items-center gap-x-4 gap-y-1">
                     <Label :class="connectionLabelSmallClass">{{ t("connection.schemaChangeTimeout") }}</Label>
                     <p class="col-span-3 text-xs leading-5 text-muted-foreground">{{ t("connection.schemaChangeTimeoutHint") }}</p>
+                  </div>
+                  <div v-if="form.db_type === 'mysql' && !['doris', 'selectdb', 'starrocks'].includes(selectedType)" class="grid grid-cols-4 items-center gap-x-4 gap-y-1">
+                    <Label for="connection-mysql-limit" :class="connectionLabelSmallClass"
+                      ><span class="inline-flex items-center gap-1">{{ t("connection.mysqlConnectionLimit") }} <HelpTooltip :label="t('connection.mysqlConnectionLimitHint')" content-class="max-w-[320px]" /></span
+                    ></Label>
+                    <Input id="connection-mysql-limit" v-model.number="form.mysql_connection_limit" type="number" min="0" max="100" step="1" class="col-span-3" />
+                    <p class="col-span-3 col-start-2 text-xs leading-5 text-muted-foreground">{{ t("connection.mysqlConnectionLimitShort") }}</p>
                   </div>
                   <div v-show="supportsIdleTimeoutSetting" class="grid grid-cols-4 items-center gap-x-4 gap-y-1">
                     <Label for="connection-idle-timeout" :class="connectionLabelSmallClass">{{ t("connection.idleTimeout") }}</Label>
@@ -12082,7 +12116,10 @@ function openExternalUrl(url: string) {
               </span>
             </template>
             <template v-else-if="testResult">
-              <span class="block min-w-0 flex-1 basis-0 truncate text-xs" :class="testResult.ok ? 'text-green-600' : 'text-red-600'" :title="testResultMessage" role="status" aria-live="polite">
+              <div v-if="testResult.rabbitmqEndpoints" class="grid min-w-0 text-xs" role="status" aria-live="polite" :title="testResultMessage">
+                <span v-for="endpoint in testResult.rabbitmqEndpoints" :key="endpoint.name" class="truncate" :class="endpoint.ok ? 'text-green-600' : 'text-red-600'"> {{ endpoint.name }} · {{ t(endpoint.ok ? "connection.testSuccess" : "connection.connectFailedTitle") }} </span>
+              </div>
+              <span v-else class="block min-w-0 flex-1 basis-0 truncate text-xs" :class="testResult.ok ? 'text-green-600' : 'text-red-600'" :title="testResultMessage" role="status" aria-live="polite">
                 {{ testResultMessage }}
               </span>
               <Button v-if="!testResult.ok" variant="ghost" size="icon-xs" class="h-5 w-5 shrink-0" :title="testResultCopied ? t('grid.copied') : t('connection.copyTestResult')" :aria-label="testResultCopied ? t('grid.copied') : t('connection.copyTestResult')" @click="copyTestResult">
@@ -12169,7 +12206,17 @@ function openExternalUrl(url: string) {
     </DialogContent>
   </Dialog>
 
-  <ConnectionParametersDialog v-if="open" v-model:open="parameterEditorOpen" :model-value="form.url_params" :context="form" :definitions="parameterDriverDefinitions" :loading="parameterMetadataLoading" :metadata-error="parameterMetadataError" @apply="applyConnectionParameters" />
+  <ConnectionParametersDialog
+    v-if="open"
+    v-model:open="parameterEditorOpen"
+    :initial-parameter="initialTab === 'parameters' ? 'charset' : undefined"
+    :model-value="form.url_params"
+    :context="form"
+    :definitions="parameterDriverDefinitions"
+    :loading="parameterMetadataLoading"
+    :metadata-error="parameterMetadataError"
+    @apply="applyConnectionParameters"
+  />
 
   <DangerConfirmDialog
     v-if="open && showConnectionUrlCopyConfirm"

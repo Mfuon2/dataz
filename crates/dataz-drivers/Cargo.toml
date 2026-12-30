@@ -83,7 +83,7 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32
 axum = "0.8"
 dataz-driver-support = { path = "../dataz-driver-support", features = ["test-support"] }
 dataz-platform = { path = "../dataz-platform", features = ["test-support"] }
-mysql_common = { git = "https://github.com/Mfuon2/rust_mysql_common.git", rev = "47740d85a8277167a5717afac785d37b46a36296", default-features = false }
+mysql_common = { git = "https://github.com/Mfuon2/rust_mysql_common.git", rev = "1f8d4bd7a0e2bfe4d975ec12c5df34f2e245a990", default-features = false }
 tokio = { version = "1", features = ["test-util"] }
 tokio-openssl = "0.6"
 

@@ -540,7 +540,9 @@ impl ConnectionLifecycleSnapshot {
     }
 }
 
+#[derive(Default)]
 struct ConnectionLifecycle {
+    oracle_metadata: Option<Arc<crate::schema::OracleMetadataSessions>>,
     generation: u64,
     cancellation: CancellationToken,
 }
@@ -633,6 +635,7 @@ pub struct AppState {
     pub write_unlock_windows: crate::write_unlock::WriteUnlockWindows,
     pub native_jobs: crate::schema::native_jobs::NativeJobRegistry,
     metadata_gates: Arc<Mutex<HashMap<String, Arc<Semaphore>>>>,
+    mysql_open_locks: Arc<Mutex<HashMap<String, std::sync::Weak<Mutex<()>>>>>,
     /// The `SCAN COUNT` each Redis server answered at, keyed by connection id.
     ///
     /// Redis treats `COUNT` as a hint and caps nothing, but servers that
@@ -1022,7 +1025,7 @@ pub(crate) fn uses_metadata_gate(db_type: DatabaseType) -> bool {
 /// while useful work was still making progress. Honor the configured connect
 /// timeout (already clamped to 1-300 s by `effective_connect_timeout_secs`)
 /// without going below the old 5 s floor, so fast links keep today's behavior.
-fn metadata_pool_acquire_timeout(config: Option<&ConnectionConfig>) -> Duration {
+pub(crate) fn metadata_pool_acquire_timeout(config: Option<&ConnectionConfig>) -> Duration {
     let configured = config.map(ConnectionConfig::effective_connect_timeout_secs);
     Duration::from_secs(
         configured
@@ -1610,7 +1613,18 @@ pub fn sqlserver_uses_legacy_driver(config: &ConnectionConfig) -> bool {
         .is_some_and(|profile| profile.eq_ignore_ascii_case(db::sqlserver::SQLSERVER_LEGACY_DRIVER_PROFILE))
 }
 
-fn metadata_pool_database<'a>(config: Option<&ConnectionConfig>, database: Option<&'a str>) -> Option<&'a str> {
+fn metadata_pool_database<'a>(
+    config: Option<&ConnectionConfig>,
+    database: Option<&'a str>,
+    client_session_id: Option<&str>,
+) -> Option<&'a str> {
+    // Native MySQL metadata names its target in the query. Reuse the database
+    // list pool across catalogs, but keep explicit sessions on their own pools.
+    if client_session_id.is_none_or(|id| id.trim().is_empty())
+        && config.is_some_and(crate::schema::is_native_mysql_browser_config)
+    {
+        return None;
+    }
     if config.is_some_and(sqlserver_uses_legacy_driver) {
         // The legacy SQL Server Agent switches catalogs on the borrowed JDBC connection for
         // each metadata request. Reuse the connection-level pool so expanding a database does
@@ -1644,7 +1658,38 @@ pub fn sqlserver_legacy_driver_error(agent_error: &str) -> String {
     }
 }
 
+fn limited_mysql(config: &ConnectionConfig) -> bool {
+    config.mysql_connection_limit > 0
+        && config.db_type == DatabaseType::Mysql
+        && db::mysql::mysql_catalog_dialect(config.db_type, config.driver_profile.as_deref()).is_none()
+}
+
 pub async fn connect_mysql_metadata_pool(
+    config: &ConnectionConfig,
+    db_config: &ConnectionConfig,
+    host: &str,
+    port: u16,
+    connect_timeout: std::time::Duration,
+    max_connections: usize,
+) -> Result<(db::mysql::MySqlPool, MysqlMode), String> {
+    let shared = limited_mysql(config);
+    let capacity = if shared {
+        match config.mysql_connection_limit {
+            1 => db::mysql::SHARED_SINGLE_CONNECTION,
+            2..=100 => usize::from(config.mysql_connection_limit),
+            _ => return Err("MySQL connection limit must be between 0 and 100".into()),
+        }
+    } else {
+        max_connections
+    };
+    let (mut pool, mode) = open_mysql_metadata_pool(config, db_config, host, port, connect_timeout, capacity).await?;
+    if shared {
+        pool.share_across_tabs()?;
+    }
+    Ok((pool, mode))
+}
+
+async fn open_mysql_metadata_pool(
     config: &ConnectionConfig,
     db_config: &ConnectionConfig,
     host: &str,
@@ -1654,7 +1699,13 @@ pub async fn connect_mysql_metadata_pool(
 ) -> Result<(db::mysql::MySqlPool, MysqlMode), String> {
     let url = connection_url_for_endpoint(db_config, host, port);
     let idle_timeout_secs = Some(db_config.idle_timeout_secs);
-    let extra_setup_queries = mysql_pool_setup_queries(db_config, &url);
+    let mut extra_setup_queries = mysql_pool_setup_queries(db_config, &url);
+    if limited_mysql(config) {
+        // COM_RESET_CONNECTION can retain the last USE. Restore a predictable
+        // database before lending the connection to another tab.
+        let default_db = config.effective_database().unwrap_or("information_schema");
+        extra_setup_queries.push(format!("USE `{}`", default_db.replace('`', "``")));
+    }
     if db_config.needs_bare_mysql() {
         return match connect_bare_mysql_pool_with_setup(
             db_config,
@@ -1667,7 +1718,7 @@ pub async fn connect_mysql_metadata_pool(
         {
             Ok(pool) => Ok((pool, MysqlMode::Bare)),
             Err(err) => {
-                if db::mysql::is_mysql_password_expired_error(&err) {
+                if db::mysql::is_mysql_password_expired_error(&err) || err.contains("1045 (28000)") {
                     return Err(err);
                 }
                 let fallback_url = mysql_metadata_fallback_url(config, db_config, host, port);
@@ -1721,7 +1772,7 @@ pub async fn connect_mysql_metadata_pool(
             Ok((pool, mode))
         }
         Err(err) => {
-            if db::mysql::is_mysql_password_expired_error(&err) {
+            if db::mysql::is_mysql_password_expired_error(&err) || err.contains("1045 (28000)") {
                 return Err(err);
             }
             let fallback_url = mysql_metadata_fallback_url(config, db_config, host, port);
@@ -1950,11 +2001,18 @@ impl AppState {
         Ok(semaphore)
     }
 
+    pub(crate) fn oracle_metadata_sessions(
+        &self,
+        id: &str,
+    ) -> (Arc<crate::schema::OracleMetadataSessions>, CancellationToken) {
+        let mut lifecycles = self.connection_lifecycles.lock().unwrap_or_else(|error| error.into_inner());
+        let lifecycle = lifecycles.entry(id.to_string()).or_default();
+        (lifecycle.oracle_metadata.get_or_insert_with(Default::default).clone(), lifecycle.cancellation.clone())
+    }
+
     pub fn connection_lifecycle_snapshot(&self, connection_id: &str) -> ConnectionLifecycleSnapshot {
         let mut lifecycles = self.connection_lifecycles.lock().unwrap_or_else(|error| error.into_inner());
-        let lifecycle = lifecycles
-            .entry(connection_id.to_string())
-            .or_insert_with(|| ConnectionLifecycle { generation: 0, cancellation: CancellationToken::new() });
+        let lifecycle = lifecycles.entry(connection_id.to_string()).or_default();
         ConnectionLifecycleSnapshot { generation: lifecycle.generation, cancellation: lifecycle.cancellation.clone() }
     }
 
@@ -1967,9 +2025,8 @@ impl AppState {
     pub fn invalidate_connection_lifecycle(&self, connection_id: &str) {
         let previous = {
             let mut lifecycles = self.connection_lifecycles.lock().unwrap_or_else(|error| error.into_inner());
-            let lifecycle = lifecycles
-                .entry(connection_id.to_string())
-                .or_insert_with(|| ConnectionLifecycle { generation: 0, cancellation: CancellationToken::new() });
+            let lifecycle = lifecycles.entry(connection_id.to_string()).or_default();
+            lifecycle.oracle_metadata = None;
             let previous = std::mem::replace(&mut lifecycle.cancellation, CancellationToken::new());
             lifecycle.generation = lifecycle.generation.wrapping_add(1);
             previous
@@ -1983,6 +2040,7 @@ impl AppState {
             lifecycles
                 .values_mut()
                 .map(|lifecycle| {
+                    lifecycle.oracle_metadata = None;
                     lifecycle.generation = lifecycle.generation.wrapping_add(1);
                     std::mem::replace(&mut lifecycle.cancellation, CancellationToken::new())
                 })
@@ -2129,9 +2187,14 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         }?;
-        let pool_database = metadata_pool_database(Some(&config), database);
+        let pool_database = metadata_pool_database(Some(&config), database, client_session_id);
         let mut base_pool_keys =
             vec![base_pool_key_for_config(Some(&config), connection_id, pool_database, None, false)];
+        // A native MySQL workload may already have opened just the target
+        // database. A read-only lookup must not create the shared pool.
+        if config.db_type == DatabaseType::Mysql && pool_database != database {
+            base_pool_keys.push(base_pool_key_for_config(Some(&config), connection_id, database, None, false));
+        }
         // MongoDB document operations use a connection-level pool and send the
         // requested database in the command. A host connection can therefore
         // legitimately be registered either under the selected database or
@@ -2396,6 +2459,7 @@ impl AppState {
             write_unlock_windows: crate::write_unlock::WriteUnlockWindows::default(),
             native_jobs: crate::schema::native_jobs::NativeJobRegistry::default(),
             metadata_gates: Arc::new(Mutex::new(HashMap::new())),
+            mysql_open_locks: Default::default(),
             redis_scan_count_limits: Arc::new(RwLock::new(HashMap::new())),
             redis_value_scan_jobs: Default::default(),
             // Bounded so a shell that stops draining cannot grow memory without bound. A
@@ -2462,17 +2526,22 @@ impl AppState {
         db_type: DatabaseType,
         client_session_id: Option<&str>,
     ) -> Result<OwnedSemaphorePermit, String> {
-        let key = metadata_gate_key(connection_id, database, db_type, client_session_id);
+        let (key, acquire_timeout) = {
+            let configs = self.configs.read().await;
+            let config = configs.get(connection_id);
+            let scope = if db_type == DatabaseType::Mysql {
+                metadata_pool_database(config, database, client_session_id)
+            } else {
+                database
+            };
+            (metadata_gate_key(connection_id, scope, db_type, client_session_id), metadata_pool_acquire_timeout(config))
+        };
         let has_session = client_session_id.map(str::trim).is_some_and(|session| !session.is_empty());
         let max_connections = if has_session { metadata_gate_session_allowance(db_type) } else { 10 };
         let limit = metadata_concurrency_limit(db_type, max_connections);
         let gate = {
             let mut gates = self.metadata_gates.lock().await;
             gates.entry(key.clone()).or_insert_with(|| Arc::new(Semaphore::new(limit))).clone()
-        };
-        let acquire_timeout = {
-            let configs = self.configs.read().await;
-            metadata_pool_acquire_timeout(configs.get(connection_id))
         };
         let started = Instant::now();
         let queued = gate.available_permits() == 0;
@@ -3621,7 +3690,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, client_session_id);
         self.get_or_create_pool_for_session_inner(
             connection_id,
             pool_database,
@@ -3959,7 +4028,24 @@ impl AppState {
         };
         let observation_started = Instant::now();
         self.validate_connection_runtime_options(&config)?;
-        let validate_existing_pool = should_validate_existing_pool_before_reuse(config.db_type);
+        // Serialize cold opens only within a saved connection. A busy one-slot pool
+        // (e.g. manual transaction) must never be evicted by an eager health probe.
+        let shared = limited_mysql(&config);
+        let _open_guard = if shared {
+            let lock = {
+                let mut locks = self.mysql_open_locks.lock().await;
+                locks.retain(|_, lock| lock.strong_count() > 0);
+                let entry = locks.entry(connection_id.to_owned()).or_default();
+                let lock = entry.upgrade().unwrap_or_default();
+                *entry = Arc::downgrade(&lock);
+                lock
+            };
+            Some(lock.lock_owned().await)
+        } else {
+            None
+        };
+        let database = if shared { None } else { database };
+        let validate_existing_pool = !shared && should_validate_existing_pool_before_reuse(config.db_type);
         let catalog = catalog.map(str::trim).filter(|value| !value.is_empty());
 
         let base_pool_key = base_pool_key_for_config(Some(&config), connection_id, database, catalog, false);
@@ -4652,13 +4738,11 @@ impl AppState {
                 // reconnect fast-path caching only applies to durable connection ids;
                 // drain_connection_pools no longer drops MQ adapters (reconnect reuse).
                 if connection_id.starts_with(crate::runtime_config::TEST_PROBE_ID_PREFIX) {
-                    let adapter = self.mq_registry.build_transient_config(mqc, agent_launch).await?;
-                    adapter.test_connection().await?;
+                    self.mq_registry.test_transient_config(mqc, agent_launch).await?;
                     if let Err(err) = self.ensure_current_connection_attempt(connection_id, connection_attempt).await {
                         self.reset_connection_transport_if_current(connection_id, &transport_stamp).await;
                         return Err(err);
                     }
-                    // adapter drops here and kills agent-backed processes (RocketMQ/Kafka/RabbitMQ).
                     PoolKind::MessageQueue
                 } else {
                     let build = match self.mq_registry.get_or_build_config(connection_id, mqc, agent_launch).await {
@@ -6034,7 +6118,7 @@ impl AppState {
         }
 
         let (host, port) = self.connection_host_port(connection_id, config).await?;
-        let nacos_config = nacos_config.with_server_endpoint(&host, port)?;
+        let nacos_config = nacos_config.with_forwarded_endpoint(&host, port)?;
         let transport_layers = self.resolved_transport_layers(config).await?;
         if transport_layers.is_empty() {
             return Ok(nacos_config);
@@ -6649,7 +6733,7 @@ impl AppState {
         };
         let catalog = catalog.map(str::trim).filter(|value| !value.is_empty());
         let pool_database = if session_role == AgentSessionRole::Metadata {
-            metadata_pool_database(config.as_ref(), database)
+            metadata_pool_database(config.as_ref(), database, client_session_id)
         } else {
             database
         };
@@ -6723,7 +6807,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, Some(client_session_id));
         let Some((pool_key, pool)) = self
             .take_client_session_pool(connection_id, pool_database, client_session_id, AgentSessionRole::Metadata)
             .await?
@@ -6776,7 +6860,7 @@ impl AppState {
             configs.get(connection_id).cloned()
         };
         let pool_database = if session_role == AgentSessionRole::Metadata {
-            metadata_pool_database(config.as_ref(), database)
+            metadata_pool_database(config.as_ref(), database, Some(client_session_id))
         } else {
             database
         };
@@ -6818,7 +6902,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, client_session_id);
         let base_pool_key = base_pool_key_for_config(config.as_ref(), connection_id, pool_database, None, false);
         let pool_key =
             pool_key_for_session_role(config.as_ref(), base_pool_key, client_session_id, AgentSessionRole::Metadata);
@@ -6837,7 +6921,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, client_session_id);
         let base_pool_key = base_pool_key_for_config(config.as_ref(), connection_id, pool_database, None, false);
         let pool_key =
             pool_key_for_session_role(config.as_ref(), base_pool_key, client_session_id, AgentSessionRole::Metadata);
@@ -7282,6 +7366,14 @@ impl AppState {
         drop(conns);
         let closed = !removed.is_empty();
         self.clear_metadata_gate_for_database(connection_id, database).await;
+        // Closing the default database can also remove the pool used to browse
+        // every database. Other database closes must leave its budget intact.
+        if database.is_some()
+            && config.as_ref().is_some_and(crate::schema::is_native_mysql_browser_config)
+            && removed.iter().any(|(key, _)| key == connection_id)
+        {
+            self.clear_metadata_gate_for_database(connection_id, None).await;
+        }
         for (key, pool) in removed {
             self.pool_routing_control().close_pool_with_timeout(key, pool).await;
         }
@@ -7366,6 +7458,11 @@ impl AppState {
             .get(connection_id)
             .cloned()
             .ok_or_else(|| format!("Connection config not found: {connection_id}"))?;
+        // Native MySQL has no runtime quote override. In particular, reading
+        // view DDL must not open a workload pool just to discover this.
+        if crate::schema::is_native_mysql_browser_config(&config) {
+            return Ok(None);
+        }
         let pool_key = self.get_or_create_pool(connection_id, database).await?;
         enum IdentifierQuoteSource {
             NativeGaussdb(deadpool_postgres::Pool),
@@ -9405,6 +9502,7 @@ pub fn connection_configs_session_credentials_compatible(a: &ConnectionConfig, b
         config.docs_notes_path = None;
         config.connect_timeout_secs = 0;
         config.query_timeout_secs = 0;
+        config.mysql_connection_limit = 0;
         config.idle_timeout_secs = 0;
         config.keepalive_interval_secs = 0;
         config.redis_key_filter = None;
@@ -9446,6 +9544,9 @@ fn pool_key_for_session_role(
     client_session_id: Option<&str>,
     session_role: AgentSessionRole,
 ) -> String {
+    if let Some(config) = config.filter(|config| limited_mysql(config)) {
+        return config.id.clone();
+    }
     if let Some(config) = config.filter(|config| {
         session_role == AgentSessionRole::Workload
             && config.db_type == DatabaseType::Mysql
@@ -9662,6 +9763,10 @@ fn base_pool_key_for_config(
     catalog: Option<&str>,
     include_elasticsearch_single_pool: bool,
 ) -> String {
+    // Session cleanup compares the routed key with the base key before closing it.
+    if config.is_some_and(limited_mysql) {
+        return connection_id.to_owned();
+    }
     if config.is_some_and(is_postgres_jdbc) {
         let key = match database.filter(|database| !database.trim().is_empty()) {
             Some(database) => format!(
@@ -10260,6 +10365,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: crate::models::connection::default_idle_timeout_secs(),
             manual_transaction_timeout_secs: crate::models::connection::default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: crate::models::connection::default_idle_disconnect_secs(),
             keepalive_interval_secs: crate::models::connection::default_keepalive_interval_secs(),
             ssl: false,
@@ -10886,13 +10992,24 @@ mod tests {
     }
 
     #[test]
+    fn only_sessionless_native_mysql_metadata_shares_the_database_list_pool() {
+        let mut config = mysql_config(Some("other"));
+        for session in [None, Some(""), Some("  ")] {
+            assert_eq!(metadata_pool_database(Some(&config), Some("app"), session), None);
+        }
+        assert_eq!(metadata_pool_database(Some(&config), Some("app"), Some("tab")), Some("app"));
+        config.driver_profile = Some("mariadb".into());
+        assert_eq!(metadata_pool_database(Some(&config), Some("app"), None), Some("app"));
+    }
+
+    #[test]
     fn legacy_sqlserver_metadata_reuses_connection_pool_across_databases() {
         let mut config = mysql_config(Some("master"));
         config.db_type = DatabaseType::SqlServer;
         let legacy = sqlserver_legacy_agent_config(&config);
 
-        assert_eq!(metadata_pool_database(Some(&legacy), Some("app")), None);
-        assert_eq!(metadata_pool_database(Some(&config), Some("app")), Some("app"));
+        assert_eq!(metadata_pool_database(Some(&legacy), Some("app"), None), None);
+        assert_eq!(metadata_pool_database(Some(&config), Some("app"), None), Some("app"));
     }
 
     #[test]
@@ -13941,7 +14058,7 @@ sleep 30
         let legacy = sqlserver_legacy_agent_config(&config);
 
         let metadata_key = |database: Option<&str>, client_session_id: Option<&str>| {
-            let pool_database = super::metadata_pool_database(Some(&legacy), database);
+            let pool_database = super::metadata_pool_database(Some(&legacy), database, client_session_id);
             let base_pool_key = super::base_pool_key_for(Some(legacy.db_type), "conn", pool_database, false);
             super::pool_key_for_session_role(
                 Some(&legacy),
@@ -13986,6 +14103,80 @@ sleep 30
             redis_sentinel_transport_id("redis-prod", "master", &endpoint),
             "redis-prod:redis-sentinel:master:10.0.0.8:6379"
         );
+    }
+
+    #[test]
+    fn mysql_connection_limit_shares_workload_and_metadata_only_when_enabled() {
+        let mut config = mysql_config(None);
+        config.mysql_connection_limit = 3;
+        for role in
+            [crate::agent_connection::AgentSessionRole::Metadata, crate::agent_connection::AgentSessionRole::Workload]
+        {
+            for session in [None, Some("tab-1"), Some("tab-2")] {
+                assert_eq!(super::pool_key_for_session_role(Some(&config), "conn:db".into(), session, role), "conn");
+            }
+        }
+        config.driver_profile = Some("doris".into());
+        assert!(!super::limited_mysql(&config));
+        config.driver_profile = None;
+        config.mysql_connection_limit = 0;
+        assert!(!super::limited_mysql(&config));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated local MySQL with root and DBX_LIMIT_TEST_PORT"]
+    async fn live_mysql_connection_limit() {
+        use mysql_async::prelude::Queryable;
+        for limit in [1, 3] {
+            let (state, dir) = test_app_state().await;
+            let mut config = mysql_config(None);
+            config.host = "127.0.0.1".into();
+            config.port = std::env::var("DBX_LIMIT_TEST_PORT").unwrap().parse().unwrap();
+            config.password.clear();
+            config.mysql_connection_limit = limit;
+            state.configs.write().await.insert(config.id.clone(), config);
+            let (a, b, c) = tokio::join!(
+                state.get_or_create_pool_for_session("conn", Some("mysql"), Some("tab-a")),
+                state.get_or_create_pool_for_session("conn", Some("information_schema"), Some("tab-b")),
+                state.get_or_create_metadata_pool_for_session("conn", None, None),
+            );
+            assert_eq!([a.unwrap(), b.unwrap(), c.unwrap()], ["conn", "conn", "conn"]);
+            assert_eq!(state.connection_pools_snapshot().await.len(), 1);
+            let Some(PoolKind::Mysql(pool, _)) = state.pool_handle("conn").await else { panic!() };
+            assert!(!pool.is_client_session_pool());
+            let mut held = Vec::new();
+            for _ in 0..limit {
+                held.push(pool.get_conn().await.unwrap());
+            }
+            assert!(tokio::time::timeout(Duration::from_millis(150), pool.get_conn()).await.is_err());
+            let mut first = held.pop().unwrap();
+            let id = first.id();
+            first.query_drop("SET @dbx_private = 123").await.unwrap();
+            drop(first);
+            let mut next = tokio::time::timeout(Duration::from_secs(3), pool.get_conn()).await.unwrap().unwrap();
+            assert_eq!(next.id(), id);
+            assert_eq!(next.query_first::<u8, _>("SELECT @dbx_private IS NULL").await.unwrap(), Some(1));
+            drop(next);
+            drop(held);
+            assert!(!state.close_client_session_pool("conn", Some("mysql"), "tab-a").await.unwrap());
+            for database in ["mysql", "information_schema"] {
+                let result =
+                    crate::query::execute_sql_statement(&state, "conn", database, "SELECT DATABASE()", None, None)
+                        .await
+                        .unwrap();
+                assert_eq!(result.rows[0][0], database);
+            }
+            let txn = crate::query::begin_manual_transaction(&state, "conn", "mysql", None, None).await.unwrap();
+            let result =
+                crate::query::execute_in_manual_transaction(&state, &txn, "SELECT DATABASE()", "mysql", None, None)
+                    .await
+                    .unwrap();
+            assert_eq!(result[0].rows[0][0], "mysql");
+            crate::query::rollback_manual_transaction(&state, &txn).await.unwrap();
+            pool.disconnect().await.unwrap();
+            drop(state);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     #[test]
@@ -14536,6 +14727,7 @@ sleep 30
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: interval_secs,
             ssl: false,
@@ -16041,7 +16233,7 @@ for line in sys.stdin:
         state.configs.write().await.insert(legacy.id.clone(), legacy.clone());
 
         let metadata_pool_key = {
-            let pool_database = super::metadata_pool_database(Some(&legacy), Some("a"));
+            let pool_database = super::metadata_pool_database(Some(&legacy), Some("a"), Some("metadata-session"));
             let base_pool_key = super::base_pool_key_for(Some(legacy.db_type), "conn", pool_database, false);
             super::pool_key_for_session_role(
                 Some(&legacy),

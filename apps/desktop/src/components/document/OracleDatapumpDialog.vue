@@ -300,6 +300,18 @@ function close() {
   }
   open.value = false;
 }
+// Back mirrors close(): the user has already seen the finished task's result
+// here, so dismiss it instead of letting it pop up as a pill once the dialog
+// shows the configure page again (#16829). resetConfigure() also calls
+// openConfigure() on every dialog open, which is why the dismissal must live
+// here and not inside the composable — restoring a task from its pill would
+// otherwise be dismissed by its own mount.
+function backToConfigure() {
+  if (activeTask.value && !activeTask.value.running) {
+    dpTask.dismiss(activeTask.value.taskId);
+  }
+  dpTask.openConfigure();
+}
 // Phase label: Oracle phase number → readable text;
 // 100% + still running = post-processing (data is transferred, Oracle is still rebuilding indexes/compiling objects).
 const phaseLabel = computed(() => {
@@ -478,7 +490,7 @@ const elapsedSeconds = computed(() => (progress.value?.elapsedMs != null ? `${(p
       </div>
       <DialogFooter class="shrink-0"
         ><Button v-if="running" variant="destructive" :disabled="cancelling" @click="cancel"><Square class="mr-1.5 h-4 w-4" />{{ t("oracleDatapump.cancel") }}</Button
-        ><Button v-if="step !== 'configure' && !running" variant="outline" :disabled="confirming" @click="dpTask.openConfigure()"><ArrowLeft class="mr-1.5 h-4 w-4" />{{ t("oracleDatapump.back") }}</Button
+        ><Button v-if="step !== 'configure' && !running" variant="outline" :disabled="confirming" @click="backToConfigure"><ArrowLeft class="mr-1.5 h-4 w-4" />{{ t("oracleDatapump.back") }}</Button
         ><Button v-if="step === 'configure'" :disabled="!canStart" @click="start"><Play class="mr-1.5 h-4 w-4" />{{ t(exporting ? "oracleDatapump.startExport" : "oracleDatapump.startImport") }}</Button></DialogFooter
       >
     </DialogScrollContent>

@@ -245,6 +245,15 @@ pub async fn list_schemas(
     Ok(Json(result))
 }
 
+pub async fn list_schema_infos(
+    State(state): State<Arc<WebState>>,
+    Query(q): Query<SchemaQuery>,
+) -> Result<Json<Vec<dataz_core::db::SchemaInfo>>, AppError> {
+    let database = q.database.as_deref().unwrap_or("");
+    let result = dataz_core::schema::list_schema_infos_core(&state.app, &q.connection_id, database).await?;
+    Ok(Json(result))
+}
+
 pub async fn list_tables(
     State(state): State<Arc<WebState>>,
     Query(q): Query<SchemaQuery>,

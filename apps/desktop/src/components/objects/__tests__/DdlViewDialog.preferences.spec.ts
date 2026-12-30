@@ -37,7 +37,7 @@ vi.mock("@/composables/useToast", () => ({ useToast: () => ({ toast: vi.fn() }) 
 vi.mock("@/composables/useTheme", () => ({ useTheme: () => ({ isDark: { value: true }, themePalette: { value: "custom" }, activeCustomUiColors: { value: { background: "#ffffff" } } }) }));
 vi.mock("@/lib/metadata/objectDdlCache", () => ({ loadObjectDdl: calls.load }));
 vi.mock("@/lib/common/clipboard", () => ({ copyToClipboard: calls.copy }));
-vi.mock("@/lib/sql/ddlDisplay", () => ({ ddlFormatDialectFor: () => "plsql", formatDdlForDisplay: calls.format }));
+vi.mock("@/lib/sql/ddlDisplay", () => ({ ddlFormatDialectFor: () => "plsql", ddlQuoteFoldingDialectFor: () => "plsql", formatDdlForDisplay: calls.format }));
 vi.mock("@/lib/editor/editorThemes", () => ({ loadEditorTheme: calls.loadTheme, editorFontTheme: () => [] }));
 vi.mock("@/lib/editor/codemirrorSqlDialect", () => ({ createDbxCodeMirrorSqlDialect: () => undefined }));
 vi.mock("@/lib/editor/codemirrorSqlFunctionHighlight", () => ({ loadSqlFunctionHighlight: async () => [] }));

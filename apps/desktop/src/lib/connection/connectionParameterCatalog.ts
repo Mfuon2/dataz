@@ -43,6 +43,7 @@ const MYSQL_PARAMETERS = [
   param("localInfilePath", "file", "Explicitly allow a file for LOAD DATA LOCAL INFILE. Repeat for multiple files.", { repeatable: true, descriptionKey: "connection.localInfilePathHint" }),
   param("connect_timeout", "integer", "Connection timeout in seconds.", { min: 1, max: 300, aliases: ["connectTimeout"] }),
   param("ssl-mode", "enum", "TLS mode, shared with the TLS/SSL tab.", { aliases: ["sslmode"], choices: ["disabled", "preferred", "required", "verify_ca", "verify_identity"], managedBy: "tls" }),
+  param("tlsServerName", "string", "For TCP forwarding, enter the database DNS name for SNI and certificate verification. This forces Verify Identity and keeps the configured host and port.", { managedBy: "tls" }),
   param("ssl-cert", "file", "Client certificate path on the machine running Dataz.", { aliases: ["sslcert"], managedBy: "tls" }),
   param("ssl-key", "file", "Client private key path on the machine running Dataz.", { aliases: ["sslkey"], managedBy: "tls", secret: true }),
   param("enable_cleartext_plugin", "boolean", "Allow the cleartext authentication plugin.", { aliases: ["allowCleartextPasswords"] }),
