@@ -1678,7 +1678,7 @@ export default withEnglishFallback({
     sshAllowExecChannelProxy: "Aktifkan fallback exec-channel SSH (nc)",
     sshProxyCommand: "ProxyCommand",
     sshProxyCommandPlaceholder: "nc %h %p",
-    sshProxyCommandHint: "ProxyCommand OpenSSH opsional untuk menjangkau host ini, misalnya nc %h %p atau cloudflared access ssh --hostname %h. Helper yang diizinkan: nc, ncat, netcat, cloudflared, socat, connect, corkscrew, ssh.",
+    sshProxyCommandHint: "ProxyCommand OpenSSH opsional untuk menjangkau host ini, misalnya nc %h %p atau cloudflared access ssh --hostname %h. Helper yang diizinkan: nc, ncat, netcat, cloudflared, socat, connect, corkscrew.",
     sshConnectTimeout: "Timeout SSH (detik)",
     sshHops: "Lapisan Tunnel / Proxy",
     sshHopAdd: "Tambah lapisan SSH",

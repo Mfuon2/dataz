@@ -22,8 +22,15 @@ use tokio::process::{ChildStdin, ChildStdout};
 /// Transport helpers that a `ProxyCommand` may invoke. Compared against the
 /// basename of the first argv token, case-insensitively, with a trailing
 /// `.exe` ignored.
+///
+/// `ssh` is deliberately excluded even though it's a common ProxyCommand
+/// helper elsewhere: OpenSSH's own `-o ProxyCommand=`/`-o LocalCommand=`
+/// options run their value through `/bin/sh -c`, so allowlisting `ssh` let a
+/// crafted `proxy_command` (e.g. from an imported `~/.ssh/config` or a
+/// synced tunnel profile) smuggle arbitrary shell execution straight through
+/// this allowlist — the exact code-execution footgun it exists to prevent.
 pub const ALLOWED_PROXY_COMMAND_BINARIES: &[&str] =
-    &["nc", "ncat", "netcat", "cloudflared", "socat", "connect", "corkscrew", "ssh"];
+    &["nc", "ncat", "netcat", "cloudflared", "socat", "connect", "corkscrew"];
 
 /// Expands `%h`/`%p`/`%r`/`%n`/`%%` in a `ProxyCommand` template.
 pub fn expand_proxy_command_tokens(command: &str, host: &str, port: u16, user: &str) -> String {
@@ -288,10 +295,18 @@ mod tests {
         assert!(validate_proxy_command_program("nc").is_ok());
         assert!(validate_proxy_command_program("/usr/bin/nc").is_ok());
         assert!(validate_proxy_command_program("cloudflared.exe").is_ok());
-        assert!(validate_proxy_command_program("ssh").is_ok());
         let error = validate_proxy_command_program("/bin/sh").unwrap_err();
         assert!(error.contains("not allowed"), "{error}");
         assert!(error.contains("nc"), "{error}");
+    }
+
+    #[test]
+    fn rejects_ssh_because_its_own_proxycommand_option_runs_a_shell() {
+        // `ssh -o ProxyCommand=... host` invokes /bin/sh -c internally, so
+        // allowlisting `ssh` itself would let a crafted ProxyCommand value
+        // smuggle arbitrary shell execution through this allowlist.
+        let error = validate_proxy_command_program("ssh").unwrap_err();
+        assert!(error.contains("not allowed"), "{error}");
     }
 
     #[test]
