@@ -70,17 +70,17 @@ if (isEmbeddedShell) {
     else window.setTimeout(warm, 250);
   }, { once: true });
 }`),
-  // WebKit invalidates every descendant for html.dataz-tab-dragging body *.
+  // WebKit invalidates every descendant for html.dbx-tab-dragging body *.
   // Preserve the selectstart guard and iframe protection on pointerdown,
   // but only disable text selection globally after crossing the threshold.
   patch("apps/desktop/src/styles/globals.css", "drag-only-selection",
-    "html:root.dataz-tab-dragging body,\nhtml:root.dataz-tab-dragging body *",
-    "html:root.dataz-tab-moving body,\nhtml:root.dataz-tab-moving body *"),
+    "html:root.dbx-tab-dragging body,\nhtml:root.dbx-tab-dragging body *",
+    "html:root.dbx-tab-moving body,\nhtml:root.dbx-tab-moving body *"),
   ...[["tabGroupDrag", "releaseTabGroupDragSelection"], ["drag", "releaseTabDragSelection"]].flatMap(([drag, release]) => [
     patch(tabBar, `${drag}-start`, `    ${drag}.active = true;`,
-      `    ${drag}.active = true;\n    document.documentElement.classList.add("dataz-tab-moving");`),
+      `    ${drag}.active = true;\n    document.documentElement.classList.add("dbx-tab-moving");`),
     patch(tabBar, `${drag}-end`, `  ${release}?.();\n  ${release} = undefined;`,
-      `  if (${release}) document.documentElement.classList.remove("dataz-tab-moving");\n  ${release}?.();\n  ${release} = undefined;`),
+      `  if (${release}) document.documentElement.classList.remove("dbx-tab-moving");\n  ${release}?.();\n  ${release} = undefined;`),
   ]),
   patch(app, "shell-zoom",
     '    const { getCurrentWebview } = await import("@tauri-apps/api/webview");\n    await getCurrentWebview().setZoom(scale);',
@@ -156,9 +156,7 @@ if (isEmbeddedShell) {
     "!backgroundTasksQuitConfirmed && (isEmbeddedShell ? trackedUpdateTaskCount.value : activeBackgroundTaskCount.value) > 0"),
   patch(app, "shell-task-count", ':count="activeBackgroundTaskCount" @cancel="cancelPendingAppClose"',
     ':count="isEmbeddedShell ? trackedUpdateTaskCount : activeBackgroundTaskCount" @cancel="cancelPendingAppClose"'),
-  patch(editor, "shell-quit-setting",
-    'v-if="!isWeb" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">\n                <div class="space-y-1">\n                  <Label for="quit-on-close"',
-    'v-if="!isWeb || isEmbeddedShell" class="settings-item flex items-center justify-between gap-4 rounded-md border bg-muted/20 px-3 py-2">\n                <div class="space-y-1">\n                  <Label for="quit-on-close"'),
+  patch(editor, "shell-quit-setting", '<div v-if="!isWeb" class="appearance-rows">', '<div v-if="!isWeb || isEmbeddedShell" class="appearance-rows">'),
   patch("apps/desktop/src/lib/backend/http.ts", "shell-finish-close",
     '  if (shellBridge && action === "quit") {\n    shellBridge.close();\n  }',
     `  if (shellBridge) {

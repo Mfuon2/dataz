@@ -13,7 +13,7 @@ function load(url, subframe = false) {
   window.top = subframe ? {} : window;
   const document = { addEventListener() {} };
   runInNewContext(bridge, { window, document, location: new URL(url) })(origin, "view-token");
-  return { shell: window.__DATAZ_SHELL__, sent };
+  return { shell: window.__DBX_SHELL__, sent };
 }
 
 test("only the Dataz top document receives the shell API", () => {

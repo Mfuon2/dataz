@@ -2,7 +2,7 @@
 (function (token) {
   const pending = new Map();
   let seq = 0;
-  window.__DATAZ_SQL_FILES__ = (op, payload = {}) => new Promise((resolve, reject) => {
+  window.__DBX_SQL_FILES__ = (op, payload = {}) => new Promise((resolve, reject) => {
     const id = crypto.getRandomValues(new Uint32Array(4)).join("-") + "-" + ++seq;
     pending.set(id, { resolve, reject });
     try {

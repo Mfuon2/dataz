@@ -200,8 +200,8 @@ const RULES = [
   {
     file: "apps/desktop/src/components/editor/EditorSettingsDialog.vue",
     name: "shell-hide-security-tab",
-    from: '...(isWeb ? [{ value: "security" as const, label: t("settings.securityTab") }] : []),',
-    to: '...((isWeb && !isEmbeddedShell) ? [{ value: "security" as const, label: t("settings.securityTab") }] : []),',
+    from: '...(isWeb ? [{ value: "security" as const, icon: ShieldCheck, startGroup: true, label: t("settings.securityTab") }] : []),',
+    to: '...((isWeb && !isEmbeddedShell) ? [{ value: "security" as const, icon: ShieldCheck, startGroup: true, label: t("settings.securityTab") }] : []),',
   },
   // 外壳：关闭按钮 → 走应用自己的关闭确认流程（未保存 SQL / AI 运行 / 后台任务）
   {
@@ -496,12 +496,12 @@ const shellDialogBridge = typeof window !== "undefined" ? (window as unknown as 
     name: "shell-detached-init-no-emit",
     alreadyWhen: "shellDetachedSafeEmit",
     from: `  const { emit } = await import("@tauri-apps/api/event");
-  await emit("dataz:detached-tab-ready", { tabId: detachedContextTabId, revision: handoff.revision });`,
+  await emit("dbx:detached-tab-ready", { tabId: detachedContextTabId, revision: handoff.revision });`,
     to: `  // 壳内没有 Tauri 事件总线：跳过 emit（否则抛错会打断后续初始化）
   const shellDetachedSafeEmit = (window as unknown as { __DBX_SHELL__?: { closeWindow?: (label: string) => void } }).__DBX_SHELL__;
   if (!shellDetachedSafeEmit) {
     const { emit } = await import("@tauri-apps/api/event");
-    await emit("dataz:detached-tab-ready", { tabId: detachedContextTabId, revision: handoff.revision });
+    await emit("dbx:detached-tab-ready", { tabId: detachedContextTabId, revision: handoff.revision });
   }`,
   },
   {
@@ -509,7 +509,7 @@ const shellDialogBridge = typeof window !== "undefined" ? (window as unknown as 
     name: "shell-detached-return",
     alreadyWhen: "shellDetachedReturnBridge.closeWindow(windowContext.windowLabel)",
     from: `    detachedCloseInProgress = true;
-    await emitDetachedEvent("dataz:detached-tab-return-requested", { tabId: detachedContextTabId, revision: handoff.revision, reason });`,
+    await emitDetachedEvent("dbx:detached-tab-return-requested", { tabId: detachedContextTabId, revision: handoff.revision, reason });`,
     to: `    detachedCloseInProgress = true;
     // 壳内：没有窗口迁移协议，「返回主窗口」退化为关闭本窗口（标签内容已写回 handoff）
     const shellDetachedReturnBridge = (window as unknown as { __DBX_SHELL__?: { closeWindow?: (label: string) => void } }).__DBX_SHELL__;
@@ -517,17 +517,17 @@ const shellDialogBridge = typeof window !== "undefined" ? (window as unknown as 
       shellDetachedReturnBridge.closeWindow(windowContext.windowLabel);
       return;
     }
-    await emitDetachedEvent("dataz:detached-tab-return-requested", { tabId: detachedContextTabId, revision: handoff.revision, reason });`,
+    await emitDetachedEvent("dbx:detached-tab-return-requested", { tabId: detachedContextTabId, revision: handoff.revision, reason });`,
   },
   {
     file: "apps/desktop/src/composables/useTabWindowTransfer.ts",
     name: "shell-close-empty-window",
     alreadyWhen: "shellCloseEmptyBridge",
-    from: `    const canClose = () => isTauriRuntime() && currentWindowLabel.value.startsWith("dataz-tab-") && queryStore.isOpenTabsLoaded && queryStore.tabs.length === 0 && options.canCloseEmptyWindow?.() !== false && !tabWindowTransferListenerUnmounted;`,
+    from: `    const canClose = () => isTauriRuntime() && currentWindowLabel.value.startsWith("dbx-tab-") && queryStore.isOpenTabsLoaded && queryStore.tabs.length === 0 && options.canCloseEmptyWindow?.() !== false && !tabWindowTransferListenerUnmounted;`,
     to: `    const shellCloseEmptyBridge = (window as unknown as { __DBX_SHELL__?: { closeWindow?: (label: string) => void } }).__DBX_SHELL__;
     const canClose = () =>
       (isTauriRuntime() || Boolean(shellCloseEmptyBridge?.closeWindow)) &&
-      (currentWindowLabel.value.startsWith("dataz-tab-") || currentWindowLabel.value.startsWith("detached-tab-")) &&
+      (currentWindowLabel.value.startsWith("dbx-tab-") || currentWindowLabel.value.startsWith("detached-tab-")) &&
       queryStore.isOpenTabsLoaded &&
       queryStore.tabs.length === 0 &&
       options.canCloseEmptyWindow?.() !== false &&
@@ -583,7 +583,7 @@ const shellDialogBridge = typeof window !== "undefined" ? (window as unknown as 
     alreadyWhen: "shellDetachedDragBridge",
     from: `async function handleDetachedHeaderDragStart(position: { x: number; y: number }) {
   if (!detachedContextTabId) return;
-  await emitDetachedEvent("dataz:detached-tab-dragging", { tabId: detachedContextTabId, x: position.x, y: position.y });
+  await emitDetachedEvent("dbx:detached-tab-dragging", { tabId: detachedContextTabId, x: position.x, y: position.y });
 }`,
     to: `async function handleDetachedHeaderDragStart(position: { x: number; y: number }) {
   if (!detachedContextTabId) return;
@@ -593,7 +593,7 @@ const shellDialogBridge = typeof window !== "undefined" ? (window as unknown as 
     shellDetachedDragBridge.moveWindow(position.x, position.y);
     return;
   }
-  await emitDetachedEvent("dataz:detached-tab-dragging", { tabId: detachedContextTabId, x: position.x, y: position.y });
+  await emitDetachedEvent("dbx:detached-tab-dragging", { tabId: detachedContextTabId, x: position.x, y: position.y });
 }`,
   },
   // 「关于」里的运行环境：壳内应显示桌面端 + 真实架构，而不是“Web 版 / 未知”

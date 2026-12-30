@@ -1005,6 +1005,7 @@ async fn download_bounded_bytes(
     Ok(bytes)
 }
 
+#[cfg(test)]
 async fn wait_for_progressing_download<T>(
     download: impl Future<Output = Result<T, String>>,
     mut progress: tokio::sync::mpsc::Receiver<()>,

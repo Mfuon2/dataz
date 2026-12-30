@@ -16,7 +16,7 @@ export const updatePatches = [
   route("restart", "export async function relaunchApp(): Promise<void> {", '"restart"'),
   patch(http, "cancel", "export async function cancelUpdateDownload(_attemptId: string): Promise<void> {}", 'export async function cancelUpdateDownload(_attemptId: string): Promise<void> { if (debUpdate) await debUpdate("cancel", { attempt: _attemptId }); }'),
   patch(http, "discard", "export async function discardDownloadedUpdate(_cacheId: string): Promise<void> {}", 'export async function discardDownloadedUpdate(_cacheId: string): Promise<void> { if (debUpdate) await debUpdate("discard", { cache: _cacheId }); }'),
-  patch(updater, "runtime", "const updaterDisabled = import.meta.env.VITE_DATAZ_DISABLE_UPDATER", "const debUpdate = " + bridge + ";\n  const updaterDisabled = import.meta.env.VITE_DATAZ_DISABLE_UPDATER"),
+  patch(updater, "runtime", "const updaterDisabled = storeBuild || import.meta.env.VITE_DBX_DISABLE_UPDATER", "const debUpdate = " + bridge + ";\n  const updaterDisabled = storeBuild || import.meta.env.VITE_DBX_DISABLE_UPDATER"),
   patch(updater, "revision", "  const match = normalizeUpdateVersion(version).match(",
     `  // Debian package revisions sort after the matching upstream version.
   const deb = normalizeUpdateVersion(version).match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([1-9]\\d*))?$/);
@@ -33,11 +33,11 @@ export const updatePatches = [
     `        const { listen } = await import("@tauri-apps/api/event");
         unlisten = await listen<UpdateDownloadProgress>("update-download-progress", ({ payload }) => {
           if (token !== generation || payload.attempt_id !== attemptId || payload.version !== version) return;
-          applyDownloadProgress(payload);
+          downloadProgress.value = updateProgressPercent(payload);
         });`,
     `        const onProgress = (payload: UpdateDownloadProgress) => {
           if (token !== generation || payload.attempt_id !== attemptId || payload.version !== version) return;
-          applyDownloadProgress(payload);
+          downloadProgress.value = updateProgressPercent(payload);
         };
         if (debUpdate) {
           const listener = (event: Event) => onProgress((event as CustomEvent<UpdateDownloadProgress>).detail);
@@ -47,7 +47,7 @@ export const updatePatches = [
           const { listen } = await import("@tauri-apps/api/event");
           unlisten = await listen<UpdateDownloadProgress>("update-download-progress", ({ payload }) => onProgress(payload));
         }`),
-  patch(updater, "release-link", "  const normalizedSource = normalizeUpdateDownloadSource(source);", "  if (" + bridge + ") return info?.release_url || fallbackUrl;\n  const normalizedSource = normalizeUpdateDownloadSource(source);"),
+  patch(updater, "release-link", "  const tag = info?.release_tag || info?.latest_version;", "  if (" + bridge + ") return info?.release_url || fallbackUrl;\n  const tag = info?.release_tag || info?.latest_version;"),
   patch(app, "startup", "        if (isDesktop) {\n          updateWindowReady = true;", '        if (isDesktop || "__DBX_DEB_UPDATE__" in window) {\n          updateWindowReady = true;'),
   patch(app, "prepare", "  if (!isDesktop || updatePreparation) return;", '  if ((!isDesktop && !("__DBX_DEB_UPDATE__" in window)) || updatePreparation) return;'),
   patch(app, "transactions", "tab.isCancelling || tab.isExplaining || tab.txnSessionId", 'tab.isCancelling || tab.isExplaining || tab.txnSessionId || tab.autoCommitOpenTransaction || tab.txnStatus === "opening" || tab.txnStatus === "ending"'),
@@ -77,6 +77,4 @@ export const updatePatches = [
   }
   const { listen, emit, emitTo } = await import("@tauri-apps/api/event");`),
   patch(dialog, "controls", "const isDesktop = isTauriRuntime() || isUpdatePreviewMockEnabled();", 'const isDesktop = isTauriRuntime() || isUpdatePreviewMockEnabled() || "__DBX_DEB_UPDATE__" in globalThis;'),
-  patch(dialog, "manual", '{{ t("updates.windows7ManualUpdate") }}', '{{ isEmbeddedShell ? "请在发布页下载对应架构的安装包。系统安装的 DEB 支持应用内升级。" : t("updates.windows7ManualUpdate") }}'),
-  patch(dialog, "source", 'v-if="!updateReady && !isInstallingUpdate && !updateDownloaded && (updateInfo?.update_available || updateCheckFailed)"', 'v-if="!isEmbeddedShell && !updateReady && !isInstallingUpdate && !updateDownloaded && (updateInfo?.update_available || updateCheckFailed)"'),
 ];
