@@ -16,6 +16,8 @@ use dataz_core::storage::{McpDatabaseScope, McpGlobalPolicy};
 
 const BIND_ADDR: &str = "127.0.0.1:0";
 const MCP_BRIDGE_PORT_FILE: &str = "mcp-bridge-port";
+const MCP_BRIDGE_TOKEN_FILE: &str = "mcp-bridge-token";
+const MCP_BRIDGE_TOKEN_HEADER: &str = "x-dataz-bridge-token";
 const MCP_EXECUTE_AND_SHOW_SQL_ONLY: &str =
     "UNSUPPORTED_OPERATION: MCP execute-and-show only supports SQL connections.";
 
@@ -354,6 +356,18 @@ pub fn start(app_handle: AppHandle, state: Arc<AppState>, data_dir: PathBuf) {
         if let Err(err) = write_port_file(&data_dir, actual_port) {
             log::warn!("MCP bridge failed to write port file in {}: {err}", data_dir.display());
         }
+        // The Host/Origin check below (`bridge_request_is_local_client`) stops a
+        // browser page or a DNS-rebound name, but not another local process
+        // running as the same OS user — that process can send the exact same
+        // headers an ordinary bridge client sends. A per-launch shared secret,
+        // published the same way as the port (same directory, same 0600 file
+        // permissions) closes that gap: only something that can already read
+        // Dataz's own data directory can read it.
+        let bridge_token: Arc<str> =
+            Arc::from(format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple()));
+        if let Err(err) = write_token_file(&data_dir, &bridge_token) {
+            log::warn!("MCP bridge failed to write token file in {}: {err}", data_dir.display());
+        }
         loop {
             let (mut stream, _) = match listener.accept().await {
                 Ok(s) => s,
@@ -361,6 +375,7 @@ pub fn start(app_handle: AppHandle, state: Arc<AppState>, data_dir: PathBuf) {
             };
             let app = app_handle.clone();
             let st = state.clone();
+            let expected_token = bridge_token.clone();
             tokio::spawn(async move {
                 let request = match read_bridge_request(&mut stream).await {
                     Some(request) => request,
@@ -370,7 +385,10 @@ pub fn start(app_handle: AppHandle, state: Arc<AppState>, data_dir: PathBuf) {
                 let head = parts.next().unwrap_or("");
                 let body = parts.next().unwrap_or("");
                 let first_line = head.lines().next().unwrap_or("");
-                if !bridge_request_is_local_client(first_line, head) {
+                let authorized = bridge_request_is_local_client(first_line, head)
+                    && header_value(head, MCP_BRIDGE_TOKEN_HEADER)
+                        .is_some_and(|provided| bridge_token_matches(&expected_token, &provided));
+                if !authorized {
                     let _ = stream
                         .write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                         .await;
@@ -458,6 +476,49 @@ fn write_port_file(data_dir: &Path, actual_port: u16) -> std::io::Result<PathBuf
     Ok(path)
 }
 
+fn write_token_file(data_dir: &Path, token: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(data_dir)?;
+    let path = data_dir.join(MCP_BRIDGE_TOKEN_FILE);
+    // 0600 for the same reason as the port file: this is the credential half
+    // of the local control plane and must not be world-readable.
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    std::io::Write::write_all(&mut file, token.as_bytes())?;
+    Ok(path)
+}
+
+/// Case-insensitive header lookup against a raw `\r\n`-joined header block
+/// (the request line plus headers, no trailing blank line).
+fn header_value(head: &str, name: &str) -> Option<String> {
+    head.lines().skip(1).find_map(|line| {
+        let (line_name, value) = line.split_once(':')?;
+        line_name.trim().eq_ignore_ascii_case(name).then(|| value.trim().to_string())
+    })
+}
+
+/// Constant-time token comparison so a mismatching byte can't be timed out of
+/// the response. Mirrors `dataz_mcp::http_auth`'s bearer-token check.
+fn bridge_token_matches(expected: &str, candidate: &str) -> bool {
+    let expected = expected.as_bytes();
+    let candidate = candidate.as_bytes();
+    if expected.len() != candidate.len() {
+        return false;
+    }
+    let difference = expected.iter().zip(candidate).fold(0_u8, |difference, (a, b)| difference | (a ^ b));
+    difference == 0
+}
+
 /// Upper bound for one bridge request (headers + body). Generous for large
 /// SQL batches; the previous fixed 64 KiB single read silently truncated
 /// bigger requests — and a truncation that landed on a JSON boundary could
@@ -524,24 +585,18 @@ fn parse_content_length(header_block: &str) -> usize {
 /// All are refused before routing; ordinary local clients (the plugin
 /// sidecars, dataz-mcp, dataz-cli) send Host + application/json and no Origin.
 fn bridge_request_is_local_client(first_line: &str, head: &str) -> bool {
-    let header_value = |name: &str| -> Option<String> {
-        head.lines().skip(1).find_map(|line| {
-            let (line_name, value) = line.split_once(':')?;
-            line_name.trim().eq_ignore_ascii_case(name).then(|| value.trim().to_string())
-        })
-    };
     if first_line.starts_with("POST") {
-        let is_json = header_value("content-type")
+        let is_json = header_value(head, "content-type")
             .map(|value| value.split(';').next().unwrap_or("").trim().eq_ignore_ascii_case("application/json"))
             .unwrap_or(false);
         if !is_json {
             return false;
         }
     }
-    if header_value("origin").is_some() {
+    if header_value(head, "origin").is_some() {
         return false;
     }
-    match header_value("host") {
+    match header_value(head, "host") {
         Some(host) => {
             host.starts_with("127.0.0.1:")
                 || host.starts_with("localhost:")
@@ -562,13 +617,14 @@ fn find_config_by_name<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        bridge_request_is_local_client, clear_mcp_sql_approvals, effective_database_execution_policy,
-        ensure_connection_in_mcp_scope, ensure_mcp_connection_sql_write_allowed, ensure_mcp_execute_and_show_supported,
-        ensure_mcp_mongo_pipeline_target_allowed_by_id, ensure_mcp_sql_database_switch_allowed,
-        is_terminal_routed_exec, mongo_filter_is_effectively_unbounded, mongo_pipeline_has_write_stage,
-        parse_content_length, plugin_connection_summaries, plugin_connection_summary, read_bridge_request,
-        resolve_call_plugin_target, resolve_connection, resolve_mongo_database, resolve_mongo_target_values,
-        sql_approvals, take_sql_approval, write_port_file, AppState, SqlApprovalGrant, TimedSqlApproval,
+        bridge_request_is_local_client, bridge_token_matches, clear_mcp_sql_approvals,
+        effective_database_execution_policy, ensure_connection_in_mcp_scope, ensure_mcp_connection_sql_write_allowed,
+        ensure_mcp_execute_and_show_supported, ensure_mcp_mongo_pipeline_target_allowed_by_id,
+        ensure_mcp_sql_database_switch_allowed, header_value, is_terminal_routed_exec,
+        mongo_filter_is_effectively_unbounded, mongo_pipeline_has_write_stage, parse_content_length,
+        plugin_connection_summaries, plugin_connection_summary, read_bridge_request, resolve_call_plugin_target,
+        resolve_connection, resolve_mongo_database, resolve_mongo_target_values, sql_approvals, take_sql_approval,
+        write_port_file, write_token_file, AppState, SqlApprovalGrant, TimedSqlApproval,
     };
     use dataz_core::models::connection::{ConnectionConfig, DatabaseType};
     use dataz_core::storage::{McpConnectionPolicy, McpDatabasePolicy, McpDatabaseScope, McpGlobalPolicy};
@@ -748,6 +804,45 @@ mod tests {
         assert!(!default_data_dir.join("mcp-bridge-port").exists());
 
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn writes_bridge_token_file_with_restrictive_permissions() {
+        let root = std::env::temp_dir().join(format!(
+            "dbx-mcp-bridge-token-test-{}-{}",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+
+        let token_file = write_token_file(&root, "secret-token").unwrap();
+
+        assert_eq!(token_file, root.join("mcp-bridge-token"));
+        assert_eq!(std::fs::read_to_string(&token_file).unwrap(), "secret-token");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&token_file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "the token file must not be world-readable");
+        }
+
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn bridge_token_matches_requires_an_exact_constant_time_match() {
+        assert!(bridge_token_matches("abc123", "abc123"));
+        assert!(!bridge_token_matches("abc123", "abc124"));
+        assert!(!bridge_token_matches("abc123", "abc12"));
+        assert!(!bridge_token_matches("abc123", "abc1234"));
+        assert!(!bridge_token_matches("abc123", ""));
+    }
+
+    #[test]
+    fn header_value_is_case_insensitive_and_trims_whitespace() {
+        let head = "POST /x HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Dataz-Bridge-Token:  secret  \r\n";
+        assert_eq!(header_value(head, "x-dataz-bridge-token").as_deref(), Some("secret"));
+        assert_eq!(header_value(head, "X-DATAZ-BRIDGE-TOKEN").as_deref(), Some("secret"));
+        assert_eq!(header_value(head, "missing"), None);
     }
 
     #[test]
