@@ -1317,19 +1317,18 @@ mod tests {
 
     #[test]
     fn dataz_updates_use_the_application_release_repository() {
-        for source in [UpdateDownloadSource::Official] {
-            assert_eq!(source.endpoints(None, UpdateChannel::Stable).unwrap(), [STABLE_UPDATE_ENDPOINT]);
-            let tag = "v0.6.60-beta.20261028.1";
-            assert_eq!(
-                source.endpoints(Some(tag), UpdateChannel::Beta).unwrap(),
-                [format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json")]
-            );
-            let candidates = source.portable_asset_candidates("0.6.60", "x86_64", Some(tag)).unwrap();
-            assert_eq!(candidates.len(), 1);
-            let archive = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/dataz_0.6.60_x64-portable.zip");
-            assert_eq!(candidates[0].archive_url, archive);
-            assert_eq!(candidates[0].signature_url, format!("{archive}.sig"));
-        }
+        let source = UpdateDownloadSource::Official;
+        assert_eq!(source.endpoints(None, UpdateChannel::Stable).unwrap(), [STABLE_UPDATE_ENDPOINT]);
+        let tag = "v0.6.60-beta.20261028.1";
+        assert_eq!(
+            source.endpoints(Some(tag), UpdateChannel::Beta).unwrap(),
+            [format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/latest.json")]
+        );
+        let candidates = source.portable_asset_candidates("0.6.60", "x86_64", Some(tag)).unwrap();
+        assert_eq!(candidates.len(), 1);
+        let archive = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/dataz_0.6.60_x64-portable.zip");
+        assert_eq!(candidates[0].archive_url, archive);
+        assert_eq!(candidates[0].signature_url, format!("{archive}.sig"));
     }
 
     #[test]
