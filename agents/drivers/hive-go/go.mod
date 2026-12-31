@@ -1,20 +1,20 @@
 module github.com/Mfuon2/dataz/agents/drivers/hive-go
 
-go 1.25.0
+go 1.26.0
 
 require (
+	github.com/Mfuon2/dataz/agents/go-common/gohive v0.0.0
 	github.com/beltran/gosasl v1.0.0
 	github.com/go-zookeeper/zk v1.0.4
 	github.com/golang-auth/go-gssapi/v2 v2.2.2
 	github.com/jcmturner/krb5test v0.0.0-20201230140143-102e4b78cdb8
 	github.com/pavlo-v-chernykh/keystore-go/v4 v4.5.0
-	github.com/Mfuon2/dataz/agents/go-common/gohive v0.0.0
 	software.sslmate.com/src/go-pkcs12 v0.7.4
 )
 
 require (
 	github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e // indirect
-	github.com/apache/thrift v0.24.0 // indirect
+	github.com/apache/thrift v0.25.0 // indirect
 	github.com/beltran/gohive v1.8.0 // indirect
 	github.com/hashicorp/go-uuid v1.0.3 // indirect
 	github.com/jcmturner/aescts/v2 v2.0.0 // indirect
@@ -24,8 +24,8 @@ require (
 	github.com/jcmturner/gokrb5/v8 v8.4.4 // indirect
 	github.com/jcmturner/rpc/v2 v2.0.3 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
-	golang.org/x/crypto v0.52.0 // indirect
-	golang.org/x/net v0.54.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 )
 
 replace github.com/beltran/gosasl => ../../go-common/gosasl
