@@ -277,7 +277,7 @@ impl Backend {
     }
 }
 
-/// 用一次性口令登录并校验会话，返回 `dataz_session=...`。
+/// 用一次性口令登录并校验会话，返回 `dbx_session=...`。
 ///
 /// 抽成自由函数是为了给外壳的「登录页兜底」复用：会话失效（后端重启、用户点了
 /// 退出登录、长时间空闲被清）后，外壳可以自己重新登录再刷新，不会停在登录页。
@@ -305,9 +305,9 @@ pub fn login_once(port: u16, password: &str) -> Result<String, String> {
         .iter()
         .filter_map(|value| value.to_str().ok())
         .find_map(|value| value.split(';').next().map(str::trim))
-        .filter(|value| value.starts_with("dataz_session="))
+        .filter(|value| value.starts_with("dbx_session="))
         .map(str::to_string)
-        .ok_or_else(|| "登录成功但响应里没有 dataz_session cookie".to_string())?;
+        .ok_or_else(|| "登录成功但响应里没有 dbx_session cookie".to_string())?;
 
     let (name, value) = cookie.split_once('=').ok_or_else(|| format!("cookie 格式异常: {cookie}"))?;
     let check = client
