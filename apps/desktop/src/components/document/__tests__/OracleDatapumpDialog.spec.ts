@@ -213,7 +213,7 @@ describe("OracleDatapumpDialog", () => {
     if (!minimize) throw new Error("Missing minimize button while running");
     minimize.click();
     await flush();
-    // 弹窗关闭但任务在后端继续（药丸由独立组件渲染，不在此 spec 范围）
+    // The dialog closes but the job continues in the backend (the pill is rendered by a separate component, out of scope for this spec)
     resolveStart({ ...done, status: "Cancelled", state: "cancelled" });
     await flush();
   });

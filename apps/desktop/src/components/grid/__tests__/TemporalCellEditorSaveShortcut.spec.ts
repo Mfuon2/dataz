@@ -85,9 +85,9 @@ describe("TemporalCellEditor save shortcut", () => {
   });
 
   it("re-arms a persistent instance so a value-editor temporal cell can save repeatedly (#10515)", async () => {
-    // 值编辑器面板用 commitValueEditorEdit 保持 isEditingDetail=true，同一个
-    // TemporalCellEditor 实例一直挂着；每次 ctrl+s 都必须重新提交，不能被首次提交
-    // 后闩锁住的 isCommitting 挡住（修复前第二次提交被短路）。
+    // The value editor panel uses commitValueEditorEdit to keep isEditingDetail=true, so the same
+    // TemporalCellEditor instance stays mounted; every ctrl+s must commit again and not be blocked by
+    // isCommitting latched after the first commit (before the fix the second commit was short-circuited).
     const { input, onCommit, onSave, modelValue } = mountEditor();
 
     input.value = "2026-03-04 05:06:07";

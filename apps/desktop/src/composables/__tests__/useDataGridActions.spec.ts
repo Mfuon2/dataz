@@ -90,7 +90,7 @@ vi.mock("@/stores/queryStore", () => ({
         tab.tableMeta = meta;
         tab.tableMetaGeneration = mocks.metadataGeneration;
         tab.tableMetaUpdatedAt = Date.now();
-        // 与真实 store 一致：仅真实元数据（columns 非空）落地才结束行标识等待
+        // Same as the real store: the row-identity wait ends only when real metadata (non-empty columns) lands
         if (options.rowIdentityPending) tab.tableMetaPending = true;
         else if (meta.columns.length > 0) tab.tableMetaPending = false;
       }
@@ -175,7 +175,7 @@ describe("useDataGridActions", () => {
     const actions = useDataGridActions(computed(() => tab));
     const reload = actions.onReloadData(tab.id, tab.sql, "", "", "", 25, 50, "refresh");
     await vi.waitFor(() => expect(mocks.deleteSchemaCachePrefix).toHaveBeenCalledWith("object-meta:v1:postgres-1:app:public:users:"));
-    // 持久缓存删除不再挡在元数据/查询前：列加载可以立即开始
+    // Persistent cache deletion no longer blocks metadata/query: column loading can start immediately
     await vi.waitFor(() => expect(mocks.getColumns).toHaveBeenCalledTimes(1));
     release();
     await reload;
@@ -194,7 +194,7 @@ describe("useDataGridActions", () => {
     const actions = useDataGridActions(computed(() => tab));
     const reload = actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
     await reload;
-    // 等待段只拉列：SQL 已构建执行，listIndexes 仍未结算
+    // The wait phase fetches columns only: SQL is built and run while listIndexes is still unsettled
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(1);
     expect(mocks.listIndexes).toHaveBeenCalledTimes(1);
     releaseIndexes([]);
@@ -214,8 +214,8 @@ describe("useDataGridActions", () => {
 
     await actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
 
-    // 刷新等待段只拉列；后台索引发现不得重新挂起行标识，否则
-    // ContentArea 的 editable 变 false，增删/提交/回滚控件全部消失。
+    // The refresh wait phase fetches columns only; background index discovery must not re-suspend row identity, otherwise
+    // ContentArea's editable becomes false and the add/delete/commit/rollback controls all disappear.
     await vi.waitFor(() => expect(mocks.listIndexes).toHaveBeenCalledTimes(1));
     expect(tab.tableMetaPending).toBe(false);
     expect(tab.tableMeta?.primaryKeys).toEqual(["id"]);
@@ -251,11 +251,11 @@ describe("useDataGridActions", () => {
   it("manual refresh derives primary keys from fresh columns", async () => {
     const tab = tableDataTab();
     mocks.tabs.push(tab);
-    // 表结构变化：旧主键 id 被删，新主键 id2
+    // Table structure changed: old primary key id was dropped, new primary key id2
     mocks.getColumns.mockResolvedValue([{ name: "id2", data_type: "bigint", is_nullable: false, column_default: null, is_primary_key: true, extra: null }]);
     const actions = useDataGridActions(computed(() => tab));
     await actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
-    // 旧 PK 不在新列中：等待段不得把失效 PK 写回 tab 元数据
+    // The old PK isn't among the new columns: the wait phase must not write the stale PK back into tab metadata
     expect(tab.tableMeta?.primaryKeys).toEqual(["id2"]);
   });
 
@@ -594,9 +594,9 @@ describe("useDataGridActions", () => {
   });
 
   it("executes the WHERE apply SQL on the emitting tab (#8216)", async () => {
-    // ContentArea 的 executeSql 事件契约是 (tabId, sql)，App.vue 按此顺序透传；
-    // 签名若仍是 sql-first，resolveActionTab 会拿 SQL 文本当 tab id 匹配失败，
-    // 数据页筛选应用就静默不执行任何查询（只剩手动刷新可用）。
+    // ContentArea's executeSql event contract is (tabId, sql), and App.vue passes it through in that order;
+    // if the signature were still sql-first, resolveActionTab would match the SQL text as a tab id and fail,
+    // and applying a data page filter would silently run no query (only manual refresh would work).
     const tab = tableDataTab();
     mocks.tabs.push(tab);
     const actions = useDataGridActions(computed(() => tab));
@@ -608,9 +608,9 @@ describe("useDataGridActions", () => {
   });
 
   it("keeps the restored filter and sort when the no-data placeholder refresh runs (#7963)", async () => {
-    // 重启后恢复的数据标签页没有 result，刷新走的是 ContentArea 空态占位符那条
-    // 不带参数的入口；它必须回带标签页自身的 whereInput/orderByInput，
-    // 否则刷新会重新加载整张表。
+    // A data tab restored after restart has no result, so refresh goes through ContentArea's empty-state placeholder
+    // entry with no arguments; it must carry the tab's own whereInput/orderByInput,
+    // otherwise refresh reloads the whole table.
     const tab = tableDataTab({
       result: undefined,
       whereInput: "status = 'active'",
@@ -669,8 +669,8 @@ describe("useDataGridActions", () => {
   });
 
   it("still clears the stored filter when a mounted grid refreshes with an emptied WHERE input", async () => {
-    // 对照：DataGrid 的 currentWhereInput() 在用户清空筛选时返回 undefined，
-    // 所以 onReloadData 里不能无条件回退到 tab.whereInput。
+    // Control: DataGrid's currentWhereInput() returns undefined when the user clears the filter,
+    // so onReloadData must not unconditionally fall back to tab.whereInput.
     const tab = tableDataTab({ whereInput: "status = 'active'" });
     mocks.tabs.push(tab);
     const actions = useDataGridActions(computed(() => tab));
@@ -922,8 +922,8 @@ describe("useDataGridActions", () => {
   });
 
   it("keeps the active column sort when a refresh rebuilds the same columns", async () => {
-    // issue #13350 的期望行为：列头排序后点刷新，只要排序列仍在重建后的表结构里，
-    // ORDER BY 必须原样下推，排序状态原样保留，数据继续按该列有序。
+    // Expected behaviour from issue #13350: after sorting by a column header and clicking refresh, as long as the sort column is still in the rebuilt structure,
+    // ORDER BY must be pushed down unchanged, the sort state kept, and the data stays ordered by that column.
     const columns = [
       { name: "id", data_type: "integer", is_nullable: false, column_default: null, is_primary_key: true, extra: null },
       { name: "create_time", data_type: "timestamp", is_nullable: true, column_default: null, is_primary_key: false, extra: null },
@@ -955,10 +955,10 @@ describe("useDataGridActions", () => {
   });
 
   it("clears the header sort state when a refresh drops the incoming order", async () => {
-    // 不变量（issue #13350 的用户可见症状）：刷新一旦移除 ORDER BY，列头排序图标
-    // 必须同步熄灭，否则出现「图标亮、数据无序」的错位。构造 grid 发来的 orderBy
-    // 引用了已不存在的列，而标签页排序状态仍指向存活的 create_time —— 元数据
-    // 重建不会清理它，移除 ORDER BY 后排序状态必须一并清理。
+    // Invariant (the user-visible symptom of issue #13350): once refresh drops ORDER BY, the column header sort icon
+    // must go off too, otherwise you get "icon lit, data unordered". The orderBy sent by the grid
+    // references a column that no longer exists, while the tab sort state still points at the surviving create_time; metadata
+    // rebuild won't clear it, so the sort state must be cleared along with ORDER BY.
     const columns = [
       { name: "id", data_type: "integer", is_nullable: false, column_default: null, is_primary_key: true, extra: null },
       { name: "create_time", data_type: "timestamp", is_nullable: true, column_default: null, is_primary_key: false, extra: null },
@@ -1045,8 +1045,8 @@ describe("useDataGridActions", () => {
   });
 
   it("marks row identity pending and refreshes metadata when real columns are missing, despite fallback result columns", async () => {
-    // 恢复的占位身份：真实 tableMeta.columns 为空，但存在（失败）结果列。
-    // tableMetaForDataTab 会用结果列合成 columns，不得据此跳过刷新
+    // Restored placeholder identity: real tableMeta.columns is empty, but (failed) result columns exist.
+    // tableMetaForDataTab synthesizes columns from result columns; that must not skip the refresh
     const tab = tableDataTab({
       tableMeta: { schema: "public", tableName: "users", tableType: "TABLE", columns: [], primaryKeys: [] },
       tableMetaUpdatedAt: Date.now(),
@@ -1074,15 +1074,15 @@ describe("useDataGridActions", () => {
     mocks.tabs.push(tab);
     const actions = useDataGridActions(computed(() => tab));
 
-    // 第一轮：stale-tab 早退（tabs 里找不到匹配项时 refreshDataTabTableMeta 直接返回）
+    // Round one: stale-tab early return (refreshDataTabTableMeta returns when no matching tab is found)
     mocks.tabs.length = 0;
     await actions.onReloadData(tab.id, tab.sql, "", "", "", undefined, undefined, "auto-refresh");
     await vi.waitFor(() => expect(mocks.getColumns).toHaveBeenCalledTimes(1));
     expect(mocks.setTableMeta).not.toHaveBeenCalled();
     expect(tab.tableMetaPending).toBe(true);
 
-    // 第二轮：真实 columns 仍为空，新的消费者加入同一在途请求；共享缓存应
-    // 去重后端调用，但本轮仍要在目标恢复后落地结果
+    // Round two: real columns are still empty and a new consumer joins the same in-flight request; the shared cache should
+    // dedupe the backend call, but this round must still land the result once the target is restored
     mocks.tabs.push(tab);
     await actions.onReloadData(tab.id, tab.sql, "", "", "", undefined, undefined, "auto-refresh");
     await vi.waitFor(() => {
@@ -1101,7 +1101,7 @@ describe("useDataGridActions", () => {
     });
     mocks.executeTabSql.mockImplementationOnce(async () => {
       callOrder.push("query");
-      // 查询执行期间：元数据尚未启动，行标识等待保持
+      // While the query runs: metadata hasn't started and the row-identity wait holds
       expect(tab.tableMetaPending).toBe(true);
     });
     mocks.getColumns.mockImplementationOnce(async () => {
@@ -1113,8 +1113,8 @@ describe("useDataGridActions", () => {
 
     await actions.onReloadData(tab.id, tab.sql, "", "", "", undefined, undefined, "auto-refresh");
 
-    // Dameng 元数据必须排在数据查询之后（串行约束，同 useSidebarDataOpenRuntime）；
-    // 真实元数据落地后结束行标识等待
+    // Dameng metadata must run after the data query (serial constraint, same as useSidebarDataOpenRuntime);
+    // the row-identity wait ends once real metadata lands
     await vi.waitFor(() => {
       expect(callOrder).toEqual(["query", "metadata"]);
       expect(tab.tableMetaPending).toBe(false);
@@ -1133,7 +1133,7 @@ describe("useDataGridActions", () => {
     mocks.tabs.push(tab);
     const actions = useDataGridActions(computed(() => tab));
 
-    // 查询 reject 仍会重新抛出，但元数据刷新必须已启动，标签页可恢复
+    // A query reject is still rethrown, but the metadata refresh must have started so the tab can recover
     await expect(actions.onReloadData(tab.id, tab.sql, "", "", "", undefined, undefined, "auto-refresh")).rejects.toThrow("query failed");
     await vi.waitFor(() => {
       expect(mocks.getColumns).toHaveBeenCalled();
@@ -1312,7 +1312,7 @@ describe("useDataGridActions", () => {
 
     await actions.onSort(tab.id, "createTime", 0, "desc");
 
-    // 结果排序只更新结果集状态，编辑器中的多语句脚本必须原样保留。
+    // Result sorting only updates result set state; the multi-statement script in the editor must stay unchanged.
     expect(mocks.updateSql).not.toHaveBeenCalled();
     expect(tab.sql).toBe(script);
     expect(mocks.executeTabSql).toHaveBeenCalledWith(
@@ -1866,7 +1866,7 @@ describe("useDataGridActions", () => {
 
   it("retries a failed keyless-table load without the row-id locator and remembers the connection (#12647)", async () => {
     const keylessColumn = { name: "id", data_type: "integer", is_nullable: true, column_default: null, is_primary_key: false, extra: null };
-    // refresh 意图会用 getColumns 重建元数据：保持重建后仍然无主键
+    // The refresh intent rebuilds metadata with getColumns: keep it without a primary key after rebuild
     mocks.getColumns.mockResolvedValue([keylessColumn]);
     const tab = tableDataTab({
       tableMeta: {
@@ -1890,12 +1890,12 @@ describe("useDataGridActions", () => {
 
     await actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
 
-    // 首次带定位器失败 → 降级重试一次成功
+    // First attempt with the locator fails → one degraded retry succeeds
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(2);
     expect(mocks.executeTabSql).toHaveBeenNthCalledWith(2, "tab-1", fallbackSql, expect.objectContaining({ pagination: { limit: 100, offset: 0 } }));
     expect(mocks.buildTableSelectSql).toHaveBeenLastCalledWith(expect.objectContaining({ includeRowId: false }));
     expect(tab.result?.execution_error).toBeUndefined();
-    // 连接已记忆：后续加载不再注入定位器
+    // The connection is remembered: later loads no longer inject the locator
     mocks.executeTabSql.mockClear();
     mocks.buildTableSelectSql.mockClear();
     await actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
@@ -1927,7 +1927,7 @@ describe("useDataGridActions", () => {
     await actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
 
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(2);
-    // 重试也失败：标记还原，后续仍按原行为注入定位器
+    // The retry also fails: the flag is reverted and later loads inject the locator as before
     mocks.buildTableSelectSql.mockClear();
     await actions.onReloadData(tab.id, tab.sql, "", "", "", 100, 0, "refresh");
     expect(mocks.buildTableSelectSql).toHaveBeenCalledWith(expect.objectContaining({ includeRowId: true }));
@@ -1959,12 +1959,12 @@ describe("useDataGridActions", () => {
 
     await actions.onSort(tab.id, "payload", 0, "asc");
 
-    // 首次带定位器的排序失败 → 降级重试一次成功，表仍可排序浏览（只读）
+    // First sort with the locator fails → one degraded retry succeeds; the table can still be sorted and browsed (read-only)
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(2);
     expect(mocks.executeTabSql).toHaveBeenNthCalledWith(2, "tab-1", fallbackSql, expect.objectContaining({ pagination: { limit: 100, offset: 0 } }));
     expect(mocks.buildTableSelectSql).toHaveBeenLastCalledWith(expect.objectContaining({ includeRowId: false }));
     expect(tab.result?.execution_error).toBeUndefined();
-    // 连接已记忆：后续排序不再注入定位器
+    // The connection is remembered: later sorts no longer inject the locator
     mocks.executeTabSql.mockClear();
     mocks.buildTableSelectSql.mockClear();
     await actions.onSort(tab.id, "payload", 0, "desc");
@@ -1996,7 +1996,7 @@ describe("useDataGridActions", () => {
     await actions.onSort(tab.id, "payload", 0, "asc");
 
     expect(mocks.executeTabSql).toHaveBeenCalledTimes(2);
-    // 重试也失败：标记还原，后续仍按原行为注入定位器
+    // The retry also fails: the flag is reverted and later sorts inject the locator as before
     mocks.buildTableSelectSql.mockClear();
     await actions.onSort(tab.id, "payload", 0, "asc");
     expect(mocks.buildTableSelectSql).toHaveBeenCalledWith(expect.objectContaining({ includeRowId: true }));

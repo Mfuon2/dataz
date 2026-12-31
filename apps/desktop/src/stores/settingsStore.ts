@@ -1,3 +1,4 @@
+import { sqlDiagnosticsPolicy, sqlDiagnosticsModeForSwitch } from "@/lib/settings/sqlSemanticDiagnostics";
 import { DEFAULT_TOOLBAR_ITEM_ORDER, normalizePinnedToolbarMenuItems, normalizeToolbarItemOrder, type ToolbarItemKey, type ToolbarMenuItemKey } from "@/lib/settings/toolbarCustomization";
 import { SIDEBAR_HOVER_DELAY_DEFAULT, normalizeSidebarHoverDelay } from "@/lib/sidebar/sidebarHoverSettings";
 import { DEFAULT_OBJECT_BROWSER_COMPACT_WIDTH, normalizeObjectBrowserCompactWidth, type ObjectBrowserCompactWidth } from "@/lib/table/objectBrowserCompactWidth";
@@ -172,7 +173,7 @@ export type InterfaceLayout = "separated" | "classic";
 /** Content shown when no query tab is open. The intro mode keeps personal workspace data off the landing page. */
 export type WelcomePageMode = "intro" | "workspace";
 
-export type UpdateDownloadSource = "official" | "cnb";
+export type UpdateDownloadSource = "official";
 export type UpdateChannel = "stable" | "beta";
 export type SqlSemanticDiagnosticsMode = "auto" | "enabled" | "disabled";
 export type OpenTabsRestoreMode = "all" | "pinned" | "none";
@@ -183,7 +184,6 @@ export const DEFAULT_SIDEBAR_TABLE_PAGE_SIZE = 1000;
 export const DUCKDB_WORKER_MAX_PROCESSES_MIN = 1;
 export const DUCKDB_WORKER_MAX_PROCESSES_MAX = 16;
 export const DUCKDB_WORKER_MAX_PROCESSES_DEFAULT = 4;
-const SQL_SEMANTIC_DIAGNOSTICS_AUTO_ENABLED = false;
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   show_tray_icon: true,
@@ -603,6 +603,22 @@ export const AI_PROVIDER_PARTNER_PRESETS: readonly AiPartnerProviderPreset[] = [
     badgeKey: "ai.hualongSponsored",
   },
   {
+    id: "modelgo",
+    label: "ModelGo",
+    iconPath: "/icons/ai/modelgo.svg",
+    group: "partner",
+    provider: "openai-compatible",
+    endpoint: "https://api.modelgo.ai/v1",
+    model: "deepseek-flash",
+    models: [{ name: "deepseek-flash" }],
+    apiStyle: "completions",
+    authMethod: "bearer",
+    requiresApiKey: true,
+    websiteUrl: "https://modelgo.ai/",
+    apiKeyUrl: "https://modelgo.ai/",
+    descriptionKey: "ai.modelgoDescription",
+  },
+  {
     id: "x6ai",
     label: "x6.ai",
     iconPath: "/icons/ai/x6ai.png",
@@ -864,7 +880,7 @@ export interface TabGroupCustomization {
   name?: string;
   color?: string;
 }
-const TAB_SORT_MODES = ["manual", "created-asc", "title-asc"] as const;
+const TAB_SORT_MODES = ["manual", "created-asc", "recent-desc", "title-asc"] as const;
 export type TabSortMode = (typeof TAB_SORT_MODES)[number];
 const TAB_GROUP_ROW_MODES = ["single", "two-row"] as const;
 export type TabGroupRowMode = (typeof TAB_GROUP_ROW_MODES)[number];
@@ -903,8 +919,8 @@ const DISCONNECT_TAB_HANDLING_MODES = ["close-tabs", "keep-tabs-clear-results", 
 export type DisconnectTabHandlingMode = (typeof DISCONNECT_TAB_HANDLING_MODES)[number];
 
 /**
- * 删除连接（连接配置已从磁盘移除，无法再重连）时，对该连接已打开页签的处理策略。
- * 与 {@link DisconnectTabHandlingMode} 分开：断开连接仍可重连，删除则不会。
+ * How to handle a connection's open tabs when the connection is deleted (its config is removed from disk and it can no longer reconnect).
+ * Separate from {@link DisconnectTabHandlingMode}: a disconnected connection can reconnect, a deleted one cannot.
  */
 const DELETE_CONNECTION_TAB_HANDLING_MODES = ["close-tabs", "keep-sql-tabs", "keep-pinned-sql-tabs", "keep-all-tabs"] as const;
 export type DeleteConnectionTabHandlingMode = (typeof DELETE_CONNECTION_TAB_HANDLING_MODES)[number];
@@ -913,32 +929,36 @@ const CLICK_TABLE_NAVIGATION_TARGETS = ["data", "ddl", "sidebar"] as const;
 export type ClickTableNavigationTarget = (typeof CLICK_TABLE_NAVIGATION_TARGETS)[number];
 
 /**
- * 通过连接深链（`dataz://connection/new`）打开连接时，哪些情况跳过确认直接保存。
+ * When a connection deep link (`dataz://connection/new`) opens a connection, which cases save
+ * without asking for confirmation.
  *
- * - `always`：新建与更新都要在弹窗里确认（默认）
- * - `create`：仅新建连接免确认；带 `id` 的更新链接仍要确认（更新会改动已保存的配置）
- * - `update`：仅带 `id` 的更新链接免确认；新建仍要确认
- * - `all`：所有连接深链都免确认
+ * - `always`: both new and updated connections are confirmed in the dialog (default)
+ * - `create`: only new connections skip confirmation; update links with an `id` still ask
+ *   (an update changes a saved configuration)
+ * - `update`: only update links with an `id` skip confirmation; new connections still ask
+ * - `all`: no connection deep link asks for confirmation
  */
 const DEEP_LINK_CONNECTION_CONFIRM_MODES = ["always", "create", "update", "all"] as const;
 export type DeepLinkConnectionConfirmMode = (typeof DEEP_LINK_CONNECTION_CONFIRM_MODES)[number];
 
 /**
- * 标签页标题重名时，用哪种后缀区分。
+ * Which suffix tells tabs with the same title apart.
  *
- * - `ordinal`：对象名 + 序号（`users 1`、`users 2`），历史默认行为
- * - `connection`：对象名 + 连接名（`users prod-db`）；当同一连接下存在多个同名
- *   标签，或标题本身已带连接名时，整组退回序号，避免仍然无法区分或出现重复文字
+ * - `ordinal`: object name + number (`users 1`, `users 2`), the original default
+ * - `connection`: object name + connection name (`users prod-db`); when one connection has
+ *   several tabs with the same name, or the title already contains the connection name, the
+ *   whole group falls back to numbers so tabs stay distinguishable without repeated text
+ * - `none`: no automatic number or connection suffix (a custom suffix set by hand is kept)
  */
-const DUPLICATE_TAB_TITLE_MODES = ["ordinal", "connection"] as const;
+const DUPLICATE_TAB_TITLE_MODES = ["ordinal", "connection", "none"] as const;
 export type DuplicateTabTitleMode = (typeof DUPLICATE_TAB_TITLE_MODES)[number];
 
 /**
- * 数据库连接页签标题中连接标识的显示格式。
+ * How the connection appears in database connection tab titles.
  *
- * - `connection`：仅显示连接名（默认，保持历史行为）
- * - `user-at-connection`：显示为 `用户名@连接名`（如 `dev@order-db`）；
- *   无用户名的连接（如 SQLite、未配置用户名的 Redis 等）自动回退为连接名。
+ * - `connection`: the connection name only (default, the original behaviour)
+ * - `user-at-connection`: `user@connection` (e.g. `dev@order-db`); connections without a user
+ *   name (such as SQLite, or Redis without one configured) fall back to the connection name.
  */
 const CONNECTION_TAB_TITLE_FORMATS = ["connection", "user-at-connection"] as const;
 export type ConnectionTabTitleFormat = (typeof CONNECTION_TAB_TITLE_FORMATS)[number];
@@ -1046,9 +1066,9 @@ export const DEFAULT_CUSTOM_THEMES: CustomTheme[] = [
 export type SidebarObjectInfoMode = "comment-inline" | "comment-aligned" | "comment-right" | "size" | "comment-and-size" | "hidden";
 
 /**
- * 删除连接时记住的「连接名 → 数据库」。带上 `dbType` 是为了只在新建同名**同类型**
- * 连接时回填——像 "test"/"local" 这类名字常被不同数据库类型复用，跨类型回填会把
- * 无意义的库名写进新连接配置。
+ * "Connection name → database" remembered when a connection is deleted. `dbType` is stored so the prefill happens only when a new connection with the same name **and type**
+ * is created: names like "test"/"local" are often reused across database types, and prefilling across types would write
+ * a meaningless database name into the new connection config.
  */
 export interface RememberedConnectionDatabase {
   database: string;
@@ -1094,6 +1114,7 @@ export interface EditorSettings {
   showExecutionTargetPicker: boolean;
   showStatementRunButtons: boolean;
   locateCursorOnGutterExecute: boolean;
+  notifySlowQueryCompletion: boolean;
   showLineNumbers: boolean;
   showCurrentStatementFrame: boolean;
   showInsertValueHints: boolean;
@@ -1126,12 +1147,12 @@ export interface EditorSettings {
   compactDdlSql: boolean;
   separateDdlIndexes: boolean;
   vimModeEnabled: boolean;
-  /** 是否允许按 F7 切换浏览器的插入光标浏览模式（关闭时拦截 F7 避免误触）。 */
+  /** Whether F7 may toggle the browser's caret browsing mode (when off, F7 is intercepted to avoid accidental presses). */
   caretBrowsingEnabled: boolean;
   /** Double click inside a string literal selects the whole value ("content") or a single word ("word"). */
   doubleClickStringSelectionMode: DoubleClickStringSelectionMode;
   autoCloseBrackets: boolean;
-  /** 粘贴从 Java/JS/Python 等源码里复制的字符串拼接 SQL 时，自动还原为普通 SQL。 */
+  /** When pasting SQL built by string concatenation copied from Java/JS/Python source, restore it to plain SQL automatically. */
   restoreSqlFromSourcePasteEnabled: boolean;
   sqlSemanticDiagnosticsMode: SqlSemanticDiagnosticsMode;
   sqlSemanticDiagnosticsEnabled: boolean;
@@ -1147,24 +1168,26 @@ export interface EditorSettings {
   hideProcedureTabSignatures: boolean;
   compactTabTitleDefaultVersion: number;
   crossWindowTabDragPreviewEnabled: boolean;
-  /** 重名标签页的区分方式：序号或连接名。见 {@link DuplicateTabTitleMode}。 */
+  /** How tabs with the same title are told apart: number, connection name or not at all. See {@link DuplicateTabTitleMode}. */
   duplicateTabTitleMode: DuplicateTabTitleMode;
-  /** 数据库连接标签页中连接名称的显示格式：连接名或 `用户名@连接名`。见 {@link ConnectionTabTitleFormat}。 */
+  /** How the connection name shows in database connection tabs: the name or `user@connection`. See {@link ConnectionTabTitleFormat}. */
   connectionTabTitleFormat: ConnectionTabTitleFormat;
   tabLayout: TabLayoutMode;
   tabWrapMaxRows: number;
   tabPlacement: TabPlacement;
+  queryResultsOnRight: boolean;
   colorizeConnectionTabs: boolean;
   colorizeConnectionTabsScope: ConnectionTabColorScope;
   tabGroupMode: TabGroupMode;
   tabGroupCustomizations: Record<string, TabGroupCustomization>;
   tabGroupOrders: Partial<Record<TabGroupMode, string[]>>;
   tabSortMode: TabSortMode;
-  /** 水平标签页最大显示宽度（像素，0 表示不限制）。 */
+  /** Maximum width of a horizontal tab in pixels (0 means no limit). */
   tabMaxWidth: number;
   tabDoubleClickAction: "default" | "close" | "none";
-  /** 分组标签在水平标签栏中的行数：single 为分组与标签混排一行，two-row 为分组独占一行。 */
+  /** Rows used by tab groups in the horizontal tab bar: single mixes groups and tabs on one row, two-row gives groups their own row. */
   tabGroupRows: TabGroupRowMode;
+  tabGroupFollowsSidebar: boolean;
   appLayout: "separated" | "classic";
   webLogoPosition: WebLogoPosition;
   pageSize: number;
@@ -1187,7 +1210,7 @@ export interface EditorSettings {
   dataGridColumnCommentsInInfoArea: boolean;
   showColumnTypesInHeader: boolean;
   showColumnHeaderTooltips: boolean;
-  /** 结果集页签/结果列表的名称是否带上库名（关闭后只显示表名，完整名称仍在悬浮提示中）。 */
+  /** Whether result tab/result list names include the database name (when off, only the table name is shown; the full name stays in the tooltip). */
   showResultSourceDatabase: boolean;
   /** Show SQL in the footer of query results and table data grids. */
   showDataGridStatusSql: boolean;
@@ -1265,6 +1288,7 @@ export interface EditorSettings {
   dataGridAutoTransposeSingleRow: boolean;
   dataGridCellDetailButtonVisible: boolean;
   dataGridCellDetailDialogDefault: boolean;
+  dataGridSqlPreviewDialogDefault: boolean;
   dataGridCrosshairHighlight: boolean;
   dataGridCrosshairRowBg: string;
   dataGridCrosshairColBg: string;
@@ -1318,6 +1342,7 @@ export interface EditorSettings {
   sidebarPinDefaultDatabase: boolean;
   sidebarBrowseObjectsOnDatabaseActivation: boolean;
   sidebarAutoExpandOnDatabaseActivation: boolean;
+  sidebarPreloadSqlServerLinkedServers: boolean;
   sidebarTableDoubleClickAction: SidebarTableDoubleClickAction;
   openQueryOnConnectionOpen: boolean;
   sidebarBrowseObjectsOnDatabaseActivationMigrationVersion: number;
@@ -1325,13 +1350,13 @@ export interface EditorSettings {
   autoReloadRestoredDataTabsOnOpen: boolean;
   disconnectTabHandlingMode: DisconnectTabHandlingMode;
   deleteConnectionTabHandlingMode: DeleteConnectionTabHandlingMode;
-  /** 删除连接时记住「连接名 → 数据库名」，新建同名同类型连接时自动回填并重绑保留的 SQL 页签。 */
+  /** Remember "connection name → database name" when a connection is deleted, and prefill it and rebind the kept SQL tabs when a connection with the same name and type is created. */
   rememberConnectionDatabaseOnDelete: boolean;
-  /** 已记住的「连接名 → { 数据库名, 数据库类型 }」映射，用于新建同名连接时自动选中数据库。 */
+  /** Remembered "connection name → { database name, database type }" map, used to preselect the database when a connection with the same name is created. */
   rememberedConnectionDatabases: Record<string, RememberedConnectionDatabase>;
   /**
-   * 通过连接深链（`dataz://connection/new`，含带 `id` 的更新链接）打开连接时，
-   * 哪些情况跳过确认直接保存。见 {@link DeepLinkConnectionConfirmMode}。
+   * When opening a connection through a connection deep link (`dataz://connection/new`, including update links with an `id`),
+   * which cases skip confirmation and save directly. See {@link DeepLinkConnectionConfirmMode}.
    */
   deepLinkConnectionConfirmMode: DeepLinkConnectionConfirmMode;
   dataTabReuseMode: DataTabReuseMode;
@@ -1358,6 +1383,7 @@ export interface EditorSettings {
   sidebarShowConnectionNotes: boolean;
   sidebarShowConnectionEndpoints: boolean;
   sidebarShowGroupConnectionCounts: boolean;
+  sidebarShowPinnedObjects: boolean;
   sidebarHoverEnabled: boolean;
   sidebarHoverDelay: number;
   sidebarShowTooltips: boolean;
@@ -1385,6 +1411,7 @@ export interface EditorSettings {
   autoOpenExportFolder: boolean;
   applyColumnFormattersOnExport: boolean;
   csvWithoutBom: boolean;
+  csvLongIntegerAsText: boolean;
   csvQuoteMode: CsvQuoteMode;
   csvNullMode: CsvNullMode;
   queryResultExportFileNameSource: QueryResultExportFileNameSource;
@@ -1590,6 +1617,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   showExecutionTargetPicker: false,
   showStatementRunButtons: true,
   locateCursorOnGutterExecute: true,
+  notifySlowQueryCompletion: false,
   showLineNumbers: true,
   showCurrentStatementFrame: true,
   showInsertValueHints: true,
@@ -1625,7 +1653,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   autoCloseBrackets: true,
   restoreSqlFromSourcePasteEnabled: true,
   sqlSemanticDiagnosticsMode: "auto",
-  sqlSemanticDiagnosticsEnabled: SQL_SEMANTIC_DIAGNOSTICS_AUTO_ENABLED,
+  sqlSemanticDiagnosticsEnabled: sqlDiagnosticsPolicy("auto").active,
   confirmDangerousSqlExecution: true,
   blockDdlExecution: false,
   confirmUnsavedSqlClose: true,
@@ -1643,6 +1671,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   tabLayout: "scroll",
   tabWrapMaxRows: 0,
   tabPlacement: "top",
+  queryResultsOnRight: false,
   colorizeConnectionTabs: true,
   colorizeConnectionTabsScope: "all",
   tabGroupMode: "none",
@@ -1652,6 +1681,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   tabMaxWidth: 160,
   tabDoubleClickAction: "default",
   tabGroupRows: "single",
+  tabGroupFollowsSidebar: false,
   appLayout: "separated",
   webLogoPosition: "left",
   pageSize: 100,
@@ -1723,6 +1753,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   dataGridAutoTransposeSingleRow: false,
   dataGridCellDetailButtonVisible: true,
   dataGridCellDetailDialogDefault: false,
+  dataGridSqlPreviewDialogDefault: false,
   dataGridCrosshairHighlight: false,
   dataGridCrosshairRowBg: "",
   dataGridCrosshairColBg: "",
@@ -1775,6 +1806,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   sidebarPinDefaultDatabase: true,
   sidebarBrowseObjectsOnDatabaseActivation: false,
   sidebarAutoExpandOnDatabaseActivation: true,
+  sidebarPreloadSqlServerLinkedServers: true,
   sidebarTableDoubleClickAction: "default",
   openQueryOnConnectionOpen: false,
   sidebarBrowseObjectsOnDatabaseActivationMigrationVersion: SIDEBAR_BROWSE_OBJECTS_MIGRATION_VERSION,
@@ -1806,7 +1838,8 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   sidebarSizeDefaultVersion: 1,
   sidebarShowConnectionNotes: false,
   sidebarShowConnectionEndpoints: false,
-  sidebarShowGroupConnectionCounts: false,
+  sidebarShowGroupConnectionCounts: true,
+  sidebarShowPinnedObjects: true,
   sidebarHoverEnabled: true,
   sidebarHoverDelay: SIDEBAR_HOVER_DELAY_DEFAULT,
   sidebarShowTooltips: true,
@@ -1832,6 +1865,7 @@ export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   autoOpenExportFolder: false,
   applyColumnFormattersOnExport: true,
   csvWithoutBom: false,
+  csvLongIntegerAsText: false,
   csvQuoteMode: DEFAULT_CSV_QUOTE_MODE,
   csvNullMode: DEFAULT_CSV_NULL_MODE,
   queryResultExportFileNameSource: DEFAULT_QUERY_RESULT_EXPORT_FILE_NAME_SOURCE,
@@ -2089,10 +2123,10 @@ function normalizeSidebarConnectionIconStyle(value: unknown): SidebarConnectionI
   return isSidebarConnectionIconStyle(value) ? value : DEFAULT_EDITOR_SETTINGS.sidebarConnectionIconStyle;
 }
 
-function normalizeUpdateDownloadSource(value: unknown): UpdateDownloadSource {
-  // Preserve the intent of users who previously selected the mainland-China mirror.
-  if (value === "atomgit") return "cnb";
-  return value === "cnb" ? "cnb" : DEFAULT_EDITOR_SETTINGS.updateDownloadSource;
+function normalizeUpdateDownloadSource(_value: unknown): UpdateDownloadSource {
+  // Older releases offered "cnb" and "atomgit" mirrors; every download now comes
+  // from GitHub with the Cloudflare fallback, so any saved value becomes official.
+  return DEFAULT_EDITOR_SETTINGS.updateDownloadSource;
 }
 
 function normalizeUpdateChannel(value: unknown): UpdateChannel {
@@ -2101,14 +2135,8 @@ function normalizeUpdateChannel(value: unknown): UpdateChannel {
 
 function normalizeSqlSemanticDiagnosticsMode(value: unknown, legacyEnabled?: unknown): SqlSemanticDiagnosticsMode {
   if (value === "auto" || value === "enabled" || value === "disabled") return value;
-  if (typeof legacyEnabled === "boolean") return legacyEnabled ? "enabled" : "disabled";
+  if (typeof legacyEnabled === "boolean") return sqlDiagnosticsModeForSwitch(legacyEnabled);
   return DEFAULT_EDITOR_SETTINGS.sqlSemanticDiagnosticsMode;
-}
-
-function sqlSemanticDiagnosticsEnabledForMode(mode: SqlSemanticDiagnosticsMode): boolean {
-  if (mode === "enabled") return true;
-  if (mode === "disabled") return false;
-  return SQL_SEMANTIC_DIAGNOSTICS_AUTO_ENABLED;
 }
 
 function normalizeDisconnectTabHandlingMode(value: unknown, legacyCloseTabsOnDisconnect?: unknown): DisconnectTabHandlingMode {
@@ -2127,7 +2155,7 @@ function normalizeDeleteConnectionTabHandlingMode(value: unknown): DeleteConnect
   if (DELETE_CONNECTION_TAB_HANDLING_MODES.includes(value as DeleteConnectionTabHandlingMode)) {
     return value as DeleteConnectionTabHandlingMode;
   }
-  // 兼容早期试验值：把「保留页签」统一收敛到最接近的正式取值。
+  // Compatibility with early experimental values: fold the "keep tabs" variants into the closest official value.
   if (value === "keep-tabs" || value === "keep-sql") return "keep-sql-tabs";
   if (value === "keep-pinned" || value === "keep-fixed-tabs") return "keep-pinned-sql-tabs";
   if (value === "keep-all") return "keep-all-tabs";
@@ -2135,16 +2163,16 @@ function normalizeDeleteConnectionTabHandlingMode(value: unknown): DeleteConnect
 }
 
 /**
- * 深链免确认模式。
+ * Deep link confirmation-skip mode.
  *
- * `legacyAutoCreate` 是上一版布尔开关 `deepLinkConnectionAutoCreate` 的值：
- * 它只覆盖新建连接，所以 `true` 收敛成 `create`、`false` 收敛成 `always`。
+ * `legacyAutoCreate` is the value of the previous boolean switch `deepLinkConnectionAutoCreate`:
+ * it only covered creating connections, so `true` becomes `create` and `false` becomes `always`.
  */
 function normalizeDeepLinkConnectionConfirmMode(value: unknown, legacyAutoCreate?: unknown): DeepLinkConnectionConfirmMode {
   if (DEEP_LINK_CONNECTION_CONFIRM_MODES.includes(value as DeepLinkConnectionConfirmMode)) {
     return value as DeepLinkConnectionConfirmMode;
   }
-  // 兼容早期试验值。
+  // Compatibility with early experimental values.
   if (value === "never" || value === "none") return "always";
   if (value === "create-only") return "create";
   if (value === "update-only") return "update";
@@ -2152,17 +2180,17 @@ function normalizeDeepLinkConnectionConfirmMode(value: unknown, legacyAutoCreate
   return DEFAULT_EDITOR_SETTINGS.deepLinkConnectionConfirmMode;
 }
 
-/** 重名标签页后缀策略：只接受白名单取值，其余一律回落默认（历史行为 = 序号）。 */
-function normalizeDuplicateTabTitleMode(value: unknown): DuplicateTabTitleMode {
+/** Duplicate tab suffix mode: only allowed values are accepted; anything else falls back to the default (numbers). */
+export function normalizeDuplicateTabTitleMode(value: unknown): DuplicateTabTitleMode {
   return DUPLICATE_TAB_TITLE_MODES.includes(value as DuplicateTabTitleMode) ? (value as DuplicateTabTitleMode) : DEFAULT_EDITOR_SETTINGS.duplicateTabTitleMode;
 }
 
-/** 数据库连接页签标题格式：只接受白名单取值，其余一律回落默认（仅连接名）。 */
+/** Connection tab title format: only allowed values are accepted; anything else falls back to the default (connection name only). */
 export function normalizeConnectionTabTitleFormat(value: unknown): ConnectionTabTitleFormat {
   return CONNECTION_TAB_TITLE_FORMATS.includes(value as ConnectionTabTitleFormat) ? (value as ConnectionTabTitleFormat) : DEFAULT_EDITOR_SETTINGS.connectionTabTitleFormat;
 }
 
-/** 记住的连接名 → 数据库映射：只保留合法条目，并限制条目数量避免无限增长。 */
+/** Remembered connection name → database map: keeps only valid entries and caps the count so it cannot grow without bound. */
 const REMEMBERED_CONNECTION_DATABASES_LIMIT = 200;
 
 function normalizeRememberedConnectionDatabases(value: unknown): Record<string, RememberedConnectionDatabase> {
@@ -2176,7 +2204,7 @@ function normalizeRememberedConnectionDatabases(value: unknown): Record<string, 
     entries.push([key, { database, dbType }]);
   }
   if (entries.length <= REMEMBERED_CONNECTION_DATABASES_LIMIT) return Object.fromEntries(entries);
-  // 超出上限时保留最后写入的部分（对象插入顺序即写入顺序）。
+  // Over the cap, keep the most recently written entries (object insertion order is write order).
   return Object.fromEntries(entries.slice(entries.length - REMEMBERED_CONNECTION_DATABASES_LIMIT));
 }
 
@@ -2262,9 +2290,9 @@ function normalizeSqlShortcuts(value: unknown, existing?: SqlShortcutAction[]): 
       continue;
     }
     const shortcut = item.shortcut.trim();
-    // SQL 快捷键走 createQueryEditorSqlShortcutDomHandler：匹配后 preventDefault，
-    // 与普通动作一样会重新劫持 macOS 的 ⌘H。此处直接丢弃保留组合——SQL 快捷键
-    // 没有“平台默认值”这一概念（它是用户自定义模板的专属触发键），清空即视为未绑定。
+    // SQL shortcuts go through createQueryEditorSqlShortcutDomHandler: on a match they preventDefault,
+    // so like normal actions they would hijack macOS ⌘H again. Reserved combos are simply dropped here: SQL shortcuts
+    // have no "platform default" (they are trigger keys exclusive to user-defined templates), so clearing means unbound.
     const normalizedShortcut = isReservedShortcut(shortcut) ? "" : shortcut;
     const kind = normalizeSqlShortcutKind(item.kind);
     let databaseTypes = normalizeSqlShortcutDatabaseTypes(item.databaseTypes);
@@ -2364,10 +2392,10 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
   const isLegacyExtractorOptions = typeof savedExtractorMigrationVersion !== "number" || savedExtractorMigrationVersion < DATA_GRID_EXTRACTOR_OPTIONS_MIGRATION_VERSION;
   const dataGridExtractorOptions = (() => {
     if (!isLegacyExtractorOptions) return normalizedExtractorOptions;
-    // v1：旧的 "NULL" 文本迁移为空串
+    // v1: migrate the old "NULL" text to an empty string
     const nullTextMigrated = normalizedExtractorOptions.dsv.nullText === "NULL" ? { ...normalizedExtractorOptions, dsv: { ...normalizedExtractorOptions.dsv, nullText: "" } } : normalizedExtractorOptions;
-    // v3：复制/导出 SQL 的「包含数据库名称」默认恢复开启（带库名/模式名，#12146），
-    // 历史在 v2 中被强制归位为 false 的持久化配置重新提升到新默认 true。
+    // v3: "include database name" for copying/exporting SQL is on by default again (with database/schema names, #12146);
+    // persisted configs forced back to false in v2 are raised to the new default true.
     return !nullTextMigrated.sql.includeDatabaseName ? { ...nullTextMigrated, sql: { ...nullTextMigrated.sql, includeDatabaseName: true } } : nullTextMigrated;
   })();
   // Preserve the explicit intent behind the legacy update controls. Disabling
@@ -2452,6 +2480,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
           : 0,
     showExecutionTargetPicker: settings.showExecutionTargetPicker ?? DEFAULT_EDITOR_SETTINGS.showExecutionTargetPicker,
     showStatementRunButtons: typeof settings.showStatementRunButtons === "boolean" ? settings.showStatementRunButtons : DEFAULT_EDITOR_SETTINGS.showStatementRunButtons,
+    notifySlowQueryCompletion: settings.notifySlowQueryCompletion === true,
     locateCursorOnGutterExecute: typeof settings.locateCursorOnGutterExecute === "boolean" ? settings.locateCursorOnGutterExecute : DEFAULT_EDITOR_SETTINGS.locateCursorOnGutterExecute,
     showLineNumbers: typeof settings.showLineNumbers === "boolean" ? settings.showLineNumbers : DEFAULT_EDITOR_SETTINGS.showLineNumbers,
     showCurrentStatementFrame: typeof settings.showCurrentStatementFrame === "boolean" ? settings.showCurrentStatementFrame : DEFAULT_EDITOR_SETTINGS.showCurrentStatementFrame,
@@ -2489,7 +2518,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     autoCloseBrackets: typeof settings.autoCloseBrackets === "boolean" ? settings.autoCloseBrackets : DEFAULT_EDITOR_SETTINGS.autoCloseBrackets,
     restoreSqlFromSourcePasteEnabled: typeof settings.restoreSqlFromSourcePasteEnabled === "boolean" ? settings.restoreSqlFromSourcePasteEnabled : DEFAULT_EDITOR_SETTINGS.restoreSqlFromSourcePasteEnabled,
     sqlSemanticDiagnosticsMode,
-    sqlSemanticDiagnosticsEnabled: sqlSemanticDiagnosticsEnabledForMode(sqlSemanticDiagnosticsMode),
+    sqlSemanticDiagnosticsEnabled: sqlDiagnosticsPolicy(sqlSemanticDiagnosticsMode).active,
     confirmDangerousSqlExecution: settings.confirmDangerousSqlExecution ?? DEFAULT_EDITOR_SETTINGS.confirmDangerousSqlExecution,
     blockDdlExecution: (settings.confirmDangerousSqlExecution ?? DEFAULT_EDITOR_SETTINGS.confirmDangerousSqlExecution) && (typeof settings.blockDdlExecution === "boolean" ? settings.blockDdlExecution : DEFAULT_EDITOR_SETTINGS.blockDdlExecution),
     confirmUnsavedSqlClose: settings.confirmUnsavedSqlClose ?? DEFAULT_EDITOR_SETTINGS.confirmUnsavedSqlClose,
@@ -2505,6 +2534,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     tabLayout: normalizeTabLayout(settings.tabLayout),
     tabWrapMaxRows: normalizeTabWrapMaxRows(settings.tabWrapMaxRows),
     tabPlacement: normalizeTabPlacement(settings.tabPlacement),
+    queryResultsOnRight: settings.queryResultsOnRight === true,
     colorizeConnectionTabs: typeof settings.colorizeConnectionTabs === "boolean" ? settings.colorizeConnectionTabs : DEFAULT_EDITOR_SETTINGS.colorizeConnectionTabs,
     colorizeConnectionTabsScope: normalizeConnectionTabColorScope(settings.colorizeConnectionTabsScope),
     tabGroupMode: normalizeTabGroupMode(settings.tabGroupMode),
@@ -2514,6 +2544,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     tabMaxWidth: normalizeTabMaxWidth(settings.tabMaxWidth),
     tabDoubleClickAction: normalizeTabDoubleClickAction(settings.tabDoubleClickAction),
     tabGroupRows: normalizeTabGroupRows(settings.tabGroupRows),
+    tabGroupFollowsSidebar: settings.tabGroupFollowsSidebar === true,
     appLayout: settings.appLayout ?? DEFAULT_EDITOR_SETTINGS.appLayout,
     webLogoPosition: normalizeWebLogoPosition(settings.webLogoPosition),
     pageSize: normalizeResultPageSize(settings.pageSize),
@@ -2585,6 +2616,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     dataGridAutoTransposeSingleRow: settings.dataGridAutoTransposeSingleRow === true,
     dataGridCellDetailButtonVisible: typeof settings.dataGridCellDetailButtonVisible === "boolean" ? settings.dataGridCellDetailButtonVisible : DEFAULT_EDITOR_SETTINGS.dataGridCellDetailButtonVisible,
     dataGridCellDetailDialogDefault: settings.dataGridCellDetailDialogDefault === true,
+    dataGridSqlPreviewDialogDefault: settings.dataGridSqlPreviewDialogDefault === true,
     dataGridCrosshairHighlight: typeof settings.dataGridCrosshairHighlight === "boolean" ? settings.dataGridCrosshairHighlight : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairHighlight,
     dataGridCrosshairRowBg: typeof settings.dataGridCrosshairRowBg === "string" ? settings.dataGridCrosshairRowBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairRowBg,
     dataGridCrosshairColBg: typeof settings.dataGridCrosshairColBg === "string" ? settings.dataGridCrosshairColBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairColBg,
@@ -2638,6 +2670,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     sidebarTableDoubleClickAction: normalizeSidebarTableDoubleClickAction(settings.sidebarTableDoubleClickAction, legacySidebarTableClickNavigation),
     openQueryOnConnectionOpen: typeof settings.openQueryOnConnectionOpen === "boolean" ? settings.openQueryOnConnectionOpen : DEFAULT_EDITOR_SETTINGS.openQueryOnConnectionOpen,
     sidebarAutoExpandOnDatabaseActivation: typeof settings.sidebarAutoExpandOnDatabaseActivation === "boolean" ? settings.sidebarAutoExpandOnDatabaseActivation : DEFAULT_EDITOR_SETTINGS.sidebarAutoExpandOnDatabaseActivation,
+    sidebarPreloadSqlServerLinkedServers: settings.sidebarPreloadSqlServerLinkedServers !== false,
     sidebarBrowseObjectsOnDatabaseActivation:
       typeof settings.sidebarBrowseObjectsOnDatabaseActivation === "boolean"
         ? settings.sidebarBrowseObjectsOnDatabaseActivation
@@ -2671,7 +2704,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     rememberedConnectionDatabases: normalizeRememberedConnectionDatabases(settings.rememberedConnectionDatabases),
     deepLinkConnectionConfirmMode: normalizeDeepLinkConnectionConfirmMode(
       settings.deepLinkConnectionConfirmMode,
-      // 上一版布尔开关，已从类型里移除，只在这里读一次做迁移。
+      // The previous boolean switch, removed from the type; read once here for migration.
       (settings as { deepLinkConnectionAutoCreate?: unknown }).deepLinkConnectionAutoCreate,
     ),
     duplicateTabTitleMode: normalizeDuplicateTabTitleMode(settings.duplicateTabTitleMode),
@@ -2721,7 +2754,8 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     ),
     sidebarShowConnectionNotes: settings.sidebarShowConnectionNotes === true,
     sidebarShowConnectionEndpoints: settings.sidebarShowConnectionEndpoints === true,
-    sidebarShowGroupConnectionCounts: settings.sidebarShowGroupConnectionCounts === true,
+    sidebarShowGroupConnectionCounts: typeof settings.sidebarShowGroupConnectionCounts === "boolean" ? settings.sidebarShowGroupConnectionCounts : DEFAULT_EDITOR_SETTINGS.sidebarShowGroupConnectionCounts,
+    sidebarShowPinnedObjects: typeof settings.sidebarShowPinnedObjects === "boolean" ? settings.sidebarShowPinnedObjects : DEFAULT_EDITOR_SETTINGS.sidebarShowPinnedObjects,
     sidebarHoverEnabled: typeof settings.sidebarHoverEnabled === "boolean" ? settings.sidebarHoverEnabled : DEFAULT_EDITOR_SETTINGS.sidebarHoverEnabled,
     sidebarHoverDelay: normalizeSidebarHoverDelay(settings.sidebarHoverDelay),
     sidebarShowTooltips: settings.sidebarShowTooltips ?? DEFAULT_EDITOR_SETTINGS.sidebarShowTooltips,
@@ -2748,6 +2782,7 @@ export function normalizeEditorSettings(settings: Partial<EditorSettings>, exist
     autoOpenExportFolder: typeof settings.autoOpenExportFolder === "boolean" ? settings.autoOpenExportFolder : DEFAULT_EDITOR_SETTINGS.autoOpenExportFolder,
     applyColumnFormattersOnExport: typeof settings.applyColumnFormattersOnExport === "boolean" ? settings.applyColumnFormattersOnExport : DEFAULT_EDITOR_SETTINGS.applyColumnFormattersOnExport,
     csvWithoutBom: settings.csvWithoutBom === true,
+    csvLongIntegerAsText: settings.csvLongIntegerAsText === true,
     csvQuoteMode: normalizeCsvQuoteMode(settings.csvQuoteMode),
     csvNullMode: normalizeCsvNullMode(settings.csvNullMode),
     queryResultExportFileNameSource: normalizeQueryResultExportFileNameSource(settings.queryResultExportFileNameSource),
@@ -3052,7 +3087,7 @@ export const useSettingsStore = defineStore("settings", () => {
           const savedUpdateDownloadSource = (saved as { updateDownloadSource?: unknown }).updateDownloadSource;
           const savedUpdateChannel = (saved as { updateChannel?: unknown }).updateChannel;
           if (
-            savedUpdateDownloadSource === "atomgit" ||
+            (savedUpdateDownloadSource !== undefined && savedUpdateDownloadSource !== "official") ||
             savedUpdateChannel !== normalizeUpdateChannel(savedUpdateChannel) ||
             needsExecuteModeDefaultMigration ||
             needsWelcomePageDefaultMigration ||
@@ -3180,13 +3215,13 @@ export const useSettingsStore = defineStore("settings", () => {
   }
 
   async function loadAiConfigurationState(): Promise<void> {
-    // 尝试加载新格式
+    // Try loading the new format
     const newConfigs = await api.loadAiConfigs();
 
     if (newConfigs.length > 0) {
       aiConfigs.value = newConfigs.map(normalizeAiConfigItem);
     } else {
-      // 迁移旧格式
+      // Migrate the old format
       aiConfigs.value = [];
       await migrateToMultiConfig();
     }
@@ -3526,6 +3561,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.showExecutionTargetPicker !== undefined) editorSettings.value.showExecutionTargetPicker = partial.showExecutionTargetPicker;
     if (partial.showStatementRunButtons !== undefined) editorSettings.value.showStatementRunButtons = partial.showStatementRunButtons === true;
     if (partial.locateCursorOnGutterExecute !== undefined) editorSettings.value.locateCursorOnGutterExecute = partial.locateCursorOnGutterExecute === true;
+    if (partial.notifySlowQueryCompletion !== undefined) editorSettings.value.notifySlowQueryCompletion = partial.notifySlowQueryCompletion === true;
     if (partial.showLineNumbers !== undefined) editorSettings.value.showLineNumbers = partial.showLineNumbers === true;
     if (partial.showCurrentStatementFrame !== undefined) editorSettings.value.showCurrentStatementFrame = partial.showCurrentStatementFrame === true;
     if (partial.showInsertValueHints !== undefined) editorSettings.value.showInsertValueHints = partial.showInsertValueHints === true;
@@ -3567,7 +3603,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.sqlSemanticDiagnosticsMode !== undefined || partial.sqlSemanticDiagnosticsEnabled !== undefined) {
       const nextMode = normalizeSqlSemanticDiagnosticsMode(partial.sqlSemanticDiagnosticsMode, partial.sqlSemanticDiagnosticsEnabled);
       editorSettings.value.sqlSemanticDiagnosticsMode = nextMode;
-      editorSettings.value.sqlSemanticDiagnosticsEnabled = sqlSemanticDiagnosticsEnabledForMode(nextMode);
+      editorSettings.value.sqlSemanticDiagnosticsEnabled = sqlDiagnosticsPolicy(nextMode).active;
     }
     if (partial.confirmDangerousSqlExecution !== undefined) {
       editorSettings.value.confirmDangerousSqlExecution = partial.confirmDangerousSqlExecution;
@@ -3594,6 +3630,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.tabLayout !== undefined) editorSettings.value.tabLayout = normalizeTabLayout(partial.tabLayout);
     if (partial.tabWrapMaxRows !== undefined) editorSettings.value.tabWrapMaxRows = normalizeTabWrapMaxRows(partial.tabWrapMaxRows);
     if (partial.tabPlacement !== undefined) editorSettings.value.tabPlacement = normalizeTabPlacement(partial.tabPlacement);
+    if (partial.queryResultsOnRight !== undefined) editorSettings.value.queryResultsOnRight = partial.queryResultsOnRight === true;
     if (partial.colorizeConnectionTabs !== undefined) editorSettings.value.colorizeConnectionTabs = partial.colorizeConnectionTabs === true;
     if (partial.colorizeConnectionTabsScope !== undefined) editorSettings.value.colorizeConnectionTabsScope = normalizeConnectionTabColorScope(partial.colorizeConnectionTabsScope);
     if (partial.tabGroupMode !== undefined) editorSettings.value.tabGroupMode = normalizeTabGroupMode(partial.tabGroupMode);
@@ -3603,6 +3640,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.tabMaxWidth !== undefined) editorSettings.value.tabMaxWidth = normalizeTabMaxWidth(partial.tabMaxWidth);
     if (partial.tabDoubleClickAction !== undefined) editorSettings.value.tabDoubleClickAction = normalizeTabDoubleClickAction(partial.tabDoubleClickAction);
     if (partial.tabGroupRows !== undefined) editorSettings.value.tabGroupRows = normalizeTabGroupRows(partial.tabGroupRows);
+    if (partial.tabGroupFollowsSidebar !== undefined) editorSettings.value.tabGroupFollowsSidebar = partial.tabGroupFollowsSidebar === true;
     if (partial.appLayout !== undefined) editorSettings.value.appLayout = partial.appLayout;
     if (partial.webLogoPosition !== undefined) editorSettings.value.webLogoPosition = normalizeWebLogoPosition(partial.webLogoPosition);
     if (partial.pageSize !== undefined) editorSettings.value.pageSize = normalizeResultPageSize(partial.pageSize);
@@ -3682,6 +3720,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.dataGridAutoTransposeSingleRow !== undefined) editorSettings.value.dataGridAutoTransposeSingleRow = partial.dataGridAutoTransposeSingleRow === true;
     if (partial.dataGridCellDetailButtonVisible !== undefined) editorSettings.value.dataGridCellDetailButtonVisible = typeof partial.dataGridCellDetailButtonVisible === "boolean" ? partial.dataGridCellDetailButtonVisible : DEFAULT_EDITOR_SETTINGS.dataGridCellDetailButtonVisible;
     if (partial.dataGridCellDetailDialogDefault !== undefined) editorSettings.value.dataGridCellDetailDialogDefault = partial.dataGridCellDetailDialogDefault === true;
+    if (partial.dataGridSqlPreviewDialogDefault !== undefined) editorSettings.value.dataGridSqlPreviewDialogDefault = partial.dataGridSqlPreviewDialogDefault === true;
     if (partial.dataGridCrosshairHighlight !== undefined) editorSettings.value.dataGridCrosshairHighlight = typeof partial.dataGridCrosshairHighlight === "boolean" ? partial.dataGridCrosshairHighlight : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairHighlight;
     if (partial.dataGridCrosshairRowBg !== undefined) editorSettings.value.dataGridCrosshairRowBg = typeof partial.dataGridCrosshairRowBg === "string" ? partial.dataGridCrosshairRowBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairRowBg;
     if (partial.dataGridCrosshairColBg !== undefined) editorSettings.value.dataGridCrosshairColBg = typeof partial.dataGridCrosshairColBg === "string" ? partial.dataGridCrosshairColBg.trim() : DEFAULT_EDITOR_SETTINGS.dataGridCrosshairColBg;
@@ -3735,6 +3774,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.sidebarPinDefaultDatabase !== undefined) editorSettings.value.sidebarPinDefaultDatabase = partial.sidebarPinDefaultDatabase === true;
     if (partial.sidebarBrowseObjectsOnDatabaseActivation !== undefined) editorSettings.value.sidebarBrowseObjectsOnDatabaseActivation = partial.sidebarBrowseObjectsOnDatabaseActivation === true;
     if (partial.sidebarAutoExpandOnDatabaseActivation !== undefined) editorSettings.value.sidebarAutoExpandOnDatabaseActivation = partial.sidebarAutoExpandOnDatabaseActivation === true;
+    if (partial.sidebarPreloadSqlServerLinkedServers !== undefined) editorSettings.value.sidebarPreloadSqlServerLinkedServers = partial.sidebarPreloadSqlServerLinkedServers !== false;
     if (partial.sidebarTableDoubleClickAction !== undefined) editorSettings.value.sidebarTableDoubleClickAction = normalizeSidebarTableDoubleClickAction(partial.sidebarTableDoubleClickAction);
     if (partial.openQueryOnConnectionOpen !== undefined) editorSettings.value.openQueryOnConnectionOpen = partial.openQueryOnConnectionOpen === true;
     if (partial.openTabsRestoreMode !== undefined) editorSettings.value.openTabsRestoreMode = normalizeOpenTabsRestoreMode(partial.openTabsRestoreMode);
@@ -3779,6 +3819,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.sidebarShowConnectionNotes !== undefined) editorSettings.value.sidebarShowConnectionNotes = partial.sidebarShowConnectionNotes === true;
     if (partial.sidebarShowConnectionEndpoints !== undefined) editorSettings.value.sidebarShowConnectionEndpoints = partial.sidebarShowConnectionEndpoints === true;
     if (partial.sidebarShowGroupConnectionCounts !== undefined) editorSettings.value.sidebarShowGroupConnectionCounts = partial.sidebarShowGroupConnectionCounts === true;
+    if (partial.sidebarShowPinnedObjects !== undefined) editorSettings.value.sidebarShowPinnedObjects = partial.sidebarShowPinnedObjects === true;
     if (partial.sidebarHoverEnabled !== undefined) editorSettings.value.sidebarHoverEnabled = partial.sidebarHoverEnabled === true;
     if (partial.sidebarHoverDelay !== undefined) editorSettings.value.sidebarHoverDelay = normalizeSidebarHoverDelay(partial.sidebarHoverDelay);
     if (partial.sidebarShowTooltips !== undefined) editorSettings.value.sidebarShowTooltips = partial.sidebarShowTooltips;
@@ -3804,6 +3845,7 @@ export const useSettingsStore = defineStore("settings", () => {
     if (partial.autoOpenExportFolder !== undefined) editorSettings.value.autoOpenExportFolder = partial.autoOpenExportFolder === true;
     if (partial.applyColumnFormattersOnExport !== undefined) editorSettings.value.applyColumnFormattersOnExport = partial.applyColumnFormattersOnExport === true;
     if (partial.csvWithoutBom !== undefined) editorSettings.value.csvWithoutBom = partial.csvWithoutBom === true;
+    if (partial.csvLongIntegerAsText !== undefined) editorSettings.value.csvLongIntegerAsText = partial.csvLongIntegerAsText === true;
     if (partial.csvQuoteMode !== undefined) editorSettings.value.csvQuoteMode = normalizeCsvQuoteMode(partial.csvQuoteMode);
     if (partial.csvNullMode !== undefined) editorSettings.value.csvNullMode = normalizeCsvNullMode(partial.csvNullMode);
     if (partial.queryResultExportFileNameSource !== undefined) editorSettings.value.queryResultExportFileNameSource = normalizeQueryResultExportFileNameSource(partial.queryResultExportFileNameSource);
@@ -3886,8 +3928,8 @@ export const useSettingsStore = defineStore("settings", () => {
   }
 
   /**
-   * 批量记住「连接名 → 数据库名 + 类型」；数据库名或类型为空表示清除该条目。
-   * 删除连接时写入，新建同名同类型连接时回填。整体只触发一次设置落盘。
+   * Remember "connection name → database name + type" in bulk; an empty database name or type clears the entry.
+   * Written when a connection is deleted and used to prefill a new connection with the same name and type. Triggers a single settings write.
    */
   function rememberConnectionDatabases(entries: Iterable<readonly [string, string | undefined, string | undefined]>) {
     const next = { ...editorSettings.value.rememberedConnectionDatabases };
@@ -3904,7 +3946,7 @@ export const useSettingsStore = defineStore("settings", () => {
       }
       const previous = next[name];
       if (previous?.database === value && previous.dbType === dbType) continue;
-      // 重新插入以刷新写入顺序，让上限裁剪优先淘汰最旧的条目。
+      // Reinsert to refresh write order so the cap trims the oldest entries first.
       delete next[name];
       next[name] = { database: value, dbType };
       changed = true;
@@ -3913,7 +3955,7 @@ export const useSettingsStore = defineStore("settings", () => {
     updateEditorSettings({ rememberedConnectionDatabases: next });
   }
 
-  /** 只在连接名与数据库类型都匹配时返回记住的数据库；类型不同视为无关记录。 */
+  /** Return the remembered database only when both connection name and database type match; a different type is treated as unrelated. */
   function rememberedDatabaseForConnection(connectionName: string, dbType: string): string {
     const name = connectionName.trim();
     if (!name || !dbType) return "";

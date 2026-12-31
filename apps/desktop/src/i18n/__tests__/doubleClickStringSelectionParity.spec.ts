@@ -11,8 +11,6 @@ import ptBR from "../locales/pt-BR";
 import ru from "../locales/ru";
 import tr from "../locales/tr";
 import th from "../locales/th";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
 const locales: Array<[string, Record<string, unknown>]> = [
   ["az", az],
@@ -27,8 +25,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["ru", ru],
   ["tr", tr],
   ["th", th],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 // The editor settings page renders in whatever locale the user runs, so a

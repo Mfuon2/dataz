@@ -58,12 +58,12 @@ export function clearLastExportDirectory(): void {
 }
 
 /**
- * 数据库备份专用 key。备份目录通常和「数据导出」目录不同（常是挂载盘或专用备份盘），
- * 因此与 LAST_EXPORT_DIRECTORY_STORAGE_KEY 分开存储，避免两者互相覆盖。
+ * Storage key for database backups. The backup directory usually differs from the data export directory
+ * (often a mounted or dedicated backup disk), so it's stored apart from LAST_EXPORT_DIRECTORY_STORAGE_KEY to avoid overwriting each other.
  */
 export const LAST_BACKUP_DIRECTORY_STORAGE_KEY = "dbx-last-backup-directory";
 
-/** 读取上次使用过的数据库备份目录，未记录时返回空串。 */
+/** Read the last used database backup directory; empty string when none is recorded. */
 export function getLastBackupDirectory(): string {
   try {
     return safeLocalStorageGet(LAST_BACKUP_DIRECTORY_STORAGE_KEY)?.trim() || "";
@@ -72,7 +72,7 @@ export function getLastBackupDirectory(): string {
   }
 }
 
-/** 记住数据库备份目录，供下次新建备份时作为默认值（issue #11317）。 */
+/** Remember the database backup directory as the default for the next backup (issue #11317). */
 export function setLastBackupDirectory(directory: string): void {
   const trimmed = directory.trim();
   if (!trimmed) return;
@@ -83,7 +83,7 @@ export function setLastBackupDirectory(directory: string): void {
   }
 }
 
-/** 清除已记录的备份目录。 */
+/** Clear the recorded backup directory. */
 export function clearLastBackupDirectory(): void {
   try {
     safeLocalStorageRemove(LAST_BACKUP_DIRECTORY_STORAGE_KEY);

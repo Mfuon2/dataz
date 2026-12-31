@@ -46,6 +46,18 @@ fn postgres_foreign_table_create_quotes_server_options_and_comments() {
 }
 
 #[test]
+fn polardb_postgres_creates_the_same_foreign_table_as_postgres() {
+    let mut options =
+        structure_change_options(DatabaseType::Postgres, Some("public"), "foreign_table", vec![column("id")]);
+    let postgres = build_create_table_sql_with_dialect_options(options.clone(), None, foreign_create_options("server"));
+    options.driver_profile = Some("polardb-postgres".into());
+    let polar = build_create_table_sql_with_dialect_options(options, None, foreign_create_options("server"));
+    assert!(polar.warnings.is_empty(), "{:?}", polar.warnings);
+    assert!(polar.statements[0].starts_with("CREATE FOREIGN TABLE "));
+    assert_eq!(polar.statements, postgres.statements);
+}
+
+#[test]
 fn postgres_foreign_table_create_validates_required_server_and_options() {
     let options = structure_change_options(DatabaseType::Postgres, Some("public"), "foreign_table", vec![column("id")]);
     for server in ["", " ", "invalid\0server"] {
@@ -1596,6 +1608,9 @@ fn non_dameng_index_rebuilds_do_not_use_or_replace() {
             original.visibility = Some("VISIBLE".to_string());
             original.key_metadata_complete = true;
         }
+        if database_type == DatabaseType::SqlServer {
+            changed.original.as_mut().unwrap().key_directions = vec!["ASC".to_string()];
+        }
         let result = build_table_structure_change_sql(index_change_options(database_type, None, changed));
 
         assert_eq!(result.warnings, Vec::<String>::new(), "database type: {database_type:?}");
@@ -2427,7 +2442,7 @@ fn oracle_timestamp_default_precedes_nullability_in_modify_sql() {
 fn oracle_create_table_places_default_before_not_null() {
     // Oracle's column grammar is `col type [DEFAULT expr] [NOT NULL]`. Cloning a table whose
     // NOT NULL column carries a default used to emit `NOT NULL DEFAULT ...`, which the server
-    // rejects with ORA-00907 (t8y2/dbx#9477).
+    // rejects with ORA-00907.
     let mut id = column("ID");
     id.data_type = "NUMBER(10)".to_string();
     id.is_primary_key = true;
@@ -2479,7 +2494,7 @@ fn oracle_create_table_places_default_before_not_null() {
 #[test]
 fn oracle_add_column_keeps_not_null_after_default() {
     // `ADD (...)` used to drop NOT NULL entirely for Oracle, so a column the user marked
-    // not nullable was created nullable without any error (t8y2/dbx#11234).
+    // not nullable was created nullable without any error.
     let cases = [
         (
             "QTY",
@@ -2747,7 +2762,7 @@ fn oracle_create_table_extracts_single_line_trigger_source_into_the_body() {
     let mut id = column("id");
     id.data_type = "NUMBER".to_string();
     // Oracle returns ALL_SOURCE verbatim when a trigger is written on a single line, so the
-    // declaration must be stripped before it is appended after `FOR EACH ROW`. t8y2/dbx#9731.
+    // declaration must be stripped before it is appended after `FOR EACH ROW`. Mfuon2/dataz#9731.
     let cloned_trigger = trigger(
         "DBX_V1_TRG_COPY_TRG1",
         "BEFORE",
@@ -4729,6 +4744,85 @@ fn builds_sql_server_quoted_column_and_index_statements() {
             "ALTER TABLE [dbo].[users] ADD [email] nvarchar(255) NOT NULL;",
             "CREATE INDEX [idx_users_email] ON [dbo].[users] ([email]);",
         ]
+    );
+}
+
+#[test]
+fn sqlserver_index_rebuild_preserves_descending_key_direction() {
+    let mut changed = existing_index("idx_users_created", &["email", "created_at"], false);
+    changed.is_unique = true;
+    changed.original.as_mut().unwrap().key_directions = vec!["ASC".to_string(), "DESC".to_string()];
+
+    let result = build_table_structure_change_sql(index_change_options(DatabaseType::SqlServer, Some("dbo"), changed));
+
+    assert_eq!(result.warnings, Vec::<String>::new());
+    assert_eq!(
+        result.statements,
+        vec![
+            "DROP INDEX [idx_users_created] ON [dbo].[USERS];",
+            "CREATE UNIQUE INDEX [idx_users_created] ON [dbo].[USERS] ([email], [created_at] DESC);",
+        ]
+    );
+}
+
+#[test]
+fn sqlserver_index_rebuild_matches_directions_by_column_name() {
+    let mut changed = existing_index("idx_users_created", &["created_at", "email"], false);
+    changed.is_unique = true;
+    let original = changed.original.as_mut().unwrap();
+    original.columns = vec!["email".to_string(), "created_at".to_string()];
+    original.key_directions = vec!["ASC".to_string(), "DESC".to_string()];
+
+    let result = build_table_structure_change_sql(index_change_options(DatabaseType::SqlServer, Some("dbo"), changed));
+
+    assert_eq!(result.warnings, Vec::<String>::new());
+    assert_eq!(
+        result.statements,
+        vec![
+            "DROP INDEX [idx_users_created] ON [dbo].[USERS];",
+            "CREATE UNIQUE INDEX [idx_users_created] ON [dbo].[USERS] ([created_at] DESC, [email]);",
+        ]
+    );
+}
+
+#[test]
+fn sqlserver_index_rebuild_warns_when_direction_metadata_is_missing() {
+    let mut changed = existing_index("idx_users_created", &["created_at"], false);
+    changed.is_unique = true;
+
+    let result = build_table_structure_change_sql(index_change_options(DatabaseType::SqlServer, Some("dbo"), changed));
+
+    assert_eq!(
+        result.statements,
+        vec![
+            "DROP INDEX [idx_users_created] ON [dbo].[USERS];",
+            "CREATE UNIQUE INDEX [idx_users_created] ON [dbo].[USERS] ([created_at]);",
+        ]
+    );
+    assert_eq!(result.warnings.len(), 1, "warnings: {:?}", result.warnings);
+    assert!(
+        result.warnings[0].contains("sort direction metadata is unavailable"),
+        "warning should explain the missing metadata: {:?}",
+        result.warnings
+    );
+}
+
+#[test]
+fn sqlserver_index_rebuild_blocks_malformed_direction_metadata() {
+    let mut changed = existing_index("idx_users_created", &["created_at"], false);
+    changed.is_unique = true;
+    let original = changed.original.as_mut().unwrap();
+    original.columns = vec!["created_at".to_string(), "email".to_string()];
+    original.key_directions = vec!["DESC".to_string()];
+
+    let result = build_table_structure_change_sql(index_change_options(DatabaseType::SqlServer, Some("dbo"), changed));
+
+    assert!(result.statements.is_empty(), "malformed direction metadata must not emit a DROP-only plan");
+    assert_eq!(result.warnings.len(), 1, "warnings: {:?}", result.warnings);
+    assert!(
+        result.warnings[0].contains("direction metadata is incomplete"),
+        "warning should explain the malformed metadata: {:?}",
+        result.warnings
     );
 }
 
@@ -9258,7 +9352,7 @@ fn dameng_trigger_edit_rebuilds_with_create_or_replace() {
 
 #[test]
 fn dameng_statement_trigger_keeps_statement_level_timing() {
-    // 达梦字典只给裸 BEFORE 时代表语句级（未写 FOR EACH），重建不能改成行级触发器。
+    // When the Dameng dictionary gives a bare BEFORE it means statement level (no FOR EACH); a rebuild must not turn it into a row-level trigger.
     let mut existing = existing_trigger("ORDERS_AUDIT", "BEFORE", "INSERT", "BEGIN\n  NULL;\nEND;", Some(true));
     existing.statement = "BEGIN\n  DBMS_OUTPUT.PUT_LINE('x');\nEND;".to_string();
 
@@ -11233,10 +11327,10 @@ fn mysql_create_table_with_generated_column() {
     );
 }
 
-// ---- Oscar (神通) ----
-// 神通 v7 是 Oracle 兼容方言，且实测支持 ALTER TABLE DROP/ADD PRIMARY KEY（与 Dameng 一致，
-// 不同于 Oracle）。DDL 生成走 StructureDialect::Oscar，与 Dameng 共享 Oracle-like 分支。
-// 这些测试锁定 issue #5505 的核心场景：建表/改列/主键/索引/注释，防回归。
+// ---- Oscar (ShenTong) ----
+// ShenTong v7 is an Oracle-compatible dialect and was verified to support ALTER TABLE DROP/ADD PRIMARY KEY (like Dameng,
+// unlike Oracle). DDL generation uses StructureDialect::Oscar and shares the Oracle-like branch with Dameng.
+// These tests lock in the core scenarios of issue #5505: create table / alter column / primary key / index / comment.
 
 #[test]
 fn oscar_create_table_with_primary_key_and_comments() {
@@ -11277,7 +11371,7 @@ fn oscar_create_table_with_primary_key_and_comments() {
 
     assert_eq!(result.warnings, Vec::<String>::new());
     assert!(result.statements[0].contains("CREATE TABLE \"SYSDBA\".\"USERS\""), "ddl: {}", result.statements[0]);
-    // Oracle 风格：PK 在表定义末尾单独声明；PK 列省略 NOT NULL（主键隐含），非 PK 非空列显式 NOT NULL。
+    // Oracle style: the PK is declared separately at the end of the table definition; PK columns omit NOT NULL (implied), non-PK non-null columns state NOT NULL.
     assert!(result.statements[0].contains("\"ID\" NUMBER(10),"), "ddl: {}", result.statements[0]);
     assert!(result.statements[0].contains("\"NAME\" VARCHAR2(100) NOT NULL,"), "ddl: {}", result.statements[0]);
     assert!(result.statements[0].contains("PRIMARY KEY (\"ID\")"), "ddl: {}", result.statements[0]);
@@ -11308,7 +11402,7 @@ fn oscar_add_column_with_comment() {
     ));
 
     assert_eq!(result.warnings, Vec::<String>::new());
-    // Oracle 风格：ADD 用圆括号包裹列定义，可空列省略 NULL 关键字。
+    // Oracle style: ADD wraps the column definition in parentheses; nullable columns omit the NULL keyword.
     assert_eq!(
         result.statements,
         vec![
@@ -11342,7 +11436,7 @@ fn oscar_alter_existing_column_modify_type_and_nullability() {
     ));
 
     assert_eq!(result.warnings, Vec::<String>::new());
-    // 神通 MODIFY 语法差异：类型变更与可空性变更需拆成两条（带括号的 MODIFY 不允许 NULL/NOT NULL）。
+    // ShenTong MODIFY difference: type changes and nullability changes are split into two (the parenthesized MODIFY disallows NULL/NOT NULL).
     assert_eq!(
         result.statements,
         vec![
@@ -11354,7 +11448,7 @@ fn oscar_alter_existing_column_modify_type_and_nullability() {
 
 #[test]
 fn oscar_alter_only_nullability_emits_single_unparenthesized_modify() {
-    // 只改可空性（类型不变）：应只生成一条不带括号的 MODIFY col NOT NULL，不重复发类型变更。
+    // Nullability-only change (type unchanged): only one unparenthesized MODIFY col NOT NULL, without repeating the type change.
     let mut name = column("NAME");
     name.data_type = "VARCHAR2(100)".to_string();
     name.is_nullable = false;
@@ -11382,7 +11476,7 @@ fn oscar_alter_only_nullability_emits_single_unparenthesized_modify() {
 
 #[test]
 fn oscar_alter_only_default_keeps_parenthesized_modify() {
-    // 只改默认值（类型与可空性不变）：带括号的 MODIFY 允许 DEFAULT，不触发可空性单独语句。
+    // Default-only change (type and nullability unchanged): the parenthesized MODIFY allows DEFAULT, no separate nullability statement.
     let mut name = column("NAME");
     name.data_type = "VARCHAR2(100)".to_string();
     name.is_nullable = true;
@@ -11414,7 +11508,7 @@ fn oscar_alter_only_default_keeps_parenthesized_modify() {
 
 #[test]
 fn oscar_drop_and_readd_primary_key() {
-    // 神通实测支持 ALTER TABLE DROP/ADD PRIMARY KEY（与 Dameng 一致）。
+    // ShenTong was verified to support ALTER TABLE DROP/ADD PRIMARY KEY (same as Dameng).
     let mut old_pk = existing_pk_column("id", "INT", true, false);
     old_pk.id = "old_id".to_string();
     let mut new_pk = existing_pk_column("code", "VARCHAR(50)", false, true);

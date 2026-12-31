@@ -628,7 +628,7 @@ async function applyPendingSql() {
   } catch (error: any) {
     const message = error?.message || String(error);
     if (isDameng.value && isDamengJobAlreadyInitializedError(message)) {
-      // SP_INIT_JOB_SYS 非幂等：环境已存在时达梦抛 -2124，语义上等于初始化意图已满足。
+      // SP_INIT_JOB_SYS is not idempotent: Dameng throws -2124 when the environment already exists, which means the initialization goal is already met.
       jobEnvironmentReady.value = true;
       toast(t("damengJobAdmin.environmentReady"), 2500);
       previewDialogOpen.value = false;

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 //
-// t8y2/dbx#11624: a scope holding a single object kind (the common MySQL "tables only"
+// a scope holding a single object kind (the common MySQL "tables only"
 // database) used to render no object count at all, because the per-kind strip is dropped
-// whenever "全部 N" and "<kind> N" would repeat the same number. These specs pin the
+// whenever "All N" and "<kind> N" would repeat the same number. These specs pin the
 // replacement: that one kind's count stays visible, stays read-only, and still follows the
 // search query. The condensed-toolbar variant (tier >= 2, count moves into the overflow
 // menu) is not covered here: the harness stubs ToolbarOverflowMenu out and happy-dom cannot
@@ -163,10 +163,10 @@ describe("object browser count for a single-kind scope (#11624)", () => {
 
     const label = countLabel(host);
     expect(label?.textContent?.trim()).toBe("objects.tables 2");
-    // No redundant "全部 2 / 表 2" strip…
+    // No redundant "All 2 / Tables 2" strip…
     expect(host.querySelector("[data-object-filter-chips]")).toBeNull();
     // …and the statistic is a value, not a filter control: with a single kind there would be
-    // no 全部 chip left to reset a selection made here.
+    // no All chip left to reset a selection made here.
     expect(label?.tagName).toBe("SPAN");
     expect(label?.closest("button")).toBeNull();
   });

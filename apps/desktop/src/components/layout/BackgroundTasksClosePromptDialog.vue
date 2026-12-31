@@ -3,9 +3,9 @@ import { useI18n } from "vue-i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// 后台任务（数据传输/导出等）运行中退出软件的确认框（#13281）。
-// 与 AiRunsClosePromptDialog 同构：cancel 回滚关闭流程，quit 由调用方先
-// 尽力取消任务再继续退出。
+// Confirmation when quitting with background tasks (data transfer/export etc.) running (#13281).
+// Same shape as AiRunsClosePromptDialog: cancel rolls back the close flow; for quit the caller first
+// makes a best effort to cancel tasks, then continues quitting.
 defineProps<{ count: number }>();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ cancel: []; quit: [] }>();

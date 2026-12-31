@@ -4,14 +4,14 @@
 
   const copy = {
     en: { eyebrow: "Dataz Svelte plugin", description: "A Svelte-powered sandboxed workbench.", action: "Show host context", ready: "Ready" },
-    zh: { eyebrow: "Dataz Svelte 插件", description: "由 Svelte 驱动的沙箱工作台。", action: "查看宿主上下文", ready: "已就绪" },
+    ja: { eyebrow: "Dataz Svelte プラグイン", description: "Svelte で動くサンドボックスワークベンチ。", action: "ホストコンテキストを表示", ready: "準備完了" },
   };
   let text = $state(copy.en);
 
   $effect(() => {
     window.dbxPlugin.ready.then((value) => {
       context = value || {};
-      text = window.dbxPlugin.locale.toLowerCase().startsWith("zh") ? copy.zh : copy.en;
+      text = window.dbxPlugin.locale.toLowerCase().startsWith("ja") ? copy.ja : copy.en;
       message = text.ready;
     });
   });

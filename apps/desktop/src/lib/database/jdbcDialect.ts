@@ -102,6 +102,10 @@ export function jdbcConnectionUsesDriverRowOffset(connection: JdbcDialectConnect
   return !JDBC_STATEMENT_MAX_ROWS_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
 }
 
+export function isMaxComputeJdbcConnection(connection?: JdbcDialectConnection): boolean {
+  return connection?.db_type === "jdbc" && (connection.connection_string?.trim().toLowerCase().startsWith("jdbc:odps:") ?? false);
+}
+
 export function effectiveDatabaseTypeForConnection(connection?: JdbcDialectConnection): DatabaseType | undefined {
   if (!connection) return undefined;
   if (connection.db_type === "gbase8s") return "informix";
@@ -263,6 +267,17 @@ export function sqlSnippetDatabaseTypeForConnection(connection?: JdbcDialectConn
   return effectiveDatabaseTypeForConnection(connection);
 }
 
+/**
+ * Identifier-folding dialect used when deciding whether "Quote identifiers in
+ * generated SQL" off can leave a name bare (#17260). Kingbase compatibility
+ * modes fold identifiers like their dialect (Oracle mode folds to uppercase;
+ * a bare `T_USER` resolves, so quoting it is unnecessary), while the physical
+ * connection type stays `kingbase` for metadata, transport and capabilities.
+ */
+export function quoteFoldingDatabaseTypeForConnection(connection?: JdbcDialectConnection): DatabaseType | undefined {
+  return kingbaseSqlDatabaseType(connection) ?? effectiveDatabaseTypeForConnection(connection);
+}
+
 /** SQL syntax only: never use this mapping for transport, catalogs or capabilities. */
 export function kingbaseSqlDatabaseType(connection?: JdbcDialectConnection): "mysql" | "postgres" | "oracle" | "sqlserver" | undefined {
   if (connection?.db_type !== "kingbase") return undefined;
@@ -312,10 +327,10 @@ export function connectionUsesSchemaExecutionContext(connection?: JdbcDialectCon
 }
 
 /**
- * SQL Server 没有会话级 Schema 切换：后端会把 SQL 文本里未限定的表名改写成
- * `[schema].[table]`（#8951）。因此页签 Schema 一旦随执行下发就会改变 SQL 语义，
- * 只有用户显式选择的 Schema 才可以参与改写；连接默认 / 恢复 / 保存的 Schema
- * 仅用于浏览与补全。IRIS/Kingbase 复用同一改写机制，但本次只收紧 SQL Server。
+ * SQL Server has no session-level schema switch: the backend rewrites unqualified table names in
+ * the SQL text to `[schema].[table]` (#8951). Sending the tab schema with execution therefore changes
+ * SQL semantics, so only a schema the user explicitly picked may take part in the rewrite; the connection
+ * default / restored / saved schema is only for browsing and completion. IRIS/Kingbase use the same rewrite, but only SQL Server is tightened here.
  */
 export function sqlServerQualifiesSqlWithTabSchema(connection?: JdbcDialectConnection): boolean {
   return effectiveDatabaseTypeForConnection(connection) === "sqlserver";

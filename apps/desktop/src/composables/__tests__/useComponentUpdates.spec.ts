@@ -125,16 +125,16 @@ describe("useComponentUpdates", () => {
     });
     const updates = useComponentUpdates({ isDesktop: true });
 
-    // 10 秒后台检查先发出，拿到的是升级前快照（这里让插件目录请求悬停住）。
-    // 修复前：更新流程会复用这个在途 promise，拿不到安装后的权威状态。
+    // The 10-second background check goes out first and gets the pre-upgrade snapshot (the plugin catalog request is left hanging here).
+    // Before the fix: the update flow reused this in-flight promise and couldn't get the authoritative post-install state.
     const backgroundRefresh = updates.refresh();
     await Promise.resolve();
 
-    // 安装流程开始并完成：安装后的刷新确认无更新。
+    // The install flow starts and finishes: the post-install refresh confirms no updates.
     await updates.installCategory("mcp");
     expect(updates.mcpUpdateAvailable.value).toBe(false);
 
-    // 升级前的旧快照晚返回，必须被丢弃，不能重新点亮更新入口。
+    // The old pre-upgrade snapshot returns late and must be discarded, not relight the update entry.
     backgroundCatalog.resolve([]);
     expect(await backgroundRefresh).toBe(false);
     expect(updates.mcpUpdateAvailable.value).toBe(false);
@@ -300,7 +300,7 @@ describe("useComponentUpdates", () => {
   });
 
   it("keeps the toolbar update action hidden when a stale background MCP poll lands after the restart install", async () => {
-    // 本用例只关心 MCP，排除驱动/插件分类的干扰。
+    // This test only cares about MCP; exclude driver/plugin categories.
     mocks.listInstalledAgents.mockResolvedValue([]);
     mocks.jdbcPluginStatus.mockResolvedValue({ installed: true, update_available: false });
     mocks.buildMarketplacePluginListings.mockReturnValue([]);
@@ -317,7 +317,7 @@ describe("useComponentUpdates", () => {
       shouldDeferRefresh: () => updates.updating.value,
     });
 
-    // 重启窗口开始前，后台轮询已发出，快照仍是升级前的 update_available=true。
+    // Before the restart window starts, the background poll is already out and the snapshot is still the pre-upgrade update_available=true.
     mocks.checkMcpServerStatus.mockReturnValueOnce(backgroundSnapshot.promise);
     const backgroundPoll = badge.refreshMcpUpdateStatus();
     mocks.installMcpServer.mockImplementation(() => {
@@ -332,7 +332,7 @@ describe("useComponentUpdates", () => {
     };
     await runPendingComponentUpdatePlan(pending, updates);
 
-    // 安装完成：权威来源确认无更新，并丢弃在途旧快照。
+    // Install finished: the authoritative source confirms no update and the in-flight old snapshot is discarded.
     badge.applyMcpStatus(updates.mcpUpdateAvailable.value);
     badge.invalidateMcpUpdateStatus();
     backgroundSnapshot.resolve(mcpStatus);

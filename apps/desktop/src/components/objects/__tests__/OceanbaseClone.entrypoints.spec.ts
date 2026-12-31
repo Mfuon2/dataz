@@ -298,34 +298,34 @@ describe.each(["sidebar", "objects"] as const)("%s OceanBase clone entry points"
   });
 
   it("localizes clone validation errors without losing quoted object names", async () => {
-    await loadLocaleMessages("zh-CN");
-    i18n.global.locale.value = "zh-CN";
+    await loadLocaleMessages("ja");
+    i18n.global.locale.value = "ja";
     const { controller } = await mountEntry(surface);
     const read = backend.executeQuery.getMockImplementation()!;
     backend.executeQuery.mockImplementation(async (...args) => (String(args[2]).includes("VIRTUAL_COLUMN") ? result([['Computed"Value']]) : read(...args)));
     await controller.confirmPasteTable();
     const dialog = document.querySelector('[role="dialog"]')?.textContent;
-    expect(dialog).toContain('不支持克隆虚拟列："Computed""Value"。未执行 DDL。');
+    expect(dialog).toContain('仮想列のコピーはサポートしていません: "Computed""Value"。DDL は実行していません。');
     expect(dialog).not.toContain("virtualColumns");
     expect(ddlCalls()).toEqual([]);
   });
 
-  it("renders the scope and failure ledger in the selected Chinese locale", async () => {
-    await loadLocaleMessages("zh-CN");
-    i18n.global.locale.value = "zh-CN";
+  it("renders the scope and failure ledger in the selected Japanese locale", async () => {
+    await loadLocaleMessages("ja");
+    i18n.global.locale.value = "ja";
     const { controller } = await mountEntry(surface);
     controller.pasteTableMode = "structure-only";
     const read = backend.executeQuery.getMockImplementation()!;
     backend.executeQuery.mockImplementation(async (...args) => (String(args[2]).startsWith("COMMENT ") ? { ...result(), execution_error: true, error: { detail: "ORA-01031" } } : read(...args)));
     const pending = controller.confirmPasteTable();
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("确认复制表"));
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("不复制");
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain("テーブルのコピーを確認"));
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("コピー対象外");
     await acceptClone();
     await pending;
     const dialog = document.querySelector('[role="dialog"]')?.textContent;
-    expect(dialog).toContain("复制表已停止");
-    expect(dialog).toContain("已完成并提交");
-    expect(dialog).toContain("数据库已拒绝");
+    expect(dialog).toContain("テーブルのコピーを停止しました");
+    expect(dialog).toContain("完了・コミット済み");
+    expect(dialog).toContain("データベースによって拒否されました");
     expect(dialog).not.toContain("oceanbaseCloneDialog.");
   });
 

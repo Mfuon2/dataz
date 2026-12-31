@@ -216,7 +216,7 @@ async function mountDialogAndGoToStep2(options: { prefillTable?: string } = {}) 
   await flushAsyncUpdates();
   await selectFiles([new File(["id,name\n1,Alice"], "test_data.csv")]);
 
-  // 点击下一步到达 Step 2（列映射页面）
+  // Click Next to reach Step 2 (column mapping)
   const nextButton = [...document.body.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Next");
   expect(nextButton).toBeTruthy();
   nextButton!.click();
@@ -241,14 +241,14 @@ afterEach(() => {
 
 describe("TableImportDialog popovers lifecycle and positioning", () => {
   describe("generatorPicker lifecycle & interaction", () => {
-    it("点击生成器触发按钮能打开 generatorPicker 下拉框", async () => {
+    it("clicking the generator trigger opens the generatorPicker dropdown", async () => {
       await mountDialogAndGoToStep2();
 
-      // 查找触发 generatorPicker 的按钮（带 data-generator-picker 属性）
+      // Find the button that opens generatorPicker (has the data-generator-picker attribute)
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
       expect(genButtons.length).toBeGreaterThan(0);
 
-      // 触发打开
+      // Open it
       genButtons[0]!.click();
       await flushAsyncUpdates();
 
@@ -257,7 +257,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(menu?.getAttribute("role")).toBe("listbox");
     });
 
-    it("按下 Escape 键时能够安全关闭 generatorPicker", async () => {
+    it("pressing Escape safely closes generatorPicker", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -266,14 +266,14 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
 
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
 
-      // 模拟按下 Escape
+      // Simulate pressing Escape
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await flushAsyncUpdates();
 
       expect(document.getElementById("table-import-generator-options")).toBeNull();
     });
 
-    it("点击外部区域时触发 onOutsidePointerDown 自动关闭 generatorPicker", async () => {
+    it("closes generatorPicker via onOutsidePointerDown when clicking outside", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -282,7 +282,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
 
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
 
-      // 在空白外部区域触发 pointerdown
+      // Fire pointerdown on an empty outside area
       const outsideDiv = document.createElement("div");
       document.body.append(outsideDiv);
       outsideDiv.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
@@ -292,7 +292,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       outsideDiv.remove();
     });
 
-    it("点击 generatorPicker 内部不会关闭自身", async () => {
+    it("clicking inside generatorPicker doesn't close it", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -308,7 +308,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
     });
 
-    it("选择 Fixed Value 后 popover 保持打开，输入常量后按钮显示该值 (issue #14503)", async () => {
+    it("keeps the popover open after choosing Fixed Value and shows the constant on the button (issue #14503)", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -321,7 +321,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       fixedOption!.click();
       await flushAsyncUpdates();
 
-      // 选中固定值不关 popover，出现常量输入框
+      // Choosing a fixed value keeps the popover open and shows the constant input
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
       const input = document.querySelector<HTMLInputElement>("input[data-fixed-value-input]");
       expect(input).toBeTruthy();
@@ -332,7 +332,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
 
       expect(genButtons[0]!.textContent).toContain("Fixed Value: batch-2026");
 
-      // 预览列头标记只显示国际化名称，不带用户常量（常量在下方单元格逐行展示）
+      // The preview column header marker shows only the localized name, not the user constant (the constant is shown per row in the cells below)
       const header = [...document.body.querySelectorAll("th")].find((th) => th.textContent?.includes("[Fixed Value]"));
       expect(header).toBeTruthy();
       expect(header!.textContent).not.toContain("batch-2026");
@@ -340,7 +340,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       const previewCells = [...document.body.querySelectorAll("td")].filter((td) => td.textContent?.trim() === "batch-2026");
       expect(previewCells.length).toBeGreaterThan(0);
 
-      // 关闭后重新打开，常量仍在输入框中
+      // After closing and reopening, the constant is still in the input
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await flushAsyncUpdates();
       expect(document.getElementById("table-import-generator-options")).toBeNull();
@@ -351,7 +351,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(reopened?.value).toBe("batch-2026");
     });
 
-    it("固定值输入框在 modal Dialog 下能真正获得焦点（焦点不被抢回对话框）", async () => {
+    it("the fixed value input really gets focus inside the modal Dialog (focus isn't pulled back)", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -362,25 +362,25 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       await flushAsyncUpdates();
 
       const input = document.querySelector<HTMLInputElement>("input[data-fixed-value-input]")!;
-      // 模拟用户点击：先让焦点离开，再聚焦输入框；没有 FocusScope 时 modal Dialog 的焦点陷阱会抢回去
+      // Simulate a user click: move focus away, then focus the input; without FocusScope the modal Dialog's focus trap would pull it back
       (document.activeElement as HTMLElement | null)?.blur?.();
       input.focus();
       await flushAsyncUpdates();
       expect(document.activeElement).toBe(input);
     });
 
-    it("底部空间不足时 generatorPicker 向上弹出", async () => {
+    it("opens generatorPicker upward when there isn't enough space below", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
       const trigger = genButtons[0]!;
-      // 先正常打开（不做 rect mock，否则 scrollParent 可见性检查会误判关闭）
+      // Open normally first (no rect mock, otherwise the scrollParent visibility check would wrongly close it)
       trigger.click();
       await flushAsyncUpdates();
       const opened = document.getElementById("table-import-generator-options")!;
       expect(opened).toBeTruthy();
-      // 再把触发按钮移到视口底部 + 只 mock 菜单元素的高度（全局 mock 会破坏 happy-dom 布局），触发重定位。
-      // scrollParent 检查要求触发按钮仍在滚动容器内：容器 rect 一并 mock 到视口底部
+      // Then move the trigger to the bottom of the viewport and mock only the menu's height (a global mock breaks happy-dom layout) to trigger repositioning.
+      // The scrollParent check requires the trigger to stay inside the scroll container, so mock the container rect to the viewport bottom too
       const scrollParent = trigger.closest(".overflow-auto")!;
       vi.spyOn(scrollParent, "getBoundingClientRect").mockReturnValue({ top: window.innerHeight - 100, bottom: window.innerHeight, left: 0, right: 500, width: 500, height: 100, x: 0, y: window.innerHeight - 100, toJSON: () => ({}) });
       vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({ top: window.innerHeight - 50, bottom: window.innerHeight - 22, left: 100, right: 300, width: 200, height: 28, x: 100, y: window.innerHeight - 50, toJSON: () => ({}) });
@@ -391,7 +391,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
         window.dispatchEvent(new Event("resize"));
         await flushAsyncUpdates();
         const top = Number.parseFloat(opened.style.top);
-        // 向上翻转：菜单底边贴在触发按钮顶边上方，而不是越过视口底部
+        // Flipped upward: the menu's bottom edge sits above the trigger's top edge instead of running past the viewport bottom
         expect(top).toBe(window.innerHeight - 50 - 2 - 200);
       } finally {
         offsetHeight.mockRestore();
@@ -400,7 +400,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
   });
 
   describe("dataTypePicker lifecycle & interaction", () => {
-    it("聚焦数据类型输入框时打开 dataTypePicker", async () => {
+    it("opens dataTypePicker when the data type input is focused", async () => {
       await mountDialogAndGoToStep2();
 
       const dtInputs = [...document.body.querySelectorAll<HTMLInputElement>("input[data-dt-input]")];
@@ -413,7 +413,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(dtMenu).toBeTruthy();
     });
 
-    it("按下 Escape 键能够关闭 dataTypePicker", async () => {
+    it("closes dataTypePicker on Escape", async () => {
       await mountDialogAndGoToStep2();
 
       const dtInputs = [...document.body.querySelectorAll<HTMLInputElement>("input[data-dt-input]")];
@@ -428,7 +428,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(document.getElementById("table-import-data-type-options")).toBeNull();
     });
 
-    it("点击外部区域时通过 pointerdown 安全收起 dataTypePicker", async () => {
+    it("safely closes dataTypePicker via pointerdown outside", async () => {
       await mountDialogAndGoToStep2();
 
       const dtInputs = [...document.body.querySelectorAll<HTMLInputElement>("input[data-dt-input]")];
@@ -447,36 +447,36 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
     });
   });
 
-  describe("两个下拉框互斥与位置同步更新 (Position Follow & Exclusivity)", () => {
-    it("打开 dataTypePicker 时会自动关闭已打开的 generatorPicker", async () => {
+  describe("Position Follow & Exclusivity of the two dropdowns", () => {
+    it("opening dataTypePicker closes an open generatorPicker", async () => {
       await mountDialogAndGoToStep2();
 
-      // 先打开 generatorPicker
+      // Open generatorPicker first
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
       genButtons[0]!.click();
       await flushAsyncUpdates();
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
 
-      // 再打开 dataTypePicker
+      // Then open dataTypePicker
       const dtInputs = [...document.body.querySelectorAll<HTMLInputElement>("input[data-dt-input]")];
       dtInputs[0]!.focus();
       await flushAsyncUpdates();
 
-      // generatorPicker 关闭，dataTypePicker 打开
+      // generatorPicker closed, dataTypePicker open
       expect(document.getElementById("table-import-generator-options")).toBeNull();
       expect(document.getElementById("table-import-data-type-options")).toBeTruthy();
     });
 
-    it("打开 generatorPicker 时会自动关闭已打开的 dataTypePicker", async () => {
+    it("opening generatorPicker closes an open dataTypePicker", async () => {
       await mountDialogAndGoToStep2();
 
-      // 先打开 dataTypePicker
+      // Open dataTypePicker first
       const dtInputs = [...document.body.querySelectorAll<HTMLInputElement>("input[data-dt-input]")];
       dtInputs[0]!.focus();
       await flushAsyncUpdates();
       expect(document.getElementById("table-import-data-type-options")).toBeTruthy();
 
-      // 再打开 generatorPicker
+      // Then open generatorPicker
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
       genButtons[0]!.click();
       await flushAsyncUpdates();
@@ -485,13 +485,13 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
     });
 
-    it("当窗口触发 resize 时更新下拉框样式位置", async () => {
+    it("updates the dropdown position on window resize", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
       const trigger = genButtons[0]!;
 
-      // 打开 generatorPicker
+      // Open generatorPicker
       trigger.click();
       await flushAsyncUpdates();
 
@@ -513,7 +513,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
         });
       }
 
-      // mock 触发器位置更新
+      // Mock an updated trigger position
       vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
         top: 300,
         bottom: 330,
@@ -533,7 +533,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       expect(menu!.style.left).toBe("180px");
     });
 
-    it("当触发器滚出可视容器范围时（离屏），自动优雅关闭下拉框", async () => {
+    it("closes the dropdown gracefully when the trigger scrolls out of the visible container (offscreen)", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -546,7 +546,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
       const scrollParent = trigger.closest(".overflow-auto");
       expect(scrollParent).toBeTruthy();
 
-      // Mock 父容器与触发器的位置，使 triggerRect 完全在 parentRect 之前（滚到上方不可见）
+      // Mock the parent and trigger positions so triggerRect lies entirely before parentRect (scrolled out of view above)
       vi.spyOn(scrollParent!, "getBoundingClientRect").mockReturnValue({
         top: 100,
         bottom: 400,
@@ -571,15 +571,15 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
         toJSON: () => {},
       });
 
-      // 触发外部滚动事件
+      // Fire an outside scroll event
       window.dispatchEvent(new Event("scroll"));
       await flushAsyncUpdates();
 
-      // 校验下拉框已自动关闭收起
+      // Verify the dropdown closed automatically
       expect(document.getElementById("table-import-generator-options")).toBeNull();
     });
 
-    it("当触发器 DOM 节点被销毁脱离文档时，更新位置时自动关闭下拉框", async () => {
+    it("closes the dropdown on position update when the trigger node is detached from the document", async () => {
       await mountDialogAndGoToStep2();
 
       const genButtons = [...document.body.querySelectorAll<HTMLElement>("button[data-generator-picker]")];
@@ -589,7 +589,7 @@ describe("TableImportDialog popovers lifecycle and positioning", () => {
 
       expect(document.getElementById("table-import-generator-options")).toBeTruthy();
 
-      // 模拟触发器脱离 DOM
+      // Simulate the trigger being detached from the DOM
       Object.defineProperty(trigger, "isConnected", { value: false, configurable: true });
 
       window.dispatchEvent(new Event("resize"));

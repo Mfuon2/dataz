@@ -3,7 +3,7 @@ import * as api from "@/lib/backend/api.ts";
 import { isNumericSearchColumn, isTextSearchColumn, parseNumericTerm } from "@/lib/database/databaseSearch.ts";
 import type { DatabaseSearchColumnLite } from "@/lib/database/databaseSearchColumns.ts";
 
-/** 单条探测语句最多合并的表数与条件数(双上限任一触顶切批,防巨型语句拖垮解析器)。 */
+/** Max tables and conditions merged into one probe statement (hitting either cap starts a new batch, so huge statements don't overwhelm the parser). */
 export const DATABASE_SEARCH_PROBE_TABLE_BATCH_SIZE = 20;
 export const DATABASE_SEARCH_PROBE_CONDITION_LIMIT = 500;
 
@@ -26,9 +26,9 @@ export function countProbeConditions(columns: DatabaseSearchColumnLite[], term: 
 }
 
 /**
- * 计算下一个探测批的结束下标(不含):从 nextIndex 起,受表数/条件数双上限约束;
- * 至少包含一张表,避免零条件批死循环(无列信息的表按 0 条件计,走批内逐表回退)。
- * tasks 直接传每张表的预取列数组(undefined = 无目录信息)。
+ * Compute the (exclusive) end index of the next probe batch starting at nextIndex, bounded by both the table and condition caps;
+ * always includes at least one table to avoid an endless zero-condition loop (tables without column info count as 0 conditions and use the in-batch per-table fallback).
+ * tasks holds each table's prefetched columns (undefined = no catalog info).
  */
 export function nextProbeChunkEnd(nextIndex: number, endIndex: number, tasks: Array<DatabaseSearchColumnLite[] | undefined>, term: string, options?: { tableBatchSize?: number; conditionLimit?: number }): number {
   const tableBatchSize = options?.tableBatchSize ?? DATABASE_SEARCH_PROBE_TABLE_BATCH_SIZE;
@@ -47,8 +47,8 @@ export function nextProbeChunkEnd(nextIndex: number, endIndex: number, tasks: Ar
 }
 
 /**
- * 执行一条多表探测语句,返回命中的表下标集合(相对传入 tables)。
- * 语句失败向上抛出,由调用方将该批回退逐表路径。
+ * Run one multi-table probe statement and return the set of matching table indices (relative to the given tables).
+ * Statement failures are thrown; the caller falls back to the per-table path for that batch.
  */
 export async function probeTables(options: {
   databaseType?: DatabaseType;
@@ -77,7 +77,7 @@ export async function probeTables(options: {
   const hitsIndex = headerIndex.get("hits");
   if (labelIndex === undefined) return new Set();
 
-  // includedIndices[k] 是第 k 个分支(t{k})对应的输入表下标
+  // includedIndices[k] is the input table index for the k-th branch (t{k})
   const labelToIndex = new Map<string, number>();
   probe.includedIndices.forEach((tableIndex, branch) => {
     labelToIndex.set(`t${branch}`, tableIndex);

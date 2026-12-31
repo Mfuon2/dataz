@@ -109,12 +109,12 @@ describe("EditorToolbar consolidated object source Save to... & Write to Databas
     setActivePinia(pinia);
     i18n = createI18n({
       legacy: false,
-      locale: "zh-CN",
+      locale: "en",
       messages: {
-        "zh-CN": {
-          objects: { writeToDatabase: "写回数据库" },
-          savedSql: { saveTo: "保存到…", localFile: "本地文件", sqlLibrary: "SQL 库" },
-          connection: { readOnlyBadge: "只读" },
+        en: {
+          objects: { writeToDatabase: "Write to database" },
+          savedSql: { saveTo: "Save to…", localFile: "Local file", sqlLibrary: "SQL library" },
+          connection: { readOnlyBadge: "Read-only" },
         },
       },
     });
@@ -160,10 +160,10 @@ describe("EditorToolbar consolidated object source Save to... & Write to Databas
     const saveToButtons = host.querySelectorAll<HTMLButtonElement>('[data-test="object-source-save-to"]');
 
     expect(dbSaveBtn).not.toBeNull();
-    expect(dbSaveBtn?.textContent?.trim()).toBe("写回数据库");
+    expect(dbSaveBtn?.textContent?.trim()).toBe("Write to database");
     expect(dbSaveBtn?.disabled).toBe(true);
     expect(saveToButtons).toHaveLength(1);
-    expect(saveToButtons[0]?.textContent?.trim()).toBe("保存到…");
+    expect(saveToButtons[0]?.textContent?.trim()).toBe("Save to…");
     expect(saveToButtons[0]?.disabled).toBe(false);
     // Before opening the menu, Local File and SQL Library are inside the dropdown, not separate toolbar buttons.
     expect(host.querySelector('[data-test="object-source-save-local"]')).toBeNull();
@@ -174,11 +174,11 @@ describe("EditorToolbar consolidated object source Save to... & Write to Databas
     await nextTick();
     const localItem = host.querySelector<HTMLButtonElement>('[data-test="object-source-save-local"]');
     const libraryItem = host.querySelector<HTMLButtonElement>('[data-test="object-source-save-library"]');
-    expect(localItem?.textContent?.trim()).toBe("本地文件");
-    expect(libraryItem?.textContent?.trim()).toBe("SQL 库");
+    expect(localItem?.textContent?.trim()).toBe("Local file");
+    expect(libraryItem?.textContent?.trim()).toBe("SQL library");
     localItem!.click();
     await nextTick();
-    expect(onSaveObjectSourceLocal).toHaveBeenCalledExactlyOnceWith("tab-pkg-body");
+    expect(onSaveObjectSourceLocal).toHaveBeenCalledExactlyOnceWith("tab-pkg-body", undefined);
 
     // Reopen Save to... -> SQL Library
     saveToButtons[0]!.click();
@@ -230,9 +230,9 @@ describe("EditorToolbar consolidated object source Save to... & Write to Databas
     const dbSaveBtn = host.querySelector<HTMLButtonElement>('[data-test="object-source-save-db"]')!;
     const saveToBtn = host.querySelector<HTMLButtonElement>('[data-test="object-source-save-to"]')!;
     expect(dbSaveBtn.disabled).toBe(false);
-    expect(dbSaveBtn.textContent?.trim()).toBe("写回数据库");
+    expect(dbSaveBtn.textContent?.trim()).toBe("Write to database");
     expect(saveToBtn.disabled).toBe(false);
-    expect(saveToBtn.textContent?.trim()).toBe("保存到…");
+    expect(saveToBtn.textContent?.trim()).toBe("Save to…");
 
     dbSaveBtn.click();
     expect(onSaveSql).toHaveBeenCalledExactlyOnceWith(`tab-${dbType}`);

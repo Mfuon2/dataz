@@ -2,8 +2,8 @@ import { strict as assert } from "node:assert";
 import { test } from "vitest";
 import { formatCsv } from "../../apps/desktop/src/lib/export/exportFormats.ts";
 
-// NULL 必须写成独立字面量、空字符串才写成空字段，否则导出再导入时 '' 会被还原成
-// NULL，写回 NOT NULL DEFAULT '' 的列就会报「不允许为 null」。
+// NULL must be written as a distinct literal and only empty strings as empty fields; otherwise '' comes back as
+// NULL on re-import, and writing into a NOT NULL DEFAULT '' column fails with "null not allowed".
 test("formatCsv writes database null as the shared NULL literal and keeps empty strings empty", () => {
   assert.equal(
     formatCsv(

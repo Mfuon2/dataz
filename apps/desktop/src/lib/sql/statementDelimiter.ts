@@ -25,15 +25,15 @@ export function cursorBelongsToTrailingStatementDelimiter(source: StatementDelim
   if (cursorPos <= delimiterEnd) return true;
 
   const afterDelimiter = sliceSource(source, delimiterEnd, cursorPos);
-  // 分隔符到光标之间允许是空白或尾部注释（如 `SELECT 1; -- 备注`），
-  // 块注释自身可以跨行，但注释之外的换行仍表示光标已进入下一行
-  // 否则行尾注释后的光标会被下一条语句的前置区域错误认领
+  // Between the delimiter and the cursor only whitespace or a trailing comment is allowed (e.g. `SELECT 1; -- note`).
+  // Block comments may span lines, but a newline outside a comment means the cursor is on the next line;
+  // otherwise a cursor after an end-of-line comment would be wrongly claimed by the next statement's leading region
   return trailingGapIsWhitespaceOrComment(afterDelimiter);
 }
 
 /**
- * 判断语句分隔符与光标之间的间隙是否只包含空白和注释。
- * 块注释内部允许换行。注释之外的换行表示光标已离开分隔符所在行。
+ * Whether the gap between a statement delimiter and the cursor contains only whitespace and comments.
+ * Newlines are allowed inside block comments. A newline outside a comment means the cursor has left the delimiter's line.
  */
 function trailingGapIsWhitespaceOrComment(gap: string): boolean {
   let i = 0;
@@ -41,7 +41,7 @@ function trailingGapIsWhitespaceOrComment(gap: string): boolean {
     const ch = gap[i] ?? "";
     const next = gap[i + 1] ?? "";
 
-    // 普通空白直接跳过
+    // Skip plain whitespace
     if (ch === " " || ch === "\t" || ch === "\r") {
       i += 1;
       continue;
@@ -49,22 +49,22 @@ function trailingGapIsWhitespaceOrComment(gap: string): boolean {
 
     if (ch === "\n") return false;
 
-    // 行注释：`--`（SQL 标准）或 `//`（MongoDB shell），其后内容直到行尾都是注释
+    // Line comment: `--` (SQL standard) or `//` (MongoDB shell); everything to the end of the line is a comment
     if ((ch === "-" && next === "-") || (ch === "/" && next === "/")) return true;
 
-    // `#` 行注释（MySQL 等），但 `#{` 是 MyBatis 参数语法，不是注释
+    // `#` line comment (MySQL etc.), but `#{` is MyBatis parameter syntax, not a comment
     if (ch === "#" && next !== "{") return true;
 
-    // 块注释 /* ... */：跳过整段后继续检查剩余间隙
+    // Block comment /* ... */: skip it and keep checking the rest of the gap
     if (ch === "/" && next === "*") {
       const close = gap.indexOf("*/", i + 2);
-      // 未闭合的块注释：剩余部分全部视为注释
+      // Unclosed block comment: treat the rest as comment
       if (close === -1) return true;
       i = close + 2;
       continue;
     }
 
-    // 出现其他实际内容，说明光标后面还有语句文本，不能归属上一条语句
+    // Any other content means there is statement text after the cursor, so it doesn't belong to the previous statement
     return false;
   }
   return true;

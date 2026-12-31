@@ -156,8 +156,9 @@ export function createDataGridColumnContextMenuItems(options: {
   headerColumn: boolean;
   contextColumn: boolean;
   canCopyAlterSql: boolean;
+  copyAddColumnItem?: DataGridContextMenuItem;
   canCopyMetadata?: boolean;
-  /** 当前列（或选中列）解析到了非空注释时才提供「复制列注释」。 */
+  /** "Copy column comment" is offered only when the current (or selected) column resolved a non-empty comment. */
   canCopyComment?: boolean;
   canFilter: boolean;
   hasSort: boolean;
@@ -167,11 +168,11 @@ export function createDataGridColumnContextMenuItems(options: {
   contextVisibleColIdx?: number;
   hasColumnSelection?: boolean;
   hasUserSizedColumns?: boolean;
-  /** 显式多选的可见列数量；为 undefined 时按 0 处理。 */
+  /** Number of explicitly multi-selected visible columns; undefined is treated as 0. */
   selectedColumnCount?: number;
-  /** 当前可见列总数，用于判断「选中列覆盖全部可见列」而禁用批量隐藏。 */
+  /** Total visible columns, used to disable bulk hide when "the selected columns cover all visible columns". */
   visibleColumnCount?: number;
-  /** 当前被隐藏的列数量，用于决定是否显示「显示全部列」。 */
+  /** Number of hidden columns, used to decide whether to show "Show all columns". */
   hiddenColumnCount?: number;
   canHideIdenticalColumns?: boolean;
   canDeleteColumn?: boolean;
@@ -210,11 +211,12 @@ export function createDataGridColumnContextMenuItems(options: {
   if (options.headerColumn) {
     items.push({ label: options.labels.copyName, action: options.actions.copyName, icon: options.icons.copy });
     if (options.canCopyMetadata) items.push({ label: options.labels.copyMetadata ?? "Copy column metadata", action: options.actions.copyMetadata!, icon: options.icons.copy });
-    // 只有解析到注释时才给出入口：无元数据的查询结果里永远为空，展示反而误导。
+    // Offer the entry only when a comment was resolved: query results without metadata are always empty, so showing it would mislead.
     if (options.canCopyComment) items.push({ label: options.labels.copyComment, action: options.actions.copyComment, icon: options.icons.copy });
     items.push({ label: options.labels.copyNames, action: options.actions.copyNames, icon: options.icons.copy });
     items.push({ label: options.labels.details, action: options.actions.details, icon: options.icons.columnDetails });
     if (options.canCopyAlterSql) items.push({ label: options.labels.copyAlterSql, action: options.actions.copyAlterSql, icon: options.icons.copy });
+    if (options.copyAddColumnItem) items.push(options.copyAddColumnItem);
     if (options.formatterSubmenu) items.push({ label: "", separator: true }, options.formatterSubmenu);
     if (options.highlightSubmenu) items.push(...(options.formatterSubmenu ? [] : [{ label: "", separator: true }]), { ...options.highlightSubmenu, cellMenuActionId: "highlight" });
   }
@@ -239,10 +241,10 @@ export function createDataGridColumnContextMenuItems(options: {
     items.push({ label: "", separator: true });
     const selectedColumnCount = options.selectedColumnCount ?? 0;
     const visibleColumnCount = options.visibleColumnCount ?? 0;
-    // 只剩一列时隐藏会被 helper 拒绝；用 disabled 明确表达，而不是静默无效。
-    // 这里读 options.visibleColumnCount 而非本地默认值：字段可选，未传的调用方不应被误禁用。
+    // Hiding the last column is rejected by the helper; express that with disabled rather than a silent no-op.
+    // Read options.visibleColumnCount rather than a local default: the field is optional and callers that omit it shouldn't be wrongly disabled.
     items.push({ label: options.labels.hideColumn, action: options.actions.hideColumn, disabled: options.visibleColumnCount !== undefined && options.visibleColumnCount <= 1 });
-    // 仅在多选（>1）时提供批量隐藏；选中列覆盖全部可见列时禁用，而不是悄悄少隐藏一列。
+    // Offer bulk hide only for multi-selection (>1); disable it when the selection covers all visible columns rather than quietly hiding one fewer.
     if (options.hasColumnSelection && selectedColumnCount > 1) {
       items.push({ label: options.labels.hideSelectedColumns, action: options.actions.hideSelectedColumns, disabled: visibleColumnCount > 0 && selectedColumnCount >= visibleColumnCount });
     }

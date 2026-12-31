@@ -31,11 +31,11 @@ afterEach(() => {
 describe("update restart preparation", () => {
   it("translates a pending window operation using the current locale", async () => {
     const previousLocale = i18n.global.locale.value;
-    await loadLocaleMessages("zh-CN");
+    await loadLocaleMessages("ja");
     const release = beginUpdateSensitiveOperation();
     try {
-      i18n.global.locale.value = "zh-CN";
-      expect(assertUpdateSafe).toThrow("请等待当前窗口操作完成后再更新。");
+      i18n.global.locale.value = "ja";
+      expect(assertUpdateSafe).toThrow("更新する前に、現在のウィンドウ操作が完了するまでお待ちください。");
       i18n.global.locale.value = "en";
       expect(assertUpdateSafe).toThrow("Please wait for the current window operation to finish before updating.");
     } finally {
@@ -131,14 +131,14 @@ describe("update restart preparation", () => {
   });
   it("keeps the blocking reason and code when another window holds a dialog open", async () => {
     const previousLocale = i18n.global.locale.value;
-    await loadLocaleMessages("zh-CN");
-    i18n.global.locale.value = "zh-CN";
+    await loadLocaleMessages("ja");
+    i18n.global.locale.value = "ja";
     bus.members = ["main", "detached-tab-one"];
     const main = await setupUpdatePreparation({ assertSafe() {}, persist: async () => {}, translate: (key) => i18n.global.t(key) });
     bus.label = "detached-tab-one";
     const detached = await setupUpdatePreparation({
       assertSafe() {
-        throw new UpdatePreparationError("请先关闭「数据传输」后再更新。", "config");
+        throw new UpdatePreparationError("更新する前に「データ転送」ダイアログを閉じてください。", "config");
       },
       persist: async () => {},
     });
@@ -147,9 +147,9 @@ describe("update restart preparation", () => {
       expect(isUpdatePreparationError(failure)).toBe(true);
       expect((failure as UpdatePreparationError).code).toBe("config");
       // The raw message must survive the webview hop without a "Error: " prefix.
-      expect((failure as Error).message.startsWith("请先关闭「数据传输」后再更新。")).toBe(true);
+      expect((failure as Error).message.startsWith("更新する前に「データ転送」ダイアログを閉じてください。")).toBe(true);
       // And the user must learn the dialog is not in the window showing the error.
-      expect((failure as Error).message).toContain("另一个 dataz 窗口");
+      expect((failure as Error).message).toContain("別の dataz ウィンドウ");
     } finally {
       i18n.global.locale.value = previousLocale;
       main.dispose();

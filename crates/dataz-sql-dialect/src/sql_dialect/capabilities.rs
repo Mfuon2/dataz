@@ -106,8 +106,8 @@ pub fn uses_synthetic_row_id(database_type: Option<DatabaseType>) -> bool {
     uses_oracle_row_id(database_type) || uses_xugu_row_id(database_type) || uses_postgres_ctid(database_type)
 }
 
-/// Oracle 系方言和 SAP HANA 不支持 `INSERT ... VALUES (...), (...)` 多行语法，
-/// 复制为 INSERT 与导出 INSERT 都需按行生成单条语句。
+/// Oracle-family dialects and SAP HANA do not support multi-row `INSERT ... VALUES (...), (...)`,
+/// so copy-as-INSERT and INSERT export must generate one statement per row.
 pub fn uses_single_row_insert_statements(database_type: DatabaseType) -> bool {
     matches!(database_type, DatabaseType::Oracle | DatabaseType::OceanbaseOracle | DatabaseType::SapHana)
 }
@@ -139,7 +139,7 @@ pub fn pagination_strategy(database_type: Option<DatabaseType>, context: Paginat
         // introduced in 12c. ROWNUM remains compatible with the supported 11g
         // baseline while still providing a bounded read and user query pagination (#12789).
         Some(DatabaseType::Oracle) => TablePaginationStrategy::Rownum,
-        // OSCAR (神通) rejects a statement that mixes its ROWNUM pseudo-column
+        // OSCAR (ShenTong) rejects a statement that mixes its ROWNUM pseudo-column
         // with a LIMIT. The JDBC agent caps every table-data statement with
         // `Statement.setMaxRows()`, which the OSCAR driver forwards as a row
         // limit, so a ROWNUM-wrapped later page (its inner bound is
@@ -180,6 +180,15 @@ pub fn pagination_strategy(database_type: Option<DatabaseType>, context: Paginat
         {
             TablePaginationStrategy::OffsetLimit
         }
+        // H2 2.x rejects `LIMIT` in its Oracle, MSSQLServer, Derby and STRICT
+        // compatibility modes, while every mode takes `FETCH FIRST` (#17706).
+        // User queries keep the standard path, which handles their own `LIMIT`
+        // and renders the page with `row_limit_clause`.
+        Some(DatabaseType::H2)
+            if matches!(context, PaginationContext::TablePreview | PaginationContext::BoundedRead) =>
+        {
+            TablePaginationStrategy::FetchFirst
+        }
         _ => TablePaginationStrategy::LimitOffset,
     }
 }
@@ -195,6 +204,23 @@ pub(super) fn is_simple_informix_identifier(name: &str) -> bool {
     };
     (first.is_ascii_alphabetic() || first == '_')
         && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '$')
+}
+
+/// Row limit suffix for statements that otherwise share the `LIMIT` shape.
+/// H2 needs the standard spelling, see [`pagination_strategy`] (#17706).
+pub fn row_limit_clause(database_type: Option<DatabaseType>, limit: usize, offset: Option<u64>) -> String {
+    if database_type == Some(DatabaseType::H2) {
+        let offset = offset.filter(|offset| *offset > 0).map(|offset| format!("OFFSET {offset} ROWS "));
+        return format!("{}FETCH FIRST {limit} ROWS ONLY", offset.unwrap_or_default());
+    }
+    let offset = offset.map(|offset| format!(" OFFSET {offset}"));
+    format!("LIMIT {limit}{}", offset.unwrap_or_default())
+}
+
+/// SQL Server 2000 only accepts an unparenthesized integer in SELECT TOP.
+/// Keep expression-valued TOP and DML outside this SELECT-only helper.
+pub fn sqlserver_select_top_clause(limit: usize) -> String {
+    format!("TOP {limit}")
 }
 
 pub fn firebird_rows_clause(limit: usize, offset: usize) -> String {

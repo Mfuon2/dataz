@@ -197,7 +197,7 @@ export interface AiSelectionContextInput {
 
 /**
  * Bound a context selection to its budget and report the truncation on the item
- * itself, so the composer chip can mark it (R5, "截断对用户可见") and the model
+ * itself, so the composer chip can mark it (R5, "truncation visible to the user") and the model
  * sees the same `(truncated)` suffix attachments use.
  *
  * Content is preserved verbatim — leading/trailing whitespace included — for the

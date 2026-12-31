@@ -71,7 +71,7 @@ async function handleClaim({ issueNumber, commentUser, client }) {
   const context = await client.getIssueContext(issueNumber);
   if (context.assignees.length > 0) {
     const names = context.assignees.map(({ login }) => `@${login}`).join(", ");
-    await client.commentIssue(issueNumber, `❌ @${commentUser} 这个 issue 已经有人认领了：${names}`);
+    await client.commentIssue(issueNumber, `❌ @${commentUser} this issue has already been claimed by: ${names}`);
     return { status: "already-claimed" };
   }
 
@@ -86,7 +86,7 @@ async function handleUnclaim({ issueNumber, commentUser, client }) {
 
   const assignee = context.assignees.find(({ login }) => sameLogin(login, commentUser));
   if (!assignee) {
-    await client.commentIssue(issueNumber, `❌ @${commentUser} 你当前没有认领 #${issueNumber}，无法使用 \`/unclaim\`。`);
+    await client.commentIssue(issueNumber, `❌ @${commentUser} you haven't claimed #${issueNumber}, so \`/unclaim\` isn't available.`);
     return { status: "not-assignee" };
   }
 
@@ -101,13 +101,13 @@ async function handleClose({ issueNumber, commentUser, repository, client }) {
 
   const isAssignee = context.assignees.some(({ login }) => sameLogin(login, commentUser));
   if (!isAssignee) {
-    await client.commentIssue(issueNumber, `❌ @${commentUser} 只有当前 assignee 可以使用 \`/close\`。`);
+    await client.commentIssue(issueNumber, `❌ @${commentUser} only the current assignee can use \`/close\`.`);
     return { status: "not-assignee" };
   }
 
   const pullRequest = findEligibleMergedPullRequest({ context, commentUser, repository });
   if (!pullRequest) {
-    await client.commentIssue(issueNumber, `❌ @${commentUser} 暂不能关闭 #${issueNumber}：未找到由你提交、已合并到 \`${context.defaultBranch}\` 且关联此 Issue 的 PR。`);
+    await client.commentIssue(issueNumber, `❌ @${commentUser} can't close #${issueNumber} yet: no PR by you that is merged into \`${context.defaultBranch}\` and linked to this issue was found.`);
     return { status: "no-merged-pull-request" };
   }
 

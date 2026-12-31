@@ -771,6 +771,63 @@ function writeBodyNode(writer: Writer, node: AstNode, baseColumn: number, ctx: S
   else emitText(writer, ctx.renderers.block([node]).trim(), writer.column, isLineComment(node));
 }
 
+/**
+ * sql-formatter does not have a dedicated trigger AST node. Depending on the
+ * dialect, it therefore exposes the trigger declaration as a sequence of
+ * keywords and small clauses. Printing every top-level node on its own line
+ * makes a trigger header unreadable. Return the first node belonging to the
+ * trigger body, keeping the declaration itself inline.
+ */
+function findTriggerHeaderEnd(statement: StatementNode): number {
+  const triggerIndex = findCreateTriggerIndex(statement.children);
+  if (triggerIndex < 0) return 0;
+
+  for (let index = triggerIndex + 1; index < statement.children.length; index++) {
+    const node = statement.children[index];
+    const text = triggerNodeText(node);
+    if (text === "BEGIN") return index + 1;
+    if (node.type === "clause" && isTriggerBodyClause(node)) return index;
+    if ((node.type === "keyword" || node.type === "identifier") && ["SET", "CALL", "SIGNAL", "DO"].includes(text)) return index;
+  }
+  return statement.children.length;
+}
+
+function triggerNodeText(node: AstNode): string {
+  if (node.type === "clause") return node.nameKw.text.toUpperCase();
+  if (node.type === "keyword" || (node.type === "identifier" && !node.quoted)) return node.text.toUpperCase();
+  return "";
+}
+
+function findCreateTriggerIndex(children: AstNode[]): number {
+  const startIndex = children.findIndex((node) => !isComment(node));
+  const first = children[startIndex];
+  if (!first) return -1;
+
+  const firstText = triggerNodeText(first);
+  if (/^CREATE\b.*\bTRIGGER\b/.test(firstText)) return startIndex;
+  if (firstText !== "CREATE") return -1;
+
+  for (let index = startIndex + 1; index < children.length; index++) {
+    const node = children[index];
+    if (isComment(node)) continue;
+    const text = triggerNodeText(node);
+    if (text === "TRIGGER") return index;
+    if (["TABLE", "VIRTUAL", "INDEX", "UNIQUE", "VIEW", "PROCEDURE", "FUNCTION", "DATABASE", "SCHEMA"].includes(text)) return -1;
+  }
+  return -1;
+}
+
+function isComment(node: AstNode): boolean {
+  return node.type === "line_comment" || node.type === "block_comment" || node.type === "disable_comment";
+}
+
+function isTriggerBodyClause(node: ClauseNode): boolean {
+  const name = node.nameKw.text.toUpperCase();
+  if (/^(?:AFTER|BEFORE|INSTEAD OF)\b/.test(name)) return false;
+  if (["INSERT", "UPDATE", "DELETE"].includes(name)) return !node.children.some((child) => child.type === "keyword" && child.text.toUpperCase() === "ON");
+  return /^(?:SELECT|WITH|INSERT INTO|REPLACE(?: INTO)?|DELETE FROM|SET|CALL|SIGNAL|DO|EXECUTE(?: FUNCTION| PROCEDURE)?|RETURN)\b/.test(name);
+}
+
 /** Emits a whole statement, one clause per line unless the statement collapses. */
 function printStatement(statement: StatementNode, ctx: SqlLayoutContext): string | null {
   if (ctx.options.rules) {
@@ -783,9 +840,10 @@ function printStatement(statement: StatementNode, ctx: SqlLayoutContext): string
       return writer.toString();
     }
   }
+  const triggerHeaderEnd = findTriggerHeaderEnd(statement);
   const hasMultiItemProjection = statement.children.some((node) => node.type === "clause" && isProjectionClauseName(node.nameKw.text) && splitByComma(node.children).length > 1);
   const mayCollapse = isClauseOnOwnLine(ctx) ? false : ctx.options.rules ? ctx.options.rules.collapseShortStatements : !hasMultiItemProjection;
-  const collapsed = mayCollapse ? renderInline(collapsedContext(ctx), statement.children, ctx.options.lineWidth) : null;
+  const collapsed = mayCollapse && !triggerHeaderEnd ? renderInline(collapsedContext(ctx), statement.children, ctx.options.lineWidth) : null;
   if (collapsed) {
     if (!statement.hasSemicolon) return collapsed;
     return ctx.options.newlineBeforeSemicolon ? `${collapsed}\n;` : `${collapsed};`;
@@ -797,11 +855,16 @@ function printStatement(statement: StatementNode, ctx: SqlLayoutContext): string
   // selected in the editor — and has no clause layout to apply. Declining hands
   // the whole input to sql-formatter, which formats such a fragment operand by
   // operand; emitting it clause by clause would put every token on its own line.
-  if (!statement.children.some(isBodyNode)) return null;
+  if (!triggerHeaderEnd && !statement.children.some(isBodyNode)) return null;
 
   const writer = new Writer(ctx.options);
-  let first = true;
-  for (const node of statement.children) {
+  if (triggerHeaderEnd > 0) {
+    const header = statement.children.slice(0, triggerHeaderEnd);
+    const tokens = header.flatMap((node): AstNode[] => (node.type === "clause" ? [node.nameKw, ...node.children] : [node]));
+    printElement(writer, tokens, 0, ctx);
+  }
+  let first = !triggerHeaderEnd;
+  for (const node of statement.children.slice(triggerHeaderEnd)) {
     if (!first) writer.newline(0);
     writeBodyNode(writer, node, 0, ctx);
     first = false;

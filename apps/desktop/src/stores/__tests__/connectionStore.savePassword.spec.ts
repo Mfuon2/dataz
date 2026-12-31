@@ -520,7 +520,7 @@ describe("connectionStore save_password opt-out", () => {
 
     await store.connect(connection);
 
-    // 本次运行期已输入过密码：不再弹窗，直接以空密码 connectDb（后端补主密码）。
+    // The password was already entered during this run: no prompt, connectDb with an empty password (the backend fills in the master password).
     expect(requestPassword).not.toHaveBeenCalled();
     const { connectDb } = await import("@/lib/backend/api");
     expect(connectDb).toHaveBeenCalledWith(expect.objectContaining({ id: "pg-1", password: "" }), expect.any(Number));

@@ -1,4 +1,4 @@
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 import { createI18n } from "vue-i18n";
 import { describe, expect, it, vi } from "vitest";
 import { buildMysqlAutoIncrementCounterStatement, canEditMysqlAutoIncrementCounter, mysqlAutoIncrementCounterDraft, refreshMysqlAutoIncrementCounterDraft, translateMysqlAutoIncrementWarning } from "@/lib/table/mysqlAutoIncrementCounter";
@@ -109,14 +109,14 @@ describe("MySQL table AUTO_INCREMENT counter", () => {
 });
 
 describe("MySQL auto-increment warning translations", () => {
-  const i18n = createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zhCN } });
+  const i18n = createI18n({ legacy: false, locale: "ja", messages: { ja } });
   const t = (key: string, params: Record<string, unknown> = {}) => i18n.global.t(key, params);
   it("translates backend warnings and preserves unusual column names as text", () => {
-    expect(translateMysqlAutoIncrementWarning(t, "MySQL allows only one AUTO_INCREMENT column per table.")).toBe("MySQL 每张表只能有一个自增字段。");
-    expect(translateMysqlAutoIncrementWarning(t, "AUTO_INCREMENT requires an auto-increment column.")).toBe("需要为表配置自增字段。");
-    expect(translateMysqlAutoIncrementWarning(t, "AUTO_INCREMENT requires a native MySQL auto-increment column.")).toBe("需要为表配置自增字段。");
+    expect(translateMysqlAutoIncrementWarning(t, "MySQL allows only one AUTO_INCREMENT column per table.")).toBe("MySQL ではテーブルごとに自動増分列を 1 つだけ設定できます。");
+    expect(translateMysqlAutoIncrementWarning(t, "AUTO_INCREMENT requires an auto-increment column.")).toBe("自動増分列が必要です。");
+    expect(translateMysqlAutoIncrementWarning(t, "AUTO_INCREMENT requires a native MySQL auto-increment column.")).toBe("自動増分列が必要です。");
     const column = 'id"<tag>\n{value}';
-    expect(translateMysqlAutoIncrementWarning(t, `AUTO_INCREMENT column "${column}" requires a supporting index (first key column for InnoDB).`)).toBe(`自增字段“${column}”必须有有效索引；使用 InnoDB 时，该字段必须位于索引首列。`);
+    expect(translateMysqlAutoIncrementWarning(t, `AUTO_INCREMENT column "${column}" requires a supporting index (first key column for InnoDB).`)).toBe(`自動増分列「${column}」にはインデックスが必要です。InnoDB ではインデックスの先頭列である必要があります。`);
     expect(translateMysqlAutoIncrementWarning(t, "Unknown backend warning")).toBe("Unknown backend warning");
   });
 });

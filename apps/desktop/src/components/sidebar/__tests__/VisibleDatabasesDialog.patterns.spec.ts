@@ -161,7 +161,7 @@ describe("VisibleDatabasesDialog wildcard patterns (#14221)", () => {
     expect(row("billing").hasAttribute("aria-disabled")).toBe(false);
     expect(selectedCountText()).toBe('{"selected":2,"total":3}');
 
-    // 命中通配符的行点了也不会变成手动勾选。
+    // Clicking a row matched by a wildcard doesn't turn it into a manual check.
     await click(row("ak_orders"));
     expect(selectedCountText()).toBe('{"selected":2,"total":3}');
 

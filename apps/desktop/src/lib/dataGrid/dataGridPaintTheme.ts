@@ -43,28 +43,28 @@ export const DATA_GRID_DARK_SEARCH_COLORS = {
   current: "rgb(116, 87, 0)",
   currentBorder: "rgb(239, 177, 0)",
 } as const;
-// 活动行底色：需在白底/斑马纹上清晰可辨（避免看岔行，#11649），同时仍比选中格底色
-// （cellSelectedSingle）浅，使行内被点击的单元格依然突出。网格组件样式里的
-// --data-grid-cell-active-bg / --data-grid-row-number-active-bg 需与此保持一致。
+// Active row background: must be clearly visible on white/zebra rows (to avoid misreading rows, #11649) while staying lighter
+// than the selected-cell background (cellSelectedSingle), so the clicked cell in the row still stands out. The grid component's
+// --data-grid-cell-active-bg / --data-grid-row-number-active-bg must stay in sync with this.
 export const DATA_GRID_LIGHT_ACTIVE_ROW_BG = "rgb(219, 234, 254)";
 export const DATA_GRID_DARK_ACTIVE_ROW_BG = "rgb(27, 46, 70)";
-// 十字行/列底色：混入背景的实色（color-mix(in srgb, var(--primary) P%, var(--background))），
-// 而非透明叠加——铺在浅底上的半透明色会被冲淡到几乎不可见，对比度不足正 jira #7276 的核心痛点。
-// 行/列占 primary 34%/50%（CSS 方向：P% primary + 其余 background）；现有 28%/40% 在浅色
-// 主题的大面积网格中仍不够醒目。列更重，交点通过 Canvas 的两次绘制进一步加深；选中格仍以显式
-// 填充与描边优先，故不会被十字高亮覆盖。
-// 常量按默认主题 soft-light/dark（primary/background）混合得出，作为 var 未设置 / 旧浏览器
-// 降级实色；color-mix 支持时网格组件的 CSS 变量会用它重新混成 —— 两处取值一致。
+// Crosshair row/column background: solid colors mixed into the background (color-mix(in srgb, var(--primary) P%, var(--background))),
+// not translucent overlays: translucent colors on a light background wash out to near invisible, and low contrast is the core problem of jira #7276.
+// Row/column use 34%/50% primary (CSS direction: P% primary + rest background); the earlier 28%/40% were still not prominent enough
+// in large grids on light themes. The column is heavier, and the intersection darkens further via two Canvas paints; selected cells
+// still take precedence with explicit fill and stroke, so the crosshair never covers them.
+// The constants are mixed from the default soft-light/dark theme (primary/background) as solid fallbacks when the var is unset / on old browsers;
+// when color-mix is supported, the grid component's CSS variables re-mix them; both give the same values.
 export const DATA_GRID_LIGHT_CROSSHAIR_ROW_BG = "rgb(174, 195, 224)";
 export const DATA_GRID_LIGHT_CROSSHAIR_COL_BG = "rgb(142, 170, 210)";
 export const DATA_GRID_DARK_CROSSHAIR_ROW_BG = "rgb(75, 84, 98)";
 export const DATA_GRID_DARK_CROSSHAIR_COL_BG = "rgb(98, 111, 130)";
 export const DATA_GRID_LIGHT_STRIPED_ROW_BG = "rgb(240, 240, 240)";
 export const DATA_GRID_DARK_STRIPED_ROW_BG = "rgb(40, 40, 43)";
-// 新增行（未落库的待插入行）整行底色，必须与普通行、斑马纹行「一眼可辨」（#11634）：
-// 用与行号列 --data-grid-row-number-new-bg 同族的 emerald，但强度更低（10% vs 15%），
-// 使整行有绿调的同时，行号标记（填写后才出现）仍然比行底色更醒目。取值与网格组件的
-// --data-grid-row-new-bg（含 color-mix 变体）保持一致。
+// Background for new rows (pending inserts not yet saved) must be distinguishable at a glance from normal and zebra rows (#11634):
+// same emerald family as the row-number column's --data-grid-row-number-new-bg, but lighter (10% vs 15%),
+// so the row has a green tint while the row-number marker (shown once filled) stays more prominent. Values match the grid component's
+// --data-grid-row-new-bg (including the color-mix variant).
 export const DATA_GRID_LIGHT_NEW_ROW_BG = "rgb(231, 248, 242)";
 export const DATA_GRID_DARK_NEW_ROW_BG = "rgb(19, 37, 33)";
 export const DATA_GRID_DARK_ROW_NUMBER_BG = "rgb(35, 37, 42)";
@@ -282,8 +282,8 @@ export function resolveDataGridPaintTheme(options: { getVar: (name: string) => s
   const rowNew = isDark ? DATA_GRID_DARK_NEW_ROW_BG : DATA_GRID_LIGHT_NEW_ROW_BG;
   const rowDeleted = isDark ? "rgb(55, 31, 32)" : "rgb(255, 244, 244)";
   const cellActive = activeSurface;
-  // 浅/深都读 CSS 变量（--data-grid-cell-crosshair-*-bg 从 --primary 派生），保证 DOM 与
-  // Canvas 在不同主题/深浅模式下取到同一色源；固定常量仅作 var 未设置时的降级默认。
+  // Both light and dark read CSS variables (--data-grid-cell-crosshair-*-bg derive from --primary) so DOM and
+  // Canvas use the same color source across themes/modes; the fixed constants are only fallbacks when the var is unset.
   const cellCrosshairRow = paintToken(getVar, "--data-grid-cell-crosshair-row-bg", isDark ? DATA_GRID_DARK_CROSSHAIR_ROW_BG : DATA_GRID_LIGHT_CROSSHAIR_ROW_BG);
   const cellCrosshairCol = paintToken(getVar, "--data-grid-cell-crosshair-col-bg", isDark ? DATA_GRID_DARK_CROSSHAIR_COL_BG : DATA_GRID_LIGHT_CROSSHAIR_COL_BG);
   const cellDirty = isDark ? "rgb(94, 75, 26)" : "rgb(255, 248, 230)";

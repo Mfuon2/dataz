@@ -2,7 +2,7 @@
   "configs": [
     {
       "id": "demo-postgres",
-      "name": "演示 · PostgreSQL",
+      "name": "Demo · PostgreSQL",
       "db_type": "postgres",
       "host": "demo-postgres",
       "port": 5432,
@@ -13,7 +13,7 @@
     },
     {
       "id": "demo-mysql",
-      "name": "演示 · MySQL",
+      "name": "Demo · MySQL",
       "db_type": "mysql",
       "host": "demo-mysql",
       "port": 3306,
@@ -24,7 +24,7 @@
     },
     {
       "id": "demo-redis",
-      "name": "演示 · Redis",
+      "name": "Demo · Redis",
       "db_type": "redis",
       "host": "demo-redis",
       "port": 6379,

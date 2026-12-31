@@ -61,7 +61,7 @@ describe("useDataGridSearch", () => {
 
   it("debounces matching across columns and cells", async () => {
     vi.useFakeTimers();
-    // getCellSearchText 契约：返回小写文本（调用方负责缓存小写副本）
+    // getCellSearchText contract: returns lowercase text (the caller caches the lowercase copy)
     const search = useDataGridSearch({ columns: ["id", "name"], rows: [[1, "Alice"]], getCellSearchText: (row, column) => String(row[column] ?? "").toLowerCase() });
     search.searchText.value = "ali";
     await nextTick();
@@ -69,7 +69,7 @@ describe("useDataGridSearch", () => {
     vi.advanceTimersByTime(150);
     await nextTick();
     expect(search.matches.value).toEqual([{ kind: "cell", displayRow: 0, col: 1 }]);
-    // matchSet 用数值 key：(displayRow+1)*65536+col
+    // matchSet uses numeric keys: (displayRow+1)*65536+col
     expect(search.matchSet.value.has((0 + 1) * 65536 + 1)).toBe(true);
     expect(search.matchCount.value).toBe(1);
     expect(search.matchAt(0)).toEqual({ kind: "cell", displayRow: 0, col: 1 });

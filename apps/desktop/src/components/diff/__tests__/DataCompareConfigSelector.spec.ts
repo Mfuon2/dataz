@@ -16,21 +16,21 @@ afterEach(() => {
 function createTestI18n() {
   return createI18n({
     legacy: false,
-    locale: "zh-CN",
+    locale: "en",
     messages: {
-      "zh-CN": {
+      en: {
         dataCompare: {
-          configSelect: "选择配置",
-          configTableCount: "{count} 张表",
-          configNew: "新建配置",
-          configRename: "重命名配置",
-          configDuplicate: "复制配置",
-          configDelete: "删除配置",
-          configName: "配置名称",
+          configSelect: "Select config",
+          configTableCount: "{count} tables",
+          configNew: "New config",
+          configRename: "Rename config",
+          configDuplicate: "Duplicate config",
+          configDelete: "Delete config",
+          configName: "Config name",
         },
         common: {
-          cancel: "取消",
-          save: "保存",
+          cancel: "Cancel",
+          save: "Save",
         },
       },
     },
@@ -81,7 +81,7 @@ function mountSelector(props: { configs: DataCompareConfig[]; activeConfigId: st
 describe("DataCompareConfigSelector", () => {
   const sampleConfig: DataCompareConfig = {
     id: "cfg-1",
-    name: "测试数据对比",
+    name: "Test data compare",
     createdAt: Date.now(),
     updatedAt: Date.now(),
     sourceConnectionId: "c1",
@@ -108,24 +108,24 @@ describe("DataCompareConfigSelector", () => {
     const deleteBtn = host.querySelector('[data-testid="data-compare-config-delete"]') as HTMLButtonElement | null;
 
     expect(createBtn).not.toBeNull();
-    expect(createBtn?.title).toBe("新建配置");
+    expect(createBtn?.title).toBe("New config");
 
     expect(renameBtn).not.toBeNull();
-    expect(renameBtn?.title).toBe("重命名配置");
-    expect(renameBtn?.getAttribute("aria-label")).toBe("重命名配置");
+    expect(renameBtn?.title).toBe("Rename config");
+    expect(renameBtn?.getAttribute("aria-label")).toBe("Rename config");
     // Pencil icon class/svg is present in rename button
     expect(renameBtn?.querySelector("svg")).not.toBeNull();
     expect(renameBtn?.querySelector(".lucide-pencil")).not.toBeNull();
 
     expect(duplicateBtn).not.toBeNull();
-    expect(duplicateBtn?.title).toBe("复制配置");
-    expect(duplicateBtn?.getAttribute("aria-label")).toBe("复制配置");
+    expect(duplicateBtn?.title).toBe("Duplicate config");
+    expect(duplicateBtn?.getAttribute("aria-label")).toBe("Duplicate config");
     // Copy icon class/svg is present in duplicate button
     expect(duplicateBtn?.querySelector("svg")).not.toBeNull();
     expect(duplicateBtn?.querySelector(".lucide-copy")).not.toBeNull();
 
     expect(deleteBtn).not.toBeNull();
-    expect(deleteBtn?.title).toBe("删除配置");
+    expect(deleteBtn?.title).toBe("Delete config");
   });
 
   it("opens rename dialog and emits rename when saved", async () => {
@@ -142,10 +142,10 @@ describe("DataCompareConfigSelector", () => {
 
     const input = document.body.querySelector('[data-testid="data-compare-config-rename-input"]') as HTMLInputElement | null;
     expect(input).not.toBeNull();
-    expect(input?.value).toBe("测试数据对比");
+    expect(input?.value).toBe("Test data compare");
 
     if (input) {
-      input.value = "新配置名称";
+      input.value = "New config name";
       input.dispatchEvent(new Event("input"));
       await nextTick();
     }
@@ -156,7 +156,7 @@ describe("DataCompareConfigSelector", () => {
     saveBtn?.click();
     await nextTick();
 
-    expect(emitted.rename).toEqual([["cfg-1", "新配置名称"]]);
+    expect(emitted.rename).toEqual([["cfg-1", "New config name"]]);
   });
 
   it("emits duplicate with config id when duplicate button is clicked", () => {

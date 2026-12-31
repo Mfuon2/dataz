@@ -40,11 +40,9 @@ describe("Windows offline installer template", () => {
     expect(template).toContain("${OrIf} $PassiveMode = 1");
   });
 
-  it("localizes the Windows 7 package guidance in every installer language", () => {
-    expect(template.match(/LangString dbxWin7InstallerRequired/g)).toHaveLength(3);
+  it("explains the Windows 7 package guidance in the installer language", () => {
+    expect(template.match(/LangString dbxWin7InstallerRequired/g)).toHaveLength(1);
     expect(template).toContain("For Windows 7 or Windows Server 2008 R2 and later, use the dedicated Windows 7 / Server 2008 R2+ package.");
-    expect(template).toContain("Windows 7 与 Windows Server 2008 R2 及以上请使用 Windows 7 / Server 2008 R2+ 专用包。");
-    expect(template).toContain("Windows 7 與 Windows Server 2008 R2 及以上請改用 Windows 7 / Server 2008 R2+ 專用套件。");
   });
 
   it.each([

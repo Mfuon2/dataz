@@ -1286,7 +1286,7 @@ describe("useQuickOpen", () => {
     });
 
     it("matches Chinese table names by pinyin initials (issue #7912)", () => {
-      // Reported: 全局搜索中文表名输入首字母模糊搜索搜不出来
+      // Reported: global search couldn't find Chinese table names by fuzzy initial-letter (pinyin) input
       expect(matchQuickOpenText("zzj", "总租金")?.kind).toBe("initials");
       expect(matchQuickOpenText("yhmx", "用户明细")?.kind).toBe("initials");
     });

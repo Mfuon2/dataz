@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DATA_TYPE_OPTIONS } from "@/lib/table/tableStructureEditorState";
 import { getPostgresDataTypeHelp } from "@/lib/table/postgresDataTypeHelp";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 
 function postgresHelpMessages(locale: unknown): Record<string, unknown> {
   const messages = locale as { structureEditor?: { postgresDataTypeHelp?: Record<string, unknown> } };
@@ -49,16 +49,16 @@ describe("getPostgresDataTypeHelp", () => {
     expect(getPostgresDataTypeHelp("order_status_multirange")).toBeUndefined();
   });
 
-  it("has English and Simplified Chinese copy for every supported static key", () => {
+  it("has English and Japanese copy for every supported static key", () => {
     const english = postgresHelpMessages(en);
-    const chinese = postgresHelpMessages(zhCN);
+    const japanese = postgresHelpMessages(ja);
     const dynamic = ["int4multirange", "jsonpath", "pg_lsn", "pg_snapshot", "any_type[]"];
 
     for (const option of [...DATA_TYPE_OPTIONS.postgres, ...dynamic]) {
       const key = getPostgresDataTypeHelp(option)?.key;
       expect(key, option).toBeTruthy();
       expect(english[key!], `English: ${option}`).toEqual(expect.any(String));
-      expect(chinese[key!], `Simplified Chinese: ${option}`).toEqual(expect.any(String));
+      expect(japanese[key!], `Japanese: ${option}`).toEqual(expect.any(String));
     }
   });
 });

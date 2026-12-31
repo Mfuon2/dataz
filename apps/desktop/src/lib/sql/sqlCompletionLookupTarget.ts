@@ -55,13 +55,13 @@ export function sqlServerUseDatabaseFromStatement(statement: string): string | u
 }
 
 /**
- * 方言里 `USE <db>` 会把会话切到另一个库，Dataz 的标签库名应当跟着走（#9941）。
+ * In these dialects `USE <db>` switches the session to another database, and Dataz's tab database should follow it (#9941).
  *
- * 只列出已经确认过这一语义的方言：MySQL 及其 wire-protocol 家族，以及
- * ClickHouse——它的 HTTP 接口无会话，服务端 `USE` 不影响后续请求，但每个请求
- * 都带 `database=` 参数，所以「USE 成功后切换标签库」正是让后续查询落到
- * 目标库的唯一途径（#14798）。SQL Server 由
- * `sqlServerUseDatabaseFromStatement` 单独处理（它还接受 `[db]` 括号标识符）。
+ * Only dialects where this behaviour is confirmed are listed: MySQL and its wire-protocol family, plus
+ * ClickHouse. Its HTTP interface is sessionless and a server-side `USE` doesn't affect later requests, but every request
+ * carries a `database=` parameter, so "switch the tab database after a successful USE" is the only way to make later queries hit
+ * the target database (#14798). SQL Server is handled separately by
+ * `sqlServerUseDatabaseFromStatement` (it also accepts `[db]` bracketed identifiers).
  */
 const USE_DATABASE_SWITCH_DIALECTS: ReadonlySet<DatabaseType> = new Set<DatabaseType>(["mysql", "doris", "starrocks", "goldendb", "gbase", "clickhouse"]);
 
@@ -70,8 +70,8 @@ export function switchesDatabaseWithUseStatement(databaseType: DatabaseType | nu
 }
 
 /**
- * 解析单条语句里「成功切换当前库」的 `USE <db>`，返回目标库名（反引号、双引号或裸
- * 标识符）。不是 USE 语句、或该方言的 USE 不改库时返回 undefined。
+ * Parse a `USE <db>` in a single statement that switches the current database and return the target database name (backtick-quoted, double-quoted or bare
+ * identifier). Returns undefined when it's not a USE statement or the dialect's USE doesn't change the database.
  */
 export function useDatabaseFromStatement(statement: string, databaseType?: DatabaseType): string | undefined {
   if (databaseType === "sqlserver") return sqlServerUseDatabaseFromStatement(statement);

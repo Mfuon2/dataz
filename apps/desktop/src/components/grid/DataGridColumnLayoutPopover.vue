@@ -66,15 +66,16 @@ const columnLayoutOptions = computed(() => props.grid?.filteredColumnLayoutOptio
 const hasColumnSearch = computed(() => columnSearch.value.trim().length > 0);
 const matchedColumnIndexes = computed(() => columnLayoutOptions.value.map((option) => option.index));
 const matchedVisibleIndexes = computed(() => columnLayoutOptions.value.filter((option) => option.visible).map((option) => option.index));
-const canSetColumnWidths = computed(() => matchedVisibleIndexes.value.length > 0 && isDataGridExplicitColumnWidth(Number(explicitColumnWidth.value)));
+const selectedColumnIndexes = computed(() => props.grid?.selectedActualColumnIndexes ?? []);
+const validColumnWidth = computed(() => isDataGridExplicitColumnWidth(Number(explicitColumnWidth.value)));
 
-function applyColumnWidths() {
-  if (canSetColumnWidths.value) props.grid?.setColumnWidths?.(matchedVisibleIndexes.value, Number(explicitColumnWidth.value));
+function applyColumnWidths(indexes: readonly number[]) {
+  if (indexes.length && validColumnWidth.value) props.grid?.setColumnWidths?.(indexes, Number(explicitColumnWidth.value));
 }
 const matchedVisibleCount = computed(() => columnLayoutOptions.value.filter((option) => option.visible).length);
 const allMatchedColumnsVisible = computed(() => columnLayoutOptions.value.length > 0 && matchedVisibleCount.value === columnLayoutOptions.value.length);
 const someMatchedColumnsVisible = computed(() => matchedVisibleCount.value > 0 && !allMatchedColumnsVisible.value);
-// 只剩“唯一可见列”且它就在匹配集合里时，两个批量动作都会被“至少保留一列”兜底成 no-op，直接禁用。
+// When the only visible column is in the match set, both bulk actions become no-ops via the "keep at least one column" guard, so disable them.
 const matchedBatchDisabled = computed(() => columnLayoutOptions.value.length === 0 || (columnLayoutOptions.value.length === 1 && matchedVisibleCount.value === 1 && (props.grid?.visibleColumnCount ?? 0) <= 1));
 const columnReorderEnabled = computed(() => columnSearch.value.trim() === "");
 const virtualized = computed(() => columnLayoutOptions.value.length > DATA_GRID_COLUMN_LAYOUT_VIRTUAL_THRESHOLD);
@@ -130,8 +131,8 @@ function clearColumnSearch() {
   columnSearch.value = "";
 }
 
-// 批量操作只作用于当前筛选出的完整字段集合（columnLayoutOptions），
-// 不能用虚拟滚动窗口 renderedOptions，否则 80+ 字段时只会处理可见的十几行。
+// Bulk actions apply to the full filtered field set (columnLayoutOptions),
+// not the virtual-scroll window renderedOptions, otherwise with 80+ fields only the dozen or so visible rows would be handled.
 function toggleAllMatchedColumns() {
   const indexes = matchedColumnIndexes.value;
   if (indexes.length === 0) return;
@@ -435,10 +436,13 @@ onBeforeUnmount(resetColumnDragState);
             </Button>
           </div>
         </div>
-        <form v-if="grid?.setColumnWidths" class="flex items-center justify-end gap-1.5" @submit.prevent="applyColumnWidths">
+        <form v-if="grid?.setColumnWidths" class="flex flex-wrap items-center justify-end gap-1.5" @submit.prevent="applyColumnWidths(matchedVisibleIndexes)">
           <input v-model="explicitColumnWidth" type="number" :min="DATA_GRID_COL_MIN_WIDTH" :max="DATA_GRID_COL_AUTO_FIT_MAX_WIDTH" step="1" placeholder="px" :aria-label="t('grid.columnWidth') + ' (px)'" class="h-7 w-20 rounded border bg-background px-2 text-xs" data-column-explicit-width />
-          <Button type="submit" variant="outline" size="sm" class="min-h-7 whitespace-normal px-2 text-xs" :disabled="!canSetColumnWidths">
+          <Button type="submit" variant="outline" size="sm" class="min-h-7 whitespace-normal px-2 text-xs" :disabled="!validColumnWidth || !matchedVisibleIndexes.length">
             {{ t("grid.applyWidthToMatchingColumns") }}
+          </Button>
+          <Button v-if="selectedColumnIndexes.length" type="button" variant="outline" size="sm" class="min-h-7 whitespace-normal px-2 text-xs" :disabled="!validColumnWidth" @click="applyColumnWidths(selectedColumnIndexes)">
+            {{ t("grid.applyWidthToSelectedColumns") }}
           </Button>
         </form>
       </div>

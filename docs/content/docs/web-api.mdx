@@ -46,6 +46,7 @@ Example response:
 | `required` | Password protection is enabled |
 | `setup_required` | First-run password setup is still needed |
 | `authenticated` | Current request already has a valid session |
+| `login_branding` | Optional public display settings. May include `name` (heading) and `logo` (static image filename). Omitted when neither is set. |
 
 ### First-Run Setup
 
@@ -84,6 +85,8 @@ Cookie: dataz_session=...
 
 | Variable | Purpose |
 | --- | --- |
+| `DATAZ_WEB_LOGIN_NAME` | Name on the login and initial password setup pages, for example `Development` |
+| `DATAZ_WEB_LOGIN_LOGO` | Image filename in the Web static directory. For example, add `-v "$PWD/team.png:/app/static/team.png:ro" -e DATAZ_WEB_LOGIN_LOGO=team.png`. Use letters A–Z or a–z, digits, hyphens or underscores before the PNG, JPG, JPEG or WebP extension. The file is public. If it fails to load, Dataz shows its built-in logo. |
 | `DATAZ_PASSWORD` | Set an initial password at container startup |
 | `DATAZ_DISABLE_PASSWORD=1` | Disable password protection entirely |
 | `DATAZ_PORT` | Change the listen port (default `4224`) |
@@ -427,9 +430,9 @@ CLI supports the same `DATAZ_WEB_URL` and `DATAZ_WEB_PASSWORD` variables. Both i
 
 See the repository examples:
 
-- [examples/web-api/automation.sh](https://github.com/Mfuon2/dataz/blob/main/examples/web-api/automation.sh)
-- [examples/docker/docker-compose.yml](https://github.com/Mfuon2/dataz/blob/main/examples/docker/docker-compose.yml)
-- [examples/cli/basic-workflow.sh](https://github.com/Mfuon2/dataz/blob/main/examples/cli/basic-workflow.sh)
+- [examples/web-api/automation.sh](https://github.com/Mfuon2/dataz/blob/stable/examples/web-api/automation.sh)
+- [examples/docker/docker-compose.yml](https://github.com/Mfuon2/dataz/blob/stable/examples/docker/docker-compose.yml)
+- [examples/cli/basic-workflow.sh](https://github.com/Mfuon2/dataz/blob/stable/examples/cli/basic-workflow.sh)
 
 ## Route Groups
 

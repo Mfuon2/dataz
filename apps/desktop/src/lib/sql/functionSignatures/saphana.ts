@@ -1,15 +1,15 @@
 /**
- * SAP HANA 内置 SQL 函数签名与语法模板。
+ * SAP HANA built-in SQL function signatures and syntax templates.
  *
- * 说明：
- * - 只收录 SAP HANA 高频且语法稳定的 SQL 内置函数，参数名按 SAP HANA SQL Reference 口径，
- *   仅作为补全提示与签名提示，不做语法校验。
- * - 窗口函数（ROW_NUMBER/RANK/CUME_DIST/NTH_VALUE 等）由 `WINDOW_FUNCTIONS` 单独提供，此处不重复。
- * - 无括号系统值（CURRENT_DATE/CURRENT_TIME/CURRENT_TIMESTAMP/CURRENT_UTCDATE/CURRENT_UTCTIME/
- *   CURRENT_UTCTIMESTAMP/CURRENT_SCHEMA/CURRENT_USER/SESSION_USER/SYSUUID）由 `SAPHANA_SQL_KEYWORDS` 提供。
+ * Notes:
+ * - Only common, syntactically stable SAP HANA built-in SQL functions; parameter names follow the SAP HANA SQL Reference.
+ *   Used for completion and signature hints only, not syntax validation.
+ * - Window functions (ROW_NUMBER/RANK/CUME_DIST/NTH_VALUE, etc.) come from `WINDOW_FUNCTIONS` and are not repeated here.
+ * - Parenthesis-free system values (CURRENT_DATE/CURRENT_TIME/CURRENT_TIMESTAMP/CURRENT_UTCDATE/CURRENT_UTCTIME/
+ *   CURRENT_UTCTIMESTAMP/CURRENT_SCHEMA/CURRENT_USER/SESSION_USER/SYSUUID) come from `SAPHANA_SQL_KEYWORDS`.
  */
 export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
-  // 空值 / 条件
+  // Null handling / conditional
   ["COALESCE", ["expression", "...expressions"]],
   ["IFNULL", ["expression1", "expression2"]],
   ["NULLIF", ["expression1", "expression2"]],
@@ -17,7 +17,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["LEAST", ["...values"]],
   ["MAP", ["expression", "search", "result", "...default"]],
   ["NDIV0", ["numerator", "denominator"]],
-  // 类型转换
+  // Type conversion
   ["CAST", ["expression AS type"]],
   ["TO_ALPHANUM", ["value"]],
   ["TO_BIGINT", ["value"]],
@@ -46,7 +46,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["TO_TINYINT", ["value"]],
   ["TO_VARBINARY", ["value"]],
   ["TO_VARCHAR", ["value", "format"]],
-  // 字符串
+  // String
   ["ABAP_ALPHANUM", ["string", "chars"]],
   ["ABAP_LOWER", ["string"]],
   ["ABAP_NUMC", ["string", "chars"]],
@@ -84,12 +84,12 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["UCASE", ["string"]],
   ["UNICODE", ["string"]],
   ["UPPER", ["string"]],
-  // 正则（SAP HANA 使用 `pattern IN string` / `WITH replacement` 语法，见下方模板）
+  // Regular expressions (SAP HANA uses `pattern IN string` / `WITH replacement` syntax; see the templates below)
   ["SUBSTRING_REGEXPR", ["pattern IN string"]],
   ["LOCATE_REGEXPR", ["pattern IN string"]],
   ["OCCURRENCES_REGEXPR", ["pattern IN string"]],
   ["REPLACE_REGEXPR", ["pattern IN string WITH replacement"]],
-  // 日期时间
+  // Date/time
   ["NOW", []],
   ["ADD_DAYS", ["date", "days"]],
   ["ADD_MONTHS", ["date", "months"]],
@@ -122,7 +122,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["WORKDAYS_BETWEEN", ["factory_calendar_id", "start_date", "end_date"]],
   ["YEAR", ["date"]],
   ["YEARS_BETWEEN", ["date1", "date2"]],
-  // 数学 / 位运算
+  // Math / bitwise
   ["ABS", ["number"]],
   ["ACOS", ["number"]],
   ["ASIN", ["number"]],
@@ -155,7 +155,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["TAN", ["number"]],
   ["TANH", ["number"]],
   ["UMINUS", ["number"]],
-  // 聚合 / 统计
+  // Aggregate / statistics
   ["STRING_AGG", ["expression", "delimiter"]],
   ["MEDIAN", ["expression"]],
   ["STDDEV", ["expression"]],
@@ -172,7 +172,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["GROUPING_ID", ["...columns"]],
   ["PERCENTILE_CONT", ["fraction"]],
   ["PERCENTILE_DISC", ["fraction"]],
-  // 数组 / JSON
+  // Arrays / JSON
   ["ARRAY_AGG", ["expression"]],
   ["CARDINALITY", ["array"]],
   ["MEMBER_AT", ["array", "position"]],
@@ -181,7 +181,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["JSON_QUERY", ["json", "path"]],
   ["JSON_OBJECT", ["key", "value"]],
   ["JSON_ARRAY", ["...values"]],
-  // 哈希 / 系统 / 文本检索 / 序列 / 转换
+  // Hashing / system / text search / sequences / conversion
   ["HASH_MD5", ["...values"]],
   ["HASH_SHA256", ["...values"]],
   ["NEWUID", []],
@@ -200,7 +200,7 @@ export const SAPHANA_FUNCTION_SIGNATURES = new Map<string, string[]>([
 ]);
 
 /**
- * SAP HANA 中参数语法与通用逗号列表不同的函数，补全时按模板插入。
+ * SAP HANA functions whose argument syntax differs from a plain comma list; completion inserts them from a template.
  */
 export const SAPHANA_FUNCTION_APPLY_TEMPLATES = new Map<string, string>([
   ["SUBSTRING_REGEXPR", "SUBSTRING_REGEXPR(${pattern} IN ${string})"],

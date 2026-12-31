@@ -355,8 +355,8 @@ describe("call-site navigation helpers", () => {
   });
 });
 
-describe("标识符提取的字符边界", () => {
-  it("支持 @ / # / $ 作为标识符首字符", () => {
+describe("character boundaries of identifier extraction", () => {
+  it("accepts @ / # / $ as the first identifier character", () => {
     const sql = "select @var, #tmp, $col from t";
 
     expect(extractIdentifierAt(sql, sql.indexOf("@var"))).toBe("@var");
@@ -364,14 +364,14 @@ describe("标识符提取的字符边界", () => {
     expect(extractIdentifierAt(sql, sql.indexOf("$col"))).toBe("$col");
   });
 
-  it("数字开头的标识符按 MySQL 规则识别，纯数字仍是字面量", () => {
+  it("recognises identifiers starting with a digit per MySQL rules; pure digits stay literals", () => {
     const sql = "select 1abc, 123 from t";
 
     expect(extractIdentifierAt(sql, sql.indexOf("1abc"))).toBe("1abc");
     expect(extractIdentifierAt(sql, sql.indexOf("123"))).toBeNull();
   });
 
-  it("引号包裹的中文标识符去掉引号并标记 quoted", () => {
+  it("strips quotes from quoted Chinese identifiers and marks them quoted", () => {
     const sql = 'select "中文列" from "订单表"';
     const details = extractIdentifierDetailsAt(sql, sql.indexOf("中文列"));
 
@@ -380,7 +380,7 @@ describe("标识符提取的字符边界", () => {
     expect(extractQualifiedIdentifierAt(sql, sql.indexOf("订单表"))?.parts).toEqual([{ value: "订单表", quoted: true }]);
   });
 
-  it("对含中文/变量前缀的 SQL，逐 token 还原结果与语义分词器一致", () => {
+  it("for SQL with Chinese / variable-prefixed names, per-token extraction matches the semantic tokenizer", () => {
     const sql = "with 汇总 as (select 字段1, @变量 from t1) select 字段1 from 汇总";
     const tokens = tokenizeSqlSemantic(sql);
 

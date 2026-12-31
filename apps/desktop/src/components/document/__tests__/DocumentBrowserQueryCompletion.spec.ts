@@ -192,7 +192,7 @@ function menu(): HTMLElement | null {
 }
 
 function menuOptions(): string[] {
-  return [...document.body.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"] span:nth-child(2)')].map((option) => option.textContent ?? "");
+  return [...document.body.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')].map((option) => option.getAttribute("aria-label") ?? "");
 }
 
 function menuOpen(): boolean {
@@ -201,7 +201,7 @@ function menuOpen(): boolean {
 
 function selectedOption(): string | null {
   const option = document.body.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
-  return option?.querySelector("span:nth-child(2)")?.textContent ?? null;
+  return option?.getAttribute("aria-label") ?? null;
 }
 
 beforeEach(() => {
@@ -487,7 +487,7 @@ describe("DocumentBrowser MongoDB query bar completion (issue #9427)", () => {
     expect(menuOpen()).toBe(false);
 
     // v-model withholds the model until the IME commits, so a refresh here
-    // would suggest against "{ createdAt" while the user is typing 收货地址.
+    // would suggest against "{ createdAt" while the user is typing a Chinese field name (收货地址).
     filter!.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     filter!.value = "{ 收";
     filter!.setSelectionRange(4, 4);

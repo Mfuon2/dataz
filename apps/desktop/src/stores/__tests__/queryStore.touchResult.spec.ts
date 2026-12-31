@@ -33,7 +33,7 @@ describe("queryStore touchResult estimated bytes reuse", () => {
     store.activeTabId = tab2Id;
     store.activeTabId = tab1Id;
 
-    // 切页只应更新访问时间，不应深遍历结果集重算字节数
+    // Switching tabs should only update the access time, not deep-walk the result set to recompute byte size
     expect(tab1.resultEstimatedBytes).toBe(987654);
     expect(tab1.resultAccessedAt).toBeGreaterThan(previousAccessedAt);
     expect(tab1.resultCacheState).toBe("memory");
@@ -66,7 +66,7 @@ describe("queryStore touchResult estimated bytes reuse", () => {
 
     store.setErrorResult(tabId, new Error("boom"));
 
-    // 错误结果替换大负载后估算值必须刷新，否则内存淘汰会按旧的大结果计算
+    // After an error result replaces a large payload the estimate must refresh, otherwise memory eviction uses the old large result
     expect(tab.resultEstimatedBytes).toBeGreaterThan(0);
     expect(tab.resultEstimatedBytes).toBeLessThan(5_000_000);
   });
@@ -93,7 +93,7 @@ describe("queryStore touchResult estimated bytes reuse", () => {
         sql: "select 1",
         createdAt: 1,
         resultCacheKey: "cache-key",
-        // 落盘前的过期估算值，恢复后不应被直接信任
+        // A stale estimate from before persistence must not be trusted directly after restore
         resultEstimatedBytes: 999_999,
       },
     ];
@@ -106,14 +106,18 @@ describe("queryStore touchResult estimated bytes reuse", () => {
     expect(tab.resultEstimatedBytes).toBeLessThan(999_999);
   });
 
-  it("clears grouped results and refreshes the estimate when the connection may be lost", async () => {
-    // notifyConnectionMayBeLost 会初始化 connectionStore，其 setup 读取 localStorage
-    const data = new Map<string, string>();
-    vi.stubGlobal("localStorage", {
-      getItem: vi.fn((key: string) => data.get(key) ?? null),
-      setItem: vi.fn((key: string, value: string) => data.set(key, value)),
-      removeItem: vi.fn((key: string) => data.delete(key)),
-    });
+  it("preserves grouped results and estimates while refreshing connections after a background pause", async () => {
+    const refreshConnections = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@/lib/backend/api", async (original) => ({ ...(await original<typeof import("@/lib/backend/api")>()), refreshConnections }));
+    let listener!: () => void;
+    const doc = {
+      hidden: true,
+      addEventListener: (_: string, cb: () => void) => {
+        listener = cb;
+      },
+    };
+    vi.stubGlobal("document", doc);
+    vi.doMock("vue", async (original) => ({ ...(await original<typeof import("vue")>()), onMounted: (fn: () => void) => fn(), onUnmounted: vi.fn() }));
     const { useQueryStore } = await import("@/stores/queryStore");
     const store = useQueryStore();
 
@@ -125,13 +129,24 @@ describe("queryStore touchResult estimated bytes reuse", () => {
     tab.resultEstimatedBytes = 4_000_000;
     tab.isExecuting = true;
 
-    store.notifyConnectionMayBeLost();
-
-    // 分组结果必须清空：否则错误结果不会展示，估算也会继续按旧 results 计算
-    expect(tab.results).toBeUndefined();
-    expect(tab.result?.columns).toContain("Error");
-    expect(tab.resultEstimatedBytes).toBeGreaterThan(0);
-    expect(tab.resultEstimatedBytes).toBeLessThan(4_000_000);
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const { useVisibilityChange } = await import("@/composables/useVisibilityChange");
+      useVisibilityChange();
+      listener();
+      doc.hidden = false;
+      now.mockReturnValue(32000);
+      listener();
+      expect(refreshConnections).toHaveBeenCalledOnce();
+      expect(tab.isExecuting).toBe(true);
+      expect(tab.results).toHaveLength(2);
+      expect(tab.resultEstimatedBytes).toBe(4_000_000);
+    } finally {
+      now.mockRestore();
+      vi.unstubAllGlobals();
+      vi.doUnmock("vue");
+      vi.doUnmock("@/lib/backend/api");
+    }
   });
 
   it("invalidates run estimates when a full snapshot is restored from disk", async () => {
@@ -152,7 +167,7 @@ describe("queryStore touchResult estimated bytes reuse", () => {
                   sql: "select 1",
                   createdAt: 1,
                   result: smallResult,
-                  // 落盘前的过期估算值
+                  // Stale estimate from before persistence
                   resultEstimatedBytes: 888_888,
                 },
               ],
@@ -193,7 +208,7 @@ describe("queryStore touchResult estimated bytes reuse", () => {
 
     store.invalidateResultEstimateForPayload(tab.result);
 
-    // 持有同一负载对象的 tab 与 run 估算都应失效，未持有的 run 不受影响
+    // Both the tab and run estimates holding the same payload object should be invalidated; runs not holding it are unaffected
     expect(tab.resultEstimatedBytes).toBeUndefined();
     expect(tab.resultRuns[0]!.resultEstimatedBytes).toBeUndefined();
     expect(tab.resultRuns[1]!.resultEstimatedBytes).toBe(333_333);
@@ -212,7 +227,7 @@ describe("queryStore touchResult estimated bytes reuse", () => {
 
     store.setActiveResultIndex(tabId, 1);
 
-    // results 数组未变，组级估算值与激活下标无关
+    // The results array is unchanged; the group-level estimate does not depend on the active index
     expect(tab.activeResultIndex).toBe(1);
     expect(tab.resultEstimatedBytes).toBe(555555);
   });

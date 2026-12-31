@@ -54,6 +54,7 @@ import {
   ListTree,
   Maximize2,
   RefreshCw,
+  Plus,
   TableProperties,
   Network,
   UserRound,
@@ -139,8 +140,19 @@ import { buildTableSelectSql, normalizeWhereInput, qualifyTableReferencesInSql, 
 import { dataGridExecutedQueryConditions } from "@/lib/dataGrid/dataGridExecutedQuery";
 import { uuid } from "@/lib/common/utils";
 import { generateCellValues, type CellValueGenerationKind, type CellValueGenerationOptions } from "@/lib/dataGrid/cellValueGeneration";
-import { MONGO_DOCUMENT_GRID_NULL, mongoDocumentGridClipboardText, mongoDocumentGridDisplayText, mongoDocumentGridEditorText, mongoDocumentGridExternalValue, mongoDocumentGridInputValue, mongoDocumentGridNumericValue, mongoDocumentRelaxedExtendedJson } from "@/lib/mongo/mongoDocumentValues";
-import { compactHeaderColumnType, formatMetadataColumnTypeLabel, isNumericColumnType, resolveDataGridTypeVisualKind, resolveHeaderColumnType, resolveResultColumnType, shortHeaderTypeName } from "@/lib/dataGrid/dataGridColumnType";
+import {
+  formatMongoPageJson,
+  MONGO_PAGE_JSON_PREVIEW_MAX_LENGTH,
+  MONGO_DOCUMENT_GRID_NULL,
+  mongoDocumentGridClipboardText,
+  mongoDocumentGridDisplayText,
+  mongoDocumentGridEditorText,
+  mongoDocumentGridExternalValue,
+  mongoDocumentGridInputValue,
+  mongoDocumentGridNumericValue,
+  mongoDocumentRelaxedExtendedJson,
+} from "@/lib/mongo/mongoDocumentValues";
+import { compactHeaderColumnType, formatMetadataColumnTypeLabel, isNumericColumnType, isUuidColumnType, resolveDataGridTypeVisualKind, resolveHeaderColumnType, resolveResultColumnType, shortHeaderTypeName } from "@/lib/dataGrid/dataGridColumnType";
 import { displayColumnDataType } from "@/lib/database/postgresTypeDisplay";
 import { dedupeResultColumnNames } from "@/lib/sql/resultColumnNames";
 import { dataGridCellTextClass, dataGridTypeVisualClass } from "@/lib/dataGrid/dataGridCellTextVisual";
@@ -189,7 +201,7 @@ import {
   visibleTransposeRecordWindow,
   type TransposeScrollAlignment,
 } from "@/lib/dataGrid/dataGridTranspose";
-import { canApplyGridSelectionValue, canDeleteGridRowItem, canEditGridCellDetail, matchesRowStatusFilter, shouldShowQuickEntryDraftRow, type RowStatus, type RowStatusFilter } from "@/lib/dataGrid/gridRowStatus";
+import { canApplyGridSelectionValue, canDeleteGridRowItem, canEditGridCellDetail, shouldShowQuickEntryDraftRow, type RowStatusFilter } from "@/lib/dataGrid/gridRowStatus";
 import { matchesResultClientFilter, type ResultClientFilter, type ResultClientFilterMode } from "@/lib/dataGrid/gridClientFilter";
 import { displayCellValue, firstLineCellDisplayValue, gridCellDisplayValue, limitDataGridCellDisplay, SQLSERVER_DATA_GRID_CELL_DISPLAY_MAX_LENGTH, type CellValue } from "@/lib/dataGrid/cellValue";
 import { cellExternalUrl } from "@/lib/dataGrid/cellExternalUrl";
@@ -417,7 +429,7 @@ import { columnNamesForCopy, formatColumnNamesForCopy, type ColumnNameCopyQuoteS
 import { DATA_GRID_ROW_NUM_WIDTH, dataGridRowNumberColumnWidth, resolveDataGridMaxRowNumber, useDataGridColumnResize } from "@/composables/useDataGridColumnResize";
 import { createDataGridColumnStructureSignature } from "@/lib/dataGrid/dataGridColumnWidthState";
 import { useDataGridColumnLayout, useDataGridColumnLayoutState, type ColumnHeaderReferenceDragController } from "@/composables/useDataGridColumnLayout";
-import { createColumnReferencePayload, createTableReferenceDragEndEvent, createTableReferenceDropEvent, createTableReferenceHoverEvent } from "@/lib/editor/queryEditorTableDrop";
+import { createColumnReferencePayload, createTableReferenceDragEndEvent, createTableReferenceDropEvent, createTableReferenceHoverEvent, tableReferenceInsertText } from "@/lib/editor/queryEditorTableDrop";
 import { beginTableReferenceDragFeedback, isOverSqlEditorTarget, type TableReferenceDragFeedback } from "@/lib/editor/tableReferenceDragFeedback";
 import { dataGridCanvasDevicePixelSize, useDataGridCanvasRuntime, type DataGridCanvasRuntime } from "@/composables/useDataGridCanvasRuntime";
 import { beginPanelResize, deferUntilPanelResizeEnd, endPanelResize, isPanelResizing } from "@/lib/app/panelResizeState";
@@ -431,7 +443,7 @@ import type { CellPosition } from "@/lib/dataGrid/gridSelection";
 import type { GridSnapshotSource } from "@/lib/gridSnapshot/gridSnapshot";
 import { createDataGridRuntimeScope } from "@/lib/dataGrid/dataGridRuntime";
 import { tabResultGroupPendingChangesState } from "@/lib/dataGrid/dataGridPendingChanges";
-import { useDataGridEditor } from "@/composables/useDataGridEditor";
+import { useDataGridEditor, type SavedRowRefreshRequest } from "@/composables/useDataGridEditor";
 import { useDataGridSort } from "@/composables/useDataGridSort";
 import { buildDataGridStructuredOrderBy, combineDataGridOrderByInputs, useDataGridSortBuilder } from "@/composables/useDataGridSortBuilder";
 import { useDataGridSearch, type DataGridSearchMatch } from "@/composables/useDataGridSearch";
@@ -465,7 +477,10 @@ import { useQueryStore } from "@/stores/queryStore";
 import { TABLE_FONT_SIZE_DEFAULT, useSettingsStore } from "@/stores/settingsStore";
 import { databaseSortSupportedForDatabase, simpleDataGridOrderByMatchesSort, simpleDataGridOrderByReferencesMissingColumn, type DataGridSortDirection, type DataGridSortMode } from "@/lib/dataGrid/dataGridSort";
 import { resolveGridFocusRestoreTarget, shouldRestoreDataGridFocusAfterEditCommit } from "@/lib/dataGrid/dataGridFocusRestore";
-import { buildOrderedGridRows, type GridInsertRowPosition, type GridNewRowPlacement } from "@/lib/dataGrid/gridNewRowPlacement";
+import { useDataGridRows } from "@/composables/useDataGridRows";
+import { sourceRowItem, type GridRowItem as RowItem } from "@/lib/dataGrid/gridRowChanges";
+import { createGridRowModel, filterGridRowOrder, sourceRowStatus, type DisplayRowRef } from "@/lib/dataGrid/gridDisplayRows";
+import type { GridInsertRowPosition, GridNewRowPlacement } from "@/lib/dataGrid/gridNewRowPlacement";
 import { formatQueryDuration } from "@/lib/format/duration";
 import {
   DATA_GRID_CONDITION_TOOLBAR_MIN_WIDTH,
@@ -505,7 +520,7 @@ import { filterObjectBrowserTableColumns } from "@/lib/table/objectBrowserTableI
 import { gaussdbMTypeDisplayName } from "@/lib/table/postgresDataTypeHelp";
 import { reserveDataGridHeaderLine } from "@/lib/dataGrid/dataGridHeaderLayout";
 import { buildColumnIndexMap, columnIndexCacheAction, columnIndexColorClass, columnIndexNameKey, type ColumnIndexKind } from "@/lib/dataGrid/dataGridColumnIndexIcon";
-import { isSchemaAware, supportsTableStructureEditing } from "@/lib/database/databaseCapabilities";
+import { getDatabaseCapability, isSchemaAware, supportsTableStructureEditing } from "@/lib/database/databaseCapabilities";
 import { loadTableDataQueryDefaults, removeTableDataQueryDefaults, saveTableDataQueryDefaults, type TableDataQueryDefaultsScope } from "@/lib/table/tableDataQueryDefaults";
 import { rememberDataGridConditionHistory } from "@/lib/dataGrid/dataGridConditionHistory";
 import { buildDataGridLocalFilterOptions, restoreDataGridLocalColumnFilters, type DataGridLocalFilterOption } from "@/lib/dataGrid/dataGridLocalColumnFilterState";
@@ -540,7 +555,6 @@ const DataGridInsertRowsDialog = defineAsyncComponent(() => import("@/components
 const ExportProgressDialog = defineAsyncComponent(() => import("@/components/export/ExportProgressDialog.vue"));
 const FORMATTED_JSON_EDIT_WARNING_COUNT_STORAGE_KEY = "dbx-cell-detail-formatted-json-edit-warning-count";
 const FORMATTED_JSON_EDIT_WARNING_MAX_COUNT = 3;
-const MONGO_PAGE_JSON_PREVIEW_MAX_LENGTH = 256 * 1024;
 let largeValueRuntime: ReturnType<typeof useDataGridLargeValues> | undefined;
 
 function scheduleVisibleLargeValuePreviewHydration(delay = 150) {
@@ -627,7 +641,7 @@ let tableMetadataLoaderFetchForeignKeys: () => Promise<void> = async () => {};
 function fetchForeignKeys() {
   return tableMetadataLoaderFetchForeignKeys();
 }
-// 外键单元格跳转复用导航入口；对话框引用传 stub（同 AiAssistant 模式）
+// Foreign-key cell navigation reuses the navigation entry point; dialog refs are stubs (same pattern as AiAssistant)
 const { openTableTarget } = useNavigationTargets({
   showFieldLineageDialog: ref(false),
   showDatabaseSearchDialog: ref(false),
@@ -658,6 +672,7 @@ interface DataGridProps {
   connectionId?: string;
   database?: string;
   executionDatabase?: string;
+  errorHint?: { title: string; message: string };
   schema?: string;
   columnLayoutScopeKey?: string;
   context?: "results" | "table-data";
@@ -858,6 +873,7 @@ const emit = defineEmits<{
   "update:sortDirection": [value: DataGridSortDirection | undefined];
   "update:sortMode": [value: DataGridSortMode | undefined];
   "local-column-filters-change": [value: Record<string, string[]>];
+  "column-reveal-handled": [requestId: number];
   changeQueryTimeout: [connectionId: string];
   cancel: [];
   openDependencyObject: [context: ObjectDependencyTarget, target: SqlObjectNavigationTarget];
@@ -981,6 +997,7 @@ const columnTypeMap = computed(() => {
           characterMaximumLength: col.character_maximum_length,
           numericPrecision: col.numeric_precision,
           numericScale: col.numeric_scale,
+          databaseType: resolvedDatabaseType.value,
         }),
       );
     }
@@ -1379,7 +1396,11 @@ watch(replaceOpen, (open) => {
 const dataGridSearch = useDataGridSearch({
   columns: () => props.result.columns,
   suggestionColumns: () => props.tableMeta?.columns.map((column) => column.name) ?? props.result.columns,
-  rows: () => displayItems.value,
+  // A search can scan the page without pinning a second RowItem[] in a
+  // computed value. Resolve each display ref with the same edit/preview rules.
+  rows: function* () {
+    for (const ref of displayRowModel.value.rows()) yield rowItemFromDisplayRef(ref);
+  },
   getCellSearchText: (row, columnIndex) => {
     if (row.data[columnIndex] === null) return "";
     const preview = props.context === "table-data" && !replaceOpen.value && !row.isDirtyCol[columnIndex] ? largeValueRuntime?.visibleLargeValuePreviewSearchText(row.sourceIndex, columnIndex) : undefined;
@@ -1413,12 +1434,12 @@ const {
   suggestionIndex,
   matchCount: searchMatchCount,
   matchAt: searchMatchAt,
-  matchSet: searchMatchSet,
+  matchLookup: searchMatchSet,
   currentMatch: currentSearchMatch,
 } = dataGridSearch;
 
 // Registered ahead of useDataGridEditor's own onMounted so a restored query
-// resolves the row set — "filter" search mode shrinks sortedRows — before
+// resolves the row set — "filter" search mode shrinks searchedRowOrder — before
 // applyScrollPosition measures the content height. Deliberately does not focus the
 // search input: the user is returning to the grid, not to the search box.
 onMounted(() => dataGridSearch.restorePersistedState());
@@ -1467,7 +1488,7 @@ type FilterMode = DataGridContextFilterMode;
 type StructuredFilterRule = DataGridStructuredFilterRule;
 
 const localColumnFilters = ref<Record<number, Set<string>>>(restoreDataGridLocalColumnFilters(props.result.local_column_filters, props.result.columns.length, props.result.columns, props.localColumnFilterColumns));
-// #13237: query-result grids cannot re-query the server, so their「筛选此值」
+// #13237: query-result grids cannot re-query the server, so their "Filter by this value"
 // menu filters the loaded rows in memory. Only active outside table-data mode
 // (which keeps its server-side WHERE filtering). Keyed by column index so a
 // filter on a second column AND-composes with the first instead of replacing it.
@@ -1562,6 +1583,19 @@ function openFilterModeOrderDialog() {
   filterModeOrderDialogOpen.value = true;
 }
 const filterBuilderColumnOptions = computed(() => filterBuilderColumns.value.map((column) => column.name));
+const filterDateTimeColumns = computed(() => {
+  const names = new Set<string>();
+  const databaseType = resolvedDatabaseType.value;
+  for (const { name, columnInfo } of filterBuilderColumns.value) {
+    if (temporalCellEditorConfig(columnInfo)?.kind !== "datetime") continue;
+    const dataType = columnInfo?.data_type.trim().toLowerCase();
+    // SQL Server timestamp is a rowversion. IoTDB timestamps are epoch values even when precision is unknown.
+    if (dataType === "timestamp" && (databaseType === "sqlserver" || databaseType === "iotdb")) continue;
+    if (iotdbTimestampPrecision(databaseType, dataType)) continue;
+    names.add(name);
+  }
+  return names;
+});
 const structuredFilterCacheKey = computed(() => props.cacheKey || [props.connectionId ?? "", props.database ?? "", props.context ?? "", props.tableMeta?.schema ?? "", props.tableMeta?.tableName ?? ""].join("\u0001"));
 const structuredFilterScopeKey = computed(() => [props.connectionId ?? "", props.database ?? "", props.schema ?? "", props.context ?? "", props.tableMeta?.schema ?? "", props.tableMeta?.tableName ?? "", props.tableMeta?.columns.map((column) => column.name).join("\0") ?? ""].join("\u0001"));
 const sortBuilderScopeKey = computed(() =>
@@ -1604,8 +1638,8 @@ async function buildStructuredFilterCondition(rule: StructuredFilterRule): Promi
   );
 }
 
-// 导入的逐列声明类型与 columns 同序（驱动 column_types 与结果列索引对齐），
-// 解析器据此做 LIKE 文本族门控（#15448 复审）。
+// Imported per-column declared types are in the same order as columns (driver column_types align with result column indexes);
+// the parser uses them to gate LIKE to text-family columns (#15448 review).
 function structuredImportColumnTypes(columns: readonly string[]): Array<string | undefined> {
   const resultTypes = structuredImportColumnTypesFor(columns, props.result.columns, props.result.column_types);
   return columns.map((name, index) => filterBuilderColumns.value.find((column) => column.name === name)?.columnInfo?.data_type || resultTypes[index]);
@@ -1617,7 +1651,7 @@ const filterBuilder = useDataGridFilterBuilder({
   createId: uuid,
   isComplete: isStructuredFilterRuleComplete,
   buildCondition: buildStructuredFilterCondition,
-  // #15320: 手输的 WHERE 条件在打开筛选器时反解析进规则行，解析失败维持原状。
+  // #15320: a hand-typed WHERE condition is parsed back into rule rows when the filter opens; on parse failure it stays as is.
   currentWhere: () => whereFilterInput.value,
   importFromWhere: (where, columns) =>
     parseDataGridWhereCondition(where, columns, {
@@ -3083,6 +3117,22 @@ const visibleColumns = computed(() => visibleColumnIndexes.value.map((index) => 
 // result columns so duplicate-label handling (#12214) and INSERT targets stay
 // correct. Duplicate labels are disambiguated for display only (#12452).
 const displayColumnNames = computed(() => dedupeResultColumnNames(props.result.columns));
+const duplicateColumnMappings = computed(() => {
+  if (props.context !== "results") return "";
+  const mappings: string[] = [];
+  displayColumnNames.value.forEach((display, index) => {
+    const original = props.result.columns[index];
+    if (display !== original) mappings.push(`${original} → ${display}`);
+  });
+  return mappings.join(" · ");
+});
+const duplicateWarningDismissed = ref(false);
+watch(
+  () => props.result,
+  () => {
+    duplicateWarningDismissed.value = false;
+  },
+);
 const visibleColumnIndexIndicators = computed(() =>
   visibleColumns.value.map((column) => {
     if (!showIndexIndicatorsInHeader.value) return false;
@@ -3111,6 +3161,9 @@ const allColumnTypes = computed(() =>
     }),
   ),
 );
+// Only binary columns and UUIDs can produce a special binary display.
+// Resolve the type once per column, outside the full-page search loop.
+const binaryDisplayColumns = computed(() => allColumnTypes.value.map((type) => isBinaryCellColumnType(type) || isUuidColumnType(type)));
 const visibleColumnTypes = computed(() => visibleColumnIndexes.value.map((index) => allColumnTypes.value[index]));
 const allColumnTypeVisualKinds = computed(() => allColumnTypes.value.map((type) => resolveDataGridTypeVisualKind(type, resolvedDatabaseType.value)));
 const visibleColumnTypeVisualKinds = computed(() => visibleColumnIndexes.value.map((index) => allColumnTypeVisualKinds.value[index] ?? "unknown"));
@@ -3152,7 +3205,7 @@ function gridCellTextColorClass(item: RowItem, actualColIdx: number, visibleColI
 }
 
 function transposeCellTextColorClass(recordIndex: number, actualColIdx: number): string {
-  const item = displayItems.value[recordIndex];
+  const item = displayItemAt(recordIndex);
   if (!item) return "text-foreground";
   const value = item.data[actualColIdx];
   const isGridNull = value === null || (usesMongoDocumentGridValues.value && value === MONGO_DOCUMENT_GRID_NULL);
@@ -3331,8 +3384,8 @@ function onTableInfoColumnClick(columnName: string) {
   if (!shouldNavigateFromTableInfoColumnClick(window.getSelection())) return;
   scrollToTableInfoColumn(columnName);
 }
-function scrollToColumnIndex(columnIndex: number) {
-  if (columnIndex < 0 || !displayableColumnIndexes.value.includes(columnIndex)) return;
+function scrollToColumnIndex(columnIndex: number): boolean {
+  if (columnIndex < 0 || !displayableColumnIndexes.value.includes(columnIndex)) return false;
 
   if (hiddenColumnIndexes.value.has(columnIndex)) {
     showColumn(columnIndex);
@@ -3361,6 +3414,7 @@ function scrollToColumnIndex(columnIndex: number) {
       headerRef.value.scrollLeft = scroller.scrollLeft;
     }
   });
+  return true;
 }
 
 let lastHandledRevealColumnRequestId: number | null = null;
@@ -3368,10 +3422,10 @@ let lastHandledRevealColumnRequestId: number | null = null;
 function handleRevealColumnRequest(request?: { id: number; columnName: string }) {
   if (!request?.columnName || request.id === lastHandledRevealColumnRequestId) return;
   if (!props.result.columns || props.result.columns.length === 0) return;
-  const columnIndex = props.result.columns.findIndex((column, index) => matchesTableInfoColumn(column, props.sourceColumns?.[index], request.columnName));
-  if (columnIndex < 0) return;
+  const columnIndex = props.mongoCollectionGrid ? props.result.columns.indexOf(request.columnName) : props.result.columns.findIndex((column, index) => matchesTableInfoColumn(column, props.sourceColumns?.[index], request.columnName));
+  if (!scrollToColumnIndex(columnIndex)) return;
   lastHandledRevealColumnRequestId = request.id;
-  scrollToColumnIndex(columnIndex);
+  emit("column-reveal-handled", request.id);
 }
 
 watch(
@@ -3595,19 +3649,19 @@ function unfreezeAllColumns() {
   applyColumnOrderChange(unfreezeAllColumnsInLayout);
 }
 
-// 隐藏列后列宽/滚动范围都会缩短：让滚动条贴回新的最大偏移，避免右侧出现空白槽。
+// Hiding columns shrinks column widths and the scroll range: snap the scrollbar back to the new max offset so no blank gutter appears on the right.
 function clampGridHorizontalScroll() {
   const scroller = gridScrollerElement();
   if (!scroller) return;
   const previousLeft = scroller.scrollLeft;
-  clampGridScrollerBounds(scroller); // 复用既有边界收敛，保持单一事实来源
-  if (scroller.scrollLeft === previousLeft) return; // 未越界，无需同步
+  clampGridScrollerBounds(scroller); // Reuse the existing bounds clamping to keep a single source of truth
+  if (scroller.scrollLeft === previousLeft) return; // Not out of bounds, nothing to sync
   updateGridHorizontalViewport(scroller);
   if (headerRef.value) headerRef.value.scrollLeft = scroller.scrollLeft;
 }
 
-// 批量隐藏（表头右键菜单）：一次布局提交 + 一次持久化，并把可见索引变化交给
-// applyColumnOrderChange 处理，随后清空单元格选区、重测列宽并收敛横向滚动。
+// Bulk hide (header context menu): one layout commit + one persist, hand visible-index changes to
+// applyColumnOrderChange, then clear the cell selection, re-measure column widths and clamp horizontal scroll.
 function hideColumns(columnIndexes: number[]) {
   if (columnIndexes.length === 0) return;
   applyColumnOrderChange(() => hideColumnsInLayout(columnIndexes));
@@ -3656,7 +3710,7 @@ function showOnlyColumns(columnIndexes: number[]) {
   });
 }
 
-// 反选会改变可见列集合，必须与批量隐藏走同一套选择重映射 + 刷新收敛管线。
+// Inverting the selection changes the visible column set, so it must use the same selection-remap + refresh pipeline as bulk hide.
 function invertColumnVisibility(columnIndexes?: number[]) {
   if (columnIndexes !== undefined && columnIndexes.length === 0) return;
   applyColumnOrderChange(() => invertColumnVisibilityInLayout(columnIndexes));
@@ -3668,12 +3722,12 @@ function invertColumnVisibility(columnIndexes?: number[]) {
 }
 
 function getComparisonRows(): ReadonlyArray<ReadonlyArray<unknown>> {
-  // 比较行必须取全宽 data：identicalValueColumnIndexes 的候选索引是原始列索引，
-  // 不能用经过可见列投影（visibleRowData 重排）后的行。
+  // Comparison rows must use the full-width data: identicalValueColumnIndexes candidates are raw column indexes,
+  // not rows projected onto visible columns (reordered by visibleRowData).
   const affected = affectedRowIds();
   if (affected.length > 1) {
     const affectedSet = new Set(affected);
-    return displayItems.value.filter((item) => affectedSet.has(item.id) && !item.isDraft).map((item) => item.data);
+    return displayRowRefs.value.filter((ref) => affectedSet.has(ref.id) && !("isDraft" in ref)).map((ref) => rowItemFromDisplayRef(ref).data);
   }
   const displayRows = displayItems.value.filter((item) => !item.isDraft).map((item) => item.data);
   return displayRows.length > 0 ? displayRows : props.result.rows;
@@ -3685,8 +3739,8 @@ function hideIdenticalColumns() {
   hideColumns(identical);
 }
 
-// --- 表头拖拽进 SQL 编辑器：目标导向模式切换的控制器 ---
-// 按选择顺序（Set 插入序）取列名；被拖列未选中时仅拖该列。
+// --- Dragging headers into the SQL editor: controller for target-driven mode switching ---
+// Column names in selection order (Set insertion order); if the dragged column is not selected, drag only that column.
 function columnReferenceDragNames(draggedVisibleColIdx: number): string[] | null {
   const selected = [...selection.selectedColumnIndexes.value];
   const ordered = selected.includes(draggedVisibleColIdx) ? selected : [draggedVisibleColIdx];
@@ -3708,14 +3762,14 @@ function buildColumnReferencePayload(draggedVisibleColIdx: number) {
 
 let referenceDragFeedback: TableReferenceDragFeedback | null = null;
 
-// 拖拽 chip 文案：≤3 个列名直接平铺，更多时走 i18n 摘要模板。
+// Drag chip text: up to 3 column names are listed inline; more use the i18n summary template.
 function columnReferenceDragLabel(names: string[]): string {
   if (names.length <= 3) return names.join(", ");
   return t("grid.columnDragChipMany", { names: names.slice(0, 2).join(", "), count: names.length });
 }
 
 const columnHeaderReferenceDragController: ColumnHeaderReferenceDragController = {
-  isOverEditorTarget: (clientX, clientY) => isOverSqlEditorTarget(clientX, clientY),
+  isOverEditorTarget: (clientX, clientY) => !!queryControlsRef.value?.conditionEditorAt(clientX, clientY) || isOverSqlEditorTarget(clientX, clientY),
   onEnter(sourceVisibleIndex) {
     const names = columnReferenceDragNames(sourceVisibleIndex);
     if (!names) return null;
@@ -3731,6 +3785,8 @@ const columnHeaderReferenceDragController: ColumnHeaderReferenceDragController =
   onDrop(sourceVisibleIndex, clientX, clientY) {
     const payload = buildColumnReferencePayload(sourceVisibleIndex);
     if (!payload) return false;
+    const conditionEditor = queryControlsRef.value?.conditionEditorAt(clientX, clientY);
+    if (conditionEditor) return conditionEditor.insertColumnReference(tableReferenceInsertText(payload, undefined, { columnNameSeparator: "comma" }));
     window.dispatchEvent(createTableReferenceDropEvent({ payload, clientX, clientY }));
     return true;
   },
@@ -4579,6 +4635,7 @@ const canFetchNextInfiniteScrollSegment = computed(() =>
     allRowsLoaded: allRowsLoaded.value,
   }),
 );
+const canAppendNextPage = computed(() => (props.pageOffset ?? 0) === 0 && canFetchNextInfiniteScrollSegment.value && props.result.rows.length < infiniteScrollMaxRows.value);
 // Editable query results also carry table metadata, but their SQL predicates
 // are not the table browser's whereInput. Never count that table as a fallback.
 const canCountTableRows = computed(() => props.context !== "results" && !!props.tableMeta);
@@ -4695,7 +4752,7 @@ const canDeleteExistingRows = computed(() => !!props.customSaveHandler || canDel
 watch(
   () => [props.databaseType, props.connectionId, props.database, props.tableMeta?.schema, props.tableMeta?.tableName],
   async () => {
-    if ((props.databaseType !== "hive" && props.databaseType !== "transwarp") || !props.connectionId || !props.database || !props.tableMeta) {
+    if (!getDatabaseCapability(props.databaseType).tableData.requiresTransactionalTableForExistingRows || !props.connectionId || !props.database || !props.tableMeta) {
       hiveTableTransactional.value = undefined;
       return;
     }
@@ -4758,8 +4815,8 @@ function effectiveOrderBy(): string | undefined {
   if (!dataGridOrderByVisible.value) {
     return columnOrderBy;
   }
-  // 列头排序会被导入结构化排序（orderByInput 随之清空），此时列头状态只是显式
-  // 排序的镜像。把它当兜底而不是第三个来源，否则同一列会拼接两次（#16782/#16758）。
+  // Header sorting is imported into the structured sort (orderByInput is cleared), so header state just mirrors the
+  // explicit sort. Treat it as a fallback rather than a third source, or the same column is appended twice (#16782/#16758).
   return combineDataGridOrderByInputs(orderByInput.value, appliedStructuredOrderByInput.value) ?? columnOrderBy;
 }
 
@@ -4892,9 +4949,9 @@ function infiniteScrollNextPage() {
 
 function selectAndRevealLastLoadedRow() {
   nextTick(() => {
-    let rowIndex = displayRowRefs.value.length - 1;
-    while (rowIndex >= 0 && !("sourceIndex" in displayRowRefs.value[rowIndex])) rowIndex--;
-    if (rowIndex < 0 || !transposeIncludesRow(displayRowRefs.value[rowIndex].id)) return;
+    let rowIndex = displayRowCount.value - 1;
+    while (rowIndex >= 0 && !("sourceIndex" in displayRowModel.value.at(rowIndex)!)) rowIndex--;
+    if (rowIndex < 0 || !transposeIncludesRow(displayRowModel.value.idAt(rowIndex)!)) return;
     selectRow(rowIndex);
     if (showTranspose.value) {
       transposeRowIndex.value = rowIndex;
@@ -4924,10 +4981,9 @@ function selectAndRevealLastLoadedRow() {
 // SQL-page counts can come from another session. Explicit load-all must
 // observe exhaustion on the original execution path, even at a cached total.
 const loadsSqlPages = computed(() => isResultsContext.value && !!props.pageSql);
-// Oracle can order ties differently in two independent ROWNUM windows.
-// A cursor can continue the original execution. Without one, load a fresh
-// prefix so the displayed rows all come from the same execution.
-const oracleLoadAllNeedsReload = computed(() => loadsSqlPages.value && (resolvedDatabaseType.value === "oracle" || resolvedDatabaseType.value === "oceanbase-oracle") && !(props.result.has_more && props.result.session_id));
+// Without a live cursor, fetching the tail runs the query again. Rows can
+// cross the page boundary, so load-all must replace the entire prefix.
+const sqlLoadAllNeedsReload = computed(() => loadsSqlPages.value && !(props.result.has_more && props.result.session_id));
 const sqlPageExhausted = computed(() => {
   if (typeof props.result.page_has_more === "boolean") return !props.result.page_has_more;
   if (props.result.truncated === true) return false;
@@ -4967,7 +5023,7 @@ function nextLoadAllSegment() {
 }
 
 function loadAllRowsAndGoToLast() {
-  if (!props.loadAllRowsEnabled || gridSurfaceBusy.value || infiniteScrollLoading.value || props.result.rows.length === 0 || oracleLoadAllWouldDiscardEdits.value) return;
+  if (!props.loadAllRowsEnabled || gridSurfaceBusy.value || infiniteScrollLoading.value || props.result.rows.length === 0 || loadAllWouldDiscardEdits.value) return;
   // search_after cursor paging fetches page by page; a single giant append
   // against those cursors is untested, so ES/Easysearch grids keep the
   // reveal-only shortcut instead of loading everything.
@@ -4998,7 +5054,7 @@ function loadAllRowsAndGoToLast() {
   }
   const knownTotal = paginationTotalRowCount.value ?? displayedTotalRowCount.value;
   const remaining = typeof knownTotal === "number" && Number.isFinite(knownTotal) && knownTotal >= props.result.rows.length ? knownTotal - props.result.rows.length : segment.limit;
-  const reloadFromFirstRow = oracleLoadAllNeedsReload.value;
+  const reloadFromFirstRow = sqlLoadAllNeedsReload.value;
   if (remaining > LOAD_ALL_ROWS_CONFIRM_ROW_THRESHOLD) {
     pendingLoadAllRows.value = { remaining, reloadFromFirstRow };
     loadAllRowsConfirmOpen.value = true;
@@ -5008,7 +5064,7 @@ function loadAllRowsAndGoToLast() {
 }
 
 function startLoadAllRows(segment: { offset: number; limit: number }, reloadFromFirstRow = false) {
-  if (reloadFromFirstRow && oracleLoadAllWouldDiscardEdits.value) return;
+  if (reloadFromFirstRow && loadAllWouldDiscardEdits.value) return;
   loadAllRowsActive.value = true;
   loadAllRowsLoopActive = !reloadFromFirstRow;
   loadAllRowsReloadPending = reloadFromFirstRow;
@@ -5073,7 +5129,7 @@ function confirmLoadAllRows() {
   pendingLoadAllRows.value = undefined;
   loadAllRowsConfirmOpen.value = false;
   if (pending.reloadFromFirstRow) {
-    if (oracleLoadAllNeedsReload.value && (props.pageOffset ?? 0) === 0) {
+    if (sqlLoadAllNeedsReload.value && (props.pageOffset ?? 0) === 0) {
       startLoadAllRows({ offset: 0, limit: infiniteScrollMaxRows.value }, true);
       return;
     }
@@ -5303,46 +5359,7 @@ async function calculateTotalRowCount() {
 
 // --- Editing (composable) ---
 
-interface RowItem {
-  id: number;
-  displayIndex: number;
-  sourceIndex?: number;
-  newIndex?: number;
-  data: CellValue[];
-  isNew: boolean;
-  isDraft?: boolean;
-  isDeleted: boolean;
-  isDirtyCol: boolean[];
-  status: RowStatus;
-}
-
-type DisplayRowRef =
-  | {
-      id: number;
-      displayIndex: number;
-      sourceIndex: number;
-      isNew: false;
-      isDeleted: boolean;
-      status: RowStatus;
-    }
-  | {
-      id: number;
-      displayIndex: number;
-      newIndex: number;
-      isNew: true;
-      isDeleted: false;
-      status: RowStatus;
-    }
-  | {
-      id: number;
-      displayIndex: number;
-      isNew: false;
-      isDraft: true;
-      isDeleted: false;
-      status: RowStatus;
-    };
-
-async function refreshSavedRows(request: { dirtyRows: ReadonlyMap<number, ReadonlyMap<number, CellValue>>; columns: readonly string[]; rows: readonly (readonly CellValue[])[] }): Promise<boolean> {
+async function refreshSavedRows(request: SavedRowRefreshRequest): Promise<boolean> {
   const tableMeta = props.tableMeta;
   const connectionId = props.connectionId;
   if (!tableMeta || !connectionId) return false;
@@ -5405,6 +5422,7 @@ async function refreshSavedRows(request: { dirtyRows: ReadonlyMap<number, Readon
       !(props.connectionId && rowIdLocatorUnsupported(props.connectionId, rowIdLocatorTableKey(props.connectionId, tableMeta.database, tableMeta.schema, tableMeta.catalog, tableMeta.tableName))) &&
       !postgresTupleLocatorUnsupportedEngine(props.connectionId ? connectionStore.getConfig(props.connectionId) : undefined),
   });
+  if (!request.isCurrent()) return false;
   const refreshed = await executeDataGridSavedRowRefreshQuery(api, {
     connectionId,
     database: props.executionDatabase ?? props.database ?? "",
@@ -5414,7 +5432,7 @@ async function refreshSavedRows(request: { dirtyRows: ReadonlyMap<number, Readon
     primaryKeys: tableMeta.primaryKeys,
     largeValuePreview: "largeValuePreviewSize" in largeValuePreviewOptions,
   });
-  if (!refreshed) return false;
+  if (!refreshed || !request.isCurrent()) return false;
   const patches = dataGridSavedRowRefreshPatches(planResult.plan, request.columns, props.sourceColumns, refreshed.columns, refreshed.rows);
   if (!patches) return false;
 
@@ -5558,6 +5576,7 @@ const {
   hasPendingChanges,
   transactionActive,
   isSaving,
+  adoptedSaveChangeCount,
   saveError,
   previewValidationMessage,
   useTransaction,
@@ -5624,8 +5643,18 @@ const pendingQuickEntryDraftCellFocus = ref<{
 } | null>(null);
 const batchAppendPasteRowId = ref<number | null>(null);
 
-const showSqlPreview = ref(false);
+const sqlPreviewMode = ref<"panel" | "dialog" | null>(null);
 const previewSqlText = ref("");
+const sqlPreviewPanelProps = computed(() => ({
+  sql: previewSqlText.value,
+  emptyMessage: previewValidationMessage.value || undefined,
+  loading: isPreviewLoading.value,
+  canUndo: canUndoPendingChange.value,
+  canRedo: canRedoPendingChange.value,
+  onUndo: undoGridChange,
+  onRedo: redoGridChange,
+  onClose: closeSqlPreview,
+}));
 const SQL_PREVIEW_DEFAULT_HEIGHT = 208;
 const SQL_PREVIEW_MIN_HEIGHT = 120;
 const SQL_PREVIEW_RESERVED_GRID_HEIGHT = 120;
@@ -5671,15 +5700,15 @@ function onSqlPreviewResizeEnd() {
 let previewRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function refreshPreviewSql() {
-  if (!showSqlPreview.value) return;
+  if (!sqlPreviewMode.value) return;
   const stmts = await previewChanges();
-  if (showSqlPreview.value) {
+  if (sqlPreviewMode.value) {
     previewSqlText.value = stmts.join("\n");
   }
 }
 
 function schedulePreviewRefresh() {
-  if (!showSqlPreview.value) return;
+  if (!sqlPreviewMode.value) return;
   if (pendingChangeCount.value === 0) {
     // Keep the panel visible so undo/redo results are explicit in the SQL preview area.
     previewSqlText.value = "";
@@ -5693,16 +5722,19 @@ function schedulePreviewRefresh() {
 }
 
 async function openSqlPreview() {
+  const lifecycle = gridClipboardLifecycle;
+  const operation = dataGridResultLifecycle.beginOperation();
   const stmts = await previewChanges();
+  if (!gridClipboardActive || lifecycle !== gridClipboardLifecycle || !dataGridResultLifecycle.isCurrent(operation)) return;
   previewSqlText.value = stmts.join("\n");
   if (stmts.length > 0 || previewValidationMessage.value) {
-    showSqlPreview.value = true;
+    sqlPreviewMode.value = settingsStore.editorSettings.dataGridSqlPreviewDialogDefault ? "dialog" : "panel";
   }
 }
 
 function closeSqlPreview() {
   onSqlPreviewResizeEnd();
-  showSqlPreview.value = false;
+  sqlPreviewMode.value = null;
   if (previewRefreshTimer) {
     clearTimeout(previewRefreshTimer);
     previewRefreshTimer = null;
@@ -5962,9 +5994,15 @@ function tableColumnForGridColumn(columnIndex: number): ColumnInfo | undefined {
   return tableColumnsByResultIndex.value[columnIndex];
 }
 
+const resultColumnInfoByIndex = computed(() =>
+  props.result.column_types?.map((type) => {
+    const dataType = type?.trim();
+    return dataType ? { data_type: dataType } : undefined;
+  }),
+);
+
 function resultColumnInfoForGridColumn(columnIndex: number): Pick<ColumnInfo, "data_type"> | undefined {
-  const dataType = props.result.column_types?.[columnIndex]?.trim();
-  return dataType ? { data_type: dataType } : undefined;
+  return resultColumnInfoByIndex.value?.[columnIndex];
 }
 
 function filterColumnInfoForGridColumn(columnIndex: number, columnName: string): DataGridColumnInfo | undefined {
@@ -6743,8 +6781,10 @@ const saveToolbarCapability = computed<DataGridToolbarSaveCapability>(() => ({
 }));
 const BULK_SAVE_PROGRESS_MIN_ROWS = 1000;
 const bulkSaveStatus = computed(() => {
-  if (!isSaving.value || pendingChangeCount.value < BULK_SAVE_PROGRESS_MIN_ROWS) return "";
-  return t("grid.savingBulkChanges", { count: pendingChangeCount.value.toLocaleString() });
+  if (!isSaving.value) return "";
+  const adoptedCount = adoptedSaveChangeCount.value;
+  if (!adoptedCount && pendingChangeCount.value < BULK_SAVE_PROGRESS_MIN_ROWS) return "";
+  return t("grid.savingBulkChanges", { count: (adoptedCount || pendingChangeCount.value).toLocaleString() });
 });
 const rollbackToolbarCapability = computed<DataGridToolbarActionCapability>(() => ({
   label: t(saveActionMode.value.secondaryActionKey),
@@ -6760,19 +6800,19 @@ const clientFilteredRows = computed(() => {
   if (!hasResultClientFilters.value) return localFilteredRows.value;
   const filters = Object.values(resultClientFilters.value);
   const rows = props.result.rows;
-  return localFilteredRows.value.filter((sourceIndex) => {
+  return filterGridRowOrder(localFilteredRows.value, (sourceIndex) => {
     const row = rows[sourceIndex];
     return filters.every((filter) => matchesResultClientFilter(row ?? [], filter, allColumnTypes.value[filter.colIndex]));
   });
 });
 
-const sortedRows = computed(() => {
+const searchedRowOrder = computed(() => {
   let indices = clientFilteredRows.value;
   const q = deferredClientSearchText.value;
   if (q && dataGridSearchMode.value === "filter" && !replaceOpen.value && searchTarget.value === "data") {
     // Preserve the legacy Ctrl+F behavior when the user chooses row filtering.
     const rows = props.result.rows;
-    indices = indices.filter((sourceIndex) => {
+    indices = filterGridRowOrder(indices, (sourceIndex) => {
       const data = rows[sourceIndex];
       return data.some((cell, columnIndex) => {
         if (cell === null) return false;
@@ -6791,85 +6831,24 @@ const sortedRows = computed(() => {
 
 const cleanDirtyColumns = computed(() => Object.freeze(Array(props.result.columns.length).fill(false)) as boolean[]);
 
-function dirtyColumnsForRow(dirty: Map<number, CellValue> | undefined, columnCount: number): boolean[] {
-  if (!dirty?.size) return cleanDirtyColumns.value;
-  const flags = Array(columnCount).fill(false) as boolean[];
-  for (const colIdx of dirty.keys()) {
-    if (colIdx >= 0 && colIdx < columnCount) flags[colIdx] = true;
-  }
-  return flags;
-}
-
-const displayRowRefs = computed<DisplayRowRef[]>(() => {
-  const refs: DisplayRowRef[] = [];
-  // Pending rows carry a display placement (anchor row + above/below) so they
-  // can render interleaved with the loaded rows; unplaced rows stay at the end.
-  for (const entry of buildOrderedGridRows(sortedRows.value, editorNewRowMeta.value, newRows.value.length)) {
-    if (entry.kind === "source") {
-      const sourceIndex = entry.sourceIndex;
-      const dirty = dirtyRows.value.get(sourceIndex);
-      const isDeleted = deletedRows.value.has(sourceIndex);
-      const status: RowStatus = isDeleted ? "deleted" : dirty?.size ? "edited" : "clean";
-      const isActiveEditingRow = quickEntryEnabled.value && editingCell.value?.rowId === sourceIndex;
-      const statusVisible = matchesRowStatusFilter(status, rowStatusFilter.value) || isActiveEditingRow;
-      if (statusVisible) {
-        refs.push({
-          id: sourceIndex,
-          displayIndex: refs.length,
-          sourceIndex,
-          isNew: false,
-          isDeleted,
-          status,
-        });
-      }
-    } else {
-      const newIndex = entry.newIndex;
-      const row = newRows.value[newIndex];
-      // Pending rows must remain visible while a column filter is active so
-      // users can fill in and review newly inserted records before saving.
-      if (!row) continue;
-      // A blank row created as a placeholder is not a pending INSERT. Keep it
-      // visible, but give it the clean row-number treatment so the green
-      // marker only identifies rows that will be submitted.
-      const isUntouched = isUntouchedNewRow(row, newIndex);
-      const status: RowStatus = isUntouched ? "clean" : "new";
-      // Placeholders remain discoverable under the "new" filter so adding a
-      // row does not hide the blank editor the user just created.
-      const filterStatus: RowStatus = isUntouched ? "new" : status;
-      if (!matchesRowStatusFilter(filterStatus, rowStatusFilter.value)) continue;
-      refs.push({
-        id: -(newIndex + 1),
-        displayIndex: refs.length,
-        newIndex,
-        isNew: true,
-        isDeleted: false,
-        status,
-      });
-    }
-  }
-  if (showQuickEntryDraftRow.value) {
-    ensureQuickEntryDraftRow();
-    refs.push({
-      id: quickEntryDraftRowId,
-      displayIndex: refs.length,
-      isNew: false,
-      isDraft: true,
-      isDeleted: false,
-      status: "draft",
-    });
-  }
-  return refs;
-});
-
-const displayRowCount = computed(() => displayRowRefs.value.length);
-
-const displayRowIndexByIdLookup = computed(() => {
-  const lookup = new Map<number, number>();
-  displayRowRefs.value.forEach((ref, index) => {
-    lookup.set(ref.id, index);
+const displayRowModel = computed(() => {
+  const filter = rowStatusFilter.value;
+  const draftRowId = showQuickEntryDraftRow.value ? quickEntryDraftRowId : undefined;
+  if (draftRowId !== undefined) ensureQuickEntryDraftRow();
+  return createGridRowModel({
+    source: searchedRowOrder.value,
+    newRowMeta: editorNewRowMeta.value,
+    newRowCount: newRows.value.length,
+    filter,
+    statusAt: (index) => sourceRowStatus(deletedRows.value.has(index), dirtyRows.value.get(index)?.size ?? 0),
+    editingRowId: filter !== "all" && quickEntryEnabled.value ? editingCell.value?.rowId : undefined,
+    draftRowId,
   });
-  return lookup;
 });
+
+const { displayRowCount, domRowIds, displayItemAt, domRowAt } = useDataGridRows(displayRowModel, rowItemFromDisplayRef);
+// Only operations that enumerate the entire display need this snapshot.
+const displayRowRefs = computed(() => displayRowModel.value.slice());
 
 function inlineBulkEditPreviewItem(item: RowItem): RowItem {
   if (!inlineBulkEditActive.value) return item;
@@ -6886,9 +6865,12 @@ function inlineBulkEditPreviewItem(item: RowItem): RowItem {
 function rowItemFromDisplayRef(ref: DisplayRowRef): RowItem {
   void largeValueResolutionVersion.value;
   if (ref.isNew) {
+    const data = newRows.value[ref.newIndex] ?? cleanDirtyColumns.value.map(() => null);
     return inlineBulkEditPreviewItem({
       ...ref,
-      data: newRows.value[ref.newIndex] ?? cleanDirtyColumns.value.map(() => null),
+      data,
+      isDeleted: false,
+      status: isUntouchedNewRow(data, ref.newIndex) ? "clean" : "new",
       isDirtyCol: cleanDirtyColumns.value,
     });
   }
@@ -6896,30 +6878,21 @@ function rowItemFromDisplayRef(ref: DisplayRowRef): RowItem {
     ensureQuickEntryDraftRow();
     return inlineBulkEditPreviewItem({
       ...ref,
+      isDeleted: false,
+      status: "draft",
       data: quickEntryDraftRow.value,
       isDirtyCol: cleanDirtyColumns.value,
     });
   }
-  const row = props.result.rows[ref.sourceIndex] ?? [];
-  const dirty = dirtyRows.value.get(ref.sourceIndex);
-  return inlineBulkEditPreviewItem({
-    ...ref,
-    data: rowDataWithChanges(row, ref.sourceIndex),
-    isDirtyCol: dirtyColumnsForRow(dirty, props.result.columns.length),
-  });
-}
-
-function displayItemAt(rowIndex: number): RowItem | undefined {
-  const ref = displayRowRefs.value[rowIndex];
-  return ref ? rowItemFromDisplayRef(ref) : undefined;
+  return inlineBulkEditPreviewItem(sourceRowItem(ref, props.result.rows[ref.sourceIndex] ?? [], dirtyRows.value.get(ref.sourceIndex), deletedRows.value.has(ref.sourceIndex), cleanDirtyColumns.value));
 }
 
 function displayRowIndexById(rowId: number): number {
-  // Multi-row actions call getRowItem for each selected row; keep that lookup O(1).
-  return displayRowIndexByIdLookup.value.get(rowId) ?? -1;
+  // Multi-row actions use the model index instead of scanning displayed rows.
+  return displayRowModel.value.indexOf(rowId);
 }
 
-const displayItems = computed<RowItem[]>(() => displayRowRefs.value.map(rowItemFromDisplayRef));
+const displayItems = computed<RowItem[]>(() => Array.from(displayRowModel.value.rows(), rowItemFromDisplayRef));
 
 const {
   formatterOpenColumn,
@@ -6933,6 +6906,8 @@ const {
   formatterMaskSuffix,
   formatterNumberGrouping,
   formatterNumberDecimalPlaces,
+  formatterEnumMappingJson,
+  formatterEnumMappingDraft,
   formatterCustomId,
   formatterCustomName,
   formatterCustomTemplate,
@@ -6991,7 +6966,7 @@ const {
   tableColumnForGridColumn,
   foreignKeyForColumn: (columnIndex) => singleColumnForeignKey(cellForeignKeyAssociation(columnIndex)),
   fetchForeignKeys,
-  displayRowRefs,
+  displayRowCount,
   displayItemAt,
   shouldIgnoreHeaderPanelClose,
   formatForeignKeyCellDisplay,
@@ -7248,13 +7223,11 @@ function visibleDirtyColumns(row: boolean[]): boolean[] {
   return visibleColumnIndexes.value.map((index) => row[index] ?? false);
 }
 
-const visibleDisplayItems = computed<RowItem[]>(() =>
-  displayItems.value.map((item) => ({
-    ...item,
-    data: visibleRowData(item.data),
-    isDirtyCol: visibleDirtyColumns(item.isDirtyCol),
-  })),
-);
+function projectVisibleRow(item: RowItem): RowItem {
+  return { ...item, data: visibleRowData(item.data), isDirtyCol: visibleDirtyColumns(item.isDirtyCol) };
+}
+
+const visibleDisplayItems = computed<RowItem[]>(() => displayItems.value.map(projectVisibleRow));
 
 const largeValueRuntimeInstance = useDataGridLargeValues({
   result: computed(() => props.result),
@@ -7316,7 +7289,7 @@ async function loadCurrentPageFullText() {
   const sourceResult = props.result;
   tableDataFullTextLoading.value = true;
   try {
-    const rowIds = displayItems.value.filter((item) => !item.isDraft).map((item) => item.id);
+    const rowIds = displayRowRefs.value.filter((ref) => !("isDraft" in ref)).map((ref) => ref.id);
     const columnIndexes = sourceResult.columns.map((_, index) => index);
     const count = await hydrateLargeValueCells(rowIds, columnIndexes);
     if (props.result !== sourceResult) return;
@@ -7383,7 +7356,11 @@ function onUserCellSelection() {
 // --- Selection composable ---
 const selection = useDataGridSelection({
   columns: visibleColumns,
-  displayItems: visibleDisplayItems,
+  rowModel: displayRowModel,
+  rowDataAt: (index) => {
+    const item = displayItemAt(index);
+    return item && visibleRowData(item.data);
+  },
   editingCell,
   showTranspose,
   transposeRowIndex,
@@ -7456,14 +7433,14 @@ dropColumnCandidatesNow = () => {
   return targets;
 };
 
-// 行列十字高亮目标：以 selectionFocus（原始坐标系）为中心解析，整行/整列选中时从
-// lastClickedRowIndex / selectedRowIds / selectedColumnIndexes 派生。开关关闭时恒为 null。
+// Row/column crosshair target: resolved around selectionFocus (raw coordinates); for whole-row/column selections it is
+// derived from lastClickedRowIndex / selectedRowIds / selectedColumnIndexes. Always null when the toggle is off.
 const crosshairTarget = computed<CrosshairTarget | null>(() => {
   if (!dataGridCrosshairHighlight.value) return null;
   let fallbackRowIndex = selection.lastClickedRowIndex.value;
   if (fallbackRowIndex === null && selectedRowIds.value.size > 0) {
-    const firstSelectedId = [...selectedRowIds.value][0];
-    const firstSelectedIndex = displayItems.value.findIndex((item) => item.id === firstSelectedId);
+    const firstSelectedId = selectedRowIds.value.values().next().value!;
+    const firstSelectedIndex = displayRowIndexById(firstSelectedId);
     fallbackRowIndex = firstSelectedIndex >= 0 ? firstSelectedIndex : null;
   }
   if (fallbackRowIndex === null && transposeRowIndex.value !== null) fallbackRowIndex = transposeRowIndex.value;
@@ -7486,8 +7463,12 @@ function selectionCaptureBase(): Omit<CaptureDataGridSelectionOptions, "selected
     rows: props.result.rows,
     primaryKeys: props.tableMeta?.primaryKeys ?? [],
     visibleColumnIndexes: visibleColumnIndexes.value,
-    displayItems: displayItems.value,
+    displayItems: displayRowModel.value,
   };
+}
+
+function resolveSavedSelection(snapshot: PersistedDataGridSelection) {
+  return restoreDataGridSelection({ ...selectionCaptureBase(), snapshot });
 }
 
 function captureCurrentSelectionForRefresh(): PersistedDataGridSelection | null {
@@ -7526,16 +7507,7 @@ function restoreTransposeScopeAfterRefresh(snapshot: { selection: PersistedDataG
     transposeSelectedRowIds.value = null;
     return;
   }
-  const restored = snapshot.selection
-    ? restoreDataGridSelection({
-        snapshot: snapshot.selection,
-        columns: props.result.columns,
-        sourceColumns: props.sourceColumns,
-        rows: props.result.rows,
-        visibleColumnIndexes: visibleColumnIndexes.value,
-        displayItems: displayItems.value,
-      })
-    : null;
+  const restored = snapshot.selection ? resolveSavedSelection(snapshot.selection) : null;
   // Missing records must not silently expand a restricted view to all records.
   transposeSelectedRowIds.value = new Set(restored?.kind === "rows" ? restored.rowIds : []);
 }
@@ -7573,7 +7545,7 @@ function captureRowTargetForRefresh(rowId: number | null): PersistedDataGridSele
 }
 
 function captureViewportAnchorForRefresh(): { row?: PersistedDataGridSelection; fallbackDisplayIndex: number; offsetWithinRow: number } | null {
-  if (showTranspose.value || displayItems.value.length === 0) return null;
+  if (showTranspose.value || displayRowCount.value === 0) return null;
   const scroller = useCanvasGridRows.value ? canvasScrollerElement() : gridScrollerElement();
   if (!scroller) return null;
   // Already viewing the top of the grid: don't anchor to the row currently
@@ -7583,8 +7555,8 @@ function captureViewportAnchorForRefresh(): { row?: PersistedDataGridSelection; 
   const currentScrollTop = useCanvasGridRows.value ? canvasVirtualScrollTop(scroller.scrollTop, scroller.clientHeight) : scroller.scrollTop;
   if (currentScrollTop <= 0) return null;
   const rowHeight = gridRowHeight.value;
-  const fallbackDisplayIndex = Math.max(0, Math.min(displayItems.value.length - 1, Math.floor(currentScrollTop / rowHeight)));
-  const item = displayItems.value[fallbackDisplayIndex];
+  const fallbackDisplayIndex = Math.max(0, Math.min(displayRowCount.value - 1, Math.floor(currentScrollTop / rowHeight)));
+  const item = displayRowModel.value.at(fallbackDisplayIndex);
   return {
     row: item ? captureRowTargetForRefresh(item.id) : undefined,
     fallbackDisplayIndex,
@@ -7593,20 +7565,13 @@ function captureViewportAnchorForRefresh(): { row?: PersistedDataGridSelection; 
 }
 
 function restoreViewportAnchorAfterRefresh(anchor: { row?: PersistedDataGridSelection; fallbackDisplayIndex: number; offsetWithinRow: number }) {
-  if (showTranspose.value || displayItems.value.length === 0) return;
+  if (showTranspose.value || displayRowCount.value === 0) return;
   let displayRowIndex = anchor.fallbackDisplayIndex;
   if (anchor.row) {
-    const restored = restoreDataGridSelection({
-      snapshot: anchor.row,
-      columns: props.result.columns,
-      sourceColumns: props.sourceColumns,
-      rows: props.result.rows,
-      visibleColumnIndexes: visibleColumnIndexes.value,
-      displayItems: displayItems.value,
-    });
+    const restored = resolveSavedSelection(anchor.row);
     if (restored?.kind === "rows") displayRowIndex = restored.scrollRowIndex;
   }
-  displayRowIndex = Math.max(0, Math.min(displayItems.value.length - 1, displayRowIndex));
+  displayRowIndex = Math.max(0, Math.min(displayRowCount.value - 1, displayRowIndex));
   nextTick(() => {
     requestAnimationFrame(() => {
       const canvasMode = useCanvasGridRows.value;
@@ -7657,14 +7622,7 @@ function captureDetailsForRefresh() {
 
 function restoreDetailCellAfterRefresh(snapshot: PersistedDataGridSelection | undefined): { rowIndex: number; col: number } | null {
   if (!snapshot) return null;
-  const restored = restoreDataGridSelection({
-    snapshot,
-    columns: props.result.columns,
-    sourceColumns: props.sourceColumns,
-    rows: props.result.rows,
-    visibleColumnIndexes: visibleColumnIndexes.value,
-    displayItems: displayItems.value,
-  });
+  const restored = resolveSavedSelection(snapshot);
   if (restored?.kind !== "range") return null;
   const columnIndex = visibleColumnIndexes.value[restored.focus.colIndex];
   return columnIndex === undefined ? null : { rowIndex: restored.focus.rowIndex, col: columnIndex };
@@ -7688,26 +7646,12 @@ function restoreDetailsAfterRefresh(details: NonNullable<typeof preservedDetails
   if (cellDialog) openCellDetailDialog(cellDialog.rowIndex, cellDialog.col);
 
   if (details.rowDialog) {
-    const restored = restoreDataGridSelection({
-      snapshot: details.rowDialog,
-      columns: props.result.columns,
-      sourceColumns: props.sourceColumns,
-      rows: props.result.rows,
-      visibleColumnIndexes: visibleColumnIndexes.value,
-      displayItems: displayItems.value,
-    });
+    const restored = resolveSavedSelection(details.rowDialog);
     if (restored?.kind === "rows" && restored.rowIds[0] !== undefined) openRowDetailDialog(restored.rowIds[0]);
   }
 
   if (details.columnDialog) {
-    const restored = restoreDataGridSelection({
-      snapshot: details.columnDialog,
-      columns: props.result.columns,
-      sourceColumns: props.sourceColumns,
-      rows: props.result.rows,
-      visibleColumnIndexes: visibleColumnIndexes.value,
-      displayItems: displayItems.value,
-    });
+    const restored = resolveSavedSelection(details.columnDialog);
     if (restored?.kind === "columns") {
       const columnIndex = visibleColumnIndexes.value[restored.columnIndexes[0] ?? -1];
       if (columnIndex !== undefined) openColumnDetailDialog(columnIndex);
@@ -7716,14 +7660,7 @@ function restoreDetailsAfterRefresh(details: NonNullable<typeof preservedDetails
 }
 
 function restoreSelectionAfterRefresh(snapshot: PersistedDataGridSelection) {
-  const restored = restoreDataGridSelection({
-    snapshot,
-    columns: props.result.columns,
-    sourceColumns: props.sourceColumns,
-    rows: props.result.rows,
-    visibleColumnIndexes: visibleColumnIndexes.value,
-    displayItems: displayItems.value,
-  });
+  const restored = resolveSavedSelection(snapshot);
   if (!restored) return;
 
   if (restored.kind === "rows") {
@@ -7745,14 +7682,7 @@ function restoreSelectionAfterRefresh(snapshot: PersistedDataGridSelection) {
 }
 
 function restoreTransposeRecordAfterRefresh(snapshot: PersistedDataGridSelection) {
-  const restored = restoreDataGridSelection({
-    snapshot,
-    columns: props.result.columns,
-    sourceColumns: props.sourceColumns,
-    rows: props.result.rows,
-    visibleColumnIndexes: visibleColumnIndexes.value,
-    displayItems: displayItems.value,
-  });
+  const restored = resolveSavedSelection(snapshot);
   if (restored?.kind !== "rows") return;
   transposeRowIndex.value = restored.scrollRowIndex;
   nextTick(() => scrollTransposeRecordIntoView(restored.scrollRowIndex));
@@ -7810,7 +7740,7 @@ function captureViewSelection(): { selection?: DataGridViewSelectionSnapshot; dr
   if (!hasRows && !hasCells && !hasColumns && !hasRange) return { selection: undefined, droppedSelection: false };
 
   if (hasRows) {
-    const displayCount = displayItems.value.length;
+    const displayCount = displayRowCount.value;
     const contiguous = selectedRowCount === displayCount || selectedRowsContiguous(selectedRowIds.value);
     if (contiguous) {
       const anchorRowIndex = selection.lastClickedRowIndex.value;
@@ -7944,11 +7874,11 @@ function restoreTabSwitchViewSnapshot() {
     } else if (capturedSelection.kind === "columns") {
       selectedColumnIndexes.value = new Set(capturedSelection.columnIndexes);
     } else if (capturedSelection.kind === "rows") {
-      const indexes = capturedSelection.contiguous ? expandRowRange(capturedSelection.rowIndexes, displayItems.value.length) : capturedSelection.rowIndexes;
-      selectedRowIds.value = new Set(indexes.map((index) => displayItems.value[index]?.id).filter((id): id is number => typeof id === "number"));
+      const indexes = capturedSelection.contiguous ? expandRowRange(capturedSelection.rowIndexes, displayRowCount.value) : capturedSelection.rowIndexes;
+      selectedRowIds.value = new Set(indexes.map((index) => displayRowModel.value.idAt(index)).filter((id): id is number => typeof id === "number"));
       if (capturedSelection.anchorRowIndex != null) selection.lastClickedRowIndex.value = capturedSelection.anchorRowIndex;
     } else if (capturedSelection.kind === "all") {
-      selectedRowIds.value = new Set(displayItems.value.map((item) => item.id));
+      selectedRowIds.value = new Set(displayRowModel.value.ids());
       if (capturedSelection.anchorRowIndex != null) selection.lastClickedRowIndex.value = capturedSelection.anchorRowIndex;
     }
   }
@@ -8018,7 +7948,7 @@ const multiRowCount = computed(() => {
 // SUM/AVG over a whole column equal to every number in that column.
 const selectionSummaryOptions = computed<SelectionSummaryOptions>(() => (usesMongoDocumentGridValues.value ? { numericValue: mongoDocumentGridNumericValue } : {}));
 
-// 框选拖拽中不物化 selectedCells / 不做数值汇总（大选区下这是 DOM 卡顿主因）
+// While drag-selecting, don't materialize selectedCells or compute numeric summaries (the main DOM jank source for large selections)
 const selectionSummary = computed(() => {
   if (!hasCellSelection.value) return null;
   if (isSelectingCells.value) {
@@ -8053,8 +7983,8 @@ const selectionSummaryMaxText = computed(() => {
 
 const isMultiRow = computed(() => multiRowCount.value > 1);
 
-// Navicat 风格选区形态：单个单元格细边框，多格范围浅色填充 + 一圈细外框；
-// 离散点选（Ctrl）退回逐格描边
+// Navicat-style selection shapes: a single cell gets a thin border, a multi-cell range gets a light fill + thin outer frame;
+// discrete picks (Ctrl) fall back to per-cell outlines
 const selectionFramesData = computed(() =>
   resolveDataGridSelectionFrames({
     sparseCellCount: selectedCellKeys.value.size,
@@ -8065,7 +7995,7 @@ const selectionFramesData = computed(() =>
   }),
 );
 const selectionUsesOuterFrame = computed(() => dataGridSelectionUsesOuterFrame(selectionFramesData.value.frames));
-// DOM 框选拖拽：overlay 只画外框（与 canvas strokeRect 一致），填充仍走格子 cell-selected
+// DOM drag selection: the overlay only draws the outer frame (matching canvas strokeRect); the fill still comes from cell-selected
 const domSelectionDragOverlayActive = computed(() => {
   if (!isSelectingCells.value || dataGridRenderMode.value === "canvas") return false;
   const range = selectedRange.value;
@@ -8077,7 +8007,7 @@ const domGridScrollTop = ref(0);
 function selectionFrameKindForCell(rowIndex: number, visibleColIdx: number): "single" | "range" | null {
   const frames = selectionFramesData.value.frames;
   if (frames.length === 0) return null;
-  // 框选热路径：已确定是多格外框时，选中格必为 range，避免再扫 frames
+  // Drag-select hot path: once it's known to be a multi-cell frame, selected cells must be a range, so skip scanning frames
   if (selectionUsesOuterFrame.value && frames.length === 1) {
     const frame = frames[0]!;
     if (rowIndex < frame.startRow || rowIndex > frame.endRow || visibleColIdx < frame.startCol || visibleColIdx > frame.endCol) return null;
@@ -8086,8 +8016,8 @@ function selectionFrameKindForCell(rowIndex: number, visibleColIdx: number): "si
   return dataGridSelectionFrameKindAtCell(frames, rowIndex, visibleColIdx);
 }
 
-// 行号的选区覆盖指示（Navicat 风格），但行选中（--selected）和行状态色（新增/编辑/删除）优先，
-// 与 canvas 渲染器的 rowNumberFill 优先级顺序保持一致
+// Row-number selection coverage indicator (Navicat style); row selection (--selected) and row state colours (new/edited/deleted) take precedence,
+// matching the rowNumberFill priority order of the canvas renderer
 function rowNumberShowsSelectionTint(item: RowItem): boolean {
   if (isSelectingAll.value) return false;
   if (isRowSelected(item.id)) return false;
@@ -8096,7 +8026,7 @@ function rowNumberShowsSelectionTint(item: RowItem): boolean {
   return frames.length > 0 && dataGridFrameCoversRow(frames, item.displayIndex);
 }
 
-// 多格范围的外框：松手后用单元格 bitmask class；拖拽中改由 overlay 画一圈外框（与 canvas 一致，文字仍在格子里）
+// Outer frame for multi-cell ranges: after release, per-cell bitmask classes; while dragging, the overlay draws the frame (matching canvas, text stays in the cells)
 function selectionFrameEdgeClass(rowIndex: number, visibleColIdx: number): string {
   if (domSelectionDragOverlayActive.value || !selectionUsesOuterFrame.value) return "";
   const mask = dataGridSelectionEdgeMask(selectionFramesData.value.frames, rowIndex, visibleColIdx);
@@ -8195,7 +8125,7 @@ function affectedRowIds(): number[] {
   if (range && range.startRow !== range.endRow) {
     const minRow = Math.min(range.startRow, range.endRow);
     const maxRow = Math.max(range.startRow, range.endRow);
-    return displayRowRefs.value
+    return displayRowModel.value
       .slice(minRow, maxRow + 1)
       .filter((ref) => !("isDraft" in ref && ref.isDraft) && transposeIncludesRow(ref.id))
       .map((ref) => ref.id);
@@ -8473,7 +8403,7 @@ function previewActionTargetSelection(): { rowIds: number[]; columnIndexes?: num
   if (range) {
     const minRow = Math.min(range.startRow, range.endRow);
     const maxRow = Math.max(range.startRow, range.endRow);
-    const rowIds = displayRowRefs.value
+    const rowIds = displayRowModel.value
       .slice(minRow, maxRow + 1)
       .filter((ref) => !("isDraft" in ref && ref.isDraft) && transposeIncludesRow(ref.id))
       .map((ref) => ref.id);
@@ -8599,6 +8529,13 @@ const activeMongoJsonDocument = computed(() => {
   const item = displayItemAt(selectedCell.rowIndex);
   return item?.sourceIndex === undefined ? undefined : props.result.mongo_documents?.[item.sourceIndex];
 });
+function* visibleMongoDocuments() {
+  const documents = props.result.mongo_documents ?? [];
+  for (const row of displayRowModel.value.rows()) {
+    if ("sourceIndex" in row) yield mongoDocumentRelaxedExtendedJson(documents[row.sourceIndex]);
+  }
+}
+
 function formatMongoJsonPreview(limit = Infinity): string {
   if (!mongoJsonPreviewOpen.value) return "";
   try {
@@ -8606,20 +8543,7 @@ function formatMongoJsonPreview(limit = Infinity): string {
       const document = activeMongoJsonDocument.value;
       return document === undefined ? "" : (JSON.stringify(mongoDocumentRelaxedExtendedJson(document), null, 2) ?? "").slice(0, limit);
     }
-    const documents = props.result.mongo_documents ?? [];
-    const parts = ["["];
-    let length = 1;
-    // Reuse the table's visible row order and stop formatting once the preview is full.
-    for (const row of displayRowRefs.value) {
-      if (!("sourceIndex" in row)) continue;
-      const json = JSON.stringify(mongoDocumentRelaxedExtendedJson(documents[row.sourceIndex]), null, 2);
-      if (json === undefined) continue;
-      const part = `${parts.length > 1 ? ",\n" : "\n"}${json.replace(/^/gm, "  ")}`;
-      parts.push(part.slice(0, limit - length));
-      length += part.length;
-      if (length >= limit) return parts.join("");
-    }
-    return parts.length > 1 ? `${parts.join("")}\n]`.slice(0, limit) : "[]";
+    return formatMongoPageJson(visibleMongoDocuments(), limit);
   } catch {
     return "";
   }
@@ -8895,11 +8819,11 @@ watch(valueEditorContainer, async (el) => {
       onBlur: () => {
         if (!detailValueDiffOpen.value && !detailTransformOpen.value) commitValueEditorEdit();
       },
-      // 非 temporal 值编辑器（CodeMirror）里按 Ctrl/Cmd+S：仅靠网格全局快捷键不会把
-      // 草稿提交成待保存变更，必须在这里认领保存键——先 commitValueEditorEdit 落脏，
-      // 再触发保存（#10515；temporal 走 @save→onTemporalCellEditorSave）。
-      // useCellDetailEditor 对每个 keydown 都会回调本钩子，必须先用 isSaveShortcut
-      // 过滤：否则普通按键也被吞掉（preventDefault），编辑器将完全无法输入。
+      // Ctrl/Cmd+S in the non-temporal value editor (CodeMirror): the grid's global shortcut alone won't turn
+      // the draft into a pending change, so claim the save key here: commitValueEditorEdit marks it dirty first,
+      // then save is triggered (#10515; temporal goes through @save→onTemporalCellEditorSave).
+      // useCellDetailEditor calls this hook on every keydown, so filter with isSaveShortcut first;
+      // otherwise ordinary keys are swallowed too (preventDefault) and the editor can't accept input at all.
       onSaveShortcut: (event) => {
         if (!isSaveShortcut(event, settingsStore.editorSettings.shortcuts)) return false;
         commitValueEditorEdit();
@@ -8990,8 +8914,8 @@ const {
 resyncDetailEditOnDiscard = resyncDetailEdit;
 
 const hasPendingDataEditorDraft = computed(() => hasPendingDetailEditorDraft.value || hasPendingInlineEditorDraft.value);
-const oracleLoadAllWouldDiscardEdits = computed(() => {
-  if (!oracleLoadAllNeedsReload.value || !(hasPendingChanges.value || hasPendingDataEditorDraft.value)) return false;
+const loadAllWouldDiscardEdits = computed(() => {
+  if (!sqlLoadAllNeedsReload.value || !(hasPendingChanges.value || hasPendingDataEditorDraft.value)) return false;
   return (props.pageOffset ?? 0) > 0 || (!sqlPageExhausted.value && props.result.rows.length < infiniteScrollMaxRows.value);
 });
 
@@ -9039,7 +8963,7 @@ function toggleMongoJsonPreview() {
   showMongoJsonPreview.value = !showMongoJsonPreview.value;
   if (showMongoJsonPreview.value) {
     closeCellDetails();
-    if (!currentSelectedCellPosition() && displayItems.value.length > 0 && visibleColumnIndexes.value.length > 0) {
+    if (!currentSelectedCellPosition() && displayRowCount.value > 0 && visibleColumnIndexes.value.length > 0) {
       selectSingleCell(0, 0);
     }
   }
@@ -9417,6 +9341,8 @@ const CELL_FORMAT_CACHE_STRING_KEY_MAX_LENGTH = 512;
 
 const resolvedColumnFormatters = computed(() => props.result.columns.map((_, columnIndex) => columnFormatter(columnIndex)));
 const displayColumnFormatters = computed(() => resolvedColumnFormatters.value.map((formatter, index) => displayColumnFormatter(index, formatter)));
+const exportColumnFormatters = computed(() => resolvedColumnFormatters.value.map((formatter) => (formatter?.kind === "enum-mapping" ? undefined : formatter)));
+const exportDisplayColumnFormatters = computed(() => exportColumnFormatters.value.map((formatter, index) => displayColumnFormatter(index, formatter)));
 const columnFormatterSignatures = computed(() => displayColumnFormatters.value.map(formatterSignature));
 // BSON dates carry their type with each value. Mixed columns and subdocuments
 // may contain dates even when the column itself has no temporal type.
@@ -9427,9 +9353,15 @@ const mongoDateDisplayFormatter = computed(() => {
 const mongoDateDisplaySignature = computed(() => formatterSignature(mongoDateDisplayFormatter.value));
 const primitiveCellFormatCache = new Map<string, string>();
 let objectCellFormatCache = new WeakMap<object, Map<number, string>>();
-// 搜索用小写文本缓存：按行数组身份挂 WeakMap（工作集=当前结果行，GC 回收），
-// 不用固定容量 LRU——搜索是全量顺序扫描，超限修剪会导致第二遍零命中抖动
-const rowLowerTextCache = createRowLowerTextCache(formatCellCached);
+// Lowercased text cache for search: a WeakMap keyed by row array identity (working set = current result rows, GC reclaims),
+// not a fixed-size LRU: search is a full sequential scan, and pruning past the limit causes zero hits on the second pass
+// The row cache already stores the formatted, normalized search text.
+// A full scan through the display cache evicts the viewport and builds a
+// composite string key for every cell, even when all values are distinct.
+const rowLowerTextCache = createRowLowerTextCache(formatCell);
+watch(deferredClientSearchText, (query) => {
+  if (!query) rowLowerTextCache.clear();
+});
 
 function formatterSignature(formatter: ColumnFormatterConfig | undefined): string {
   return formatter ? JSON.stringify(formatter) : "";
@@ -9458,8 +9390,8 @@ function primitiveCellFormatKey(value: CellValue, columnIndex?: number): string 
   return `${columnIndex ?? -1}\u0000${typeof value}\u0000${String(value)}`;
 }
 
-function formatCell(value: CellValue, columnIndex?: number, originalBytes?: number, limitDisplay = true): string {
-  const formatter = columnIndex === undefined ? undefined : displayColumnFormatters.value[columnIndex];
+function formatCell(value: CellValue, columnIndex?: number, originalBytes?: number, limitDisplay = true, formatters?: readonly (ColumnFormatterConfig | undefined)[]): string {
+  const formatter = columnIndex === undefined ? undefined : (formatters ?? displayColumnFormatters.value)[columnIndex];
   if (usesMongoDocumentGridValues.value) {
     const documentGridText = mongoDocumentGridDisplayText(value, formatter ?? mongoDateDisplayFormatter.value);
     if (documentGridText !== undefined) return documentGridText;
@@ -9478,7 +9410,7 @@ function formatCell(value: CellValue, columnIndex?: number, originalBytes?: numb
         columnInfo: displayColumnInfo,
       });
   if (arrayDisplay !== undefined) return arrayDisplay;
-  const binaryDisplay = formatter ? null : binaryCellDisplayText(value, columnIndex === undefined ? undefined : allColumnTypes.value[columnIndex], originalBytes, resolvedDatabaseType.value);
+  const binaryDisplay = !formatter && columnIndex !== undefined && binaryDisplayColumns.value[columnIndex] ? binaryCellDisplayText(value, allColumnTypes.value[columnIndex], originalBytes, resolvedDatabaseType.value) : null;
   if (binaryDisplay !== null) return binaryDisplay;
   const booleanDisplay = formatter ? undefined : booleanCellDisplayText(value, booleanCellValueStyle.value);
   if (booleanDisplay !== undefined) return booleanDisplay;
@@ -9597,13 +9529,13 @@ function rowCellsUseSelectionVisual(rowId: number): boolean {
 function dataGridRowStyle(item: RowItem): CSSProperties {
   const dark = isDark.value || (typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   const activeRowBg = dataGridActiveRowBackground(dark);
-  // 新增行/斑马纹行底色走 CSS 变量：DOM 与 Canvas（canvasDataGridRenderer 的 theme.rowNew /
-  // theme.rowMuted）共用同一色源，避免两侧各写一份字面色后悄悄漂移。
+  // New-row/zebra-row backgrounds use CSS variables: DOM and Canvas (canvasDataGridRenderer's theme.rowNew /
+  // theme.rowMuted) share one colour source so the two sides don't drift with separate literal colours.
   const newRowBg = `var(--data-grid-row-new-bg, ${dark ? DATA_GRID_DARK_NEW_ROW_BG : DATA_GRID_LIGHT_NEW_ROW_BG})`;
   const mutedRowBg = `var(--data-grid-row-muted-bg, ${dark ? DATA_GRID_DARK_STRIPED_ROW_BG : DATA_GRID_LIGHT_STRIPED_ROW_BG})`;
-  // 待插入行底色优先于活动行底色（isRowActive 会排除 isNew）：光标总落在刚新增的那一行上
-  // （新增后立即进入编辑），若让活动行底色盖掉它，「这行还没保存」恰好在这时看不见（#11634）。
-  // 光标位置仍由行号列的活动色与选中单元格表达。Canvas 侧同序（resolveCanvasDataGridRowFill）。
+  // The pending-insert background wins over the active-row background (isRowActive excludes isNew): the cursor always lands on the
+  // newly added row (editing starts right away), so if the active colour covered it, "this row isn't saved" would be invisible exactly then (#11634).
+  // The cursor position is still shown by the row-number active colour and the selected cell. Canvas uses the same order (resolveCanvasDataGridRowFill).
   const rowBg = item.isDeleted
     ? dark
       ? "rgb(55, 31, 32)"
@@ -9651,9 +9583,9 @@ function dataGridRowStyle(item: RowItem): CSSProperties {
 
 const canvasRef = ref<HTMLCanvasElement>();
 const canvasBackRef = ref<HTMLCanvasElement>();
-// WKWebView（macOS）会为 canvas 元素滞留幽灵合成层：屏幕显示旧帧位图，2D 缓冲重绘
-// （甚至改尺寸）都无法清除，只有把显示元素换掉才有效。双 canvas 交替翻转：绘制进
-// 隐藏的那一张，画完移交可见性，幽灵层随旧元素的 display:none 一并废弃。
+// WKWebView (macOS) keeps ghost compositing layers for canvas elements: the screen shows a stale bitmap, and redrawing the 2D buffer
+// (even resizing) doesn't clear it; only swapping the displayed element works. Two canvases flip: draw into
+// the hidden one, hand over visibility when done, and the ghost layer is discarded with the old element's display:none.
 const canvasUsingBackSurface = ref(false);
 function activeCanvasSurface(): HTMLCanvasElement | null {
   return (canvasUsingBackSurface.value ? canvasBackRef.value : canvasRef.value) ?? null;
@@ -9888,8 +9820,8 @@ function attachCanvasPixelRatioWatcher() {
 function attachCanvasResizeObserver() {
   if (!dataGridIsActive) return;
   if (!useCanvasGridRows.value) return;
-  // 画布（重）挂载后 canvas 元素是全新的，重置签名强制下一帧走翻转，
-  // 甩掉空/错误/正常分支切换时旧元素可能滞留的幽灵层。
+  // After the canvas (re)mounts the element is brand new; reset the signature to force a flip on the next frame,
+  // shedding any ghost layer the old element may have kept when switching between empty/error/normal branches.
   lastPresentedCanvasBackingKey = null;
   attachCanvasPixelRatioWatcher();
   canvasRuntime.observeViewport();
@@ -9951,7 +9883,7 @@ function canvasHitTest(event: MouseEvent): { rowIndex: number; visibleColIdx: nu
   const rowIndex = Math.floor((virtualScrollTop + y) / gridRowHeight.value);
   if (rowIndex < 0 || rowIndex >= displayRowCount.value) return null;
   if (x < rowNumberWidth.value) return { rowIndex, visibleColIdx: -1, rowNumber: true };
-  // 冻结列区域不受 scrollLeft 影响，需要特殊处理
+  // The frozen-column area ignores scrollLeft and needs special handling
   const frozenWidth = frozenColumnCount.value > 0 ? (renderedColumnOffsets.value[frozenColumnCount.value] ?? 0) : 0;
   let contentX: number;
   if (frozenWidth > 0 && x - rowNumberWidth.value < frozenWidth) {
@@ -10011,7 +9943,7 @@ function shouldAccelerateCanvasWheel(event: WheelEvent): boolean {
 
 function onCanvasWheel(event: WheelEvent) {
   const accelerate = shouldAccelerateCanvasWheel(event);
-  if (!accelerate && !event.shiftKey) return;
+  if (!accelerate && !event.shiftKey && !event.altKey) return;
   const scroller = canvasScrollerElement();
   if (!scroller) return;
 
@@ -10028,8 +9960,7 @@ function onCanvasWheel(event: WheelEvent) {
     accelerationFactor: accelerate ? CANVAS_MOUSE_WHEEL_SCROLL_MULTIPLIER : 1,
   });
   if (!wheelScroll.moved) {
-    // A vertical wheel delta redirected by Shift must not scroll the rows at the horizontal edge.
-    if (event.shiftKey && event.deltaX === 0 && wheelScroll.scrollDeltaX !== 0 && scroller.scrollWidth > scroller.clientWidth) event.preventDefault();
+    if (wheelScroll.preventDefault) event.preventDefault();
     return;
   }
   event.preventDefault();
@@ -10054,7 +9985,10 @@ function onDomGridWheel(event: WheelEvent) {
     lineSize: gridRowHeight.value,
     metrics: scroller,
   });
-  if (!wheelScroll.moved) return;
+  if (!wheelScroll.moved) {
+    if (wheelScroll.preventDefault) event.preventDefault();
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
 
@@ -10270,7 +10204,7 @@ function canvasCellViewportRect(rowIndex: number, visibleColIdx: number) {
   const widths = renderedColumnWidths.value;
   const colWidth = widths[visibleColIdx];
   if (colWidth === undefined) return null;
-  // 冻结列不受 scrollLeft 影响
+  // Frozen columns ignore scrollLeft
   const isFrozen = visibleColIdx < frozenColumnCount.value;
   const left = rowNumberWidth.value + (renderedColumnOffsets.value[visibleColIdx] ?? 0) - (isFrozen ? 0 : gridHorizontalScrollLeft.value);
   return {
@@ -10384,7 +10318,7 @@ const canvasDetailButtonCell = computed(() => {
   const target = hoveredDetailCell.value ?? quickDownloadMenuCell.value ?? (cellDetailPanelActive.value ? detailCell.value : null);
   if (!target || !cellDetailButtonVisible(target.rowIndex, target.col)) return null;
   const editing = editingCell.value;
-  if (editing && editing.rowId === displayItems.value[target.rowIndex]?.id && editing.col === target.col) return null;
+  if (editing && editing.rowId === displayRowModel.value.idAt(target.rowIndex) && editing.col === target.col) return null;
   const visibleColIdx = visibleColumnIndexes.value.indexOf(target.col);
   if (visibleColIdx < 0) return null;
   const rect = canvasCellViewportRect(target.rowIndex, visibleColIdx);
@@ -10431,11 +10365,11 @@ const canvasRightAlignedActionCell = computed(() => {
   };
 });
 
-// 幽灵合成层只在后备存储（canvas.width/height）被重建时滞留，而后备存储仅随像素
-// 尺寸/DPR 变化而重建（见 canvasDataGridRenderer 对 pixelWidth/pixelHeight 的比较）。
-// 因此只有尺寸变化这一帧才画进隐藏 canvas 再翻转（换掉显示元素甩掉幽灵层）；纯滚动、
-// hover、选区、搜索、编辑等尺寸不变的重绘直接就地画在可见 canvas 上、不翻转，避免每帧
-// 销毁+重建两个合成层造成的卡顿（issue #10132 / tauri-apps/wry#1848）。
+// Ghost compositing layers only linger when the backing store (canvas.width/height) is rebuilt, and the backing store is only
+// rebuilt on pixel size/DPR changes (see canvasDataGridRenderer's pixelWidth/pixelHeight comparison).
+// So only frames with a size change draw into the hidden canvas and flip (swapping the displayed element to shed the ghost layer); plain scrolling,
+// hover, selection, search, editing and other same-size redraws paint in place on the visible canvas without flipping, avoiding the jank of
+// destroying + rebuilding two compositing layers every frame (issue #10132 / tauri-apps/wry#1848).
 let lastPresentedCanvasBackingKey: string | null = null;
 
 function drawCanvasGrid() {
@@ -10447,8 +10381,8 @@ function drawCanvasGrid() {
   const backingMetrics = resolveCanvasBackingStoreMetrics({
     width,
     height,
-    // 与渲染器 drawCanvasDataGrid 内部 fallbackRatio=Math.max(1, pixelRatio) 对齐，
-    // 保证签名算出的后备存储尺寸与渲染器实际重建判定逐位一致，不受上游 ratio 口径变化影响。
+    // Matches fallbackRatio=Math.max(1, pixelRatio) inside the renderer's drawCanvasDataGrid,
+    // so the backing-store size computed for the signature matches the renderer's rebuild check exactly, regardless of upstream ratio changes.
     pixelRatio: Math.max(1, canvasBackingPixelRatio.value),
     devicePixelSize: canvasMeasuredDevicePixelSize.value,
   });
@@ -10519,7 +10453,7 @@ function drawCanvasGrid() {
 }
 
 function flipCanvasSurface() {
-  // 双 canvas 翻转：刚绘制的帧离开前景层，幽灵层随隐藏一并废弃，新显画布接到下一帧
+  // Two-canvas flip: the just-drawn frame leaves the foreground layer, the ghost layer is discarded with it, and the newly shown canvas takes the next frame
   canvasUsingBackSurface.value = !canvasUsingBackSurface.value;
 }
 
@@ -10549,7 +10483,8 @@ watch(dataGridStripedRows, () => scheduleCanvasDraw());
 watch(colorizeDataGridCellTypes, () => scheduleCanvasDraw());
 watch(
   [
-    displayRowRefs,
+    displayRowModel,
+    () => props.result.rows,
     renderedColumnWidths,
     visibleColumnIndexes,
     selectedRange,
@@ -10676,7 +10611,7 @@ onMounted(() => {
   nextTick(() => {
     if (gridRef.value && typeof ResizeObserver !== "undefined") {
       sqlPreviewResizeObserver = new ResizeObserver(() => {
-        if (showSqlPreview.value) sqlPreviewHeight.value = clampSqlPreviewHeight(sqlPreviewHeight.value);
+        if (sqlPreviewMode.value === "panel") sqlPreviewHeight.value = clampSqlPreviewHeight(sqlPreviewHeight.value);
       });
       sqlPreviewResizeObserver.observe(gridRef.value);
     }
@@ -10938,9 +10873,9 @@ const {
   columnComments: visibleColumnComments,
   allColumnComments,
   waitForColumnMetadata: () => queryStore.waitForQueryDisplayMetadata(props.result),
-  displayValue: (value, index) => formatCell(value, index, undefined, false),
+  displayValue: (value, index) => formatCell(value, index, undefined, false, exportDisplayColumnFormatters.value),
   captureColumnFormatterDisplay: () => {
-    const formatters = resolvedColumnFormatters.value.map((formatter) => (formatter ? (JSON.parse(JSON.stringify(formatter)) as ColumnFormatterConfig) : undefined));
+    const formatters = exportColumnFormatters.value.map((formatter) => (formatter ? (JSON.parse(JSON.stringify(formatter)) as ColumnFormatterConfig) : undefined));
     const mongo = usesMongoDocumentGridValues.value;
     const mongoDateFormatter = mongoDateDisplayFormatter.value;
     const foreignKeys = new Map([...foreignKeyDisplayLabels.value].map(([index, state]) => [index, { ...state, labels: new Map(state.labels) }]));
@@ -10958,7 +10893,7 @@ const {
     };
   },
   editValue: (value, index) => cellEditorTextForValue(value, index),
-  hasColumnFormatter: (index: number) => Boolean(resolvedColumnFormatters.value[index]),
+  hasColumnFormatter: (index: number) => Boolean(exportColumnFormatters.value[index]),
   hasBinaryColumnFormatter: (index: number) => isBinaryColumnFormat(resolvedColumnFormatters.value[index]?.kind),
   applyColumnFormattersOnExport: computed(() => settingsStore.editorSettings.applyColumnFormattersOnExport),
   cellClipboardText: (value) => (usesMongoDocumentGridValues.value ? mongoDocumentGridClipboardText(value) : undefined),
@@ -10978,7 +10913,10 @@ const {
   selectedRange,
   contextCell: exportContextCell,
   contextSelectionIsSynthetic,
-  getRowItem: (rowId: number) => visibleDisplayItems.value.find((item) => item.id === rowId),
+  getRowItem: (rowId: number) => {
+    const item = getRowItem(rowId);
+    return item && projectVisibleRow(item);
+  },
   selectedRowIds,
   hasRowSelection,
   resolveSourceValues: resolveLargeValueCells,
@@ -11392,7 +11330,7 @@ function selectPageSizeMenuItem(value: string) {
 
 const exportWarning = computed(() => {
   if (!settingsStore.editorSettings.warnIncompleteExport) return "";
-  const count = visibleDisplayItems.value.length;
+  const count = displayRowCount.value;
   const total = displayedTotalRowCount.value;
   const partial = props.result.truncated === true || props.result.has_more === true || props.result.page_has_more === true || (props.pageOffset ?? 0) > 0 || props.result.rows.length > count || (typeof total === "number" && total > count);
   return partial ? t("grid.incompleteExportWarning", { count }) : "";
@@ -11400,7 +11338,7 @@ const exportWarning = computed(() => {
 const exportAllResultsHint = computed(() => (props.context === "results" && !hasCompleteLocalResult.value && (Boolean(props.queryResultExportRequest) || Boolean(props.fullExportResult)) ? t("grid.exportAllResultsRequeryHint") : ""));
 const loadAllToolbarState = computed(() => ({
   visible: props.paginationEnabled && props.loadAllRowsEnabled,
-  disabled: gridPaginationBusy.value || infiniteScrollLoading.value || props.result.rows.length === 0 || oracleLoadAllWouldDiscardEdits.value,
+  disabled: gridPaginationBusy.value || infiniteScrollLoading.value || props.result.rows.length === 0 || loadAllWouldDiscardEdits.value,
 }));
 
 function selectExportMenuItem(value: string) {
@@ -11584,7 +11522,8 @@ function transposeCellIsSelected(rowIndex: number, actualColIdx: number) {
 // the transposed cell must stop clipping its content while the editor / readonly
 // text selection is active, otherwise the editor gets cropped below the row.
 function transposeCellEditorActive(recordIndex: number, valueIndex: number): boolean {
-  const rowId = displayItems.value[recordIndex]?.id;
+  const rowId = displayRowModel.value.idAt(recordIndex);
+  if (rowId === undefined) return false;
   return (editingCell.value?.rowId === rowId && editingCell.value.col === valueIndex) || readonlyTextCellMatches(rowId, valueIndex);
 }
 
@@ -11902,10 +11841,10 @@ function applyParsedGridPaste(rows: readonly (readonly (string | null)[])[], col
   }
   const cellTarget = blankSelectionBatchAppendPasteTarget(rows.length);
   if (cellTarget) return appendParsedRowsToBlankTarget(cellTarget.rowId, rows, cellTarget.columnIndexes, columnNames, preparation);
-  return pasteRowsIntoSelection(rows, preparation);
+  return pasteRowsIntoSelection(rows, columnNames, preparation);
 }
 
-function pasteRowsIntoSelection(rows: readonly (readonly (string | null)[])[], preparation?: DataGridRowPreparationOptions): boolean | Promise<boolean> {
+function pasteRowsIntoSelection(rows: readonly (readonly (string | null)[])[], columnNames?: readonly string[] | null, preparation?: DataGridRowPreparationOptions): boolean | Promise<boolean> {
   const allowDraftSelectionValue = selectedRangeTargetsOnlyDraftRow();
 
   if (rows.length === 1 && rows[0]?.length === 1 && fillSelectionWithValue(rows[0][0], { preserveEmptyString: true })) {
@@ -11926,28 +11865,32 @@ function pasteRowsIntoSelection(rows: readonly (readonly (string | null)[])[], p
   const overwriteRows = rows.slice(0, rowSlots);
   const overflowRows = rows.slice(rowSlots);
 
-  // Only append overflow rows for a plain cell paste onto already-saved rows.
-  // Transpose scope, column selections, draft/new rows and read-only columns
-  // keep their established bounded-overwrite behaviour.
   const startItem = displayItemAt(start.rowIndex);
   const insertColumnIndexes = visibleColumnIndexes.value.slice(start.colIndex);
-  const canOverflow =
-    overflowRows.length > 0 &&
-    !recordIndexes &&
-    !hasColumnSelection.value &&
-    !!startItem &&
-    !startItem.isNew &&
-    !startItem.isDraft &&
-    !startItem.isDeleted &&
-    canInsertRows.value &&
-    overflowRows.length <= availableInsertRows.value &&
-    insertColumnIndexes.length > 0 &&
-    insertColumnIndexes.every((col) => canEditColumn(col));
+  const canAppendOverflow = overflowRows.length > 0 && !recordIndexes && canInsertRows.value && overflowRows.length <= availableInsertRows.value && insertColumnIndexes.length > 0;
+  const pastesOverSavedRows = canAppendOverflow && !hasColumnSelection.value && !!startItem && !startItem.isNew && !startItem.isDraft && !startItem.isDeleted && insertColumnIndexes.every((col) => canEditColumn(col));
+  // Selecting a column in an empty table supplies a starting column but no
+  // cell to overwrite. Append the clipboard rows from that column instead.
+  const pastesIntoEmptyTable =
+    canAppendOverflow &&
+    hasColumnSelection.value &&
+    !columnNames?.length &&
+    props.context === "table-data" &&
+    !props.loading &&
+    displayRowCount.value === 0 &&
+    props.result.rows.length === 0 &&
+    !props.totalRowCount &&
+    !(props.executedPageOffset ?? props.pageOffset) &&
+    !hasActiveFilter.value &&
+    !currentWhereInput()?.trim() &&
+    rows.every((row) => row.length <= insertColumnIndexes.length);
+  const canOverflow = pastesOverSavedRows || pastesIntoEmptyTable;
 
   let applied = false;
-  // When an append will follow, capture one undo snapshot up front so the
-  // overwrite and the appended rows undo together as a single change.
-  beginBatch({ captureUndo: canOverflow });
+  // Capture one shared undo snapshot only when overwriting and appending in
+  // the same paste. The append helper handles an append-only paste itself.
+  const combinesOverwriteAndAppend = canOverflow && overwriteRows.length > 0;
+  beginBatch({ captureUndo: combinesOverwriteAndAppend });
   try {
     for (const cell of planDataGridPaste(overwriteRows, rowSlots, visibleColumns.value.length - start.colIndex)) {
       const rowIndex = recordIndexes ? recordIndexes[startPosition + cell.rowOffset] : start.rowIndex + cell.rowOffset;
@@ -11988,9 +11931,9 @@ function pasteRowsIntoSelection(rows: readonly (readonly (string | null)[])[], p
       onProgress: preparation.onProgress,
       isCurrent: () => !preparation.signal?.aborted && gridClipboardActive,
     };
-    return appendPastedRowsAsNewRowsInBatches(overflowRows, insertColumnIndexes, undefined, appendPreparation, { skipUndoSnapshot: true }).then((result) => finish(result.ok));
+    return appendPastedRowsAsNewRowsInBatches(overflowRows, insertColumnIndexes, undefined, appendPreparation, { skipUndoSnapshot: combinesOverwriteAndAppend }).then((result) => finish(result.ok));
   }
-  return finish(appendPastedRowsAsNewRows(overflowRows, insertColumnIndexes, undefined, { skipUndoSnapshot: true }).ok);
+  return finish(appendPastedRowsAsNewRows(overflowRows, insertColumnIndexes, undefined, { skipUndoSnapshot: combinesOverwriteAndAppend }).ok);
 }
 
 function onGridPaste(event: ClipboardEvent) {
@@ -12050,8 +11993,7 @@ const replaceBusy = computed(() => replaceResolving.value || isSaving.value || g
 function replacementRowItem(rowId: number): RowItem | undefined {
   const row = props.result.rows[rowId];
   if (!row || rowId < 0) return undefined;
-  const dirty = dirtyRows.value.get(rowId);
-  return { id: rowId, displayIndex: displayRowIndexById(rowId), sourceIndex: rowId, data: rowDataWithChanges(row, rowId), isNew: false, isDeleted: deletedRows.value.has(rowId), isDirtyCol: dirtyColumnsForRow(dirty, props.result.columns.length), status: dirty?.size ? "edited" : "clean" };
+  return sourceRowItem({ id: rowId, displayIndex: displayRowIndexById(rowId), sourceIndex: rowId, isNew: false }, row, dirtyRows.value.get(rowId), deletedRows.value.has(rowId), cleanDirtyColumns.value);
 }
 
 function canReplaceGridCell(item: RowItem | undefined, col: number): boolean {
@@ -12737,6 +12679,25 @@ async function cutSelection() {
   }
 }
 
+function selectedStoredRowIndex(): number | undefined {
+  if (hasColumnSelection.value || isSelectingAll.value) return;
+
+  let row: RowItem | undefined;
+  if (hasRowSelection.value) {
+    if (selectedRowIds.value.size !== 1) return;
+    const rowId = selectedRowIds.value.values().next().value;
+    if (rowId !== undefined) row = getRowItem(rowId);
+  } else if (selectedCellKeys.value.size) {
+    const indexes = selectedCellMatrix.value?.rowIndexes;
+    if (indexes?.length === 1) row = displayItemAt(indexes[0]!);
+  } else {
+    const range = selectedRange.value;
+    if (range && range.startRow === range.endRow) row = displayItemAt(range.startRow);
+  }
+
+  return row && !row.isDeleted ? row.sourceIndex : undefined;
+}
+
 function currentSelectedCellPosition() {
   const range = selectedRange.value;
   if (!range) return null;
@@ -12796,7 +12757,7 @@ function scrollGridColumnForSearch(visibleColIdx: number) {
 function scrollGridColumnIntoView(visibleColIdx: number) {
   const scroller = gridRef.value?.querySelector<HTMLElement>(".data-grid-scroller");
   if (!scroller) return;
-  // 冻结列始终可见，不需要滚动
+  // Frozen columns are always visible and never need scrolling
   if (visibleColIdx < frozenColumnCount.value) return;
   const colLeft = columnContentOffsetLeft(visibleColIdx);
   const colRight = colLeft + (renderedColumnWidths.value[visibleColIdx] ?? 0);
@@ -12904,9 +12865,12 @@ function selectedTransposeRowIndex(): number | null {
     const item = displayItemAt(lastSelectedRowIndex);
     if (item && selectedRowIds.value.has(item.id)) return lastSelectedRowIndex;
   }
-  const selectedRowIndex = displayRowRefs.value.findIndex((row) => selectedRowIds.value.has(row.id));
-  if (selectedRowIndex >= 0) return selectedRowIndex;
-  return null;
+  let first: number | null = null;
+  for (const id of selectedRowIds.value) {
+    const index = displayRowIndexById(id);
+    if (index >= 0 && (first === null || index < first)) first = index;
+  }
+  return first;
 }
 
 function currentTransposeRequestedRowIndex(): number {
@@ -12923,7 +12887,7 @@ function toggleKeyboardTranspose(): boolean {
     showTranspose: showTranspose.value,
     transposeRowIndex: transposeRowIndex.value,
     requestedRowIndex,
-    rowIds: displayRowRefs.value.map((ref) => ref.id),
+    rowIds: displayRowModel.value.ids(),
     selectedRowIds: selectedRowIds.value,
     selectedRange: selectedRange.value,
   });
@@ -13188,7 +13152,7 @@ async function saveGridChangesFromShortcut() {
   return true;
 }
 
-/// datetime/date/time 单元格编辑器会吃掉自身按键，保存快捷键由它转发成 save 事件后在这里补上保存（#10515）。
+/// datetime/date/time cell editors swallow their own keys; they forward the save shortcut as a save event and the save is completed here (#10515).
 async function onTemporalCellEditorSave() {
   await nextTick();
   if (await saveGridChangesFromShortcut()) {
@@ -13246,34 +13210,34 @@ function openCellDetailSearch(): boolean {
   return getDetailEditor()?.openSearch() || cellDetailPanelRef.value?.openSearch() || false;
 }
 
-// #11634：光标停在当前显示的最后一行时，再按一次下键 = 「新增行」（固定追加到结果末尾，
-// 不跟随工具栏的插入位置设置）。只有「本来就会被 clamp 成空操作」的那次下键会走到这里，
-// 所以已有的移动语义（含 Shift 扩展、转置、多格选区）完全不受影响。
+// #11634: with the cursor on the last displayed row, pressing Down again = "add row" (always appended to the end of the result,
+// ignoring the toolbar insert-position setting). Only the Down press that would otherwise be clamped into a no-op reaches here,
+// so existing movement semantics (Shift extend, transpose, multi-cell selections) are unaffected.
 function addRowFromArrowDown(): boolean {
-  // gridClipboardActive 与 insertRows → prepareGridRows 的准入条件保持一致：网格非活动（KeepAlive 隐藏）
-  // 时不消费按键，避免出现「吃掉了下键却没有新增」的情况。
+  // gridClipboardActive matches the admission check of insertRows → prepareGridRows: when the grid is inactive (hidden by KeepAlive)
+  // the key is not consumed, so Down is never "swallowed without adding a row".
   if (!canInsertRows.value || isSaving.value || isConditionalUpdateActive.value || rowPreparationController || !gridClipboardActive) return false;
   if (isTransposeMode.value || editingCell.value) return false;
   if (hasRowSelection.value || hasColumnSelection.value || selectedCellCount.value !== 1) return false;
   const position = currentSelectedCellPosition();
   if (!position || position.rowIndex !== displayRowCount.value - 1) return false;
-  // 快速录入的草稿行本身就在末尾，它已经是「待录入行」；再加一行会凭空多出第二个空行。
-  // 注意：草稿行不进 selectedCellCount（useDataGridSelection 的计数语义会跳过 draft 行），
-  // 所以上面「单格选中」的条件通常已经拦住了它；这里保留一次显式判定作为第二道保险，
-  // 避免将来放宽选择语义后下键突然在草稿行上追加 pending 行。
+  // A quick-entry draft row is already at the end and is already the "row to fill in"; adding another would create a second empty row.
+  // Note: draft rows don't count toward selectedCellCount (useDataGridSelection's counting skips draft rows),
+  // so the "single cell selected" check above usually stops it already; this explicit check is a second safeguard
+  // in case selection semantics are relaxed later and Down suddenly appends a pending row on a draft row.
   if (displayItemAt(position.rowIndex)?.isDraft) return false;
   void insertRows(1, "end");
   return true;
 }
 
-// #11634：网格焦点下的 Esc（单元格编辑器内的 Esc 由 cancelEdit 处理，两段式）。
-// 顺序对齐 DBeaver 的 ESC = Reset cell changes：先撤掉「刚新增且从未写入」的整行，
-// 再把单格的待保存改动回退为原值。多格 / 整行 / 整列选区不参与：一次 Esc 不应抹掉一整片改动。
+// #11634: Esc with grid focus (Esc inside the cell editor is handled by cancelEdit, in two stages).
+// The order follows DBeaver's ESC = Reset cell changes: first drop a whole row that was just added and never written,
+// then revert a single cell's pending change to its original value. Multi-cell / whole-row / whole-column selections are excluded: one Esc shouldn't wipe a whole block of changes.
 function cancelPendingRowOrRestoreCell(): boolean {
   if (isTransposeMode.value || editingCell.value || !effectiveEditable.value) return false;
-  // 保存进行中不得改动待提交状态：这一轮保存的快照已经捕获了当前值，此刻回退只会让用户以为
-  // 改动被撤销，数据库仍会写入（同层的 stageCellReplacements / rowPreparationIsCurrent 都做了
-  // 同样的 !isSaving 门槛）。
+  // Pending state must not change while a save is in progress: this save's snapshot already captured the current values, so reverting now would only make the user think
+  // the change was undone while the database still writes it (stageCellReplacements / rowPreparationIsCurrent at the same level use
+  // the same !isSaving gate).
   if (isSaving.value) return false;
   if (hasRowSelection.value || hasColumnSelection.value || selectedCellCount.value !== 1) return false;
   const position = currentSelectedCellPosition();
@@ -13404,6 +13368,11 @@ async function handleGridActionKeydown(event: KeyboardEvent) {
     return;
   }
   if (isTransposeMode.value) {
+    if (transposeCanBrowseSingleRecord.value && !editingCell.value && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      transposeNav(event.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
     if (event.key === "ArrowUp" && moveSelectedCell(0, -1, event.shiftKey)) {
       event.preventDefault();
       return;
@@ -13425,8 +13394,8 @@ async function handleGridActionKeydown(event: KeyboardEvent) {
       return;
     }
   }
-  // 两者都只在该按键本来是空操作/无绑定时才消费（下键在最后一行被 clamp；Esc 在网格上原本无绑定），
-  // 因此不会与上面的可配置快捷键、转置分支以及下面的常规移动产生竞争。
+  // Both only consume the key when it would otherwise be a no-op/unbound (Down is clamped on the last row; Esc has no grid binding),
+  // so they don't compete with the configurable shortcuts above, the transpose branch, or the regular movement below.
   if (event.key === "ArrowDown" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && addRowFromArrowDown()) {
     event.preventDefault();
     event.stopPropagation();
@@ -13649,9 +13618,9 @@ async function importDetailBinaryValue(detail: DataGridCellDetail | null) {
   if (!detail || !canImportDetailBinaryValue(detail)) return;
   try {
     const bytes = await openBinaryCellFile();
-    if (!bytes) return;
+    if (!bytes || !(await hydrateLargeValueCell(detail.rowId, detail.colIndex))) return;
     const value = binaryCellBytesToHexValue(bytes);
-    applyCellValue(detail.rowId, detail.colIndex, value);
+    applyCellValue(detail.rowId, detail.colIndex, value, { binaryFileImport: true });
     if (activeCellDetail.value?.rowId === detail.rowId && activeCellDetail.value.colIndex === detail.colIndex) {
       detailEditValue.value = value;
       detailEditOriginalValue.value = value;
@@ -13941,7 +13910,7 @@ async function copyColumnDetailFieldValue(field: DataGridCellDetail) {
 function captureTransposeSelection() {
   const ids = new Set<number>();
   const addIndex = (index: number) => {
-    const row = displayRowRefs.value[index];
+    const row = displayRowModel.value.at(index);
     if (row) ids.add(row.id);
   };
   if (hasRowSelection.value) {
@@ -13975,10 +13944,16 @@ watch(
 
 // Layout positions are dense, while cell operations retain original display indexes.
 const transposeScopeRecordIndexes = computed(() => {
+  if (!showTranspose.value) return [];
   if (multiRowTranspose.value || !transposeSelectedRowIds.value) return Array.from({ length: displayRowCount.value }, (_, index) => index);
   return selectedRowIdsAsDisplayIndexes(transposeSelectedRowIds.value).sort((a, b) => a - b);
 });
 const transposeActivePosition = computed(() => transposeScopeRecordIndexes.value.indexOf(transposeRowIndex.value ?? -1));
+const transposeCanBrowseSingleRecord = computed(() => !multiRowTranspose.value && transposeSelectedRowIds.value?.size === 1);
+const transposeNavigation = computed(() => {
+  if (transposeCanBrowseSingleRecord.value) return { index: transposeScopeRecordIndexes.value[0] ?? -1, count: displayRowCount.value };
+  return { index: transposeActivePosition.value, count: transposeScopeRecordIndexes.value.length };
+});
 
 watch(transposeScopeRecordIndexes, (indexes) => {
   if (!showTranspose.value) return;
@@ -14010,33 +13985,24 @@ function getTransposeRecordWidth(recordIndex: number): number {
   return transposeRecordWidths.value[recordIndex] ?? defaultTransposeRecordWidth(columnWidthDensity.value);
 }
 
-function ensureTransposeRecordWidths(count: number) {
-  if (transposeRecordWidths.value.length === count) return;
+function ensureTransposeRecordWidths(count: number, refresh = false) {
+  if (!refresh && transposeRecordWidths.value.length === count) return;
   transposeManualRecordWidthIndexes.value = new Set([...transposeManualRecordWidthIndexes.value].filter((index) => index < count));
   transposeRecordWidths.value = transposeRecordWidthsForDensity({
-    records: Array.from({ length: count }, (_, index) => displayItemAt(index)?.data ?? []),
+    records: { length: count, read: (index) => displayItemAt(index)?.data ?? [] },
     density: columnWidthDensity.value,
     previousWidths: transposeRecordWidths.value,
     manualWidthIndexes: transposeManualRecordWidthIndexes.value,
   });
 }
 
-function estimatedTransposeRecordWidth(): number {
-  return averageTransposeRecordWidth(transposeRecordWidths.value, columnWidthDensity.value);
-}
+const estimatedTransposeRecordWidth = computed(() => averageTransposeRecordWidth(transposeRecordWidths.value, columnWidthDensity.value));
 
-watch(
-  () => displayRowCount.value,
-  (count) => ensureTransposeRecordWidths(count),
-);
-watch(columnWidthDensity, () => {
-  // Explicit pixel widths are user overrides; only auto-sized columns follow density changes.
-  transposeRecordWidths.value = transposeRecordWidthsForDensity({
-    records: Array.from({ length: displayRowCount.value }, (_, index) => displayItemAt(index)?.data ?? []),
-    density: columnWidthDensity.value,
-    previousWidths: transposeRecordWidths.value,
-    manualWidthIndexes: transposeManualRecordWidthIndexes.value,
-  });
+watch([showTranspose, displayRowCount, columnWidthDensity], ([active, count, density], [wasActive, , previousDensity]) => {
+  if (!active) return;
+  // Auto-sizing reads cell contents. Ordinary grids must never do this work.
+  // Manual widths remain in force across density changes.
+  ensureTransposeRecordWidths(count, !wasActive || density !== previousDensity);
   nextTick(updateTransposeViewport);
 });
 const transposePinnedWidthOverride = ref<number | null>(null);
@@ -14064,7 +14030,7 @@ const transposeRecordWindow = computed(() =>
     scrollLeft: transposeScrollLeft.value,
     viewportWidth: transposeViewportWidth.value,
     pinnedWidth: transposePinnedWidth.value,
-    recordWidth: estimatedTransposeRecordWidth(),
+    recordWidth: estimatedTransposeRecordWidth.value,
     recordOffsets: transposeRecordOffsets.value,
     overscan: 2,
   }),
@@ -14076,10 +14042,18 @@ const activeTransposeRecordIndexes = computed(() => {
 const transposeBeforeSpacerWidth = computed(() => transposeRecordWindow.value.beforeWidth);
 const transposeAfterSpacerWidth = computed(() => transposeRecordWindow.value.afterWidth + transposeEndSpacerWidth.value);
 const transposeColumnSortDirection = ref<"asc" | "desc" | null>(null);
+const activeTransposeItems = computed(() => {
+  const items = new Map<number, RowItem>();
+  for (const index of activeTransposeRecordIndexes.value) {
+    const item = displayItemAt(index);
+    if (item) items.set(index, item);
+  }
+  return items;
+});
 const transposeRows = computed(() => {
   const rows = buildVisibleTransposeRows({
     columns: visibleColumns.value,
-    records: displayRowRefs.value.map((_, index) => displayItemAt(index)?.data ?? []),
+    records: (index) => activeTransposeItems.value.get(index)?.data,
     recordIndexes: activeTransposeRecordIndexes.value,
     valueIndexes: visibleColumnIndexes.value,
     types: visibleColumnTypes.value.map((type) => (type ? shortTypeName(compactHeaderColumnType(type)) : "")),
@@ -14202,7 +14176,7 @@ function scrollTransposeRecordIntoView(rowIndex: number, alignment: TransposeScr
         totalRecords: transposeScopeRecordIndexes.value.length,
         viewportWidth: measuredEl.clientWidth,
         pinnedWidth: transposePinnedWidth.value,
-        recordWidth: estimatedTransposeRecordWidth(),
+        recordWidth: estimatedTransposeRecordWidth.value,
         recordOffsets: transposeRecordOffsets.value,
         currentScrollLeft: measuredEl.scrollLeft,
         alignment,
@@ -14351,7 +14325,7 @@ function openContextTranspose() {
     showTranspose: showTranspose.value,
     transposeRowIndex: transposeRowIndex.value,
     requestedRowIndex,
-    rowIds: displayRowRefs.value.map((ref) => ref.id),
+    rowIds: displayRowModel.value.ids(),
     selectedRowIds: selectedRowIds.value,
     selectedRange: selectedRange.value,
   });
@@ -14439,8 +14413,22 @@ function moveTransposeRecordSelection(delta: number): boolean {
   return true;
 }
 
-function transposeNav(delta: number) {
-  moveTransposeRecordSelection(delta);
+function transposeNav(delta: DataGridDetailNavigationDelta) {
+  if (!transposeCanBrowseSingleRecord.value) {
+    moveTransposeRecordSelection(delta);
+    return;
+  }
+
+  const { index, count } = transposeNavigation.value;
+  const next = adjacentDataGridDetailIndex(index, delta, count);
+  const row = next === null ? undefined : displayItemAt(next);
+  if (next === null || !row) return;
+
+  // Move the selection with the visible record so row actions cannot target a hidden record.
+  transposeSelectedRowIds.value = new Set([row.id]);
+  transposeRowIndex.value = next;
+  invalidateContextMenuTarget();
+  selectRow(next);
 }
 
 watch(isTransposeMode, (active) => {
@@ -14546,13 +14534,18 @@ watch(
       } else {
         if (!props.result.truncated && props.result.has_more !== true && (props.result.has_more === false || props.result.rows.length < reloadLimit)) {
           infiniteScrollAllLoaded = true;
+          loadAllRowsActive.value = true;
         }
         selectAndRevealLastLoadedRow();
       }
     } else {
       infiniteScrollAllLoaded = false;
     }
-    if (getResetScrollAfterResult()) {
+    // A load-all replacement already schedules a scroll to the last row.
+    // A second scroll on the same animation frame would send it back to the top.
+    if (reloadedFromFirstRow) {
+      clearResetScrollAfterResult();
+    } else if (getResetScrollAfterResult()) {
       clearResetScrollAfterResult();
       resetGridVerticalScroll();
     } else if (!inPlaceRefreshPending) {
@@ -14601,7 +14594,7 @@ async function copyHeaderColumn() {
   await copyText(contextHeaderColumn.value);
 }
 
-// 显式多选的列名（按显示顺序）；仅用于表头「复制选中列名」
+// Explicitly multi-selected column names (in display order); only used by the header's "Copy selected column names"
 const selectedColumnNamesForCopy = computed(() => {
   return [...selectedColumnIndexes.value]
     .sort((a, b) => a - b)
@@ -14658,7 +14651,7 @@ function copyContextColumnMetadata() {
   void copyText(formatDataGridColumnMetadataForCopy(rows));
 }
 
-// 「复制列注释」的目标列：显式多选时按选中列，否则用右键命中的那列。
+// Target columns for "Copy column comments": the selected columns when explicitly multi-selected, otherwise the right-clicked column.
 function contextCommentActualColumnIndexes(): number[] {
   if (contextHeaderColumnIndex.value === null) return [];
   const visibleIdx = contextHeaderVisibleColIdx.value;
@@ -14668,7 +14661,7 @@ function contextCommentActualColumnIndexes(): number[] {
   return [contextHeaderColumnIndex.value];
 }
 
-// 只有解析到非空注释才提供入口：无元数据或聚合/别名列的注释为空，给一个永远复制空的菜单项只会误导。
+// Only offer the entry when a non-empty comment resolves: without metadata, or for aggregate/alias columns, comments are empty, and a menu item that always copies nothing is misleading.
 const contextCopyableColumnComments = computed(() =>
   contextCommentActualColumnIndexes()
     .map((actualIdx) => resolvedColumnComment(props.result.columns[actualIdx] ?? "", actualIdx))
@@ -14688,7 +14681,6 @@ async function copyColumnHeaderComment(column: string, actualIdx: number) {
 }
 
 const contextAlterTargetColumns = computed(() => {
-  if (tableStructureCapabilities.value.alterStrategy !== "direct") return [];
   return resolveDataGridAlterTargetColumns({
     contextHeaderColumn: contextHeaderColumn.value,
     contextHeaderColumnIndex: contextHeaderColumnIndex.value,
@@ -14701,11 +14693,12 @@ const contextAlterTargetColumns = computed(() => {
   });
 });
 
-const canCopyAlterColumnSql = computed(() => contextAlterTargetColumns.value.length > 0);
+const canCopyAlterColumnSql = computed(() => tableStructureCapabilities.value.alterStrategy === "direct" && contextAlterTargetColumns.value.length > 0);
+const canCopyAddColumnSql = computed(() => isResultsContext.value && tableStructureCapabilities.value.addColumn && contextAlterTargetColumns.value.length > 0);
 
-async function copyAlterColumnSql() {
+async function copyAlterColumnSql(operation: "alter" | "add") {
+  if (!(operation === "add" ? canCopyAddColumnSql.value : canCopyAlterColumnSql.value) || !props.tableMeta) return;
   const targetColumns = contextAlterTargetColumns.value;
-  if (targetColumns.length === 0 || !props.tableMeta) return;
 
   const tableMeta = props.tableMeta;
   const databaseType = resolvedDatabaseType.value;
@@ -14716,6 +14709,7 @@ async function copyAlterColumnSql() {
   const sqlPromise = (async () => {
     const identifierQuote = connectionId ? (databaseType === "kingbase" ? ((await connectionStore.ensureConnectionIdentifierQuote?.(connectionId, database)) ?? connectionStore.connectionIdentifierQuote?.(connectionId)) : connectionStore.connectionIdentifierQuote?.(connectionId)) : undefined;
     return buildDataGridMultiColumnAlterSql({
+      operation,
       columns: targetColumns,
       databaseType,
       driverProfile,
@@ -15608,9 +15602,9 @@ async function refreshActiveTableInfo() {
   }
 }
 
-// 手动刷新会重新发布 tableMeta（例如 catalog/database 从 undefined 变成具体值），
-// 但表身份没有变化。此时清空 indexes 会让表头索引标识闪断（#12093），所以同表刷新
-// 只把缓存标记为过期、保留当前标识直到新结果返回，只有真正切换表才清空。
+// A manual refresh republishes tableMeta (e.g. catalog/database goes from undefined to a concrete value),
+// but the table identity is unchanged. Clearing indexes here would make the header index markers flicker (#12093), so a same-table refresh
+// only marks the cache stale and keeps the current markers until new results arrive; only a real table switch clears them.
 let lastMetadataIndexTableIdentity = currentIndexTableIdentity.value;
 watch(
   () => [props.connectionId, props.database, props.tableMeta?.database, props.tableMeta?.catalog, props.tableMeta?.schema, props.tableMeta?.tableName],
@@ -15665,7 +15659,7 @@ watch(
     dorisLayoutRequestGeneration.value += 1;
     isPartitionedTable.value = false;
     partitionStatusResolved.value = false;
-    // 表身份变更后，主动触发索引加载，确保索引指示器在切换表后立即可见
+    // After the table identity changes, trigger index loading so the index indicators show right after switching tables
     if (showIndexIndicatorsInHeader.value && canShowTableIndexes.value && currentIndexTableIdentity.value) {
       void fetchIndexes();
     }
@@ -15694,7 +15688,7 @@ watch(
   { immediate: true },
 );
 
-// ---- 外键单元格跳转 ----
+// ---- Foreign-key cell navigation ----
 const columnForeignKeyMap = computed(() => buildColumnForeignKeyMap(foreignKeys.value));
 const foreignKeyNavigationEnabled = computed(() => !!props.connectionId && !!props.tableMeta?.tableName && tableMetadataCapabilities.value.foreignKeys);
 const resolvedForeignKeySourceColumns = computed(() =>
@@ -15858,7 +15852,7 @@ watch(
 function canvasCellForeignKey(rowIndex: number, actualColIdx: number): ForeignKeyInfo | null {
   const association = cellForeignKeyAssociation(actualColIdx);
   if (!association) return null;
-  const item = displayItems.value[rowIndex];
+  const item = displayItemAt(rowIndex);
   if (!item) return null;
   const cells = foreignKeyAssociationCells({
     association,
@@ -15870,8 +15864,8 @@ function canvasCellForeignKey(rowIndex: number, actualColIdx: number): ForeignKe
   return cells ? association.foreignKey : null;
 }
 
-// 外键跳转按钮需要 FK 元数据：表身份就绪即后台加载（fetchForeignKeys 自带去重，
-// 上方 reset watch 先清旧表状态）
+// The FK navigation button needs FK metadata: load it in the background once the table identity is ready (fetchForeignKeys dedupes;
+// the reset watch above clears the old table's state first)
 watch(
   () => [props.connectionId, props.database, props.tableMeta?.catalog, props.tableMeta?.schema, props.tableMeta?.tableName],
   () => {
@@ -15883,7 +15877,7 @@ watch(
 /** Referenced table and the WHERE condition that selects the row a foreign-key cell points to. */
 async function foreignKeyReferenceTarget(rowIndex: number, actualColIdx: number) {
   const association = cellForeignKeyAssociation(actualColIdx);
-  const item = displayItems.value[rowIndex];
+  const item = displayItemAt(rowIndex);
   if (!association || !item || !props.connectionId) return null;
   let cells = foreignKeyAssociationCells({
     association,
@@ -15935,7 +15929,7 @@ async function navigateToForeignKeyCell(rowIndex: number, actualColIdx: number) 
   }
 }
 
-// ---- 单元格详情面板的“引用行”标签：就地预览外键指向的那一行 ----
+// ---- "Referenced row" tab in the cell detail panel: previews the row a foreign key points to in place ----
 const idleForeignKeyRowPreview = (): ForeignKeyRowPreviewState => ({ status: "idle", table: "", columns: [], row: [], message: "" });
 const foreignKeyRowPreview = ref<ForeignKeyRowPreviewState>(idleForeignKeyRowPreview());
 let foreignKeyRowPreviewGeneration = 0;
@@ -16077,7 +16071,7 @@ function onDdlResizeEnd() {
 
 function onDetailResizeStart(event: MouseEvent) {
   isResizingDetail.value = true;
-  // 底部布局拖顶部边缘(垂直/clientY),右侧布局拖左边缘(水平/clientX)
+  // Bottom layout drags the top edge (vertical/clientY), right layout drags the left edge (horizontal/clientX)
   detailResizeStartY = cellDetailPanelIsBottom.value ? event.clientY : event.clientX;
   detailResizeStartHeight = detailPanelHeight.value;
   document.body.classList.add("select-none", cellDetailPanelIsBottom.value ? "cursor-row-resize" : "cursor-col-resize");
@@ -16198,6 +16192,7 @@ onActivated(() => {
   autoRefresh.start();
 });
 onDeactivated(() => {
+  if (sqlPreviewMode.value === "dialog") closeSqlPreview();
   gridClipboardActive = false;
   binaryTextPreviewDetail.value = null;
   pendingColumnOrder.value = null;
@@ -16408,7 +16403,7 @@ watch(
 
 function focusGrid(): boolean {
   if (!gridRef.value || visibleColumns.value.length === 0) return false;
-  if (displayItems.value.length > 0 && !hasCellSelection.value && !hasRowSelection.value && !hasColumnSelection.value) {
+  if (displayRowCount.value > 0 && !hasCellSelection.value && !hasRowSelection.value && !hasColumnSelection.value) {
     selectSingleCell(0, 0);
     scrollCellIntoView(0, 0);
   }
@@ -16417,6 +16412,7 @@ function focusGrid(): boolean {
 }
 
 defineExpose({
+  visibleSourceIndexes: () => displayRowRefs.value.flatMap((row) => ("sourceIndex" in row ? [row.sourceIndex] : [])),
   focusGrid,
   copyActiveResult,
   exportMenuItems,
@@ -16449,9 +16445,11 @@ defineExpose({
   editSelectedCell,
   selectSingleCell,
   selectRow,
+  selectedStoredRowIndex,
   hasRowSelection,
   displayItems,
   hasPendingChanges,
+  hasPendingDataEditorDraft,
   showDeleteRowConfirm,
   pendingDeleteRowIds,
   openGoToColumn,
@@ -16475,6 +16473,7 @@ defineExpose({
   savePreviewColumnOrder,
   resetColumnOrder,
   autoFitAllColumns,
+  selectedActualColumnIndexes: computed(() => selectedVisibleColumnIndexes().map(actualColumnIndex)),
   setColumnWidths,
   resetColumnWidths,
   hasUserSizedColumns,
@@ -16686,7 +16685,7 @@ function buildExtractorContextItems(destination: "copy" | "export" = "copy"): Co
         action: () => {
           // One-off use of the chosen format; do NOT persist it as the default —
           // the saved default stays controlled by the toolbar/settings dialog.
-          const wholeQueryResult = extractor === "sql-updates" && isResultsContext.value && props.databaseType === "mysql" && props.fullExportResult && !hasCompleteLocalResult.value && isSelectingAll.value && selectedCellCount.value === visibleDisplayItems.value.length * visibleColumns.value.length;
+          const wholeQueryResult = extractor === "sql-updates" && isResultsContext.value && props.databaseType === "mysql" && props.fullExportResult && !hasCompleteLocalResult.value && isSelectingAll.value && selectedCellCount.value === displayRowCount.value * visibleColumns.value.length;
           const scope = wholeQueryResult ? "result" : "selection";
           const fieldOrder = destination === "export" && extractor === "markdown" && isTransposeMode.value ? transposeRows.value.map((row) => row.columnIndex) : undefined;
           void (destination === "copy" ? copyWithExtractor(extractor) : exportWithExtractor(extractor, undefined, scope, fieldOrder));
@@ -16967,6 +16966,7 @@ const gridContextMenuItems = computed<CellMenuItem[]>(() => {
       headerColumn: !!contextHeaderColumn.value,
       contextColumn: !!contextColumn.value,
       canCopyAlterSql: canCopyAlterColumnSql.value,
+      copyAddColumnItem: canCopyAddColumnSql.value ? { label: t("grid.copyAddColumnSql"), action: () => copyAlterColumnSql("add"), icon: CopyPlus } : undefined,
       canCopyMetadata: true,
       canCopyComment: contextCopyableColumnComments.value.length > 0,
       canFilter: canUseWhereSearch.value || canClientFilterResult.value,
@@ -17025,7 +17025,7 @@ const gridContextMenuItems = computed<CellMenuItem[]>(() => {
         copyComment: copyContextColumnComment,
         copyNames: openCopyAllColumnNamesDialog,
         details: openContextColumnDetailDialog,
-        copyAlterSql: copyAlterColumnSql,
+        copyAlterSql: () => copyAlterColumnSql("alter"),
         copyMetadata: copyContextColumnMetadata,
         sort: applyContextSort,
         clearRememberedColumnWidths: () => {
@@ -17228,8 +17228,8 @@ const gridContextMenuItems = computed<CellMenuItem[]>(() => {
         : []),
     ],
     previewItems,
-    // 右键刷新：与工具栏刷新按钮/Mod+R 走同一个 onToolbarRefresh，方便
-    // 习惯 Navicat 等工具在数据页右键刷新的用户（#7273）。
+    // Context-menu refresh: uses the same onToolbarRefresh as the toolbar refresh button/Mod+R, for
+    // users used to right-clicking to refresh the data page in tools like Navicat (#7273).
     [
       { label: "", separator: true },
       {
@@ -17254,6 +17254,16 @@ function currentGridContextMenuItems(): ContextMenuItem[] {
   return arranged;
 }
 
+function openGridSurfaceContextMenu(event: MouseEvent, openContextMenu: (event: MouseEvent, itemsOverride?: ContextMenuItem[]) => void) {
+  const target = event.target;
+  const blankTableArea = props.context === "table-data" && !contextCell.value && !contextHeaderColumn.value && target instanceof Element && !!target.closest(".data-grid-scroller, .transpose-grid-scroller");
+  if (blankTableArea && canInsertRows.value) {
+    openContextMenu(event, [{ label: t("grid.addRow"), icon: Plus, disabled: isSaving.value, action: addRow }, { label: "", separator: true }, ...currentGridContextMenuItems()]);
+    return;
+  }
+  openContextMenu(event);
+}
+
 function gridSnapshotVisibleColumnIndexes(): number[] {
   if (selectedCellMatrix.value) return selectedCellMatrix.value.columnIndexes.slice();
   if (selectedCellKeys.value.size > 0) {
@@ -17270,7 +17280,7 @@ function openGridSnapshot() {
   const selection = rowSelection
     ? {
         columns: visibleColumns.value,
-        rows: visibleDisplayItems.value.filter((item) => selectedRows!.has(item.id)).map((item) => item.data),
+        rows: displayRowRefs.value.filter((ref) => selectedRows!.has(ref.id)).map((ref) => visibleRowData(rowItemFromDisplayRef(ref).data)),
       }
     : (selectedCellMatrix.value ?? selectedCells.value);
   if (!selection.columns.length || !selection.rows.length) return;
@@ -17324,7 +17334,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
       </div>
     </div>
     <CustomContextMenu :items="currentGridContextMenuItems" @open="onGridContextMenuOpen" @close="onGridContextMenuClose" v-slot="{ onContextMenu }">
-      <div v-if="hasData || canShowWhereSearch" class="flex-1 flex flex-col overflow-hidden" @contextmenu="onContextMenu">
+      <div v-if="hasData || canShowWhereSearch" class="flex-1 flex flex-col overflow-hidden" @mousedown="gridScrollbarsRuntime.startRightDrag($event, isTransposeMode ? transposeScrollElement() : undefined)" @contextmenu="openGridSurfaceContextMenu($event, onContextMenu)">
         <!-- Search bar -->
         <!-- Leave real vertical space around the 28px controls instead of fitting them against the border. -->
         <div
@@ -17376,6 +17386,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                   :where-pane-ratio="dataGridWhereRatio"
                   :columns="whereFilterColumns"
                   :quick-builder-columns="quickBuilderColumns"
+                  :date-time-columns="filterDateTimeColumns"
                   :comment-by-column="columnCommentMap"
                   :condition-columns="conditionColumns"
                   :identifier-quote="conditionIdentifierQuote"
@@ -17566,6 +17577,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
           :rules="structuredFilterRules"
           :columns="filterBuilderColumnOptions"
           :filtered-columns="filteredFilterBuilderColumnOptions"
+          :date-time-columns="filterDateTimeColumns"
           :comment-by-column="columnCommentMap"
           :mode-options="filterModeOptions"
           :column-search="filterBuilderColumnSearch"
@@ -17606,6 +17618,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
           :rules="structuredFilterRules"
           :columns="filterBuilderColumnOptions"
           :filtered-columns="filteredFilterBuilderColumnOptions"
+          :date-time-columns="filterDateTimeColumns"
           :comment-by-column="columnCommentMap"
           :mode-options="filterModeOptions"
           :column-search="filterBuilderColumnSearch"
@@ -17704,6 +17717,15 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
           </div>
         </div>
 
+        <div v-if="duplicateColumnMappings && !duplicateWarningDismissed" role="status" class="flex shrink-0 items-center gap-2 border-b border-amber-500/25 bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
+          <AlertTriangle class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="shrink-0 font-medium">{{ t("grid.duplicateColumnTitle") }}</span>
+          <code class="truncate rounded bg-amber-500/10 px-1.5 py-0.5" :title="duplicateColumnMappings">{{ duplicateColumnMappings }}</code>
+          <span class="shrink-0 text-muted-foreground">{{ t("grid.duplicateColumnDisplay") }}</span>
+          <button type="button" class="ml-auto shrink-0 rounded p-0.5 hover:bg-amber-500/15" :aria-label="t('grid.dismiss')" @click="duplicateWarningDismissed = true">
+            <X class="size-3.5" />
+          </button>
+        </div>
         <!-- Truncation warning banner -->
         <div v-if="showTruncationWarning" class="shrink-0 px-3 py-1 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
           <span>{{ t(truncationHintKey, { count: result.rows.length }) }}</span>
@@ -17744,7 +17766,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
               "
               @hover-suggestion="suggestionIndex = $event"
             />
-            <ErrorBanner v-if="isErrorResult" variant="centered" :message="errorMessage">
+            <ErrorBanner v-if="isErrorResult" variant="centered" :message="errorMessage" :hint="errorHint">
               <template #actions>
                 <slot name="error-actions" :error-message="errorMessage" />
               </template>
@@ -17771,10 +17793,10 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                 >
                   <TableProperties class="w-3 h-3" />
                 </Button>
-                <Button variant="ghost" size="icon" class="h-5 w-5" :disabled="transposeActivePosition <= 0" @click="transposeNav(-1)">
+                <Button variant="ghost" size="icon" class="h-5 w-5" :disabled="transposeNavigation.index <= 0" @click="transposeNav(-1)">
                   <ChevronLeft class="w-3 h-3" />
                 </Button>
-                <Button variant="ghost" size="icon" class="h-5 w-5" :disabled="transposeActivePosition >= transposeScopeRecordIndexes.length - 1" @click="transposeNav(1)">
+                <Button variant="ghost" size="icon" class="h-5 w-5" :disabled="transposeNavigation.index < 0 || transposeNavigation.index >= transposeNavigation.count - 1" @click="transposeNav(1)">
                   <ChevronRight class="w-3 h-3" />
                 </Button>
                 <Button variant="ghost" size="icon" class="h-5 w-5" @click="closeTranspose">
@@ -17830,7 +17852,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                       @click="selectTransposeRecord(recordIndex, $event)"
                       @contextmenu="onTransposeRecordContext(recordIndex)"
                     >
-                      {{ rowNumberText(displayItems[recordIndex]) }}
+                      {{ rowNumberText(activeTransposeItems.get(recordIndex)!) }}
                       <div data-grid-transpose-record-resize-handle class="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary/30" @mousedown.stop="onTransposeRecordResizeStart(recordIndex, $event)" @dblclick.stop="autoFitTransposeRecord(recordIndex)" />
                     </div>
                     <div class="shrink-0" :style="{ width: `${transposeAfterSpacerWidth}px` }" />
@@ -17932,27 +17954,27 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                           {
                             'overflow-visible z-20 border-r-transparent': transposeCellEditorActive(cell.recordIndex, cell.valueIndex),
                             'overflow-hidden text-ellipsis whitespace-nowrap': !transposeCellEditorActive(cell.recordIndex, cell.valueIndex),
-                            'cell-selected': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && !displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
-                            'cell-selected-dirty': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
-                            'cell-selected--sparse': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && !displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
-                            'cell-selected-dirty--sparse': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
-                            'row-cell-selected': transposeRecordUsesSelectionVisual(cell.recordIndex) && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && !displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
-                            'row-cell-selected-dirty': transposeRecordUsesSelectionVisual(cell.recordIndex) && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
+                            'cell-selected': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && !activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
+                            'cell-selected-dirty': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
+                            'cell-selected--sparse': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && !activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
+                            'cell-selected-dirty--sparse': transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
+                            'row-cell-selected': transposeRecordUsesSelectionVisual(cell.recordIndex) && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && !activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
+                            'row-cell-selected-dirty': transposeRecordUsesSelectionVisual(cell.recordIndex) && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex) && activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
                             'crosshair-row':
                               !!crosshairTarget?.columnCrosshair &&
                               cell.valueIndex === crosshairTarget.actualColIdx &&
                               !transposeRecordUsesSelectionVisual(cell.recordIndex) &&
-                              !displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex] &&
+                              !activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex] &&
                               !transposeCellIsSelected(cell.recordIndex, cell.valueIndex),
-                            'bg-primary/15': transposeRecordUsesActiveHighlight(cell.recordIndex) && !transposeRecordUsesSelectionVisual(cell.recordIndex) && !displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex] && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex),
-                            'bg-yellow-500/10 cell-dirty': displayItems[cell.recordIndex]?.isDirtyCol[cell.valueIndex],
+                            'bg-primary/15': transposeRecordUsesActiveHighlight(cell.recordIndex) && !transposeRecordUsesSelectionVisual(cell.recordIndex) && !activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex] && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex),
+                            'bg-yellow-500/10 cell-dirty': activeTransposeItems.get(cell.recordIndex)?.isDirtyCol[cell.valueIndex],
                             'bg-amber-200/60 dark:bg-amber-500/25': cellIsDuplicateHighlight(cell.recordIndex, cell.valueIndex),
                             'bg-sky-200/60 dark:bg-sky-500/25': cellIsNullHighlight(cell.recordIndex, cell.valueIndex),
                             'bg-yellow-200/60 dark:bg-yellow-500/20': cellIsSearchMatch(cell.recordIndex, cell.valueIndex),
                             'ring-2 ring-inset ring-yellow-500 bg-yellow-300/60 dark:bg-yellow-500/40': cellIsCurrentMatch(cell.recordIndex, cell.valueIndex),
                             'cursor-text': !isScrolling,
                             'hover:bg-gray-200 hover:text-foreground dark:hover:bg-gray-800':
-                              !isScrolling && canEditCellItem(displayItems[cell.recordIndex], cell.valueIndex) && !transposeRecordUsesSelectionVisual(cell.recordIndex) && !transposeRecordUsesActiveHighlight(cell.recordIndex) && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex),
+                              !isScrolling && canEditCellItem(activeTransposeItems.get(cell.recordIndex), cell.valueIndex) && !transposeRecordUsesSelectionVisual(cell.recordIndex) && !transposeRecordUsesActiveHighlight(cell.recordIndex) && !transposeCellIsSelected(cell.recordIndex, cell.valueIndex),
                           },
                         ]"
                         :style="{
@@ -17966,10 +17988,10 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                         @contextmenu="onTransposeCellContext(cell.recordIndex, cell.valueIndex, $event)"
                         @dblclick.stop="onTransposeCellDblClick(cell.recordIndex, cell.valueIndex, cell.display, $event)"
                       >
-                        <template v-if="readonlyTextCellMatches(displayItems[cell.recordIndex]?.id, cell.valueIndex)">
+                        <template v-if="readonlyTextCellMatches(activeTransposeItems.get(cell.recordIndex)?.id, cell.valueIndex)">
                           <DataGridReadonlyTextSelection :value="readonlyTextCell!.value" :expanded="readonlyTextCell!.expanded" @close="closeReadonlyCellTextSelection" @escape="escapeReadonlyCellTextSelection" />
                         </template>
-                        <template v-else-if="editingCell?.rowId === displayItems[cell.recordIndex]?.id && editingCell?.col === cell.valueIndex">
+                        <template v-else-if="editingCell?.rowId === activeTransposeItems.get(cell.recordIndex)?.id && editingCell?.col === cell.valueIndex">
                           <TemporalCellEditor
                             v-if="temporalEditorConfigForColumn(cell.valueIndex)"
                             v-model="editValue"
@@ -17982,12 +18004,12 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                             @save="onTemporalCellEditorSave"
                           />
                           <EnumCellEditor
-                            v-else-if="isBooleanGridCell(displayItems[cell.recordIndex], cell.valueIndex)"
+                            v-else-if="isBooleanGridCell(activeTransposeItems.get(cell.recordIndex), cell.valueIndex)"
                             v-model="booleanEditorModelValue"
                             :values="BOOLEAN_CELL_EDITOR_VALUES"
                             :display-values="booleanEditorDisplayValues"
                             :nullable="isBooleanGridColumnNullable(cell.valueIndex)"
-                            :initial-null="isGridCellInitialNull(displayItems[cell.recordIndex]?.id, cell.valueIndex)"
+                            :initial-null="isGridCellInitialNull(activeTransposeItems.get(cell.recordIndex)?.id, cell.valueIndex)"
                             cell-layout="transpose"
                             @cancel="cancelEdit"
                             @commit="commitBooleanGridEdit"
@@ -17997,13 +18019,13 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                             v-model="editValue"
                             :values="enumValuesForGridColumn(cell.valueIndex)"
                             :nullable="isEnumGridColumnNullable(cell.valueIndex)"
-                            :initial-null="isGridCellInitialNull(displayItems[cell.recordIndex]?.id, cell.valueIndex)"
+                            :initial-null="isGridCellInitialNull(activeTransposeItems.get(cell.recordIndex)?.id, cell.valueIndex)"
                             cell-layout="transpose"
                             @cancel="cancelEdit"
                             @commit="commitGridEdit"
                           />
                           <textarea
-                            v-else-if="cellUsesExpandedEditor(displayItems[cell.recordIndex]?.id, cell.valueIndex)"
+                            v-else-if="cellUsesExpandedEditor(activeTransposeItems.get(cell.recordIndex)?.id, cell.valueIndex)"
                             v-model="editValue"
                             data-expanded-cell-editor="true"
                             rows="1"
@@ -18040,8 +18062,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                           />
                         </template>
                         <template v-else>
-                          <template v-if="newRowCellPlaceholder(displayItems[cell.recordIndex], cell.valueIndex)">
-                            <span class="text-muted-foreground/70 italic">{{ firstLineCellDisplayValue(newRowCellPlaceholder(displayItems[cell.recordIndex], cell.valueIndex) ?? "", flatteningMultiLineEnabled) }}</span>
+                          <template v-if="newRowCellPlaceholder(activeTransposeItems.get(cell.recordIndex), cell.valueIndex)">
+                            <span class="text-muted-foreground/70 italic">{{ firstLineCellDisplayValue(newRowCellPlaceholder(activeTransposeItems.get(cell.recordIndex), cell.valueIndex) ?? "", flatteningMultiLineEnabled) }}</span>
                           </template>
                           <template v-else>{{ gridCellDisplayValue(cell.display, flatteningMultiLineEnabled, showWhitespaceEnabled) }}</template>
                           <div v-if="cellDetailButtonVisible(cell.recordIndex, cell.valueIndex)" class="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
@@ -18279,6 +18301,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                                     <SelectItem value="json-path">{{ t("grid.formatterJsonPath") }}</SelectItem>
                                     <SelectItem value="mask">{{ t("grid.formatterMask") }}</SelectItem>
                                     <SelectItem value="number">{{ t("grid.formatterNumber") }}</SelectItem>
+                                    <SelectItem value="enum-mapping">{{ t("grid.formatterEnumMapping") }}</SelectItem>
                                     <template v-if="canFormatBinaryColumn(col.actualColIdx)">
                                       <SelectItem v-for="kind in BINARY_COLUMN_FORMATS" :key="kind" :value="kind">{{ t(`grid.binaryColumnFormats.${kind}`) }}</SelectItem>
                                     </template>
@@ -18351,6 +18374,22 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                                   <input v-model.number="formatterNumberDecimalPlaces" type="number" min="0" max="20" step="1" :placeholder="t('grid.formatterNumberAutomatic')" class="h-8 w-full rounded border bg-background px-2 text-xs outline-none focus:border-primary" />
                                 </label>
                                 <div class="text-[11px] leading-4 text-muted-foreground">{{ t("grid.formatterNumberHint") }}</div>
+                              </div>
+
+                              <div v-else-if="formatterKind === 'enum-mapping'" class="space-y-1.5">
+                                <label class="block space-y-1.5">
+                                  <span class="text-xs font-medium text-muted-foreground">{{ t("grid.formatterEnumMapping") }}</span>
+                                  <textarea
+                                    v-model="formatterEnumMappingJson"
+                                    rows="4"
+                                    class="w-full resize-y rounded border bg-background px-2 py-1.5 font-mono text-xs outline-none focus:border-primary"
+                                    :placeholder="`{&quot;0&quot;:&quot;Pending&quot;,&quot;1&quot;:&quot;Paid&quot;}`"
+                                    :aria-invalid="Boolean(formatterEnumMappingJson.trim()) && !formatterEnumMappingDraft"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                  ></textarea>
+                                </label>
+                                <div v-if="formatterEnumMappingJson.trim() && !formatterEnumMappingDraft" class="text-[11px] text-destructive">{{ t("grid.formatterEnumMappingInvalid") }}</div>
                               </div>
 
                               <div v-else-if="formatterKind === 'json-path'" class="space-y-1.5">
@@ -18838,16 +18877,17 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                       'is-scrolling': isScrolling,
                       'has-horizontal-scrollbar': hasGridHorizontalOverflow,
                     }"
-                    :items="displayItems"
+                    :items="domRowIds"
                     :item-size="gridRowHeight"
                     :buffer="600"
                     :skip-hover="true"
-                    key-field="id"
                     @scroll="onScrollerScroll"
                     @wheel="onDomGridWheel"
                   >
-                    <template #default="{ item }">
+                    <template #default="{ item: rowId, index }">
                       <div
+                        v-for="item in domRowAt(index, rowId)"
+                        :key="item.id"
                         class="data-grid-row flex border-b border-border h-(--dbx-table-row-height) w-(--total-w)"
                         :class="{
                           'data-grid-row--deleted opacity-70': item.isDeleted,
@@ -19155,6 +19195,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                 ]"
                 @pointerenter="goToColumnSelectedIndex = index"
                 @click="scrollToColumn(column.index)"
+                @contextmenu="onContextMenu($event, [{ label: t('grid.copyColumnName'), action: () => void copyText(column.name), icon: Copy }])"
               >
                 <span class="min-w-0 truncate">{{ column.name }}</span>
                 <span class="shrink-0 font-mono text-[10px] text-muted-foreground">#{{ column.index + 1 }}</span>
@@ -19308,7 +19349,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                 ref="ddlPreRef"
                 data-native-clipboard
                 tabindex="0"
-                class="flex-1 min-w-0 text-xs font-mono p-3 overflow-auto ddl-code leading-5 select-text outline-none"
+                class="flex-1 min-w-0 text-xs dbx-editor-font-family p-3 overflow-auto ddl-code leading-5 select-text outline-none"
                 :class="settingsStore.editorSettings.tableDdlWordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'"
                 v-html="highlightedDdlContent"
                 @keydown="onDdlKeydown"
@@ -19350,6 +19391,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
                 ref="cellDetailPanelRef"
                 v-model:value="detailEditValue"
                 :detail="activeCellDetail"
+                :panel-pinned="cellDetailPanelPinned"
                 :panel-is-bottom="cellDetailPanelIsBottom"
                 :metadata-collapsed="cellDetailMetadataCollapsed"
                 :value-fills-height="sideDetailValueFillsHeight"
@@ -19566,7 +19608,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
         :infinite-scroll-all-loaded="infiniteScrollAllLoaded"
         :load-all-rows-active="loadAllRowsActive"
         :load-all-rows-enabled="loadAllRowsEnabled && !(context === 'results' && hasResultToolbarActionsSlot && settingsStore.editorSettings.dataGridLoadAllInToolbar)"
-        :can-load-all-rows="result.rows.length > 0 && !oracleLoadAllWouldDiscardEdits"
+        :can-load-all-rows="result.rows.length > 0 && !loadAllWouldDiscardEdits"
         :can-export="result.columns.length > 0 && !(context === 'results' && hasResultToolbarActionsSlot && settingsStore.editorSettings.dataGridExportInToolbar)"
         :page-size="pageSize"
         :effective-page-size="effectivePageSize"
@@ -19581,7 +19623,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
         :export-all-results-hint="exportAllResultsHint"
         :current-page="currentPage"
         :max-page="maximumPage"
-        :can-go-next-page="canGoNextPage"
+        :can-go-next-page="infiniteScrollEnabled ? canAppendNextPage : canGoNextPage"
         :can-jump-last-page="canJumpLastPage"
         @select-page-size="selectPageSizeMenuItem"
         @apply-custom-page-size="applyCustomPageSize"
@@ -19590,7 +19632,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
         @reset-table-page-size-default="resetTableDefaultPageSize"
         @first-page="firstPage"
         @previous-page="prevPage"
-        @next-page="nextPage"
+        @next-page="infiniteScrollEnabled ? infiniteScrollNextPage() : nextPage()"
         @jump-page="jumpPage"
         @last-page="lastPage"
         @load-all-rows="loadAllRowsAndGoToLast"
@@ -19858,7 +19900,13 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
     </Dialog>
 
     <!-- SQL Preview panel for pending data changes -->
-    <div v-if="showSqlPreview" class="relative shrink-0 border-t" :style="{ height: `${sqlPreviewHeight}px` }">
+    <Dialog v-if="sqlPreviewMode === 'dialog'" open @update:open="(open) => !open && closeSqlPreview()">
+      <DialogContent tabindex="-1" class="h-[75vh] max-w-5xl grid-rows-[minmax(0,1fr)] gap-0 p-0" :show-close-button="false" @open-auto-focus.prevent="($event.target as HTMLElement | null)?.focus()">
+        <DialogTitle class="sr-only">{{ t(previewLabelKey) }}</DialogTitle>
+        <SqlPreviewPanel v-bind="sqlPreviewPanelProps" />
+      </DialogContent>
+    </Dialog>
+    <div v-else-if="sqlPreviewMode === 'panel'" class="relative shrink-0 border-t" :style="{ height: `${sqlPreviewHeight}px` }">
       <div
         class="absolute inset-x-0 top-0 z-10 h-2 -translate-y-1/2 cursor-row-resize touch-none hover:bg-primary/30 active:bg-primary/50"
         role="separator"
@@ -19867,7 +19915,7 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
         :title="t('grid.resizeSqlPreview')"
         @pointerdown.prevent="onSqlPreviewResizeStart"
       />
-      <SqlPreviewPanel :sql="previewSqlText" :empty-message="previewValidationMessage || undefined" :loading="isPreviewLoading" :can-undo="canUndoPendingChange" :can-redo="canRedoPendingChange" @undo="undoGridChange" @redo="redoGridChange" @close="closeSqlPreview" />
+      <SqlPreviewPanel v-bind="sqlPreviewPanelProps" />
     </div>
 
     <DangerConfirmDialog
@@ -20124,8 +20172,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-color: var(--data-grid-cell-bg);
 }
 
-/* 行列十字高亮：覆盖基础单元格变量而非只涂父行，避免不透明 data-grid-cell /
- * frozen cell 遮住行高亮。选中、脏数据和搜索状态仍用各自的显式背景覆盖它。 */
+/* Row/column crosshair: override the base cell variables instead of only painting the parent row, so opaque data-grid-cell /
+ * frozen cells don't cover the row highlight. Selected, dirty and search states still override it with their own explicit backgrounds. */
 .crosshair-row {
   --data-grid-cell-bg: var(--data-grid-cell-crosshair-row-bg) !important;
   background-color: var(--data-grid-cell-crosshair-row-bg);
@@ -20151,12 +20199,12 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-image: none;
 }
 
-/* 冻结列：不透明背景遮挡滚动的非冻结列；状态 class 的 !important 会覆盖此项 */
+/* Frozen columns: opaque background hides scrolled non-frozen columns; state classes' !important overrides this */
 .data-grid-cell--frozen {
   background-color: var(--data-grid-cell-bg, var(--data-grid-background)) !important;
 }
 
-/* 冻结列分隔线：与 Canvas 模式和列头一致（2px 深色右边框） */
+/* Frozen-column divider: matches Canvas mode and the column header (2px dark right border) */
 .data-grid-cell--frozen-separator {
   border-right: 2px solid rgb(100, 116, 139) !important;
 }
@@ -20198,7 +20246,6 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
 .data-grid-topbar {
   --data-grid-topbar-transition-duration: 340ms;
   --data-grid-topbar-transition-easing: cubic-bezier(0.22, 1, 0.36, 1);
-  --data-grid-condition-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   width: 100%;
   min-width: 0;
   transition: min-width var(--data-grid-topbar-transition-duration) var(--data-grid-topbar-transition-easing);
@@ -20340,8 +20387,10 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   overflow: visible;
 }
 
-[data-grid-root] .data-grid-scroller :deep(.vue-recycle-scroller__item-view:has(.cell-edit-input--expanded)),
-[data-grid-root] .transpose-grid-scroller :deep(.vue-recycle-scroller__item-view:has(.cell-edit-input--expanded)) {
+/* Read-only selections can extend beyond a virtual row just like editors. */
+[data-grid-root] .data-grid-scroller :deep(.vue-recycle-scroller__item-view:has(.cell-edit-input--expanded, textarea[data-readonly-cell-selection])),
+[data-grid-root] .transpose-grid-scroller :deep(.vue-recycle-scroller__item-view:has(.cell-edit-input--expanded, textarea[data-readonly-cell-selection])) {
+  contain: layout style;
   z-index: 80 !important;
   overflow: visible;
 }
@@ -20646,8 +20695,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-color: var(--data-grid-row-number-active-bg) !important;
 }
 
-/* 选区覆盖指示：选中单元格/范围时，覆盖到的行号淡色高亮（Navicat 风格）。
- * 不用 !important：行选中（--selected）和活动行规则天然优先 */
+/* Selection coverage indicator: when cells/ranges are selected, the covered row numbers get a faint highlight (Navicat style).
+ * No !important: row selection (--selected) and active-row rules naturally take precedence */
 .data-grid-row-number--in-selection {
   background-color: var(--data-grid-cell-selected-bg);
 }
@@ -20658,8 +20707,8 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   box-shadow: inset 3px 0 0 var(--data-grid-cell-selected-border);
 }
 
-/* 选中优先级高于活动行（与 canvas 的 resolveCanvasDataGridRowFill 一致），
- * 否则选中且活动的行号在 DOM 里显示为更浅的活动行底色 */
+/* Selection wins over the active row (matching canvas resolveCanvasDataGridRowFill);
+ * otherwise a selected, active row number would show the lighter active-row background in the DOM */
 .active-row > .data-grid-row-number--selected {
   background-color: var(--data-grid-row-number-selected-bg) !important;
 }
@@ -20669,26 +20718,26 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   background-color: var(--data-grid-cell-selected-single-bg) !important;
 }
 
-/* 单个单元格：细边框（跟随主题色，与 canvas 一致） */
+/* Single cell: thin border (follows the theme colour, matching canvas) */
 .cell-selected--single {
   outline: 1px solid var(--data-grid-cell-selected-single-border, var(--primary));
   outline-offset: -1px;
 }
 
-/* 离散点选（Ctrl 多选、transpose 视图）无法矩形化，退回逐格描边 */
+/* Discrete picks (Ctrl multi-select, transpose view) can't form a rectangle, so fall back to per-cell outlines */
 .cell-selected--sparse,
 .cell-selected-dirty--sparse {
   outline: 1px solid var(--data-grid-cell-selected-single-border, var(--primary));
   outline-offset: -1px;
 }
 
-/* DOM 框选拖拽外框：与 canvas 一样只描 1.5px 外框；填充仍由格子上的 cell-selected 负责（文字在底色之上） */
+/* DOM drag-selection frame: like canvas, only a 1.5px outer frame; the fill still comes from cell-selected on the cells (text above the background) */
 .data-grid-selection-drag-overlay {
   background-color: transparent;
   box-shadow: inset 0 0 0 1.5px var(--data-grid-cell-selected-single-border, var(--primary));
 }
 
-/* 多格选区外框：bitmask class（top=1,right=2,bottom=4,left=8），避免框选时写 inline box-shadow */
+/* Multi-cell selection frame: bitmask classes (top=1,right=2,bottom=4,left=8), avoiding inline box-shadow writes during drag selection */
 .cell-sel-frame-1 {
   box-shadow: inset 0 1.5px 0 0 var(--data-grid-cell-selected-single-border, var(--primary));
 }
@@ -20767,39 +20816,6 @@ useUpdateBlocker(() => (hasPendingChanges.value || hasPendingDataEditorDraft.val
   color: rgb(39 132 213);
   color: oklch(0.6 0.15 250);
   font-weight: 600;
-}
-
-/* Unified scrollbar look for the DDL tab (matches the other Table Info tabs). */
-.ddl-code::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.ddl-code::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.ddl-code::-webkit-scrollbar-thumb {
-  background: rgba(82, 82, 82, 0.3);
-  background: color-mix(in oklab, var(--foreground) 30%, transparent);
-  border: 3px solid transparent;
-  background-clip: padding-box;
-  border-radius: 999px;
-}
-
-.ddl-code::-webkit-scrollbar-thumb:hover {
-  background: rgba(82, 82, 82, 0.48);
-  background: color-mix(in oklab, var(--foreground) 48%, transparent);
-  border-width: 2px;
-  background-clip: padding-box;
-}
-
-html.dbx-legacy-webview.dark .ddl-code::-webkit-scrollbar-thumb {
-  background: rgba(212, 212, 216, 0.3);
-}
-
-html.dbx-legacy-webview.dark .ddl-code::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 212, 216, 0.48);
 }
 
 .ddl-code :deep(.ddl-ident) {

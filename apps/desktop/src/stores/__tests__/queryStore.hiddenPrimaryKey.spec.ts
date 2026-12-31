@@ -99,7 +99,7 @@ vi.mock("@/stores/connectionStore", () => ({
     getConfig: apiMocks.getConnectionConfig,
     lookupLocalCompletionTables: apiMocks.lookupLocalCompletionTables,
     recordConnectionLostError: vi.fn(),
-    // 与真实 store 一致：setTableMeta 写入 tableMeta 时记录连接元数据代次
+    // Same as the real store: setTableMeta records the connection metadata generation when writing tableMeta
     metadataGenerationFor: () => 0,
   }),
 }));
@@ -210,8 +210,8 @@ describe("queryStore hidden primary key editing", () => {
   }, 10_000);
 
   it("falls back to the original SQL for non-Oracle databases when editability metadata exceeds the preflight budget", async () => {
-    // 慢元数据：列/索引加载永不在预算内返回，触发对所有数据库统一施加的 1s preflight 预算超时。
-    // 泛化前仅 Oracle/Xugu 有此预算，MySQL 等会被慢元数据阻塞到结果显示。
+    // Slow metadata: column/index loading never returns within budget, triggering the 1s preflight budget timeout applied to all databases.
+    // Before this was generalized only Oracle/Xugu had the budget, and MySQL etc. were blocked on slow metadata before showing results.
     getColumns.mockReturnValue(deferred<never[]>().promise);
     listIndexes.mockReturnValue(deferred<never[]>().promise);
 
@@ -221,7 +221,7 @@ describe("queryStore hidden primary key editing", () => {
 
     await store.executeTabSql(tabId, "SELECT name FROM users");
 
-    // 预算超时后先出结果：执行原始 SQL、未注入隐藏主键（可编辑能力随后台加载补齐）。
+    // After the budget times out, results come first: run the original SQL without injecting the hidden primary key (editability is filled in by background loading).
     expect(executeMulti).toHaveBeenCalledWith("mysql-1", "app", "SELECT name FROM users", undefined, expect.any(String), expect.objectContaining({ timeoutSecs: 30 }));
   }, 10_000);
 

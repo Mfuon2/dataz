@@ -1,12 +1,12 @@
 import { POSTGRES_FUNCTION_SIGNATURES } from "./postgres";
 
 /**
- * DuckDB 内置函数签名：DuckDB 有意兼容 PostgreSQL 语法，因此以 PG 表作为基线，
- * 再叠加 DuckDB 特有的列表/结构体/日期函数（同名函数以本表为准）。
+ * DuckDB built-in function signatures. DuckDB deliberately follows PostgreSQL syntax, so the PG table is the baseline,
+ * with DuckDB-specific list/struct/date functions layered on top (this table wins for duplicate names).
  */
 export const DUCKDB_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ...POSTGRES_FUNCTION_SIGNATURES,
-  // 日期时间
+  // Date/time
   ["STRFTIME", ["date", "format"]],
   ["STRPTIME", ["text", "format"]],
   ["DATE_DIFF", ["part", "startdate", "enddate"]],
@@ -16,7 +16,7 @@ export const DUCKDB_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["EPOCH", ["timestamp"]],
   ["EPOCH_MS", ["milliseconds"]],
   ["TODAY", []],
-  // 列表 / 结构体 / Map
+  // List / struct / map
   ["LIST_VALUE", ["...values"]],
   ["LIST_EXTRACT", ["list", "index"]],
   ["LIST_TRANSFORM", ["list", "lambda"]],
@@ -34,7 +34,7 @@ export const DUCKDB_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["MAP_EXTRACT", ["map", "key"]],
   ["STRING_SPLIT", ["string", "separator"]],
   ["STRING_SPLIT_REGEX", ["string", "regex"]],
-  // 字符串
+  // String
   ["REGEXP_EXTRACT", ["string", "pattern", "group"]],
   ["REGEXP_EXTRACT_ALL", ["string", "pattern", "group"]],
   ["REGEXP_FULL_MATCH", ["string", "pattern", "options"]],
@@ -43,7 +43,7 @@ export const DUCKDB_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["CONTAINS", ["string", "search_string"]],
   ["LEVENSHTEIN", ["string1", "string2"]],
   ["JACCARD", ["string1", "string2"]],
-  // 聚合
+  // Aggregate
   ["ARG_MAX", ["arg", "val"]],
   ["ARG_MIN", ["arg", "val"]],
   ["ARBITRARY", ["expr"]],
@@ -55,7 +55,7 @@ export const DUCKDB_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["QUANTILE_CONT", ["expr", "pos"]],
   ["QUANTILE_DISC", ["expr", "pos"]],
   ["APPROX_COUNT_DISTINCT", ["expr"]],
-  // 系统信息
+  // System information
   ["CURRENT_SETTING", ["setting"]],
   ["CURRENT_DATABASE", []],
   ["CURRENT_SCHEMA", []],

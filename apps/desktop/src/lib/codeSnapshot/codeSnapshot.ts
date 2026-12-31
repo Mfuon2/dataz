@@ -342,7 +342,7 @@ export async function renderCodeSnapshotHtml(source: CodeSnapshotSource, options
 /** Convert a snapshot DOM element into a PNG data URL. */
 export async function snapshotElementToPng(element: HTMLElement): Promise<string> {
   const domtoimage = (await import("dom-to-image-more")).default;
-  // 预览区允许滚动，因此导出尺寸必须覆盖完整内容，而不是只取当前可见宽度。
+  // The preview area scrolls, so the export size must cover the full content, not just the currently visible width.
   const rect = typeof element.getBoundingClientRect === "function" ? element.getBoundingClientRect() : null;
   let borderTop = 0;
   let borderBottom = 0;
@@ -384,7 +384,7 @@ export async function snapshotElementToPng(element: HTMLElement): Promise<string
     quality: 1,
     width,
     height,
-    // dom-to-image-more 使用 scale 放大实际画布；pixelRatio 不是该库支持的参数。
+    // dom-to-image-more scales the actual canvas with scale; pixelRatio isn't a parameter the library supports.
     scale,
     adjustPseudoElement: useLegacyLineNumberFallback
       ? (node: Node, pseudoElement: ":before" | ":after") => {

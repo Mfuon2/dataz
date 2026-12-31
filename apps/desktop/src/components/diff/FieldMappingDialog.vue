@@ -29,7 +29,7 @@ const { toast } = useToast();
 const editingMappings = ref<FieldMappingEntry[]>([]);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
-// 打开时深拷贝当前映射为本地副本（单向数据流，取消不写回）
+// On open, deep-copy the current mapping into a local copy (one-way data flow; cancel doesn't write back)
 watch(
   () => props.open,
   (isOpen) => {

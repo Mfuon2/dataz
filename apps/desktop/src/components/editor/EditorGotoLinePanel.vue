@@ -35,7 +35,7 @@ function openGotoLine(): boolean {
   if (!view) return false;
   gotoLineVisible.value = true;
   gotoLineError.value = "";
-  // 预填当前行：直接回车即回到原处，符合 VS Code 的跳转框行为。
+  // Prefill the current line: pressing Enter right away goes back to where you were, like VS Code's go-to box.
   gotoLineInput.value = String(currentEditorLineNumber(view.state.doc, view.state.selection.main.head));
   emit("open");
   focusInput();
@@ -67,7 +67,7 @@ function gotoLine(): boolean {
 }
 
 function onGotoLineKeydown(event: KeyboardEvent) {
-  // 输入法组合中的回车用于确认候选词，不能当作提交。
+  // Enter during IME composition confirms a candidate and must not submit.
   if (event.isComposing) return;
   if (event.key === "Enter") {
     event.preventDefault();

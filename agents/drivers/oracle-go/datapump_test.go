@@ -16,14 +16,14 @@ import (
 	"github.com/sijms/go-ora/v2/network"
 )
 
-// datapumpTestDriver 为 pinned 连接伪造一个 Oracle 会话：应答预检 SELECT、
-// 为启动/状态块填 OUT 绑定值，并记录每条语句供测试断言引擎的行为序列。
+// datapumpTestDriver fakes an Oracle session for the pinned connection: it answers preflight SELECTs,
+// fills OUT binds for the start/status blocks, and records every statement so tests can assert the engine's sequence.
 type datapumpTestDriver struct {
 	mu sync.Mutex
 
 	events []string
 
-	// statusSeq 脚本化 GET_STATUS 的返回序列；耗尽后一直返回 EXECUTING 10%.
+	// statusSeq scripts GET_STATUS results; once exhausted it keeps returning EXECUTING 10%.
 	statusSeq []datapumpStatusValues
 
 	user, version, dirPath string
@@ -32,7 +32,7 @@ type datapumpTestDriver struct {
 	importRoles            int
 
 	failStage            string // "open" | "status" | "stop"
-	jobStateRow          string // 非空时 USER_DATAPUMP_JOBS 返回该状态行；空 = 无行（完成自清理）
+	jobStateRow          string // when set, USER_DATAPUMP_JOBS returns this state row; empty = no row (finished and cleaned up)
 	stopSeen, detachSeen bool
 	opens                int
 }
@@ -112,7 +112,7 @@ func (c *datapumpTestConn) ExecContext(_ context.Context, query string, args []d
 		datapumpFillOut(args, "error_count", status.ErrorCount)
 		datapumpFillOut(args, "error_text", status.ErrorText)
 		if c.d.failStage == "status" {
-			// 带真实 ORA 码：oracleVendorCode 只认 network.OracleError。
+			// Use a real ORA code: oracleVendorCode only recognises network.OracleError.
 			return nil, &network.OracleError{ErrCode: 31626}
 		}
 	case strings.Contains(query, "STOP_JOB"):
@@ -171,7 +171,7 @@ func (c *datapumpTestConn) QueryContext(_ context.Context, query string, _ []dri
 		if c.d.jobStateRow != "" {
 			return one(c.d.jobStateRow), nil
 		}
-		return &datapumpTestRows{}, nil // 无行 = 任务已干净完成并自清理
+		return &datapumpTestRows{}, nil // no row = the job finished cleanly and cleaned up
 	case strings.Contains(query, "SESSION_USER"):
 		return one(c.d.user), nil
 	}
@@ -196,8 +196,8 @@ func datapumpTestServer(t *testing.T) (*server, *datapumpTestDriver) {
 	return s, d
 }
 
-// datapumpFastPoll 关掉服务器端的 GET_STATUS 等待、改用客户端节奏控制，
-// 让测试里的循环以毫秒级迭代.
+// datapumpFastPoll turns off the server-side GET_STATUS wait and uses client-side pacing
+// so the loop iterates in milliseconds during tests.
 func datapumpFastPoll(t *testing.T) {
 	t.Helper()
 	prevTimeout, prevLease, prevDelay := datapumpStatusTimeoutSec, datapumpLeaseDuration, datapumpIdlePollDelay
@@ -334,8 +334,8 @@ func TestDatapumpExportLifecycle(t *testing.T) {
 	if result.State != "running" || result.JobName != "DBX_EXPORT_OPX1" {
 		t.Fatalf("unexpected start result: %+v", result)
 	}
-	// 进度由轮询 goroutine 异步产出：等待第一个快照出现，
-	// 而不是假设循环已经跑过一轮.
+	// Progress comes asynchronously from the poll goroutine: wait for the first snapshot
+	// instead of assuming the loop has already run once.
 	deadline := time.Now().Add(3 * time.Second)
 	var running datapumpStatusResult
 	for {
@@ -348,7 +348,7 @@ func TestDatapumpExportLifecycle(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	// status RPC 必须把租约期限往后推.
+	// The status RPC must push the lease deadline forward.
 	leaseEntry := s.datapumps["op-1"]
 	leaseEntry.mu.Lock()
 	leaseAfter := leaseEntry.leaseDeadline
@@ -396,7 +396,7 @@ func TestDatapumpCompletedWithErrorsFails(t *testing.T) {
 func TestDatapumpStopCancelsRunningJob(t *testing.T) {
 	s, d := datapumpTestServer(t)
 	datapumpFastPoll(t)
-	// 不脚本化终态：任务保持 EXECUTING 直到被停止.
+	// No scripted terminal state: the job stays EXECUTING until stopped.
 	s.startDatapump(datapumpValidRequest("op-1"))
 
 	result := s.stopDatapump("op-1")
@@ -419,7 +419,7 @@ func TestDatapumpLeaseExpiryStopsJob(t *testing.T) {
 	t.Cleanup(func() { datapumpStatusTimeoutSec, datapumpLeaseDuration, datapumpStopWait = prevTimeout, prevLease, prevWait })
 
 	s.startDatapump(datapumpValidRequest("op-1"))
-	// 不发 status RPC：租约必须过期且循环必须自动停止任务.
+	// No status RPC: the lease must expire and the loop must stop the job by itself.
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		leaseEntry := s.datapumps["op-1"]
@@ -454,7 +454,7 @@ func TestDatapumpStartIdempotencyAndConcurrent(t *testing.T) {
 	if strings.Count(d.eventString(), "open") != 1 {
 		t.Errorf("retry must not open a second job, events: %s", d.eventString())
 	}
-	// 多任务：第二个不同 operationId 的任务应该成功启动，不再报 busy。
+	// Multiple jobs: a second job with a different operationId should start instead of reporting busy.
 	other := s.startDatapump(datapumpValidRequest("op-2"))
 	if other.State != "running" {
 		t.Errorf("second concurrent job must succeed (multi-task): %+v", other)
@@ -464,8 +464,8 @@ func TestDatapumpStartIdempotencyAndConcurrent(t *testing.T) {
 func TestDatapumpCleanCompletionAfterHandleInvalidation(t *testing.T) {
 	s, d := datapumpTestServer(t)
 	datapumpFastPoll(t)
-	// 第一轮正常执行，第二轮 GET_STATUS 抛 ORA-31626（任务完成、句柄失效），
-	// 任务表已无该行 → 引擎应判定为成功而不是 job_lost。
+	// The first round runs normally; the second GET_STATUS raises ORA-31626 (job finished, handle invalid)
+	// and the jobs view no longer has the row → the engine should report success, not job_lost.
 	d.failStage = "status"
 	s.startDatapump(datapumpValidRequest("op-1"))
 	final := datapumpWaitState(t, s, "op-1", "succeeded")
@@ -478,7 +478,7 @@ func TestDatapumpHandleInvalidationWithResidualJobRow(t *testing.T) {
 	s, d := datapumpTestServer(t)
 	datapumpFastPoll(t)
 	d.failStage = "status"
-	d.jobStateRow = "NOT RUNNING" // 任务行还在 = 非正常完成
+	d.jobStateRow = "NOT RUNNING" // job row still there = abnormal finish
 	s.startDatapump(datapumpValidRequest("op-1"))
 	final := datapumpWaitState(t, s, "op-1", "failed")
 	if final.Reason != "datapump_job_lost" {
@@ -489,16 +489,16 @@ func TestDatapumpHandleInvalidationWithResidualJobRow(t *testing.T) {
 func TestDatapumpFinishedEntrySurvivesNewStart(t *testing.T) {
 	s, d := datapumpTestServer(t)
 	datapumpFastPoll(t)
-	// 任务 A 成功完成
+	// Job A succeeds
 	d.statusSeq = []datapumpStatusValues{{JobState: "COMPLETED", Percent: 100}}
 	s.startDatapump(datapumpValidRequest("op-1"))
 	datapumpWaitState(t, s, "op-1", "succeeded")
 
-	// 启动任务 B：清理不得删除刚完成的 A（保留期内）。
+	// Start job B: cleanup must not remove the just-finished A (still within retention).
 	d.statusSeq = []datapumpStatusValues{{JobState: "EXECUTING", Percent: 10}}
 	s.startDatapump(datapumpValidRequest("op-2"))
 
-	// A 的状态查询必须仍然可用（否则前端会拿到 session_unavailable）。
+	// A's status must still be available (otherwise the frontend gets session_unavailable).
 	status := s.datapumpStatusResultFor("op-1")
 	if status.State != "succeeded" {
 		t.Fatalf("finished entry was evicted too early: %+v", status)

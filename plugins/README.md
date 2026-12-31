@@ -10,7 +10,7 @@ Install the precompiled development CLI without cloning or compiling Dataz:
 npm install --global @dataz-app/plugin-cli
 ```
 
-Marketplace listing pull requests go to `t8y2/dbx-store`. Plugin host, SDK, CLI, schema, documentation, and official-example changes go to `t8y2/dbx`. Ordinary plugin source stays in the plugin author's own repository.
+Marketplace listings, the plugin host, SDK, CLI, schemas, documentation, and official examples all live in `Mfuon2/dataz`; listing pull requests change `plugins/catalog/index.json`. Ordinary plugin source stays in the plugin author's own repository.
 
 The platform contract is manifest v1 + Host API 1.x + sidecar protocol v1. The source code for a plugin may live in this repository or in a separate repository; Dataz installs only the built package.
 
@@ -62,7 +62,7 @@ The Plugin Center separates three concerns:
 Repository configuration is persisted under the plugin store in `.repositories.json`. Dataz always exposes one managed `dbx-official` repository backed by the official catalog:
 
 ```text
-https://raw.githubusercontent.com/t8y2/dbx-store/main/catalog/index.json
+https://raw.githubusercontent.com/Mfuon2/dataz/stable/plugins/catalog/index.json
 ```
 
 The official URL is part of the Dataz client contract and cannot be edited in Plugin Center settings. Official repository signing public keys are built into Dataz; release builds may append rotation keys with `DBX_PLUGIN_MARKETPLACE_TRUSTED_KEYS_JSON`. Custom repositories use user-managed repository keys. The official repository accepts only DBX-managed keys, so adding a custom key cannot impersonate an official package.
@@ -91,10 +91,10 @@ Review alone cannot protect an already approved download URL from later replacem
 
 ### Recommended repository ownership
 
-Keep the host, SDK, schemas, packager, and minimal examples in `t8y2/dbx`. The official catalog and review metadata live in the separate [`t8y2/dbx-store`](https://github.com/t8y2/dbx-store) repository:
+The host, SDK, schemas, packager, minimal examples, and the official catalog all live in `Mfuon2/dataz`. The catalog is [`plugins/catalog/index.json`](https://github.com/Mfuon2/dataz/blob/stable/plugins/catalog/index.json). If the marketplace grows, its review metadata can move to a dedicated repository with this layout:
 
 ```text
-t8y2/dbx-store
+dataz-plugin-store/
 ├── plugins/              # reviewed metadata submissions
 ├── publishers/           # publisher identity and review records
 ├── revoked.json          # revoked versions or signing keys
@@ -396,9 +396,10 @@ independent. Restoring a tab must not automatically execute a query.
 - `ai.openConversation({ title, prompt, context, send?, mode? })` — opens a plugin conversation in the built-in Dataz AI panel; requires `host.ai`; `mode` defaults to `ask` for snapshot compatibility, while `mode: "agent"` uses live tools on the context's open plugin connection when available. `title` caps at 200 characters, `prompt` at 32000, and `context` at 2 MiB, and `send` defaults to `false` so pass `true` to start the analysis immediately. The host copies the snapshot into the conversation as history data and never hands model output or model configuration back to the plugin through this conversation API
 - `ai.listProviders()` / `ai.discoverModels(configId)` — require `host.ai` and `capabilities.aiModelDiscovery`. List API providers including those without configured models, and fetch models using credentials retained by the host. Manual model IDs are accepted by text generation without changing global defaults.
 - `ai.listModels()` — requires `host.ai` and `capabilities.aiCompletion`. Returns only `{ configId, name, model, isDefault }` for configured API models. No endpoints, keys, headers, or CLI environment are exposed. CLI agents are excluded from text completion.
-- `ai.generateText({ configId, model, prompt })` — requires `host.ai` and `capabilities.aiCompletion`; prompts are nonempty and limited to 100000 characters. The desktop host asks for confirmation naming the plugin and selected model before each send, resolves credentials itself, and returns plain text (up to 16000 characters). No tools or file writes are enabled. One generation per workbench may run at a time. Provider failures return a generic error to avoid leaking secrets. Old hosts may omit these methods/capability.
+- `ai.generateText({ configId, model, prompt, task?, reasoningEffort? })` — requires `host.ai` and `capabilities.aiCompletion`; prompts are nonempty and limited to 100000 characters. The desktop host asks for confirmation naming the plugin and selected model before each send, resolves credentials itself, and returns plain text (up to 16000 characters). No tools or file writes are enabled. One generation per workbench may run at a time. Provider failures return a generic error to avoid leaking secrets. Old hosts may omit these methods/capability. `ai.generateTextStream(...)` takes the same options plus `requestId`, with the same `reasoningEffort` semantics.
+- `ai.getEffortCapability({ configId, model })` — requires `host.ai` and `capabilities.aiReasoningEffort`. Returns the selected API model's effort capability — `{ kind: "enum", options, default, source }`, `{ kind: "integer", min, max, step, default, specialValues?, source }`, `{ kind: "boolean", default, source }`, `{ kind: "freeText", placeholder?, source }`, or `{ kind: "unsupported" }` — the same metadata the built-in AI panel uses, with no endpoints, keys, or headers. Like model discovery, resolving the capability may query the provider for model metadata with host-retained credentials, without the plugin's prompt. `reasoningEffort` accepts one of that capability's selections (`{ kind: "providerDefault" }`, `{ kind: "disabled" }`, `{ kind: "enum", value }`, `{ kind: "integer", value }`, `{ kind: "boolean", value }`, or `{ kind: "text", value }`). Omit it (or pass `null`) to leave Dataz's existing provider configuration unchanged. `providerDefault` is an explicit runtime selection — it asks for the provider's default reasoning behavior and, matching the built-in assistant, can suppress Dataz's legacy thinking toggle on OpenAI-compatible chat providers; `disabled` turns reasoning off where the model offers it. For explicit selections the host resolves the model's capability before generating and rejects a selection the model does not offer instead of silently downgrading it.
 - `ai.setRecommendations({ context, items })` / `ai.clearRecommendations()` — updates the context-aware quick-question chips shown by the global Dataz AI panel; requires `host.ai`. Each item is `{ id, label, prompt, order? }`, supports `{{path.to.value}}` placeholders resolved against the supplied context, and is capped at five visible items. Recommendations belong to the current workbench instance and are not persisted into conversation history. Use `ai.openConversation()` when a user clicks a recommendation; Dataz sends the selected prompt through the same snapshot safety boundary.
-- `capabilities` — `{ downloadFile, planApi, schemaMetadataApi, dataApi, connectionsApi, storage, ai, aiModelDiscovery, aiCompletion, aiRecommendations, observations }` advertised in the init message; a missing or `false` entry means that Host API group is unavailable on this host, so gate the matching call on it instead of probing with a request
+- `capabilities` — `{ downloadFile, planApi, schemaMetadataApi, dataApi, connectionsApi, storage, ai, aiModelDiscovery, aiCompletion, aiReasoningEffort, aiRecommendations, observations }` advertised in the init message; a missing or `false` entry means that Host API group is unavailable on this host, so gate the matching call on it instead of probing with a request
 - `onEvent(listener)` — events are forwarded only with `host.events`
 - `onBinary(listener)` — binary frames are forwarded only with `host.binary`; listeners receive `{ channel, data: Uint8Array }`
 - `onHostEvent(listener)` — structured host activity (`query.*`, `connection.*`, `ai.*`, `transfer.*`, `plugin.*`) for observability plugins; each event kind is registered to one `host.observe:*` permission (see the table in `plugins/examples/activity-monitor/README.md`), and the plugin also needs the `observations` capability. Only registered kinds are delivered — an unknown kind fails closed rather than inheriting its prefix's permission. Events carry `{ id, tsMs, kind, connectionId?, database?, payload }`; SQL/args/results/deltas/error messages are capped at 16 KiB with a `<field>Truncated` marker, and the host applies the same bound to any other oversized string. `transfer.progress` is content-free (allow-listed ids, state, counters, timings, object names). Sidecars receive the same events as id-less `host/observation` notifications only while already running — observing never activates a plugin. Native batches publish `query.started` and the terminal `query.finished` with `scope: "batch"` (`batchComplete: true` on the terminal one) and one `query.finished` per reported statement with `scope: "statement"`.
@@ -425,14 +426,14 @@ Plugin-authored names, descriptions, contribution labels, form-field text, and s
 ```json
 {
   "localizations": {
-    "zh-CN": {
-      "name": "示例插件",
+    "ja": {
+      "name": "サンプルプラグイン",
       "contributions": {
         "vendor.example.connection": {
-          "label": "示例连接",
+          "label": "サンプル接続",
           "fields": {
-            "host": { "label": "主机", "placeholder": "请输入主机" },
-            "mode": { "options": { "readonly": "只读" } }
+            "host": { "label": "ホスト", "placeholder": "ホストを入力" },
+            "mode": { "options": { "readonly": "読み取り専用" } }
           }
         }
       }

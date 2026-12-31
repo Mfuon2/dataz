@@ -133,15 +133,24 @@ it("rejects normalized legacy sequence cache entries in both the sidebar menu an
   const target = ref<TreeNode | null>(null);
   const open = ref(false);
   const compiled = compileConnectionTreeTestScript(["openSidebarPostgresSequence"]);
-  const route = new Function("store", "createSidebarActionTarget", "beginSidebarAction", "sidebarPostgresSequenceTarget", "sidebarPostgresSequenceOpen", `${compiled}; return openSidebarPostgresSequence;`)(store, createSidebarActionTarget, beginSidebarAction, target, open) as (
-    node: TreeNode,
-  ) => void;
+  const fallback = ref<(() => void) | undefined>();
+  const route = new Function("store", "createSidebarActionTarget", "beginSidebarAction", "sidebarPostgresSequenceTarget", "sidebarPostgresSequenceOpen", "sidebarPostgresSequenceFallback", `${compiled}; return openSidebarPostgresSequence;`)(
+    store,
+    createSidebarActionTarget,
+    beginSidebarAction,
+    target,
+    open,
+    fallback,
+  ) as (node: TreeNode, fallbackToSource?: () => void) => void;
   route(node);
   expect(beginSidebarAction).not.toHaveBeenCalled();
   expect(open.value).toBe(false);
   const refreshed: TreeNode = { ...node, objectName: " seq ", postgresSequenceExactIdentity: true };
-  route(refreshed);
+  const openSource = vi.fn();
+  route(refreshed, openSource);
   expect(open.value).toBe(true);
+  // The dialog can fall back to the source view on unsupported server versions.
+  expect(fallback.value).toBe(openSource);
   expect(target.value?.objectName).toBe(" seq ");
   refreshed.objectName = "recycled";
   expect(target.value?.objectName).toBe(" seq ");

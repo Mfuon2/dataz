@@ -78,7 +78,7 @@ public final class OracleTriggerReader {
     }
 
     /**
-     * Schema-level trigger objects for the object tree's "触发器" group.
+     * Schema-level trigger objects for the object tree's "Triggers" group.
      *
      * <p>Unlike {@link #listTriggers}, this returns every trigger owned by the schema,
      * including schema- and database-scoped triggers, as lightweight {@link ObjectInfo}

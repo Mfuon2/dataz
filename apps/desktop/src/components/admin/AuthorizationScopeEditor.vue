@@ -11,23 +11,23 @@ import { normalizeStarrocksCatalog, starrocksViewObjectType, type DatabaseUserAd
 import type { SidebarObjectKind } from "@/lib/database/databaseObjectCapabilities";
 
 /**
- * 数据库授权范围编辑器：数据库多选 + 每库权限预设 + 表级(全部表/指定表)选择 + 自定义权限勾选。
- * 该组件同时被“新增用户”弹窗与“权限编辑”面板复用，保证两处交互一致。
- * 组件内部只负责收集选择结果（DatabaseAuthorizationSelection[]），不生成或执行 SQL，
- * 授权语句由调用方交给 databaseAuthorizationPlan 中的计划构造器生成。
+ * Database authorization scope editor: database multi-select + per-database privilege preset + table scope (all/specific tables) + custom privilege checkboxes.
+ * Shared by the "Add user" dialog and the "Edit privileges" panel so both behave the same.
+ * It only collects the selection (DatabaseAuthorizationSelection[]) and never generates or runs SQL;
+ * callers pass it to the plan builders in databaseAuthorizationPlan to generate the grant statements.
  */
 const props = defineProps<{
-  /** 已选中的数据库授权配置，由调用方通过 v-model 持有 */
+  /** Selected database authorization settings, held by the caller via v-model */
   modelValue: DatabaseAuthorizationSelection[];
-  /** 当前连接的权限提供者，用于判断是否支持表级授权以及表级可用权限 */
+  /** Privilege provider of the current connection, used to tell whether table-level grants are supported and which table privileges exist */
   provider: DatabaseUserAdminProvider | null;
-  /** 当前连接下的数据库名列表 */
+  /** Database names of the current connection */
   databases: AuthorizationDatabaseOption[];
-  /** 数据库列表是否正在加载 */
+  /** Whether the database list is loading */
   databasesLoading?: boolean;
-  /** 连接 ID，用于按库懒加载表列表 */
+  /** Connection ID, used to lazily load table lists per database */
   connectionId: string;
-  /** 紧凑布局：用于右侧权限编辑面板，隐藏标题区、压缩列表高度并让表范围控件换行显示 */
+  /** Compact layout for the side privilege panel: hides the header, shortens the list and wraps the table scope controls */
   compact?: boolean;
   /** Oracle exposes owner/object selection; it has no all-schema grant scope. */
   objectScope?: {
@@ -41,11 +41,11 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-// 全局作用域标识：MySQL 的 GRANT/REVOKE 支持 ON *.*，权限编辑面板需要保留这一能力
+// Global scope marker: MySQL GRANT/REVOKE supports ON *.*, and the privilege panel needs to keep that ability
 const GLOBAL_SCOPE = "*";
 const GLOBAL_OPTION: AuthorizationDatabaseOption = { database: GLOBAL_SCOPE };
 const search = ref("");
-// 表列表按库懒加载并缓存，避免下拉展开时重复请求
+// Table lists are lazily loaded and cached per database, to avoid repeated requests when the dropdown opens
 const tables = ref<Record<string, AuthorizationTableSelection[]>>({});
 const tablesLoading = ref<Record<string, boolean>>({});
 const tableErrors = ref<Record<string, string>>({});
@@ -56,13 +56,13 @@ const filteredDatabases = computed(() => {
   const query = search.value.trim().toLowerCase();
   return query ? props.databases.filter((database) => databaseLabel(database).toLowerCase().includes(query)) : props.databases;
 });
-// 紧凑模式（权限编辑面板）在列表顶部提供固定的「全局」入口，且不受库搜索影响；
-// 新增用户弹窗保持只勾选真实数据库，不改变原有产品行为。
+// Compact mode (privilege panel) shows a fixed "Global" entry at the top of the list, unaffected by database search;
+// the Add user dialog still only lists real databases, keeping its existing behaviour.
 const visibleDatabases = computed(() => (props.compact && props.provider?.authorizationModel === "mysql" ? [GLOBAL_OPTION, ...filteredDatabases.value] : filteredDatabases.value));
 const selectedDatabaseSet = computed(() => new Set(props.modelValue.map(authorizationSelectionKey)));
 
-// 同一 tick 内连续触发多次选择变更时（例如连续点击多张表），父组件回流的 props 尚未更新，
-// 这里用最近一次发出的值作为基准，避免后一次变更覆盖前一次导致选择丢失。
+// When several selection changes fire in the same tick (e.g. clicking several tables quickly), the parent's props haven't updated yet,
+// so use the last emitted value as the base, otherwise a later change would overwrite an earlier one and lose the selection.
 let pendingSelections: DatabaseAuthorizationSelection[] | null = null;
 watch(
   () => props.modelValue,
@@ -99,8 +99,8 @@ function selectionFor(database: AuthorizationDatabaseOption): DatabaseAuthorizat
 }
 
 /**
- * 统一以“不可变更新”方式回写选中项：始终替换为新的数组与对象，
- * 避免直接修改 props 中的对象引用（v-model 单向数据流的约束）。
+ * Write back selections immutably: always replace with new arrays and objects
+ * instead of mutating object references from props (v-model one-way data flow).
  */
 function patchSelection(database: AuthorizationDatabaseOption, patch: (selection: DatabaseAuthorizationSelection) => DatabaseAuthorizationSelection | undefined) {
   const next: DatabaseAuthorizationSelection[] = [];
@@ -124,7 +124,7 @@ function toggleDatabase(database: AuthorizationDatabaseOption) {
   commitSelections([...currentSelections(), { database: database.database, ...(database.catalog ? { catalog: database.catalog } : {}), preset: "readOnly", privileges, ...(props.objectScope ? { tables: [] } : {}) }]);
 }
 
-// 表范围下 MySQL 不支持 CREATE ROUTINE / EVENT 等库级权限，需要按目标作用域过滤可选权限
+// At table scope MySQL doesn't support database-level privileges such as CREATE ROUTINE / EVENT, so filter available privileges by target scope
 function privilegesForSelection(selection?: DatabaseAuthorizationSelection): string[] {
   if (props.objectScope) return [...props.objectScope.privileges];
   const userProvider = props.provider;
@@ -315,7 +315,7 @@ function isPostgresGrantSchema(schema: string): boolean {
       <Search class="h-3.5 w-3.5 text-muted-foreground" />
       <input v-model="search" class="min-w-0 flex-1 bg-transparent text-xs outline-none" :placeholder="t(objectScope ? 'oracleSecurity.searchOwner' : 'userAdmin.searchDatabase')" />
     </div>
-    <!-- 紧凑模式下面板高度有限，数据库列表占满剩余高度并自行滚动，避免多个库挤在一起 -->
+    <!-- In compact mode the panel height is limited, so the database list fills the remaining height and scrolls on its own instead of cramming databases together -->
     <div class="overflow-auto rounded-md border" :class="compact ? 'min-h-0 flex-1' : 'max-h-64'">
       <div v-if="databasesLoading" class="flex items-center gap-2 p-3 text-xs text-muted-foreground">
         <Loader2 class="h-3.5 w-3.5 animate-spin" />

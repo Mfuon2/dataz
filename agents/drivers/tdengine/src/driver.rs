@@ -23,24 +23,26 @@ use crate::model::{
 };
 use crate::value::{borrowed_value_to_json, TimestampZone};
 
-/// 表列表快照的兜底有效期。
+/// Fallback lifetime of the table-list snapshot.
 ///
-/// 本进程内执行的可能改变元数据的 SQL 会立刻让快照失效，这里只兜住「其他客户端/其他
-/// 实例」造成的元数据变化：最长延迟一分钟能看到新表。大库扫描很贵，不能按每次翻页重扫。
+/// SQL run in this process that may change metadata invalidates the snapshot immediately; this only covers
+/// metadata changes made by other clients or instances: new tables show up within a minute at most.
+/// Scanning a large database is expensive, so it must not be rescanned on every page.
 const TABLE_CACHE_TTL: Duration = Duration::from_secs(60);
 
-/// 进程级表快照缓存。
+/// Process-wide table snapshot cache.
 ///
-/// core 的侧栏翻页会为每次请求新开一个 ephemeral metadata session（随机 session id，
-/// 请求结束即关闭，见 `crates/dataz-core/src/schema/mod.rs` 的 `EphemeralAgentMetadataSession`），
-/// driver 随该会话创建和销毁，实例级缓存无法跨请求命中。快照因此放到进程级，按
-/// 「连接指纹 + 数据库」复用；键里带连接指纹，避免多个连接共用同一 agent 进程时串数据。
+/// Core's sidebar paging opens a new ephemeral metadata session per request (random session id,
+/// closed when the request ends; see `EphemeralAgentMetadataSession` in `crates/dataz-core/src/schema/mod.rs`),
+/// and the driver is created and dropped with that session, so a per-instance cache never hits across requests.
+/// The snapshot therefore lives at process level, keyed by connection fingerprint + database; the fingerprint
+/// keeps connections that share one agent process from seeing each other's data.
 static TABLE_SNAPSHOTS: LazyLock<StdMutex<HashMap<String, TableSnapshot>>> = LazyLock::new(Default::default);
 
-/// 元数据代数。
+/// Metadata generation.
 ///
-/// 任一会话执行 CREATE/DROP/ALTER 等语句后自增，使其他会话里已缓存的快照立即失效，
-/// 避免「在 SQL 编辑器里建了表，侧栏却要等 TTL 才看得到」。
+/// Incremented after any session runs CREATE/DROP/ALTER and similar statements, so snapshots cached by other
+/// sessions expire at once instead of a table created in the SQL editor appearing in the sidebar only after the TTL.
 static METADATA_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 const QUERY_SESSION_IDLE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -57,9 +59,9 @@ pub struct TdengineDriver {
 
 struct TableSnapshot {
     loaded_at: Instant,
-    /// 生成该快照时的 `METADATA_GENERATION`，与当前值不一致即视为过期。
+    /// `METADATA_GENERATION` when the snapshot was built; a different current value means it is stale.
     generation: u64,
-    /// 共享给所有分页请求，命中缓存时只增加引用计数，不复制整份列表。
+    /// Shared by all page requests; a cache hit only bumps the reference count instead of copying the list.
     tables: Arc<Vec<TableInfo>>,
 }
 
@@ -187,23 +189,23 @@ impl TdengineDriver {
         if let Some(parent) = constraints.parent_name.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
             return self.list_child_tables(&database, parent, &constraints, token).await;
         }
-        // 无搜索词时侧栏只需要根表：超级表很多子表时，读出全部子表既慢又占内存。
-        // 有搜索词仍走完整快照，子表名也要能被搜到。
+        // Without a search term the sidebar only needs root tables: reading every child table of a large super table is slow and memory-hungry.
+        // With a search term use the full snapshot, so child table names are searchable too.
         if constraints.page_table_roots && constraints.filter.trim().is_empty() {
             let roots = self.root_tables(&database, token).await?;
             return Ok(filter_tables(roots.as_slice(), &constraints));
         }
-        // 元数据接口的返回顺序没有保证，服务端翻页会让 offset 在两次请求间跳行；
-        // 这里始终读取完整列表（进程级快照），在本地排序切片。
+        // Metadata endpoints return rows in no guaranteed order, so server-side paging lets offset skip rows between requests;
+        // always read the full list (process-level snapshot) and sort and slice locally.
         let tables = self.all_tables(&database, token).await?;
         Ok(filter_tables(tables.as_slice(), &constraints))
     }
 
-    /// 读取某个超级表的子表（按子表名排序分页）。
+    /// Reads the child tables of one super table (paged, sorted by child table name).
     ///
-    /// 3.x 直接让 `ins_tables` 按 `stable_name` 过滤并在服务端翻页，不触碰其他超级表的
-    /// 子表；`ORDER BY table_name` 保证 offset 翻页稳定。带搜索词时需要本地模糊匹配，
-    /// 此时读出该超级表的全部子表再切片。2.x 的 `SHOW TABLES` 已带所属超级表，沿用快照。
+    /// On 3.x, `ins_tables` filters by `stable_name` and pages on the server without touching other super tables'
+    /// child tables; `ORDER BY table_name` keeps offset paging stable. With a search term fuzzy matching is local,
+    /// so all child tables of the super table are read and then sliced. 2.x's `SHOW TABLES` already includes the parent super table, so the snapshot is reused.
     async fn list_child_tables(
         &self,
         database: &str,
@@ -239,17 +241,17 @@ impl TdengineDriver {
                 .collect(),
         );
         if server_paged && constraints.limit != 0 {
-            // 偏移已在服务端应用，本地只需按类型/搜索词过滤，不能再跳过 offset。
+            // The offset was already applied on the server; only filter by type/search term locally and don't skip offset again.
             let local = MetadataListConstraints { offset: 0, ..constraints.clone() };
             return Ok(filter_tables(&children, &local));
         }
         Ok(filter_tables(&children, constraints))
     }
 
-    /// 根表快照：全部超级表 + 不属于任何超级表的普通表。
+    /// Root table snapshot: all super tables plus regular tables that belong to no super table.
     async fn root_tables(&self, database: &str, token: &CancellationToken) -> Result<Arc<Vec<TableInfo>>> {
         if !uses_information_schema_tables(self.server_version.as_deref()) {
-            // 2.x 没有按超级表过滤的元数据视图，直接从完整快照里取根表。
+            // 2.x has no metadata view filtered by super table, so take root tables from the full snapshot.
             let tables = self.all_tables(database, token).await?;
             let roots: Vec<TableInfo> = tables.iter().filter(|table| table.parent_name.is_none()).cloned().collect();
             return Ok(Arc::new(roots));
@@ -276,8 +278,8 @@ impl TdengineDriver {
         Ok(tables)
     }
 
-    /// 元数据查询失败时重试一次；取消不重试。仍失败则把错误抛给调用方，让侧栏显示错误
-    /// 而不是残缺列表。
+    /// Retries a failed metadata query once; cancellation is not retried. If it still fails, the error goes to the caller
+    /// so the sidebar shows an error instead of an incomplete list.
     async fn query_rows_with_retry(&self, sql: &str, token: &CancellationToken) -> Result<Vec<Vec<Value>>> {
         let mut last_error = None;
         for _ in 0..2 {
@@ -579,7 +581,7 @@ impl TdengineDriver {
 
     async fn use_database(&mut self, database: &str, token: &CancellationToken, timeout_secs: u64) -> Result<()> {
         let database = validate_database_name(database)?;
-        let sql = format!("USE {database}");
+        let sql = format!("USE {}", database_identifier(database));
         cancellable(token, timeout_secs, self.require_connection()?.exec(sql)).await?;
         self.current_database = database.to_string();
         Ok(())
@@ -638,7 +640,7 @@ impl TdengineDriver {
         if uses_information_schema_tables(self.server_version.as_deref()) {
             tables.extend(self.query_information_schema_tables(database, token).await?);
         } else {
-            // 2.x 的 SHOW TABLES 第 4 列就是所属超级表名，不需要额外的元数据扫描。
+            // Column 4 of 2.x's SHOW TABLES is the parent super table name, so no extra metadata scan is needed.
             tables.extend(
                 self.query_tables(&format!("SHOW {}TABLES", quote_qualified_prefix(database)), "TABLE", true, token)
                     .await?,
@@ -652,10 +654,10 @@ impl TdengineDriver {
         Ok(tables)
     }
 
-    /// 快照缓存键：连接指纹 + 数据库名。
+    /// Snapshot cache key: connection fingerprint + database name.
     ///
-    /// 一个 agent 进程可能承载多个连接，必须带上连接信息；密码不参与，避免把凭据
-    /// 长期留在进程全局状态里。
+    /// One agent process may serve several connections, so connection details must be part of the key; the password is
+    /// left out so credentials don't stay in process-global state.
     fn table_cache_key(&self, database: &str) -> String {
         format!(
             "{}|{}|{}|{}|{}|{}|{}",
@@ -669,13 +671,13 @@ impl TdengineDriver {
         )
     }
 
-    /// 读取数据库下的普通表和子表，并带上所属超级表名。
+    /// Reads the regular and child tables of a database together with their parent super table name.
     ///
-    /// `information_schema.ins_tables` 一次扫描就能同时得到表名和 `stable_name`，
-    /// 避免先 `SHOW TABLES` 再全量扫描一遍 `ins_tables` 补齐父表（大库上的主要耗时点）。
-    /// 该查询失败时重试一次而不是退回 `SHOW TABLES`：3.x 的 `SHOW TABLES` 没有
-    /// `stable_name`，退回会让排序键从「按超级表分组」变成「按表名」，翻页时正是
-    /// 会出现重复或漏表。仍失败则把错误抛给调用方，让侧栏显示错误而不是残缺列表。
+    /// One scan of `information_schema.ins_tables` yields both the table name and `stable_name`,
+    /// avoiding `SHOW TABLES` followed by a full `ins_tables` scan to fill in parents (the main cost on large databases).
+    /// On failure the query is retried once instead of falling back to `SHOW TABLES`: 3.x's `SHOW TABLES` has no
+    /// `stable_name`, so falling back would change the sort key from "grouped by super table" to "by table name", which is exactly
+    /// what causes duplicated or missing tables while paging. If it still fails, the error goes to the caller so the sidebar shows an error instead of an incomplete list.
     async fn query_information_schema_tables(
         &self,
         database: &str,
@@ -873,15 +875,15 @@ fn parse_server_time_zone(value: &str) -> Option<TimestampZone> {
     parse_offset_zone(value).map(TimestampZone::Fixed)
 }
 
-/// TDengine 常把服务器时区描述成 `CST (+0800)` 这种形式：首词不是 IANA 名称，
-/// 但括号里的 UTC 偏移足以还原正确墙钟时间。找不到偏移时返回 None。
+/// TDengine often describes the server time zone as `CST (+0800)`: the first word is not an IANA name,
+/// but the UTC offset in parentheses is enough to recover the correct wall-clock time. Returns None when no offset is found.
 fn parse_offset_zone(value: &str) -> Option<FixedOffset> {
     for (position, character) in value.char_indices() {
         if character != '+' && character != '-' {
             continue;
         }
-        // 只接受位于开头、空白之后或括号内的偏移（`+0800` / `CST (+0800)`），
-        // 避免把时区描述里其它带连字符的文本误读成偏移量。
+        // Only accept an offset at the start, after whitespace, or inside parentheses (`+0800` / `CST (+0800)`),
+        // so other hyphenated text in the time zone description isn't misread as an offset.
         let preceded_by_boundary =
             position == 0 || value[..position].ends_with(char::is_whitespace) || value[..position].ends_with('(');
         if !preceded_by_boundary {
@@ -899,14 +901,14 @@ fn parse_offset_at(value: &str, position: usize, sign: char) -> Option<FixedOffs
     if rest.len() < 2 {
         return None;
     }
-    // 小时必须是两位数字（`+0800` / `+08:00`），单数字形式不猜。
+    // Hours must be two digits (`+0800` / `+08:00`); single-digit forms are not guessed.
     let (hours_text, after_hours) = rest.split_at(2);
     if !hours_text.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
     let hours: i32 = hours_text.parse().ok()?;
     let minutes = if let Some(after_colon) = after_hours.strip_prefix(':') {
-        // `+HH:MM`：分钟必须恰好两位，后面不能再跟数字。
+        // `+HH:MM`: minutes must be exactly two digits and not followed by another digit.
         let (minutes_text, trailing) = after_colon.split_at_checked(2)?;
         if !minutes_text.bytes().all(|byte| byte.is_ascii_digit())
             || trailing.bytes().next().is_some_and(|byte| byte.is_ascii_digit())
@@ -915,7 +917,7 @@ fn parse_offset_at(value: &str, position: usize, sign: char) -> Option<FixedOffs
         }
         minutes_text.parse().ok()?
     } else if after_hours.len() >= 2 && after_hours.as_bytes()[..2].iter().all(u8::is_ascii_digit) {
-        // `+HHMM`：分钟同样必须两位，且后面不能再跟数字或冒号。
+        // `+HHMM`: minutes must also be two digits and not followed by a digit or colon.
         let (minutes_text, trailing) = after_hours.split_at(2);
         if let Some(byte) = trailing.bytes().next() {
             if byte.is_ascii_digit() || byte == b':' {
@@ -970,7 +972,7 @@ fn validate_database_name(value: &str) -> Result<&str> {
     let value = value.trim();
     let mut chars = value.chars();
     let valid_start = chars.next().is_some_and(|char| char == '_' || char.is_ascii_alphabetic());
-    if !valid_start || !chars.all(|char| char == '_' || char.is_ascii_alphanumeric()) {
+    if !valid_start || !chars.all(|char| matches!(char, '_' | '-') || char.is_ascii_alphanumeric()) {
         bail!("invalid TDengine database name: {value}");
     }
     Ok(value)
@@ -984,10 +986,10 @@ fn table_from_show_row(row: Vec<Value>, table_type: &str, includes_stable_name: 
     Some(TableInfo { name, table_type: table_type.to_string(), comment: None, parent_schema: None, parent_name })
 }
 
-/// 把 `information_schema.ins_tables` 的两列结果（`table_name`、`stable_name`）转成表信息。
+/// Converts the two-column result of `information_schema.ins_tables` (`table_name`, `stable_name`) into table info.
 ///
-/// `stable_name` 为空表示普通表，不属于任何超级表；空白值按空处理，避免把空格当成父表名。
-/// 该结果同时承担「表列表」和「父表映射」两个职责，因此不再需要额外的 `ins_tables` 扫描。
+/// An empty `stable_name` means a regular table that belongs to no super table; blank values count as empty so whitespace isn't taken as a parent name.
+/// This result serves as both the table list and the parent mapping, so no extra `ins_tables` scan is needed.
 fn tables_from_information_schema_rows(rows: Vec<Vec<Value>>) -> Vec<TableInfo> {
     rows.into_iter()
         .filter_map(|row| {
@@ -1129,13 +1131,13 @@ fn completion_match_mode(candidate: &str, mask: &str, mode: &str) -> bool {
     }
 }
 
-/// 为元数据快照排序：保证所有根表（超级表 STABLE 和普通无父表 TABLE）排在前面，
-/// 随后是属于各超级表的子表（按超级表分组，组内按子表名排序）。
+/// Sorts the metadata snapshot: all root tables (super tables STABLE and regular parentless TABLE) come first,
+/// followed by the child tables of each super table (grouped by super table, sorted by child table name within a group).
 ///
-/// 修复 #13728：TDengine 下若将子表直接交错在对应超级表后面，当某个超级表拥有
-/// 大量子表（如 998 个甚至数万个）时，前端侧边栏按 1000 条分页请求首页，
-/// 后续的超级表（第 3 个超级表及更多）会被排到 1000 条之后，导致侧边栏丢超级表。
-/// 根表优先排序确保所有超级表与普通表优先出现在首页，子表再归属挂载。
+/// Fixes #13728: in TDengine, interleaving child tables right after their super table meant that when one super table had
+/// many child tables (998 or even tens of thousands), the sidebar's first page of 1000 rows
+/// pushed later super tables (the third and beyond) past row 1000, so they went missing from the sidebar.
+/// Sorting root tables first puts every super table and regular table on the first page; child tables are attached afterwards.
 fn sort_tables_for_hierarchy(tables: &mut [TableInfo]) {
     tables.sort_by(|left, right| {
         left.parent_name.is_some().cmp(&right.parent_name.is_some()).then_with(|| {
@@ -1152,15 +1154,15 @@ fn sort_tables_for_hierarchy(tables: &mut [TableInfo]) {
     });
 }
 
-/// 3.x 起 `SHOW TABLES` 只返回 3 列（没有 `stable_name`），必须走 `information_schema`；
-/// 2.x 继续用 `SHOW TABLES`，避免多跑一次注定失败的查询。版本号探测失败时按 3.x 处理。
+/// From 3.x, `SHOW TABLES` returns only 3 columns (no `stable_name`), so `information_schema` is required;
+/// 2.x keeps using `SHOW TABLES` to avoid a query that is bound to fail. If version detection fails, treat it as 3.x.
 fn uses_information_schema_tables(server_version: Option<&str>) -> bool {
     let major =
         server_version.and_then(|version| version.split('.').next()).and_then(|major| major.parse::<u32>().ok());
     matches!(major, None | Some(3..))
 }
 
-/// 读取未过期的表快照；只克隆 `Arc`，不复制列表本身。
+/// Reads an unexpired table snapshot; only the `Arc` is cloned, not the list itself.
 fn cached_table_snapshot(cache_key: &str, generation: u64) -> Option<Arc<Vec<TableInfo>>> {
     let snapshots = TABLE_SNAPSHOTS.lock().expect("TDengine table snapshot cache lock poisoned");
     let snapshot = snapshots.get(cache_key)?;
@@ -1168,14 +1170,14 @@ fn cached_table_snapshot(cache_key: &str, generation: u64) -> Option<Arc<Vec<Tab
         .then(|| snapshot.tables.clone())
 }
 
-/// 写入表快照，并顺带清掉已过期的条目，避免进程长时间运行后无限增长。
+/// Stores a table snapshot and prunes expired entries so the cache doesn't grow without bound in a long-running process.
 fn store_table_snapshot(cache_key: &str, generation: u64, tables: Arc<Vec<TableInfo>>) {
     let mut snapshots = TABLE_SNAPSHOTS.lock().expect("TDengine table snapshot cache lock poisoned");
     snapshots.retain(|_, snapshot| snapshot.loaded_at.elapsed() < TABLE_CACHE_TTL);
     snapshots.insert(cache_key.to_string(), TableSnapshot { loaded_at: Instant::now(), generation, tables });
 }
 
-/// 元数据发生变化的 SQL 执行成功后调用：让本进程内所有会话的表快照立即失效。
+/// Called after metadata-changing SQL succeeds: invalidates the table snapshots of every session in this process.
 fn invalidate_table_snapshots() {
     METADATA_GENERATION.fetch_add(1, Ordering::Relaxed);
 }
@@ -1198,20 +1200,25 @@ fn quote_literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
+fn database_identifier(database: &str) -> String {
+    if database.contains('-') {
+        quote_identifier(database)
+    } else {
+        database.to_string()
+    }
+}
+
 fn quote_qualified_prefix(database: &str) -> String {
-    if database.trim().is_empty() {
+    let database = database.trim();
+    if database.is_empty() {
         String::new()
     } else {
-        format!("{}.", database.trim())
+        format!("{}.", database_identifier(database))
     }
 }
 
 fn qualified_name(database: &str, name: &str) -> String {
-    if database.trim().is_empty() {
-        quote_identifier(name)
-    } else {
-        format!("{}.{}", database.trim(), quote_identifier(name))
-    }
+    format!("{}{}", quote_qualified_prefix(database), quote_identifier(name))
 }
 
 fn json_text(value: &Value) -> Option<&str> {
@@ -1336,7 +1343,7 @@ mod tests {
         assert_eq!(parse_server_time_zone("中国标准时间 (+08:00)"), Some(TimestampZone::Fixed(east_eight)));
         assert_eq!(parse_server_time_zone("a + +0800"), Some(TimestampZone::Fixed(east_eight)));
         assert_eq!(parse_server_time_zone("CST (+0800) other (+0900)"), Some(TimestampZone::Fixed(east_eight)));
-        // 不合法的偏移形式一律不猜，保持原有 UTC 渲染行为。
+        // Invalid offset forms are never guessed; the existing UTC rendering is kept.
         assert_eq!(parse_server_time_zone("+8"), None);
         assert_eq!(parse_server_time_zone("+08:5"), None);
         assert_eq!(parse_server_time_zone("+24:00"), None);
@@ -1379,8 +1386,8 @@ mod tests {
 
     #[test]
     fn sorts_supertables_before_child_tables_preventing_page_truncation() {
-        // #13728: 3 个超级表，其中 stable_b 有 998 个子表；
-        // 若按旧逻辑把子表排在 stable_b 之后，第 1000 个表后的 stable_c 会被截断到下一页。
+        // #13728: 3 super tables, stable_b has 998 child tables;
+        // with the old ordering (child tables right after stable_b), stable_c past table 1000 would be pushed to the next page.
         let mut tables = vec![
             TableInfo {
                 name: "stable_a".into(),
@@ -1414,7 +1421,7 @@ mod tests {
             });
         }
         sort_tables_for_hierarchy(&mut tables);
-        // 所有超级表必须优先排在前面，不被前一个超级表的子表挤占分页
+        // All super tables must come first, not be pushed off the page by the previous super table's child tables
         assert_eq!(tables[0].name, "stable_a");
         assert_eq!(tables[1].name, "stable_b");
         assert_eq!(tables[2].name, "stable_c");
@@ -1503,11 +1510,11 @@ mod tests {
 
     #[test]
     fn routes_table_metadata_by_server_version() {
-        // 3.x 与探测失败都走 information_schema（SHOW TABLES 缺 stable_name）。
+        // 3.x and failed detection both use information_schema (SHOW TABLES lacks stable_name).
         assert!(uses_information_schema_tables(Some("3.2.3.0")));
         assert!(uses_information_schema_tables(Some("3.0.0.0")));
         assert!(uses_information_schema_tables(None));
-        // 2.x 继续用 SHOW TABLES，避免多一次注定失败的查询。
+        // 2.x keeps using SHOW TABLES to avoid a query that is bound to fail.
         assert!(!uses_information_schema_tables(Some("2.6.0.0")));
     }
 
@@ -1520,12 +1527,22 @@ mod tests {
     }
 
     #[test]
-    fn validates_database_names_before_using_unquoted_show_syntax() {
-        assert_eq!(validate_database_name("Power_1").unwrap(), "Power_1");
-        assert!(validate_database_name("power-data").is_err());
-        assert!(validate_database_name("power; DROP DATABASE other").is_err());
-        assert_eq!(quote_qualified_prefix("Power_1"), "Power_1.");
-        assert_eq!(qualified_name("Power_1", "meters"), "Power_1.`meters`");
+    fn quotes_hyphenated_database_names_in_metadata_sql() {
+        let cases = [("Power_1", "Power_1"), ("aa-bb", "`aa-bb`"), ("dt-device-data", "`dt-device-data`")];
+        for (name, identifier) in cases {
+            let database = effective_database(name, "").unwrap();
+            assert_eq!(database, name);
+            assert_eq!(effective_database("", database).unwrap(), name);
+            assert_eq!(quote_qualified_prefix(database), format!("{identifier}."));
+            assert_eq!(qualified_name(database, "meters"), format!("{identifier}.`meters`"));
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_database_names() {
+        for name in ["", "aa.bb", "aa`bb", "aa bb", "power; DROP DATABASE other"] {
+            assert!(validate_database_name(name).is_err(), "{name}");
+        }
     }
 
     #[tokio::test]

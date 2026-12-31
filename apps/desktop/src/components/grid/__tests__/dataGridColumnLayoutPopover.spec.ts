@@ -87,7 +87,7 @@ function createGrid(itemCount: number, optionsOverride: Partial<DataGridColumnLa
   return { grid, moveDisplayableColumn, toggleColumnVisibility, autoFitAllColumns, resetColumnWidths, hideColumns, showColumns, invertColumnVisibility };
 }
 
-// https://github.com/t8y2/dbx/issues/9813
+// https://github.com/Mfuon2/dataz/issues/9813
 describe("column layout popover auto fit", () => {
   it("applies a valid pixel width only to visible search matches", async () => {
     const setColumnWidths = vi.fn();
@@ -466,7 +466,7 @@ async function setColumnSearch(host: HTMLElement, value: string) {
   await nextTick();
 }
 
-// https://github.com/t8y2/dbx/issues/16087
+// https://github.com/Mfuon2/dataz/issues/16087
 describe("search-scoped column batch actions", () => {
   it("inverts only the fields matching the search", async () => {
     const { host, invertColumnVisibility } = await mountPopover(4);

@@ -10,8 +10,6 @@ import ko from "../locales/ko";
 import ptBR from "../locales/pt-BR";
 import ru from "../locales/ru";
 import tr from "../locales/tr";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
 const locales: Array<[string, Record<string, unknown>]> = [
   ["az", az],
@@ -25,8 +23,6 @@ const locales: Array<[string, Record<string, unknown>]> = [
   ["fr", fr],
   ["ru", ru],
   ["tr", tr],
-  ["zh-CN", zhCN],
-  ["zh-TW", zhTW],
 ];
 
 describe("ROWID update conflict locale parity", () => {

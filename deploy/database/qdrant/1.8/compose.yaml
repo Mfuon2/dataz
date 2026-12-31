@@ -1,6 +1,6 @@
 services:
   database:
-    image: docker.cnb.cool/znb/images/qdrant:v1.8.3
+    image: qdrant/qdrant:v1.8.3
     container_name: dbx-qdrant-1.8
     restart: always
     ports:

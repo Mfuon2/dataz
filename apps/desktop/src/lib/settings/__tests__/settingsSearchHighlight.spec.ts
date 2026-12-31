@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Guards the settings-search "reveal" contract: the highlight must cover the
-// whole setting block, not just the title row. Searching 首页 used to land on
+// whole setting block, not just the title row. Searching for the Home setting used to land on
 // the label next to the help icon, which read like a rendering glitch.
 import { describe, expect, it } from "vitest";
 import { findSettingsSearchHighlightTarget } from "@/lib/settings/settingsSearchHighlight";

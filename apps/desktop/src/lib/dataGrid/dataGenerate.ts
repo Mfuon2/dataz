@@ -699,7 +699,7 @@ function generateIPv6(): string {
 }
 
 // ============================================================
-// ID Numbers (证件号)
+// ID Numbers
 // ============================================================
 
 const areaCodes = [
@@ -1403,7 +1403,7 @@ const INHERENTLY_UNIQUE_GENERATORS = new Set(["sequence", "uuid"]);
  * value is rejected by the server, so the whole batch is lost behind an opaque
  * "Statement N failed" error (#5958). Turn the per-column uniqueness
  * bookkeeping on by default for those columns; users can still clear the
- * "唯一" checkbox when they want raw random values.
+ * "Unique" checkbox when they want raw random values.
  *
  * `sequence` / `uuid` already emit a distinct value per row, so the extra
  * bookkeeping stays off for them.
@@ -1651,7 +1651,7 @@ function buildDefaultGeneratorParams(_columnName: string, attrs: ColumnAttrs, ge
     return params;
   }
 
-  // --- 其他生成器的默认参数（确保保存/加载配置时所有参数都被覆盖） ---
+  // --- Default params for the other generators (so saving/loading a config covers every param) ---
   if (generatorKey === "full_name") {
     params.nameFormat = "full";
     params.languages = ["en"];
@@ -1795,7 +1795,7 @@ export function getGeneratorCategoryAndLabel(key: string): { category: string; c
     const child = cat.children?.find((c) => c.key === genKey);
     if (child) return { category: cat.key, categoryLabel: cat.label, label: child.label };
   }
-  return { category: "general", categoryLabel: "通用", label: key };
+  return { category: "general", categoryLabel: "General", label: key };
 }
 
 type NumericInput = { readonly integer: true; readonly value: bigint } | { readonly integer: false; readonly value: number };
@@ -1949,9 +1949,44 @@ export function generateValue(columnName: string, dataType: string, generatorKey
   return createColumnGenerator({ columnName, dataType, generatorKey, generatorParams: params, columnDefault }, databaseType)(rowIndex);
 }
 
+function enumGeneratorValues(params?: GeneratorParams): string[] {
+  const values = (params?.values ?? "")
+    .split("\n")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return values.length ? values : ["A", "B", "C", "D", "E"];
+}
+
+function sampleWithoutReplacement<T>(size: bigint, valueAt: (index: bigint) => T): () => T | undefined {
+  // A sparse shuffle stores only moved indexes, including for BIGINT ranges.
+  const swaps = new Map<bigint, bigint>();
+  let remaining = size;
+  return () => {
+    if (remaining <= 0n) return undefined;
+    const index = randomBigIntBelow(remaining);
+    const value = swaps.get(index) ?? index;
+    remaining--;
+    if (index !== remaining) swaps.set(index, swaps.get(remaining) ?? remaining);
+    swaps.delete(remaining);
+    return valueAt(value);
+  };
+}
+
+function finiteUniqueGenerator(key: string, params: GeneratorParams | undefined, limit: ReturnType<typeof oracleCharacterLimit>): (() => unknown) | undefined {
+  if (key === "enum") {
+    const values = [...new Set(enumGeneratorValues(params).map((value) => (limit ? fitCharacterValue(value, limit) : value)))];
+    return sampleWithoutReplacement(BigInt(values.length), (index) => values[Number(index)]);
+  }
+  if (key !== "number" || params?.numberType === "decimal") return undefined;
+  const min = parseNumericInput(params?.min ?? 1);
+  const max = parseNumericInput(params?.max ?? 1000);
+  if (!min?.integer || !max?.integer || min.value > max.value) return undefined;
+  return sampleWithoutReplacement(max.value - min.value + 1n, (index) => generatedIntegerValue(min.value + index));
+}
+
 // Resolve constraints once per column for both preview and streamed inserts.
 // Saved profiles and reset generator settings can predate the current defaults.
-function createColumnGenerator(column: Omit<ColumnGenerateConfig, "rowCount">, databaseType?: DatabaseType) {
+function createColumnGenerator(column: Omit<ColumnGenerateConfig, "rowCount">, databaseType?: DatabaseType, withoutReplacement = false) {
   const { columnName, dataType } = column;
   const key = isUuidColumnType(normalizeColumnDataType(dataType)) ? "uuid" : (column.generatorKey ?? findGeneratorKey(columnName, dataType));
   const shape = key === "number" ? oracleNumberShape(column, databaseType) : null;
@@ -1965,10 +2000,12 @@ function createColumnGenerator(column: Omit<ColumnGenerateConfig, "rowCount">, d
     params = { ...params, minLength, maxLength, textFormat };
   }
   const defaultValue = generatedDefaultValue(column.isAutoIncrement ? null : column.columnDefault, dataType);
+  // Keep the existing retry path when the finite domain is exhausted or NULL/default values are mixed in.
+  const uniqueValue = withoutReplacement && params?.unique && !params.includeNull && !params.includeDefault ? finiteUniqueGenerator(key, params, limit) : undefined;
   return (rowIndex: number) => {
     if (params?.includeNull && params.nullPercent && Math.random() * 100 < params.nullPercent) return null;
     if (defaultValue !== undefined && params?.includeDefault && Math.random() * 100 < (params.defaultPercent ?? 100)) return defaultValue;
-    const value = generateColumnValue(columnName, dataType, key, rowIndex, params);
+    const value = uniqueValue?.() ?? generateColumnValue(columnName, dataType, key, rowIndex, params);
     return limit && typeof value === "string" ? fitCharacterValue(value, limit) : value;
   };
 }
@@ -2007,12 +2044,7 @@ function generateColumnValue(columnName: string, dataType: string, key: string, 
     return params?.allDay ? generateTimeInRange() : generateTimeInRange(params?.startTime, params?.endTime);
   }
   if (key === "enum") {
-    const vals = (params?.values ?? "")
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (vals.length === 0) return pick(["A", "B", "C", "D", "E"]);
-    return vals[Math.floor(Math.random() * vals.length)];
+    return pick(enumGeneratorValues(params));
   }
   if (key === "bitmask") {
     // A fixed `bit(n)` column rejects any value whose length differs from n,
@@ -2316,7 +2348,7 @@ export function createTableGenerateState(config: TableGenerateConfig, databaseTy
     targetTable,
     columnList,
     insertPrefix: `INSERT INTO ${targetTable} (${columnList}) VALUES`,
-    generators: config.columns.map((column) => createColumnGenerator(column, databaseType)),
+    generators: config.columns.map((column) => createColumnGenerator(column, databaseType, true)),
     uniqueValues: config.columns.map((column) => (column.generatorParams?.unique ? new Set<string>() : null)),
     tagValues: new Map<string, unknown>(),
     nextIndex: 0,

@@ -82,14 +82,14 @@ async function mountContentArea(options: { result?: QueryResult; isExecuting?: b
   app.use(
     createI18n({
       legacy: false,
-      locale: "zh-CN",
+      locale: "en",
       messages: {
-        "zh-CN": {
-          common: { loading: "正在执行", stopping: "停止中" },
-          toolbar: { stopQuery: "停止执行" },
-          grid: { cachedResultUnavailable: "结果不可用", reexecuteQuery: "重新执行" },
-          editor: { pressToExecute: "按快捷键执行", pressToSaveSql: "按快捷键保存" },
-          tabs: { resultN: "结果 {n}", removeRun: "Close run {n}" },
+        en: {
+          common: { loading: "Running", stopping: "Stopping" },
+          toolbar: { stopQuery: "Stop query" },
+          grid: { cachedResultUnavailable: "Result unavailable", reexecuteQuery: "Re-run" },
+          editor: { pressToExecute: "Press the shortcut to run", pressToSaveSql: "Press the shortcut to save" },
+          tabs: { resultN: "Result {n}", removeRun: "Close run {n}" },
         },
       },
       missingWarn: false,
@@ -114,7 +114,7 @@ describe("ContentArea query loading state on error re-execute", () => {
   const errorResult: QueryResult = {
     columns: ["Error"],
     execution_error: true,
-    rows: [["数据库操作已取消 (阶段: cancel)"]],
+    rows: [["Database operation cancelled (stage: cancel)"]],
     affected_rows: 0,
     execution_time_ms: 0,
   };
@@ -130,9 +130,9 @@ describe("ContentArea query loading state on error re-execute", () => {
     // When isExecuting is true and result is an error result, DataGrid must not be shown;
     // QueryLoadingState must be displayed with the live elapsed duration and cancel button.
     expect(host.querySelector('[data-test="data-grid"]')).toBeNull();
-    expect(host.textContent).toContain("正在执行");
+    expect(host.textContent).toContain("Running");
     expect(host.textContent).toMatch(/· \d+\.\d+s/);
-    expect(host.textContent).toContain("停止执行");
+    expect(host.textContent).toContain("Stop query");
 
     // Once execution completes with a success result, DataGrid replaces the loading state.
     tab.isExecuting = false;
@@ -148,7 +148,7 @@ describe("ContentArea query loading state on error re-execute", () => {
     await nextTick();
 
     expect(host.querySelector('[data-test="data-grid"]')).not.toBeNull();
-    expect(host.textContent).not.toContain("正在执行");
+    expect(host.textContent).not.toContain("Running");
   });
 
   it("shows QueryLoadingState with elapsed time for the next query after a no-row result", async () => {
@@ -163,9 +163,9 @@ describe("ContentArea query loading state on error re-execute", () => {
     });
 
     expect(host.querySelector('[data-test="data-grid"]')).toBeNull();
-    expect(host.textContent).toContain("正在执行");
+    expect(host.textContent).toContain("Running");
     expect(host.textContent).toMatch(/· \d+\.\d+s/);
-    expect(host.textContent).toContain("停止执行");
+    expect(host.textContent).toContain("Stop query");
 
     // Once the next query returns rows, the result grid takes over again.
     tab.isExecuting = false;
@@ -181,7 +181,7 @@ describe("ContentArea query loading state on error re-execute", () => {
     await nextTick();
 
     expect(host.querySelector('[data-test="data-grid"]')).not.toBeNull();
-    expect(host.textContent).not.toContain("正在执行");
+    expect(host.textContent).not.toContain("Running");
   });
 
   it("shows DataGrid when tab has an error result and is not executing", async () => {
@@ -193,7 +193,7 @@ describe("ContentArea query loading state on error re-execute", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     await nextTick();
     expect(host.querySelector('[data-test="data-grid"]')).not.toBeNull();
-    expect(host.textContent).not.toContain("正在执行");
+    expect(host.textContent).not.toContain("Running");
   });
 
   it.each(["normal", "preparation"])("locates a new error after %s execution completes", async (mode) => {

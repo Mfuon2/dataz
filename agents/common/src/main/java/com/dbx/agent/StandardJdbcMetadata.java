@@ -152,7 +152,7 @@ public final class StandardJdbcMetadata {
                 appendRoutines(result, meta, profile.getEscapeSchemaWildcards(), configuredDatabase, schema, schema);
             }
             // The generic JDBC table/routine metadata never lists Oracle triggers, so the
-            // schema "触发器" group is empty for JDBC Oracle connections unless we read them
+            // schema "Triggers" group is empty for JDBC Oracle connections unless we read them
             // directly from the dictionary (#13498). Non-Oracle databases either lack the
             // dictionary views or don't expose triggers this way, so the query is Oracle-only.
             if (isOracle(meta)) {
@@ -444,8 +444,8 @@ public final class StandardJdbcMetadata {
             return;
         }
         // JDBC has no portable metadata limit/offset. Use table types for safe pushdown and filter/page locally.
-        // schema 是 DatabaseMetaData.getTables() 的 schemaPattern，_ 和 % 具有通配符语义；
-        // HANA 存在 _SYS_RT 等含下划线的 schema，需按 getSearchStringEscape() 转义，避免混入其他 schema 的对象。
+        // schema is the schemaPattern of DatabaseMetaData.getTables(), where _ and % are wildcards.
+        // HANA has schemas with underscores such as _SYS_RT, so escape with getSearchStringEscape() to keep other schemas' objects out.
         try (ResultSet rs = meta.getTables(catalog, escapeSchemaPattern(meta, schema, profile.getEscapeSchemaWildcards()), "%", tableTypes)) {
             while (rs.next()) {
                 result.add(new TableInfo(
@@ -798,8 +798,8 @@ public final class StandardJdbcMetadata {
         String schema,
         String schemaLabel
     ) {
-        // schema 作为 getProcedures/getFunctions 的 schemaPattern，同样需要转义 _ 和 % 通配符
-        // （databend 等驱动除外，见 escapeSchemaPattern）。
+        // schema is also the schemaPattern for getProcedures/getFunctions, so escape the _ and % wildcards
+        // (except for drivers such as databend; see escapeSchemaPattern).
         String schemaPattern = escapeSchemaPattern(meta, schema, escapeSchemaWildcards);
         boolean sqlServer = isSqlServer(meta);
         Set<String> procedureNames = new LinkedHashSet<>();
@@ -858,24 +858,25 @@ public final class StandardJdbcMetadata {
     }
 
     /**
-     * 将 schema 名转义为可安全用作 {@link DatabaseMetaData#getTables(String, String, String, String[])}
-     * 等 schemaPattern 参数的形式。
+     * Escapes a schema name so it can safely be passed as the schemaPattern argument of
+     * {@link DatabaseMetaData#getTables(String, String, String, String[])} and similar methods.
      *
-     * <p>JDBC 的 schemaPattern 把 {@code _}（匹配任意单字符）和 {@code %}（匹配任意字符序列）当作通配符。
-     * 当 schema 名本身含有这些字符时（例如 HANA 的 {@code _SYS_RT}、{@code _SYS_BIC}，或被引号引用的含
-     * {@code %} 的 schema），直接作为 schemaPattern 传入会误匹配到其他 schema 的对象。参考 DBeaver 的
-     * {@code JDBCUtils.escapeWildCards()}，按 {@link DatabaseMetaData#getSearchStringEscape()} 对通配符做转义。
+     * <p>JDBC schemaPattern treats {@code _} (any single character) and {@code %} (any character sequence) as wildcards.
+     * When a schema name contains them (for example HANA's {@code _SYS_RT} and {@code _SYS_BIC}, or a quoted schema
+     * containing {@code %}), passing it unescaped matches objects from other schemas. Like DBeaver's
+     * {@code JDBCUtils.escapeWildCards()}, this escapes wildcards with {@link DatabaseMetaData#getSearchStringEscape()}.
      *
-     * <p>当 schema 为空白（将映射为 {@code null}，表示不做 schema 过滤）或驱动未提供转义字符时，原样返回。
+     * <p>Returns the input unchanged when the schema is blank (mapped to {@code null}, meaning no schema filter) or the
+     * driver provides no escape character.
      */
     private static String escapeSchemaPattern(DatabaseMetaData meta, String schema, boolean escapeWildcards) {
         String normalized = blankToNull(schema);
         if (normalized == null) {
             return null;
         }
-        // 某些驱动（如 databend）的 getSearchStringEscape() 返回 '\'，但其 getTables/getProcedures 把 _ 当字面量
-        // 且忽略转义，转义反而匹配不到，导致含 _ 的库名（如 my_db）返回 0 行（#8114）。
-        // 这类驱动通过 profile.escapeSchemaWildcards=false 关闭转义。
+        // Some drivers (e.g. databend) return '\' from getSearchStringEscape() but treat _ literally in
+        // getTables/getProcedures and ignore the escape, so escaping makes names with _ (e.g. my_db) return 0 rows (#8114).
+        // Such drivers turn escaping off with profile.escapeSchemaWildcards=false.
         if (!escapeWildcards) {
             return normalized;
         }
@@ -888,7 +889,7 @@ public final class StandardJdbcMetadata {
         if (escape == null || escape.isEmpty()) {
             return normalized;
         }
-        // 先转义 escape 自身，再转义 % 和 _，顺序与 PreparedStatement.setEscapeProcessing / DBeaver 一致。
+        // Escape the escape character first, then % and _, in the same order as PreparedStatement.setEscapeProcessing / DBeaver.
         String escapedEscape = normalized.replace(escape, escape + escape);
         String escapedPercent = escapedEscape.replace("%", escape + "%");
         String escapedUnderscore = escapedPercent.replace("_", escape + "_");

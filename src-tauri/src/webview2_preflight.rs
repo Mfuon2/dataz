@@ -2,7 +2,7 @@
 //!
 //! WHY THIS MODULE EXISTS
 //!
-//! On some Windows 10 machines (notably those running 360 安全卫士 / 奇安信天擎 /
+//! On some Windows 10 machines (notably those running 360 Total Security / Qi An Xin Tianqing /
 //! Kaspersky), `CreateCoreWebView2EnvironmentWithOptions` stalls for ~35 s and the
 //! Tauri main window never becomes visible. The leading theory is that the
 //! security product intercepts (scans, sandboxes or blocks) the

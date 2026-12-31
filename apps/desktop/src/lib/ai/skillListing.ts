@@ -164,12 +164,10 @@ export function buildSkillListing(input: SkillListingInput): SkillListing {
  * user-selected skills — the only thing standing in for the removed
  * force-injection — is covered by the same tests as the budget ladder.
  */
-export function buildSkillListingLines(listing: SkillListing, isZh: boolean): string[] {
+export function buildSkillListingLines(listing: SkillListing): string[] {
   if (listing.lines.length === 0) return [];
   const body = listing.lines.join("\n");
   return [
-    isZh
-      ? `## 可用 Skills（按需加载）\n以下 Skill 只有名称与描述在上下文中，正文不在。需要某个 Skill 的完整指令时，先调用 use_skill 工具加载它，再按其中的规则回答。\n标有 [${SELECTED_MARKER}] 的 Skill 由用户显式选择：本轮问题与它相关时，必须先调用 use_skill 加载后再回答。\n\n${body}`
-      : `## Available Skills (loaded on demand)\nOnly names and descriptions are in context; the bodies are not. When you need a skill's full instructions, call the use_skill tool first and follow it before answering.\nSkills marked [${SELECTED_MARKER}] were chosen explicitly by the user: when the current request touches them, call use_skill before answering.\n\n${body}`,
+    `## Available Skills (loaded on demand)\nOnly names and descriptions are in context; the bodies are not. When you need a skill's full instructions, call the use_skill tool first and follow it before answering.\nSkills marked [${SELECTED_MARKER}] were chosen explicitly by the user: when the current request touches them, call use_skill before answering.\n\n${body}`,
   ];
 }

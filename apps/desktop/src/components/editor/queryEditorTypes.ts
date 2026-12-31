@@ -20,7 +20,7 @@ export interface QueryEditorProps {
   /** Warm table metadata for the active database; only query tabs enable this. */
   prefetchCompletion?: boolean;
   schema?: string;
-  /** 这份文档是某个 Oracle 包的源码时的包身份；包内名字优先在包里解析，而不是当成独立过程。 */
+  /** Package identity when this document is an Oracle package's source; names in the package resolve inside the package first rather than as standalone procedures. */
   packageSource?: OraclePackageSourceContext;
   debugRoutine?: { schema?: string; name: string; objectType: "PROCEDURE" | "FUNCTION" };
   clientSessionId?: string;

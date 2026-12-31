@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp, h, nextTick, ref, type App } from "vue";
 import { createI18n } from "vue-i18n";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
 import { parseExplainResult } from "@/lib/diagram/explainPlan";
 import ExplainPlanViewer from "@/components/explain/ExplainPlanViewer.vue";
 import type { QueryResult } from "@/types/database";
@@ -39,7 +38,7 @@ const mockTableResult: QueryResult = {
 describe("ExplainPlanViewer defaultView prop", () => {
   it("defaults to canvas view when defaultView is not specified", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 
@@ -63,7 +62,7 @@ describe("ExplainPlanViewer defaultView prop", () => {
 
   it("defaults to standard table view when defaultView is table and tableResult is present", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 
@@ -87,7 +86,7 @@ describe("ExplainPlanViewer defaultView prop", () => {
 
   it("falls back to canvas view when defaultView is table but tableResult is not available", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 
@@ -105,7 +104,7 @@ describe("ExplainPlanViewer defaultView prop", () => {
 
   it("defaults to tree view when defaultView is tree", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 
@@ -124,7 +123,7 @@ describe("ExplainPlanViewer defaultView prop", () => {
 
   it("defaults to summary view when defaultView is summary", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 
@@ -143,7 +142,7 @@ describe("ExplainPlanViewer defaultView prop", () => {
 
   it("defaults to raw view when defaultView is raw", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 
@@ -162,7 +161,7 @@ describe("ExplainPlanViewer defaultView prop", () => {
 
   it("allows switching views by clicking buttons and resets to default on new execution", async () => {
     const plan = createMockPlan();
-    const i18n = createI18n({ legacy: false, locale: "en", messages: { en, "zh-CN": zhCN } });
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
     const container = document.createElement("div");
     document.body.append(container);
 

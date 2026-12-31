@@ -1162,7 +1162,7 @@ final class DbxJdbcPluginTest {
     void readValueRendersBitFieldColumnsAsBitStrings() throws Exception {
         Method method = bitStringReadValue();
 
-        // MySQL Connector/J 对 bit(n) 直接返回裸位字段，DBX 之前会渲染成 `0x..`。
+        // MySQL Connector/J returns bit(n) as a raw bit field, which DBX used to render as `0x..`.
         assertEquals("0", method.invoke(null, bytesResultSet(new byte[] { 0x00 }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
         assertEquals("1", method.invoke(null, bytesResultSet(new byte[] { 0x01 }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
         assertEquals("10101010", method.invoke(null, bytesResultSet(new byte[] { (byte) 0xaa }), columnMeta(Types.BIT, "BIT", 8), 1, false, null, true));
@@ -1174,17 +1174,17 @@ final class DbxJdbcPluginTest {
     void readValueRendersTextBitPayloadsAsBitStrings() throws Exception {
         Method method = bitStringReadValue();
 
-        // 金仓/PostgreSQL 驱动把 bit(n) 当 `0`/`1` 文本返回，getBytes 给出 ASCII 位串。
+        // Kingbase/PostgreSQL drivers return bit(n) as `0`/`1` text; getBytes gives an ASCII bit string.
         assertEquals("0", method.invoke(null, bytesResultSet(new byte[] { '0' }), columnMeta(Types.BIT, "bit", 1), 1, false, null, true));
         assertEquals("1", method.invoke(null, bytesResultSet(new byte[] { '1' }), columnMeta(Types.BIT, "bit", 1), 1, false, null, true));
         assertEquals("10101010", method.invoke(null, bytesResultSet("10101010".getBytes(StandardCharsets.US_ASCII)), columnMeta(Types.BIT, "bit", 8), 1, false, null, true));
         assertEquals("101", method.invoke(null, bytesResultSet("101".getBytes(StandardCharsets.US_ASCII)), columnMeta(Types.OTHER, "varbit", 3), 1, false, null, true));
-        // 布尔位串按 `t`/`f` 返回时保持布尔语义。
+        // Boolean bit strings returned as `t`/`f` keep boolean semantics.
         assertEquals(true, method.invoke(null, bytesResultSet(new byte[] { 't' }), columnMeta(Types.BIT, "bit", 1), 1, false, null, true));
         assertEquals(false, method.invoke(null, bytesResultSet(new byte[] { 'f' }), columnMeta(Types.BIT, "bit", 1), 1, false, null, true));
-        // 位宽超出载荷容量（不可信的元数据）时保持原来的 `0x..` 展示。
+        // When the width exceeds the payload (untrustworthy metadata), keep the old `0x..` display.
         assertEquals("0x0102", method.invoke(null, bytesResultSet(new byte[] { 0x01, 0x02 }), columnMeta(Types.BIT, "BIT", 24), 1, false, null, true));
-        // 没有声明位宽时按数值的最短位宽展开。
+        // Without a declared width, expand to the shortest width for the value.
         assertEquals("100000010", method.invoke(null, bytesResultSet(new byte[] { 0x01, 0x02 }), columnMeta(Types.BIT, "BIT", 0), 1, false, null, true));
     }
 
@@ -1192,15 +1192,15 @@ final class DbxJdbcPluginTest {
     void readValueDecodesBitColumnsWithoutBitStringDialects() throws Exception {
         Method method = bitStringReadValue();
 
-        // 自定义/代理 JDBC URL 不会命中 BIT_STRING_JDBC_URL_PREFIXES。此时 bit 列仍必须按位串展示，
-        // 否则 getObject() 的裸字节会渲染成 0x00/0x01（金仓 MySQL 兼容模式的 bit(1) 就是这么报的）。
+        // Custom/proxy JDBC URLs do not match BIT_STRING_JDBC_URL_PREFIXES. Bit columns must still show as bit strings,
+        // otherwise getObject()'s raw bytes render as 0x00/0x01 (which is how Kingbase's MySQL compatibility mode reports bit(1)).
         assertEquals("0", method.invoke(null, objectResultSet(new byte[] { 0x00 }), columnMeta(Types.BIT, "bit", 1), 1, false, null, false));
         assertEquals("1", method.invoke(null, objectResultSet(new byte[] { 0x01 }), columnMeta(Types.BIT, "bit", 1), 1, false, null, false));
         assertEquals("10101010", method.invoke(null, objectResultSet(new byte[] { (byte) 0xaa }), columnMeta(Types.BIT, "bit(8)", 8), 1, false, null, false));
         assertEquals("0", method.invoke(null, objectResultSet(new byte[] { '0' }), columnMeta(Types.OTHER, "varbit", 1), 1, false, null, false));
-        // 位宽不可信时保持原来的 0x.. 展示，不静默截断。
+        // When the width cannot be trusted, keep the old 0x.. display instead of silently truncating.
         assertEquals("0x0102", method.invoke(null, objectResultSet(new byte[] { 0x01, 0x02 }), columnMeta(Types.BIT, "bit(24)", 24), 1, false, null, false));
-        // 非位串列的裸字节不受影响。
+        // Raw bytes in non-bit-string columns are unaffected.
         assertEquals("0x00", method.invoke(null, objectResultSet(new byte[] { 0x00 }), columnMeta(Types.BINARY, "bytea", 1), 1, false, null, false));
     }
 
@@ -1208,12 +1208,12 @@ final class DbxJdbcPluginTest {
     void readValueRendersTinyInt1BitColumnsAsNumbers() throws Exception {
         Method method = bitStringReadValue();
 
-        // Connector/J 默认把 tinyint(1) 上报成 Types.BIT（位宽 1），超出 0/1 的载荷是数值列，
-        // 截成单个比特会静默丢数据（2 显示成 "0"、3 显示成 "1"），必须按有符号字节十进制展示。
+        // Connector/J reports tinyint(1) as Types.BIT (width 1) by default; a payload beyond 0/1 is a numeric column, and
+        // truncating to one bit silently loses data (2 shows as "0", 3 as "1"), so it must show as a signed decimal byte.
         assertEquals(Byte.valueOf((byte) 2), method.invoke(null, bytesResultSet(new byte[] { 2 }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
         assertEquals(Byte.valueOf((byte) 127), method.invoke(null, bytesResultSet(new byte[] { 127 }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
         assertEquals(Byte.valueOf((byte) -1), method.invoke(null, bytesResultSet(new byte[] { (byte) 0xff }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
-        // 真正的 bit(1) 载荷仍是 0/1，按位串展示。
+        // A real bit(1) payload is still 0/1 and shows as a bit string.
         assertEquals("0", method.invoke(null, bytesResultSet(new byte[] { 0x00 }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
         assertEquals("1", method.invoke(null, bytesResultSet(new byte[] { 0x01 }), columnMeta(Types.BIT, "BIT", 1), 1, false, null, true));
     }
@@ -1222,7 +1222,7 @@ final class DbxJdbcPluginTest {
     void readValueDoesNotTreatMultiBitPayloadsAsBooleanText() throws Exception {
         Method method = bitStringReadValue();
 
-        // bit(8) 的裸载荷恰好等于 't'/'f' 的字节值时是位字段而不是布尔文本，按位串展开。
+        // A bit(8) raw payload that happens to equal the byte value of 't'/'f' is a bit field, not boolean text, so expand it.
         assertEquals("01110100", method.invoke(null, bytesResultSet(new byte[] { 't' }), columnMeta(Types.BIT, "BIT", 8), 1, false, null, true));
         assertEquals("01100110", method.invoke(null, bytesResultSet(new byte[] { 'f' }), columnMeta(Types.BIT, "BIT", 8), 1, false, null, true));
     }
@@ -1230,7 +1230,7 @@ final class DbxJdbcPluginTest {
     @Test
     void readValueKeepsDriverBooleanWhenBitColumnCannotBeReadAsBytes() throws Exception {
         Method method = bitStringReadValue();
-        // mssql-jdbc 拒绝把 BIT 读成 byte[]，此时必须保持驱动返回的布尔值。
+        // mssql-jdbc refuses to read BIT as byte[], so the driver's boolean value must be kept.
         ResultSet rs = (ResultSet) Proxy.newProxyInstance(
             DbxJdbcPluginTest.class.getClassLoader(),
             new Class<?>[] { ResultSet.class },
@@ -1247,7 +1247,7 @@ final class DbxJdbcPluginTest {
     @Test
     void readValueKeepsBooleanSourceColumnBoolean() throws Exception {
         Method method = bitStringReadValue();
-        // 金仓的布尔列同样上报 Types.BIT，不能被当成位字段。
+        // Kingbase boolean columns also report Types.BIT and must not be treated as bit fields.
         ResultSet rs = (ResultSet) Proxy.newProxyInstance(
             DbxJdbcPluginTest.class.getClassLoader(),
             new Class<?>[] { ResultSet.class },
@@ -4724,7 +4724,7 @@ final class DbxJdbcPluginTest {
             DbxJdbcPluginTest.class.getClassLoader(),
             new Class<?>[] { ResultSet.class },
             (proxy, method, args) -> switch (method.getName()) {
-                // 真实驱动会同时通过 getBytes/getObject 暴露二进制载荷。
+                // Real drivers expose the binary payload through both getBytes and getObject.
                 case "getBytes", "getObject" -> value;
                 case "wasNull" -> value == null;
                 default -> defaultValue(method.getReturnType());
@@ -7345,7 +7345,7 @@ final class DbxJdbcPluginTest {
     }
 
     @Test
-    void enrichDriverHintAppendsChineseOrlai18nGuidanceForOracleCharsetErrors() {
+    void enrichDriverHintRecognizesLocalizedOracleCharsetErrors() {
         JsonNode connection = MAPPER.createObjectNode()
             .put("connection_string", "jdbc:oracle:thin:@//db:1521/ORCL");
         String enriched = DbxJdbcPlugin.enrichDriverHint(
@@ -7353,8 +7353,8 @@ final class DbxJdbcPluginTest {
             "不支持的字符集 (在类路径中添加 orai18n.jar): ZHS16GBK"
         );
         assertTrue(enriched.startsWith("不支持的字符集 (在类路径中添加 orai18n.jar): ZHS16GBK"));
-        assertTrue(enriched.contains("orai18n.jar"));
-        assertTrue(enriched.contains("内置 Oracle 连接"));
+        assertTrue(enriched.contains("Import orai18n.jar"));
+        assertTrue(enriched.contains("built-in Oracle connection"));
     }
 
     @Test
@@ -7598,6 +7598,139 @@ final class DbxJdbcPluginTest {
             assertEquals(1, rs.getInt("pk_count"));
             assertEquals(1, rs.getInt("fk_count"));
             assertEquals(1, rs.getInt("uq_index_count"));
+        }
+
+        request("close", """
+            { "connection": { "connection_string": "%s", "username": "sa" } }
+            """.formatted(sourceDb));
+        request("close", """
+            { "connection": { "connection_string": "%s", "username": "sa" } }
+            """.formatted(targetUrl));
+    }
+
+    @Test
+    void getObjectSourceKeepsCommentsScopedToLiteralSchemaAndTableNames() throws Exception {
+        String url = "jdbc:h2:mem:dbx_ddl_comments_scope;DB_CLOSE_DELAY=-1";
+        try (Connection conn = DriverManager.getConnection(url, "sa", ""); Statement st = conn.createStatement()) {
+            st.execute("CREATE SCHEMA APP_1");
+            st.execute("CREATE SCHEMA APPA1");
+            st.execute("CREATE TABLE APPA1.ORDERS_1 (OTHER_SCHEMA INT)");
+            st.execute("CREATE TABLE APP_1.ORDERSA1 (OTHER_TABLE INT)");
+            st.execute("CREATE TABLE APP_1.ORDERS_1 (ID INT)");
+            st.execute("COMMENT ON TABLE APPA1.ORDERS_1 IS 'other schema'");
+            st.execute("COMMENT ON TABLE APP_1.ORDERSA1 IS 'other table'");
+            st.execute("COMMENT ON TABLE APP_1.ORDERS_1 IS 'target'");
+            st.execute("COMMENT ON COLUMN APP_1.ORDERS_1.ID IS 'correct id'");
+        }
+        try {
+            JsonNode response = request("getObjectSource", """
+                {
+                  "connection": { "connection_string": "%s", "username": "sa" },
+                  "schema": "APP_1", "name": "ORDERS_1", "object_type": "TABLE"
+                }
+                """.formatted(url));
+            assertFalse(response.has("error"), response.toString());
+            String source = response.path("result").path("source").asText();
+            assertTrue(source.contains("COMMENT ON TABLE \"APP_1\".\"ORDERS_1\" IS 'target';"), source);
+            assertTrue(source.contains("COMMENT ON COLUMN \"APP_1\".\"ORDERS_1\".\"ID\" IS 'correct id';"), source);
+            assertFalse(source.contains("OTHER_SCHEMA") || source.contains("OTHER_TABLE"), source);
+        } finally {
+            request("close", """
+                { "connection": { "connection_string": "%s", "username": "sa" } }
+                """.formatted(url));
+        }
+    }
+
+    @Test
+    void genericTableCommentDoesNotRetryAnExactMatchWithNullRemarks() {
+        List<String> calls = new ArrayList<>();
+        DatabaseMetaData meta = (DatabaseMetaData) Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class<?>[] { DatabaseMetaData.class }, (proxy, method, args) -> {
+                if ("getSearchStringEscape".equals(method.getName())) {
+                    return "\\";
+                }
+                if ("getTables".equals(method.getName())) {
+                    calls.add(args[0] + ":" + args[1] + ":" + args[2]);
+                    return rowsResultSet(
+                        new String[] {"TABLE_CAT", "TABLE_SCHEM", "TABLE_NAME", "REMARKS"},
+                        new Object[][] {
+                            {"other", "app_1", "t%", "wrong database"},
+                            {"db", "appA1", "t%", "wrong schema"},
+                            {"db", "app_1", "t%", null}
+                        }
+                    );
+                }
+                return defaultValue(method.getReturnType());
+            });
+        assertNull(DbxJdbcPlugin.findGenericTableComment(meta, "db", "app_1", "t%", true));
+        assertEquals(List.of("db:app\\_1:t\\%"), calls);
+    }
+
+    @Test
+    void genericTableCommentRejectsAmbiguousBroadLookups() {
+        DatabaseMetaData meta = (DatabaseMetaData) Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class<?>[] { DatabaseMetaData.class }, (proxy, method, args) -> {
+                if ("getTables".equals(method.getName())) {
+                    return rowsResultSet(
+                        new String[] {"TABLE_CAT", "TABLE_SCHEM", "TABLE_NAME", "REMARKS"},
+                        new Object[][] {{"a", "s", "t", "first"}, {"b", "s", "t", "second"}}
+                    );
+                }
+                return defaultValue(method.getReturnType());
+            });
+        assertNull(DbxJdbcPlugin.findGenericTableComment(meta, null, "s", "t", false));
+        assertNull(DbxJdbcPlugin.findGenericTableComment(meta, "missing", "s", "t", true));
+        assertEquals("second", DbxJdbcPlugin.findGenericTableComment(meta, "b", "s", "t", false));
+    }
+
+    @Test
+    void getObjectSourceEmitsExecutableTableAndColumnCommentsForPlainJdbcDrivers() throws Exception {
+        String sourceDb = "jdbc:h2:mem:dbx_ddl_comments_src;DB_CLOSE_DELAY=-1";
+        try (Statement st = DriverManager.getConnection(sourceDb, "sa", "").createStatement()) {
+            st.execute("CREATE TABLE \"dbx_comment_items\"("
+                + "id BIGINT NOT NULL, title VARCHAR(50) NOT NULL, note VARCHAR(100), "
+                + "CONSTRAINT pk_comment_items PRIMARY KEY(id))");
+            st.execute("COMMENT ON TABLE \"dbx_comment_items\" IS 'owner''s 商品表'");
+            st.execute("COMMENT ON COLUMN \"dbx_comment_items\".id IS '主键''ID'");
+            st.execute("COMMENT ON COLUMN \"dbx_comment_items\".title IS '商品标题'");
+        }
+
+        JsonNode response = request("getObjectSource", """
+            {
+              "connection": { "connection_string": "%s", "username": "sa", "connect_timeout_secs": 30 },
+              "name": "dbx_comment_items",
+              "object_type": "TABLE"
+            }
+            """.formatted(sourceDb));
+
+        assertFalse(response.has("error"), response.toString());
+        String source = response.path("result").path("source").asText();
+        assertTrue(source.contains("COMMENT ON TABLE \"dbx_comment_items\" IS 'owner''s 商品表';"), source);
+        assertTrue(source.contains("COMMENT ON COLUMN \"dbx_comment_items\".\"ID\" IS '主键''ID';"), source);
+        assertTrue(source.contains("COMMENT ON COLUMN \"dbx_comment_items\".\"TITLE\" IS '商品标题';"), source);
+        assertFalse(source.contains("COMMENT ON COLUMN \"dbx_comment_items\".\"NOTE\""), source);
+
+        String targetUrl = "jdbc:h2:mem:dbx_ddl_comments_tgt;DB_CLOSE_DELAY=-1";
+        try (Statement st = DriverManager.getConnection(targetUrl, "sa", "").createStatement()) {
+            for (String statement : source.split(";")) {
+                if (!statement.isBlank()) {
+                    st.execute(statement);
+                }
+            }
+        }
+        try (Statement st = DriverManager.getConnection(targetUrl, "sa", "").createStatement();
+             ResultSet rs = st.executeQuery("""
+                SELECT
+                  (SELECT REMARKS FROM information_schema.tables WHERE table_name = 'dbx_comment_items') AS table_comment,
+                  (SELECT REMARKS FROM information_schema.columns WHERE table_name = 'dbx_comment_items' AND column_name = 'ID') AS id_comment,
+                  (SELECT REMARKS FROM information_schema.columns WHERE table_name = 'dbx_comment_items' AND column_name = 'TITLE') AS title_comment,
+                  (SELECT REMARKS FROM information_schema.columns WHERE table_name = 'dbx_comment_items' AND column_name = 'NOTE') AS note_comment
+                """)) {
+            assertTrue(rs.next());
+            assertEquals("owner's 商品表", rs.getString("table_comment"));
+            assertEquals("主键'ID", rs.getString("id_comment"));
+            assertEquals("商品标题", rs.getString("title_comment"));
+            assertNull(rs.getString("note_comment"));
         }
 
         request("close", """

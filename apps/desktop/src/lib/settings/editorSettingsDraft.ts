@@ -1,5 +1,5 @@
 import { normalizeSidebarHoverDelay } from "@/lib/sidebar/sidebarHoverSettings";
-import { normalizeCompletionAutoActivationDelay, normalizeConnectionTabTitleFormat, normalizeTabDoubleClickAction, type EditorSettings } from "@/stores/settingsStore";
+import { normalizeCompletionAutoActivationDelay, normalizeConnectionTabTitleFormat, normalizeDuplicateTabTitleMode, normalizeTabDoubleClickAction, type EditorSettings } from "@/stores/settingsStore";
 import { normalizeBackgroundImageSettings } from "@/lib/app/appBackgroundImage";
 import { normalizeResultPageSize } from "@/lib/dataGrid/paginationPageSize";
 import { normalizeQueryResultMaxRows } from "@/lib/dataGrid/queryResultRowLimit";
@@ -32,6 +32,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "showExecutionTargetPicker",
   "showStatementRunButtons",
   "locateCursorOnGutterExecute",
+  "notifySlowQueryCompletion",
   "showLineNumbers",
   "showCurrentStatementFrame",
   "showInsertValueHints",
@@ -74,6 +75,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "tabLayout",
   "tabWrapMaxRows",
   "tabPlacement",
+  "queryResultsOnRight",
   "colorizeConnectionTabs",
   "colorizeConnectionTabsScope",
   "tabGroupMode",
@@ -81,6 +83,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "tabMaxWidth",
   "tabDoubleClickAction",
   "tabGroupRows",
+  "tabGroupFollowsSidebar",
   "showColumnCommentsInHeader",
   "dataGridColumnCommentsInInfoArea",
   "showColumnTypesInHeader",
@@ -109,6 +112,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "dataGridAutoTransposeSingleRow",
   "dataGridCellDetailButtonVisible",
   "dataGridCellDetailDialogDefault",
+  "dataGridSqlPreviewDialogDefault",
   "dataGridCrosshairHighlight",
   "dataGridCrosshairRowBg",
   "dataGridCrosshairColBg",
@@ -149,6 +153,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "sidebarPinDefaultDatabase",
   "sidebarBrowseObjectsOnDatabaseActivation",
   "sidebarAutoExpandOnDatabaseActivation",
+  "sidebarPreloadSqlServerLinkedServers",
   "sidebarTableDoubleClickAction",
   "openTabsRestoreMode",
   "autoReloadRestoredDataTabsOnOpen",
@@ -179,6 +184,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "sidebarAllowHorizontalScroll",
   "sidebarShowConnectionEndpoints",
   "sidebarShowGroupConnectionCounts",
+  "sidebarShowPinnedObjects",
   "sidebarHoverEnabled",
   "sidebarHoverDelay",
   "sidebarShowTooltips",
@@ -197,6 +203,7 @@ export const EDITOR_SETTINGS_DRAFT_KEYS = [
   "autoOpenExportFolder",
   "applyColumnFormattersOnExport",
   "csvWithoutBom",
+  "csvLongIntegerAsText",
   "csvQuoteMode",
   "csvNullMode",
   "queryResultExportFileNameSource",
@@ -278,13 +285,14 @@ function normalizedDraftValue(key: EditorSettingsDraftKey, value: unknown): unkn
   if (key === "backgroundImage") return normalizeBackgroundImageSettings(value);
   if (key === "snippetTriggerKey") return value === "space" || value === "both" ? value : "tab";
   if (key === "tabDoubleClickAction") return normalizeTabDoubleClickAction(value);
+  if (key === "duplicateTabTitleMode") return normalizeDuplicateTabTitleMode(value);
   if (key === "connectionTabTitleFormat") return normalizeConnectionTabTitleFormat(value);
   if (key === "webLogoPosition") return value === "right" || value === "hidden" ? value : "left";
   if (key === "aiSqlApplyTargetMode") return normalizeAiSqlApplyTargetMode(value);
   if (key === "colorizeConnectionTabsScope") return value === "active" ? "active" : "all";
   if (key === "ddlDisplayMode") return normalizeDdlDisplayMode(value);
-  // 全局连接/查询超时与连接编辑对话框「全局」档共用同一落盘口径（1~300 / 0~3600，0=不限），
-  // 草稿比较与回填都走同一 normalize，避免输入框残留越界值导致面板卡在“未保存”。
+  // The global connect/query timeouts share the persisted bounds of the connection dialog's "Global" option (1~300 / 0~3600, 0 = unlimited);
+  // draft comparison and backfill use the same normalize so out-of-range input doesn't leave the panel stuck as "unsaved".
   if (key === "globalConnectTimeoutSecs") return normalizeConnectTimeoutSecs(value);
   if (key === "globalQueryTimeoutSecs") return normalizeQueryTimeoutSecs(value);
   if (key === "globalWriteTimeoutSecs") return normalizeWriteTimeoutSecs(value);

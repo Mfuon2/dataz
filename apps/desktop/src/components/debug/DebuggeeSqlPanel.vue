@@ -7,11 +7,11 @@ import { Input } from "@/components/ui/input";
 import { usePlDebugStore } from "@/stores/plDebugStore";
 
 /**
- * 调试会话内的 SQL 控制台（PL/SQL Developer 的「调试会话里执行」）。
+ * SQL console inside the debug session (PL/SQL Developer's "execute in debug session").
  *
- * 语句在 **debuggee 会话**里执行（agent 走 `DBMS_DEBUG.EXECUTE`），所以它能看到该
- * 会话未提交的行与包状态 —— 这一点是普通查询连接做不到的。程序没有停靠时服务器会
- * 拒绝，拒绝理由原样显示在这里，不吞掉。
+ * Statements run in the **debuggee session** (the agent uses `DBMS_DEBUG.EXECUTE`), so they see that
+ * session's uncommitted rows and package state — something a normal query connection can't. When the program isn't paused the server
+ * refuses, and the reason is shown here verbatim rather than swallowed.
  */
 const { t } = useI18n();
 const store = usePlDebugStore();

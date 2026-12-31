@@ -26,7 +26,7 @@ function buildSchedulerBindings(isTreeSearchFiltering: boolean) {
 
 describe("sidebar local table search stays available during global search filtering (#15148)", () => {
   it("keeps the render gate independent of the tree search filter", () => {
-    // 回归绊线：渲染开关不得再引用 isTreeSearchFiltering（旧实现过滤中隐藏输入框）。
+    // Regression tripwire: the render switch must no longer reference isTreeSearchFiltering (the old implementation hid the input while filtering).
     expect(renderGateScript).not.toContain("isTreeSearchFiltering");
     const shouldRender = new Function("settingsStore", `${renderGateScript}; return shouldRenderSidebarTableSearchControls;`)({ editorSettings: { sidebarTableSearchEnabled: true } });
     expect(shouldRender()).toBe(true);

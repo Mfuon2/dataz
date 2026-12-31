@@ -12,7 +12,7 @@ export type DataGridSearchCacheState = {
 const SEARCH_STATE_CACHE_MAX_ENTRIES = 128;
 const searchStateCache = new Map<string, DataGridSearchCacheState>();
 
-/** 列集合定义了匹配空间；行数刻意不参与，翻页/追加行不应丢弃用户的搜索词。 */
+/** The column set defines the match space; row count is deliberately excluded so paging/appending rows doesn't discard the user's search term. */
 export function createDataGridSearchScopeKey(columns: readonly string[]): string {
   return JSON.stringify(columns);
 }

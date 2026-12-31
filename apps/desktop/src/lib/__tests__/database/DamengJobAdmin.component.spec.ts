@@ -1725,8 +1725,8 @@ describe("existing Dameng Job management entry", () => {
 
 describe("Dameng job environment initialization", () => {
   it("reports a repeated SP_INIT_JOB_SYS object-exists failure as an already ready environment", async () => {
-    // 8.1.3.12 初始化后没有 SYSJOB.USER_JOBS_VIEW，旧判据会一直返回 0，于是按钮永远可点、
-    // 每次点击都撞上 -2124。新判据按 SYSJOBS 判定，并把 -2124 收敛成“已就绪”。
+    // After 8.1.3.12 initialization there's no SYSJOB.USER_JOBS_VIEW, so the old check always returned 0, the button stayed clickable,
+    // and every click hit -2124. The new check uses SYSJOBS and treats -2124 as "ready".
     mocks.executeQuery.mockResolvedValueOnce({ columns: ["CNT"], rows: [[0]], affected_rows: 0, execution_time_ms: 0 });
     const root = await mount();
     expect(root.textContent).toContain("damengJobAdmin.environmentMissingTitle");
@@ -1745,13 +1745,10 @@ describe("Dameng job environment initialization", () => {
 
 describe("Native job status badges and responsive detail loading", () => {
   it("renders read-only outline status pills with distinct enabled/disabled/unknown states and localized labels", async () => {
-    const zhCn = (await import("@/i18n/locales/zh-CN")).default;
-    const zhTw = (await import("@/i18n/locales/zh-TW")).default;
-    expect(zhCn.damengJobAdmin.enabled).toBe("已启用");
-    expect(zhCn.damengJobAdmin.disabled).toBe("已禁用");
-    expect(zhCn.damengJobAdmin.enable).toBe("启用");
-    expect(zhTw.damengJobAdmin.enabled).toBe("已啟用");
-    expect(zhTw.damengJobAdmin.disabled).toBe("已停用");
+    const ja = (await import("@/i18n/locales/ja")).default;
+    expect(ja.damengJobAdmin.enabled).toBe("有効");
+    expect(ja.damengJobAdmin.disabled).toBe("無効");
+    expect(ja.damengJobAdmin.enable).toBe("有効化");
 
     const oracleConfig: ConnectionConfig = { ...connection, db_type: "oracle", port: 1521 };
     mocks.nativeJobOpenContext.mockResolvedValue({ scope, engine: "oracle", sessionUser: "APP", actualDatabase: "ORCL", productVersion: "11.2.0.4.0" });

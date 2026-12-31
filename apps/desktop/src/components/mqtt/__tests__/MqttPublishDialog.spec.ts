@@ -32,8 +32,8 @@ async function mountPublishDialog() {
 beforeEach(async () => {
   mqttPublishMock.mockReset().mockResolvedValue(undefined);
   localStorage.clear();
-  await loadLocaleMessages("zh-CN");
-  i18n.global.locale.value = "zh-CN";
+  await loadLocaleMessages("en");
+  i18n.global.locale.value = "en";
 });
 
 afterEach(() => {
@@ -42,12 +42,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("MQTT 消息发布输入框", () => {
-  it("支持从顶部拖动调节高度并记住设置", async () => {
+describe("MQTT message publish input", () => {
+  it("resizes by dragging from the top and remembers the setting", async () => {
     const container = await mountPublishDialog();
     const handle = container.querySelector<HTMLElement>(".payload-resize-handle");
     const textarea = container.querySelector<HTMLTextAreaElement>("textarea");
-    expect(handle?.getAttribute("aria-label")).toBe("拖动调节消息输入框高度");
+    expect(handle?.getAttribute("aria-label")).toBe("Drag to resize the message input");
     expect(handle?.getAttribute("role")).toBe("separator");
     expect(handle?.getAttribute("aria-orientation")).toBe("horizontal");
 
@@ -60,7 +60,7 @@ describe("MQTT 消息发布输入框", () => {
     expect(localStorage.getItem("dbx-mqtt-payload-height")).toBe("200");
   });
 
-  it("支持键盘调节高度并记住设置", async () => {
+  it("resizes with the keyboard and remembers the setting", async () => {
     const container = await mountPublishDialog();
     const handle = container.querySelector<HTMLElement>(".payload-resize-handle");
     const textarea = container.querySelector<HTMLTextAreaElement>("textarea");
@@ -84,7 +84,7 @@ describe("MQTT 消息发布输入框", () => {
     expect(localStorage.getItem("dbx-mqtt-payload-height")).toBe("80");
   });
 
-  it("将键盘调节限制在分隔条声明的高度范围内", async () => {
+  it("limits keyboard resizing to the separator's declared height range", async () => {
     const container = await mountPublishDialog();
     const handle = container.querySelector<HTMLElement>(".payload-resize-handle");
     const textarea = container.querySelector<HTMLTextAreaElement>("textarea");

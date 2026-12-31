@@ -1,9 +1,9 @@
-//! 基于 oracle-go agent 的 Oracle Data Pump（DBMS_DATAPUMP）编排层。
+//! Orchestration layer for Oracle Data Pump (DBMS_DATAPUMP) via the oracle-go agent.
 //!
-//! 任务生命周期由 agent 侧（agents/drivers/oracle-go/datapump.go）在一条
-//! pinned 连接上管理；本模块负责：解析 agent 连接池、按 `datapump_v1`
-//! 能力和连接的只读保护做门控，然后轮询 `oracle_datapump_status` 并把
-//! 快照转成任务进度事件，让桌面端对话框的表现与达梦原生 dump 一致。
+//! The job lifecycle is managed on the agent side (agents/drivers/oracle-go/datapump.go) on a single
+//! pinned connection. This module resolves the agent connection pool, gates on the `datapump_v1`
+//! capability and the connection's read-only protection, then polls `oracle_datapump_status` and turns
+//! snapshots into job progress events, so the desktop dialog behaves like the DM native dump.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,8 +26,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(30);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL_INTERVAL: Duration = Duration::from_millis(750);
 
-/// 桌面端对话框发来的任务请求；驼峰命名对齐 Go agent 的
-/// `datapumpStartRequest`，外加宿主侧的路由字段。
+/// Job request sent by the desktop dialog; camelCase names match the Go agent's
+/// `datapumpStartRequest`, plus host-side routing fields.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OracleDatapumpTaskRequest {
@@ -55,19 +55,19 @@ pub struct OracleDatapumpTaskRequest {
     pub compression: bool,
 }
 
-/// `oracle-datapump-progress` 事件携带的进度负载；
-/// 终态事件（Done/Error/Cancelled）恰好发一次。
+/// Progress payload carried by the `oracle-datapump-progress` event;
+/// the terminal event (Done/Error/Cancelled) is sent exactly once.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OracleDatapumpProgress {
     pub task_id: String,
     pub status: String, // Running | Done | Error | Cancelled
-    pub state: String,  // agent 侧状态机的当前值
+    pub state: String,  // current value of the agent-side state machine
     #[serde(skip_serializing_if = "Option::is_none")]
     pub job_state: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub percent: Option<f64>,
-    /// KU$_JOB_STATUS1020 的阶段码（1 定义 / 2 执行 / 3 收尾）。
+    /// Phase code of KU$_JOB_STATUS1020 (1 define / 2 execute / 3 finish).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phase_code: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -76,7 +76,7 @@ pub struct OracleDatapumpProgress {
     pub error_text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elapsed_ms: Option<u64>,
-    /// 终态时带 tag 的错误串，供前端本地化；运行中为空。
+    /// Tagged error string on terminal states, for frontend localization; empty while running.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -88,9 +88,9 @@ pub struct OracleDatapumpDirectory {
     pub path: String,
 }
 
-/// 把 agent 的蛇形命名失败原因码映射成前端错误 tag（见 i18n
-/// backend-errors 的 pattern 表）。未知原因码兜底到通用的任务失败 tag，
-/// 保证任何错误都不会被吞掉。
+/// Maps the agent's snake_case failure reason codes to frontend error tags (see the i18n
+/// backend-errors pattern table). Unknown codes fall back to the generic job-failed tag,
+/// so no error is ever swallowed.
 fn reason_tag(reason: &str) -> &'static str {
     match reason {
         "datapump_preflight_directory_missing" => "oracleDatapumpPreflightDirectoryMissing",
@@ -110,12 +110,12 @@ fn reason_tag(reason: &str) -> &'static str {
         "datapump_lease_expired" => "oracleDatapumpLeaseExpired",
         "datapump_stopped_externally" | "datapump_canceled" => "oracleDatapumpCancelled",
         "datapump_session_unavailable" => SESSION_TAG,
-        // 校验类拒绝：出错字段名在 context 里。
+        // Validation rejections: the offending field name is in context.
         _ => "oracleDatapumpInvalidRequest",
     }
 }
 
-/// 把 agent 的 status JSON 快照转成进度负载。
+/// Turns the agent's status JSON snapshot into a progress payload.
 fn snapshot_progress(task_id: &str, status: Value) -> Option<OracleDatapumpProgress> {
     let state = status["state"].as_str()?.to_string();
     let agent_status = match state.as_str() {
@@ -149,7 +149,7 @@ fn terminal(progress: &OracleDatapumpProgress) -> bool {
     matches!(progress.status.as_str(), "Done" | "Error" | "Cancelled")
 }
 
-/// 构造带 tag 的终态错误进度。
+/// Builds a tagged terminal error progress.
 fn failed_progress(task_id: &str, tag: &str, detail: String) -> OracleDatapumpProgress {
     OracleDatapumpProgress {
         task_id: task_id.to_string(),
@@ -165,7 +165,7 @@ fn failed_progress(task_id: &str, tag: &str, detail: String) -> OracleDatapumpPr
     }
 }
 
-/// 解析连接对应的 agent 会话池，取出 agent 客户端句柄。
+/// Resolves the agent session pool for the connection and returns the agent client handle.
 async fn agent_pool(state: &AppState, connection_id: &str, database: &str) -> Result<PoolKind, String> {
     let database = if database.trim().is_empty() { None } else { Some(database) };
     let pool_key = state
@@ -175,7 +175,7 @@ async fn agent_pool(state: &AppState, connection_id: &str, database: &str) -> Re
     state.pool_handle(&pool_key).await.ok_or_else(|| format!("[{SESSION_TAG}] agent pool not found"))
 }
 
-/// 校验连接是 Oracle 类型并返回其 agent 客户端。
+/// Checks that the connection is Oracle and returns its agent client.
 async fn oracle_agent_client(
     state: &AppState,
     connection_id: &str,
@@ -195,16 +195,16 @@ async fn oracle_agent_client(
     }
 }
 
-/// 一次数据泵任务的完整流程：在 agent 上启动，然后轮询状态快照直到终态，
-/// 期间尊重共享的导出取消注册表。调用方用 `spawn_export_task` 包裹本函数，
-/// 并把 `emit` 转发到 Tauri 事件通道（契约与达梦 dump runner 一致）。
+/// Full flow of one Data Pump job: start it on the agent, then poll status snapshots until a terminal state,
+/// honouring the shared export cancellation registry. Callers wrap this in `spawn_export_task`
+/// and forward `emit` to the Tauri event channel (same contract as the DM dump runner).
 pub async fn run_oracle_datapump_task(
     state: &Arc<AppState>,
     request: &OracleDatapumpTaskRequest,
     emit: impl Fn(OracleDatapumpProgress) + Send + Sync,
 ) {
     let task_id = request.task_id.clone();
-    // 只读连接直接拒绝（导出也会建 master table，一律拦）。
+    // Reject read-only connections outright (export also creates a master table, so block it too).
     if connection_readonly_name(state, &request.connection_id).await.is_some() {
         emit(failed_progress(&task_id, READONLY_TAG, "connection is read-only".into()));
         return;
@@ -212,7 +212,7 @@ pub async fn run_oracle_datapump_task(
     let client = match oracle_agent_client(state, &request.connection_id, &request.database).await {
         Ok(client) => client,
         Err(detail) => {
-            // oracle_agent_client 返回的错误串自带 [tag] 前缀，提取出来复用。
+            // Errors returned by oracle_agent_client already carry a [tag] prefix; extract and reuse it.
             let tag =
                 detail.split(']').next().and_then(|head| head.strip_prefix('[')).unwrap_or(SESSION_TAG).to_string();
             let mut progress = failed_progress(&task_id, &tag, String::new());
@@ -222,8 +222,8 @@ pub async fn run_oracle_datapump_task(
         }
     };
 
-    // 表模式下，不带 schema 前缀的表名自动补上当前 schema（否则 Data Pump
-    // 按连接用户的 schema 找——SYS 连接下找不到业务表 → ORA-31655 零对象）。
+    // In table mode, prefix table names that lack a schema with the current schema (otherwise Data Pump
+    // looks in the connecting user's schema: under a SYS connection business tables aren't found → ORA-31655 zero objects).
     let tables: Vec<String> = request
         .tables
         .iter()
@@ -253,7 +253,7 @@ pub async fn run_oracle_datapump_task(
 
     let started: Value = {
         let mut client = client.lock().await;
-        // 能力门控：旧版 agent 不认识数据泵方法，必须提前给出可理解的报错。
+        // Capability gate: older agents don't know the Data Pump methods, so give an understandable error up front.
         if !client.supports_capability(AgentCapability::DatapumpV1) {
             drop(client);
             emit(failed_progress(
@@ -276,8 +276,8 @@ pub async fn run_oracle_datapump_task(
         }
     };
 
-    // 启动即失败（校验/预检不过）：把 agent 的原因码映射成 tag，
-    // 并把上下文（哪个目录、缺什么角色）拼进错误详情。
+    // Failed at start (validation/precheck): map the agent reason code to a tag
+    // and append the context (which directory, which role is missing) to the error details.
     if started["state"] == "failed" {
         let tag = reason_tag(started["reason"].as_str().unwrap_or(""));
         let mut detail = started["reason"].as_str().unwrap_or("start failed").to_string();
@@ -301,7 +301,7 @@ pub async fn run_oracle_datapump_task(
     }
 
     let operation_id = started["operationId"].as_str().unwrap_or_default().to_string();
-    // 发一条 0% 的 Running，让前端立即进入运行态。
+    // Emit a 0% Running event so the frontend enters the running state immediately.
     emit(OracleDatapumpProgress {
         task_id: task_id.clone(),
         status: "Running".into(),
@@ -316,7 +316,7 @@ pub async fn run_oracle_datapump_task(
     });
 
     loop {
-        // 用户取消：通知 agent 执行 STOP_JOB（干净收场），再发终态事件。
+        // User cancelled: tell the agent to run STOP_JOB (clean shutdown), then emit the terminal event.
         if crate::data::database_export::is_export_cancelled(&task_id).await {
             let _ = client
                 .lock()
@@ -379,7 +379,7 @@ pub async fn run_oracle_datapump_task(
         let done = terminal(&progress);
         emit(progress);
         if done {
-            // 终态后清掉 agent 侧的 entry。
+            // After the terminal state, clear the agent-side entry.
             let _ = client
                 .lock()
                 .await
@@ -395,9 +395,9 @@ pub async fn run_oracle_datapump_task(
     }
 }
 
-/// 在 agent 上执行一条 DDL/单行查询并取第一个单元格。
-/// DDL（CREATE/DROP DIRECTORY）走与列表相同的 execute_query 通道，
-/// 不新增 agent 协议方法。
+/// Runs one DDL/single-row query on the agent and returns the first cell.
+/// DDL (CREATE/DROP DIRECTORY) uses the same execute_query channel as listing,
+/// without adding an agent protocol method.
 async fn agent_scalar(client: &Arc<PooledAgentClient>, sql: &str, timeout: Duration) -> Result<Option<Value>, String> {
     let params = agent_execute_query_params(sql, None, None, QueryExecutionOptions::default());
     let result: Value = client
@@ -414,33 +414,33 @@ async fn agent_scalar(client: &Arc<PooledAgentClient>, sql: &str, timeout: Durat
         .cloned())
 }
 
-/// 标识符校验（对齐 agent 侧 datapumpValidateName 的规则）：
-/// 非空、≤128、不含引号/NUL/路径分隔符。
+/// Identifier validation (matches the agent-side datapumpValidateName rules):
+/// non-empty, ≤128, no quotes/NUL/path separators.
 fn valid_directory_name(name: &str) -> bool {
     !name.is_empty() && name.len() <= 128 && !name.contains('\0') && !name.contains(['\'', '"', '/', '\\'])
 }
 
-/// 服务器路径校验：不含 NUL 和单引号（会进 SQL 字符串字面量）。
+/// Server path validation: no NUL or single quotes (it goes into a SQL string literal).
 fn valid_directory_path(path: &str) -> bool {
     !path.trim().is_empty() && path.len() <= 1024 && !path.contains('\0') && !path.contains('\'')
 }
 
-/// CREATE/DROP ANY DIRECTORY 权限缺失时 Oracle 报 ORA-01031；
-/// 识别出来给前端更可操作的文案。
+/// Oracle reports ORA-01031 when CREATE/DROP ANY DIRECTORY privilege is missing;
+/// detect it to give the frontend more actionable text.
 fn directory_privilege_tag(raw: &str) -> &'static str {
     if raw.contains("ORA-01031") || raw.contains("ORA-00942") {
         "oracleDatapumpDirectoryPrivilegeDenied"
     } else if raw.contains("ORA-65040") {
-        // CDB 架构：CREATE/DROP DIRECTORY 只能从 CDB$ROOT 执行，PDB 里不允许。
+        // CDB architecture: CREATE/DROP DIRECTORY can only run from CDB$ROOT, not inside a PDB.
         "oracleDatapumpDirectoryPdbRestricted"
     } else {
         "oracleDatapumpDirectoryCommandFailed"
     }
 }
 
-/// 新建 DIRECTORY 对象（只建"别名"，不动服务器文件系统）。
-/// 需要只读放行 + CREATE ANY DIRECTORY 权限（普通用户通常没有，
-/// 缺权限时报精确提示而不是裸 ORA 码）。
+/// Creates a DIRECTORY object (only creates the "alias", doesn't touch the server file system).
+/// Requires read-only clearance + CREATE ANY DIRECTORY privilege (ordinary users usually lack it,
+/// so a precise hint is reported instead of a bare ORA code).
 pub async fn create_oracle_datapump_directory(
     state: &Arc<AppState>,
     connection_id: &str,
@@ -470,8 +470,8 @@ pub async fn create_oracle_datapump_directory(
     }
 }
 
-/// 删除 DIRECTORY 对象。删除前做依赖预检：有外部表引用时拒绝（列出数量），
-/// 避免删掉别名后外部表/定时任务全部失效。
+/// Drops a DIRECTORY object. Runs a dependency precheck first: refuses when external tables reference it (listing the count),
+/// so dropping the alias doesn't break external tables / scheduled jobs.
 pub async fn drop_oracle_datapump_directory(
     state: &Arc<AppState>,
     connection_id: &str,
@@ -511,8 +511,8 @@ pub async fn drop_oracle_datapump_directory(
     }
 }
 
-/// 列出 DIRECTORY 对象供对话框下拉选择：走 agent 共享元数据池上的
-/// 普通 execute_query 通道。
+/// Lists DIRECTORY objects for the dialog dropdown, via the ordinary execute_query channel
+/// on the agent's shared metadata pool.
 pub async fn list_oracle_datapump_directories(
     state: &Arc<AppState>,
     connection_id: &str,
@@ -534,7 +534,7 @@ pub async fn list_oracle_datapump_directories(
         .call_method_with_timeout::<Value>(AgentMethod::ExecuteQuery, params, Some(STATUS_TIMEOUT))
         .await
         .map_err(|error| format!("[{STATUS_TAG}] {error}"))?;
-    // agent 的 execute_query 返回 { columns: [...], rows: [[v1, v2], ...] }。
+    // The agent's execute_query returns { columns: [...], rows: [[v1, v2], ...] }.
     let mut directories = Vec::new();
     if let Some(rows) = result["rows"].as_array() {
         for row in rows {

@@ -105,7 +105,7 @@ describe("queryStore plugin tab close connection lifecycle", () => {
 
     queryStore.closeTab(pluginTabId);
     await vi.waitFor(() => expect(disconnectSpy).toHaveBeenCalledTimes(1));
-    // 系统侧释放：不写"用户已关闭"标记，否则用户重新打开该插件页签会连不上。
+    // System-side release: don't set the "closed by user" marker, otherwise reopening the plugin tab can't connect.
     expect(disconnectSpy).toHaveBeenCalledWith("conn-plugin", { markClosedByUser: false });
   });
 

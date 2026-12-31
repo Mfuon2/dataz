@@ -122,8 +122,8 @@ test("restored MQTT tab titles ignore legacy persisted text and follow the curre
     assert.ok(tab);
     await setLocale("en");
     assert.equal(tabDisplayTitle(tab, translate), "test-mqtt - MQTT Console");
-    await setLocale("zh-CN");
-    assert.equal(tabDisplayTitle(tab, translate), "test-mqtt - MQTT 控制台");
+    await setLocale("ja");
+    assert.equal(tabDisplayTitle(tab, translate), "test-mqtt - MQTT コンソール");
   } finally {
     await setLocale("en");
     restoreStorage();

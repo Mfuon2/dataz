@@ -1,6 +1,6 @@
-module github.com/t8y2/dbx/agents/drivers/cassandra-go
+module github.com/Mfuon2/dataz/agents/drivers/cassandra-go
 
-go 1.22
+go 1.25.0
 
 require (
 	github.com/apache/cassandra-gocql-driver/v2 v2.1.2
@@ -27,7 +27,7 @@ require (
 	github.com/pierrec/lz4/v4 v4.1.8 // indirect
 	go.uber.org/multierr v1.10.0 // indirect
 	go.uber.org/zap v1.27.0 // indirect
-	golang.org/x/crypto v0.11.0 // indirect
-	golang.org/x/net v0.10.0 // indirect
+	golang.org/x/crypto v0.52.0 // indirect
+	golang.org/x/net v0.54.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 )

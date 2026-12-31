@@ -65,7 +65,7 @@ async function setInputValue(input: HTMLInputElement, value: string) {
 }
 
 async function openNewSubscription(container: HTMLElement) {
-  const button = Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent?.includes("新建订阅"));
+  const button = Array.from(container.querySelectorAll("button")).find((candidate) => candidate.textContent?.includes("New subscription"));
   expect(button).toBeTruthy();
   button!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   await settleConsole();
@@ -99,8 +99,8 @@ async function saveSubscription() {
 beforeEach(async () => {
   mqttListSavedTopicConfigsMock.mockReset().mockResolvedValue([{ topic: "device/status", qos: "atmostonce", enabled: true, noLocal: false }]);
   mqttGetMessagesMock.mockReset().mockResolvedValue([]);
-  await loadLocaleMessages("zh-CN");
-  i18n.global.locale.value = "zh-CN";
+  await loadLocaleMessages("en");
+  i18n.global.locale.value = "en";
   vi.useFakeTimers();
 });
 
@@ -110,8 +110,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("MQTT 订阅编辑不覆盖发布 Topic (issue #11830)", () => {
-  it("编辑订阅时保留发布框里已有的 Topic", async () => {
+describe("MQTT subscription edits don't overwrite the publish Topic (issue #11830)", () => {
+  it("keeps the existing Topic in the publish box when editing a subscription", async () => {
     const container = await mountConsole();
     const publishInput = publishTopicInput(container);
     await setInputValue(publishInput, "manual/publish/topic");
@@ -123,7 +123,7 @@ describe("MQTT 订阅编辑不覆盖发布 Topic (issue #11830)", () => {
     expect(publishTopicInput(container).value).toBe("manual/publish/topic");
   });
 
-  it("新增订阅时保留发布框里已有的 Topic", async () => {
+  it("keeps the existing Topic in the publish box when adding a subscription", async () => {
     const container = await mountConsole();
     const publishInput = publishTopicInput(container);
     await setInputValue(publishInput, "manual/publish/topic");
@@ -135,7 +135,7 @@ describe("MQTT 订阅编辑不覆盖发布 Topic (issue #11830)", () => {
     expect(publishTopicInput(container).value).toBe("manual/publish/topic");
   });
 
-  it("发布框为空时新增订阅会预填其 Topic", async () => {
+  it("prefills the publish box with the new subscription's Topic when it's empty", async () => {
     const container = await mountConsole("");
     expect(publishTopicInput(container).value).toBe("");
 
@@ -148,19 +148,19 @@ describe("MQTT 订阅编辑不覆盖发布 Topic (issue #11830)", () => {
 });
 
 it("restores and saves a display alias without changing the broker topic (#13720)", async () => {
-  mqttListSavedTopicConfigsMock.mockResolvedValue([{ topic: "device/status", alias: "设备状态", qos: "atmostonce", enabled: true }]);
+  mqttListSavedTopicConfigsMock.mockResolvedValue([{ topic: "device/status", alias: "Device status", qos: "atmostonce", enabled: true }]);
   const container = await mountConsole();
   await openExistingSubscription(container);
   const alias = document.querySelector<HTMLInputElement>("input[data-mqtt-topic-alias]");
-  expect(alias?.value).toBe("设备状态");
-  await setInputValue(alias!, "  温度传感器  ");
+  expect(alias?.value).toBe("Device status");
+  await setInputValue(alias!, "  Temperature sensor  ");
   await saveSubscription();
   const api = await import("@/lib/backend/api");
-  expect(api.mqttSaveTopicConfig).toHaveBeenCalledWith("mqtt-connection-1", "device/status", "atmostonce", false, true, "温度传感器");
+  expect(api.mqttSaveTopicConfig).toHaveBeenCalledWith("mqtt-connection-1", "device/status", "atmostonce", false, true, "Temperature sensor");
 });
 
 it("allows clearing an existing alias (#13720)", async () => {
-  mqttListSavedTopicConfigsMock.mockResolvedValue([{ topic: "device/status", alias: "旧别名", qos: "atmostonce", enabled: true }]);
+  mqttListSavedTopicConfigsMock.mockResolvedValue([{ topic: "device/status", alias: "Old alias", qos: "atmostonce", enabled: true }]);
   const container = await mountConsole();
   await openExistingSubscription(container);
   await setInputValue(document.querySelector<HTMLInputElement>("input[data-mqtt-topic-alias]")!, "");

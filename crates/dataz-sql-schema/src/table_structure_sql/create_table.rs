@@ -295,7 +295,7 @@ fn build_create_table_sql_impl(
         // Oracle's column grammar is `col type [DEFAULT expr] [inline constraint ...]`, so the
         // DEFAULT clause has to precede NOT NULL. Emitting `NOT NULL DEFAULT ...` leaves the
         // parser looking for the closing parenthesis of the column list and fails with
-        // ORA-00907 (t8y2/dbx#9477). Scoped to Oracle: every other engine keeps the historical
+        // ORA-00907. Scoped to Oracle: every other engine keeps the historical
         // NOT NULL-then-DEFAULT order.
         let default_value = normalize_default(Some(&column.default_value));
         // Generated columns cannot carry a DEFAULT in MySQL.

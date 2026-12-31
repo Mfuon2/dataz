@@ -162,11 +162,12 @@ describe("macOS long native selection guard", () => {
     expect(extend).not.toHaveBeenCalled();
   });
 
-  it("restores small selections and the caret without a frame delay", () => {
+  it("keeps short selections parked and restores the caret without a frame delay", () => {
     const { view } = createView();
     selectAll(view);
     view.dispatch({ selection: { anchor: 0, head: 6 } });
-    expect(document.getSelection()?.toString()).toBe("CREATE");
+    expect(document.getSelection()?.isCollapsed).toBe(true);
+    expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("CREATE");
     view.dispatch({ selection: { anchor: 3 } });
     const selection = document.getSelection()!;
     expect(view.posAtDOM(selection.anchorNode!, selection.anchorOffset)).toBe(3);

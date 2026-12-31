@@ -28,6 +28,7 @@ use crate::agent_connection::{
 };
 use crate::agent_manager::{AgentManager, JavaRuntimeMode, DEFAULT_JRE_KEY};
 use crate::agent_recovery::{RecoveryDecision, RecoveryPolicy, RecoveryScope};
+use crate::agent_runtime::{SharedConnectionOpenError, SharedConnectionOpenErrorKind};
 use crate::database_capabilities;
 use crate::db;
 use crate::db::agent_driver::{AgentCallError, AgentMethod};
@@ -316,6 +317,7 @@ enum ConnectionDatabaseInfoSource {
     NativeMysql(db::mysql::MySqlPool),
     NativeGaussdbDws(deadpool_postgres::Pool),
     NativePostgres(deadpool_postgres::Pool),
+    NativeSqlServer(Arc<tokio::sync::Mutex<db::sqlserver::SqlServerClient>>),
     NativeHBase(db::hbase_driver::HBaseClient),
     NativeMongo(mongodb::Client, Option<String>),
     Meilisearch(db::meilisearch_driver::MeilisearchClient),
@@ -325,6 +327,33 @@ enum ConnectionDatabaseInfoSource {
     Consul(Box<crate::consul::ConsulClient>),
     #[cfg(feature = "mq-admin")]
     MessageQueue,
+}
+
+async fn native_sqlserver_database_info(
+    client: &mut db::sqlserver::SqlServerClient,
+    current_database: Option<String>,
+) -> DatabaseConnectionInfo {
+    let product_version = db::sqlserver::execute_simple_batch_with_max_rows(
+        client,
+        "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128))",
+        Some(1),
+    )
+    .await
+    .ok()
+    .and_then(|results| {
+        results
+            .into_iter()
+            .find_map(|result| result.rows.into_iter().next())
+            .and_then(|row| row.into_iter().next())
+            .and_then(|value| value.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
+    });
+    DatabaseConnectionInfo {
+        product_name: Some("Microsoft SQL Server".to_string()),
+        product_version,
+        current_database,
+        driver_name: Some("DBX SQL Server driver".to_string()),
+        ..Default::default()
+    }
 }
 
 async fn gaussdb_dws_product_version_from_pool(pool: &deadpool_postgres::Pool) -> Option<String> {
@@ -451,6 +480,9 @@ pub struct TransactionSession {
     /// How long the session may go without a statement before it is rolled back.
     /// Fixed at BEGIN from the connection's `manual_transaction_timeout_secs`.
     pub idle_timeout: std::time::Duration,
+    /// Only live callers own the guard. Delayed timer ticks must not expire a
+    /// snapshot while an export is still using it.
+    pub keep_alive: std::sync::Weak<crate::query::ManualTransactionKeepAlive>,
     pub busy: bool,
     pub snapshot_rotation_safe: bool,
     pub connection_id: String,
@@ -459,6 +491,10 @@ pub struct TransactionSession {
 }
 
 impl TransactionSession {
+    pub(crate) fn idle_expired(&self) -> bool {
+        self.keep_alive.strong_count() == 0 && self.last_activity.elapsed() >= self.idle_timeout
+    }
+
     pub fn can_rotate_read_only_snapshot(&self, conn: &TxnConnection) -> bool {
         self.snapshot_rotation_safe && matches!(conn, TxnConnection::Mysql(Some(_)) | TxnConnection::Postgres(_))
     }
@@ -533,7 +569,9 @@ impl ConnectionLifecycleSnapshot {
     }
 }
 
+#[derive(Default)]
 struct ConnectionLifecycle {
+    oracle_metadata: Option<Arc<crate::schema::OracleMetadataSessions>>,
     generation: u64,
     cancellation: CancellationToken,
 }
@@ -560,6 +598,8 @@ pub struct SalesforceCurrentUser {
     pub is_admin: Option<bool>,
     pub org_name: String,
 }
+
+type OpenGaussPoolQuoteCache = Arc<RwLock<HashMap<String, (Arc<()>, String)>>>;
 
 pub struct AppState {
     connections: Arc<RwLock<ConnectionPoolRegistry>>,
@@ -598,6 +638,10 @@ pub struct AppState {
     /// Probed Greenplum server capabilities, keyed by pool_key and cleared
     /// alongside the pool so reconnects always re-discover the target server.
     greenplum_capabilities: Arc<RwLock<HashMap<String, db::greenplum::GreenplumCapabilities>>>,
+    /// Probed openGauss compatibility identifier quote (`"` or `` ` ``), bound
+    /// to each pool publication identity so transfer steps reuse one lookup per
+    /// live pool while reconnects or replacements automatically re-probe.
+    opengauss_pool_quotes: OpenGaussPoolQuoteCache,
     /// Pool keys whose tab-scoped MySQL connection holds a transaction the user
     /// opened explicitly and Dataz deliberately kept open
     /// (`preserve_explicit_transaction`). Keeping it here — not on the driver
@@ -611,15 +655,16 @@ pub struct AppState {
     mysql_client_sessions: RwLock<HashMap<String, MysqlClientSession>>,
     pub transaction_sessions: Arc<RwLock<HashMap<String, TransactionSession>>>,
     pub sqlserver_transaction_ends: Arc<std::sync::Mutex<crate::query::sqlserver_manual_transaction::EndedSessions>>,
-    /// `save_password=false` 连接本次运行期的临时密码（内存，进程退出即丢，
-    /// 绝不落盘）。键为 `(owner_scope, connection_id)`：桌面端 owner 为空串，
-    /// Web 端 owner 为已认证会话 token，不同登录会话互不可见。建池/池重建/
-    /// AI/元数据从它读取，前端通过状态接口查询。
+    /// Run-time temporary passwords for `save_password=false` connections (in memory only, lost on process exit,
+    /// never written to disk). Keyed by `(owner_scope, connection_id)`: the desktop owner is the empty string,
+    /// the web owner is the authenticated session token, so login sessions can't see each other's. Pool creation, pool rebuilds,
+    /// AI and metadata read from it; the frontend queries it through the status API.
     pub session_credentials: SessionCredentialStore,
     /// In-memory, never-persisted 1/5 minute write overrides for read-only connections.
     pub write_unlock_windows: crate::write_unlock::WriteUnlockWindows,
     pub native_jobs: crate::schema::native_jobs::NativeJobRegistry,
     metadata_gates: Arc<Mutex<HashMap<String, Arc<Semaphore>>>>,
+    mysql_open_locks: Arc<Mutex<HashMap<String, std::sync::Weak<Mutex<()>>>>>,
     /// The `SCAN COUNT` each Redis server answered at, keyed by connection id.
     ///
     /// Redis treats `COUNT` as a hint and caps nothing, but servers that
@@ -637,9 +682,9 @@ pub struct AppState {
     /// publishes here once a connection has no pools left; each shell relays it to its own
     /// frontend, so Dataz core never needs a UI handle of its own.
     connection_liveness: tokio::sync::broadcast::Sender<ConnectionLivenessMessage>,
-    /// 连接因空闲被自动断开的通知（#12112）。`sweep_idle_connections` 关闭某个连接的池后
-    /// 在这里发布；两个 shell 各自转发给前端（desktop 用 Tauri 事件、web 用 SSE），
-    /// Dataz core 因此不需要任何 UI 句柄。
+    /// Notifications that a connection was closed for being idle (#12112). `sweep_idle_connections` publishes here after
+    /// closing a connection's pools; each shell forwards them to its frontend (desktop via Tauri events, web via SSE),
+    /// so Dataz core needs no UI handle.
     connection_idle_closed: tokio::sync::broadcast::Sender<ConnectionIdleClosedEvent>,
     mongo_oidc_browser_opener: std::sync::RwLock<Option<MongoOidcBrowserOpener>>,
     salesforce_browser_opener: std::sync::RwLock<Option<SfBrowserOpener>>,
@@ -956,9 +1001,9 @@ fn transport_layers_through_last_ssh(layers: &[TransportLayerConfig]) -> Result<
     Ok(&layers[..=last_ssh_index])
 }
 
-/// 活跃时间以进程内单调时钟的相对毫秒存储（AtomicU64）：热路径每条查询都要
-/// 更新它，读锁 + 原子写让并发查询不再在全局写锁上串行化。
-/// 基准偏移让测试能构造"过去"的时间点（否则进程刚启动时相对毫秒接近 0）。
+/// Activity time is stored as relative milliseconds on an in-process monotonic clock (AtomicU64): the hot path updates it
+/// for every query, and a read lock plus atomic write keeps concurrent queries from serializing on a global write lock.
+/// The base offset lets tests construct points "in the past" (otherwise relative milliseconds are near 0 right after start).
 const POOL_ACTIVITY_BASE_MS: u64 = 86_400_000;
 
 fn pool_activity_epoch() -> Instant {
@@ -970,10 +1015,10 @@ fn pool_activity_now_ms() -> u64 {
     POOL_ACTIVITY_BASE_MS + pool_activity_epoch().elapsed().as_millis() as u64
 }
 
-/// 当前墙钟时间（Unix 毫秒）。
+/// Current wall-clock time (Unix milliseconds).
 ///
-/// 与 `pool_activity_now_ms` 的单调时钟不同：后者只在进程内可比，而空闲断开事件要跨进程与
-/// 前端比较（web 端是浏览器与服务端两个进程），因此必须用墙钟。
+/// Unlike the monotonic clock of `pool_activity_now_ms`, which is only comparable within the process, idle-close events are
+/// compared across processes with the frontend (on web, the browser and the server), so wall-clock time is required.
 fn unix_now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
@@ -1009,7 +1054,7 @@ pub(crate) fn uses_metadata_gate(db_type: DatabaseType) -> bool {
 /// while useful work was still making progress. Honor the configured connect
 /// timeout (already clamped to 1-300 s by `effective_connect_timeout_secs`)
 /// without going below the old 5 s floor, so fast links keep today's behavior.
-fn metadata_pool_acquire_timeout(config: Option<&ConnectionConfig>) -> Duration {
+pub(crate) fn metadata_pool_acquire_timeout(config: Option<&ConnectionConfig>) -> Duration {
     let configured = config.map(ConnectionConfig::effective_connect_timeout_secs);
     Duration::from_secs(
         configured
@@ -1083,8 +1128,8 @@ impl PoolActivity {
     }
 
     fn touch(&self) {
-        // fetch_max 防止"先算后写"交错导致时间戳倒退（A 算得 100 被挂起，
-        // B 写入 200 后 A 再写 100）
+        // fetch_max prevents interleaved "compute then write" from moving the timestamp backwards (A computes 100 and is suspended,
+        // B writes 200, then A writes 100)
         self.last_used_at_ms.fetch_max(pool_activity_now_ms(), std::sync::atomic::Ordering::Relaxed);
     }
 
@@ -1118,6 +1163,7 @@ struct PoolRoutingControl {
     pool_activity: Arc<RwLock<HashMap<String, PoolActivity>>>,
     postgres_cancel_contexts: Arc<RwLock<HashMap<String, db::postgres::PostgresCancelContext>>>,
     greenplum_capabilities: Arc<RwLock<HashMap<String, db::greenplum::GreenplumCapabilities>>>,
+    opengauss_pool_quotes: OpenGaussPoolQuoteCache,
     /// The same set as [`AppState::mysql_preserved_transactions`]. Every detach
     /// path (including `ClientSessionPoolCleanupGuard`'s `Drop`, which never
     /// reaches `AppState`) has to clear the marker together with the pool:
@@ -1289,11 +1335,13 @@ impl PoolRoutingControl {
             let mut activity = self.pool_activity.write().await;
             let mut cancel_contexts = self.postgres_cancel_contexts.write().await;
             let mut greenplum_caps = self.greenplum_capabilities.write().await;
+            let mut opengauss_quotes = self.opengauss_pool_quotes.write().await;
             let mut preserved = self.mysql_preserved_transactions.write().await;
             for (key, _) in &removed {
                 activity.remove(key);
                 cancel_contexts.remove(key);
                 greenplum_caps.remove(key);
+                opengauss_quotes.remove(key);
                 preserved.remove(key);
             }
         }
@@ -1594,7 +1642,18 @@ pub fn sqlserver_uses_legacy_driver(config: &ConnectionConfig) -> bool {
         .is_some_and(|profile| profile.eq_ignore_ascii_case(db::sqlserver::SQLSERVER_LEGACY_DRIVER_PROFILE))
 }
 
-fn metadata_pool_database<'a>(config: Option<&ConnectionConfig>, database: Option<&'a str>) -> Option<&'a str> {
+fn metadata_pool_database<'a>(
+    config: Option<&ConnectionConfig>,
+    database: Option<&'a str>,
+    client_session_id: Option<&str>,
+) -> Option<&'a str> {
+    // Native MySQL metadata names its target in the query. Reuse the database
+    // list pool across catalogs, but keep explicit sessions on their own pools.
+    if client_session_id.is_none_or(|id| id.trim().is_empty())
+        && config.is_some_and(crate::schema::is_native_mysql_browser_config)
+    {
+        return None;
+    }
     if config.is_some_and(sqlserver_uses_legacy_driver) {
         // The legacy SQL Server Agent switches catalogs on the borrowed JDBC connection for
         // each metadata request. Reuse the connection-level pool so expanding a database does
@@ -1628,7 +1687,38 @@ pub fn sqlserver_legacy_driver_error(agent_error: &str) -> String {
     }
 }
 
+fn limited_mysql(config: &ConnectionConfig) -> bool {
+    config.mysql_connection_limit > 0
+        && config.db_type == DatabaseType::Mysql
+        && db::mysql::mysql_catalog_dialect(config.db_type, config.driver_profile.as_deref()).is_none()
+}
+
 pub async fn connect_mysql_metadata_pool(
+    config: &ConnectionConfig,
+    db_config: &ConnectionConfig,
+    host: &str,
+    port: u16,
+    connect_timeout: std::time::Duration,
+    max_connections: usize,
+) -> Result<(db::mysql::MySqlPool, MysqlMode), String> {
+    let shared = limited_mysql(config);
+    let capacity = if shared {
+        match config.mysql_connection_limit {
+            1 => db::mysql::SHARED_SINGLE_CONNECTION,
+            2..=100 => usize::from(config.mysql_connection_limit),
+            _ => return Err("MySQL connection limit must be between 0 and 100".into()),
+        }
+    } else {
+        max_connections
+    };
+    let (mut pool, mode) = open_mysql_metadata_pool(config, db_config, host, port, connect_timeout, capacity).await?;
+    if shared {
+        pool.share_across_tabs()?;
+    }
+    Ok((pool, mode))
+}
+
+async fn open_mysql_metadata_pool(
     config: &ConnectionConfig,
     db_config: &ConnectionConfig,
     host: &str,
@@ -1638,7 +1728,13 @@ pub async fn connect_mysql_metadata_pool(
 ) -> Result<(db::mysql::MySqlPool, MysqlMode), String> {
     let url = connection_url_for_endpoint(db_config, host, port);
     let idle_timeout_secs = Some(db_config.idle_timeout_secs);
-    let extra_setup_queries = mysql_pool_setup_queries(db_config, &url);
+    let mut extra_setup_queries = mysql_pool_setup_queries(db_config, &url);
+    if limited_mysql(config) {
+        // COM_RESET_CONNECTION can retain the last USE. Restore a predictable
+        // database before lending the connection to another tab.
+        let default_db = config.effective_database().unwrap_or("information_schema");
+        extra_setup_queries.push(format!("USE `{}`", default_db.replace('`', "``")));
+    }
     if db_config.needs_bare_mysql() {
         return match connect_bare_mysql_pool_with_setup(
             db_config,
@@ -1651,7 +1747,7 @@ pub async fn connect_mysql_metadata_pool(
         {
             Ok(pool) => Ok((pool, MysqlMode::Bare)),
             Err(err) => {
-                if db::mysql::is_mysql_password_expired_error(&err) {
+                if db::mysql::is_mysql_password_expired_error(&err) || err.contains("1045 (28000)") {
                     return Err(err);
                 }
                 let fallback_url = mysql_metadata_fallback_url(config, db_config, host, port);
@@ -1705,7 +1801,7 @@ pub async fn connect_mysql_metadata_pool(
             Ok((pool, mode))
         }
         Err(err) => {
-            if db::mysql::is_mysql_password_expired_error(&err) {
+            if db::mysql::is_mysql_password_expired_error(&err) || err.contains("1045 (28000)") {
                 return Err(err);
             }
             let fallback_url = mysql_metadata_fallback_url(config, db_config, host, port);
@@ -1934,11 +2030,18 @@ impl AppState {
         Ok(semaphore)
     }
 
+    pub(crate) fn oracle_metadata_sessions(
+        &self,
+        id: &str,
+    ) -> (Arc<crate::schema::OracleMetadataSessions>, CancellationToken) {
+        let mut lifecycles = self.connection_lifecycles.lock().unwrap_or_else(|error| error.into_inner());
+        let lifecycle = lifecycles.entry(id.to_string()).or_default();
+        (lifecycle.oracle_metadata.get_or_insert_with(Default::default).clone(), lifecycle.cancellation.clone())
+    }
+
     pub fn connection_lifecycle_snapshot(&self, connection_id: &str) -> ConnectionLifecycleSnapshot {
         let mut lifecycles = self.connection_lifecycles.lock().unwrap_or_else(|error| error.into_inner());
-        let lifecycle = lifecycles
-            .entry(connection_id.to_string())
-            .or_insert_with(|| ConnectionLifecycle { generation: 0, cancellation: CancellationToken::new() });
+        let lifecycle = lifecycles.entry(connection_id.to_string()).or_default();
         ConnectionLifecycleSnapshot { generation: lifecycle.generation, cancellation: lifecycle.cancellation.clone() }
     }
 
@@ -1951,9 +2054,8 @@ impl AppState {
     pub fn invalidate_connection_lifecycle(&self, connection_id: &str) {
         let previous = {
             let mut lifecycles = self.connection_lifecycles.lock().unwrap_or_else(|error| error.into_inner());
-            let lifecycle = lifecycles
-                .entry(connection_id.to_string())
-                .or_insert_with(|| ConnectionLifecycle { generation: 0, cancellation: CancellationToken::new() });
+            let lifecycle = lifecycles.entry(connection_id.to_string()).or_default();
+            lifecycle.oracle_metadata = None;
             let previous = std::mem::replace(&mut lifecycle.cancellation, CancellationToken::new());
             lifecycle.generation = lifecycle.generation.wrapping_add(1);
             previous
@@ -1967,6 +2069,7 @@ impl AppState {
             lifecycles
                 .values_mut()
                 .map(|lifecycle| {
+                    lifecycle.oracle_metadata = None;
                     lifecycle.generation = lifecycle.generation.wrapping_add(1);
                     std::mem::replace(&mut lifecycle.cancellation, CancellationToken::new())
                 })
@@ -1985,6 +2088,44 @@ impl AppState {
 
     async fn pool_publication_snapshot(&self, pool_key: &str) -> Option<PoolPublicationSnapshot> {
         self.connections.read().await.snapshot(pool_key)
+    }
+
+    pub(crate) async fn postgres_pool_with_identity(
+        &self,
+        pool_key: &str,
+    ) -> Option<(deadpool_postgres::Pool, Arc<()>)> {
+        let snapshot = self.pool_publication_snapshot(pool_key).await?;
+        match snapshot.pool {
+            PoolKind::Postgres(pool) => Some((pool, snapshot.publication.pool_identity)),
+            _ => None,
+        }
+    }
+
+    pub(crate) async fn cached_opengauss_pool_quote(&self, pool_key: &str) -> Option<String> {
+        let snapshot = self.pool_publication_snapshot(pool_key).await?;
+        let cache = self.opengauss_pool_quotes.read().await;
+        cache
+            .get(pool_key)
+            .filter(|(identity, _)| Arc::ptr_eq(identity, &snapshot.publication.pool_identity))
+            .map(|(_, quote)| quote.clone())
+    }
+
+    pub(crate) async fn cache_opengauss_pool_quote(
+        &self,
+        pool_key: &str,
+        expected_identity: &Arc<()>,
+        quote: String,
+    ) -> bool {
+        if let Some(snapshot) = self.pool_publication_snapshot(pool_key).await {
+            if Arc::ptr_eq(&snapshot.publication.pool_identity, expected_identity) {
+                self.opengauss_pool_quotes
+                    .write()
+                    .await
+                    .insert(pool_key.to_string(), (snapshot.publication.pool_identity, quote));
+                return true;
+            }
+        }
+        false
     }
 
     async fn connection_pool_publication_snapshots(&self) -> Vec<(String, PoolPublicationSnapshot)> {
@@ -2038,10 +2179,10 @@ impl AppState {
         self.connection_liveness.subscribe()
     }
 
-    /// 订阅「连接因空闲被自动断开」的通知（#12112）。
+    /// Subscribes to "connection closed because idle" notifications (#12112).
     ///
-    /// 由各 shell 转发给自己的前端；与 liveness 通道同样只在启动时订阅一次并长期持有
-    /// receiver，因为后订阅者收不到订阅之前发布的消息。
+    /// Each shell forwards them to its own frontend; like the liveness channel, subscribe once at startup and keep the
+    /// receiver, because late subscribers don't receive messages published before they subscribed.
     pub fn subscribe_connection_idle_closed(&self) -> tokio::sync::broadcast::Receiver<ConnectionIdleClosedEvent> {
         self.connection_idle_closed.subscribe()
     }
@@ -2075,9 +2216,14 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         }?;
-        let pool_database = metadata_pool_database(Some(&config), database);
+        let pool_database = metadata_pool_database(Some(&config), database, client_session_id);
         let mut base_pool_keys =
             vec![base_pool_key_for_config(Some(&config), connection_id, pool_database, None, false)];
+        // A native MySQL workload may already have opened just the target
+        // database. A read-only lookup must not create the shared pool.
+        if config.db_type == DatabaseType::Mysql && pool_database != database {
+            base_pool_keys.push(base_pool_key_for_config(Some(&config), connection_id, database, None, false));
+        }
         // MongoDB document operations use a connection-level pool and send the
         // requested database in the command. A host connection can therefore
         // legitimately be registered either under the selected database or
@@ -2138,19 +2284,20 @@ impl AppState {
             pool_activity: self.pool_activity.clone(),
             postgres_cancel_contexts: self.postgres_cancel_contexts.clone(),
             greenplum_capabilities: self.greenplum_capabilities.clone(),
+            opengauss_pool_quotes: self.opengauss_pool_quotes.clone(),
             mysql_preserved_transactions: self.mysql_preserved_transactions.clone(),
             task_supervisor: self.task_supervisor.clone(),
         }
     }
 
-    /// save_password=false 连接：持久化/运行态 config 的 password 恒为空，从本次
-    /// 运行期会话凭据仓库补主密码，使手动/编辑器/AI/元数据/池重建复用首次输入，
-    /// 不再反复弹窗。会话凭据只在内存中，进程退出即丢；"断开并忘记"后仓库为空，
-    /// 此处自然回到空密码（需重新输入）。
+    /// For save_password=false connections the password in persisted/runtime config is always empty; fill in the main
+    /// password from this run's session credential store so manual actions, the editor, AI, metadata and pool rebuilds reuse the first entry
+    /// without prompting again. Session credentials live only in memory and are lost on process exit; after "disconnect and forget" the store is empty
+    /// and this naturally falls back to an empty password (must be re-entered).
     ///
-    /// owner 作用域取自 [`crate::session_credentials::current_credential_owner`]：
-    /// Web 请求由鉴权中间件注入会话 token，桌面端/后台任务为空串。这样不同登录
-    /// 会话只会读取各自输入的密码，不会跨会话复用。
+    /// The owner scope comes from [`crate::session_credentials::current_credential_owner`]:
+    /// web requests get the session token injected by the auth middleware; desktop and background tasks use the empty string. That way different login
+    /// sessions only read the passwords they entered themselves, never across sessions.
     pub fn apply_session_credential(
         &self,
         config: &ConnectionConfig,
@@ -2165,29 +2312,30 @@ impl AppState {
         }
     }
 
-    /// no-save 连接复用已有池时，若该池由"另一个 owner 会话"创建，则不应复用
-    /// （否则会话 B 会直接使用会话 A 输入的临时密码建立的连接）。返回 `true`
-    /// 表示需要销毁旧池、以当前 owner 的凭据重建。
+    /// When a no-save connection would reuse an existing pool created by "another owner session", it must not be reused
+    /// (otherwise session B would use a connection built with the temporary password session A entered). Returns `true`
+    /// when the old pool must be destroyed and rebuilt with the current owner's credentials.
     async fn pool_credential_owner_mismatch(&self, config: &ConnectionConfig, pool_key: &str) -> bool {
         if config.save_password {
             return false;
         }
         let owner = crate::session_credentials::current_credential_owner().unwrap_or_default();
         if owner.is_empty() {
-            // 桌面端/未注入 owner：单用户场景，按既有逻辑复用。
+            // Desktop / no owner injected: single-user, reuse as before.
             return false;
         }
         self.session_credentials.pool_owner_mismatch(pool_key, &owner)
     }
 
+    /// Applies runtime replacement once, retaining the classification and message for the caller.
     async fn handle_shared_connection_open_error(
         &self,
-        error: crate::agent_runtime::SharedConnectionOpenError,
-    ) -> String {
-        if let Some(runtime) = error.runtime.as_ref() {
-            self.pool_routing_control().replace_runtime_after_open_failure(runtime).await;
+        mut error: SharedConnectionOpenError,
+    ) -> SharedConnectionOpenError {
+        if let Some(runtime) = error.runtime.take() {
+            self.pool_routing_control().replace_runtime_after_open_failure(&runtime).await;
         }
-        error.message
+        error
     }
 
     /// Resolves the agent-process environment a connection needs.
@@ -2206,9 +2354,9 @@ impl AppState {
         let defaults = self.oracle_oci_defaults().await;
         let nls_lang = oracle_oci_trimmed(config.oracle_oci_nls_lang.as_deref())
             .or_else(|| oracle_oci_trimmed(defaults.nls_lang.as_deref()));
-        // TNS_ADMIN 的解析顺序：连接级字段 > TNS 连接串里打包的目录 > 全局默认。
-        // 钱包（ADB）与 sqlnet.ora 都依赖这个目录，任何 OCI 连接都可以不经过
-        // TNS 连接方式直接使用它们；目录同样无法在连接建立后更改。
+        // TNS_ADMIN resolution order: connection-level field > directory bundled in the TNS connect string > global default.
+        // The wallet (ADB) and sqlnet.ora both depend on this directory, and any OCI connection can use them without going through
+        // the TNS connection method; the directory also can't be changed once the connection is established.
         let tns_admin = crate::oracle_oci::resolve_oci_tns_admin(
             config.oracle_oci_tns_admin.as_deref(),
             config.connection_string.as_deref(),
@@ -2242,7 +2390,7 @@ impl AppState {
         agent_session_id: String,
         connect_params: serde_json::Value,
         connect_timeout: Duration,
-    ) -> Result<db::agent_driver::AgentDriverClient, String> {
+    ) -> Result<db::agent_driver::AgentDriverClient, SharedConnectionOpenError> {
         match self
             .agent_manager
             .spawn_shared_connection_client(
@@ -2332,6 +2480,7 @@ impl AppState {
             honor_fixed_ssh_local_ports: AtomicBool::new(false),
             postgres_cancel_contexts: Arc::new(RwLock::new(HashMap::new())),
             greenplum_capabilities: Arc::new(RwLock::new(HashMap::new())),
+            opengauss_pool_quotes: Arc::new(RwLock::new(HashMap::new())),
             mysql_preserved_transactions: Arc::new(RwLock::new(HashSet::new())),
             mysql_client_sessions: RwLock::new(HashMap::new()),
             transaction_sessions: Arc::new(RwLock::new(HashMap::new())),
@@ -2340,14 +2489,15 @@ impl AppState {
             write_unlock_windows: crate::write_unlock::WriteUnlockWindows::default(),
             native_jobs: crate::schema::native_jobs::NativeJobRegistry::default(),
             metadata_gates: Arc::new(Mutex::new(HashMap::new())),
+            mysql_open_locks: Default::default(),
             redis_scan_count_limits: Arc::new(RwLock::new(HashMap::new())),
             redis_value_scan_jobs: Default::default(),
             // Bounded so a shell that stops draining cannot grow memory without bound. A
             // lagged receiver re-syncs from the read-only status check on its next use, so
             // dropping events here is safe.
             connection_liveness: tokio::sync::broadcast::Sender::new(64),
-            // 同样有界；空闲断开事件量极小（每次只对应一个连接），64 足够覆盖两个 shell
-            // 短时未排空的情况。
+            // Also bounded; idle-close events are tiny in volume (one per connection), so 64 is enough to cover both shells
+            // briefly not draining.
             connection_idle_closed: tokio::sync::broadcast::Sender::new(64),
             mongo_oidc_browser_opener: std::sync::RwLock::new(None),
             salesforce_browser_opener: std::sync::RwLock::new(None),
@@ -2406,17 +2556,22 @@ impl AppState {
         db_type: DatabaseType,
         client_session_id: Option<&str>,
     ) -> Result<OwnedSemaphorePermit, String> {
-        let key = metadata_gate_key(connection_id, database, db_type, client_session_id);
+        let (key, acquire_timeout) = {
+            let configs = self.configs.read().await;
+            let config = configs.get(connection_id);
+            let scope = if db_type == DatabaseType::Mysql {
+                metadata_pool_database(config, database, client_session_id)
+            } else {
+                database
+            };
+            (metadata_gate_key(connection_id, scope, db_type, client_session_id), metadata_pool_acquire_timeout(config))
+        };
         let has_session = client_session_id.map(str::trim).is_some_and(|session| !session.is_empty());
         let max_connections = if has_session { metadata_gate_session_allowance(db_type) } else { 10 };
         let limit = metadata_concurrency_limit(db_type, max_connections);
         let gate = {
             let mut gates = self.metadata_gates.lock().await;
             gates.entry(key.clone()).or_insert_with(|| Arc::new(Semaphore::new(limit))).clone()
-        };
-        let acquire_timeout = {
-            let configs = self.configs.read().await;
-            metadata_pool_acquire_timeout(configs.get(connection_id))
         };
         let started = Instant::now();
         let queued = gate.available_permits() == 0;
@@ -2527,7 +2682,9 @@ impl AppState {
         let path = expand_tilde(&config.host);
         let init_script = config.init_script.clone();
         let process_limit = self.duckdb_worker_max_processes.load(Ordering::Relaxed);
-        let installed_driver = self.agent_manager.driver_native_path("duckdb");
+        let driver_key = crate::agent_catalog::agent_key(&DatabaseType::DuckDb, config.driver_profile.as_deref())
+            .unwrap_or("duckdb");
+        let installed_driver = self.agent_manager.driver_native_path(driver_key);
         let has_driver_override =
             std::env::var_os(db::duckdb_worker_process::DUCKDB_DRIVER_PATH_ENV).is_some_and(|value| !value.is_empty());
         let client = if installed_driver.is_file() && !has_driver_override {
@@ -2682,7 +2839,8 @@ impl AppState {
         }
 
         // A static tunnel has already chosen the TCP port, even if it is 1433.
-        self.http_tunnels
+        let mut client = self
+            .http_tunnels
             .with_connection_errors(host, port, |port| {
                 db::sqlserver::connect_with_port_explicit_and_init_script(
                     host,
@@ -2697,7 +2855,9 @@ impl AppState {
                 )
             })
             .await?;
-        Ok(ConnectionTestResult::success("Connection successful"))
+        let database_info =
+            native_sqlserver_database_info(&mut client, config.effective_database().map(str::to_string)).await;
+        Ok(ConnectionTestResult::success("Connection successful").with_database_info(Some(database_info)))
     }
 
     pub async fn connect_sqlserver_pool(
@@ -2949,8 +3109,8 @@ impl AppState {
             self.touch_pool_activity(&pool_key).await;
             return Ok(ConnectionPoolReceipt { pool_key, publication });
         }
-        // 记录 no-save 池由哪个 owner 会话创建，供多会话复用判定使用
-        // （见 pool_credential_owner_mismatch）。已保存密码连接始终共享池，不记录。
+        // Record which owner session created the no-save pool, used for multi-session reuse checks
+        // (see pool_credential_owner_mismatch). Saved-password connections always share the pool and aren't recorded.
         if !config.save_password {
             let owner = crate::session_credentials::current_credential_owner().unwrap_or_default();
             if !owner.is_empty() {
@@ -3322,7 +3482,7 @@ impl AppState {
     }
 
     pub async fn touch_pool_activity(&self, pool_key: &str) {
-        // 热路径：读锁下原子更新；仅条目缺失（首次/已被清理）才退化为写锁插入
+        // Hot path: atomic update under a read lock; only fall back to a write-lock insert when the entry is missing (first use / already cleaned up)
         if let Some(activity) = self.pool_activity.read().await.get(pool_key) {
             activity.touch();
             return;
@@ -3565,7 +3725,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, client_session_id);
         self.get_or_create_pool_for_session_inner(
             connection_id,
             pool_database,
@@ -3903,7 +4063,24 @@ impl AppState {
         };
         let observation_started = Instant::now();
         self.validate_connection_runtime_options(&config)?;
-        let validate_existing_pool = should_validate_existing_pool_before_reuse(config.db_type);
+        // Serialize cold opens only within a saved connection. A busy one-slot pool
+        // (e.g. manual transaction) must never be evicted by an eager health probe.
+        let shared = limited_mysql(&config);
+        let _open_guard = if shared {
+            let lock = {
+                let mut locks = self.mysql_open_locks.lock().await;
+                locks.retain(|_, lock| lock.strong_count() > 0);
+                let entry = locks.entry(connection_id.to_owned()).or_default();
+                let lock = entry.upgrade().unwrap_or_default();
+                *entry = Arc::downgrade(&lock);
+                lock
+            };
+            Some(lock.lock_owned().await)
+        } else {
+            None
+        };
+        let database = if shared { None } else { database };
+        let validate_existing_pool = !shared && should_validate_existing_pool_before_reuse(config.db_type);
         let catalog = catalog.map(str::trim).filter(|value| !value.is_empty());
 
         let base_pool_key = base_pool_key_for_config(Some(&config), connection_id, database, catalog, false);
@@ -3915,8 +4092,8 @@ impl AppState {
                 if self.remove_pool_if_duckdb_isolation_mismatch(&pool_key).await {
                     // Recreate below using the current DuckDB isolation mode.
                 } else if self.pool_credential_owner_mismatch(&config, &pool_key).await {
-                    // 创建该 no-save 池的是另一个登录会话：销毁旧池，用当前会话的
-                    // 凭据重建，避免跨会话复用他人输入的临时密码。
+                    // This no-save pool was created by another login session: destroy it and rebuild with the current session's
+                    // credentials, so one session never reuses a temporary password another session entered.
                     self.remove_stale_connection_pool(&pool_key).await;
                     break;
                 } else if !validate_existing_pool || !self.remove_stale_connection_pool(&pool_key).await {
@@ -4380,7 +4557,7 @@ impl AppState {
                         .await;
                     if initial_result.as_ref().is_err_and(|err| {
                         normalize_client_session_id(client_session_id).is_some()
-                            && is_connection_slot_exhausted_error(err)
+                            && err.open_session_message().is_some_and(is_connection_slot_exhausted_error)
                     }) && self.reclaim_idle_base_pool_for_session(connection_id, &base_pool_key).await
                     {
                         log::warn!(
@@ -4405,7 +4582,9 @@ impl AppState {
                                     agent_connect_timeout(&db_config),
                                 )
                                 .await;
-                            if !initial_result.as_ref().is_err_and(|err| is_connection_slot_exhausted_error(err)) {
+                            if !initial_result.as_ref().is_err_and(|err| {
+                                err.open_session_message().is_some_and(is_connection_slot_exhausted_error)
+                            }) {
                                 break;
                             }
                         }
@@ -4413,9 +4592,11 @@ impl AppState {
                     let mut client = match initial_result {
                         Ok(client) => client,
                         Err(err) => {
-                            let alternate_configs = oracle_alternate_connect_configs(&db_config, &err);
+                            let alternate_configs = err.open_session_message()
+                                .map(|message| oracle_alternate_connect_configs(&db_config, message))
+                                .unwrap_or_default();
                             if alternate_configs.is_empty() {
-                                if err.contains("does not support multi_session protocol v2") {
+                                if err.kind == SharedConnectionOpenErrorKind::UnsupportedProtocol {
                                     let mut client = crate::agent_runtime::spawn_connection_client_with_env(
                                         &self.agent_manager,
                                         &db_config.db_type,
@@ -4439,7 +4620,10 @@ impl AppState {
                                         .await?;
                                     client
                                 } else {
-                                    return Err(oracle_error_with_driver_hint(&db_config, &err));
+                                    return Err(match err.open_session_message() {
+                                        Some(message) => oracle_error_with_driver_hint(&db_config, message),
+                                        None => err.message,
+                                    });
                                 }
                             } else {
                                 let mut fallback_errors = Vec::new();
@@ -4596,13 +4780,11 @@ impl AppState {
                 // reconnect fast-path caching only applies to durable connection ids;
                 // drain_connection_pools no longer drops MQ adapters (reconnect reuse).
                 if connection_id.starts_with(crate::runtime_config::TEST_PROBE_ID_PREFIX) {
-                    let adapter = self.mq_registry.build_transient_config(mqc, agent_launch).await?;
-                    adapter.test_connection().await?;
+                    self.mq_registry.test_transient_config(mqc, agent_launch).await?;
                     if let Err(err) = self.ensure_current_connection_attempt(connection_id, connection_attempt).await {
                         self.reset_connection_transport_if_current(connection_id, &transport_stamp).await;
                         return Err(err);
                     }
-                    // adapter drops here and kills agent-backed processes (RocketMQ/Kafka/RabbitMQ).
                     PoolKind::MessageQueue
                 } else {
                     let build = match self.mq_registry.get_or_build_config(connection_id, mqc, agent_launch).await {
@@ -5780,8 +5962,8 @@ impl AppState {
         connection_id: &str,
         resolved_transport: &ResolvedTransportLayers,
     ) -> Result<crate::mq::config::MqSocksProxy, String> {
-        // ProxyType 仅此 mq-admin 分支用到，局部导入避免在关闭 mq-admin 时
-        // 顶层 import 触发 unused 警告。
+        // ProxyType is only used in this mq-admin branch; importing it locally avoids an unused-import
+        // warning at the top level when mq-admin is disabled.
         use crate::models::connection::ProxyType;
         let transport_layers = resolved_transport.layers();
         let final_layer = transport_layers.last().ok_or("No transport layers configured")?;
@@ -5978,7 +6160,7 @@ impl AppState {
         }
 
         let (host, port) = self.connection_host_port(connection_id, config).await?;
-        let nacos_config = nacos_config.with_server_endpoint(&host, port)?;
+        let nacos_config = nacos_config.with_forwarded_endpoint(&host, port)?;
         let transport_layers = self.resolved_transport_layers(config).await?;
         if transport_layers.is_empty() {
             return Ok(nacos_config);
@@ -6593,7 +6775,7 @@ impl AppState {
         };
         let catalog = catalog.map(str::trim).filter(|value| !value.is_empty());
         let pool_database = if session_role == AgentSessionRole::Metadata {
-            metadata_pool_database(config.as_ref(), database)
+            metadata_pool_database(config.as_ref(), database, client_session_id)
         } else {
             database
         };
@@ -6667,7 +6849,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, Some(client_session_id));
         let Some((pool_key, pool)) = self
             .take_client_session_pool(connection_id, pool_database, client_session_id, AgentSessionRole::Metadata)
             .await?
@@ -6720,7 +6902,7 @@ impl AppState {
             configs.get(connection_id).cloned()
         };
         let pool_database = if session_role == AgentSessionRole::Metadata {
-            metadata_pool_database(config.as_ref(), database)
+            metadata_pool_database(config.as_ref(), database, Some(client_session_id))
         } else {
             database
         };
@@ -6762,7 +6944,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, client_session_id);
         let base_pool_key = base_pool_key_for_config(config.as_ref(), connection_id, pool_database, None, false);
         let pool_key =
             pool_key_for_session_role(config.as_ref(), base_pool_key, client_session_id, AgentSessionRole::Metadata);
@@ -6781,7 +6963,7 @@ impl AppState {
             let configs = self.configs.read().await;
             configs.get(connection_id).cloned()
         };
-        let pool_database = metadata_pool_database(config.as_ref(), database);
+        let pool_database = metadata_pool_database(config.as_ref(), database, client_session_id);
         let base_pool_key = base_pool_key_for_config(config.as_ref(), connection_id, pool_database, None, false);
         let pool_key =
             pool_key_for_session_role(config.as_ref(), base_pool_key, client_session_id, AgentSessionRole::Metadata);
@@ -6994,6 +7176,7 @@ impl AppState {
         self.pool_activity.write().await.remove(pool_key);
         self.postgres_cancel_contexts.write().await.remove(pool_key);
         self.greenplum_capabilities.write().await.remove(pool_key);
+        self.opengauss_pool_quotes.write().await.remove(pool_key);
         self.mysql_preserved_transactions.write().await.remove(pool_key);
         let removed = self.connections.write().await.remove(pool_key);
         if let Some(pool) = removed {
@@ -7225,6 +7408,14 @@ impl AppState {
         drop(conns);
         let closed = !removed.is_empty();
         self.clear_metadata_gate_for_database(connection_id, database).await;
+        // Closing the default database can also remove the pool used to browse
+        // every database. Other database closes must leave its budget intact.
+        if database.is_some()
+            && config.as_ref().is_some_and(crate::schema::is_native_mysql_browser_config)
+            && removed.iter().any(|(key, _)| key == connection_id)
+        {
+            self.clear_metadata_gate_for_database(connection_id, None).await;
+        }
         for (key, pool) in removed {
             self.pool_routing_control().close_pool_with_timeout(key, pool).await;
         }
@@ -7240,7 +7431,10 @@ impl AppState {
             #[cfg(feature = "duckdb-sidecar")]
             if matches!(pool, PoolKind::DuckDbWorker(_)) {
                 if let Some(config) = config_for_pool_key(pool_key, &configs) {
-                    connections_by_key.entry("duckdb".to_string()).or_default().push(config.name.clone());
+                    let driver_key =
+                        crate::agent_catalog::agent_key(&DatabaseType::DuckDb, config.driver_profile.as_deref())
+                            .unwrap_or("duckdb");
+                    connections_by_key.entry(driver_key.to_string()).or_default().push(config.name.clone());
                 }
                 continue;
             }
@@ -7309,6 +7503,11 @@ impl AppState {
             .get(connection_id)
             .cloned()
             .ok_or_else(|| format!("Connection config not found: {connection_id}"))?;
+        // Native MySQL has no runtime quote override. In particular, reading
+        // view DDL must not open a workload pool just to discover this.
+        if crate::schema::is_native_mysql_browser_config(&config) {
+            return Ok(None);
+        }
         let pool_key = self.get_or_create_pool(connection_id, database).await?;
         enum IdentifierQuoteSource {
             NativeGaussdb(deadpool_postgres::Pool),
@@ -7326,7 +7525,12 @@ impl AppState {
                 Some(PoolKind::Postgres(pool)) if config.db_type == DatabaseType::Gaussdb => {
                     Some(IdentifierQuoteSource::NativeGaussdb(pool.clone()))
                 }
-                Some(PoolKind::Postgres(pool)) if config.db_type == DatabaseType::OpenGauss => {
+                Some(PoolKind::Postgres(pool))
+                    if crate::transfer::is_opengauss_quote_config(
+                        &config.db_type,
+                        config.driver_profile.as_deref(),
+                    ) =>
+                {
                     Some(IdentifierQuoteSource::NativeOpenGauss(pool.clone()))
                 }
                 Some(PoolKind::Agent(client)) if database_capabilities::is_agent_type(&config.db_type) => {
@@ -7401,6 +7605,9 @@ impl AppState {
                 }
                 Some(PoolKind::Postgres(pool)) => Some(ConnectionDatabaseInfoSource::NativePostgres(pool.clone())),
                 Some(PoolKind::Mysql(pool, _)) => Some(ConnectionDatabaseInfoSource::NativeMysql(pool.clone())),
+                Some(PoolKind::SqlServer(client)) => {
+                    Some(ConnectionDatabaseInfoSource::NativeSqlServer(client.clone()))
+                }
                 Some(PoolKind::HBase(client)) => Some(ConnectionDatabaseInfoSource::NativeHBase(client.clone())),
                 Some(PoolKind::MongoDb(client)) => {
                     Some(ConnectionDatabaseInfoSource::NativeMongo(client.clone(), database.map(str::to_string)))
@@ -7504,6 +7711,12 @@ impl AppState {
                         ..Default::default()
                     }))
                 }
+            }
+            Some(ConnectionDatabaseInfoSource::NativeSqlServer(client)) => {
+                let mut client = client.lock().await;
+                let current_database =
+                    database.map(str::to_string).or_else(|| config.effective_database().map(str::to_string));
+                Ok(Some(native_sqlserver_database_info(&mut client, current_database).await))
             }
             Some(ConnectionDatabaseInfoSource::NativeHBase(client)) => {
                 db::hbase_driver::database_connection_info(&client).await
@@ -8202,18 +8415,18 @@ impl AppState {
         Ok(())
     }
 
-    /// 关闭「空闲已超过 `idle_disconnect_secs`」的连接名下全部连接池，返回被关闭的 connection id 列表。
+    /// Closes all pools of connections idle longer than `idle_disconnect_secs` and returns the closed connection ids.
     ///
-    /// 与 `idle_timeout_secs` 的区别：后者只回收连接池内部空闲的物理连接，池本身仍保留；
-    /// 本方法在连接连续无查询活动超过阈值时，彻底关闭该连接名下全部池（含会话级池），
-    /// 释放长会话长期占用的连接资源。`idle_disconnect_secs == 0`（默认）表示不启用。
+    /// Unlike `idle_timeout_secs`, which only reclaims idle physical connections inside a pool while keeping the pool,
+    /// this closes every pool of the connection (including session-level pools) once it has had no query activity past the threshold,
+    /// releasing resources held by long sessions. `idle_disconnect_secs == 0` (the default) disables it.
     ///
-    /// 判定保守：只要该连接名下存在「正在执行查询」「手动事务池（或 MySQL 显式保留事务）」
-    /// 「缺少活动记录」中的任一池，就整体跳过，避免误关活跃会话或丢掉未提交事务。
-    /// 并发安全：方法可能被定时任务反复调用；各锁只做快照后立即释放，绝不在持有
-    /// `connections`/`pool_activity` 写锁时 await I/O；被关掉的连接下一拍已不在注册表，天然幂等。
+    /// Conservative: if any pool of the connection is "running a query", is a "manual transaction pool (or MySQL explicitly retained transaction)",
+    /// or "has no activity record", the whole connection is skipped, so active sessions aren't closed and uncommitted transactions aren't lost.
+    /// Concurrency: the method may be called repeatedly by a timer; each lock is only held to take a snapshot, and never while holding
+    /// the `connections`/`pool_activity` write lock across awaited I/O. Closed connections are gone from the registry on the next tick, so it is naturally idempotent.
     pub async fn sweep_idle_connections(&self) -> Vec<String> {
-        // 1. 快照启用了空闲自动断开的连接（只取 id 与阈值），未启用的连接一律不处理。
+        // 1. Snapshot connections with idle auto-disconnect enabled (id and threshold only); others are never touched.
         let candidates: Vec<(String, u64)> = self
             .configs
             .read()
@@ -8223,7 +8436,7 @@ impl AppState {
             .map(|(connection_id, config)| (connection_id.clone(), config.idle_disconnect_secs))
             .collect();
 
-        // MySQL 显式保留事务的池键集合（保护未提交事务），一次性快照，避免循环内反复加锁。
+        // Pool keys of MySQL explicitly retained transactions (protects uncommitted transactions), snapshotted once to avoid locking inside the loop.
         let preserved_transactions: HashSet<String> =
             self.mysql_preserved_transactions.read().await.iter().cloned().collect();
 
@@ -8231,7 +8444,7 @@ impl AppState {
         let mut closed = Vec::new();
 
         for (connection_id, idle_disconnect_secs) in candidates {
-            // 2. 收集该连接名下所有池键；没有任何池则直接跳过。
+            // 2. Collect all pool keys of this connection; skip it if there are none.
             let pool_keys: Vec<String> = {
                 let connections = self.connections.read().await;
                 connections.keys().filter(|key| pool_key_belongs_to_connection(key, &connection_id)).cloned().collect()
@@ -8240,8 +8453,8 @@ impl AppState {
                 continue;
             }
 
-            // 3a. 取该连接名下所有池「最后使用时间」的最大值；任一池缺少活动记录即保守跳过
-            //     （刚建好、尚无真实查询记录的池不做超时判断）。快照后立即释放读锁。
+            // 3a. Take the max "last used" time across this connection's pools; skip conservatively if any pool lacks an activity record
+            //     (freshly created pools with no real query yet aren't timed out). Release the read lock right after the snapshot.
             let mut latest_used_at_ms = 0u64;
             let mut has_unrecorded_pool = false;
             {
@@ -8263,7 +8476,7 @@ impl AppState {
                 continue;
             }
 
-            // 3b. 有正在执行的查询、或属于手动事务保护的池 → 跳过整个连接，避免打断会话/丢数据。
+            // 3b. A running query or a pool under manual transaction protection → skip the whole connection to avoid interrupting the session or losing data.
             let blocked = pool_keys.iter().any(|key| {
                 self.running_queries.is_pool_active(key)
                     || is_manual_transaction_pool_key(key)
@@ -8273,14 +8486,14 @@ impl AppState {
                 continue;
             }
 
-            // 4. 该连接最近一次活动距今是否已超过阈值（毫秒比较，saturating 防止减法下溢）。
+            // 4. Has the connection's last activity exceeded the threshold? (millisecond comparison; saturating prevents underflow.)
             let idle_ms = idle_disconnect_secs.saturating_mul(1000);
             if now_ms.saturating_sub(latest_used_at_ms) <= idle_ms {
                 continue;
             }
 
-            // 5. 复用既有池回收路径：先摘除并并发关闭全部池，确保 COM_QUIT / disconnect
-            //    在通知前端触发 disconnect_db（可能重置隧道）之前真正送达服务端 (#15612)。
+            // 5. Reuse the existing pool reclamation path: detach and close all pools concurrently first, so COM_QUIT / disconnect
+            //    really reaches the server before the frontend is notified and triggers disconnect_db (which may reset the tunnel) (#15612).
             let Some(_debug_fence) = self.pl_debug.try_idle_fence(&connection_id) else {
                 continue;
             };
@@ -8289,9 +8502,9 @@ impl AppState {
             log::info!(
                 "[connection][idle_disconnect] connection '{connection_id}' pools closed after {idle_disconnect_secs}s without query activity"
             );
-            // 发布给各 shell 转发到前端；发送失败（没有任何订阅者）不影响关闭本身。
-            // 带上墙钟时间，供前端识别「迟到事件」：若本连接的建立时间晚于该时刻，说明
-            // 事件描述的是上一个会话，前端应忽略，避免连带关掉刚重连出来的新会话。
+            // Publish for each shell to forward to its frontend; a failed send (no subscribers) doesn't affect the close itself.
+            // Include wall-clock time so the frontend can recognize "late events": if this connection was established after that moment,
+            // the event describes the previous session and the frontend should ignore it, so a freshly reconnected session isn't closed too.
             let _ = self
                 .connection_idle_closed
                 .send(ConnectionIdleClosedEvent { connection_id: connection_id.clone(), closed_at_ms: unix_now_ms() });
@@ -9254,10 +9467,10 @@ fn strip_mqtt_saved_topics(config: &mut ConnectionConfig) {
     }
 }
 
-/// 两个运行态连接配置是否视为同一连接（用于决定是否销毁连接池）。
+/// Whether two runtime connection configs count as the same connection (used to decide whether to destroy the pool).
 ///
-/// 忽略展示配置与 no-save 连接的临时密码，包括 RocketMQ auth.password。
-/// 账号、端点和持久化密码的变化仍会使已有连接失效。
+/// Ignores display settings and temporary passwords of no-save connections, including RocketMQ auth.password.
+/// Changes to the account, endpoint or persisted password still invalidate existing connections.
 pub fn connection_configs_pool_equivalent(a: &ConnectionConfig, b: &ConnectionConfig) -> bool {
     if a == b {
         return true;
@@ -9343,6 +9556,7 @@ pub fn connection_configs_session_credentials_compatible(a: &ConnectionConfig, b
         config.docs_notes_path = None;
         config.connect_timeout_secs = 0;
         config.query_timeout_secs = 0;
+        config.mysql_connection_limit = 0;
         config.idle_timeout_secs = 0;
         config.keepalive_interval_secs = 0;
         config.redis_key_filter = None;
@@ -9384,6 +9598,9 @@ fn pool_key_for_session_role(
     client_session_id: Option<&str>,
     session_role: AgentSessionRole,
 ) -> String {
+    if let Some(config) = config.filter(|config| limited_mysql(config)) {
+        return config.id.clone();
+    }
     if let Some(config) = config.filter(|config| {
         session_role == AgentSessionRole::Workload
             && config.db_type == DatabaseType::Mysql
@@ -9558,7 +9775,7 @@ async fn close_pool_kind_inner(pool: PoolKind, report_completion: bool) -> Resul
         PoolKind::Consul(_) => {}
         #[cfg(feature = "mq-admin")]
         PoolKind::Mqtt(client) => {
-            // 发送 DISCONNECT 并等待事件循环任务结束
+            // Send DISCONNECT and wait for the event-loop task to finish
             client.disconnect().await;
         }
     }
@@ -9600,6 +9817,10 @@ fn base_pool_key_for_config(
     catalog: Option<&str>,
     include_elasticsearch_single_pool: bool,
 ) -> String {
+    // Session cleanup compares the routed key with the base key before closing it.
+    if config.is_some_and(limited_mysql) {
+        return connection_id.to_owned();
+    }
     if config.is_some_and(is_postgres_jdbc) {
         let key = match database.filter(|database| !database.trim().is_empty()) {
             Some(database) => format!(
@@ -10198,6 +10419,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: crate::models::connection::default_idle_timeout_secs(),
             manual_transaction_timeout_secs: crate::models::connection::default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: crate::models::connection::default_idle_disconnect_secs(),
             keepalive_interval_secs: crate::models::connection::default_keepalive_interval_secs(),
             ssl: false,
@@ -10278,13 +10500,13 @@ mod tests {
         let mut a = mysql_config(None);
         a.save_password = false;
         a.password = "session-secret".to_string();
-        // 持久化同步后 password 为空（save_password=false）：视为同一连接，不销毁池。
+        // After persistence sync the password is empty (save_password=false): treat as the same connection, keep the pool.
         let mut b = a.clone();
         b.password.clear();
         assert!(connection_configs_pool_equivalent(&a, &b));
         assert!(connection_configs_pool_equivalent(&b, &a));
 
-        // 两个非空但不同的密码：同样忽略（密码不应触发池重建）。
+        // Two different non-empty passwords: also ignored (passwords shouldn't trigger a pool rebuild).
         let mut c = a.clone();
         c.password = "changed-secret".to_string();
         assert!(connection_configs_pool_equivalent(&a, &c));
@@ -10390,7 +10612,7 @@ mod tests {
         a.password = "old-secret".to_string();
         let mut b = a.clone();
         b.password = "new-secret".to_string();
-        // save_password=true：密码是真实连接参数，保存新密码后旧池不得继续用旧密码认证。
+        // save_password=true: the password is a real connection parameter; after saving a new one the old pool must not keep authenticating with the old password.
         assert!(!connection_configs_pool_equivalent(&a, &b));
         assert!(!connection_configs_pool_equivalent(&b, &a));
     }
@@ -10399,7 +10621,7 @@ mod tests {
     fn connection_configs_pool_equivalent_detects_real_parameter_changes() {
         let mut a = mysql_config(None);
         a.password = "secret".to_string();
-        // host / port / username / database 等真实连接参数变化应视为不同连接（销毁池）。
+        // Changes to real connection parameters such as host / port / username / database mean a different connection (destroy the pool).
         let mut host = a.clone();
         host.host = "other-host".to_string();
         assert!(!connection_configs_pool_equivalent(&a, &host));
@@ -10416,7 +10638,7 @@ mod tests {
         ssl.ssl = true;
         assert!(!connection_configs_pool_equivalent(&a, &ssl));
 
-        // 完全相等（含相同密码）→ true。
+        // Fully equal (including the same password) → true.
         assert!(connection_configs_pool_equivalent(&a, &a.clone()));
     }
 
@@ -10519,18 +10741,18 @@ mod tests {
         config.save_password = false;
         config.password.clear();
 
-        // save_password=false + db_config 密码为空 → 从会话凭据仓库注入。
+        // save_password=false + empty db_config password → injected from the session credential store.
         let mut db_config = metadata_connection_config(&config);
         state.apply_session_credential(&config, &mut db_config, &config.id);
         assert_eq!(db_config.password, "s3cret");
 
-        // save_password=true → 不注入（走持久化水合的密码，若为空则保持空）。
+        // save_password=true → not injected (uses the password hydrated from persistence; stays empty if empty).
         config.save_password = true;
         let mut db_config = metadata_connection_config(&config);
         state.apply_session_credential(&config, &mut db_config, &config.id);
         assert_eq!(db_config.password, "");
 
-        // 无会话凭据 → 保持空密码（"断开并忘记"后重新输入）。
+        // No session credential → password stays empty (re-entered after "disconnect and forget").
         state.session_credentials.remove("", "conn-a");
         config.save_password = false;
         let mut db_config = metadata_connection_config(&config);
@@ -10552,7 +10774,7 @@ mod tests {
         config.save_password = false;
         config.password.clear();
 
-        // 会话 X 输入了密码，会话 Y 未输入：Y 的请求（owner=token-y）不得注入 X 的密码。
+        // Session X entered a password, session Y didn't: Y's request (owner=token-y) must not get X's password injected.
         let _ = state.session_credentials.set("token-x", "conn-a", "x-secret");
         crate::session_credentials::with_credential_owner(Some("token-y".to_string()), async {
             let mut db_config = metadata_connection_config(&config);
@@ -10561,7 +10783,7 @@ mod tests {
         })
         .await;
 
-        // 会话 X 自身能读到自己的密码。
+        // Session X can read its own password.
         crate::session_credentials::with_credential_owner(Some("token-x".to_string()), async {
             let mut db_config = metadata_connection_config(&config);
             state.apply_session_credential(&config, &mut db_config, &config.id);
@@ -10583,32 +10805,32 @@ mod tests {
         config.id = "conn-a".to_string();
         config.save_password = false;
 
-        // 模拟会话 X 创建的 no-save 池。
+        // Simulate a no-save pool created by session X.
         state.session_credentials.record_pool_owner("conn-a", "token-x");
 
-        // 同一会话 X 复用 → 无冲突。
+        // Same session X reuses it → no conflict.
         crate::session_credentials::with_credential_owner(Some("token-x".to_string()), async {
             assert!(!state.pool_credential_owner_mismatch(&config, "conn-a").await);
         })
         .await;
 
-        // 另一会话 Y 请求同一 no-save 池 → 冲突，需以 Y 的凭据重建，避免复用 X 的密码。
+        // Another session Y requests the same no-save pool → conflict; rebuild with Y's credentials instead of reusing X's password.
         crate::session_credentials::with_credential_owner(Some("token-y".to_string()), async {
             assert!(state.pool_credential_owner_mismatch(&config, "conn-a").await);
         })
         .await;
 
-        // owner 标记缺失时按不可信处理，避免全局配置失效与异步移除旧池之间复用旧池。
+        // A missing owner marker is treated as untrusted, so an old pool isn't reused between global config invalidation and its async removal.
         state.session_credentials.clear_connection("conn-a");
         crate::session_credentials::with_credential_owner(Some("token-x".to_string()), async {
             assert!(state.pool_credential_owner_mismatch(&config, "conn-a").await);
         })
         .await;
 
-        // 桌面端（无 owner）单用户 → 不冲突，按既有逻辑复用。
+        // Desktop (no owner), single user → no conflict, reuse as before.
         assert!(!state.pool_credential_owner_mismatch(&config, "conn-a").await);
 
-        // 已保存密码连接始终共享池 → 不冲突。
+        // Saved-password connections always share the pool → no conflict.
         config.save_password = true;
         crate::session_credentials::with_credential_owner(Some("token-y".to_string()), async {
             assert!(!state.pool_credential_owner_mismatch(&config, "conn-a").await);
@@ -10824,13 +11046,24 @@ mod tests {
     }
 
     #[test]
+    fn only_sessionless_native_mysql_metadata_shares_the_database_list_pool() {
+        let mut config = mysql_config(Some("other"));
+        for session in [None, Some(""), Some("  ")] {
+            assert_eq!(metadata_pool_database(Some(&config), Some("app"), session), None);
+        }
+        assert_eq!(metadata_pool_database(Some(&config), Some("app"), Some("tab")), Some("app"));
+        config.driver_profile = Some("mariadb".into());
+        assert_eq!(metadata_pool_database(Some(&config), Some("app"), None), Some("app"));
+    }
+
+    #[test]
     fn legacy_sqlserver_metadata_reuses_connection_pool_across_databases() {
         let mut config = mysql_config(Some("master"));
         config.db_type = DatabaseType::SqlServer;
         let legacy = sqlserver_legacy_agent_config(&config);
 
-        assert_eq!(metadata_pool_database(Some(&legacy), Some("app")), None);
-        assert_eq!(metadata_pool_database(Some(&config), Some("app")), Some("app"));
+        assert_eq!(metadata_pool_database(Some(&legacy), Some("app"), None), None);
+        assert_eq!(metadata_pool_database(Some(&config), Some("app"), None), Some("app"));
     }
 
     #[test]
@@ -13879,7 +14112,7 @@ sleep 30
         let legacy = sqlserver_legacy_agent_config(&config);
 
         let metadata_key = |database: Option<&str>, client_session_id: Option<&str>| {
-            let pool_database = super::metadata_pool_database(Some(&legacy), database);
+            let pool_database = super::metadata_pool_database(Some(&legacy), database, client_session_id);
             let base_pool_key = super::base_pool_key_for(Some(legacy.db_type), "conn", pool_database, false);
             super::pool_key_for_session_role(
                 Some(&legacy),
@@ -13924,6 +14157,80 @@ sleep 30
             redis_sentinel_transport_id("redis-prod", "master", &endpoint),
             "redis-prod:redis-sentinel:master:10.0.0.8:6379"
         );
+    }
+
+    #[test]
+    fn mysql_connection_limit_shares_workload_and_metadata_only_when_enabled() {
+        let mut config = mysql_config(None);
+        config.mysql_connection_limit = 3;
+        for role in
+            [crate::agent_connection::AgentSessionRole::Metadata, crate::agent_connection::AgentSessionRole::Workload]
+        {
+            for session in [None, Some("tab-1"), Some("tab-2")] {
+                assert_eq!(super::pool_key_for_session_role(Some(&config), "conn:db".into(), session, role), "conn");
+            }
+        }
+        config.driver_profile = Some("doris".into());
+        assert!(!super::limited_mysql(&config));
+        config.driver_profile = None;
+        config.mysql_connection_limit = 0;
+        assert!(!super::limited_mysql(&config));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires isolated local MySQL with root and DBX_LIMIT_TEST_PORT"]
+    async fn live_mysql_connection_limit() {
+        use mysql_async::prelude::Queryable;
+        for limit in [1, 3] {
+            let (state, dir) = test_app_state().await;
+            let mut config = mysql_config(None);
+            config.host = "127.0.0.1".into();
+            config.port = std::env::var("DBX_LIMIT_TEST_PORT").unwrap().parse().unwrap();
+            config.password.clear();
+            config.mysql_connection_limit = limit;
+            state.configs.write().await.insert(config.id.clone(), config);
+            let (a, b, c) = tokio::join!(
+                state.get_or_create_pool_for_session("conn", Some("mysql"), Some("tab-a")),
+                state.get_or_create_pool_for_session("conn", Some("information_schema"), Some("tab-b")),
+                state.get_or_create_metadata_pool_for_session("conn", None, None),
+            );
+            assert_eq!([a.unwrap(), b.unwrap(), c.unwrap()], ["conn", "conn", "conn"]);
+            assert_eq!(state.connection_pools_snapshot().await.len(), 1);
+            let Some(PoolKind::Mysql(pool, _)) = state.pool_handle("conn").await else { panic!() };
+            assert!(!pool.is_client_session_pool());
+            let mut held = Vec::new();
+            for _ in 0..limit {
+                held.push(pool.get_conn().await.unwrap());
+            }
+            assert!(tokio::time::timeout(Duration::from_millis(150), pool.get_conn()).await.is_err());
+            let mut first = held.pop().unwrap();
+            let id = first.id();
+            first.query_drop("SET @dbx_private = 123").await.unwrap();
+            drop(first);
+            let mut next = tokio::time::timeout(Duration::from_secs(3), pool.get_conn()).await.unwrap().unwrap();
+            assert_eq!(next.id(), id);
+            assert_eq!(next.query_first::<u8, _>("SELECT @dbx_private IS NULL").await.unwrap(), Some(1));
+            drop(next);
+            drop(held);
+            assert!(!state.close_client_session_pool("conn", Some("mysql"), "tab-a").await.unwrap());
+            for database in ["mysql", "information_schema"] {
+                let result =
+                    crate::query::execute_sql_statement(&state, "conn", database, "SELECT DATABASE()", None, None)
+                        .await
+                        .unwrap();
+                assert_eq!(result.rows[0][0], database);
+            }
+            let txn = crate::query::begin_manual_transaction(&state, "conn", "mysql", None, None).await.unwrap();
+            let result =
+                crate::query::execute_in_manual_transaction(&state, &txn, "SELECT DATABASE()", "mysql", None, None)
+                    .await
+                    .unwrap();
+            assert_eq!(result[0].rows[0][0], "mysql");
+            crate::query::rollback_manual_transaction(&state, &txn).await.unwrap();
+            pool.disconnect().await.unwrap();
+            drop(state);
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     #[test]
@@ -14474,6 +14781,7 @@ sleep 30
             write_timeout_secs: 0,
             idle_timeout_secs: 60,
             manual_transaction_timeout_secs: 300,
+            mysql_connection_limit: 0,
             idle_disconnect_secs: 0,
             keepalive_interval_secs: interval_secs,
             ssl: false,
@@ -15305,13 +15613,13 @@ for line in sys.stdin:
         let activity = super::PoolActivity::idle_for(std::time::Duration::from_secs(0));
         let newer = u64::MAX;
         activity.last_used_at_ms.store(newer, std::sync::atomic::Ordering::Relaxed);
-        // touch 的当前时间早于已存值：不得倒退
+        // touch with a current time earlier than the stored value must not move it backwards
         activity.touch();
         assert_eq!(activity.last_used_at_ms.load(std::sync::atomic::Ordering::Relaxed), newer);
     }
 
-    /// 空闲自动断开（issue #12112）：阈值到期且无活跃查询、无手动事务时，关闭该连接名下
-    /// 全部连接池（含会话级池——长会话占用连接资源的来源），并返回被关闭的 connection id。
+    /// Idle auto-disconnect (issue #12112): once the threshold expires with no active query and no manual transaction, close all
+    /// pools of the connection (including session-level pools, which is where long sessions hold resources) and return the closed connection id.
     #[tokio::test]
     async fn sweep_idle_connections_closes_connection_after_threshold() {
         let (state, dir) = test_app_state().await;
@@ -15340,9 +15648,9 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 清扫命中后必须把事件发布到广播通道：两个 shell 都靠它转发给前端，漏发则前端不会把
-    /// 连接标记为未连接（桌面不弹 toast、web 侧 SSE 也收不到）。这里同时锁定载荷形状——
-    /// 必须序列化成 camelCase 的 `connectionId`，与前端 `ConnectionIdleClosedEvent` 一致。
+    /// A sweep hit must publish the event to the broadcast channel: both shells rely on it to notify the frontend; if it's missed the frontend won't
+    /// mark the connection as disconnected (no desktop toast, no web SSE event). This also pins the payload shape:
+    /// it must serialize as camelCase `connectionId`, matching the frontend `ConnectionIdleClosedEvent`.
     #[tokio::test]
     async fn sweep_idle_connections_publishes_idle_closed_event() {
         let (state, dir) = test_app_state().await;
@@ -15366,8 +15674,8 @@ for line in sys.stdin:
 
         let event = events.try_recv().expect("idle-closed event must be published");
         assert_eq!(event.connection_id, "conn");
-        // 载荷必须与前端类型一致：camelCase 的 `connectionId` / `closedAtMs`，其中墙钟时间
-        // 供前端识别迟到事件（见 `unix_now_ms` 的说明）。
+        // The payload must match the frontend type: camelCase `connectionId` / `closedAtMs`, where the wall-clock time
+        // lets the frontend recognize late events (see the note on `unix_now_ms`).
         assert!(event.closed_at_ms > 0, "the event must carry a wall-clock close time");
         let payload = serde_json::to_value(&event).unwrap();
         assert_eq!(payload["connectionId"], "conn");
@@ -15499,7 +15807,7 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 默认值 `idle_disconnect_secs == 0` 表示不启用：池再空闲也不能被自动关闭。
+    /// The default `idle_disconnect_secs == 0` disables the feature: pools are never auto-closed, however idle.
     #[tokio::test]
     async fn sweep_idle_connections_skips_disabled_connection() {
         let (state, dir) = test_app_state().await;
@@ -15523,7 +15831,7 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 尚未到达阈值（最近仍有查询活动）的连接不能被关闭。
+    /// Connections that haven't reached the threshold (recent query activity) must not be closed.
     #[tokio::test]
     async fn sweep_idle_connections_keeps_recently_used_connection() {
         let (state, dir) = test_app_state().await;
@@ -15543,8 +15851,8 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 有正在执行的查询时跳过整个连接，避免打断用户会话。守卫 `_query` 必须在断言之后
-    /// 才释放，否则任务注销会让判定失效。
+    /// A running query skips the whole connection so the user's session isn't interrupted. The `_query` guard must be released
+    /// only after the assertions, otherwise unregistering the task would invalidate the check.
     #[tokio::test]
     async fn sweep_idle_connections_skips_connection_with_running_query() {
         let (state, dir) = test_app_state().await;
@@ -15572,8 +15880,8 @@ for line in sys.stdin:
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// 手动事务池在保护中时跳过整个连接，避免丢掉未提交事务。MySQL 显式保留事务的池键
-    /// 同样受保护，这里用前者（池键含 `:session:manual-txn-`）覆盖判定分支。
+    /// A protected manual transaction pool skips the whole connection so uncommitted transactions aren't lost. Pool keys of MySQL explicitly
+    /// retained transactions are protected the same way; this covers the branch with the former (pool key contains `:session:manual-txn-`).
     #[tokio::test]
     async fn sweep_idle_connections_skips_connection_with_manual_transaction() {
         let (state, dir) = test_app_state().await;
@@ -15979,7 +16287,7 @@ for line in sys.stdin:
         state.configs.write().await.insert(legacy.id.clone(), legacy.clone());
 
         let metadata_pool_key = {
-            let pool_database = super::metadata_pool_database(Some(&legacy), Some("a"));
+            let pool_database = super::metadata_pool_database(Some(&legacy), Some("a"), Some("metadata-session"));
             let base_pool_key = super::base_pool_key_for(Some(legacy.db_type), "conn", pool_database, false);
             super::pool_key_for_session_role(
                 Some(&legacy),
@@ -16626,6 +16934,119 @@ for line in sys.stdin:
     }
 
     #[tokio::test]
+    async fn launch_diagnostics_do_not_trigger_legacy_fallback() {
+        assert_launch_diagnostics_do_not_trigger_recovery("does not support multi_session protocol v2").await;
+    }
+
+    #[tokio::test]
+    async fn launch_diagnostics_do_not_trigger_alternate_oracle_descriptors() {
+        assert_launch_diagnostics_do_not_trigger_recovery("ORA-12514").await;
+    }
+
+    #[tokio::test]
+    async fn launch_diagnostics_do_not_trigger_pool_reclamation() {
+        assert_launch_diagnostics_do_not_trigger_recovery("ORA-00018").await;
+    }
+
+    async fn assert_launch_diagnostics_do_not_trigger_recovery(marker: &str) {
+        let (state, directory, base_pool_key) = launch_diagnostics_fixture(marker, false).await;
+        let result = state.get_or_create_pool_for_session("conn", Some("testdb"), Some("query-tab")).await;
+        let kept_base_pool = state.connections.read().await.contains_key(&base_pool_key);
+        let requests = std::fs::read_to_string(directory.path().join(marker).join("requests"));
+        state.shutdown(Duration::from_secs(2)).await;
+
+        let error = result.expect_err("an ordinary handshake failure must not fall back to the legacy protocol");
+        let requests =
+            requests.unwrap_or_else(|trace_error| panic!("{marker}: {trace_error}; connection failed: {error}"));
+        assert_eq!(requests.lines().collect::<Vec<_>>(), ["handshake"], "{marker}: {error}");
+        assert!(kept_base_pool, "an idle pool was reclaimed because of {marker} in the launch diagnostic");
+        assert!(!error.contains("Fallback with alternate Oracle connection descriptors"), "{error}");
+        assert!(error.contains("fixture handshake failure"), "{error}");
+        assert!(error.contains("launch command:") && error.contains(marker), "{error}");
+        assert!(!error.contains("fixture-private-argument"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn launch_diagnostics_preserve_genuine_legacy_fallback() {
+        let (state, directory, _) = launch_diagnostics_fixture("legacy agent", true).await;
+        let result = state.get_or_create_pool_for_session("conn", Some("testdb"), Some("query-tab")).await;
+        let requests = std::fs::read_to_string(directory.path().join("legacy agent").join("requests"));
+        state.shutdown(Duration::from_secs(2)).await;
+
+        assert!(result.is_ok(), "{result:?}");
+        // The dedicated legacy process also probes the optional handshake before connect.
+        assert_eq!(
+            requests.expect("legacy fallback must issue requests").lines().collect::<Vec<_>>(),
+            ["handshake", "handshake", "connect"]
+        );
+    }
+
+    async fn launch_diagnostics_fixture(marker: &str, legacy: bool) -> (AppState, tempfile::TempDir, String) {
+        let directory = tempfile::tempdir().unwrap();
+        let storage = crate::persistence::test_storage::open(&directory.path().join("storage.db")).await.unwrap();
+        let state = AppState::new_with_plugin_and_agent_dir_and_app_version(
+            storage,
+            directory.path().join("plugins"),
+            directory.path().join("agents"),
+            "test",
+        );
+        let working_dir = directory.path().join(marker);
+        std::fs::create_dir(&working_dir).unwrap();
+        let python = if cfg!(windows) { "python" } else { "python3" };
+        std::fs::write(
+            working_dir.join("agent.py"),
+            r#"import json, sys
+print(json.dumps({'ready': True}), flush=True)
+for line in sys.stdin:
+    request = json.loads(line)
+    method = request['method']
+    if method in ('handshake', 'connect', 'open_session'):
+        with open('requests', 'a') as requests:
+            requests.write(method + '\n')
+    reply = {'jsonrpc': '2.0', 'id': request['id']}
+    if method == 'handshake':
+        message = 'Unknown method: handshake' if sys.argv[1] == 'legacy' else 'fixture handshake failure'
+        reply['error'] = {'code': -32000, 'message': message}
+    else:
+        reply['result'] = {}
+    print(json.dumps(reply), flush=True)
+"#,
+        )
+        .unwrap();
+        let manager = &state.agent_manager;
+        std::fs::create_dir_all(manager.driver_dir("oracle")).unwrap();
+        std::fs::write(
+            manager.driver_launch_config_path("oracle"),
+            serde_json::json!({
+                "command": python,
+                "args": ["agent.py", if legacy { "legacy" } else { "ordinary" }, "fixture-private-argument"],
+                "working_dir": working_dir,
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut config = mysql_config(Some("testdb"));
+        config.db_type = DatabaseType::Oracle;
+        config.host = "127.0.0.1".into();
+        config.port = 1521;
+        config.keepalive_interval_secs = 0;
+        let base_pool_key = super::base_pool_key_for_config(Some(&config), "conn", Some("testdb"), None, false);
+        state.configs.write().await.insert("conn".into(), config);
+        let idle_dir = directory.path().join("idle agent");
+        std::fs::create_dir(&idle_dir).unwrap();
+        let script_path = working_dir.join("agent.py");
+        let idle_agent = crate::db::agent_driver::AgentDriverClient::spawn(
+            crate::db::agent_driver::AgentLaunchSpec::new(python)
+                .with_args([script_path.to_str().unwrap(), "idle"])
+                .with_working_dir(idle_dir),
+        )
+        .await
+        .expect("start an idle metadata agent that can acknowledge disconnect");
+        state.connections.write().await.insert(base_pool_key.clone(), PoolKind::agent(idle_agent));
+        (state, directory, base_pool_key)
+    }
+
+    #[tokio::test]
     async fn open_session_replace_runtime_error_detaches_existing_shared_runtime_pools() {
         let (state, dir) = test_app_state().await;
         let (runtime, first_client, second_client) = replace_runtime_on_error_clients(&dir, "unused").await;
@@ -16635,13 +17056,14 @@ for line in sys.stdin:
             connections.insert("conn:billing".to_string(), PoolKind::Agent(second_client));
         }
         let error = crate::agent_runtime::SharedConnectionOpenError {
+            kind: crate::agent_runtime::SharedConnectionOpenErrorKind::OpenSession,
             message: "open session requested runtime replacement".to_string(),
             runtime: Some(runtime.clone()),
         };
 
-        let message = state.handle_shared_connection_open_error(error).await;
+        let error = state.handle_shared_connection_open_error(error).await;
 
-        assert_eq!(message, "open session requested runtime replacement");
+        assert_eq!(error.open_session_message(), Some("open session requested runtime replacement"));
         assert!(state.connections.read().await.is_empty());
         assert!(runtime.is_failed());
         let _ = std::fs::remove_dir_all(dir);
@@ -17669,17 +18091,17 @@ for line in sys.stdin:
     #[tokio::test]
     async fn s3_plugin_transport_plan_targets_endpoint_and_rejects_missing_or_invalid_endpoints() {
         let dir = tempfile::tempdir().unwrap();
-        let plugin_dir = dir.path().join("plugins").join("io.github.t8y2.s3");
+        let plugin_dir = dir.path().join("plugins").join("io.github.mfuon2.s3");
         std::fs::create_dir_all(&plugin_dir).unwrap();
         std::fs::write(plugin_dir.join("plugin.bin"), b"").unwrap();
         std::fs::write(
             plugin_dir.join("manifest.json"),
             serde_json::json!({
                 "manifest_version": 1,
-                "id": "io.github.t8y2.s3",
+                "id": "io.github.mfuon2.s3",
                 "name": "S3 Browser",
                 "version": "0.1.19",
-                "publisher": "t8y2",
+                "publisher": "mfuon2",
                 "engines": { "dataz": ">=0.1.0", "host_api": "^1.0" },
                 "entrypoints": { "backend": {
                     "protocol_versions": [1],
@@ -17688,7 +18110,7 @@ for line in sys.stdin:
                 } },
                 "contributions": [{
                     "type": "connection-provider",
-                    "id": "io.github.t8y2.s3.connection",
+                    "id": "io.github.mfuon2.s3.connection",
                     "label": "S3 connection",
                     "database_type": "s3",
                     "capabilities": ["test", "connect", "disconnect"],
@@ -17723,8 +18145,8 @@ for line in sys.stdin:
         let mut config = config_of_type(DatabaseType::Plugin);
         config.host = String::new();
         config.port = 0;
-        config.plugin_id = Some("io.github.t8y2.s3".to_string());
-        config.plugin_connection_provider = Some("io.github.t8y2.s3.connection".to_string());
+        config.plugin_id = Some("io.github.mfuon2.s3".to_string());
+        config.plugin_connection_provider = Some("io.github.mfuon2.s3.connection".to_string());
         config.plugin_connection_type = Some("s3".to_string());
         config.transport_layers = vec![TransportLayerConfig::Ssh(ssh_layer("ssh", ""))];
 

@@ -28,7 +28,7 @@ describe("buildPluginAppearance", () => {
   });
 
   it("returns no tokens outside a browser context", () => {
-    // jsdom 环境下 getComputedStyle 存在，但令牌读取不应抛错。
+    // getComputedStyle exists under jsdom, but reading tokens must not throw.
     expect(() => readAppearanceTokens()).not.toThrow();
   });
 });

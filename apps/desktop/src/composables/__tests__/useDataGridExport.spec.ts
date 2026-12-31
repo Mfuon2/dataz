@@ -798,7 +798,7 @@ describe("useDataGridExport prepared row statements", () => {
     );
   });
 
-  // Regression test for https://github.com/t8y2/dbx/issues/6519
+  // Regression test for https://github.com/Mfuon2/dataz/issues/6519
   it("uses every selected cell for a WHERE clause when right-clicking inside an existing multi-cell selection", async () => {
     const matrix: CellSelectionMatrix = {
       rowIndexes: [0],
@@ -845,7 +845,7 @@ describe("useDataGridExport prepared row statements", () => {
     expect(state.canCopyWithExtractor("where-clause")).toBe(false);
   });
 
-  // Regression test for https://github.com/t8y2/dbx/issues/6519
+  // Regression test for https://github.com/Mfuon2/dataz/issues/6519
   it("uses every selected cell for a SELECT when right-clicking inside an existing multi-cell selection", async () => {
     const matrix: CellSelectionMatrix = {
       rowIndexes: [0],
@@ -870,7 +870,7 @@ describe("useDataGridExport prepared row statements", () => {
     );
   });
 
-  // Regression test for https://github.com/t8y2/dbx/issues/6519
+  // Regression test for https://github.com/Mfuon2/dataz/issues/6519
   it("joins a same-column multi-row SELECT selection with OR", async () => {
     const selectedRows = [
       [7, "Ada"],
@@ -979,7 +979,7 @@ describe("useDataGridExport prepared row statements", () => {
     expect(createExportState({ ...editableTable, tableName: "" }, ["id", "name"], matrix, [7, "Ada"]).canCopyWithExtractor("sql-select")).toBe(false);
   });
 
-  // Regression tests for https://github.com/t8y2/dbx/issues/6272
+  // Regression tests for https://github.com/Mfuon2/dataz/issues/6272
   it("enables SELECT copy when sourceColumns is undefined by falling back to display names", () => {
     const matrix: CellSelectionMatrix = {
       rowIndexes: [0],
@@ -1416,7 +1416,7 @@ describe("useDataGridExport prepared row statements", () => {
     await state.copyAll();
 
     expect(copyToClipboard).toHaveBeenCalledWith(text);
-    // 内部剪贴板按文本全等匹配保留逻辑矩阵：粘贴回网格时 NULL 语义无损还原
+    // The internal clipboard keeps the logical matrix when the text matches exactly, so NULL semantics survive pasting back into the grid
     expect(parseDataGridClipboard(text)).toEqual([
       ["id", "name"],
       ["1", null],
@@ -2037,12 +2037,12 @@ describe("useDataGridExport prepared row statements", () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [0, 1], columns: ["id", "name"], rows: [[1, "Ada"]] };
     vi.mocked(extractDataGridSelection).mockResolvedValue({ text: "copied", mimeType: "text/plain", fileExtension: "sql", rowCount: 1, columnCount: 2 });
 
-    // 默认开启 includeDatabaseName：保留模式名
+    // includeDatabaseName is on by default: keep the schema name
     const defaultEnabled = createExportState(tableMeta, ["id", "name"], matrix, [1, "Ada"], undefined, matrix.rows, [], DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS, false, undefined, false, undefined, undefined, "dameng");
     await defaultEnabled.copyWithExtractor("sql-inserts");
     expect(vi.mocked(extractDataGridSelection).mock.lastCall?.[0].tableMeta).toMatchObject({ schema: "SYSDBA", tableName: "users" });
 
-    // 显式未勾选时把可选的库名/模式名前缀交给后端省略
+    // When explicitly unchecked, let the backend omit the optional database/schema prefix
     const withoutDatabaseName = { ...DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS, sql: { ...DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS.sql, includeDatabaseName: false } };
     const disabled = createExportState(tableMeta, ["id", "name"], matrix, [1, "Ada"], undefined, matrix.rows, [], withoutDatabaseName, false, undefined, false, undefined, undefined, "dameng");
     await disabled.copyWithExtractor("sql-inserts");
@@ -2755,7 +2755,7 @@ describe("useDataGridExport prepared row statements", () => {
       mongoDocuments: [{ name: "Visible" }],
     });
 
-    // #16284：查询结果导出不参与「导出再导入」的往返，NULL 一律写空字段。
+    // #16284: query result export isn't part of an "export then import" round trip, so NULL is always written as an empty field.
     await state.exportCsv();
     expect(exportQueryResultCsv).toHaveBeenLastCalledWith(expect.any(String), ["name"], [["Visible"]], expect.anything(), "", false);
 
@@ -2976,9 +2976,9 @@ describe("useDataGridExport prepared row statements", () => {
   });
 });
 
-// issue #7471：文本型 MySQL VARBINARY 复制单元格/多选/整行时，外部剪贴板应呈现原始字符串；
-// SQL 路径与 Dataz 内部网格回粘仍保留 hex 以保证 byte-for-byte round-trip，非文本二进制也始终保持 hex。
-describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
+// issue #7471: when copying a cell/multi-selection/row of textual MySQL VARBINARY, the external clipboard should show the original string;
+// the SQL path and pasting back into the Dataz grid keep hex for a byte-for-byte round-trip, and non-text binary always stays hex.
+describe("useDataGridExport VARBINARY text copy (#7471)", () => {
   const varbinTable: DataGridTableMeta = {
     tableName: "test_varbin",
     primaryKeys: ["id"],
@@ -2993,7 +2993,7 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
     clearDataGridClipboardCopy();
   });
 
-  it("复制文本型 VARBINARY 单元格时把 0x<hex> 还原为原始字符串", async () => {
+  it("restores 0x<hex> to the original string when copying a textual VARBINARY cell", async () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [1], columns: ["name"], rows: [["0x616263"]] };
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text: "abc", mimeType: "text/plain", fileExtension: "txt", rowCount: 1, columnCount: 1 });
     const state = createExportState(varbinTable, ["id", "name"], matrix, [1, "0x616263"]);
@@ -3002,11 +3002,11 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
 
     expect(extractDataGridSelection).toHaveBeenCalledWith(expect.objectContaining({ extractor: "raw", rows: [["abc"]] }));
     expect(copyToClipboard).toHaveBeenCalledWith("abc");
-    // OS 剪贴板是文本，Dataz 内部剪贴板仍保留原 hex，粘回 VARBINARY 时不会重编码或丢字节。
+    // The OS clipboard gets text while the Dataz internal clipboard keeps the original hex, so pasting back into VARBINARY doesn't re-encode or lose bytes.
     expect(parseDataGridClipboard("abc")).toEqual([["0x616263"]]);
   });
 
-  it("恰好构成合法 GBK 序列的 VARBINARY 按解码文本复制（与网格显示一致）", async () => {
+  it("copies VARBINARY that happens to be a valid GBK sequence as decoded text (matching the grid display)", async () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [1], columns: ["name"], rows: [["0xdeadbeef"]] };
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text: "蕲撅", mimeType: "text/plain", fileExtension: "txt", rowCount: 1, columnCount: 1 });
     const state = createExportState(varbinTable, ["id", "name"], matrix, [1, "0xdeadbeef"]);
@@ -3016,7 +3016,7 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
     expect(extractDataGridSelection).toHaveBeenCalledWith(expect.objectContaining({ extractor: "raw", rows: [["蕲撅"]] }));
   });
 
-  it("多选 TSV 复制同样对文本型 VARBINARY 解码", async () => {
+  it("multi-select TSV copy also decodes textual VARBINARY", async () => {
     const rows = [["0x616263"], ["0x31"]];
     const matrix: CellSelectionMatrix = { rowIndexes: [0, 1], columnIndexes: [1], columns: ["name"], rows };
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text: "abc\n1", mimeType: "text/tab-separated-values", fileExtension: "tsv", rowCount: 2, columnCount: 1 });
@@ -3031,7 +3031,7 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
     expect(parseDataGridClipboard("abc\n1")).toEqual([["0x616263"], ["0x31"]]);
   });
 
-  it("JSON 复制格式同样呈现文本型 VARBINARY", async () => {
+  it("the JSON copy format also shows textual VARBINARY", async () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [1], columns: ["name"], rows: [["0x616263"]] };
     const text = JSON.stringify({ name: "abc" }, null, 2);
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text, mimeType: "application/json", fileExtension: "json", rowCount: 1, columnCount: 1 });
@@ -3043,28 +3043,28 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
     expect(copyToClipboard).toHaveBeenCalledWith(text);
   });
 
-  it("SQL 提取器保持 hex 字面量以保证 round-trip", async () => {
+  it("the SQL extractor keeps hex literals for round-trip", async () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [1], columns: ["name"], rows: [["0x616263"]] };
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text: "INSERT INTO `test_varbin` (`name`) VALUES (0x616263);", mimeType: "application/sql", fileExtension: "sql", rowCount: 1, columnCount: 1 });
     const state = createExportState(varbinTable, ["id", "name"], matrix, [1, "0x616263"]);
 
     await expect(state.copyWithExtractor("sql-inserts")).resolves.toBe(true);
 
-    // SQL 路径不解码：请求里仍是 0x<hex>，交由后端 data_grid_sql 生成安全的 hex 字面量。
+    // The SQL path doesn't decode: the request still carries 0x<hex>, and the backend data_grid_sql generates a safe hex literal.
     expect(extractDataGridSelection).toHaveBeenCalledWith(expect.objectContaining({ extractor: "sql-inserts", rows: [["0x616263"]] }));
   });
 
-  it("右键「复制单元格」对文本型 VARBINARY 直接写入原始字符串", async () => {
+  it('context menu "Copy cell" writes the original string for textual VARBINARY', async () => {
     const state = createExportState(varbinTable, ["id", "name"], undefined, [1, "0x616263"], undefined, undefined, [], DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS, false, undefined, false, 1, 1);
 
     await state.copyCell();
 
     expect(copyToClipboard).toHaveBeenCalledWith("abc");
-    // 剪贴板走本地 copyCell 路径，不应呼叫后端提取器。
+    // The clipboard uses the local copyCell path and shouldn't call the backend extractor.
     expect(extractDataGridSelection).not.toHaveBeenCalled();
   });
 
-  it("右键「复制单元格」对 GBK 可解码 VARBINARY 复制解码文本", async () => {
+  it('context menu "Copy cell" copies decoded text for GBK-decodable VARBINARY', async () => {
     const state = createExportState(varbinTable, ["id", "name"], undefined, [1, "0xdeadbeef"], undefined, undefined, [], DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS, false, undefined, false, 1, 1);
 
     await state.copyCell();
@@ -3072,7 +3072,7 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
     expect(copyToClipboard).toHaveBeenCalledWith("蕲撅");
   });
 
-  it("复制整行 JSON 时呈现文本型 VARBINARY", async () => {
+  it("shows textual VARBINARY when copying a whole row as JSON", async () => {
     const state = createExportState(varbinTable, ["id", "name"], undefined, [1, "0x616263"], undefined, undefined, [], DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS, false, undefined, false, 1, 1);
 
     await state.copyRow();
@@ -3081,7 +3081,7 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
     expect(JSON.parse(copied)).toEqual({ id: 1, name: "abc" });
   });
 
-  it("复制全部时外部文本呈现 VARBINARY，内部网格副本保留 hex", async () => {
+  it("copy all shows VARBINARY as text externally while the internal grid copy keeps hex", async () => {
     const state = createExportState(varbinTable, ["id", "name"], undefined, [1, "0x616263"]);
 
     await state.copyAll();
@@ -3095,10 +3095,10 @@ describe("useDataGridExport VARBINARY 文本复制 (#7471)", () => {
   });
 });
 
-// issue #12413：MySQL BLOB 列在网格里已经以文本预览显示（AES_DECRYPT 这类表达式的
-// 结果列常被报成 BLOB），复制单元格/复制行/复制全部必须还原成同一份文本，否则用户看到
-// `secret` 却粘贴出 hex。不可严格解码的 bytes 仍保持 hex，非 MySQL 的二进制列不受影响。
-describe("useDataGridExport MySQL BLOB 文本复制 (#12413)", () => {
+// issue #12413: MySQL BLOB columns already show as a text preview in the grid (result columns of expressions like AES_DECRYPT
+// are often reported as BLOB); copy cell/row/all must restore the same text, otherwise users see
+// `secret` but paste hex. Bytes that can't be strictly decoded stay hex, and non-MySQL binary columns are unaffected.
+describe("useDataGridExport MySQL BLOB text copy (#12413)", () => {
   const blobTable: DataGridTableMeta = {
     tableName: "test_blob",
     primaryKeys: ["id"],
@@ -3113,7 +3113,7 @@ describe("useDataGridExport MySQL BLOB 文本复制 (#12413)", () => {
     clearDataGridClipboardCopy();
   });
 
-  it("复制文本型 BLOB 单元格时把 0x<hex> 还原为原始字符串", async () => {
+  it("restores 0x<hex> to the original string when copying a textual BLOB cell", async () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [1], columns: ["secret"], rows: [["0x616263"]] };
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text: "abc", mimeType: "text/plain", fileExtension: "txt", rowCount: 1, columnCount: 1 });
     const state = createExportState(blobTable, ["id", "secret"], matrix, [1, "0x616263"]);
@@ -3122,11 +3122,11 @@ describe("useDataGridExport MySQL BLOB 文本复制 (#12413)", () => {
 
     expect(extractDataGridSelection).toHaveBeenCalledWith(expect.objectContaining({ extractor: "raw", rows: [["abc"]] }));
     expect(copyToClipboard).toHaveBeenCalledWith("abc");
-    // OS 剪贴板是文本，Dataz 内部剪贴板仍保留原 hex，粘回 BLOB 时不重编码、不丢字节。
+    // The OS clipboard gets text while the Dataz internal clipboard keeps the original hex, so pasting back into BLOB doesn't re-encode or lose bytes.
     expect(parseDataGridClipboard("abc")).toEqual([["0x616263"]]);
   });
 
-  it("右键「复制单元格」对文本型 BLOB 直接写入原始字符串", async () => {
+  it('context menu "Copy cell" writes the original string for textual BLOB', async () => {
     const state = createExportState(blobTable, ["id", "secret"], undefined, [1, "0x616263"], undefined, undefined, [], DEFAULT_DATA_GRID_EXTRACTOR_OPTIONS, false, undefined, false, 1, 1);
 
     await state.copyCell();
@@ -3134,7 +3134,7 @@ describe("useDataGridExport MySQL BLOB 文本复制 (#12413)", () => {
     expect(copyToClipboard).toHaveBeenCalledWith("abc");
   });
 
-  it("不可解码的 BLOB 保持 hex，非 MySQL 的二进制列不受影响", async () => {
+  it("undecodable BLOB stays hex and non-MySQL binary columns are unaffected", async () => {
     const matrix: CellSelectionMatrix = { rowIndexes: [0], columnIndexes: [1], columns: ["secret"], rows: [["0x00fffe"]] };
     vi.mocked(extractDataGridSelection).mockResolvedValueOnce({ text: "0x00fffe", mimeType: "text/plain", fileExtension: "txt", rowCount: 1, columnCount: 1 });
     const state = createExportState(blobTable, ["id", "secret"], matrix, [1, "0x00fffe"]);

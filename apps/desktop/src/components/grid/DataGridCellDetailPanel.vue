@@ -2,7 +2,7 @@
 import DataGridCellDetailTextPreview from "@/components/grid/DataGridCellDetailTextPreview.vue";
 import DataGridLargeValuePreviewHint from "@/components/grid/DataGridLargeValuePreviewHint.vue";
 import DataGridValueTransform from "@/components/grid/DataGridValueTransform.vue";
-import { computed, ref, toRef } from "vue";
+import { computed, ref, toRef, watch } from "vue";
 import { Code2, Copy, Download, Eye, FileDiff, FileUp, Pencil, RotateCcw, X } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import TemporalCellEditor from "@/components/grid/TemporalCellEditor.vue";
 import { useDataGridCellDetail } from "@/composables/useDataGridCellDetail";
 import { BINARY_CELL_DOWNLOAD_MODES, isBinaryCellColumnType, binaryCellUtf8Text, isBinaryCellTextEditable, type BinaryCellDownloadMode } from "@/lib/dataGrid/binaryCellDownload";
+import { isDecodedPostgresArray } from "@/lib/dataGrid/dataGridCellCoercion";
 import { canPreviewCellGeometry, cellDetailPreviewText } from "@/lib/dataGrid/cellDetailPresentation";
 import type { DataGridCellDetail } from "@/lib/dataGrid/dataGridDetail";
 import type { TemporalCellEditorConfig } from "@/lib/dataGrid/dataGridTemporalEditor";
@@ -22,6 +23,7 @@ const { t } = useI18n();
 const props = defineProps<{
   detail: DataGridCellDetail;
   panelIsBottom: boolean;
+  panelPinned?: boolean;
   metadataCollapsed: boolean;
   valueFillsHeight: boolean;
   editing: boolean;
@@ -41,7 +43,7 @@ const props = defineProps<{
   canCopySqlCondition: () => boolean;
   canRevert?: boolean;
   revertDisabled?: boolean;
-  /** BLOB / BYTEA 文本预览与编辑写回一致，在 MySQL / Oracle（含 OceanBase-Oracle）或 PostgreSQL 连接开启。 */
+  /** BLOB / BYTEA text preview, consistent with edit write-back, enabled on MySQL / Oracle (including OceanBase-Oracle) or PostgreSQL connections. */
   databaseType?: DatabaseType;
 }>();
 
@@ -69,8 +71,8 @@ const { geometryPreviewOpen, geometryCanvas, detailsEditorContainer, sideJsonPre
   editValue: detailEditValue,
   onCancel: () => emit("cancel"),
   onClose: () => emit("close"),
-  // 详情编辑器里按 Ctrl/Cmd+S 与 temporal 编辑器的 ctrl+s 路径保持一致：
-  // 先 emit commit（把草稿落成待保存变更），再 emit save（触发网格保存）。
+  // Ctrl/Cmd+S in the detail editor follows the temporal editor's ctrl+s path:
+  // emit commit first (turning the draft into a pending change), then emit save (triggering the grid save).
   onSave: () => {
     emit("commit");
     emit("save");
@@ -82,8 +84,17 @@ void sideJsonPreviewContainer;
 
 const binaryTextPreview = computed(() => (isBinaryCellTextEditable(props.detail.type, props.databaseType) ? binaryCellUtf8Text(props.detail.value, props.detail.type, props.databaseType) : null));
 const presentedValuePreview = computed(() => (binaryTextPreview.value === null ? cellDetailPreviewText(props.detail, props.databaseType) : props.detail.displayValuePreview));
+const showFormattedPreview = computed(() => !!props.detail.formattedJson && (props.sideJsonView || !isDecodedPostgresArray(props.detail.value, props.databaseType, props.detail.type)));
 const transformOpen = ref(false);
-// 底部面板横向空间充足：有图片预览时与值文本左右并排，侧栏窄面板保持上下堆叠。
+const canPreviewGeometry = computed(() => !props.editing && !(props.panelPinned && transformOpen.value) && canPreviewCellGeometry(props.detail.value, props.detail.type));
+// The inline toggle must not open a floating popover when the panel is unpinned.
+watch(
+  () => props.panelPinned,
+  () => {
+    geometryPreviewOpen.value = false;
+  },
+);
+// The bottom panel has plenty of horizontal space: an image preview sits beside the value text; the narrow side panel keeps them stacked.
 const valueBesideImage = computed(() => props.panelIsBottom && !props.editing && !!props.detail.imagePreviewUrl);
 
 function startJsonEditFromBlankArea(event: MouseEvent) {
@@ -170,7 +181,7 @@ defineExpose({ openSearch });
         <div class="flex min-h-5 min-w-0 flex-wrap items-center justify-between gap-2" :class="valueBesideImage ? 'col-span-2' : ''">
           <div class="shrink-0 text-muted-foreground">{{ t("grid.cellValue") }}</div>
           <div class="min-w-0 flex flex-1 flex-wrap items-center justify-end gap-1">
-            <!-- 与下载菜单同一道闸门：两者都读已提交的 `0x<hex>`，编辑中不对草稿做只读文本预览。 -->
+            <!-- Same gate as the download menu: both read the committed `0x<hex>`, and no read-only text preview of the draft while editing. -->
             <DataGridCellDetailTextPreview v-if="!editing && isBinaryCellColumnType(detail.type)" :identity="`${detail.rowId}:${detail.colIndex}`" :value="detail.value" :column-type="detail.type" :database-type="databaseType" :incomplete="detail.isSourceTruncated" />
             <DataGridValueTransform
               v-else-if="!isBinaryCellColumnType(detail.type)"
@@ -183,7 +194,7 @@ defineExpose({ openSearch });
               :row-number="detail.rowNumber"
             />
             <Button v-if="editing && showCompareJson" variant="ghost" size="sm" class="h-5 gap-1 px-1.5 text-xs" :disabled="!canCompareJson" :title="t('grid.compareJson')" @mousedown.prevent @click="emit('compareJson')"><FileDiff class="h-3 w-3" />{{ t("grid.compareJson") }}</Button>
-            <!-- issue #9832：编辑中「压缩 JSON」作用于草稿，格式化入口不能再被 !editing 挡掉，否则压缩后就无法展开。 -->
+            <!-- issue #9832: while editing, "Minify JSON" acts on the draft, so the format entry can't be hidden by !editing, or the JSON can't be expanded after minifying. -->
             <Button v-if="showCompactJson" variant="ghost" size="sm" class="h-5 gap-1 px-1.5 text-xs" :disabled="!canCompactJson" :title="t('grid.formatJson')" @click="emit('formatJson')"><Code2 class="h-3 w-3" />{{ t("grid.formatJson") }}</Button>
             <Button v-if="showCompactJson" variant="ghost" size="sm" class="h-5 gap-1 px-1.5 text-xs" :disabled="!canCompactJson" :title="t('grid.compactJson')" @click="emit('compactJson')"><Code2 class="h-3 w-3" />{{ t("grid.compactJson") }}</Button>
             <Button v-if="!editing && detail.formattedJson" :variant="sideJsonView ? 'secondary' : 'ghost'" size="sm" class="h-5 gap-1 px-1.5 text-xs" :title="t('grid.formattedJson')" @click="emit('toggleFormatted')"><Code2 class="h-3 w-3" />{{ t("grid.formattedJson") }}</Button>
@@ -197,13 +208,36 @@ defineExpose({ openSearch });
                 ><DropdownMenuItem v-for="mode in BINARY_CELL_DOWNLOAD_MODES" :key="mode" @click="downloadBinaryValue(detail, mode)">{{ t(`grid.binaryDownload.${mode}`) }}</DropdownMenuItem></DropdownMenuContent
               ></DropdownMenu
             >
-            <Popover v-if="!editing && canPreviewCellGeometry(detail.value, detail.type)" v-model:open="geometryPreviewOpen"
+            <Button
+              v-if="panelPinned && canPreviewGeometry"
+              :variant="geometryPreviewOpen ? 'secondary' : 'ghost'"
+              size="icon"
+              class="h-5 w-5"
+              :title="t('grid.geometryPreview')"
+              :aria-label="t('grid.geometryPreview')"
+              :aria-pressed="geometryPreviewOpen"
+              @click="geometryPreviewOpen = !geometryPreviewOpen"
+            >
+              <Eye class="h-3 w-3" />
+            </Button>
+            <Popover v-else-if="canPreviewGeometry" v-model:open="geometryPreviewOpen"
               ><PopoverTrigger as-child
                 ><Button variant="ghost" size="icon" class="h-5 w-5" :title="t('grid.geometryPreview')"><Eye class="h-3 w-3" /></Button></PopoverTrigger
               ><PopoverContent class="w-auto p-1.5" align="end"><canvas v-show="geometryPreviewOpen" ref="geometryCanvas" width="400" height="280" class="block rounded" /></PopoverContent
             ></Popover>
           </div>
         </div>
+        <!-- A new value gets a clean canvas even if its geometry cannot be parsed. -->
+        <canvas
+          v-if="panelPinned && canPreviewGeometry && geometryPreviewOpen"
+          :key="detail.rawValue"
+          ref="geometryCanvas"
+          width="400"
+          height="280"
+          role="img"
+          :aria-label="t('grid.geometryPreview')"
+          class="mx-auto block h-auto max-h-[28vh] w-full max-w-[400px] shrink-0 rounded border bg-muted/20 object-contain"
+        />
         <div v-if="detail.imagePreviewUrl && !editing" :style="transformOpen ? { display: 'none' } : null" :class="valueBesideImage ? 'col-start-2 row-start-2' : ''" class="shrink-0">
           <a :href="detail.imagePreviewUrl" role="button" class="flex overflow-hidden rounded border bg-muted/20" :class="valueBesideImage ? 'max-h-[44vh]' : panelIsBottom ? 'max-h-28' : 'max-h-40'" @click.prevent="openImagePreview(detail.imagePreviewUrl, detail.column)"
             ><img :src="detail.imagePreviewUrl" :alt="detail.column" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full object-contain" :class="valueBesideImage ? 'max-h-[44vh]' : panelIsBottom ? 'max-h-28' : 'max-h-40'"
@@ -220,7 +254,7 @@ defineExpose({ openSearch });
           </div></template
         >
         <div
-          v-else-if="detail.formattedJson"
+          v-else-if="showFormattedPreview"
           :style="transformOpen ? { display: 'none' } : null"
           ref="sideJsonPreviewContainer"
           data-cell-detail-editor-root

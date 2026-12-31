@@ -55,6 +55,7 @@ const connectionStore = {
 const queryStore = {
   tabs: [] as Array<{ id: string; mode: string; connectionId: string; database: string; title?: string; tableMeta?: { tableName: string } }>,
   createTab: vi.fn(),
+  openMqttAdmin: vi.fn(),
   switchTab: vi.fn(),
   updateSql: vi.fn(),
   setTableMeta: vi.fn(),
@@ -1547,7 +1548,6 @@ describe("SidebarTreeRuntimeHost expansion", () => {
     { dbType: "etcd", loader: "loadEtcdRoot" as const, childType: "etcd-root" as const },
     { dbType: "milvus", loader: "loadMilvusDatabases" as const, childType: "vector-database" as const },
     { dbType: "elasticsearch", loader: "loadElasticsearchIndices" as const, childType: "elasticsearch-index" as const },
-    { dbType: "mqtt", loader: "loadMqttTopics" as const, childType: "mqtt-topic" as const },
     { dbType: "mq", loader: "loadMqTenants" as const, childType: "mq-tenant" as const },
     { dbType: "nacos", loader: "loadNacosNamespaces" as const, childType: "nacos-namespace" as const, extraCallArgs: [undefined] },
     { dbType: "dynamodb", loader: "loadDynamoDbTables" as const, childType: "dynamodb-table" as const },
@@ -1597,6 +1597,33 @@ describe("SidebarTreeRuntimeHost expansion", () => {
 
     expect(loaderMock).toHaveBeenCalledWith(connectionId, ...(extraCallArgs ?? []));
     expect(connectionNode.children?.map((node) => node.label)).toEqual([`${dbType} child`]);
+  });
+
+  it("opens the MQTT console from the connection row instead of expanding it", async () => {
+    const connectionId = "mqtt-conn";
+    const connectionNode = reactive<TreeNode>({ id: connectionId, label: "mqtt connection", type: "connection", connectionId, isExpanded: false, children: [] });
+    connectionStore.getConfig.mockReturnValue({ db_type: "mqtt", name: "mqtt" } as ReturnType<typeof connectionStore.getConfig>);
+    connectionStore.treeNodes = [connectionNode];
+    (connectionStore.loadMqttTopics as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+
+    const host = ref<InstanceType<typeof SidebarTreeRuntimeHost> | null>(null);
+    const app = createApp(
+      defineComponent({
+        setup: () => () => h(SidebarTreeRuntimeHost, { ref: host, node: connectionNode, depth: 0 }),
+      }),
+    );
+    mountedApps.push(app);
+    const container = document.createElement("div");
+    document.body.append(container);
+    app.use(i18n);
+    app.mount(container);
+
+    host.value?.toggleNode(connectionNode);
+    await vi.waitFor(() => expect(queryStore.openMqttAdmin).toHaveBeenCalledWith(connectionId));
+
+    expect(connectionStore.loadMqttTopics).toHaveBeenCalledWith(connectionId);
+    expect(connectionNode.isExpanded).toBe(false);
+    expect(connectionNode.children).toEqual([]);
   });
 
   it.each([

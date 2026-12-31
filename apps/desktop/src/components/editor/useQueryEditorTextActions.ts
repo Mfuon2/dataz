@@ -1,3 +1,4 @@
+import { sqlDocumentText } from "@/lib/editor/sqlDocumentText";
 import { ref, computed, type ShallowRef, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { EditorView as EditorViewType } from "@codemirror/view";
@@ -77,7 +78,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
     }
   }
 
-  // 富文本复制：写入 text/html + text/plain，粘贴到邮件/Word/IM 时保留语法高亮。
+  // Rich-text copy: writes text/html + text/plain so syntax highlighting survives pasting into mail/Word/IM.
   async function copySelectedSqlAsRichTextFromContextMenu() {
     if (!canCopySelectedSql.value) return;
     try {
@@ -95,7 +96,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
     if (!currentView) return;
     try {
       await copyToClipboard(selectedSql.value);
-      // 剪切：复制后删除选中内容
+      // Cut: copy, then delete the selection
       const selection = currentView.state.selection.main;
       if (!selection.empty) {
         currentView.dispatch({
@@ -120,7 +121,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
       const text = await readTextFromClipboard();
       if (!text) return;
       const selection = currentView.state.selection.main;
-      // 粘贴：替换选中内容或在光标处插入
+      // Paste: replace the selection or insert at the cursor
       currentView.dispatch({
         ...queryEditorClipboardPasteChange(text, selection.from, selection.to),
         scrollIntoView: true,
@@ -132,7 +133,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
     }
   }
 
-  // 粘贴并还原源码 SQL：显式入口，即使「粘贴时自动还原」开关关闭也可以使用
+  // Paste and restore source SQL: an explicit entry, usable even when "auto-restore on paste" is off
   async function pasteClipboardSqlRestoringSource() {
     if (props.readOnly) return;
     const currentView = view.value;
@@ -147,7 +148,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
         scrollIntoView: true,
         userEvent: "input.paste",
       });
-      // 未识别时也照常插入原文，但要提示用户没有发生还原
+      // When nothing is recognized, still insert the original text, but tell the user no restore happened
       toast(result.changed ? t("editor.sqlSourcePasteRestored") : t("editor.sqlSourcePasteNotDetected"), result.changed ? 2000 : 3000);
       focusEditor();
     } catch (e: any) {
@@ -185,7 +186,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
     if (!currentView || !EditorSelection) return false;
 
     const state = currentView.state;
-    const documentText = state.doc.toString();
+    const documentText = sqlDocumentText(state.doc);
     const transaction = state.changeByRange((range) => {
       if (range.empty) return { range };
 
@@ -308,7 +309,7 @@ export function useQueryEditorTextActions(options: QueryEditorTextActionsOptions
     if (!currentView) return;
     const selection = currentView.state.selection.main;
     const selectionOnly = !selection.empty;
-    const editorText = selectionOnly ? currentView.state.sliceDoc(selection.from, selection.to) : currentView.state.doc.toString();
+    const editorText = selectionOnly ? currentView.state.sliceDoc(selection.from, selection.to) : sqlDocumentText(currentView.state.doc);
     let clipboardText: string;
     try {
       clipboardText = await readTextFromClipboard();

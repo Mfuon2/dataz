@@ -349,8 +349,8 @@ class StandardJdbcMetadataTest {
 
     @Test
     void listTablesEscapesUnderscoreInHanaSysSchema() {
-        // HANA 的 _SYS_RT 等 schema 名含下划线，JDBC schemaPattern 把 _ 当作通配符，
-        // 若不转义会误匹配 _xSYSxRT 等其他 schema。HANA 驱动 getSearchStringEscape() 返回 "\\"。
+        // HANA schema names such as _SYS_RT contain underscores, which JDBC schemaPattern treats as wildcards;
+        // unescaped, they would also match other schemas such as _xSYSxRT. The HANA driver's getSearchStringEscape() returns "\\".
         AtomicReference<Object[]> capturedArgs = new AtomicReference<>();
         Connection conn = schemaEscapeConnection("\\", rows(
             row("TABLE_NAME", "RT_OBJECTS", "TABLE_TYPE", "TABLE", "REMARKS", null)
@@ -360,13 +360,13 @@ class StandardJdbcMetadataTest {
 
         assertEquals(1, tables.size());
         assertEquals("RT_OBJECTS", tables.get(0).getName());
-        // schema 第二个参数应转义为 _\_S\_Y\_S\_R\_T（HANA 转义符为反斜杠）
+        // The schema (second argument) should be escaped to _\_S\_Y\_S\_R\_T (HANA's escape is a backslash)
         assertEquals("\\_SYS\\_RT", capturedArgs.get()[1]);
     }
 
     @Test
     void listTablesEscapesPercentInQuotedSchema() {
-        // 被引号引用、含 % 的 schema（如 "SALES%2024"），% 是通配符，必须转义。
+        // A quoted schema containing % (e.g. "SALES%2024"): % is a wildcard and must be escaped.
         AtomicReference<Object[]> capturedArgs = new AtomicReference<>();
         Connection conn = schemaEscapeConnection("\\", rows(
             row("TABLE_NAME", "ORDERS_2024", "TABLE_TYPE", "TABLE", "REMARKS", null)
@@ -381,7 +381,7 @@ class StandardJdbcMetadataTest {
 
     @Test
     void listTablesLeavesPlainSchemaUntouched() {
-        // 普通 schema（无 _ 和 %）不应被转义，且仍作为 schemaPattern 传入。
+        // A plain schema (no _ or %) is not escaped and is still passed as schemaPattern.
         AtomicReference<Object[]> capturedArgs = new AtomicReference<>();
         Connection conn = schemaEscapeConnection("\\", rows(
             row("TABLE_NAME", "ORDERS", "TABLE_TYPE", "TABLE", "REMARKS", null)
@@ -396,7 +396,7 @@ class StandardJdbcMetadataTest {
 
     @Test
     void listTablesFallsBackWhenSearchEscapeUnavailable() {
-        // 驱动不支持 getSearchStringEscape() 时，schema 原样返回（不做转义），不抛异常。
+        // When the driver does not support getSearchStringEscape(), the schema is returned unescaped without throwing.
         AtomicReference<Object[]> capturedArgs = new AtomicReference<>();
         Connection conn = schemaEscapeConnection(null, rows(
             row("TABLE_NAME", "ORDERS", "TABLE_TYPE", "TABLE", "REMARKS", null)
@@ -410,8 +410,8 @@ class StandardJdbcMetadataTest {
 
     @Test
     void listTablesSkipsEscapeWhenProfileDisablesWildcards() {
-        // databend 等驱动的 getSearchStringEscape() 返回 "\\"，但 getTables 把 _ 当字面量且忽略转义，
-        // 转义含 _ 的库名（如 my_db）会返回 0 行（#8114）。profile.escapeSchemaWildcards=false 时应原样传入。
+        // Drivers such as databend return "\\" from getSearchStringEscape() but treat _ literally in getTables and ignore
+        // the escape, so escaping a name with _ (e.g. my_db) returns 0 rows (#8114). With profile.escapeSchemaWildcards=false it is passed as is.
         JdbcAgentProfile noEscapeProfile = new JdbcAgentProfile(
             "example.Driver",
             "jdbc:example://{host}:{port}/{database}",
@@ -436,7 +436,7 @@ class StandardJdbcMetadataTest {
 
         assertEquals(1, tables.size());
         assertEquals("A", tables.get(0).getName());
-        // 关闭转义：schemaPattern 应为原始 "my_db"，而非 "my\\_db"
+        // Escaping off: schemaPattern should be the raw "my_db", not "my\\_db"
         assertEquals("my_db", capturedArgs.get()[1]);
     }
 
@@ -961,7 +961,7 @@ class StandardJdbcMetadataTest {
 
     /**
      * An Oracle-flavoured connection whose ALL_TRIGGERS dictionary answers the
-     * schema-level trigger query used by the object tree's 触发器 group.
+     * schema-level trigger query used by the object tree's Triggers group.
      */
     private static Connection oracleFixture() throws Exception {
         return asOracleConnection(oracleH2Fixture());

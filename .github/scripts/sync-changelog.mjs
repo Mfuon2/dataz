@@ -16,7 +16,8 @@ const RELEASES_CN_DIR = "releases-cn";
 const RELEASES_EN_DIR = "releases-en";
 const LATEST_EN_OUT = "latest-en.json";
 const LATEST_NOTES_OUT = "latest-notes.json";
-const EN_CACHE_URL = process.env.CHANGELOG_EN_CACHE_URL || "https://dl.dbxio.com/changelog/releases-en.json";
+// Optional: the public URL of a previous releases-en.json, so unchanged releases are not translated again.
+const EN_CACHE_URL = process.env.CHANGELOG_EN_CACHE_URL || "";
 const APP_RELEASE_TAG_PATTERN = /^v[0-9]+[.][0-9]+[.][0-9]+(?:[.-][0-9A-Za-z.-]+)?$/;
 
 const SECTION_MAP = {
@@ -56,22 +57,22 @@ export function stripDownloadSection(body) {
   return body.slice(0, idx).trim();
 }
 
-// 剥离 release notes 里的 issue 引用 (closes #xxx)，保留贡献者署名 (contributed by @xxx)。
-// 同时处理纯 closes 括号和混在 contributed by 括号里的 closes 片段。
+// Strip issue references (closes #xxx) from release notes, keeping contributor credits (contributed by @xxx).
+// Handles both standalone closes parentheses and closes fragments mixed into contributed-by parentheses.
 function stripIssueRefs(text) {
   return (
     text
-      // 纯 closes 括号整体去掉，如 (closes #123) 或 (closes #123, closes #456)
+      // Drop standalone closes parentheses entirely, e.g. (closes #123) or (closes #123, closes #456)
       .replace(/\s*\(closes #\d+(?:,\s*closes #\d+)*\)/g, "")
-      // closes 在前、contributed by 在后，如 (closes #88, contributed by @xxx) → (contributed by @xxx)
+      // closes first, contributed by after, e.g. (closes #88, contributed by @xxx) → (contributed by @xxx)
       .replace(/\(closes #\d+,\s*/g, "(")
-      // contributed by 在前、closes 在后，如 (contributed by @xxx, closes #123) → (contributed by @xxx)
+      // contributed by first, closes after, e.g. (contributed by @xxx, closes #123) → (contributed by @xxx)
       .replace(/,\s*closes #\d+/g, "")
   );
 }
 
-// 对整份 releases JSON 统一剥离 closes # 引用。cache 复用的英文翻译来自 R2，
-// 可能是旧版脚本生成的（desc 仍含 closes #），在写文件前统一清理一次。
+// Strip closes # references across the whole releases JSON. English translations reused from the cache come from R2
+// and may have been produced by an older script (desc still containing closes #), so clean them once before writing the file.
 function stripIssueRefsInReleases(json) {
   for (const release of json.releases || []) {
     if (release.markdown) release.markdown = stripIssueRefs(release.markdown);
@@ -177,8 +178,8 @@ function releaseToMarkdown(release) {
     .join("\n\n");
 }
 
-// 给应用内更新提示用的英文 notes：只取最新一条版本（releases 已按 published_at 降序），
-// 转成 md。version 用 tag（如 v0.5.47），应用端 normalize_version 后与 latest.json 的 version 校验。
+// English notes for the in-app update prompt: take only the latest release (releases are sorted by published_at descending),
+// converted to md. version uses the tag (e.g. v0.5.47); the app runs normalize_version and checks it against latest.json's version.
 function buildLatestEnNotes(enReleasesJson) {
   const latest = enReleasesJson.releases?.[0];
   if (!latest) return null;
@@ -195,6 +196,7 @@ export function buildLatestReleaseNotes(releases) {
 }
 
 export async function fetchCachedEnglish({ cacheUrl = EN_CACHE_URL, fetchImpl = fetch } = {}) {
+  if (!cacheUrl) return null;
   try {
     const res = await fetchImpl(cacheUrl, { headers: { Accept: "application/json" } });
     if (!res.ok) {
@@ -215,8 +217,8 @@ export async function translateToEnglish(cnJson, { cachedEnJson = null, deepseek
   let translatedCount = 0;
   let skippedCount = 0;
 
-  // 无 API key：仅复用 R2 上的英文缓存，未命中的条目回退中文以保证文件完整。
-  // 这样本地（无 key）只要 R2 缓存新鲜也能产出英文 CHANGELOG；CI 有 key 时走正常翻译流程。
+  // No API key: only reuse the English cache on R2; entries that miss fall back to Chinese to keep the file complete.
+  // That way a local run (no key) still produces an English CHANGELOG as long as the R2 cache is fresh; CI with a key uses the normal translation flow.
   if (!deepseekApiKey) {
     console.warn("DEEPSEEK_API_KEY not set, falling back to cached English translations only");
     for (const release of cnJson.releases) {
@@ -316,7 +318,7 @@ async function main() {
   console.log("Translating to English...");
   const enJson = await translateToEnglish(cnJson, { cachedEnJson });
   if (enJson) {
-    // cache 复用的英文翻译可能来自旧版 R2 数据（desc 含 closes # 引用），统一剥离一次
+    // English translations reused from the cache may come from old R2 data (desc containing closes # refs), so strip them once
     stripIssueRefsInReleases(enJson);
     writeFileSync(OUT_EN, JSON.stringify(enJson, null, 2));
     console.log(`Wrote ${OUT_EN}`);
@@ -324,7 +326,7 @@ async function main() {
     writeReleaseFiles(enJson, RELEASES_EN_DIR);
     console.log(`Wrote ${OUT_INDEX_EN} and ${RELEASES_EN_DIR}/`);
 
-    // 应用内更新提示用的英文 notes（单条最新版本）
+    // English notes for the in-app update prompt (latest release only)
     const latestEn = buildLatestEnNotes(enJson);
     if (latestEn) {
       writeFileSync(LATEST_EN_OUT, JSON.stringify(latestEn, null, 2));

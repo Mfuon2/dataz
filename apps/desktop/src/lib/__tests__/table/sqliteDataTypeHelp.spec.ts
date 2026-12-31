@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DATA_TYPE_OPTIONS } from "@/lib/table/tableStructureEditorState";
 import { getSqliteDataTypeHelp } from "@/lib/table/sqliteDataTypeHelp";
 import en from "@/i18n/locales/en";
-import zhCN from "@/i18n/locales/zh-CN";
+import ja from "@/i18n/locales/ja";
 
 function sqliteHelpMessages(locale: unknown): Record<string, unknown> {
   const messages = locale as { structureEditor?: { sqliteDataTypeHelp?: Record<string, unknown> } };
@@ -37,16 +37,16 @@ describe("getSqliteDataTypeHelp", () => {
     expect(getSqliteDataTypeHelp("")).toEqual({ key: "blob" });
   });
 
-  it("has English and Simplified Chinese copy for static and common help keys", () => {
+  it("has English and Japanese copy for static and common help keys", () => {
     const english = sqliteHelpMessages(en);
-    const chinese = sqliteHelpMessages(zhCN);
+    const japanese = sqliteHelpMessages(ja);
     const types = [...DATA_TYPE_OPTIONS.sqlite, "varchar", "boolean", "datetime"];
 
     for (const type of types) {
       const key = getSqliteDataTypeHelp(type)?.key;
       expect(key, type).toBeTruthy();
       expect(english[key!], `English: ${type}`).toEqual(expect.any(String));
-      expect(chinese[key!], `Simplified Chinese: ${type}`).toEqual(expect.any(String));
+      expect(japanese[key!], `Japanese: ${type}`).toEqual(expect.any(String));
     }
   });
 

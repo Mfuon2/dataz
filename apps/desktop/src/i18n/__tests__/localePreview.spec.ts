@@ -51,7 +51,7 @@ describe("locale preview", () => {
   });
 
   it("keeps the most recent asynchronous preview", async () => {
-    const firstPreview = previewLocale("zh-CN");
+    const firstPreview = previewLocale("ko");
     const latestPreview = previewLocale("ja");
 
     await Promise.all([firstPreview, latestPreview]);

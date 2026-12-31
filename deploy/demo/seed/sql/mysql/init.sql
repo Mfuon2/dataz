@@ -1,5 +1,5 @@
--- MySQL 演示库：与 PostgreSQL 演示库同构的迷你电商数据。
--- 建库由 MYSQL_DATABASE=demo 完成，本脚本在 demo 库内建表并填充数据。
+-- MySQL demo database: the same mini e-commerce data as the PostgreSQL demo.
+-- MYSQL_DATABASE=demo creates the database; this script creates the tables in it and fills them.
 
 CREATE TABLE customers (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -53,15 +53,15 @@ GROUP BY o.id, c.name, c.city, o.status;
 
 INSERT INTO customers (name, email, city)
 WITH RECURSIVE seq AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM seq WHERE n < 200)
-SELECT CONCAT('客户', n),
+SELECT CONCAT('Customer ', n),
 CONCAT('user', n, '@example.com'),
-ELT(1 + MOD(n, 6), '北京', '上海', '广州', '深圳', '杭州', '成都')
+ELT(1 + MOD(n, 6), 'Beijing', 'Shanghai', 'Guangzhou', 'Shenzhen', 'Hangzhou', 'Chengdu')
 FROM seq;
 
 INSERT INTO products (name, category, price, stock)
 WITH RECURSIVE seq AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM seq WHERE n < 120)
-SELECT CONCAT('商品 ', n),
-ELT(1 + MOD(n, 5), '键盘', '显示器', '鼠标', '耳机', '硬盘'),
+SELECT CONCAT('Product ', n),
+ELT(1 + MOD(n, 5), 'Keyboard', 'Monitor', 'Mouse', 'Headphones', 'Hard drive'),
 ROUND(50 + MOD(n * 13, 2000), 2),
 MOD(n, 100)
 FROM seq;

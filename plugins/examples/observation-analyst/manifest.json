@@ -6,8 +6,8 @@
   "version": "0.1.0",
   "publisher": "Dataz",
   "description": "Test companion for the host observation bus: aggregates query/connection/AI/transfer/plugin events into latency percentiles, error rates and an exportable JSONL audit log, so debugging, performance-analysis and audit requirements can be verified end to end.",
-  "source": "https://github.com/t8y2/dbx",
-  "homepage": "https://github.com/t8y2/dbx/tree/main/plugins/examples/observation-analyst",
+  "source": "https://github.com/Mfuon2/dataz",
+  "homepage": "https://github.com/Mfuon2/dataz/tree/stable/plugins/examples/observation-analyst",
   "engines": {
     "dbx": ">=0.6.0",
     "host_api": "^1.0"

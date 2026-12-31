@@ -99,7 +99,6 @@ import {
   Server,
   ShieldCheck,
   Table2,
-  Target,
   Play,
   Square,
   Sparkles,
@@ -303,7 +302,7 @@ import { resolveAiMessageCopyText } from "@/lib/ai/aiMessageCopy";
 import { buildPluginAiRequest, createPluginAiConversation, pluginComposerConnectionLabel, pluginContextConnectionId, pluginContextFromMessages, pluginContextText, streamPluginAiConversation, type AiPluginContext, type AiPluginConversationRequest } from "@/lib/ai/aiPluginConversation";
 import type { PluginAiRecommendationHostUpdate } from "@/lib/plugins/pluginHostBridge";
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const AiChartRenderer = defineAsyncComponent({
   // Lazy-load the chart renderer (and with it the whole echarts bundle): echarts
   // is only pulled in when a message actually renders a chart-json segment.
@@ -1058,7 +1057,7 @@ interface ConversationRowDetail {
   unread: boolean;
   /** Live elapsed seconds for preparing/running rows, from run start. */
   elapsedSeconds: number | null;
-  /** Dynamic phase text for preparing/running rows (e.g. "正在执行 xxx"). */
+  /** Dynamic phase text for preparing/running rows (e.g. "Running xxx"). */
   phaseText: string | null;
   /** Truncated one-line summary of the run's last assistant output. */
   summary: string | null;
@@ -2428,7 +2427,7 @@ function tabHasLastError(target: AiContextTarget = aiContextTarget.value): boole
  * the mode default, so an unavailable/slow model cannot fail the send.
  *
  * `showProgress` is only true for the conversation actually on screen — a
- * background auto-send must not flash "识别中" over an unrelated chat.
+ * background auto-send must not flash "Recognizing" over an unrelated chat.
  */
 /**
  * `target` is the caller's frozen run target. Reading the live one instead would
@@ -3946,7 +3945,7 @@ function scrollMentionSelectedIntoView() {
 function refreshMentionState() {
   clearTimeout(mentionTimer);
 
-  // 优先检测斜杠命令（仅在输入内容为空时触发）
+  // Check slash commands first (only triggers when the input is empty)
   const textarea = promptTextareaRef.value;
   const cursor = textarea?.selectionStart ?? prompt.value.length;
   const beforeCursor = prompt.value.slice(0, cursor);
@@ -4031,7 +4030,7 @@ function insertMention(candidate: AiMentionCandidate) {
 function onPromptKeydown(event: KeyboardEvent) {
   if (isAiPromptImeCompositionEvent(event, promptCompositionActive.value)) return;
 
-  // 斜杠命令菜单键盘导航
+  // Keyboard navigation for the slash command menu
   if (commandOpen.value) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -4673,7 +4672,7 @@ async function send() {
     // Only the metadata survives the send: the listing is rendered here (it is
     // what the prompt carries) and the metas feed the transcript's agent step.
     sendSelectedSkillMetas = selectedSkillIds.value.flatMap((id) => catalogSkills.filter((skill) => skill.id === id));
-    sendSkillListing = buildSkillListingLines(buildSkillListing({ skills: catalogSkills, selectedIds: selectedSkillIds.value }), locale.value.startsWith("zh"));
+    sendSkillListing = buildSkillListingLines(buildSkillListing({ skills: catalogSkills, selectedIds: selectedSkillIds.value }));
   }
   if (!(await promptTemplateStore.ensureLoaded())) {
     clearPendingWriteGrant();
@@ -4820,7 +4819,7 @@ async function send() {
     resolveDetachedRunSettled();
     return;
   }
-  // Detect user-typed short confirmation (e.g. "可以"/"go ahead") as an alternative
+  // Detect user-typed short confirmation (e.g. "ok"/"go ahead") as an alternative
   // path to the proposal ✅ button. Delegates to the shared pure function so the
   // component and its unit tests share the same gating logic.
   if (!runPluginContext && connection && tab && !allowWriteSqlForNextRun) {
@@ -5013,7 +5012,7 @@ async function send() {
         if (msg) msg.kind = "outputTruncated";
       }
       if (event.type === "agent_end") {
-        // End the card's "思考过程" spinner at the terminal event rather than
+        // End the card's "Thinking" spinner at the terminal event rather than
         // waiting for send()'s finally (which can lag behind CLI teardown).
         const msg = runMessages[assistantIdx];
         if (msg) msg.isThinking = false;
@@ -5155,7 +5154,7 @@ async function send() {
       // runAgentStream() itself).
       if (!generationCanContinue()) return;
       // The stream is about to reach the backend — transition the status line from
-      // `preparing` to `waiting_model` so it reads "等待模型响应" while no events have
+      // `preparing` to `waiting_model` so it reads "Waiting for model response" while no events have
       // arrived yet (slow CLI first token included).
       if (runIsVisible()) generationStatus.value = { ...generationStatus.value, phase: "waiting_model" };
       await runAgentStream(
@@ -5525,7 +5524,7 @@ async function stopDesktopAiRun(run: DesktopAiRunRuntime<ChatMessage>) {
 async function cancelStream() {
   cancelToolApprovals(currentSessionId.value);
   // User explicitly requested stop — reflect it in the status line (phase=cancelling)
-  // so it reads "正在取消…" while the backend cancellation is still settling.
+  // so it reads "Cancelling…" while the backend cancellation is still settling.
   if (isGenerating.value) {
     generationStatus.value = markCancelling(generationStatus.value, Date.now());
     statusNow.value = Date.now();
@@ -5580,7 +5579,7 @@ function resetPendingRequestState() {
   statusNow.value = Date.now();
   // Abandon-path cleanup for the Auto router indicator too (#9118): the classifier
   // promise clears this in its own `finally` (normal path), but a clear/switch/
-  // unmount must drop it synchronously, or "识别中" stays on screen in the next
+  // unmount must drop it synchronously, or "Recognizing" stays on screen in the next
   // conversation until that bounded call settles.
   routingInFlight.value = false;
   clearSqlActionBlockStatuses();
@@ -7141,10 +7140,10 @@ onUnmounted(() => {
   // writing into refs this now-unmounted instance's closures still hold.
   if (isGenerating.value && !backgroundAiRunsEnabled) abandonInFlightRequest();
   detachMessageScrollListener();
-  // 清理拖拽事件监听，防止内存泄漏
+  // Remove drag listeners to avoid memory leaks
   document.removeEventListener("mousemove", handleResize);
   document.removeEventListener("mouseup", stopResize);
-  // 若卸载时仍在拖拽，复位 body 样式，避免全局残留
+  // If still dragging on unmount, reset body styles so nothing lingers globally
   document.body.style.userSelect = "";
   document.body.style.cursor = "";
   window.removeEventListener("resize", handleWindowResize);
@@ -7918,7 +7917,7 @@ async function openExternalUrl(url: string) {
                (`v-if="isGenerating"`), not just the wait for the first token. The
                `phase !== 'finished'` guard hides it the instant agent_end/error
                arrives — before isGenerating clears — so a completed reply never
-               shows a lingering "等待模型响应 · 已运行 0s". `finalizing` (the
+               shows a lingering "Waiting for model response · running 0s". `finalizing` (the
                non-terminal `response_complete`) hides the line the same way, while
                the listener stays alive for the real agent_end/error. -->
           <div v-if="isGenerating && generationStatus.phase !== 'finished' && generationStatus.phase !== 'finalizing'" class="flex min-w-0 items-center gap-[7px] text-xs text-muted-foreground" data-ai-generation-status>
@@ -7929,10 +7928,10 @@ async function openExternalUrl(url: string) {
             <Loader2 v-if="!generationStatusIdle" class="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
             <Hourglass v-else class="h-3 w-3 shrink-0" aria-hidden="true" />
             <!-- Idle-with-tool copy MUST win over the running-tool layout: PRD copy
-                 priority 1 (idle >20s, "等待此步骤完成 · 最后活动 Ns 前 · 正在执行 {tool}")
-                 outranks priority 2 ("第 N 轮 · 正在执行 {tool} · 已运行 Ns"), matching
+                 priority 1 (idle >20s, "Waiting for this step · last activity Ns ago · running {tool}")
+                 outranks priority 2 ("Round N · running {tool} · running Ns"), matching
                  the pure `statusText()` branch order. Exclude the cancelling phase so
-                 "正在取消…" (checked first by `statusText`) is never masked by the idle
+                 "Cancelling…" (checked first by `statusText`) is never masked by the idle
                  copy while the user is stopping a long-running tool. -->
             <template v-if="generationStatusIdle && generationStatus.activeTool && generationStatus.phase !== 'cancelling'">
               <span class="whitespace-nowrap tabular-nums">{{ t("ai.status.idle", { idle: statusIdleSeconds }) }}</span>
@@ -7995,8 +7994,7 @@ async function openExternalUrl(url: string) {
             </div>
             <div v-if="connectionStore.connections.length" class="flex min-w-0 max-w-full flex-none flex-wrap items-center gap-x-2 gap-y-1">
               <div class="flex min-w-0 max-w-full flex-none items-center gap-1">
-                <ConnectionIcon v-if="boundConnection" :connection="boundConnection" class="h-3 w-3 shrink-0" />
-                <Server v-else class="h-3 w-3 shrink-0" />
+                <Server v-if="!boundConnection" class="h-3 w-3 shrink-0" />
                 <ConnectionTreeSelect
                   :model-value="boundConnectionId"
                   :connections="connectionStore.connections"
@@ -8022,11 +8020,6 @@ async function openExternalUrl(url: string) {
                     <PopoverTrigger as-child>
                       <Button variant="ghost" :title="selectedDatabaseLabel" :aria-label="selectedDatabaseLabel" class="ai-database-selector-trigger h-5 min-w-0 max-w-64 shrink justify-start gap-1 border-0 p-0 px-1 text-xs font-normal text-foreground/80 shadow-none">
                         <Database class="ai-database-selector-icon h-3 w-3 shrink-0 text-foreground/40" />
-                        <!-- Non-target databases are read-only context; the target is
-                           where AI SQL actions run, so it is marked in the trigger (#12972). -->
-                        <span v-if="selectedNamespace" class="flex shrink-0 items-center" :title="t('ai.databaseTarget')" data-ai-database-target-icon>
-                          <Target class="h-3 w-3 text-primary/70" />
-                        </span>
                         <span class="truncate">{{ selectedDatabaseLabel }}</span>
                       </Button>
                     </PopoverTrigger>
@@ -8051,7 +8044,6 @@ async function openExternalUrl(url: string) {
                   </Popover>
                 </div>
                 <div v-if="showAiSchemaSelector" class="flex min-w-0 max-w-full flex-none items-center gap-1">
-                  <Layers class="h-3 w-3 shrink-0 text-foreground/40" />
                   <!-- The previous list survives a failed refresh (#16628), so mark it instead of pretending it is current. -->
                   <AlertTriangle v-if="aiSchemaRefreshFailed" class="h-3 w-3 shrink-0 text-amber-500" :title="t('ai.schemaRefreshFailed')" :aria-label="t('ai.schemaRefreshFailed')" data-ai-schema-refresh-failed />
                   <SearchableSelect

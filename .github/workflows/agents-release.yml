@@ -3,6 +3,8 @@ name: Agents Release
 on:
   push:
     tags: ["agents-v*"]
+  # Recover a tag whose push event did not start a run. Never retag a release.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,6 +17,9 @@ jobs:
   bump-versions:
     if: github.repository == 'Mfuon2/dataz'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       versions: ${{ steps.bump.outputs.versions }}
       prev_versions: ${{ steps.bump.outputs.prev_versions }}
@@ -27,6 +32,9 @@ jobs:
       build_jre: ${{ steps.bump.outputs.build_jre }}
       reuse_jre: ${{ steps.bump.outputs.reuse_jre }}
     steps:
+      - name: Reject recovery outside upstream agent tags
+        if: github.event_name == 'workflow_dispatch' && (github.repository != 'Mfuon2/dataz' || github.ref_type != 'tag' || !startsWith(github.ref_name, 'agents-v'))
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -42,15 +50,31 @@ jobs:
             echo "::error::The agent release tag must point to a commit already promoted to stable."
             exit 1
           fi
-          PREV_TAG=$(git tag --merged HEAD --sort=-version:refname -l 'agents-v*' | grep -Fxv "$GITHUB_REF_NAME" | head -n 1 || true)
-          while [ -n "$PREV_TAG" ] && ! gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx 'agent-registry.signed.json' >/dev/null; do
-            echo "Ignoring agent tag without a published registry: $PREV_TAG"
-            PREV_TAG=$(git tag --merged HEAD --sort=-version:refname -l 'agents-v*' | awk -v tag="$PREV_TAG" '$0 == tag { after=1; next } after { print; exit }')
-          done
+          PREV_TAG=$(node --input-type=module -e '
+            import { previousAgentTag } from "./.github/scripts/agent-release-tags.mjs";
+            console.log(previousAgentTag(process.env.GITHUB_REF_NAME));
+          ')
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            git merge-base --is-ancestor HEAD origin/stable
+            if [[ "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" != "$GITHUB_SHA" || -z "$PREV_TAG" ||
+                  "$(git rev-parse "refs/tags/$PREV_TAG^{commit}")" != "$(git rev-parse 'refs/tags/agents-latest^{commit}')" ]]; then
+              echo "::error::Recovery requires the original tag commit and its predecessor at agents-latest."
+              exit 1
+            fi
+            git merge-base --is-ancestor "$PREV_TAG" HEAD
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/agents-release.yml/runs?head_sha=$GITHUB_SHA&event=push")
+            if [[ "$(jq -r --arg tag "$GITHUB_REF_NAME" 'any(.workflow_runs[]; .head_branch == $tag)' <<<"$runs")" != false ]]; then
+              echo "::error::A push run already exists for $GITHUB_REF_NAME. Retry that run instead."
+              exit 1
+            fi
+          fi
           if [ -z "$PREV_TAG" ]; then
             echo "Building every agent and runtime for the first Dataz agent release"
             PREV_TAG=$(git rev-list --max-parents=0 HEAD | head -n 1)
             ARGS=(--prev-tag "$PREV_TAG" --migrated-first-release true --skip-bump)
+          elif ! gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx 'agent-registry.signed.json' >/dev/null; then
+            echo "Previous release for $PREV_TAG is missing; all agent artifacts will be rebuilt from source."
+            ARGS=(--prev-tag "$PREV_TAG" --previous-release-missing true)
           else
             gh release download "$PREV_TAG" --repo "$GITHUB_REPOSITORY" \
               --pattern agent-registry.json --output "$RUNNER_TEMP/previous-agent-registry.json"
@@ -150,9 +174,9 @@ jobs:
           name: oracle-native
           path: "release-native/dbx-agent-oracle-*"
 
-  # Oracle OCI（thick）变体：同一个 oracle-go 模块加上 `oci` 构建标记，用 CGO 链接
-  # Oracle 客户端，因此需要 gcc（MinGW-w64）与 Instant Client 的 SDK（头文件 + 导入库）。
-  # Instant Client 是分平台的，本任务只产出 Windows x64（当前 OCI 模式仅支持 Windows）。
+  # Oracle OCI (thick) variant: the same oracle-go module with the `oci` build tag, linking
+  # the Oracle client through CGO, so it needs gcc (MinGW-w64) and the Instant Client SDK (headers + import libs).
+  # Instant Client is per-platform; this job only produces Windows x64 (OCI mode currently supports Windows only).
   build-oracle-oci-native:
     needs: [bump-versions]
     if: ${{ contains(fromJSON(needs.bump-versions.outputs.native_modules), 'oracle-oci') }}
@@ -161,7 +185,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          # godror 需要 Go >= 1.25；thin 的 Windows 7 兼容线使用 go.mod（Go 1.20），OCI 变体使用独立的 go.oci.mod。
+          # godror needs Go >= 1.25; the thin Windows 7-compatible line uses go.mod (Go 1.20), the OCI variant its own go.oci.mod.
           go-version: "1.27.x"
           cache-dependency-path: agents/drivers/oracle-go/go.oci.sum
       - name: Prepare MinGW-w64 and the Oracle Instant Client
@@ -226,7 +250,7 @@ jobs:
         run: |
           mkdir -p ../../../release-native
           output="../../../release-native/dbx-agent-oracle-oci-windows-x64.exe"
-          # OCI 变体使用独立的 go.oci.mod / go.oci.sum，避免将高版本 godror 引入 Go 1.20 的 thin 依赖图。
+          # The OCI variant uses its own go.oci.mod / go.oci.sum so the newer godror stays out of the Go 1.20 thin dependency graph.
           go build -mod=readonly -modfile=go.oci.mod -tags oci -trimpath -ldflags="-s -w" -o "$output" .
           ls -lh ../../../release-native
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -535,7 +559,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: "1.20.14"
+          go-version: 1.27.x
       - name: Test Hive native agent
         working-directory: agents/drivers/hive-go
         run: go test ./...
@@ -550,7 +574,6 @@ jobs:
             ["linux-aarch64"]="linux/arm64"
             ["linux-x64"]="linux/amd64"
             ["windows-aarch64"]="windows/arm64"
-            ["windows-x64"]="windows/amd64"
           )
           for platform in "${!TARGETS[@]}"; do
             IFS=/ read -r goos goarch <<< "${TARGETS[$platform]}"
@@ -562,10 +585,12 @@ jobs:
             CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="-s -w" -o "$output" .
           done
           ls -lh ../../../release-native
-      - name: Verify Hive Windows x64 toolchain
-        run: |
-          go version -m release-native/dbx-agent-hive-windows-x64.exe | tee /tmp/hive-windows-x64-build-info.txt
-          grep -Fq ': go1.20.14' /tmp/hive-windows-x64-build-info.txt
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.20.14"
+          cache-dependency-path: agents/drivers/hive-go/go.windows-legacy.sum
+      - name: Build and verify Hive Windows x64
+        run: bash agents/drivers/hive-go/build-windows-legacy.sh release-native/dbx-agent-hive-windows-x64.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: hive-native
@@ -818,42 +843,45 @@ jobs:
 
   build-duckdb-native:
     needs: [bump-versions]
-    if: ${{ contains(fromJSON(needs.bump-versions.outputs.native_modules), 'duckdb') }}
+    if: ${{ contains(fromJSON(needs.bump-versions.outputs.native_modules), 'duckdb') || contains(fromJSON(needs.bump-versions.outputs.native_modules), 'duckdb-2') }}
     strategy:
       fail-fast: false
       matrix:
+        # 1.5.6 is the default engine; duckdb-2 ships DuckDB 2.0.1 for opt-in use.
+        variant: [duckdb, duckdb-2]
+        platform: [macos-aarch64, macos-x64, linux-aarch64, linux-x64, windows-aarch64, windows-x64]
         include:
-          - runner: macos-latest
+          - platform: macos-aarch64
+            runner: macos-latest
             target: aarch64-apple-darwin
-            platform: macos-aarch64
             extension: ""
-          - runner: macos-15-intel
+          - platform: macos-x64
+            runner: macos-15-intel
             target: x86_64-apple-darwin
-            platform: macos-x64
             extension: ""
-          - runner: ubuntu-22.04-arm
+          - platform: linux-aarch64
+            runner: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
-            platform: linux-aarch64
             extension: ""
             manylinux_image: quay.io/pypa/manylinux_2_28_aarch64
-          - runner: ubuntu-22.04
+          - platform: linux-x64
+            runner: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            platform: linux-x64
             extension: ""
             manylinux_image: quay.io/pypa/manylinux_2_28_x86_64
-          - runner: windows-2022
+          - platform: windows-aarch64
+            runner: windows-2022
             target: aarch64-pc-windows-msvc
-            platform: windows-aarch64
             extension: .exe
-          - runner: windows-2022
+          - platform: windows-x64
+            runner: windows-2022
             target: x86_64-win7-windows-msvc
-            platform: windows-x64
             extension: .exe
             win7: true
     runs-on: ${{ matrix.runner }}
     env:
       CARGO_INCREMENTAL: "0"
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target/duckdb-driver
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/duckdb-driver-${{ matrix.variant }}
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: ${{ secrets.SCCACHE_S3_BUCKET == '' && 'true' || 'false' }}
     steps:
@@ -919,7 +947,7 @@ jobs:
               --user "$(id -u):$(id -g)" \
               -e HOME=/tmp/dbx-rust-home \
               -e CARGO_INCREMENTAL=0 \
-              -e CARGO_TARGET_DIR=/workspace/target/duckdb-driver \
+              -e CARGO_TARGET_DIR=/workspace/target/duckdb-driver-${{ matrix.variant }} \
               -e RUSTC_WRAPPER \
               -e SCCACHE_BUCKET \
               -e SCCACHE_ENDPOINT \
@@ -930,7 +958,7 @@ jobs:
               -e AWS_SECRET_ACCESS_KEY \
               -e SCCACHE_IDLE_TIMEOUT \
               -v "${{ github.workspace }}:/workspace" \
-              -w /workspace/agents/drivers/duckdb \
+              -w /workspace/agents/drivers/${{ matrix.variant }} \
               "${{ matrix.manylinux_image }}" \
               bash -lc '
                 mkdir -p "$HOME"
@@ -963,7 +991,7 @@ jobs:
             if [ "${{ matrix.win7 }}" = "true" ]; then
               BUILD_STD=(-Z build-std=std,panic_abort)
             fi
-            pushd agents/drivers/duckdb
+            pushd agents/drivers/${{ matrix.variant }}
             cargo build \
               --manifest-path Cargo.toml \
               --locked \
@@ -975,18 +1003,18 @@ jobs:
           fi
           mkdir -p release-native
           cp \
-            "target/duckdb-driver/${{ matrix.target }}/release/dbx-duckdb-driver${{ matrix.extension }}" \
-            "release-native/dbx-agent-duckdb-${{ matrix.platform }}${{ matrix.extension }}"
+            "target/duckdb-driver-${{ matrix.variant }}/${{ matrix.target }}/release/dbx-duckdb-driver${{ matrix.extension }}" \
+            "release-native/dbx-agent-${{ matrix.variant }}-${{ matrix.platform }}${{ matrix.extension }}"
           if [ "${{ runner.os }}" = "Windows" ]; then
             python agents/scripts/validate_windows_pe_dependencies.py \
-              "release-native/dbx-agent-duckdb-${{ matrix.platform }}${{ matrix.extension }}"
+              "release-native/dbx-agent-${{ matrix.variant }}-${{ matrix.platform }}${{ matrix.extension }}"
           fi
           if [ -n "${{ matrix.manylinux_image }}" ]; then
             docker run --rm \
               --user "$(id -u):$(id -g)" \
               -v "${{ github.workspace }}/release-native:/driver:ro" \
               "${{ matrix.manylinux_image }}" \
-              "/driver/dbx-agent-duckdb-${{ matrix.platform }}" < /dev/null
+              "/driver/dbx-agent-${{ matrix.variant }}-${{ matrix.platform }}" < /dev/null
           fi
       - name: Show sccache stats
         if: always()
@@ -995,8 +1023,8 @@ jobs:
         run: ${SCCACHE_PATH} --show-stats
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: duckdb-native-${{ matrix.platform }}
-          path: "release-native/dbx-agent-duckdb-*"
+          name: ${{ matrix.variant }}-native-${{ matrix.platform }}
+          path: "release-native/dbx-agent-${{ matrix.variant }}-*"
 
   build-sqlite-worker-native:
     needs: [bump-versions]
@@ -1614,6 +1642,7 @@ jobs:
               kingbase) echo "KingbaseES" ;;
               vastbase) echo "Vastbase" ;;
               duckdb) echo "DuckDB" ;;
+              duckdb-2) echo "DuckDB 2.0.1" ;;
               sqlite-worker) echo "SQLite SSH Worker" ;;
               xugu) echo "XuguDB" ;;
               rabbitmq) echo "RabbitMQ" ;;
@@ -1693,7 +1722,7 @@ jobs:
             [ -n "$DRIVERS" ] && DRIVERS="${DRIVERS},"$'\n'
             DRIVERS="${DRIVERS}$(generate_jar_entry "$name" "$label" "$f" "$jre_key" "$version" "$external_driver" "$native_json")"
           done
-          for name in oracle oracle-oci xugu kingbase vastbase neo4j nebula iotdb duckdb sqlite-worker rabbitmq rocketmq zookeeper cassandra hive argo tdengine cnosdb etcd etcd2; do
+          for name in oracle oracle-oci xugu kingbase vastbase neo4j nebula iotdb duckdb duckdb-2 sqlite-worker rabbitmq rocketmq zookeeper cassandra hive argo tdengine cnosdb etcd etcd2; do
             version=$(get_module_version "$name")
             [ -f "release/dbx-agent-${name}-${version}.jar" ] && continue
             native_json=$(generate_native_platforms "$name" "$version")
@@ -1801,6 +1830,7 @@ jobs:
               kingbase) echo "KingbaseES" ;;
               vastbase) echo "Vastbase" ;;
               duckdb) echo "DuckDB" ;;
+              duckdb-2) echo "DuckDB 2.0.1" ;;
               sqlite-worker) echo "SQLite SSH Worker" ;;
               oracle) echo "Oracle" ;;
               xugu) echo "XuguDB" ;;

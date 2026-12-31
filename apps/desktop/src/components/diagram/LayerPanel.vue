@@ -261,7 +261,7 @@ async function startRename(layerId: string) {
     renameInputRef.value?.select();
   };
   focusRenameInput();
-  // dblclick 前的 click 会触发 focus-layer → fitView，延后一帧避免被抢走焦点
+  // The click before dblclick triggers focus-layer → fitView; defer one frame so focus isn't stolen
   requestAnimationFrame(focusRenameInput);
 }
 

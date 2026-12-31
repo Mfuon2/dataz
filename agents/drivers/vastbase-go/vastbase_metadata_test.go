@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	pq "gitcode.com/opengauss/openGauss-connector-go-pq"
 )
 
 func TestVastbaseListIndexesMapsCatalogVectorsInOneQuery(t *testing.T) {
@@ -48,16 +50,16 @@ func TestVastbaseListIndexesMapsCatalogVectorsInOneQuery(t *testing.T) {
 	assertVastbaseIndex(t, indexes[1], "orders_pkey", []string{"id", "tenant_id"}, true, true, "btree")
 }
 
-// TestVastbaseListIndexesToleratesNullColumnName 复刻 #5602：Vastbase G100 在 UNION ALL
-// 索引查询中对 column_name（column index 7）返回 NULL，裸 string 扫描会报
-// "converting NULL to string is unsupported"。修复后用 sql.NullString 容错，NULL 行被跳过不崩。
+// TestVastbaseListIndexesToleratesNullColumnName reproduces #5602: Vastbase G100 returns NULL for
+// column_name (column index 7) in the UNION ALL index query, and scanning into a bare string fails with
+// "converting NULL to string is unsupported". The fix scans into sql.NullString and skips NULL rows instead of crashing.
 func TestVastbaseListIndexesToleratesNullColumnName(t *testing.T) {
 	state := &vastbaseIndexMetadataTestState{
 		rows: [][]driver.Value{
-			// 分支1（row_kind=0）的 column_name 占位列也可能为 NULL，不应影响索引元数据解析。
+			// Branch 1's (row_kind=0) placeholder column_name may also be NULL; it must not break index metadata parsing.
 			{int64(0), "orders_pkey", "btree", true, true, "1 3", int64(0), nil},
 			{int64(1), "", "", false, false, "", int64(1), "id"},
-			// 模拟 Vastbase 对某 attribute 行的 column_name 返回 NULL，该行应被跳过。
+			// Simulates Vastbase returning NULL column_name for an attribute row; the row should be skipped.
 			{int64(1), "", "", false, false, "", int64(2), nil},
 			{int64(1), "", "", false, false, "", int64(3), "code"},
 		},
@@ -77,8 +79,8 @@ func TestVastbaseListIndexesToleratesNullColumnName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listIndexes should tolerate NULL column_name, got error: %v", err)
 	}
-	// orders_pkey 的 indkey 为 "1 3"，对应 id(1) 和 code(3)；attribute 2 的 NULL 行被跳过，
-	// 但 id 与 code 仍可解析，因此索引应正常返回。
+	// orders_pkey's indkey is "1 3", i.e. id(1) and code(3); the NULL row for attribute 2 is skipped,
+	// but id and code still resolve, so the index is returned normally.
 	if len(indexes) != 1 {
 		t.Fatalf("listIndexes returned %d indexes, want 1: %+v", len(indexes), indexes)
 	}
@@ -798,7 +800,7 @@ var vastbaseIndexMetadataDriverSequence atomic.Uint64
 type vastbaseIndexMetadataTestState struct {
 	queryCount int
 	query      string
-	// rows 为非空时覆盖默认返回数据，用于注入 NULL 等边界场景。
+	// When rows is non-empty it overrides the default data, for injecting edge cases such as NULLs.
 	rows [][]driver.Value
 }
 
@@ -1119,6 +1121,190 @@ func TestVastbaseListObjectsSkipsPackagesOutsideOracleMode(t *testing.T) {
 	}
 }
 
+// Routines must be classified by pg_proc.prokind: a procedure with OUT
+// parameters returns a row type (not void / 2278), so the old prorettype check
+// put it under FUNCTION (#17439).
+func TestVastbaseListRoutinesClassifiesByProkind(t *testing.T) {
+	var queries []string
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		queries = append(queries, query)
+		if !strings.Contains(query, "p.prokind") {
+			return nil, fmt.Errorf("routine query must classify by prokind: %s", query)
+		}
+		if !strings.Contains(query, "p.prokind IN ('p', 'f')") {
+			return nil, fmt.Errorf("routine query must keep only procedures and functions: %s", query)
+		}
+		if !strings.Contains(query, "CASE p.prokind WHEN 'p' THEN 'PROCEDURE' WHEN 'f' THEN 'FUNCTION' END") {
+			return nil, fmt.Errorf("routine query lost the prokind classification: %s", query)
+		}
+		return &valueRows{
+			columns: []string{"proname", "kind", "comment"},
+			rows: [][]driver.Value{
+				{"proc_out", "PROCEDURE", "returns rows"},
+				{"func_add", "FUNCTION", nil},
+			},
+		}, nil
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "oracle", compatibilityModeRaw: "A", postgresCatalog: true}
+	server.db = openVastbaseCustomTypesDB(t, state)
+
+	routines, err := server.listRoutines("app")
+	if err != nil {
+		t.Fatalf("listRoutines failed: %v", err)
+	}
+	if len(routines) != 2 {
+		t.Fatalf("expected two routines, got %#v", routines)
+	}
+	if routines[0].Name != "proc_out" || routines[0].ObjectType != "PROCEDURE" || routines[0].Comment == nil || *routines[0].Comment != "returns rows" {
+		t.Fatalf("procedure row was misclassified or lost its comment: %#v", routines[0])
+	}
+	if routines[1].Name != "func_add" || routines[1].ObjectType != "FUNCTION" || routines[1].Comment != nil {
+		t.Fatalf("function row was misclassified or gained a comment: %#v", routines[1])
+	}
+	if len(queries) != 1 || !strings.Contains(queries[0], "COALESCE(p.propackage, false) = false") {
+		t.Fatalf("expected one package-filtered routine query, got %#v", queries)
+	}
+}
+
+// Catalogs that predate pg_proc.prokind must keep working through the legacy
+// prorettype check, and the failed probe must be remembered so later listings
+// do not repeat it.
+func TestVastbaseListRoutinesFallsBackWithoutProkindColumn(t *testing.T) {
+	var queries []string
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		queries = append(queries, query)
+		if strings.Contains(query, "p.prokind") {
+			return nil, &pq.Error{Code: pq.ErrorCode("42703"), Message: "column p.prokind does not exist"}
+		}
+		if !strings.Contains(query, "p.prorettype = 2278") {
+			return nil, fmt.Errorf("legacy routine query lost its prorettype classification: %s", query)
+		}
+		if strings.Contains(query, "p.prokind IN") {
+			return nil, fmt.Errorf("legacy routine query kept the prokind filter: %s", query)
+		}
+		return &valueRows{
+			columns: []string{"proname", "kind", "comment"},
+			rows: [][]driver.Value{
+				{"legacy_proc", "PROCEDURE", nil},
+				{"legacy_func", "FUNCTION", nil},
+			},
+		}, nil
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "postgres", compatibilityModeRaw: "PG", postgresCatalog: true}
+	server.db = openVastbaseCustomTypesDB(t, state)
+
+	for call := 0; call < 2; call++ {
+		routines, err := server.listRoutines("app")
+		if err != nil {
+			t.Fatalf("listRoutines call %d failed: %v", call, err)
+		}
+		if len(routines) != 2 || routines[0].ObjectType != "PROCEDURE" || routines[1].ObjectType != "FUNCTION" {
+			t.Fatalf("legacy fallback misclassified routines on call %d: %#v", call, routines)
+		}
+	}
+	if len(queries) != 3 {
+		t.Fatalf("expected one failed prokind probe plus two legacy queries, got %#v", queries)
+	}
+	if strings.Contains(queries[1], "p.prokind") || strings.Contains(queries[2], "p.prokind") {
+		t.Fatalf("missing prokind capability was not cached: %#v", queries)
+	}
+}
+
+// Errors other than the missing prokind column must not be mistaken for a
+// capability fallback: they propagate to the caller instead of silently
+// switching to the legacy classification.
+func TestVastbaseListRoutinesPropagatesUnrelatedErrors(t *testing.T) {
+	state := &vastbaseCustomTypesTestState{query: func(string) (driver.Rows, error) {
+		return nil, &pq.Error{Code: pq.ErrorCode("42501"), Message: "permission denied for sys_proc"}
+	}}
+	server := newServer()
+	server.db = openVastbaseCustomTypesDB(t, state)
+
+	_, err := server.listRoutines("app")
+	if err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Fatalf("routine permission error must propagate, got %v", err)
+	}
+	if server.routineKindUnsupported {
+		t.Fatal("unrelated error must not mark prokind as unsupported")
+	}
+}
+
+// The routine source lookup must pick the requested kind by prokind so a
+// procedure and a same-named function do not resolve to each other.
+func TestVastbaseRoutineSourceSelectsByProkind(t *testing.T) {
+	var queries []string
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		queries = append(queries, query)
+		if !strings.Contains(query, "p.prokind = 'p'") {
+			return nil, fmt.Errorf("routine source query lost its prokind selection: %s", query)
+		}
+		if strings.Contains(query, "prorettype") {
+			return nil, fmt.Errorf("routine source query still relies on prorettype: %s", query)
+		}
+		return &valueRows{columns: []string{"source"}, rows: [][]driver.Value{{"CREATE PROCEDURE app.proc_out() AS BEGIN NULL; END;"}}}, nil
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "postgres", compatibilityModeRaw: "PG", postgresCatalog: true}
+	server.db = openVastbaseCustomTypesDB(t, state)
+
+	source, err := server.getObjectSource("app", "proc_out", "PROCEDURE")
+	if err != nil {
+		t.Fatalf("getObjectSource failed: %v", err)
+	}
+	if source["source"] != "CREATE PROCEDURE app.proc_out() AS BEGIN NULL; END;" {
+		t.Fatalf("unexpected routine source: %#v", source)
+	}
+	if len(queries) != 1 {
+		t.Fatalf("expected one routine source query, got %#v", queries)
+	}
+}
+
+func TestVastbaseRoutineSourceFallsBackWithoutProkindColumn(t *testing.T) {
+	var queries []string
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		queries = append(queries, query)
+		if strings.Contains(query, "p.prokind") {
+			return nil, &pq.Error{Code: pq.ErrorCode("42703"), Message: "column p.prokind does not exist"}
+		}
+		if !strings.Contains(query, "ORDER BY CASE WHEN p.prorettype=2278 THEN 0 ELSE 1 END") {
+			return nil, fmt.Errorf("legacy routine source query lost its prorettype ordering: %s", query)
+		}
+		return &valueRows{columns: []string{"source"}, rows: [][]driver.Value{{"CREATE FUNCTION app.legacy_func() RETURNS int AS $$ SELECT 1; $$ LANGUAGE SQL;"}}}, nil
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "postgres", compatibilityModeRaw: "PG", postgresCatalog: true}
+	server.db = openVastbaseCustomTypesDB(t, state)
+
+	source, err := server.getObjectSource("app", "legacy_func", "FUNCTION")
+	if err != nil {
+		t.Fatalf("getObjectSource failed: %v", err)
+	}
+	if source["source"] != "CREATE FUNCTION app.legacy_func() RETURNS int AS $$ SELECT 1; $$ LANGUAGE SQL;" {
+		t.Fatalf("unexpected legacy routine source: %#v", source)
+	}
+	if len(queries) != 2 || strings.Contains(queries[1], "p.prokind") {
+		t.Fatalf("routine source fallback was not retried once without prokind: %#v", queries)
+	}
+	if !server.routineKindUnsupported {
+		t.Fatal("missing prokind capability was not cached")
+	}
+}
+
+// A procedure without OUT parameters still returns void, so the fallback must
+// keep working when the catalog lacks prokind.
+func TestVastbaseRoutineKindExpressions(t *testing.T) {
+	kindExpression, kindFilter := vastbaseRoutineKind(true)
+	if kindExpression != "CASE p.prokind WHEN 'p' THEN 'PROCEDURE' WHEN 'f' THEN 'FUNCTION' END" || kindFilter != "p.prokind IN ('p', 'f')" {
+		t.Fatalf("unexpected prokind expressions: %q / %q", kindExpression, kindFilter)
+	}
+	kindExpression, kindFilter = vastbaseRoutineKind(false)
+	if kindExpression != "CASE WHEN p.prorettype = 2278 THEN 'PROCEDURE' ELSE 'FUNCTION' END" || kindFilter != "" {
+		t.Fatalf("unexpected legacy expressions: %q / %q", kindExpression, kindFilter)
+	}
+}
+
 // The object tree keys its A-mode package entry off the compatibility mode that
 // list_databases reports, so agent connections have to publish it.
 func TestVastbaseListDatabasesReportsCompatibilityMode(t *testing.T) {
@@ -1227,5 +1413,76 @@ func TestVastbasePackageQueriesJoinExistingCatalogs(t *testing.T) {
 			!strings.Contains(query, "sys_catalog.sys_namespace") {
 			t.Fatalf("sys_catalog candidate must keep the sys_* catalog family: %s", query)
 		}
+	}
+}
+
+func TestVastbaseRoutineSourceExcludesSameNamedPackageMember(t *testing.T) {
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		if !strings.Contains(query, "p.prokind = 'p'") || !strings.Contains(query, "p.proname='run'") {
+			return nil, fmt.Errorf("wrong routine lookup: %s", query)
+		}
+		// The package member has the smaller oid. Without the package predicate
+		// it wins ORDER BY p.oid LIMIT 1 even though the tree shows the standalone one.
+		source := "CREATE PROCEDURE pkg.run()"
+		if strings.Contains(query, "COALESCE(p.propackage, false) = false") {
+			source = "CREATE PROCEDURE app.run()"
+		}
+		return &valueRows{columns: []string{"source"}, rows: [][]driver.Value{{source}}}, nil
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "oracle", postgresCatalog: true}
+	server.db = openVastbaseCustomTypesDB(t, state)
+	got, err := server.getObjectSource("app", "run", "PROCEDURE")
+	if err != nil || got["source"] != "CREATE PROCEDURE app.run()" {
+		t.Fatalf("expected standalone source, got %#v, %v", got, err)
+	}
+}
+
+func TestVastbaseRoutinePackageFallbackSharedBySourceAndList(t *testing.T) {
+	var queries []string
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		queries = append(queries, query)
+		for _, column := range []string{"propackage", "prokind"} {
+			if strings.Contains(query, "p."+column) {
+				return nil, &pq.Error{Code: "42703", Message: "column p." + column + " does not exist"}
+			}
+		}
+		if !strings.Contains(query, "prorettype") {
+			return nil, fmt.Errorf("wrong legacy query: %s", query)
+		}
+		if strings.Contains(query, "sys_get_functiondef") {
+			return &valueRows{columns: []string{"source"}, rows: [][]driver.Value{{"CREATE FUNCTION app.run()"}}}, nil
+		}
+		return &valueRows{columns: []string{"proname", "kind", "comment"}, rows: [][]driver.Value{{"run", "FUNCTION", nil}}}, nil
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "oracle"}
+	server.db = openVastbaseCustomTypesDB(t, state)
+	got, err := server.getObjectSource("app", "run", "FUNCTION")
+	if err != nil || got["source"] != "CREATE FUNCTION app.run()" {
+		t.Fatalf("source failed: %#v %v", got, err)
+	}
+	routines, err := server.listRoutines("app")
+	if err != nil || len(routines) != 1 || len(queries) != 4 || !strings.Contains(queries[1], "p.prokind") {
+		t.Fatalf("fallback should be shared, got %#v %v queries=%v", routines, err, queries)
+	}
+}
+
+func TestVastbaseRoutinePackageFilterSurvivesUnrelatedErrors(t *testing.T) {
+	var calls int
+	state := &vastbaseCustomTypesTestState{query: func(query string) (driver.Rows, error) {
+		calls++
+		if !strings.Contains(query, "p.propackage") {
+			t.Errorf("unexpected unfiltered lookup: %s", query)
+		}
+		return nil, &pq.Error{Code: "42501", Message: "permission denied for pg_proc"}
+	}}
+	server := newServer()
+	server.mode = vastbaseMode{compatibilityMode: "oracle", postgresCatalog: true}
+	server.db = openVastbaseCustomTypesDB(t, state)
+	_, listErr := server.listRoutines("app")
+	_, sourceErr := server.getObjectSource("app", "run", "FUNCTION")
+	if calls != 2 || listErr == nil || sourceErr == nil {
+		t.Fatalf("unexpected fallback on permission error: calls=%d list=%v source=%v", calls, listErr, sourceErr)
 	}
 }

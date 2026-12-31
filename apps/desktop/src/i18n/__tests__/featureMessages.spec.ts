@@ -13,8 +13,6 @@ import pl from "../locales/pl";
 import ru from "../locales/ru";
 import tr from "../locales/tr";
 import th from "../locales/th";
-import zhCN from "../locales/zh-CN";
-import zhTW from "../locales/zh-TW";
 
 // Non-English locales export `withEnglishFallback({ ... })`, which deep-merges
 // English underneath at import time, so an imported locale always "has" every
@@ -24,9 +22,9 @@ import zhTW from "../locales/zh-TW";
 vi.mock("../locales/fallback", () => ({ withEnglishFallback: (messages: Record<string, unknown>) => messages }));
 
 type Messages = Record<string, unknown>;
-type Locale = "az" | "en" | "es" | "fr" | "id" | "it" | "ja" | "ko" | "pt-BR" | "pl" | "ru" | "th" | "tr" | "zh-CN" | "zh-TW";
+type Locale = "az" | "en" | "es" | "fr" | "id" | "it" | "ja" | "ko" | "pt-BR" | "pl" | "ru" | "th" | "tr";
 
-const declared: Record<Locale, Messages> = { az, en, es, fr, id, it: itLocale, ja, ko, "pt-BR": ptBR, pl, ru, th, tr, "zh-CN": zhCN, "zh-TW": zhTW };
+const declared: Record<Locale, Messages> = { az, en, es, fr, id, it: itLocale, ja, ko, "pt-BR": ptBR, pl, ru, th, tr };
 const ALL_LOCALES = Object.keys(declared) as Locale[];
 const EXCEPT_AZ_TR = ALL_LOCALES.filter((locale) => locale !== "az" && locale !== "tr");
 
@@ -51,7 +49,7 @@ const FEATURE_MESSAGES: FeatureMessages[] = [
     keys: under("settings", ["snippetCompletionSingleLine", "snippetCompletionSingleLineDescription"]),
     translated: true,
   },
-  { feature: "PolarDB edition guidance (#15659)", keys: ["connection.polarDbPostgresPickerHint"], locales: ["en", "zh-CN", "zh-TW"], translated: true },
+  { feature: "PolarDB edition guidance (#15659)", keys: ["connection.polarDbPostgresPickerHint"], locales: ["en"], translated: true },
   {
     feature: "SQL format error diagnostics (#16320)",
     keys: under("toolbar", [
@@ -122,8 +120,8 @@ const FEATURE_MESSAGES: FeatureMessages[] = [
   { feature: "offline Agent export", keys: ["driverStore.offlineExport*"] },
   { feature: "offline Agent import", keys: ["driverStore.offlineImport*", "driverStore.offlineJreImport*"] },
   { feature: "driver runtime connection-owned message (#10412)", keys: ["driverStore.runtimeControlConnectionOwned"], translated: true },
-  { feature: "multi-database execution and export progress", keys: ["multiDbExecute.*", "exportProgress.*"], locales: ["en", "zh-CN"] },
-  { feature: "PostgreSQL foreign table creation", keys: ["postgresForeignTable.*"], locales: ["en", "es", "it", "ja", "ko", "pt-BR", "ru", "th", "zh-CN", "zh-TW"], translated: true },
+  { feature: "multi-database execution and export progress", keys: ["multiDbExecute.*", "exportProgress.*"], locales: ["en"] },
+  { feature: "PostgreSQL foreign table creation", keys: ["postgresForeignTable.*"], locales: ["en", "es", "it", "ja", "ko", "pt-BR", "ru", "th"], translated: true },
   { feature: "process list batch terminate", keys: under("processList", ["batchTerminate", "batchTerminateTitle", "batchTerminateConfirm", "batchTerminateRunning", "batchTerminateSummary"]) },
   { feature: "cached result fallback", keys: ["grid.cachedResultUnavailable", "grid.reexecuteQuery"] },
   { feature: "Nacos global replace", keys: ["nacos.contentReplace*", "nacos.replaceHistory.*"], locales: EXCEPT_AZ_TR, translated: true },
@@ -140,7 +138,7 @@ const FEATURE_MESSAGES: FeatureMessages[] = [
   {
     feature: "Xugu field lineage scope and coverage",
     keys: under("lineage", ["xuguScopeNotice", "xuguPartialCoverage"]),
-    locales: ["en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "zh-CN", "zh-TW"],
+    locales: ["en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru"],
     translated: true,
   },
   { feature: "transfer bulk select", keys: under("transfer", ["bulkSelectObjects", "bulkSelectTitle", "bulkSelectHint", "bulkSelectPlaceholder", "bulkSelectConfirm", "bulkSelectMatched", "bulkSelectUnmatched", "noMatchingObjects"]), translated: true },
@@ -175,7 +173,7 @@ const FEATURE_MESSAGES: FeatureMessages[] = [
   {
     feature: "MQTT message direction filter (#11848)",
     keys: under("connection", ["mqttMessageDirectionFilterLabel", "mqttDirectionFilterAll", "mqttDirectionFilterReceived", "mqttDirectionFilterSent"]),
-    locales: ["en", "az", "es", "fr", "id", "it", "ja", "ko", "pt-BR", "ru", "tr", "zh-CN", "zh-TW"],
+    locales: ["en", "az", "es", "fr", "id", "it", "ja", "ko", "pt-BR", "ru", "tr"],
     translated: true,
   },
   { feature: "sidebar search skip hint", keys: ["sidebar.searchConnectionSkipped"] },
@@ -209,7 +207,7 @@ const FEATURE_MESSAGES: FeatureMessages[] = [
     keys: under("settings", ["shortcutToggleBookmark", "shortcutNextBookmark", "shortcutPreviousBookmark"]),
     translated: true,
   },
-  { feature: "workspace bookmark list", keys: ["editor.bookmarks.*"], locales: ["en", "es", "it", "ja", "ko", "pt-BR", "ru", "th", "zh-CN", "zh-TW"], translated: true },
+  { feature: "workspace bookmark list", keys: ["editor.bookmarks.*"], locales: ["en", "es", "it", "ja", "ko", "pt-BR", "ru", "th"], translated: true },
   { feature: "MCP history kind", keys: ["history.kinds.mcp"] },
   { feature: "editor selection to AI (#10058)", keys: under("ai", ["selectionChipLabel", "selectionChipDetail", "externalTargetUnavailable"]) },
   { feature: "SQL formatter layout style", keys: under("settings", ["sqlFormatterLayoutStyle", "sqlFormatterLayoutStyleDbx", "sqlFormatterLayoutStyleClassic", "sqlFormatterLayoutStyleClauseNewline"]) },
@@ -222,7 +220,7 @@ const FEATURE_MESSAGES: FeatureMessages[] = [
   {
     feature: "hide common table fields (#15873)",
     keys: under("structureEditor", ["hideCommonColumns", "hideCommonColumnsDescription", "commonColumnFilterList", "commonColumnsHiddenCount", "resetCommonColumnFilter"]),
-    locales: ["en", "es", "it", "ja", "ko", "pt-BR", "ru", "th", "zh-CN", "zh-TW"],
+    locales: ["en", "es", "it", "ja", "ko", "pt-BR", "ru", "th"],
     translated: true,
   },
   { feature: "MySQL AUTO_INCREMENT warnings", keys: under("structureEditor", ["mysqlAutoIncrementSingleColumn", "mysqlAutoIncrementRequiresIndex", "mysqlAutoIncrementRequiresNativeColumn"]) },

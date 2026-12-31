@@ -58,8 +58,8 @@ async function mountConsole() {
 
 beforeEach(async () => {
   mqttGetMessagesMock.mockReset().mockResolvedValue([messageAt(0)]);
-  await loadLocaleMessages("zh-CN");
-  i18n.global.locale.value = "zh-CN";
+  await loadLocaleMessages("en");
+  i18n.global.locale.value = "en";
   vi.useFakeTimers();
 });
 
@@ -69,8 +69,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("MQTT 控制台消息暂停自动滚动 (issue #5615)", () => {
-  it("暂停期间不会应用已经在途的轮询结果", async () => {
+describe("MQTT console pauses message auto-scroll (issue #5615)", () => {
+  it("doesn't apply in-flight poll results while paused", async () => {
     let resolvePollingRequest!: (messages: MqttMessage[]) => void;
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt(0)]).mockReturnValueOnce(
       new Promise<MqttMessage[]>((resolve) => {
@@ -88,7 +88,7 @@ describe("MQTT 控制台消息暂停自动滚动 (issue #5615)", () => {
     await Promise.resolve();
     expect(mqttGetMessagesMock).toHaveBeenCalledTimes(2);
 
-    const pauseButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("暂停"));
+    const pauseButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("Pause"));
     pauseButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await nextTick();
 
@@ -100,13 +100,13 @@ describe("MQTT 控制台消息暂停自动滚动 (issue #5615)", () => {
     expect(container.textContent).not.toContain("payload-1");
   });
 
-  it("点击暂停后，轮询不再覆盖消息列表", async () => {
+  it("after pausing, polling no longer overwrites the message list", async () => {
     const container = await mountConsole();
     await vi.runOnlyPendingTimersAsync();
     const callsBeforePause = mqttGetMessagesMock.mock.calls.length;
     expect(callsBeforePause).toBeGreaterThan(0);
 
-    const pauseButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("暂停"));
+    const pauseButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("Pause"));
     expect(pauseButton).toBeTruthy();
     pauseButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await nextTick();
@@ -116,7 +116,7 @@ describe("MQTT 控制台消息暂停自动滚动 (issue #5615)", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(mqttGetMessagesMock).not.toHaveBeenCalled();
 
-    const resumeButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("继续"));
+    const resumeButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("Resume"));
     expect(resumeButton).toBeTruthy();
     resumeButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await nextTick();
@@ -125,8 +125,8 @@ describe("MQTT 控制台消息暂停自动滚动 (issue #5615)", () => {
   });
 });
 
-describe("MQTT 消息列表刷新后自动回到最新消息 (issue #9373)", () => {
-  it("刷新消息列表后，消息容器的 scrollTop 被重置为 0", async () => {
+describe("MQTT message list returns to the newest message after refresh (issue #9373)", () => {
+  it("resets the message container's scrollTop to 0 after refreshing", async () => {
     const container = await mountConsole();
     await Promise.resolve();
     await Promise.resolve();
@@ -138,7 +138,7 @@ describe("MQTT 消息列表刷新后自动回到最新消息 (issue #9373)", () 
     expect(messageList!.scrollTop).toBe(120);
 
     mqttGetMessagesMock.mockResolvedValueOnce([messageAt(1)]);
-    const refreshButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("刷新"));
+    const refreshButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("Refresh"));
     expect(refreshButton).toBeTruthy();
     refreshButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await Promise.resolve();
@@ -149,25 +149,29 @@ describe("MQTT 消息列表刷新后自动回到最新消息 (issue #9373)", () 
   });
 });
 
-describe("MQTT 控制台暂停后选择消息 (issue #8353)", () => {
-  it("点击暂停后的消息内容时不会重新获取并替换消息", async () => {
+describe("MQTT console selects messages while paused (issue #8353)", () => {
+  it("clicking message content while paused doesn't refetch and replace messages", async () => {
     mqttGetMessagesMock.mockResolvedValue([messageAt(0, "device/other")]);
     const container = await mountConsole();
     await Promise.resolve();
     await Promise.resolve();
     await nextTick();
     expect(container.textContent).toContain("payload-0");
-    expect(container.textContent).toContain("消息：device/status");
+    expect(container.textContent).toContain("Messages: device/status");
 
-    const pauseButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("暂停"));
+    const pauseButton = Array.from(container.querySelectorAll("button")).find((button) => button.textContent?.includes("Pause"));
     expect(pauseButton).toBeTruthy();
     pauseButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await nextTick();
 
     mqttGetMessagesMock.mockClear();
     mqttGetMessagesMock.mockResolvedValue([messageAt(1, "device/other")]);
-    const messageRow = Array.from(container.querySelectorAll(".cursor-pointer")).find((element) => element.textContent?.includes("payload-0"));
+    const messageRow = Array.from(container.querySelectorAll('[data-testid="mqtt-message"]')).find((element) => element.textContent?.includes("payload-0"));
     expect(messageRow).toBeTruthy();
+    // Filtering by topic happens on the topic button, which pausing disables.
+    const topicButton = Array.from(messageRow!.querySelectorAll("button")).find((button) => button.textContent?.trim() === "device/other");
+    expect(topicButton?.disabled).toBe(true);
+    topicButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     messageRow?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await Promise.resolve();
     await Promise.resolve();
@@ -176,7 +180,7 @@ describe("MQTT 控制台暂停后选择消息 (issue #8353)", () => {
     expect(mqttGetMessagesMock).not.toHaveBeenCalled();
     expect(container.textContent).toContain("payload-0");
     expect(container.textContent).not.toContain("payload-1");
-    expect(container.textContent).toContain("消息：device/status");
-    expect(container.textContent).not.toContain("消息：device/other");
+    expect(container.textContent).toContain("Messages: device/status");
+    expect(container.textContent).not.toContain("Messages: device/other");
   });
 });

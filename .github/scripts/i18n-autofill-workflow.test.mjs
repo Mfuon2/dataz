@@ -19,7 +19,7 @@ const pull = {
   head: { repo: fork, ref: "translate", sha: "new" },
 };
 
-async function resolvePull({ incoming, current = pull, history = [pull], pages = [[{ filename: "apps/desktop/src/i18n/locales/zh-CN.ts" }]] } = {}) {
+async function resolvePull({ incoming, current = pull, history = [pull], pages = [[{ filename: "apps/desktop/src/i18n/locales/en.ts" }]] } = {}) {
   const list = () => {};
   const listFiles = () => {};
   const paginate = async (method, args) => {
@@ -79,7 +79,7 @@ test("resolves an unambiguous fork PR and checks paths across all result pages",
   assert.equal(await resolvePull(), pull);
   assert.equal(await resolvePull({ history: [pull, { ...pull, number: 43, state: "closed" }] }), pull);
   assert.equal(await resolvePull({ incoming: { pull_requests: [{ number: 42 }] }, history: [] }), pull);
-  assert.equal(await resolvePull({ pages: [unrelated, [{ filename: "moved", previous_filename: "apps/desktop/src/i18n/locales/zh-CN.ts" }]] }), pull);
+  assert.equal(await resolvePull({ pages: [unrelated, [{ filename: "moved", previous_filename: "apps/desktop/src/i18n/locales/en.ts" }]] }), pull);
   assert.equal(await resolvePull({ pages: [unrelated] }), undefined);
 });
 
@@ -108,15 +108,15 @@ test("reads base and head shared messages from their Git blobs", (context) => {
   git("config", "user.name", "Test");
   git("config", "commit.gpgsign", "false");
   git("config", "core.autocrlf", "false");
-  writeFileSync(join(locales, "zh-CN.ts"), 'import { shared } from "./shared";\nexport default {\n  ...shared,\n};\n');
-  writeFileSync(join(locales, "shared.ts"), 'export const shared = { old: "旧" };\n');
+  writeFileSync(join(locales, "en.ts"), 'import { shared } from "./shared";\nexport default {\n  ...shared,\n};\n');
+  writeFileSync(join(locales, "shared.ts"), 'export const shared = { old: "Old" };\n');
   for (const locale of TARGET_LOCALES) {
     writeFileSync(join(locales, `${locale}.ts`), 'export default {\n  old: "Old",\n};\n');
   }
   git("add", ".");
   git("commit", "-qm", "Base");
   const base = git("rev-parse", "HEAD");
-  writeFileSync(join(locales, "shared.ts"), 'export const shared = { old: "旧", new: "新" };\n');
+  writeFileSync(join(locales, "shared.ts"), 'export const shared = { old: "Old", new: "New" };\n');
   git("commit", "-qam", "Head");
   const head = git("rev-parse", "HEAD");
   const dryRun = () =>
@@ -124,13 +124,13 @@ test("reads base and head shared messages from their Git blobs", (context) => {
       cwd: directory,
       encoding: "utf8",
     });
-  writeFileSync(join(locales, "shared.ts"), 'export const shared = { onlyInWorktree: "其他" };\n');
+  writeFileSync(join(locales, "shared.ts"), 'export const shared = { onlyInWorktree: "Other" };\n');
   const output = dryRun();
-  assert.match(output, /Found 1 new zh-CN i18n key/);
+  assert.match(output, /Found 1 new en i18n key/);
   assert.match(output, /- new\n/);
   assert.doesNotMatch(output, /onlyInWorktree/);
 
-  writeFileSync(join(locales, "zh-CN.ts"), 'import { outside } from "../../../outside";\nexport default {\n  ...outside,\n};\n');
+  writeFileSync(join(locales, "en.ts"), 'import { outside } from "../../../outside";\nexport default {\n  ...outside,\n};\n');
   git("commit", "-qam", "Path outside locale data");
   assert.throws(
     () =>
@@ -143,7 +143,7 @@ test("reads base and head shared messages from their Git blobs", (context) => {
   );
 
   const linkBlob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: directory, input: "../../../outside", encoding: "utf8" }).trim();
-  git("update-index", "--cacheinfo", `120000,${linkBlob},apps/desktop/src/i18n/locales/zh-CN.ts`);
+  git("update-index", "--cacheinfo", `120000,${linkBlob},apps/desktop/src/i18n/locales/en.ts`);
   git("commit", "-qm", "Locale symlink");
   assert.throws(
     () =>

@@ -69,7 +69,7 @@ function mount(plan: OraclePackageSaveAsPlan, drafts: { spec?: string; body?: st
 
 describe("Oracle package Save As dialog", () => {
   beforeEach(async () => {
-    await setLocale("zh-CN");
+    await setLocale("ja");
   });
   afterEach(() => cleanups.splice(0).forEach((cleanup) => cleanup()));
 

@@ -92,16 +92,15 @@ const aiConfirmRemember = ref(false);
 let aiConfirmResolve: ((decision: PluginAiConfirmDecision) => void) | undefined;
 
 function formatPluginAiContextLabel(): string {
-  const zh = appLocale.value.startsWith("zh");
   const parts: string[] = [];
   const connectionId = typeof props.context?.connectionId === "string" ? props.context.connectionId : "";
   if (connectionId) {
     const connectionName = useConnectionStore().getConfig(connectionId)?.name || connectionId;
-    parts.push(`${zh ? "连接" : "Connection"}: ${connectionName}`);
+    parts.push(`Connection: ${connectionName}`);
   }
   for (const key of ["database", "schema"] as const) {
     const value = props.context?.[key];
-    if (typeof value === "string" && value.trim()) parts.push(`${zh ? (key === "database" ? "数据库" : "模式") : key === "database" ? "Database" : "Schema"}: ${value.trim()}`);
+    if (typeof value === "string" && value.trim()) parts.push(`${key === "database" ? "Database" : "Schema"}: ${value.trim()}`);
   }
   return parts.join(" · ");
 }
@@ -120,6 +119,10 @@ function resolveAiGenerationConfirm(allowed: boolean): void {
 const aiCompletion = createPluginAiCompletion({
   load: () => import("@/lib/backend/tauri").then((api) => api.loadAiConfigs()),
   discover: (config) => import("@/lib/backend/tauri").then((api) => api.aiListModels(config)),
+  // resolveEffort feeds both the per-call validation and
+  // ai.getEffortCapability; runtimeEffort is stripped so a stored selection can
+  // never affect capability resolution.
+  resolveEffort: (config, modelId) => import("@/lib/backend/tauri").then((api) => api.aiResolveModelEffort({ ...config, model: modelId, runtimeEffort: null }, modelId)),
   complete: (request) => import("@/lib/backend/tauri").then((api) => api.aiComplete(request)),
   // E1: ride the desktop streaming pipeline (ai_stream + per-session cancel
   // registry). Only wired here, so the bridge advertises aiCompletionStream
@@ -132,23 +135,27 @@ const aiCompletion = createPluginAiCompletion({
     const { aiCancelStream } = await tauriFileApi();
     return await aiCancelStream(sessionId);
   },
-  confirm: async (pluginName, model, preview) => {
-    const zh = appLocale.value.startsWith("zh");
-    const message = zh ? `插件「${pluginName}」将把准备的文本发送给「${model.name} / ${model.model}」，并读取生成结果。` : `Plugin "${pluginName}" will send its prepared text to "${model.name} / ${model.model}" and receive the generated result.`;
+  confirm: async (pluginName, model, preview, signal) => {
+    const message = `Plugin "${pluginName}" will send its prepared text to "${model.name} / ${model.model}" and receive the generated result.`;
     const contextLabel = formatPluginAiContextLabel();
+    const dismiss = () => resolveAiGenerationConfirm(false);
     return await new Promise<PluginAiConfirmDecision>((resolve) => {
-      aiConfirmResolve = resolve;
+      signal?.addEventListener("abort", dismiss, { once: true });
+      aiConfirmResolve = (decision) => {
+        signal?.removeEventListener("abort", dismiss);
+        resolve(decision);
+      };
       aiConfirmRemember.value = false;
       aiConfirmDialog.value = {
-        title: zh ? "插件 AI 生成" : "Plugin AI generation",
+        title: "Plugin AI generation",
         message,
         preview,
-        previewHeading: zh ? "将发送的内容（首行）" : "Content to send (first line)",
-        sizeLabel: zh ? `全文 ${preview.bytes} 字节` : `${preview.bytes} bytes total`,
-        contextLabel: contextLabel ? `${zh ? "上下文" : "Context"}: ${contextLabel}` : "",
-        rememberLabel: zh ? "本工作台内不再询问" : "Don't ask again in this workbench",
-        continueLabel: zh ? "继续" : "Continue",
-        cancelLabel: zh ? "取消" : "Cancel",
+        previewHeading: "Content to send (first line)",
+        sizeLabel: `${preview.bytes} bytes total`,
+        contextLabel: contextLabel ? `Context: ${contextLabel}` : "",
+        rememberLabel: "Don't ask again in this workbench",
+        continueLabel: "Continue",
+        cancelLabel: "Cancel",
       };
     });
   },
@@ -1009,7 +1016,7 @@ onBeforeUnmount(() => {
            `allow-forms` restores `submit` event dispatch for `<form>` elements:
            without it the browser drops the submission before firing `submit`, so
            a plugin whose primary action is `<button type="submit">` looks dead
-           with no error (t8y2/dbx#15935). The sandbox document pins CSP
+           with no error. The sandbox document pins CSP
            `form-action 'none'`, so navigating submissions stay blocked while
            `submit` handlers (with `preventDefault()`) still run. -->
       <iframe ref="iframe" :title="title" :srcdoc="source" sandbox="allow-scripts allow-forms" allow="clipboard-write; fullscreen" referrerpolicy="no-referrer" class="size-full border-0 bg-transparent" @load="onFrameLoad" />

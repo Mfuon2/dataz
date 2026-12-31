@@ -759,7 +759,7 @@ fn classify_couchdb_query_risk(source: &str) -> Option<SearchEngineQueryRisk> {
         {
             Some(SearchEngineQueryRisk::ReadOnly)
         }
-        // 视图查询（POST /{db}/_design/{doc}/_view/{name} 带 keys 等参数）只读。
+        // View queries (POST /{db}/_design/{doc}/_view/{name} with keys and similar parameters) are read-only.
         "POST"
             if segments
                 .windows(3)
@@ -775,9 +775,9 @@ fn classify_couchdb_query_risk(source: &str) -> Option<SearchEngineQueryRisk> {
     }
 }
 
-/// Solr REST 写请求集中在 `/{core}/update`（含 JSON/XML/CSV update handlers）；
-/// 只读 POST handler 名单之外的写路径（`/admin/*`、`/schema`、`/config`、
-/// collection/core 管理）一律按 Dangerous 处理。
+/// Solr REST writes are concentrated under `/{core}/update` (including the JSON/XML/CSV update handlers);
+/// write paths outside the read-only POST handler list (`/admin/*`, `/schema`, `/config`,
+/// collection/core management) are all treated as Dangerous.
 fn classify_solr_query_risk(source: &str) -> Option<SearchEngineQueryRisk> {
     const READ_ONLY_POST_ENDPOINTS: &[&str] = &[
         "select",
@@ -808,13 +808,13 @@ fn classify_solr_query_risk(source: &str) -> Option<SearchEngineQueryRisk> {
         segments.remove(0);
     }
     let endpoint = segments.last().copied().unwrap_or("");
-    // update handler 的变体（/update/json、/update/json/docs、/update/csv）在
-    // update 段之后还有子路径，所以不能只检查末段。
+    // Update handler variants (/update/json, /update/json/docs, /update/csv) have sub-paths
+    // after the update segment, so checking only the last segment is not enough.
     let is_update_path = segments.iter().any(|segment| segment.starts_with("update") || *segment == "commit");
 
     match method.as_str() {
-        // Solr 的 update handler 也响应 GET（commit/optimize/stream.body 都能
-        // 改数据），所以 update 路径对任何方法都算写，不能只放行 POST。
+        // Solr's update handler also answers GET (commit/optimize/stream.body can all
+        // modify data), so update paths count as writes for any method, not just POST.
         _ if is_update_path => Some(SearchEngineQueryRisk::Write),
         "GET" | "HEAD" | "OPTIONS" => {
             if solr_admin_request_is_mutation(raw_path, &segments)
@@ -831,9 +831,9 @@ fn classify_solr_query_risk(source: &str) -> Option<SearchEngineQueryRisk> {
     }
 }
 
-/// CoreAdmin/Collections 管理端点接受 GET 触发的变更动作
-///（`GET /admin/cores?action=CREATE&name=x` 会真实建 core），只有显式只读的
-/// action 才能算 ReadOnly；其余带 action 的一律按 Dangerous 处理。
+/// CoreAdmin/Collections management endpoints accept state-changing actions over GET
+/// (`GET /admin/cores?action=CREATE&name=x` really creates a core), so only explicitly read-only
+/// actions count as ReadOnly; any other request with an action is treated as Dangerous.
 fn solr_admin_request_is_mutation(raw_path: &str, segments: &[&str]) -> bool {
     let is_admin_target = segments.windows(2).any(|pair| {
         pair[0].eq_ignore_ascii_case("admin")
@@ -852,10 +852,10 @@ fn solr_admin_request_is_mutation(raw_path: &str, segments: &[&str]) -> bool {
     }
 }
 
-/// ReplicationHandler 也接受 GET 触发的变更
-///（`GET /{core}/replication?command=disablereplication` 会真实停用复制），
-/// 只有显式只读的 command 才算 ReadOnly；不带 command 时 handler 默认返回
-/// 详情，按只读处理。
+/// ReplicationHandler also accepts state changes over GET
+/// (`GET /{core}/replication?command=disablereplication` really disables replication),
+/// so only explicitly read-only commands count as ReadOnly; without a command the handler returns
+/// details by default and is treated as read-only.
 fn solr_replication_request_is_mutation(raw_path: &str, segments: &[&str]) -> bool {
     if !segments.last().is_some_and(|segment| segment.eq_ignore_ascii_case("replication")) {
         return false;

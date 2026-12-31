@@ -1,17 +1,17 @@
-//! #11787 快捷键录入态的宿主侧配合（Windows / WebView2）。
+//! #11787 Host-side support for shortcut recording mode (Windows / WebView2).
 //!
-//! Windows 上 WebView2 会先吃掉一批「浏览器加速键」：`F5`/`Ctrl+R`（重载）、
-//! `Ctrl+F`/`F3`（页内查找）、`Ctrl+P`（打印）、`Ctrl+±`（缩放）、`Ctrl+Shift+C`/`F12`
-//! （DevTools）、前进/后退/搜索键。它们在页面之前被处理，页面既收不到（录不进搜索框），
-//! 宿主也不该让它们在录入时真的执行——例如按 F5 重载整个 webview 会直接丢掉录入现场。
+//! On Windows, WebView2 first consumes a set of "browser accelerator keys": `F5`/`Ctrl+R` (reload),
+//! `Ctrl+F`/`F3` (find in page), `Ctrl+P` (print), `Ctrl+±` (zoom), `Ctrl+Shift+C`/`F12`
+//! (DevTools), and back/forward/search keys. They are handled before the page, so the page never receives them (they can't be recorded),
+//! and the host shouldn't let them actually run while recording either; pressing F5 would reload the whole webview and lose the recording state.
 //!
-//! 录入态下把这个开关关掉，这批键就按普通按键落到页面，由快捷键录入态自己吞掉；
-//! 退出录入立刻恢复 WebView2 默认行为，非录入期的既有行为不做任何改变（包括网格 F5
-//! 刷新与 WebView2 默认行为之间原有的关系）。
+//! While recording, this setting is turned off so these keys reach the page as ordinary keys and are swallowed by the recording mode;
+//! leaving recording restores WebView2's default behaviour at once, and behaviour outside recording is unchanged (including the existing
+//! relationship between the grid's F5 refresh and WebView2's default behaviour).
 //!
-//! 非 Windows 平台没有这层拦截（WKWebView / WebKitGTK 不消费这些键），命令是空实现。
+//! Non-Windows platforms have no such interception (WKWebView / WebKitGTK don't consume these keys), so the command is a no-op there.
 
-/// 录入态与「浏览器加速键是否开启」是互斥的：录入时关掉，其余时间保持 WebView2 默认。
+/// Recording mode and "browser accelerator keys enabled" are mutually exclusive: off while recording, WebView2 default the rest of the time.
 #[cfg(any(target_os = "windows", test))]
 fn browser_accelerator_keys_enabled(recording: bool) -> bool {
     !recording
@@ -20,26 +20,26 @@ fn browser_accelerator_keys_enabled(recording: bool) -> bool {
 #[cfg(target_os = "windows")]
 fn apply_browser_accelerator_keys(webview: &tauri::webview::PlatformWebview, enabled: bool) -> Result<(), String> {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
-    // Settings3 是从 Settings(v1) 经 QueryInterface 拿到的，`cast` 来自 windows-core 的
-    // Interface trait（版本与 vendored wry / webview2-com-sys 一致，均为 0.61）。
+    // Settings3 is obtained from Settings (v1) via QueryInterface; `cast` comes from windows-core's
+    // Interface trait (same version as the vendored wry / webview2-com-sys, both 0.61).
     use windows_core::Interface;
 
     let controller = webview.controller();
-    // SAFETY: WebView2 的 COM 调用契约要求在其所属 UI 线程上执行——`with_webview` 的闭包
-    // 正是投递到主线程运行的。接口可用性由各步 Result 兜住：`ICoreWebView2Settings3` 需要
-    // 较新的运行时（≥ 92.0.902.0），拿不到就是 Err，调用方只记日志、不影响任何功能。
+    // SAFETY: WebView2's COM contract requires calls on its owning UI thread, and the `with_webview` closure
+    // is exactly what gets posted to the main thread. Interface availability is covered by each step's Result: `ICoreWebView2Settings3` needs
+    // a newer runtime (≥ 92.0.902.0); without it the result is Err, which the caller only logs, affecting no functionality.
     let settings3 = unsafe {
         let core = controller.CoreWebView2().map_err(|error| error.to_string())?;
         let settings = core.Settings().map_err(|error| error.to_string())?;
         settings.cast::<ICoreWebView2Settings3>().map_err(|error| error.to_string())?
     };
-    // SAFETY: 同一次主线程调用里取得的 Settings3，未跨线程传递。
+    // SAFETY: Settings3 obtained in the same main-thread call and never sent across threads.
     unsafe { settings3.SetAreBrowserAcceleratorKeysEnabled(enabled) }.map_err(|error| error.to_string())
 }
 
-/// 前端进入/退出快捷键录入态时调用。`with_webview` 把闭包投递到主线程执行，这里不等结果
-/// （失败只记日志）：关掉加速键是尽力而为的增强，失败时录入态照旧可用，只是那批浏览器
-/// 加速键仍然录不进来。
+/// Called when the frontend enters/leaves shortcut recording mode. `with_webview` posts the closure to the main thread; the result isn't awaited here
+/// (failures are only logged): turning off accelerator keys is a best-effort enhancement, and on failure recording still works, only those browser
+/// accelerator keys still can't be recorded.
 #[tauri::command]
 pub fn set_shortcut_recording(window: tauri::WebviewWindow, recording: bool) -> Result<(), String> {
     #[cfg(target_os = "windows")]

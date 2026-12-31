@@ -1,4 +1,4 @@
-//! MQTT 客户端封装（基于 rumqttc），管理 MQTT broker 的长连接和消息收发。
+//! MQTT client wrapper (based on rumqttc): manages the long-lived broker connection and message send/receive.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
@@ -117,7 +117,7 @@ impl PublishRequestTracker {
             return None;
         }
         let Some(pending) = self.queued.pop_front() else {
-            log::warn!("MQTT PUBLISH 已发送，但未找到对应的本地待确认请求: pkid={pkid}");
+            log::warn!("MQTT PUBLISH sent, but no matching local pending request was found: pkid={pkid}");
             return None;
         };
         if pending.qos == QoSV4::AtMostOnce {
@@ -138,7 +138,7 @@ impl PublishRequestTracker {
         if let Some(mut pending) = self.queued.pop_front() {
             pending.fail(error);
         } else {
-            log::warn!("MQTT 事件循环拒绝了 PUBLISH，但没有找到对应的本地请求: {error}");
+            log::warn!("MQTT event loop rejected PUBLISH, but no matching local request was found: {error}");
         }
     }
 
@@ -243,7 +243,7 @@ impl SubscriptionRequestTracker {
         if let Some(pending) = self.queued_subscribes.pop_front() {
             self.inflight_subscribes.insert(pkid, pending);
         } else {
-            log::warn!("MQTT SUBSCRIBE 已发送，但未找到对应的本地待确认请求: pkid={pkid}");
+            log::warn!("MQTT SUBSCRIBE sent, but no matching local pending request was found: pkid={pkid}");
         }
     }
 
@@ -254,7 +254,7 @@ impl SubscriptionRequestTracker {
         if let Some(pending) = self.queued_unsubscribes.pop_front() {
             self.inflight_unsubscribes.insert(pkid, pending);
         } else {
-            log::warn!("MQTT UNSUBSCRIBE 已发送，但未找到对应的本地待确认请求: pkid={pkid}");
+            log::warn!("MQTT UNSUBSCRIBE sent, but no matching local pending request was found: pkid={pkid}");
         }
     }
 
@@ -299,51 +299,51 @@ impl SubscriptionRequestTracker {
     }
 }
 
-/// 持久化的 MQTT 异步客户端
+/// Persistent asynchronous MQTT client
 pub struct MqttClient {
-    /// rumqttc 异步客户端
+    /// rumqttc async client
     backend: MqttBackendClient,
-    /// 连接配置
+    /// Connection configuration
     config: MqttConnectionConfig,
-    /// 当前 broker 已通过 ACK 确认的 topic 集合
+    /// Topics the broker has currently confirmed via ACK
     subscriptions: RwLock<Vec<(String, MqttQoS)>>,
-    /// broker 最近一次实际授予的 QoS，用于恢复持久会话的显示状态
+    /// QoS most recently granted by the broker, used to restore the displayed state of a persistent session
     granted_subscriptions: RwLock<Vec<(String, MqttQoS)>>,
-    /// 需要在无会话重连后恢复的 topic 集合
+    /// Topics to restore after reconnecting without a session
     desired_subscriptions: RwLock<Vec<(String, MqttQoS)>>,
     /// All persisted subscription configurations, including disabled entries.
     saved_topic_configs: RwLock<Vec<MqttSavedTopic>>,
     no_local_topics: RwLock<HashSet<String>>,
-    /// 当前连接是否已收到有效 CONNACK
+    /// Whether the current connection has received a valid CONNACK
     connected: AtomicBool,
-    /// 订阅请求与 packet id 的关联状态
+    /// Maps subscription requests to packet ids
     subscription_requests: Mutex<SubscriptionRequestTracker>,
-    /// 保证本地排队顺序与 rumqttc 请求通道顺序一致
+    /// Keeps local queue order consistent with the rumqttc request channel order
     subscription_send_lock: Mutex<()>,
-    /// 发布请求与 PUBLISH/PUBACK/PUBCOMP 的关联状态
+    /// Maps publish requests to PUBLISH/PUBACK/PUBCOMP
     publish_requests: Mutex<PublishRequestTracker>,
-    /// 保证本地发布排队顺序与 rumqttc 请求通道顺序一致
+    /// Keeps local publish queue order consistent with the rumqttc request channel order
     publish_send_lock: Mutex<()>,
-    /// 最近接收的消息缓冲区（保留最近 N 条）
+    /// Buffer of recently received messages (keeps the latest N)
     message_buffer: RwLock<Vec<MqttMessage>>,
-    /// 串行化消息缓冲区与持久化历史之间的复合操作。
+    /// Serializes compound operations across the message buffer and persisted history.
     message_history_operation: Mutex<()>,
-    /// 最大缓冲消息数
+    /// Maximum number of buffered messages
     max_buffer_size: usize,
-    /// 当前订阅生命周期内已见过的保留消息指纹
+    /// Fingerprints of retained messages seen during the current subscription lifetime
     seen_retained: RwLock<RetainedDedup>,
-    /// 事件循环后台任务的 JoinHandle，用于优雅关闭时等待任务结束
+    /// JoinHandle of the background event-loop task, awaited during graceful shutdown
     event_loop_handle: RwLock<Option<JoinHandle<()>>>,
-    /// 通知事件循环强制退出的信号
+    /// Signal telling the event loop to exit immediately
     shutdown_notify: Arc<Notify>,
 }
 
 impl MqttClient {
-    /// 创建新的 MQTT 客户端并建立连接。
-    /// 等待 CONNACK 确认连接成功，超时时间由 `config.connect_timeout_secs` 指定。
+    /// Creates a new MQTT client and connects.
+    /// Waits for CONNACK to confirm the connection; the timeout comes from `config.connect_timeout_secs`.
     pub async fn connect(config: MqttConnectionConfig) -> Result<Arc<Self>, String> {
         if !(1024..=268_435_455).contains(&config.max_packet_size_bytes) {
-            return Err("MQTT 最大报文大小必须在 1024 到 268435455 字节之间".to_string());
+            return Err("MQTT maximum packet size must be between 1024 and 268435455 bytes".to_string());
         }
         let plan = build_connect_plan(&config)?;
         match plan.backend {
@@ -445,7 +445,7 @@ impl MqttClient {
                                 let Some(instance) = instance.upgrade() else { break };
                                 instance.handle_connack(connack.session_present).await;
                                 log::info!(
-                                    "MQTT CONNACK 已收到: session_present={}, code={:?}",
+                                    "MQTT CONNACK received: session_present={}, code={:?}",
                                     connack.session_present,
                                     connack.code
                                 );
@@ -468,9 +468,9 @@ impl MqttClient {
                                 let result = match suback.return_codes.as_slice() {
                                     [rumqttc::SubscribeReasonCode::Success(qos)] => Ok(mqtt_qos_from_v4(*qos)),
                                     [rumqttc::SubscribeReasonCode::Failure] => {
-                                        Err("MQTT broker 拒绝了订阅请求".to_string())
+                                        Err("MQTT broker rejected the subscription request".to_string())
                                     }
-                                    _ => Err("MQTT broker 返回的 SUBACK 数量与订阅请求不一致".to_string()),
+                                    _ => Err("MQTT broker returned a SUBACK count that does not match the subscription request".to_string()),
                                 };
                                 instance.complete_subscribe_ack(suback.pkid, result).await;
                             }
@@ -488,12 +488,12 @@ impl MqttClient {
                             }
                             Ok(EventV4::Incoming(IncomingV4::Disconnect)) => {
                                 let Some(instance) = instance.upgrade() else { break };
-                                instance.handle_connection_lost("broker 主动断开连接").await;
+                                instance.handle_connection_lost("broker closed the connection").await;
                                 if let Some(tx) = connack_tx.take() {
-                                    let _ = tx.send(Err("MQTT broker 在 CONNACK 之前断开了连接".to_string()));
+                                    let _ = tx.send(Err("MQTT broker closed the connection before CONNACK".to_string()));
                                     break;
                                 }
-                                log::warn!("MQTT broker 断开了连接，将在 1 秒后重新连接");
+                                log::warn!("MQTT broker closed the connection; reconnecting in 1 second");
                                 event_loop.clean();
                                 tokio::time::sleep(MQTT_RECONNECT_DELAY).await;
                             }
@@ -510,7 +510,7 @@ impl MqttClient {
                                 instance.mark_unsubscribe_outgoing(pkid).await;
                             }
                             Ok(EventV4::Outgoing(Outgoing::Disconnect)) => {
-                                log::info!("MQTT DISCONNECT 已发送，事件循环退出");
+                                log::info!("MQTT DISCONNECT sent; event loop exiting");
                                 break;
                             }
                             Ok(_) => {}
@@ -522,23 +522,23 @@ impl MqttClient {
                                             rumqttc::StateError::OutgoingPacketTooLarge { .. }
                                         )
                                     ) {
-                                        instance.fail_next_queued_publish(&format!("发布消息失败：{e}")).await;
+                                        instance.fail_next_queued_publish(&format!("Failed to publish message: {e}")).await;
                                     }
                                     instance.handle_connection_lost(&e.to_string()).await;
                                 }
                                 if let Some(tx) = connack_tx.take() {
-                                    let _ = tx.send(Err(format!("MQTT 连接失败（未收到 CONNACK）: {e}")));
+                                    let _ = tx.send(Err(format!("MQTT connection failed (no CONNACK received): {e}")));
                                     break;
                                 }
-                                log::warn!("MQTT 连接发生异常，将在 1 秒后重新连接: {e}");
+                                log::warn!("MQTT connection error; reconnecting in 1 second: {e}");
                                 tokio::time::sleep(MQTT_RECONNECT_DELAY).await;
                             }
                         }
                     }
                     _ = shutdown_notify.notified() => {
-                        log::info!("MQTT 事件循环收到强制关闭信号，正在退出");
+                        log::info!("MQTT event loop received forced shutdown signal; exiting");
                         if let Some(tx) = connack_tx.take() {
-                            let _ = tx.send(Err("MQTT 连接已取消".to_string()));
+                            let _ = tx.send(Err("MQTT connection cancelled".to_string()));
                         }
                         break;
                     }
@@ -563,7 +563,7 @@ impl MqttClient {
                                 let Some(instance) = instance.upgrade() else { break };
                                 instance.handle_connack(connack.session_present).await;
                                 log::info!(
-                                    "MQTT v5 CONNACK 已收到: session_present={}, code={:?}",
+                                    "MQTT v5 CONNACK received: session_present={}, code={:?}",
                                     connack.session_present,
                                     connack.code
                                 );
@@ -592,11 +592,11 @@ impl MqttClient {
                                             .properties
                                             .as_ref()
                                             .and_then(|properties| properties.reason_string.as_deref())
-                                            .map(|message| format!("，broker 提示：{message}"))
+                                            .map(|message| format!("; broker message: {message}"))
                                             .unwrap_or_default();
-                                        Err(format!("MQTT v5 broker 拒绝了订阅请求：{reason:?}{detail}"))
+                                        Err(format!("MQTT v5 broker rejected the subscription request: {reason:?}{detail}"))
                                     }
-                                    _ => Err("MQTT v5 broker 返回的 SUBACK 数量与订阅请求不一致".to_string()),
+                                    _ => Err("MQTT v5 broker returned a SUBACK count that does not match the subscription request".to_string()),
                                 };
                                 instance.complete_subscribe_ack(suback.pkid, result).await;
                             }
@@ -622,20 +622,20 @@ impl MqttClient {
                                         .properties
                                         .as_ref()
                                         .and_then(|properties| properties.reason_string.as_deref())
-                                        .map(|message| format!("，broker 提示：{message}"))
+                                        .map(|message| format!("; broker message: {message}"))
                                         .unwrap_or_default();
-                                    Err(format!("MQTT v5 broker 拒绝了取消订阅请求：{reason:?}{detail}"))
+                                    Err(format!("MQTT v5 broker rejected the unsubscribe request: {reason:?}{detail}"))
                                 });
                                 instance.complete_unsubscribe_ack(unsuback.pkid, result).await;
                             }
                             Ok(EventV5::Incoming(IncomingV5::Disconnect(disconnect))) => {
                                 let Some(instance) = instance.upgrade() else { break };
-                                instance.handle_connection_lost("broker 主动断开连接").await;
+                                instance.handle_connection_lost("broker closed the connection").await;
                                 if let Some(tx) = connack_tx.take() {
-                                    let _ = tx.send(Err("MQTT broker 在 CONNACK 之前断开了连接".to_string()));
+                                    let _ = tx.send(Err("MQTT broker closed the connection before CONNACK".to_string()));
                                     break;
                                 }
-                                log::warn!("MQTT v5 broker 断开了连接，将在 1 秒后重新连接: {disconnect:?}");
+                                log::warn!("MQTT v5 broker closed the connection; reconnecting in 1 second: {disconnect:?}");
                                 event_loop.clean();
                                 tokio::time::sleep(MQTT_RECONNECT_DELAY).await;
                             }
@@ -652,7 +652,7 @@ impl MqttClient {
                                 instance.mark_unsubscribe_outgoing(pkid).await;
                             }
                             Ok(EventV5::Outgoing(Outgoing::Disconnect)) => {
-                                log::info!("MQTT v5 DISCONNECT 已发送，事件循环退出");
+                                log::info!("MQTT v5 DISCONNECT sent; event loop exiting");
                                 break;
                             }
                             Ok(_) => {}
@@ -664,23 +664,23 @@ impl MqttClient {
                                             rumqttc::v5::StateError::OutgoingPacketTooLarge { .. }
                                         )
                                     ) {
-                                        instance.fail_next_queued_publish(&format!("发布消息失败：{e}")).await;
+                                        instance.fail_next_queued_publish(&format!("Failed to publish message: {e}")).await;
                                     }
                                     instance.handle_connection_lost(&e.to_string()).await;
                                 }
                                 if let Some(tx) = connack_tx.take() {
-                                    let _ = tx.send(Err(format!("MQTT 连接失败（未收到 CONNACK）: {e}")));
+                                    let _ = tx.send(Err(format!("MQTT connection failed (no CONNACK received): {e}")));
                                     break;
                                 }
-                                log::warn!("MQTT v5 连接发生异常，将在 1 秒后重新连接: {e}");
+                                log::warn!("MQTT v5 connection error; reconnecting in 1 second: {e}");
                                 tokio::time::sleep(MQTT_RECONNECT_DELAY).await;
                             }
                         }
                     }
                     _ = shutdown_notify.notified() => {
-                        log::info!("MQTT v5 事件循环收到强制关闭信号，正在退出");
+                        log::info!("MQTT v5 event loop received forced shutdown signal; exiting");
                         if let Some(tx) = connack_tx.take() {
-                            let _ = tx.send(Err("MQTT 连接已取消".to_string()));
+                            let _ = tx.send(Err("MQTT connection cancelled".to_string()));
                         }
                         break;
                     }
@@ -701,7 +701,7 @@ impl MqttClient {
                     let mut handle_lock = instance.event_loop_handle.write().await;
                     *handle_lock = Some(handle);
                 }
-                log::info!("MQTT 客户端已成功连接到 {}", instance.config.broker_url());
+                log::info!("MQTT client connected to {}", instance.config.broker_url());
                 Ok(instance)
             }
             Ok(Ok(Err(e))) => {
@@ -712,12 +712,15 @@ impl MqttClient {
             Ok(Err(_)) => {
                 handle.abort();
                 let _ = handle.await;
-                Err("MQTT 事件循环意外退出，未收到 CONNACK".to_string())
+                Err("MQTT event loop exited unexpectedly before CONNACK was received".to_string())
             }
             Err(_) => {
                 handle.abort();
                 let _ = handle.await;
-                Err(format!("MQTT 连接超时：{} 秒内未收到 CONNACK", connect_timeout.as_secs()))
+                Err(format!(
+                    "MQTT connection timed out: no CONNACK received within {} seconds",
+                    connect_timeout.as_secs()
+                ))
             }
         }
     }
@@ -776,17 +779,17 @@ impl MqttClient {
 
     async fn handle_connection_lost(&self, reason: &str) {
         if self.connected.swap(false, Ordering::AcqRel) {
-            log::warn!("MQTT 连接已断开: {reason}");
+            log::warn!("MQTT connection lost: {reason}");
         }
         self.subscriptions.write().await.clear();
 
         let pending = self.subscription_requests.lock().await.take_inflight();
         for request in pending {
-            request.fail("MQTT 连接在收到 broker 确认前中断，请重新执行该操作");
+            request.fail("MQTT connection was interrupted before the broker confirmed; please retry the operation");
         }
         let mut pending_publishes = self.publish_requests.lock().await.take_for_connection_loss();
         for publish in &mut pending_publishes {
-            publish.fail(&format!("发布消息未完成：MQTT 协议处理或连接失败（{reason}），请确认 broker 状态后重试"));
+            publish.fail(&format!("Publish did not complete: MQTT protocol handling or connection failed ({reason}); check the broker status and retry"));
         }
     }
 
@@ -799,7 +802,7 @@ impl MqttClient {
             }
             let no_local = self.no_local_topics.read().await.contains(&topic);
             if let Err(error) = self.queue_subscribe_request(topic.clone(), qos, no_local, false, None).await {
-                log::warn!("MQTT 重连后恢复订阅 {topic} 失败: {error}");
+                log::warn!("Failed to restore MQTT subscription {topic} after reconnecting: {error}");
             }
         }
     }
@@ -824,7 +827,7 @@ impl MqttClient {
         if let Some(pending) = pending {
             self.complete_publish(pending).await;
         } else {
-            log::warn!("收到无法关联的 MQTT 发布确认: pkid={pkid}");
+            log::warn!("Received MQTT publish acknowledgement that matches no request: pkid={pkid}");
         }
     }
 
@@ -845,11 +848,11 @@ impl MqttClient {
 
     async fn complete_subscribe_ack(&self, pkid: u16, result: Result<MqttQoS, String>) {
         let Some(pending) = self.subscription_requests.lock().await.take_subscribe(pkid) else {
-            log::warn!("收到无法关联的 MQTT SUBACK: pkid={pkid}");
+            log::warn!("Received MQTT SUBACK that matches no request: pkid={pkid}");
             return;
         };
 
-        let granted_qos = result.map_err(|error| format!("订阅主题“{}”失败：{error}", pending.topic));
+        let granted_qos = result.map_err(|error| format!("Failed to subscribe to topic '{}': {error}", pending.topic));
         let completion_result = match granted_qos {
             Ok(granted_qos) => {
                 upsert_subscription(&self.subscriptions, &pending.topic, granted_qos).await;
@@ -892,11 +895,11 @@ impl MqttClient {
 
     async fn complete_unsubscribe_ack(&self, pkid: u16, result: Result<(), String>) {
         let Some(pending) = self.subscription_requests.lock().await.take_unsubscribe(pkid) else {
-            log::warn!("收到无法关联的 MQTT UNSUBACK: pkid={pkid}");
+            log::warn!("Received MQTT UNSUBACK that matches no request: pkid={pkid}");
             return;
         };
 
-        let result = result.map_err(|error| format!("取消订阅主题“{}”失败：{error}", pending.topic));
+        let result = result.map_err(|error| format!("Failed to unsubscribe from topic '{}': {error}", pending.topic));
         if result.is_ok() {
             remove_subscription(&self.subscriptions, &pending.topic).await;
             remove_subscription(&self.granted_subscriptions, &pending.topic).await;
@@ -929,7 +932,7 @@ impl MqttClient {
         let sequence = {
             let mut requests = self.subscription_requests.lock().await;
             if requests.has_pending_topic(&topic) {
-                return Err(format!("主题“{topic}”的订阅操作正在处理中，请稍后再试"));
+                return Err(format!("A subscription operation for topic '{topic}' is in progress; try again later"));
             }
             let sequence = requests.next_sequence();
             requests.queued_subscribes.push_back(PendingSubscribe {
@@ -959,7 +962,7 @@ impl MqttClient {
         let sequence = {
             let mut requests = self.subscription_requests.lock().await;
             if requests.has_pending_topic(&topic) {
-                return Err(format!("主题“{topic}”的订阅操作正在处理中，请稍后再试"));
+                return Err(format!("A subscription operation for topic '{topic}' is in progress; try again later"));
             }
             let sequence = requests.next_sequence();
             requests.queued_unsubscribes.push_back(PendingUnsubscribe { sequence, topic: topic.clone(), completion });
@@ -973,7 +976,7 @@ impl MqttClient {
         Ok(())
     }
 
-    /// 获取 broker 基本信息
+    /// Returns basic broker information
     pub async fn broker_info(&self) -> MqttBrokerInfo {
         let subscriptions = self.subscriptions.read().await;
         let protocol_version = match self.config.protocol_version {
@@ -990,11 +993,11 @@ impl MqttClient {
         }
     }
 
-    /// 订阅 topic
+    /// Subscribes to a topic
     pub async fn subscribe(&self, topic: &str, qos: MqttQoS, no_local: bool) -> Result<(), String> {
         validate_topic_filter(topic)?;
         if no_local && !matches!(self.config.protocol_version, super::types::MqttProtocolVersion::V5) {
-            return Err("MQTT 3.x 不支持 No Local 订阅选项".to_string());
+            return Err("MQTT 3.x does not support the No Local subscription option".to_string());
         }
         let has_desired = self
             .desired_subscriptions
@@ -1007,15 +1010,17 @@ impl MqttClient {
             return Ok(());
         }
         if self.subscription_requests.lock().await.has_pending_topic(topic) {
-            return Err(format!("主题“{topic}”的订阅操作正在处理中，请稍后再试"));
+            return Err(format!("A subscription operation for topic '{topic}' is in progress; try again later"));
         }
 
         let (completion, result) = oneshot::channel();
         self.queue_subscribe_request(topic.to_string(), qos, no_local, true, Some(completion)).await?;
-        result.await.map_err(|_| "订阅确认通道已关闭，请检查 MQTT 连接状态".to_string())?
+        result
+            .await
+            .map_err(|_| "Subscription acknowledgement channel closed; check the MQTT connection".to_string())?
     }
 
-    /// 取消订阅 topic
+    /// Unsubscribes from a topic
     pub async fn unsubscribe(&self, topic: &str) -> Result<(), String> {
         validate_topic_filter(topic)?;
         let exists = self.desired_subscriptions.read().await.iter().any(|(current, _)| current == topic);
@@ -1023,12 +1028,12 @@ impl MqttClient {
             return Ok(());
         }
         if self.subscription_requests.lock().await.has_pending_topic(topic) {
-            return Err(format!("主题“{topic}”的订阅操作正在处理中，请稍后再试"));
+            return Err(format!("A subscription operation for topic '{topic}' is in progress; try again later"));
         }
 
         let (completion, result) = oneshot::channel();
         self.queue_unsubscribe_request(topic.to_string(), Some(completion)).await?;
-        result.await.map_err(|_| "取消订阅确认通道已关闭，请检查 MQTT 连接状态".to_string())?
+        result.await.map_err(|_| "Unsubscribe acknowledgement channel closed; check the MQTT connection".to_string())?
     }
 
     /// Save or update a subscription configuration without sending a broker request.
@@ -1037,7 +1042,7 @@ impl MqttClient {
         config.alias = config.alias.trim().to_string();
         validate_topic_filter(&config.topic)?;
         if config.no_local && !matches!(self.config.protocol_version, super::types::MqttProtocolVersion::V5) {
-            return Err("MQTT 3.x 不支持 No Local 订阅选项".to_string());
+            return Err("MQTT 3.x does not support the No Local subscription option".to_string());
         }
         let mut saved = self.saved_topic_configs.write().await;
         if let Some(existing) = saved.iter_mut().find(|current| current.topic == config.topic) {
@@ -1056,7 +1061,7 @@ impl MqttClient {
         Ok(())
     }
 
-    /// 发布消息；QoS 0 等待写入网络，QoS 1/2 分别等待 PUBACK/PUBCOMP。
+    /// Publishes a message; QoS 0 waits for the network write, QoS 1/2 wait for PUBACK/PUBCOMP respectively.
     pub async fn publish(&self, request: &MqttPublishRequest) -> Result<MqttMessage, String> {
         validate_publish_topic(&request.topic)?;
         let payload = if let Some(ref text) = request.payload_text {
@@ -1065,13 +1070,13 @@ impl MqttClient {
             use base64::Engine;
             base64::engine::general_purpose::STANDARD
                 .decode(&request.payload_base64)
-                .map_err(|e| format!("Base64 解码失败: {e}"))?
+                .map_err(|e| format!("Base64 decoding failed: {e}"))?
         };
         let packet_size =
             mqtt_publish_packet_size(&request.topic, payload.len(), request.qos, self.config.protocol_version);
         if packet_size > self.config.max_packet_size_bytes {
             return Err(format!(
-                "发布消息失败：报文大小约为 {packet_size} 字节，超过当前连接允许的 {} 字节，请调整最大报文大小或缩小消息负载",
+                "Failed to publish message: packet size is about {packet_size} bytes, exceeding the {} bytes allowed by this connection; increase the maximum packet size or shrink the payload",
                 self.config.max_packet_size_bytes
             ));
         }
@@ -1103,16 +1108,16 @@ impl MqttClient {
             return Err(error);
         }
         drop(_send_guard);
-        result.await.map_err(|_| "发布确认通道已关闭，请检查 MQTT 连接状态".to_string())??;
+        result.await.map_err(|_| "Publish acknowledgement channel closed; check the MQTT connection".to_string())??;
         Ok(published_message)
     }
 
-    /// 获取已订阅的 topic 列表
+    /// Returns the list of subscribed topics
     pub async fn list_topics(&self) -> Vec<(String, MqttQoS)> {
         self.subscriptions.read().await.clone()
     }
 
-    /// 获取持久化意图中的订阅 Topic，用于保存连接配置。
+    /// Returns the subscription topics from the persisted intent, used when saving the connection config.
     pub async fn desired_topics(&self) -> Vec<(String, MqttQoS)> {
         self.desired_subscriptions.read().await.clone()
     }
@@ -1120,7 +1125,7 @@ impl MqttClient {
     pub async fn desired_topic_configs(&self) -> Vec<MqttSavedTopic> {
         self.saved_topic_configs.read().await.clone()
     }
-    /// 获取消息缓冲区中的消息
+    /// Returns messages from the message buffer
     pub async fn get_messages(&self, topic_filter: Option<&str>, limit: usize) -> Vec<MqttMessage> {
         let buffer = self.message_buffer.read().await;
         let filtered: Vec<MqttMessage> = buffer
@@ -1149,7 +1154,14 @@ impl MqttClient {
         self.message_history_operation.lock().await
     }
 
-    /// 清空消息缓冲区
+    /// Remove expired live messages so a later, longer history window cannot restore them.
+    pub async fn prune_messages_before(&self, cutoff_ms: u64) {
+        if cutoff_ms > 0 {
+            self.message_buffer.write().await.retain(|message| message.received_at_ms >= cutoff_ms);
+        }
+    }
+
+    /// Clears the message buffer
     pub async fn clear_messages(&self) {
         self.message_buffer.write().await.clear();
         self.seen_retained.write().await.clear();
@@ -1168,7 +1180,7 @@ impl MqttClient {
         client
     }
 
-    /// 从 topic 列表构建 topic 树
+    /// Builds a topic tree from a list of topics
     pub async fn build_topic_tree(&self) -> MqttTopicNode {
         let subscriptions = self.subscriptions.read().await;
         let mut root = MqttTopicNode {
@@ -1186,25 +1198,25 @@ impl MqttClient {
         root
     }
 
-    /// 优雅关闭：发送 DISCONNECT，等待事件循环退出；超时后强制中止后台任务。
-    /// 调用此方法后不应再使用该客户端。
+    /// Graceful shutdown: send DISCONNECT and wait for the event loop to exit; abort the background task on timeout.
+    /// The client must not be used after calling this.
     pub async fn disconnect(&self) {
-        log::info!("MQTT 客户端正在断开连接...");
+        log::info!("MQTT client disconnecting...");
         self.connected.store(false, Ordering::Release);
         self.subscriptions.write().await.clear();
         self.granted_subscriptions.write().await.clear();
         self.seen_retained.write().await.clear();
         let pending = self.subscription_requests.lock().await.take_all();
         for request in pending {
-            request.fail("MQTT 连接已关闭，操作未完成");
+            request.fail("MQTT connection closed; operation did not complete");
         }
         let mut pending_publishes = self.publish_requests.lock().await.take_all();
         for publish in &mut pending_publishes {
-            publish.fail("MQTT 连接已关闭，发布操作未完成");
+            publish.fail("MQTT connection closed; publish did not complete");
         }
 
         if let Err(err) = self.backend.disconnect().await {
-            log::warn!("MQTT DISCONNECT 请求发送失败: {err}");
+            log::warn!("Failed to send MQTT DISCONNECT request: {err}");
         }
 
         let mut handle_lock = self.event_loop_handle.write().await;
@@ -1214,7 +1226,7 @@ impl MqttClient {
                     let _ = result;
                 }
                 _ = tokio::time::sleep(Duration::from_secs(5)) => {
-                    log::warn!("MQTT 事件循环未在 5 秒内退出，正在强制中止");
+                    log::warn!("MQTT event loop did not exit within 5 seconds; aborting");
                     self.shutdown_notify.notify_waiters();
                     handle.abort();
                     let _ = handle.await;
@@ -1245,14 +1257,14 @@ impl MqttBackendClient {
         match self {
             MqttBackendClient::V4(client) => {
                 if no_local {
-                    return Err("MQTT 3.x 不支持 No Local 订阅选项".to_string());
+                    return Err("MQTT 3.x does not support the No Local subscription option".to_string());
                 }
-                client.subscribe(topic, qos).await.map_err(|e| format!("订阅 topic 失败: {e}"))
+                client.subscribe(topic, qos).await.map_err(|e| format!("Failed to subscribe to topic: {e}"))
             }
             MqttBackendClient::V5(client) => {
                 let mut filter = MqttV5Filter::new(topic.to_string(), qos_v4_to_v5(qos));
                 filter.nolocal = no_local;
-                client.subscribe_many([filter]).await.map_err(|e| format!("订阅 topic 失败: {e}"))
+                client.subscribe_many([filter]).await.map_err(|e| format!("Failed to subscribe to topic: {e}"))
             }
         }
     }
@@ -1260,10 +1272,10 @@ impl MqttBackendClient {
     async fn unsubscribe(&self, topic: &str) -> Result<(), String> {
         match self {
             MqttBackendClient::V4(client) => {
-                client.unsubscribe(topic).await.map_err(|e| format!("取消订阅 topic 失败: {e}"))
+                client.unsubscribe(topic).await.map_err(|e| format!("Failed to unsubscribe from topic: {e}"))
             }
             MqttBackendClient::V5(client) => {
-                client.unsubscribe(topic).await.map_err(|e| format!("取消订阅 topic 失败: {e}"))
+                client.unsubscribe(topic).await.map_err(|e| format!("Failed to unsubscribe from topic: {e}"))
             }
         }
     }
@@ -1271,19 +1283,23 @@ impl MqttBackendClient {
     async fn publish(&self, topic: &str, qos: QoSV4, retain: bool, payload: Vec<u8>) -> Result<(), String> {
         match self {
             MqttBackendClient::V4(client) => {
-                client.publish(topic, qos, retain, payload).await.map_err(|e| format!("发布消息失败: {e}"))
+                client.publish(topic, qos, retain, payload).await.map_err(|e| format!("Failed to publish message: {e}"))
             }
             MqttBackendClient::V5(client) => client
                 .publish(topic, qos_v4_to_v5(qos), retain, payload)
                 .await
-                .map_err(|e| format!("发布消息失败: {e}")),
+                .map_err(|e| format!("Failed to publish message: {e}")),
         }
     }
 
     async fn disconnect(&self) -> Result<(), String> {
         match self {
-            MqttBackendClient::V4(client) => client.disconnect().await.map_err(|e| format!("断开 MQTT 连接失败: {e}")),
-            MqttBackendClient::V5(client) => client.disconnect().await.map_err(|e| format!("断开 MQTT 连接失败: {e}")),
+            MqttBackendClient::V4(client) => {
+                client.disconnect().await.map_err(|e| format!("Failed to disconnect MQTT: {e}"))
+            }
+            MqttBackendClient::V5(client) => {
+                client.disconnect().await.map_err(|e| format!("Failed to disconnect MQTT: {e}"))
+            }
         }
     }
 }
@@ -1339,20 +1355,20 @@ fn build_transport(
 
 fn certificate_tls_configuration(auth: &MqttAuth, mode: MqttTlsVerificationMode) -> Result<TlsConfiguration, String> {
     let MqttAuth::Certificate { ca_cert_path, client_cert_path, client_key_path, .. } = auth else {
-        return Err("MQTT 证书认证配置无效".to_string());
+        return Err("Invalid MQTT certificate authentication configuration".to_string());
     };
     let client_cert_path = client_cert_path.as_deref().filter(|path| !path.trim().is_empty());
     let client_key_path = client_key_path.as_deref().filter(|path| !path.trim().is_empty());
 
     let mut root_cert_store = rustls::RootCertStore::empty();
     if let Some(ca_cert_path) = ca_cert_path.as_deref().filter(|path| !path.trim().is_empty()) {
-        let file = File::open(ca_cert_path).map_err(|e| format!("读取 MQTT CA 证书失败: {e}"))?;
+        let file = File::open(ca_cert_path).map_err(|e| format!("Failed to read MQTT CA certificate: {e}"))?;
         let certs = rustls_pemfile::certs(&mut BufReader::new(file))
             .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| format!("解析 MQTT CA 证书失败: {e}"))?;
+            .map_err(|e| format!("Failed to parse MQTT CA certificate: {e}"))?;
         let (added, _) = root_cert_store.add_parsable_certificates(certs);
         if added == 0 {
-            return Err("MQTT CA 证书文件不包含有效证书".to_string());
+            return Err("MQTT CA certificate file contains no valid certificate".to_string());
         }
     } else {
         root_cert_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
@@ -1371,23 +1387,31 @@ fn certificate_tls_configuration(auth: &MqttAuth, mode: MqttTlsVerificationMode)
     };
     let config = match (client_cert_path, client_key_path) {
         (None, None) => builder.with_no_client_auth(),
-        (None, Some(_)) => return Err("MQTT 证书认证缺少客户端证书路径".to_string()),
-        (Some(_), None) => return Err("MQTT 证书认证缺少客户端私钥路径".to_string()),
+        (None, Some(_)) => {
+            return Err("MQTT certificate authentication is missing the client certificate path".to_string())
+        }
+        (Some(_), None) => {
+            return Err("MQTT certificate authentication is missing the client private key path".to_string())
+        }
         (Some(client_cert_path), Some(client_key_path)) => {
-            let cert_file = File::open(client_cert_path).map_err(|e| format!("读取 MQTT 客户端证书失败: {e}"))?;
+            let cert_file =
+                File::open(client_cert_path).map_err(|e| format!("Failed to read MQTT client certificate: {e}"))?;
             let certs = rustls_pemfile::certs(&mut BufReader::new(cert_file))
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| format!("解析 MQTT 客户端证书失败: {e}"))?;
+                .map_err(|e| format!("Failed to parse MQTT client certificate: {e}"))?;
             if certs.is_empty() {
-                return Err("MQTT 客户端证书文件不包含有效证书".to_string());
+                return Err("MQTT client certificate file contains no valid certificate".to_string());
             }
-            let key_file = File::open(client_key_path).map_err(|e| format!("读取 MQTT 客户端私钥失败: {e}"))?;
+            let key_file =
+                File::open(client_key_path).map_err(|e| format!("Failed to read MQTT client private key: {e}"))?;
             let mut key_reader = BufReader::new(key_file);
             let key = rustls_pemfile::private_key(&mut key_reader)
-                .map_err(|e| format!("解析 MQTT 客户端私钥失败: {e}"))?
-                .ok_or("MQTT 客户端私钥文件不包含有效私钥")?;
+                .map_err(|e| format!("Failed to parse MQTT client private key: {e}"))?
+                .ok_or("MQTT client private key file contains no valid private key")?;
             let key = super::tls_key::normalize_client_private_key_for_rustls(key);
-            builder.with_client_auth_cert(certs, key).map_err(|e| format!("构建 MQTT 客户端 TLS 配置失败: {e}"))?
+            builder
+                .with_client_auth_cert(certs, key)
+                .map_err(|e| format!("Failed to build MQTT client TLS configuration: {e}"))?
         }
     };
     Ok(TlsConfiguration::from(config))
@@ -1552,34 +1576,34 @@ async fn remove_subscription(subscriptions: &RwLock<Vec<(String, MqttQoS)>>, top
 
 fn validate_topic_length_and_content(topic: &str, action: &str) -> Result<(), String> {
     if topic.is_empty() {
-        return Err(format!("{action}主题不能为空，请输入有效的 MQTT 主题"));
+        return Err(format!("{action} topic cannot be empty; enter a valid MQTT topic"));
     }
     if topic.contains('\0') {
-        return Err(format!("{action}主题不能包含空字符"));
+        return Err(format!("{action} topic cannot contain null characters"));
     }
     if topic.len() > u16::MAX as usize {
-        return Err(format!("{action}主题过长，UTF-8 编码后不能超过 65535 字节"));
+        return Err(format!("{action} topic is too long; it must not exceed 65535 bytes in UTF-8"));
     }
     Ok(())
 }
 
 fn validate_topic_filter(topic: &str) -> Result<(), String> {
-    validate_topic_length_and_content(topic, "订阅")?;
+    validate_topic_length_and_content(topic, "Subscription")?;
     if !valid_filter(topic) {
-        return Err("订阅主题格式无效：通配符 + 必须独占一个层级，通配符 # 必须独占最后一个层级".to_string());
+        return Err("Invalid subscription topic: wildcard + must occupy a whole level, and wildcard # must occupy the whole last level".to_string());
     }
     Ok(())
 }
 
 fn validate_publish_topic(topic: &str) -> Result<(), String> {
-    validate_topic_length_and_content(topic, "发布")?;
+    validate_topic_length_and_content(topic, "Publish")?;
     if !valid_topic(topic) {
-        return Err("发布主题不能包含通配符 # 或 +，请填写一个具体主题".to_string());
+        return Err("Publish topic cannot contain wildcards # or +; enter a specific topic".to_string());
     }
     Ok(())
 }
 
-/// 将 topic 路径插入到树结构中
+/// Inserts a topic path into the tree
 fn insert_topic_into_tree(root: &mut MqttTopicNode, topic: &str) {
     let (path_prefix, visible_topic) = topic.strip_prefix('/').map_or(("", topic), |path| ("/", path));
     let segments: Vec<&str> = visible_topic.split('/').collect();
@@ -1616,7 +1640,7 @@ fn sort_topic_tree(node: &mut MqttTopicNode) {
     }
 }
 
-/// 简单 topic 通配符匹配（支持 + 和 #）
+/// Simple topic wildcard matching (supports + and #)
 fn topic_matches_filter(topic: &str, filter: &str) -> bool {
     let topic_segments: Vec<&str> = topic.split('/').collect();
     let filter_segments: Vec<&str> = filter.split('/').collect();
@@ -1697,7 +1721,7 @@ mod tests {
         assert!(validate_publish_topic("/device/ctrl/1219000213/set").is_ok());
         assert_eq!(
             validate_publish_topic("/device/ctrl/1219000213/#").unwrap_err(),
-            "发布主题不能包含通配符 # 或 +，请填写一个具体主题"
+            "Publish topic cannot contain wildcards # or +; enter a specific topic"
         );
         assert!(validate_topic_filter("/device/ctrl/1219000213/#").is_ok());
         assert!(validate_topic_filter("/device/+/status").is_ok());
@@ -1730,7 +1754,7 @@ mod tests {
         assert_eq!(plan.backend, MqttBackendKind::V5);
         match plan.transport {
             Transport::Wss(TlsConfiguration::Rustls(_)) => {}
-            _ => panic!("tlsSkipVerify 应使用显式 Rustls 自定义校验器"),
+            _ => panic!("tlsSkipVerify should use an explicit custom Rustls verifier"),
         }
 
         Ok(())
@@ -1781,7 +1805,7 @@ mod tests {
             (TlsConfiguration::Rustls(first), TlsConfiguration::Rustls(second)) => {
                 assert!(Arc::ptr_eq(&first, &second));
             }
-            _ => panic!("verified TLS 应复用显式 Rustls 配置"),
+            _ => panic!("verified TLS should reuse the explicit Rustls config"),
         }
     }
 
@@ -1853,8 +1877,8 @@ mod tests {
                 .err()
                 .unwrap();
 
-        assert_eq!(missing_cert_error, "MQTT 证书认证缺少客户端证书路径");
-        assert_eq!(missing_key_error, "MQTT 证书认证缺少客户端私钥路径");
+        assert_eq!(missing_cert_error, "MQTT certificate authentication is missing the client certificate path");
+        assert_eq!(missing_key_error, "MQTT certificate authentication is missing the client private key path");
     }
 
     #[test]
@@ -1953,7 +1977,7 @@ mod tests {
 
             let tcp_verified =
                 build_transport(MqttTransport::Tcp, Some(MqttTlsVerificationMode::VerifyServerCert), &auth)
-                    .unwrap_or_else(|e| panic!("{file_name} (VerifyServerCert) 应成功构建 mTLS 配置: {e}"));
+                    .unwrap_or_else(|e| panic!("{file_name} (VerifyServerCert) should build an mTLS config: {e}"));
             assert!(matches!(tcp_verified, Transport::Tls(TlsConfiguration::Rustls(_))));
 
             let wss_insecure = build_transport(
@@ -1961,7 +1985,7 @@ mod tests {
                 Some(MqttTlsVerificationMode::SkipServerCertVerification),
                 &auth,
             )
-            .unwrap_or_else(|e| panic!("{file_name} (SkipServerCertVerification) 应成功构建 mTLS 配置: {e}"));
+            .unwrap_or_else(|e| panic!("{file_name} (SkipServerCertVerification) should build an mTLS config: {e}"));
             assert!(matches!(wss_insecure, Transport::Wss(TlsConfiguration::Rustls(_))));
         }
     }
@@ -1993,7 +2017,7 @@ mod tests {
             client_key_path: Some(key_path.to_string_lossy().into_owned()),
         };
 
-        // 1. 无效 DER 私钥应保留 rustls 原有错误前缀与详情
+        // 1. An invalid DER private key keeps the original rustls error prefix and details
         let invalid_key_path = temp.path().join("invalid.key");
         std::fs::write(&invalid_key_path, encode_pem("PRIVATE KEY", &[0x30, 0x03, 0x01, 0x02, 0x03])).unwrap();
         let invalid_err =
@@ -2001,12 +2025,12 @@ mod tests {
                 .err()
                 .unwrap();
         assert!(
-            invalid_err.starts_with("构建 MQTT 客户端 TLS 配置失败:")
+            invalid_err.starts_with("Failed to build MQTT client TLS configuration:")
                 && invalid_err.contains("failed to parse private key as RSA, ECDSA, or EdDSA"),
             "unexpected error for invalid DER key: {invalid_err}"
         );
 
-        // 2. 公钥点与私钥标量不一致的 EC PKCS#8 应继续被拒绝
+        // 2. An EC PKCS#8 key whose public point doesn't match its private scalar is still rejected
         let mismatched_key_path = temp.path().join("mismatched.key");
         let mismatched_der = encode_ec_pkcs8_v1_der(TestEcCurve::P256, &p256_scalar, false, Some(&other_public_key));
         std::fs::write(&mismatched_key_path, encode_pem("PRIVATE KEY", &mismatched_der)).unwrap();
@@ -2015,11 +2039,11 @@ mod tests {
                 .err()
                 .unwrap();
         assert!(
-            mismatched_err.starts_with("构建 MQTT 客户端 TLS 配置失败:"),
+            mismatched_err.starts_with("Failed to build MQTT client TLS configuration:"),
             "unexpected error for mismatched EC key: {mismatched_err}"
         );
 
-        // 3. PKCS#8 加密私钥应保留"不包含有效私钥"错误路径
+        // 3. An encrypted PKCS#8 private key keeps the "contains no valid private key" error path
         let encrypted_pkcs8_path = temp.path().join("encrypted-pkcs8.key");
         std::fs::write(
             &encrypted_pkcs8_path,
@@ -2030,9 +2054,9 @@ mod tests {
             certificate_tls_configuration(&make_auth(&encrypted_pkcs8_path), MqttTlsVerificationMode::VerifyServerCert)
                 .err()
                 .unwrap();
-        assert_eq!(encrypted_pkcs8_err, "MQTT 客户端私钥文件不包含有效私钥");
+        assert_eq!(encrypted_pkcs8_err, "MQTT client private key file contains no valid private key");
 
-        // 4. 传统 PEM 加密头私钥应保留 PEM 解析错误路径
+        // 4. A private key with a legacy PEM encryption header keeps the PEM parse error path
         let legacy_encrypted_path = temp.path().join("legacy-encrypted.key");
         std::fs::write(
             &legacy_encrypted_path,
@@ -2046,7 +2070,7 @@ mod tests {
         .err()
         .unwrap();
         assert!(
-            legacy_encrypted_err.starts_with("解析 MQTT 客户端私钥失败:"),
+            legacy_encrypted_err.starts_with("Failed to parse MQTT client private key:"),
             "unexpected error for legacy encrypted PEM: {legacy_encrypted_err}"
         );
     }
@@ -2078,7 +2102,7 @@ mod tests {
         config.connect_timeout_secs = 1;
 
         let error = crate::mqtt::service::test_connection(&config).await.unwrap_err();
-        assert!(error.contains("连接超时"), "unexpected error: {error}");
+        assert!(error.contains("connection timed out"), "unexpected error: {error}");
 
         await_broker(broker).await;
     }
@@ -2205,7 +2229,7 @@ mod tests {
         let request = publish_request("device/failure", "not-confirmed", MqttQoS::AtLeastOnce);
 
         let error = client.publish(&request).await.unwrap_err();
-        assert!(error.contains("发布消息未完成"), "unexpected error: {error}");
+        assert!(error.contains("Publish did not complete"), "unexpected error: {error}");
         assert!(client.get_messages(None, 10).await.is_empty());
 
         drop(client);
@@ -2267,8 +2291,8 @@ mod tests {
         tracker.mark_outgoing(7);
 
         let mut failed = tracker.take_for_connection_loss();
-        failed[0].fail("连接中断");
-        assert_eq!(old_result.try_recv().unwrap(), Err("连接中断".to_string()));
+        failed[0].fail("connection interrupted");
+        assert_eq!(old_result.try_recv().unwrap(), Err("connection interrupted".to_string()));
 
         let (new_completion, mut new_result) = oneshot::channel();
         tracker.queue(QoSV4::AtLeastOnce, test_message("new"), new_completion);
@@ -2308,7 +2332,7 @@ mod tests {
         let client = MqttClient::connect(config).await.unwrap();
 
         let error = client.subscribe("device/rejected/#", MqttQoS::AtMostOnce, false).await.unwrap_err();
-        assert!(error.contains("拒绝"), "unexpected error: {error}");
+        assert!(error.contains("rejected"), "unexpected error: {error}");
         assert!(client.list_topics().await.is_empty());
 
         client.disconnect().await;
@@ -2526,7 +2550,7 @@ mod tests {
         let handle = tokio::spawn(async move {
             let (mut stream, _) = listener.accept().await.unwrap();
             read_mqtt_frame(&mut stream).await.unwrap();
-            // CONNACK 的 Maximum Packet Size 属性将 broker 接收上限设为 32 字节。
+            // The CONNACK Maximum Packet Size property sets the broker's receive limit to 32 bytes.
             stream.write_all(&[0x20, 0x08, 0x00, 0x00, 0x05, 0x27, 0x00, 0x00, 0x00, 0x20]).await.unwrap();
             expect_stream_closed(&mut stream).await;
         });

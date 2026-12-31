@@ -8,23 +8,23 @@ import (
 	"time"
 )
 
-// OCI（thick）连接的 DSN 构造。
+// DSN construction for OCI (thick) connections.
 //
-// 这里不导入 godror、也没有构建标记：除字符串拼装外没有任何依赖，因此
-// thin 构建与 CI 的常规 `go test` 都能覆盖这些规则。真正加载 Oracle
-// 客户端的部分在 oci.go（构建标记 oci）。
+// No godror import and no build tag: this is pure string assembly, so
+// the thin build and CI's regular `go test` cover these rules. The part that actually loads the Oracle
+// client is in oci.go (build tag oci).
 
-// buildOCIDSN 把 DBX 传来的连接信息归一成 godror 的连接串。
+// buildOCIDSN normalises DBX's connection details into a godror connection string.
 //
-// 采用 godror 的 logfmt 形式（含 `connectString=` 即按参数串解析）：
-// 只有 URL 与 logfmt 形式会解析参数，旧式的 `user/pass@connectString` 不会，
-// 而我们需要下传 timezone（godror 要求显式声明连接时区，否则取 TIMESTAMP
-// WITH LOCAL TIME ZONE 时无法判断换算基准）。取数批量是 per-statement 选项，
-// godror 的 DSN 解析器没有 prefetchRows/fetchArraySize 键，不能放进连接串。
+// It uses godror's logfmt form (anything containing `connectString=` is parsed as parameters):
+// only the URL and logfmt forms parse parameters, the old `user/pass@connectString` form does not,
+// and we must pass timezone (godror requires an explicit connection time zone, otherwise it cannot tell
+// how to convert TIMESTAMP WITH LOCAL TIME ZONE). Fetch batch size is a per-statement option;
+// godror's DSN parser has no prefetchRows/fetchArraySize keys, so it cannot go in the connection string.
 //
-// 进程级设置仍由 DBX 注入的启动环境提供：Instant Client 目录在 PATH 上，
-// TNS_ADMIN 指向 tnsnames.ora 所在目录 —— 两者都在 agent 进程启动时确定，
-// 连接建立之后无法更改。
+// Process-level settings still come from the launch environment DBX injects: the Instant Client directory is on PATH,
+// and TNS_ADMIN points to the directory holding tnsnames.ora. Both are fixed when the agent process starts
+// and cannot change after connecting.
 func buildOCIDSN(params connectParams) (string, error) {
 	check := params
 	check.DriverProfile = "oci"
@@ -36,8 +36,8 @@ func buildOCIDSN(params connectParams) (string, error) {
 		return "", errors.New("OCI connection requires a host with a service name, or a TNS alias")
 	}
 	if timeoutApplies {
-		// godror 的 Ping/Open 只认连接串里的超时，不认 context deadline，
-		// 因此（没有自带 Oracle Net 超时的）描述符必须带上用户配置的预算。
+		// godror's Ping/Open honour only the timeout in the connection string, not the context deadline,
+		// so descriptors (without their own Oracle Net timeout) must carry the user's configured budget.
 		if secs := int(params.effectiveConnectTimeout(0) / time.Second); secs > 0 {
 			target = withOCIDescriptorConnectTimeout(target, secs)
 		}
@@ -47,8 +47,8 @@ func buildOCIDSN(params connectParams) (string, error) {
 		"user=" + ociLogfmtValue(params.Username),
 		"password=" + ociLogfmtValue(params.Password),
 	}
-	// 会话时区由客户端（OCI/NLS）确定，显式告知 godror 以本地时区换算，
-	// 消除 “SESSIONTIMEZONE 与 SYSTIMESTAMP 不一致” 的告警。
+	// The session time zone is set by the client (OCI/NLS); tell godror explicitly to convert with the local zone,
+	// which silences the "SESSIONTIMEZONE differs from SYSTIMESTAMP" warning.
 	fields = append(fields, "timezone="+ociLogfmtValue("Local"))
 	if params.SysDBA {
 		fields = append(fields, "sysdba=1")
@@ -56,16 +56,16 @@ func buildOCIDSN(params connectParams) (string, error) {
 	return strings.Join(fields, " "), nil
 }
 
-// ociConnectTarget 返回 OCI 连接目标：完整连接描述符或 TNS 别名。
+// ociConnectTarget returns the OCI connect target: a full connect descriptor or a TNS alias.
 //
-// 第二个返回值表示目标是否可以追加 CONNECT_TIMEOUT。TNS 别名做不到
-// （别名不能携带 Easy Connect 参数，其超时由 tnsnames.ora/Oracle Net 决定），
-// 其余形式：DBX 自建的描述符，以及用户提供的单个 (DESCRIPTION=...) 描述符，
-// 都可以在未显式声明 CONNECT_TIMEOUT 时补上用户配置的预算；
-// (DESCRIPTION_LIST=...)、带 Easy Connect 参数或已声明超时的描述符保持原样。
+// The second return value says whether CONNECT_TIMEOUT can be appended. A TNS alias cannot
+// (aliases cannot carry Easy Connect parameters; their timeout comes from tnsnames.ora/Oracle Net).
+// The other forms, descriptors DBX builds and a single user-supplied (DESCRIPTION=...) descriptor,
+// get the user's configured budget when they do not declare CONNECT_TIMEOUT themselves;
+// (DESCRIPTION_LIST=...), descriptors with Easy Connect parameters or a declared timeout stay as they are.
 //
-// 优先使用 DBX 下发的连接串（oci8 或 thin 形式，两种都按同一套规则解析），
-// 没有连接串时退回 host + port + 服务名，保证手工构造的连接也能用。
+// Prefer the connection string DBX sends (oci8 or thin form, both parsed by the same rules);
+// without one, fall back to host + port + service name so hand-built connections work too.
 func ociConnectTarget(params connectParams) (string, bool) {
 	info := parseOracleJDBCURL(params.ConnectionString)
 	switch info.Kind {
@@ -90,10 +90,10 @@ func ociConnectTarget(params connectParams) (string, bool) {
 	return ociDescriptor(host, port, "SERVICE_NAME", database), true
 }
 
-// withOCIDescriptorConnectTimeout 在 DESCRIPTION 层追加 CONNECT_TIMEOUT，
-// 等价于 Easy Connect 的 connect_timeout；只处理单个 DESCRIPTION 描述符，
-// 已声明该参数或带 Easy Connect 参数的目标保持原样。Oracle Net 允许在
-// 参数名与等号周围加空白，因此按语法而非固定字符串识别。
+// withOCIDescriptorConnectTimeout appends CONNECT_TIMEOUT at the DESCRIPTION level,
+// equivalent to Easy Connect's connect_timeout. It only handles a single DESCRIPTION descriptor;
+// targets that already declare it or carry Easy Connect parameters stay as they are. Oracle Net allows
+// whitespace around the parameter name and equals sign, so it is matched by syntax, not a fixed string.
 func withOCIDescriptorConnectTimeout(descriptor string, secs int) string {
 	trimmed := strings.TrimSpace(descriptor)
 	if secs <= 0 || !strings.HasSuffix(trimmed, ")") || !oracleOCIDescriptionPrefixRegexp.MatchString(trimmed) {
@@ -117,9 +117,9 @@ func ociDescriptor(host string, port int, key, value string) string {
 	)
 }
 
-// ociLogfmtValue 按 logfmt 规则给值加引号并转义反斜杠、引号与换行/制表符。
-// 只做这些可预测的转义（不用 strconv.Quote 的 \xNN/\uNNNN 形式），
-// 因为 godror 侧的解码器只认常见的反斜杠转义。
+// ociLogfmtValue quotes a value per logfmt rules and escapes backslashes, quotes and newlines/tabs.
+// Only these predictable escapes are used (not strconv.Quote's \xNN/\uNNNN forms),
+// because godror's decoder only understands the common backslash escapes.
 func ociLogfmtValue(value string) string {
 	replacer := strings.NewReplacer(
 		`\`, `\\`,

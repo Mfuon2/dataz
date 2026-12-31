@@ -76,13 +76,17 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+// Helvetica AFM advance widths (/1000 em), ASCII 0x20–0x7E. Widths below the
+// real glyph advance make the following CJK run overlap the ASCII tail (#17053).
+const HELVETICA_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 222, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611,
+  278, 278, 278, 469, 556, 222, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+] as const;
+
 function charWidth(char: string, size: number): number {
   const code = char.codePointAt(0) ?? 0;
   if (code >= 128) return size;
-  if ("ilj.,:;!'|".includes(char)) return size * 0.28;
-  if (char === " ") return size * 0.28;
-  if ("mwMW@%".includes(char)) return size * 0.78;
-  return size * 0.52;
+  return (HELVETICA_WIDTHS[code - 0x20] ?? 556) * size * 0.001;
 }
 
 function textWidth(text: string, size: number): number {
@@ -120,7 +124,7 @@ function coverPage(layout: DictionaryLayout, page: { width: number; height: numb
     y -= titleSize + 6;
   }
   y -= 4;
-  const second = layout.subtitle.trim() || "数据字典";
+  const second = layout.subtitle.trim() || "Data dictionary";
   commands.push(textOp(margin, y, layout.headingSize + 6, second, BROWN));
   y -= layout.headingSize + 28;
   const meta = [layout.header, layout.remarks, layout.coverFooter].filter((line) => line && line !== layout.title && line !== second);
@@ -153,8 +157,8 @@ function rotatedFill(x: number, y: number, width: number, height: number, degree
   return `q ${color} rg ${num(cos)} ${num(sin)} ${num(-sin)} ${num(cos)} ${num(x)} ${num(y)} cm 0 0 ${num(width)} ${num(height)} re f Q`;
 }
 
-function introHeading(labels: DataDictionaryLabels): string {
-  return labels.contentsHeading === "目录" ? "1. 引言" : "1. Introduction";
+function introHeading(_labels: DataDictionaryLabels): string {
+  return "1. Introduction";
 }
 
 function tocFor(labels: DataDictionaryLabels, tables: DictionaryTable[], placed: PlacedObject[], introPages: number): TocEntry[] {

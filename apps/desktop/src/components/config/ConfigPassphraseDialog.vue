@@ -30,20 +30,20 @@ const dialogOpen = computed({
 const passphrase = ref("");
 const passphraseConfirm = ref("");
 const error = ref("");
-// 密码短语输入框组件引用，打开对话框时用于手动聚焦
+// Passphrase input component ref, used to focus manually when the dialog opens
 const passphraseInput = ref<InstanceType<typeof PasswordInput> | null>(null);
 
 watch(
   dialogOpen,
   async (open) => {
     if (!open) return;
-    // 导出模式回显本次会话上次使用的密码短语（仅内存保存，不落盘）；导入模式始终从空开始
+    // Export mode prefills the passphrase last used this session (memory only, never persisted); import mode always starts empty
     const remembered = props.mode === "export" ? getRememberedExportPassphrase() : "";
     passphrase.value = remembered;
     passphraseConfirm.value = remembered;
     error.value = "";
     await nextTick();
-    // 手动聚焦并把光标定位到末尾，避免新输入插到回显内容前面
+    // Focus manually and move the cursor to the end so new input isn't inserted before the prefilled text
     const inputEl = passphraseInput.value?.$el?.querySelector("input");
     inputEl?.focus();
     const length = String(inputEl?.value ?? "").length;
@@ -74,7 +74,7 @@ const displayError = computed(() => error.value || props.externalError || "");
 
 <template>
   <Dialog v-model:open="dialogOpen">
-    <!-- initial-focus=false：禁用默认自动聚焦，改由打开对话框时的手动聚焦把光标定位到回显内容末尾 -->
+    <!-- initial-focus=false: disable the default autofocus; focusing manually on open puts the cursor at the end of the prefilled text -->
     <DialogContent class="sm:max-w-[440px]" :initial-focus="false">
       <DialogHeader>
         <DialogTitle class="flex items-center gap-2">

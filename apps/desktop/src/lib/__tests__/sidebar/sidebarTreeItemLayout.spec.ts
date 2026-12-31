@@ -43,7 +43,7 @@ describe("sidebar tree item layout", () => {
 
   it("lets a table name consume the available row width before truncating when aligned", () => {
     expect(treeLabelWidthClass({ fullWidth: false, hasTrailingComment: true, alignLeading: true })).toBe("min-w-0 flex-1 truncate");
-    // inline/right 模式 label 不撑满，让 comment 紧跟
+    // In inline/right mode the label does not stretch, so the comment follows it directly
     expect(treeLabelWidthClass({ fullWidth: false, hasTrailingComment: true, alignLeading: false })).toBe("min-w-0 shrink truncate");
   });
 

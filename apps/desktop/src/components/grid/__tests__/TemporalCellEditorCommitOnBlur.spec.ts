@@ -17,8 +17,8 @@ function mountEditor() {
   const onSave = vi.fn();
   const host = document.createElement("div");
   document.body.append(host);
-  // 与值编辑器面板相同的挂载形态：variant="inline"、commitOnClose 默认 true、
-  // 同一实例持续挂载不卸载（#10667）。
+  // Mounted the same way as the value editor panel: variant="inline", commitOnClose defaults to true,
+  // and the same instance stays mounted (#10667).
   const Root = defineComponent({
     setup() {
       return () =>
@@ -85,11 +85,11 @@ describe("TemporalCellEditor blur commit (value editor, #10667)", () => {
     expect(onCommit).toHaveBeenCalledTimes(1);
     await nextTick();
 
-    // Enter 提交后紧随的 blur 不能再提交一次（closeHandled 闩锁）。
+    // The blur right after an Enter commit must not commit again (closeHandled latch).
     blurInput(input);
     expect(onCommit).toHaveBeenCalledTimes(1);
 
-    // 用户重新输入即解除闩锁，之后的失焦提交要重新生效。
+    // New user input releases the latch, so later blur commits take effect again.
     typeValue(input, "2027-07-08 09:10:11");
     blurInput(input);
     expect(onCommit).toHaveBeenCalledTimes(2);

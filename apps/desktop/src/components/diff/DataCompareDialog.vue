@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tableReads } from "@/lib/metadata/tableMetadataReads";
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { DynamicScroller, DynamicScrollerItem } from "vue-virtual-scroller";
 import { createBoundedTextPreview } from "@/lib/common/boundedTextPreview";
@@ -57,6 +58,7 @@ import { ArrowLeftRight, CheckSquare, ChevronDown, ChevronRight, Copy, Download,
 const PREVIEW_LIMIT_OPTIONS = [50, 100, 200, 500];
 const SYNC_EXECUTE_BATCH_SIZE = 500;
 const DIFF_ROW_MIN_HEIGHT = 64;
+const SIDE_BY_SIDE_DIFF_ROW_MIN_HEIGHT = 112;
 const DIFF_LIST_MAX_HEIGHT = 288;
 const SQL_PREVIEW_MAX_CHARACTERS = 8192;
 const SQL_PREVIEW_MAX_LINES = 200;
@@ -127,6 +129,8 @@ const syncErrors = ref<{ sql: string; error: string }[]>([]);
 const showAdded = ref(true);
 const showRemoved = ref(true);
 const showModified = ref(true);
+const sideBySideDiff = ref(false);
+const diffRowMinHeight = computed(() => (sideBySideDiff.value ? SIDE_BY_SIDE_DIFF_ROW_MIN_HEIGHT : DIFF_ROW_MIN_HEIGHT));
 
 /**
  * Explicit match columns per source table. An absent entry means "auto": the
@@ -389,7 +393,7 @@ async function fetchTableColumns(table: string): Promise<CompareKeyColumnOption[
   const generation = columnMetadataGeneration;
   loadingColumnTables.value = [...loadingColumnTables.value, table];
   try {
-    const columns = (await api.getColumns(connectionId, database, schema, table)) as CompareKeyColumnOption[];
+    const columns = (await tableReads.getColumns(connectionId, database, schema, table)) as CompareKeyColumnOption[];
     if (generation !== columnMetadataGeneration) return [];
     tableColumns.value = { ...tableColumns.value, [table]: columns };
     delete tableColumnErrors.value[table];
@@ -949,35 +953,35 @@ function toggleShowAll(table: DataCompareTableResult, kind: DiffKind) {
   table.showAll[kind] = !table.showAll[kind];
 }
 
-/** 是否存在可导出的差异：至少一张表比对成功且带有 added/removed/modified 行。 */
+/** Whether there are exportable differences: at least one table compared successfully with added/removed/modified rows. */
 const canExportDiffs = computed(() => batchResults.value.some((item) => item.status === "different" && item.columns.length > 0 && (item.diff.added.length > 0 || item.diff.removed.length > 0 || item.diff.modified.length > 0)));
 
 /**
- * 按列名取差异行的单元格值：added/removed 行的整行值分散在 `values` 与
- * `keyValues` 两个 Record 里（键列不进 values），取不到时回退键值，最后兜底
- * null，保证导出行与列头逐列对齐。
+ * Get a diff row's cell value by column name: added/removed rows spread their values across the `values` and
+ * `keyValues` Records (key columns aren't in values); fall back to the key value, then
+ * null, so exported rows line up column by column with the header.
  */
 function compareRowCellValue(values: Record<string, DataCompareCellValue>, keyValues: Record<string, DataCompareCellValue>, column: string): DataCompareCellValue {
   const value = values[column] ?? keyValues[column];
   return value === undefined ? null : value;
 }
 
-/** modified 行导出源库整行；变更明细单独汇总在行尾的「变更明细」列。 */
+/** modified rows export the whole source row; change details go in a separate "Change details" column at the end. */
 function compareModifiedRowCellValue(row: DataCompareModifiedRow, column: string): DataCompareCellValue {
   const value = row.sourceValues[column] ?? row.keyValues[column];
   return value === undefined ? null : value;
 }
 
-/** 变更明细文案：`列名: 源值 => 目标值`，多字段用分号连接，便于离线核对。 */
+/** Change detail text: `column: source value => target value`, fields joined with semicolons, for offline checking. */
 function changedFieldsSummary(row: DataCompareModifiedRow): string {
   return row.changes.map((change) => `${change.column}: ${String(change.source ?? "")} => ${String(change.target ?? "")}`).join("; ");
 }
 
 /**
- * 把当前比对出的全部差异导出为 XLSX：每张有差异的表一个 worksheet，行首
- * 「差异类型」列区分新增/缺失/修改（文案随界面语言）；modified 行导出源库
- * 整行。注意导出的仍是预算内已比对的行，被截断舍弃的范围不会因此补全。
- * sheet 名交由写入端清洗去重（Tauri/Rust 与 Web 构建路径都有该逻辑）。
+ * Export all current differences as XLSX: one worksheet per table with differences, with a leading
+ * "Diff type" column for added/missing/modified (text follows the UI language); modified rows export the whole
+ * source row. Note this exports only rows compared within the budget; truncated ranges are not filled in.
+ * Sheet names are sanitised and deduplicated by the writer (both the Tauri/Rust and web build paths do this).
  */
 async function exportDiffResultsXlsx() {
   const tables = batchResults.value.filter((item) => item.status === "different" && item.columns.length > 0 && (item.diff.added.length > 0 || item.diff.removed.length > 0 || item.diff.modified.length > 0));
@@ -1293,6 +1297,24 @@ function formatRowValues(values: Record<string, DataCompareCellValue>): string {
       .map(([column, value]) => `${column}=${formatValue(value)}`)
       .join(", "),
   );
+}
+
+function diffRowSides(row: DataCompareRow | DataCompareModifiedRow, kind: DiffKind) {
+  if ("changes" in row) {
+    return [
+      { labelKey: "diff.target", entries: row.changes.map(({ column, target }) => [column, target] as const) },
+      { labelKey: "diff.source", entries: row.changes.map(({ column, source }) => [column, source] as const) },
+    ];
+  }
+  const entries = Object.entries(row.values);
+  return [
+    { labelKey: "diff.target", entries: kind === "removed" ? entries : [] },
+    { labelKey: "diff.source", entries: kind === "added" ? entries : [] },
+  ];
+}
+
+function formatDiffSideValue(value: DataCompareCellValue): string {
+  return value === "" ? '""' : truncateText(formatValue(value), 512);
 }
 
 function formatModifiedSummary(row: DataCompareModifiedRow): string {
@@ -1777,6 +1799,9 @@ onBeforeUnmount(() => {
                 <Button size="sm" variant="outline" class="h-7 text-xs" :class="showRemoved ? 'border-primary' : ''" @click="showRemoved = !showRemoved"> {{ t("diff.removed") }} · {{ totalRemoved }} </Button>
                 <Button size="sm" variant="outline" class="h-7 text-xs" :class="showModified ? 'border-primary' : ''" @click="showModified = !showModified"> {{ t("diff.modified") }} · {{ totalModified }} </Button>
                 <span class="flex-1" />
+                <Button size="sm" variant="outline" class="h-7 text-xs" :aria-pressed="sideBySideDiff" :class="{ 'border-primary': sideBySideDiff }" @click="sideBySideDiff = !sideBySideDiff">
+                  {{ t("dataCompare.sideBySideDiff") }}
+                </Button>
                 <Select v-model="detailPreviewLimit">
                   <SelectTrigger class="h-7 w-32 text-xs">
                     <SelectValue />
@@ -1894,7 +1919,14 @@ onBeforeUnmount(() => {
                       </Button>
                     </div>
 
-                    <DynamicScroller :items="rowsForDisplay(item, kind)" :min-item-size="DIFF_ROW_MIN_HEIGHT" :key-field="diffRowKey" class="max-h-72 overflow-auto" :style="{ height: `${Math.min(rowsForDisplay(item, kind).length * DIFF_ROW_MIN_HEIGHT, DIFF_LIST_MAX_HEIGHT)}px` }">
+                    <DynamicScroller
+                      :key="sideBySideDiff ? 'side-by-side' : 'summary'"
+                      :items="rowsForDisplay(item, kind)"
+                      :min-item-size="diffRowMinHeight"
+                      :key-field="diffRowKey"
+                      class="max-h-72 overflow-auto"
+                      :style="{ height: `${Math.min(rowsForDisplay(item, kind).length * diffRowMinHeight, DIFF_LIST_MAX_HEIGHT)}px` }"
+                    >
                       <template #default="{ item: row, active, index }">
                         <DynamicScrollerItem :item="row" :index="index" :active="active" :data-index="index">
                           <button type="button" class="flex w-full items-start gap-3 px-3 py-2 text-left text-xs hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-60" :disabled="!item.syncEligible" @click="toggleRowSelection(item, kind, index)">
@@ -1902,7 +1934,23 @@ onBeforeUnmount(() => {
                             <Square v-else class="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/40" />
                             <div class="min-w-0 flex-1">
                               <div class="font-mono">{{ formatKeyValues(row.keyValues) }}</div>
-                              <div class="mt-1 text-muted-foreground break-words">
+                              <div v-if="sideBySideDiff" class="mt-2 grid grid-cols-2 gap-2">
+                                <div
+                                  v-for="side in diffRowSides(row, kind)"
+                                  :key="side.labelKey"
+                                  role="group"
+                                  :aria-label="t(side.labelKey)"
+                                  class="min-w-0 rounded border px-2 py-1"
+                                  :class="side.entries.length === 0 ? 'bg-muted/30' : side.labelKey === 'diff.target' ? 'bg-red-500/10' : 'bg-green-500/10'"
+                                >
+                                  <div class="mb-1 font-medium">{{ t(side.labelKey) }}</div>
+                                  <div v-if="side.entries.length === 0" class="text-muted-foreground">{{ t("dataCompare.noRowOnSide") }}</div>
+                                  <div v-for="[column, value] in side.entries" :key="column" class="truncate font-mono" :title="formatDiffSideValue(value)">
+                                    <span class="text-muted-foreground">{{ column }}</span> {{ formatDiffSideValue(value) }}
+                                  </div>
+                                </div>
+                              </div>
+                              <div v-else class="mt-1 text-muted-foreground break-words">
                                 {{ kind === "modified" ? formatModifiedSummary(row as DataCompareModifiedRow) : formatRowValues((row as DataCompareRow).values) }}
                               </div>
                             </div>

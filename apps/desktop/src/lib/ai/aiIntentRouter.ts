@@ -130,8 +130,8 @@ const AGENT_EXECUTION_ACTIONS: ReadonlySet<AiAction> = new Set<AiAction>(["query
 // Require a nearby data target so static questions such as “查询语句的执行顺序”
 // do not authorize database I/O merely because they contain that word.
 const ZH_EXPLICIT_DATA_QUERY_RE = /(?:查询|查一下|查查|统计|汇总|合计|排行|有多少|多少条)[^。！？；]{0,24}(?:数据|记录|订单|用户|客户|日志|指标|行数|条数|数量|总数)/;
-// `执行` and `运行` are also used in static questions such as “执行顺序” and
-// “运行机制”. Only their imperative forms, or an explicit current-SQL target,
+// `执行` and `运行` also appear in static questions such as “执行顺序” (execution order) and
+// “运行机制” (how it runs). Only their imperative forms, or an explicit current-SQL target,
 // authorize the execution actions.
 const ZH_EXPLICIT_RUN_RE = /(?:执行一下|运行一下|跑一跑|跑跑|试跑|(?:执行|运行)(?:这(?:条|段)|当前|该|下列|下面|此)(?:\s*(?:SQL|语句|查询|脚本))?|(?:执行|运行)\s*(?:SQL|查询|脚本))/;
 const NARROW_EXECUTION_PHRASES_ZH = [ZH_EXPLICIT_RUN_RE, ZH_EXPLICIT_DATA_QUERY_RE];

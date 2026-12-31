@@ -75,7 +75,7 @@ async function mountGrid(databaseType: DatabaseType = "mysql", options: { rows?:
           h(
             "div",
             attrs,
-            props.items?.map((item) => slots.default?.({ item })),
+            props.items?.map((item, index) => slots.default?.({ item, index })),
           ),
     }),
   );

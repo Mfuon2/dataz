@@ -2,7 +2,7 @@
 import { createApp, defineComponent, h, nextTick, ref } from "vue";
 import { createI18n } from "vue-i18n";
 import { expect, it, vi } from "vitest";
-import zh from "@/i18n/locales/zh-CN";
+import en from "@/i18n/locales/en";
 import NativeJobDefinitionEditor from "@/components/admin/NativeJobDefinitionEditor.vue";
 import type { NativeJobDefinitionDraft } from "@/lib/database/nativeJobAdmin";
 import type { NativeJobDetails } from "@/lib/database/nativeJobs";
@@ -34,16 +34,16 @@ it("allows DM named replacement without exposing inline attachment, detach or Or
     const root = document.createElement("div");
     document.body.append(root);
     const app = createApp(NativeJobDefinitionEditor, { engine: "dameng", kind: "scheduler", details, modelValue: {} });
-    app.use(createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zh } }));
+    app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
     try {
       app.mount(root);
       await nextTick();
-      for (const label of ["程序名称", "调度名称"]) expect(root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!.disabled).toBe(!named);
-      expect([...root.querySelectorAll("button")].some((button) => button.textContent?.trim() === "选择程序")).toBe(named);
-      expect([...root.querySelectorAll("button")].some((button) => button.textContent?.trim() === "选择调度")).toBe(named);
+      for (const label of ["Program name", "Schedule name"]) expect(root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!.disabled).toBe(!named);
+      expect([...root.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Choose Program")).toBe(named);
+      expect([...root.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Choose Schedule")).toBe(named);
       expect(root.querySelector('option[value="window"]')).toBeNull();
       expect(root.querySelector('option[value="file-watcher"]')).toBeNull();
-      for (const input of root.querySelectorAll('[aria-label="程序名称"], [aria-label="调度名称"]')) {
+      for (const input of root.querySelectorAll('[aria-label="Program name"], [aria-label="Schedule name"]')) {
         expect(input.closest("div")?.textContent).not.toContain("NULL");
       }
     } finally {
@@ -87,7 +87,7 @@ it("renders advanced labels, reference choices and enum labels in Chinese while 
   const root = document.createElement("div");
   document.body.append(root);
   const app = createApp(defineComponent({ setup: () => () => h(NativeJobDefinitionEditor, { engine: "oracle", kind: "scheduler", scope, details, modelValue: draft.value, "onUpdate:modelValue": (value: NativeJobDefinitionDraft) => (draft.value = value) }) }));
-  app.use(createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zh } }));
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
   const button = (label: string) => {
     const result = [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === label);
     if (!result) throw new Error(`Missing button: ${label}`);
@@ -95,54 +95,54 @@ it("renders advanced labels, reference choices and enum labels in Chinese while 
   };
   try {
     app.mount(root);
-    button("高级属性").click();
+    button("Advanced attributes").click();
     await nextTick();
     for (const label of [
-      "作业类",
-      "优先级",
-      "最多运行次数",
-      "最多失败次数",
-      "最长运行时长",
-      "调度延迟上限",
-      "允许重新启动",
-      "窗口关闭时停止",
-      "保存运行输出",
-      "允许在受限模式运行",
-      "实例亲和性",
-      "跟随默认时区",
-      "执行实例",
-      "作业权重",
-      "触发事件掩码",
-      "连接凭据",
-      "运行凭据",
-      "远程主机 (host[:port])",
-      "日志记录级别",
+      "Job class",
+      "Priority",
+      "Maximum runs",
+      "Maximum failures",
+      "Maximum run duration",
+      "Scheduling delay limit",
+      "Allow restart",
+      "Stop when the window closes",
+      "Store run output",
+      "Allow runs in restricted mode",
+      "Instance affinity",
+      "Follow default timezone",
+      "Execution instance",
+      "Job weight",
+      "Raised event mask",
+      "Connection credential",
+      "Run credential",
+      "Remote host (host[:port])",
+      "Logging level",
     ]) {
       expect(root.querySelector(`[aria-label="${label}"]`), label).not.toBeNull();
     }
-    expect(root.querySelector<HTMLInputElement>('[aria-label="作业类"]')!.value).toBe("DEFAULT_JOB_CLASS");
-    const logging = root.querySelector<HTMLSelectElement>('[aria-label="日志记录级别"]')!;
+    expect(root.querySelector<HTMLInputElement>('[aria-label="Job class"]')!.value).toBe("DEFAULT_JOB_CLASS");
+    const logging = root.querySelector<HTMLSelectElement>('[aria-label="Logging level"]')!;
     expect([...logging.options].map((option) => [option.value, option.textContent])).toEqual([
-      ["OFF", "不记录"],
-      ["RUNS", "运行记录"],
-      ["FAILED RUNS", "仅记录失败"],
-      ["FULL", "完整记录"],
+      ["OFF", "Off"],
+      ["RUNS", "Runs"],
+      ["FAILED RUNS", "Failed runs only"],
+      ["FULL", "Full"],
     ]);
-    const mode = root.querySelector<HTMLSelectElement>('[aria-label="执行目标"]')!;
+    const mode = root.querySelector<HTMLSelectElement>('[aria-label="Execution target"]')!;
     mode.value = "named";
     mode.dispatchEvent(new Event("change", { bubbles: true }));
     await nextTick();
-    expect(root.querySelector('[aria-label="命名目的地"]')).not.toBeNull();
-    expect(button("选择凭据")).toBeDefined();
-    expect(button("选择目的地")).toBeDefined();
-    expect(button("选择目的地组")).toBeDefined();
-    button("作业定义").click();
+    expect(root.querySelector('[aria-label="Named destination"]')).not.toBeNull();
+    expect(button("Choose Credential")).toBeDefined();
+    expect(button("Choose Destination")).toBeDefined();
+    expect(button("Choose Destination group")).toBeDefined();
+    button("Definition").click();
     await nextTick();
-    const type = root.querySelector<HTMLSelectElement>('[aria-label="作业类型"]')!;
-    expect([...type.options].find((option) => option.value === "STORED_PROCEDURE")?.textContent).toBe("存储过程");
-    expect([...type.options].find((option) => option.value === "PLSQL_BLOCK")?.textContent).toBe("PL/SQL 块");
-    expect(button("选择程序")).toBeDefined();
-    expect(button("选择调度")).toBeDefined();
+    const type = root.querySelector<HTMLSelectElement>('[aria-label="Job type"]')!;
+    expect([...type.options].find((option) => option.value === "STORED_PROCEDURE")?.textContent).toBe("Stored procedure");
+    expect([...type.options].find((option) => option.value === "PLSQL_BLOCK")?.textContent).toBe("PL/SQL block");
+    expect(button("Choose Program")).toBeDefined();
+    expect(button("Choose Schedule")).toBeDefined();
   } finally {
     app.unmount();
     root.remove();
@@ -170,14 +170,14 @@ it("activates a typed argument without stringifying its envelope and keeps typed
   const root = document.createElement("div");
   document.body.append(root);
   const app = createApp(defineComponent({ setup: () => () => h(NativeJobDefinitionEditor, { engine: "oracle", kind: "scheduler", details, modelValue: draft.value, "onUpdate:modelValue": (value: NativeJobDefinitionDraft) => (draft.value = value) }) }));
-  app.use(createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": zh } }));
+  app.use(createI18n({ legacy: false, locale: "en", messages: { en } }));
   try {
     app.mount(root);
-    [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "参数")!.click();
+    [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Arguments")!.click();
     await nextTick();
-    expect(root.querySelector<HTMLTextAreaElement>('[aria-label="参数 1 的值"]')!.value).toBe(number.value);
+    expect(root.querySelector<HTMLTextAreaElement>('[aria-label="Value of argument 1"]')!.value).toBe(number.value);
     for (const position of [1, 2]) {
-      const state = root.querySelector<HTMLSelectElement>(`[aria-label="参数 ${position} 的状态"]`)!;
+      const state = root.querySelector<HTMLSelectElement>(`[aria-label="State of argument ${position}"]`)!;
       state.value = "value";
       state.dispatchEvent(new Event("change", { bubbles: true }));
       await nextTick();
@@ -186,7 +186,7 @@ it("activates a typed argument without stringifying its envelope and keeps typed
       { position: 1, value: { kind: "value", value: number } },
       { position: 2, value: { kind: "value", value: typedNull } },
     ]);
-    const numberInput = root.querySelector<HTMLTextAreaElement>('[aria-label="参数 1 的值"]')!;
+    const numberInput = root.querySelector<HTMLTextAreaElement>('[aria-label="Value of argument 1"]')!;
     numberInput.value = "-1.000000000000000000000000000000000001";
     numberInput.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();

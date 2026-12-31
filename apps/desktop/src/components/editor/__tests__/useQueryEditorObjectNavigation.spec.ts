@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { createEditorCompletionCachePool } from "@/lib/metadata/editorCompletionCache";
 import { EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { reactive, shallowRef } from "vue";
@@ -35,6 +36,8 @@ async function createHarness(overrides: Partial<QueryEditorProps> = {}, semantic
   vi.spyOn(currentView, "focus").mockImplementation(() => {});
   const view = shallowRef<EditorView | null>(currentView);
   const store = {
+    completionCacheRevision: vi.fn(() => 0),
+    acquireEditorCompletionCache: createEditorCompletionCachePool().acquire,
     getConfig: vi.fn(() => undefined),
     lookupLocalCompletionTables: vi.fn((): SqlCompletionTable[] => []),
     lookupLocalCompletionObjects: vi.fn((): SqlCompletionObject[] => []),

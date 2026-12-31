@@ -31,13 +31,13 @@ export function macTrafficLightInsetPaddingForScale(scale: number): string {
 }
 
 /**
- * 应用外壳（data-app-shell）的最小可用尺寸。
+ * Minimum usable size of the app shell (data-app-shell).
  *
- * webview 缩放是重排式的（pageZoom / ZoomFactor）：倍率越大 CSS 视口越小，
- * 因此 760x600 的最小可用尺寸必须以 *视觉* 像素为基准，换算成 CSS 像素时
- * 除以实际倍率——固定 CSS 下限会在约 窗口高/600 的倍率后超出视口，把应用
- * 底部（如设置页脚按钮）挤出窗口导致无法点击。100% 缩放时输出与 760x600
- * 完全一致，保留 fix(desktop): prevent scaled window clipping 的保护。
+ * Webview zoom reflows (pageZoom / ZoomFactor): the higher the factor, the smaller the CSS viewport,
+ * so the 760x600 minimum must be based on *visual* pixels and divided by the actual factor when converted
+ * to CSS pixels. A fixed CSS minimum overflows the viewport beyond a factor of about window height/600, pushing the app's
+ * bottom (e.g. settings footer buttons) out of the window so it can't be clicked. At 100% zoom the output equals 760x600
+ * exactly, keeping the protection from fix(desktop): prevent scaled window clipping.
  */
 export function appShellMinSizeStyleForScale(scale: number): { minWidth: string; minHeight: string } {
   const normalizedScale = Number.isFinite(scale) && scale > 0 ? scale : 1;

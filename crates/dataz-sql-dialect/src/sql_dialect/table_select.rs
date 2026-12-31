@@ -1,8 +1,8 @@
 use crate::models::connection::DatabaseType;
 
 use super::capabilities::{
-    firebird_rows_clause, table_pagination_strategy, uses_oracle_row_id, uses_postgres_ctid, uses_xugu_row_id,
-    TablePaginationStrategy,
+    firebird_rows_clause, sqlserver_select_top_clause, table_pagination_strategy, uses_oracle_row_id,
+    uses_postgres_ctid, uses_xugu_row_id, TablePaginationStrategy,
 };
 use super::identifiers::{
     normalize_where_input, parse_sqlserver_linked_schema_ref, qualified_table_name, qualified_table_name_with_catalog,
@@ -213,9 +213,9 @@ fn build_large_value_preview_items(options: &TableDataSelectSqlOptions) -> Optio
                 (format!("left({quoted}::text, {prefix_size}) AS {quoted}"), "V")
             }
             Some(DatabaseType::Postgres) => (format!("left({quoted}, {prefix_size}) AS {quoted}"), "T"),
-            // DB2 的 SUBSTR 第三参数越界会报 SQL0138N，而 BLOB/CLOB 长度不定，故用
-            // CASE WHEN LENGTH(..) 把预览长度夹在实际长度内，对短值不报错；SUBSTR 对 BLOB
-            // 返回 BLOB、对 CLOB/字符列返回 VARCHAR，agent 侧 BLOB 再转 0x 前缀的 hex 字符串。
+            // DB2 SUBSTR raises SQL0138N when the third argument is out of range, and BLOB/CLOB lengths vary, so
+            // CASE WHEN LENGTH(..) clamps the preview length to the actual length, so short values don't error; SUBSTR returns
+            // BLOB for BLOB and VARCHAR for CLOB/character columns, and the agent turns BLOBs into 0x-prefixed hex strings.
             Some(DatabaseType::Db2) if kind == LargeValuePreviewKind::Binary => (
                 format!("SUBSTR({quoted}, 1, CASE WHEN LENGTH({quoted}) >= {prefix_size} THEN {prefix_size} ELSE LENGTH({quoted}) END) AS {quoted}"),
                 "B",
@@ -319,12 +319,11 @@ pub fn build_table_data_select_sql_with_database(
         return format!("{}[1h]", victoriametrics_metric_selector(&options.table_name));
     }
 
-    // TDengine's JDBC connection context setters do not affect WebSocket statements,
-    // so table reads must carry the selected database in the SQL itself.
-    let jdbc_tdengine_database = (database_type == Some(DatabaseType::Jdbc)
-        && options.driver_profile.as_deref().is_some_and(|profile| profile.trim().eq_ignore_ascii_case("tdengine")))
-    .then(|| options.database.as_deref().map(str::trim).filter(|database| !database.is_empty()).or(schema))
-    .flatten();
+    // Generic JDBC needs TDengine quoting only when a namespace is available.
+    // The native/effective dialect uses qualified_table_name_with_catalog below.
+    let jdbc_tdengine_database = super::is_tdengine_jdbc(database_type, options.driver_profile.as_deref())
+        .then(|| super::tdengine_table_database(options.database.as_deref(), schema))
+        .flatten();
     let table = if let Some(database) = jdbc_tdengine_database {
         qualified_table_name(Some(DatabaseType::Tdengine), Some(database), &options.table_name)
     // Doris / StarRocks multi-catalog: prefix the catalog for external-catalog tables.
@@ -599,7 +598,7 @@ pub fn build_table_data_select_sql_with_database(
 ///   (`catalog.database.table`).
 ///
 /// Shared by every "generated table SQL" surface that honors the
-/// `生成 SQL 时包含数据库名` setting, so the grid label, the copy-as-INSERT/UPDATE/
+/// "Include database name in generated SQL" setting, so the grid label, the copy-as-INSERT/UPDATE/
 /// SELECT statements and the data-grid save statements stay in sync.
 ///
 /// `schema` wins over `database` for the MySQL family: after a cross-database
@@ -801,7 +800,7 @@ pub fn build_table_select_sql(options: TableSelectSqlOptions<'_>) -> String {
             format!("SELECT TOP {limit} {select_columns} FROM {table}{order_by}")
         }
         TablePaginationStrategy::SqlServerTop => {
-            format!("SELECT TOP ({limit}) {select_columns} FROM {table}{order_by}")
+            format!("SELECT {} {select_columns} FROM {table}{order_by}", sqlserver_select_top_clause(limit))
         }
         TablePaginationStrategy::AgentMaxRows => format!("SELECT {select_columns} FROM {table}{order_by};"),
         TablePaginationStrategy::Unbounded => format!("SELECT {select_columns} FROM {table}{order_by}"),
@@ -1052,7 +1051,10 @@ pub(super) fn build_sqlserver_table_select_sql(
         return format!("SELECT {columns_sql} FROM {table}{where_clause}{order}");
     }
     if offset == 0 {
-        return format!("SELECT TOP ({limit}) {columns_sql} FROM {table}{where_clause}{order}");
+        return format!(
+            "SELECT {} {columns_sql} FROM {table}{where_clause}{order}",
+            sqlserver_select_top_clause(limit)
+        );
     }
 
     let page_alias = quote_table_identifier(Some(DatabaseType::SqlServer), "dbx_page");
@@ -1562,7 +1564,7 @@ mod tests {
 
     /// issue #9262: SQL Server addresses tables as `database.schema.table`, and
     /// the grid label must reach the three-part form once the user opted into
-    /// `生成 SQL 时包含数据库名`.
+    /// "Include database name in generated SQL".
     #[test]
     fn sqlserver_table_data_select_optionally_qualifies_database() {
         let options = TableDataSelectSqlOptions {
@@ -1573,13 +1575,10 @@ mod tests {
             limit: Some(100),
             ..Default::default()
         };
-        assert_eq!(
-            build_table_data_select_sql(options.clone()),
-            "SELECT TOP (100) * FROM [dbo].[AcceptanceProductLog]"
-        );
+        assert_eq!(build_table_data_select_sql(options.clone()), "SELECT TOP 100 * FROM [dbo].[AcceptanceProductLog]");
         assert_eq!(
             build_table_data_select_sql_with_database(options, true),
-            "SELECT TOP (100) * FROM [dbx].[dbo].[AcceptanceProductLog]"
+            "SELECT TOP 100 * FROM [dbx].[dbo].[AcceptanceProductLog]"
         );
     }
 
@@ -1596,7 +1595,20 @@ mod tests {
             ..Default::default()
         };
         let sql = build_table_data_select_sql_with_database(options, true);
-        assert_eq!(sql, "SELECT TOP (100) * FROM [ERP].[Finance].[dbo].[orders]");
+        assert_eq!(sql, "SELECT TOP 100 * FROM [ERP].[Finance].[dbo].[orders]");
+    }
+
+    /// SQL Server 2000 rejects `SELECT TOP (N)` with `Line 1: Incorrect syntax
+    /// near '('` (#17386); literal `SELECT TOP N` works across SQL Server 2000
+    /// and all newer releases even before server version discovery completes.
+    #[test]
+    fn sqlserver_2000_table_open_uses_unparenthesized_top() {
+        let mut options = opts(DatabaseType::SqlServer, None, None, "orders");
+        options.schema = Some("dbo".to_string());
+        options.server_version = Some("8.00.2039".to_string());
+        options.limit = Some(100);
+        options.offset = Some(0);
+        assert_eq!(build_table_data_select_sql(options), "SELECT TOP 100 * FROM [dbo].[orders]");
     }
 
     /// `database_qualified_table_name` is shared by every generated-SQL surface,

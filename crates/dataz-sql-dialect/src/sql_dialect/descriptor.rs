@@ -1361,7 +1361,7 @@ mod tests {
     fn postgres_to_oracle_type_mapping() {
         // Issue #12453: the Oracle family has no BOOLEAN type until Oracle 23ai, so an
         // unmapped `boolean` used to reach Dameng CREATE TABLE verbatim and fail the
-        // whole table with "无效的数据类型".
+        // whole table with "invalid data type".
         let matrix = TypeMappingMatrix::for_dialects(DialectKind::Postgres, DialectKind::Oracle);
         assert_eq!(matrix.convert_type("BOOLEAN"), ("NUMBER(1)".to_string(), false));
         // Everything else stays on the passthrough path: these engines already accept

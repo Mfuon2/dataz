@@ -121,7 +121,7 @@ pub async fn docs_save_annotations(
     annotations: AnnotationFile,
 ) -> Result<(), String> {
     let path = notes_path_of(&state, &connection_id).await?;
-    // 注释文件写入是同步磁盘 IO：放到阻塞线程池，避免占用 tokio worker
+    // Writing the notes file is synchronous disk IO: run it on the blocking pool so it doesn't tie up a tokio worker
     tauri::async_runtime::spawn_blocking(move || save_annotations(&path, &annotations))
         .await
         .map_err(|error| format!("annotation save task failed: {error}"))?
@@ -134,9 +134,9 @@ pub async fn docs_export_html(
     annotations: AnnotationFile,
     lang: String,
 ) -> Result<(), String> {
-    // standalone HTML 可能达数 MB，序列化加写盘都是阻塞工作：与
-    // csv_export/xlsx_export 一致走 spawn_blocking，避免占用共享 runtime
-    // 的 tokio worker。
+    // Standalone HTML can be several MB, and serializing plus writing to disk is blocking work: like
+    // csv_export/xlsx_export, use spawn_blocking so it doesn't tie up the shared runtime's
+    // tokio workers.
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         let html = to_standalone_html(&snapshot, &annotations, &lang)?;
         std::fs::write(&file_path, html).map_err(|error| format!("Failed to write {file_path}: {error}"))

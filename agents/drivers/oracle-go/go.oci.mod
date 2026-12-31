@@ -1,4 +1,4 @@
-module github.com/t8y2/dbx/agents/drivers/oracle-go
+module github.com/Mfuon2/dataz/agents/drivers/oracle-go
 
 go 1.25.0
 

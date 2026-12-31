@@ -26,10 +26,10 @@ export interface DatabaseStructureSearchHit {
   schema?: string;
   tableName: string;
   tableType?: string;
-  /** 字段级命中的列名；表注释命中（表级结果行）时为 undefined。 */
+  /** Column name of a column-level match; undefined for table comment matches (table-level result rows). */
   columnName?: string;
   columnComment?: string;
-  /** 表自身注释的命中内容，仅当 matchedIn 含 "tableComment" 时有值。 */
+  /** Matched table comment; only set when matchedIn includes "tableComment". */
   tableComment?: string;
   matchedIn: Array<"name" | "comment" | "tableComment">;
 }
@@ -88,7 +88,7 @@ export function mapStructureSearchRows(columns: string[], rows: unknown[][], ter
     const matchedIn: Array<"name" | "comment" | "tableComment"> = [];
     if (columnName && termMatches(columnName, query)) matchedIn.push("name");
     if (columnComment && termMatches(columnComment, query)) matchedIn.push("comment");
-    // 表注释命中是表级结果行：column_name 为空，只有 table_comment 参与匹配。
+    // A table comment match is a table-level row: column_name is empty and only table_comment is matched.
     if (tableComment && termMatches(tableComment, query)) matchedIn.push("tableComment");
     if (!matchedIn.length) continue;
     hits.push({

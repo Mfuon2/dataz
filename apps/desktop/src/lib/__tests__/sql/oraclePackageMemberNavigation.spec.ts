@@ -23,7 +23,7 @@ END BZ_EM_PRO;`;
 const specContext: OraclePackageSourceContext = { name: "BZ_EM_PRO", schema: "LLMES", objectType: "PACKAGE" };
 const bodyContext: OraclePackageSourceContext = { ...specContext, objectType: "PACKAGE_BODY" };
 
-/** `needle` 定位到源码里的那一处，`clickOffset` 是其中被点中的字符。 */
+/** `needle` locates the spot in the source; `clickOffset` is the clicked character within it. */
 function resolveAt(source: string, context: OraclePackageSourceContext, needle: string, clickOffset = 2) {
   const found = source.indexOf(needle);
   expect(found).toBeGreaterThan(-1);
@@ -91,8 +91,8 @@ END BZ_EM_PRO;`;
   });
 
   /**
-   * 调用点没有签名可用。同名重载有多个实现时必须交回元数据解析链，而不是挑「第一个实现」——
-   * 那会让 Ctrl/Cmd+点击悄悄跳到错误的重载。
+   * The call site has no signature to use. When an overload has several implementations, hand off to the metadata resolver instead of picking "the first one":
+   * that would make Ctrl/Cmd+click silently jump to the wrong overload.
    */
   describe("overloaded call sites", () => {
     const OVERLOADS = `CREATE OR REPLACE PACKAGE BODY LLMES.BZ_EM_PRO AS
@@ -147,7 +147,7 @@ END BZ_EM_PRO;`;
     });
   });
 
-  /** Oracle 下引号标识符大小写敏感：`"MixedCase"` 和 `"MIXEDCASE"` 是两个不同的名字。 */
+  /** Quoted identifiers are case-sensitive in Oracle: `"MixedCase"` and `"MIXEDCASE"` are different names. */
   describe("quoted identifiers", () => {
     const QUOTED = `CREATE OR REPLACE PACKAGE BODY LLMES.BZ_EM_PRO AS
   PROCEDURE "MixedCase"(P_TEXT VARCHAR2) IS
@@ -173,7 +173,7 @@ END BZ_EM_PRO;`;
     });
 
     it("does not bind an unquoted call to a quoted mixed-case member", () => {
-      // 不带引号的 MixedCase 在 Oracle 里就是 MIXEDCASE，不是带引号创建的 "MixedCase"。
+      // Unquoted MixedCase is MIXEDCASE in Oracle, not the quoted "MixedCase".
       const source = QUOTED.replace(`"MIXEDCASE"('hi');`, "MixedCase('hi');");
       expect(resolveAt(source, bodyContext, "MixedCase('hi')")).toBeNull();
     });

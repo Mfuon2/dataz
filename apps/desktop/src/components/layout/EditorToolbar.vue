@@ -48,6 +48,7 @@ import ProductionContextBadge from "@/components/common/ProductionContextBadge.v
 import ObjectSourceSaveMenu from "@/components/objects/ObjectSourceSaveMenu.vue";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useQueryStore } from "@/stores/queryStore";
+import { sqlDiagnosticsModeForSwitch } from "@/lib/settings/sqlSemanticDiagnostics";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { catalogDatabaseOptionsKey, databaseAfterCatalogChange, normalizedQueryTabCatalog, queryCatalogSelectorVisible, selectedQueryCatalogName, useDatabaseOptions } from "@/composables/useDatabaseOptions";
 import { useSchemaOptions } from "@/composables/useSchemaOptions";
@@ -78,7 +79,7 @@ const props = defineProps<{
   hasExecutableSql: boolean;
   /** The executable SQL contains a DML statement; fallback for the preview button when `canPreviewChanges` is not provided. */
   executableSqlMayContainDml: boolean;
-  /** 来自 QueryEditor 的实时“当前语句是否为可预览 DML”信号；未提供时退回可编辑文档启发式。 */
+  /** Live signal from QueryEditor: whether the current statement is previewable DML; when absent, falls back to the editable-document heuristic. */
   canPreviewChanges?: boolean;
   explainMode?: string;
   blockDangerousRedisCommands?: boolean;
@@ -123,7 +124,7 @@ const emit = defineEmits<{
   unfoldAll: [];
   toggleSqlKeywordCase: [];
   saveSql: [tabId: string];
-  saveObjectSourceLocal: [tabId: string];
+  saveObjectSourceLocal: [tabId: string, replaceRoutine?: boolean];
   saveObjectSourceToLibrary: [tabId: string];
   saveRoutineToDatabase: [tabId: string];
   "change-encoding": [value: NonNullable<QueryTab["externalSqlEncoding"]>];
@@ -407,6 +408,10 @@ const explainAnalyzeTooltip = computed(() => {
 const canSaveSql = computed(() => canSaveSqlTab(props.activeTab));
 const canSavePrimary = computed(() => canSaveSql.value && !isReadOnlyObjectSourceDbSave.value && !objectSourceRefreshing.value);
 const canExportObjectSource = computed(() => isObjectSourceTab.value && !objectSourceRefreshing.value && hasSqlText.value);
+const showMysqlReplacement = computed(() => {
+  const source = props.activeTab.objectSource;
+  return props.activeConnection?.db_type === "mysql" && isEditableObjectSourceTab.value && !isReadOnlyObjectSourceDbSave.value && !source?.draft && (source?.objectType === "PROCEDURE" || source?.objectType === "FUNCTION");
+});
 const showSaveRoutineToDatabase = computed(() => canSaveRoutineToDatabase(props.activeTab, props.activeConnection));
 watch([showSaveRoutineToDatabase, isObjectSourceTab], () => void nextTick(scheduleToolbarMeasurement));
 const keywordCaseIsLower = computed(() => props.sqlKeywordCase === "lower");
@@ -424,7 +429,7 @@ const supportsSqlSemanticDiagnosticsToggle = computed(() => {
 });
 function toggleSqlSemanticDiagnostics() {
   settingsStore.updateEditorSettings({
-    sqlSemanticDiagnosticsMode: sqlSemanticDiagnosticsEnabled.value ? "disabled" : "enabled",
+    sqlSemanticDiagnosticsMode: sqlDiagnosticsModeForSwitch(!sqlSemanticDiagnosticsEnabled.value),
   });
 }
 const insertValueHintsEnabled = computed(() => settingsStore.editorSettings.showInsertValueHints);
@@ -529,11 +534,11 @@ watch(activeConnectionValue, (connectionId) => {
 });
 
 /**
- * 用户在侧栏显式关闭过、且还没重新连上的连接。
+ * Connections the user explicitly closed in the sidebar and hasn't reconnected yet.
  *
- * 下面三个 watchEffect 是自动预取（挂载工具栏、切页签/切库时拉下拉选项），不代表用户
- * 想连接；对显式关闭的连接必须跳过，否则残留页签一被激活就把连接连回来。它同时是这些
- * 效果的响应式依赖：用户重连后标记消失，预取会自然补上。
+ * The three watchEffects below are automatic prefetches (dropdown options loaded on toolbar mount and tab/database switch), not a sign the user
+ * wants to connect; explicitly closed connections must be skipped, or activating a leftover tab would reconnect them. This is also a
+ * reactive dependency of those effects: once the user reconnects the mark goes away and the prefetch runs.
  */
 const activeConnectionClosedByUser = computed(() => (props.activeConnection ? connectionStore.isConnectionClosedByUser(props.activeConnection.id) : false));
 
@@ -704,7 +709,16 @@ defineExpose({
       </Tooltip>
       <Tooltip>
         <TooltipTrigger as-child>
-          <Button variant="ghost" size="icon" class="h-6 w-6" :class="executeAllButtonClass" :disabled="activeTab.isExecuting || activeTab.isCancelling || activeTab.isExplaining || !hasSqlText" :aria-label="t('toolbar.executeAllSql')" @click="onExecuteAllClick">
+          <Button
+            variant="ghost"
+            size="icon"
+            class="h-6 w-6"
+            :class="executeAllButtonClass"
+            :disabled="activeTab.isExecuting || activeTab.isCancelling || activeTab.isExplaining || !hasSqlText"
+            :aria-label="t('toolbar.executeAllSql')"
+            @mousedown.prevent="onExecutePointerDown"
+            @click="onExecuteAllClick"
+          >
             <FastForward class="h-3.5 w-3.5" />
           </Button>
         </TooltipTrigger>
@@ -936,7 +950,8 @@ defineExpose({
         v-if="isObjectSourceTab"
         :disabled="!canExportObjectSource"
         trigger-class="h-6 shrink-0 gap-1 px-2 text-xs text-sky-600 hover:bg-sky-500/10 hover:text-sky-700 dark:text-sky-300 dark:hover:text-sky-200"
-        @save-local="emit('saveObjectSourceLocal', props.activeTab.id)"
+        :show-mysql-replacement="showMysqlReplacement"
+        @save-local="(replaceRoutine) => emit('saveObjectSourceLocal', props.activeTab.id, replaceRoutine)"
         @save-library="emit('saveObjectSourceToLibrary', props.activeTab.id)"
       />
       <Tooltip v-if="canRefreshObjectSource">

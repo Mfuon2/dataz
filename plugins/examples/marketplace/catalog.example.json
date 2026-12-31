@@ -32,8 +32,8 @@
         "host.events",
         "host.filesystem"
       ],
-      "source": "https://github.com/t8y2/dbx",
-      "homepage": "https://github.com/t8y2/dbx/tree/main/plugins/examples/hello-workbench",
+      "source": "https://github.com/Mfuon2/dataz",
+      "homepage": "https://github.com/Mfuon2/dataz/tree/stable/plugins/examples/hello-workbench",
       "license": "Apache-2.0",
       "latestVersion": "1.0.0",
       "versions": [
@@ -53,14 +53,6 @@
         }
       ],
       "localizations": {
-        "zh-CN": {
-          "name": "Dataz Hello 工作台",
-          "description": "包含原生 Sidecar、可保存连接、工作台 UI 和虚拟文件系统的完整 Dataz 插件示例。"
-        },
-        "zh-TW": {
-          "name": "Dataz Hello 工作台",
-          "description": "包含原生 Sidecar、可儲存連線、工作台 UI 與虛擬檔案系統的完整 Dataz 外掛範例。"
-        },
         "ja": {
           "name": "Dataz Hello ワークベンチ",
           "description": "ネイティブ Sidecar、保存可能な接続、ワークベンチ UI、仮想ファイルシステムを含む完全な Dataz プラグイン例です。"

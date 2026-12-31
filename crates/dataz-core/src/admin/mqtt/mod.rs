@@ -1,17 +1,17 @@
-//! MQTT 模块：MQTT broker 连接管理、消息订阅/发布。
+//! MQTT module: MQTT broker connection management and message subscribe/publish.
 //!
-//! ## 架构
+//! ## Architecture
 //! ```text
-//! Dataz 前端 (Vue)
+//! Dataz frontend (Vue)
 //!     │ Tauri invoke
 //!     ▼
-//! src-tauri/src/commands/mqtt_cmd.rs  (Tauri command 入口)
+//! src-tauri/src/commands/mqtt_cmd.rs  (Tauri command entry point)
 //!     │
 //!     ▼
-//! crates/dataz-core/src/admin/mqtt/service.rs  (共享核心逻辑)
+//! crates/dataz-core/src/admin/mqtt/service.rs  (shared core logic)
 //!     │
 //!     ▼
-//! crates/dataz-core/src/admin/mqtt/client.rs   (rumqttc 客户端封装)
+//! crates/dataz-core/src/admin/mqtt/client.rs   (rumqttc client wrapper)
 //!     │
 //!     ▼
 //! MQTT Broker (EMQX / Mosquitto / HiveMQ / ...)

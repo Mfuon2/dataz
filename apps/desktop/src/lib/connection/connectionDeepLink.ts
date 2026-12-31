@@ -16,17 +16,17 @@ export type ConnectionDeepLinkServiceConfig =
     };
 
 /**
- * 运行时安装的连接提供者（插件贡献）在深链里的可寻址描述。
+ * Addressable description, for deep links, of a runtime-installed connection provider (plugin contribution).
  *
- * 解析本身保持纯函数：插件表由调用方（App）注入，没装插件时行为与旧版本完全一致。
+ * Parsing stays pure: the plugin list is injected by the caller (App); with no plugins installed the behavior matches older versions exactly.
  */
 export interface ConnectionDeepLinkPluginProvider {
   pluginId: string;
   providerId: string;
   label: string;
-  /** 提供者声明的 `database_type`，即宿主与插件约定的连接类型名（例如 `ssh`）。 */
+  /** The provider's declared `database_type`, i.e. the connection type name agreed between host and plugin (e.g. `ssh`). */
   databaseType?: string;
-  /** 提供者声明的默认端口；缺省时交给插件表单自己的默认值。 */
+  /** The provider's declared default port; when omitted, the plugin form's own default applies. */
   defaultPort?: number;
 }
 
@@ -60,7 +60,7 @@ export interface ConnectionDeepLinkDraft {
   oneTime?: boolean;
   serviceConfig?: ConnectionDeepLinkServiceConfig;
   mqConfig?: MqAdminConfig;
-  /** 命中的插件连接提供者；`dbType === "plugin"` 时由弹窗据此选中插件表单。 */
+  /** The matched plugin connection provider; when `dbType === "plugin"` the dialog uses it to select the plugin form. */
   pluginProvider?: ConnectionDeepLinkPluginTarget;
 }
 
@@ -352,11 +352,11 @@ function normalizePluginToken(value: string): string {
 }
 
 /**
- * 把深链里的 `type` 解析成已安装的插件连接提供者。
+ * Resolve a deep link's `type` to an installed plugin connection provider.
  *
- * 匹配顺序：`<插件 id>/<提供者 id>` 显式限定 → 提供者 id → 插件 id → `database_type`。
- * `database_type` 排在最后，是因为一个插件可能注册多个提供者，而类型名（如 `ssh`）
- * 只保证插件与宿主之间唯一。
+ * Match order: explicit `<plugin id>/<provider id>` → provider id → plugin id → `database_type`.
+ * `database_type` comes last because one plugin may register several providers, and the type name (e.g. `ssh`)
+ * is only guaranteed unique between plugin and host.
  */
 export function connectionDeepLinkPluginProviderForType(type: string, providers: readonly ConnectionDeepLinkPluginProvider[] | undefined): ConnectionDeepLinkPluginProvider | undefined {
   if (!providers?.length) return undefined;
@@ -391,7 +391,7 @@ export function parseConnectionDeepLink(value: string, options: ConnectionDeepLi
   const rawConnectionUrl = optionalParam(params, "url");
   const requestedPluginProvider = connectionDeepLinkPluginProviderForType(preferredProfile ?? "", options.pluginProviders);
   if (requestedPluginProvider && rawConnectionUrl) {
-    // 插件连接的字段由插件自己声明，通用 DSN 无法映射到它们；给出可诊断的错误而不是静默丢弃。
+    // Plugin connection fields are declared by the plugin itself and a generic DSN can't map to them; give a diagnosable error instead of silently dropping them.
     throw new Error(`Connection type ${preferredProfile} is provided by a plugin and does not accept a database URL`);
   }
   let serviceType = normalizeServiceType(preferredProfile);
@@ -457,15 +457,15 @@ export function parseConnectionDeepLink(value: string, options: ConnectionDeepLi
 }
 
 /**
- * 连接深链免确认的两种形态：新建连接、以及带 `id` 的更新链接。
+ * The two forms of confirmation-free connection deep links: new connections, and update links with `id`.
  */
 export type ConnectionDeepLinkKind = "create" | "update";
 
 /**
- * 当前设置下，该形态的连接深链是否可以跳过确认直接保存。
+ * Whether connection deep links of this form may skip confirmation and save directly under the current settings.
  *
- * 只对新建连接生效的老布尔开关已由 {@link DeepLinkConnectionConfirmMode} 取代：
- * `create` 对应老的「开启」，`all` 额外覆盖带 `id` 的更新链接。
+ * The old boolean switch that applied only to new connections is replaced by {@link DeepLinkConnectionConfirmMode}:
+ * `create` matches the old "on", and `all` also covers update links with `id`.
  */
 export function shouldAutoConfirmConnectionDeepLink(kind: ConnectionDeepLinkKind, mode: DeepLinkConnectionConfirmMode): boolean {
   if (mode === "all") return true;
@@ -473,10 +473,10 @@ export function shouldAutoConfirmConnectionDeepLink(kind: ConnectionDeepLinkKind
 }
 
 /**
- * 深链预填完成后是否应当跳过确认、直接创建连接。
+ * Whether to skip confirmation and create the connection directly once the deep link has prefilled.
  *
- * `one_time` 临时连接从来就是自动提交的；其余新建连接取决于设置项
- * `deepLinkConnectionConfirmMode`（默认 `always`，保持「先在弹窗里确认」的老行为）。
+ * `one_time` temporary connections have always auto-submitted; other new connections depend on the
+ * `deepLinkConnectionConfirmMode` setting (default `always`, keeping the old "confirm in the dialog first" behavior).
  */
 export function shouldAutoConfirmConnectionPrefill(draft: Pick<ConnectionDeepLinkDraft, "oneTime">, mode: DeepLinkConnectionConfirmMode): boolean {
   return draft.oneTime === true || shouldAutoConfirmConnectionDeepLink("create", mode);

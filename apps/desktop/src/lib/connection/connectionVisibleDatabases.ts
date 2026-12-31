@@ -24,8 +24,8 @@ export function connectionCanChooseVisibleDatabases(connection: Pick<ConnectionC
 
 export function initialVisibleDatabaseSelection(databaseNames: string[], visibleDatabases: string[] | undefined, connection?: Pick<ConnectionConfig, "db_type" | "driver_profile" | "visible_databases" | "visible_database_patterns">): string[] {
   const patterns = connection?.visible_database_patterns;
-  // 通配符与显式名单取并集，和侧栏筛选保持一致；全匹配通配符会让"显示全部"的选择器
-  // 重新打开时仍勾选所有库（含系统库），而不是看起来又退回默认视图。
+  // Wildcards and the explicit list are unioned, matching the sidebar filter; a match-all wildcard keeps the "Show all" picker
+  // checking every database (including system ones) when reopened, instead of looking like it reverted to the default view.
   if (Array.isArray(visibleDatabases) || visibleDatabasePatternsAreEnabled(patterns)) {
     return filterVisibleDatabaseNames(databaseNames, visibleDatabases, patterns);
   }
@@ -52,7 +52,12 @@ export function visibleObjectFiltersNeedReset(previous: VisibleObjectFilterConne
 function visibleDatabaseFingerprint(connection: VisibleDatabaseConnectionFields): string {
   return JSON.stringify({
     db_type: connection.db_type,
-    driver_profile: connection.driver_profile || "",
+    // Generic JDBC connections resolve their dialect from the selected driver
+    // profile, so switching profiles can change which visible filter applies
+    // (database vs. schema). Native families keep their namespace family across
+    // compatible profile switches (MySQL → PolarDB, Oracle thin → OCI, …), so
+    // the profile must not invalidate filters for the same server (#17400).
+    driver_profile: connection.db_type === "jdbc" ? connection.driver_profile || "" : "",
     host: connection.host || "",
     port: Number(connection.port) || 0,
     username: connection.username || "",

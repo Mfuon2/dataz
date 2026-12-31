@@ -1,4 +1,4 @@
-module github.com/t8y2/dbx/agents/drivers/iotdb/bench
+module github.com/Mfuon2/dataz/agents/drivers/iotdb/bench
 
 go 1.25
 

@@ -1,13 +1,13 @@
-//! MQTT mTLS 客户端私钥规范化辅助模块。
+//! Helpers that normalize MQTT mTLS client private keys.
 //!
-//! `rumqttc` 依赖的 `rustls 0.22` (`ring`) 在解析 ECDSA 私钥时，要求 RFC 5915
-//! `ECPrivateKey` 结构中必须包含可选的 `[1] publicKey BIT STRING`（且为未压缩点格式）。
-//! 按 RFC 5915，`publicKey` 属于 OPTIONAL 字段；OpenSSL / Java / Go / Paho 等工具导出的
-//! PKCS#8 或 SEC1 EC 私钥可能会省略该字段，从而被 `ring` 拒绝。
+//! `rustls 0.22` (`ring`), which `rumqttc` depends on, requires the RFC 5915 `ECPrivateKey`
+//! structure to include the optional `[1] publicKey BIT STRING` (as an uncompressed point) when parsing ECDSA keys.
+//! Per RFC 5915, `publicKey` is OPTIONAL; PKCS#8 or SEC1 EC private keys exported by tools such as
+//! OpenSSL / Java / Go / Paho may omit it and are then rejected by `ring`.
 //!
-//! 本模块在 `ring` 无法直接解析时，复用工作区已有的 `aws-lc-rs` 为 P-256 / P-384 私钥
-//! 推导未压缩公钥点并重新编码为标准 PKCS#8 v1；其他密钥类型及非法密钥均原样返回，
-//! 以保留 `rustls` 原有的错误处理路径。
+//! When `ring` cannot parse a key directly, this module uses the workspace's existing `aws-lc-rs` to derive
+//! the uncompressed public point for P-256 / P-384 keys and re-encode them as standard PKCS#8 v1. Other key types
+//! and invalid keys are returned unchanged so `rustls` keeps its original error handling.
 
 use aws_lc_rs::encoding::AsBigEndian;
 use aws_lc_rs::signature::{
@@ -21,12 +21,12 @@ use rumqttc::tokio_rustls::rustls::{
 const SUPPORTED_ECDSA_ALGORITHMS: [&EcdsaSigningAlgorithm; 2] =
     [&ECDSA_P256_SHA256_ASN1_SIGNING, &ECDSA_P384_SHA384_ASN1_SIGNING];
 
-/// 规范化 MQTT 客户端私钥，以兼容 `rustls 0.22` (`ring`)。
+/// Normalizes an MQTT client private key for `rustls 0.22` (`ring`) compatibility.
 ///
-/// - 若 `ring` 已可直接解析该私钥（RSA / 带完整公钥的 ECDSA / Ed25519），则原样返回；
-/// - 若为省略可选 `publicKey`（或含压缩点等需规范化格式）的 P-256 / P-384 PKCS#8 或 SEC1 EC 私钥，
-///   则从私钥标量推导未压缩公钥点并重新编码为 PKCS#8 v1；
-/// - 其他不支持或损坏的私钥保持原样返回，交由 `rustls` 产出原有错误。
+/// - If `ring` can already parse the key (RSA / ECDSA with a full public key / Ed25519), return it unchanged;
+/// - For P-256 / P-384 PKCS#8 or SEC1 EC keys that omit the optional `publicKey` (or need normalizing, e.g. compressed points),
+///   derive the uncompressed public point from the private scalar and re-encode as PKCS#8 v1;
+/// - Other unsupported or corrupt keys are returned unchanged so `rustls` produces its original error.
 pub(super) fn normalize_client_private_key_for_rustls(key: PrivateKeyDer<'static>) -> PrivateKeyDer<'static> {
     if rustls::crypto::ring::sign::any_supported_type(&key).is_ok() {
         return key;
@@ -64,8 +64,8 @@ fn normalize_ec_pkcs8_with_alg(
 }
 
 fn normalize_ec_sec1_with_alg(alg: &'static EcdsaSigningAlgorithm, sec1_der: &[u8]) -> Option<PrivateKeyDer<'static>> {
-    // `from_private_key_der` 会依次尝试 PKCS#8 与 RFC 5915 SEC1；
-    // 调用前已由 `is_sec1_ec_private_key_der` 校验顶层为 RFC 5915 `ECPrivateKey` 且无尾部多余字节。
+    // `from_private_key_der` tries PKCS#8 and then RFC 5915 SEC1;
+    // `is_sec1_ec_private_key_der` has already checked that the top level is an RFC 5915 `ECPrivateKey` with no trailing bytes.
     let parsed = EcdsaKeyPair::from_private_key_der(alg, sec1_der).ok()?;
     reencode_key_pair_as_pkcs8_v1(alg, &parsed)
 }
@@ -74,10 +74,10 @@ fn reencode_key_pair_as_pkcs8_v1(
     alg: &'static EcdsaSigningAlgorithm,
     parsed: &EcdsaKeyPair,
 ) -> Option<PrivateKeyDer<'static>> {
-    // AWS-LC 在解析缺少 `publicKey` 的 EC 私钥时会保留 `EC_PKEY_NO_PUBKEY` 编码标志，
-    // 直接对 `parsed` 调用 `to_pkcs8v1()` 仍会省略公钥字段。
-    // 这里使用定长大端标量与推导出的未压缩公钥点重建干净的 `EcdsaKeyPair`，
-    // 再导出包含 `[1] publicKey`（未压缩点）的标准 PKCS#8 v1 文档。
+    // When AWS-LC parses an EC key without `publicKey` it keeps the `EC_PKEY_NO_PUBKEY` encoding flag,
+    // so calling `to_pkcs8v1()` on `parsed` would still omit the public key.
+    // Instead, rebuild a clean `EcdsaKeyPair` from the fixed-length big-endian scalar and the derived uncompressed point,
+    // then export a standard PKCS#8 v1 document that includes `[1] publicKey` (uncompressed point).
     let private_scalar = parsed.private_key().as_be_bytes().ok()?;
     let public_key = parsed.public_key().as_ref();
     let rebuilt = EcdsaKeyPair::from_private_key_and_public_key(alg, private_scalar.as_ref(), public_key).ok()?;
@@ -85,7 +85,7 @@ fn reencode_key_pair_as_pkcs8_v1(
     Some(PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(pkcs8_doc.as_ref().to_vec())))
 }
 
-/// 返回单个顶层 DER SEQUENCE 的内容切片；若存在非规范长度编码或尾部多余字节则返回 `None`。
+/// Returns the content slice of a single top-level DER SEQUENCE; returns `None` on non-canonical length encoding or trailing bytes.
 fn unwrap_single_der_sequence(der: &[u8]) -> Option<&[u8]> {
     if der.first().copied() != Some(0x30) {
         return None;
@@ -124,8 +124,8 @@ fn is_single_der_sequence(der: &[u8]) -> bool {
     unwrap_single_der_sequence(der).is_some()
 }
 
-/// 确认输入是完整的 RFC 5915 `ECPrivateKey` DER（顶层 SEQUENCE，以 version=1 与 OCTET STRING 开头），
-/// 避免把误标为 `BEGIN EC PRIVATE KEY` 的 PKCS#8 数据交给 `from_private_key_der` 误判。
+/// Confirms the input is a complete RFC 5915 `ECPrivateKey` DER (top-level SEQUENCE starting with version=1 and an OCTET STRING),
+/// so PKCS#8 data mislabeled as `BEGIN EC PRIVATE KEY` isn't misinterpreted by `from_private_key_der`.
 fn is_sec1_ec_private_key_der(der: &[u8]) -> bool {
     let Some(content) = unwrap_single_der_sequence(der) else {
         return false;
@@ -288,7 +288,7 @@ pub(super) mod test_helpers {
         (key_pair, scalar, public_key)
     }
 
-    /// 构造一张可被 `rustls-webpki` 解析的最小自签名 X.509 v3 证书（DER）。
+    /// Builds a minimal self-signed X.509 v3 certificate (DER) that `rustls-webpki` can parse.
     pub fn build_self_signed_ec_cert_der(curve: TestEcCurve, key_pair: &EcdsaKeyPair, cn: &str) -> Vec<u8> {
         let version_v3 = der_tlv(0xa0, &[0x02, 0x01, 0x02]);
         let serial = [0x02u8, 0x01, 0x01];
@@ -332,10 +332,10 @@ mod tests {
         expected_public_key: &[u8],
     ) {
         let signing_key = rustls::crypto::ring::sign::any_supported_type(normalized)
-            .expect("规范化后的 EC 私钥应能被 rustls/ring 解析");
-        let signer = signing_key.choose_scheme(&[scheme]).expect("应支持目标 ECDSA 签名算法");
+            .expect("normalized EC private key should be parseable by rustls/ring");
+        let signer = signing_key.choose_scheme(&[scheme]).expect("target ECDSA signature scheme should be supported");
         let message = b"dbx-mqtt-mtls-pkcs8-signature-check";
-        let signature = signer.sign(message).expect("规范化后的私钥应能正常签名");
+        let signature = signer.sign(message).expect("normalized private key should sign normally");
 
         let provider = rustls::crypto::ring::default_provider();
         let verifier = provider
@@ -345,10 +345,10 @@ mod tests {
             .find(|(mapped_scheme, _)| *mapped_scheme == scheme)
             .and_then(|(_, algs)| algs.first())
             .copied()
-            .expect("ring provider 应包含目标 ECDSA 验签算法");
+            .expect("ring provider should include the target ECDSA verification algorithm");
         verifier
             .verify_signature(expected_public_key, message, &signature)
-            .expect("规范化后私钥产出的签名必须与原私钥推导出的公钥匹配");
+            .expect("signature from the normalized key must match the public key derived from the original key");
     }
 
     #[test]
@@ -361,7 +361,7 @@ mod tests {
 
             assert!(
                 rustls::crypto::ring::sign::any_supported_type(&raw_key).is_err(),
-                "复现前提：省略 optional publicKey 时 ring 应拒绝 P-256 PKCS#8 私钥"
+                "precondition: ring should reject a P-256 PKCS#8 key that omits the optional publicKey"
             );
 
             let normalized = normalize_client_private_key_for_rustls(raw_key);
@@ -377,7 +377,7 @@ mod tests {
 
         assert!(
             rustls::crypto::ring::sign::any_supported_type(&raw_key).is_err(),
-            "复现前提：省略 optional publicKey 时 ring 应拒绝 P-384 PKCS#8 私钥"
+            "precondition: ring should reject a P-384 PKCS#8 key that omits the optional publicKey"
         );
 
         let normalized = normalize_client_private_key_for_rustls(raw_key);
@@ -400,7 +400,7 @@ mod tests {
 
             assert!(
                 rustls::crypto::ring::sign::any_supported_type(&raw_key).is_err(),
-                "复现前提：省略 optional publicKey 时 ring 应拒绝 SEC1 EC 私钥"
+                "precondition: ring should reject a SEC1 EC key that omits the optional publicKey"
             );
 
             let normalized = normalize_client_private_key_for_rustls(raw_key);
@@ -458,14 +458,14 @@ mod tests {
         let (_, scalar_a, _) = generate_ec_key_pair(TestEcCurve::P256);
         let (_, _, public_key_b) = generate_ec_key_pair(TestEcCurve::P256);
 
-        // 1. 携带错误公钥点的 P-256 PKCS#8 不得被静默覆盖
+        // 1. A P-256 PKCS#8 key carrying a wrong public point must not be silently overwritten
         let mismatched = encode_ec_pkcs8_v1_der(TestEcCurve::P256, &scalar_a, false, Some(&public_key_b));
         let out_mismatched =
             normalize_client_private_key_for_rustls(PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(mismatched.clone())));
         assert_eq!(out_mismatched.secret_der(), mismatched.as_slice());
         assert!(rustls::crypto::ring::sign::any_supported_type(&out_mismatched).is_err());
 
-        // 2. 顶层 DER SEQUENCE 存在尾部脏字节时不得接受
+        // 2. Trailing garbage after the top-level DER SEQUENCE must be rejected
         let mut with_trailing = encode_ec_pkcs8_v1_der(TestEcCurve::P256, &scalar_a, false, None);
         with_trailing.extend_from_slice(&[0xde, 0xad]);
         let out_trailing = normalize_client_private_key_for_rustls(PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(out_trailing.secret_der(), with_trailing.as_slice());
         assert!(rustls::crypto::ring::sign::any_supported_type(&out_trailing).is_err());
 
-        // 3. PKCS#8 DER 被误放进 `BEGIN EC PRIVATE KEY`（Sec1）时不得误判
+        // 3. PKCS#8 DER wrapped in `BEGIN EC PRIVATE KEY` (Sec1) must not be misinterpreted
         let pkcs8_in_sec1 = encode_ec_pkcs8_v1_der(TestEcCurve::P256, &scalar_a, false, None);
         let out_mislabeled = normalize_client_private_key_for_rustls(PrivateKeyDer::Sec1(PrivateSec1KeyDer::from(
             pkcs8_in_sec1.clone(),
@@ -482,7 +482,7 @@ mod tests {
         assert_eq!(out_mislabeled.secret_der(), pkcs8_in_sec1.as_slice());
         assert!(rustls::crypto::ring::sign::any_supported_type(&out_mislabeled).is_err());
 
-        // 4. ring 不支持的 P-521 曲线原样返回
+        // 4. The P-521 curve, unsupported by ring, is returned unchanged
         let (_, p521_scalar, _) = generate_ec_key_pair(TestEcCurve::P521);
         let p521_der = encode_ec_pkcs8_v1_der(TestEcCurve::P521, &p521_scalar, false, None);
         let out_p521 =
@@ -490,7 +490,7 @@ mod tests {
         assert_eq!(out_p521.secret_der(), p521_der.as_slice());
         assert!(rustls::crypto::ring::sign::any_supported_type(&out_p521).is_err());
 
-        // 5. 损坏字节原样返回
+        // 5. Corrupt bytes are returned unchanged
         let garbage = vec![0x30, 0x03, 0x01, 0x02, 0x03];
         let out_garbage =
             normalize_client_private_key_for_rustls(PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(garbage.clone())));

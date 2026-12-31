@@ -6,24 +6,24 @@ interface UseMcpUpdateBadgeOptions {
   isDesktop: boolean;
   updateNotificationsEnabled: () => boolean;
   /**
-   * 组件更新（尤其是 Dataz 重启后自动执行的待更新计划）是 MCP 状态的权威来源。
-   * 更新窗口内暂停后台轮询，避免旧快照在安装完成后把工具栏更新按钮重新点亮。
+   * Component updates (especially pending update plans run automatically after Dataz restarts) are the authoritative source of MCP state.
+   * Background polling pauses during the update window so stale snapshots don't relight the toolbar update button after install.
    */
   shouldDeferRefresh?: () => boolean;
 }
 
 /**
- * MCP server 更新徽章状态。
+ * MCP server update badge state.
  *
- * 照搬 app/驱动两套 badge 模式：后台 silent 轮询 + computed 驱动红点 + 事件回传。
- * 通过递增请求序号忽略过期响应，避免“定时检查旧请求晚返回、覆盖升级后新结果”的竞态。
+ * Mirrors the app/driver badge pattern: silent background polling + computed red dot + event feedback.
+ * Stale responses are ignored via an incrementing request sequence, avoiding the race where "an old scheduled check returns late and overwrites the post-upgrade result".
  */
 export function useMcpUpdateBadge(options: UseMcpUpdateBadgeOptions) {
   const mcpUpdateAvailable = ref(false);
 
   async function refreshMcpUpdateStatus() {
     if (!options.isDesktop || !options.updateNotificationsEnabled()) return;
-    // 预留序号并直接返回：组件更新结束后会由权威来源重新同步。
+    // Reserve a sequence number and return: the authoritative source resyncs after the component update finishes.
     if (options.shouldDeferRefresh?.()) {
       beginMcpStatusRequest();
       return;
@@ -36,13 +36,13 @@ export function useMcpUpdateBadge(options: UseMcpUpdateBadgeOptions) {
       const updateAvailable = mcpUpdateAvailability(status);
       if (updateAvailable !== null) mcpUpdateAvailable.value = updateAvailable;
     } catch {
-      // MCP 状态仅作徽章提示；取不到就保持原值，不打扰用户。
+      // MCP state is only a badge hint; if it can't be fetched keep the old value and don't bother the user.
     }
   }
 
   /**
-   * EditorSettingsDialog 刷新/升级后通过事件回传已获取的 update_available，
-   * 避免根组件重复查询 npm registry，同时使在途的定时检查失效。
+   * After refresh/upgrade, EditorSettingsDialog passes back the fetched update_available via an event,
+   * so the root component doesn't query the npm registry again, and in-flight scheduled checks are invalidated.
    */
   function applyMcpStatus(updateAvailable: boolean, requestId?: number) {
     if (requestId !== undefined) {
@@ -54,8 +54,8 @@ export function useMcpUpdateBadge(options: UseMcpUpdateBadgeOptions) {
   }
 
   /**
-   * 使在途的后台检查失效。安装开始/结束等权威状态切换点调用，防止较早发出的
-   * 检查晚返回并覆盖已确认的结果。
+   * Invalidate in-flight background checks. Called at authoritative state transitions such as install start/end, so an earlier
+   * check returning late can't overwrite the confirmed result.
    */
   function invalidateMcpUpdateStatus() {
     beginMcpStatusRequest();

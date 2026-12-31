@@ -9,14 +9,14 @@ import type { PlDebugCursorPreview, PlDebugResultReference } from "@/lib/backend
 import PlDebugResultValue from "./PlDebugResultValue.vue";
 
 /**
- * OUT 参数与函数返回值（目标**正常跑完后**才由 agent 报出）。
+ * OUT parameters and function return value (reported by the agent only **after the target finishes normally**).
  *
- * 刻意与用户变量分开：变量是「当前帧里现在能看到什么」，在一次停顿时就有；OUT/返回值
- * 是「这次运行的结果」，只在目标结束时出现一次。混进变量表会让「程序运行中，暂无可见
- * 变量」与结论文本互相矛盾。
+ * Deliberately separate from user variables: variables are "what's visible in the current frame now", available at every pause; OUT/return values
+ * are "the result of this run", appearing once when the target ends. Mixing them into the variable table would make "program running, no visible
+ * variables" contradict the result text.
  *
- * 值全部按后端原文展示（不做任何引用/转义改写），并配复制按钮：等宽 + 可复制是这类
- * "运行结果"最容易想复制走的部分。
+ * All values are shown exactly as the backend sent them (no quoting/escaping rewrites), with a copy button: monospace + copyable since these
+ * run results are what people most want to copy out.
  */
 const { t } = useI18n();
 const store = usePlDebugStore();

@@ -1,13 +1,13 @@
 //go:build oci
 
-// Oracle OCI（thick）支持。
+// Oracle OCI (thick) support.
 //
-// 这个文件只在带上 `oci` 构建标记时参与编译（目前只发布 Windows 版）：
-// godror 通过 CGO 调用 Oracle 客户端，构建期需要 Instant Client 的 SDK
-// （头文件 + 导入库），运行期只需要 oci.dll —— 由 DBX 注入的 PATH 定位。
-// thin 版本（CGO_ENABLED=0，跨平台）不包含这个文件，也不会引入任何原生依赖。
+// This file is only compiled with the `oci` build tag (currently released for Windows only):
+// godror calls the Oracle client through CGO, so building needs the Instant Client SDK
+// (headers + import libs); at run time only oci.dll is needed, found through the PATH DBX injects.
+// The thin build (CGO_ENABLED=0, cross-platform) excludes this file and pulls in no native dependencies.
 //
-// 连接串构造在 oci_dsn.go（无构建标记，CI 的常规测试会覆盖）。
+// Connection string building lives in oci_dsn.go (no build tag, covered by regular CI tests).
 
 package main
 
@@ -23,7 +23,7 @@ import (
 	"github.com/godror/godror"
 )
 
-// ociBuildEnabled 报告当前二进制是否包含 OCI（thick）支持。
+// ociBuildEnabled reports whether this binary includes OCI (thick) support.
 func ociBuildEnabled() bool { return true }
 
 func plDebugNativeOCINumber(text string) (interface{}, error) { return godror.Number(text), nil }
@@ -110,9 +110,9 @@ func newPLDebugOCIConnector(params connectParams) (driver.Connector, error) {
 	return godror.NewConnector(config), nil
 }
 
-// openOCIDB 用 godror（OCI thick 模式）建立连接。
+// openOCIDB connects with godror (OCI thick mode).
 //
-// 连接池参数与 thin 路径保持一致，避免两种驱动在会话数上出现差异。
+// Pool settings match the thin path so the two drivers do not differ in session counts.
 func openOCIDB(params connectParams) (*sql.DB, error) {
 	dsn, err := buildOCIDSN(params)
 	if err != nil {

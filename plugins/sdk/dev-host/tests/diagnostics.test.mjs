@@ -10,7 +10,7 @@ test("diagnostics bound history and serialize only allowed metadata", () => {
     emitted = entry;
   });
   for (let n = 0; n < 505; n++)
-    log.record("debug", "rpc", "RPC 完成", {
+    log.record("debug", "rpc", "RPC completed", {
       requestId: n,
       durationMs: 3,
       method: "example/echo",
@@ -48,7 +48,7 @@ test("payload diagnostics retain types and paths while redacting nested secrets 
 
 test("diagnostic queries paginate, filter and detect overwritten history and restarts", () => {
   const log = new Diagnostics(() => {});
-  for (let i = 0; i < 503; i++) log.record(i % 2 ? "error" : "info", "rpc", "RPC 完成");
+  for (let i = 0; i < 503; i++) log.record(i % 2 ? "error" : "info", "rpc", "RPC completed");
   const first = log.query(new URLSearchParams("limit=2&level=error"));
   assert.equal(first.entries.length, 2);
   assert.equal(first.hasMore, true);

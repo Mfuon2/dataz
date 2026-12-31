@@ -21,5 +21,5 @@ unicode-width = "0.2"
 utoipa = { version = "5.5", optional = true }
 
 [dev-dependencies]
-# 内存 SQLite 供往返测试执行真实 SQL（#15448 复审）。
+# In-memory SQLite so round-trip tests run real SQL (#15448 review).
 rusqlite = { version = "0.32", default-features = false, features = ["bundled"] }

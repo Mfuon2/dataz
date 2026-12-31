@@ -27,7 +27,7 @@ describe("tableMetadataCache invalidation", () => {
   });
 
   it("a stale in-flight load cannot overwrite the cache after invalidation", async () => {
-    // 旧加载（结构变更前启动）被挂起
+    // An old load (started before the structure change) is suspended
     let releaseOldColumns: (columns: ColumnInfo[]) => void = () => {};
     mocks.getColumns.mockReturnValueOnce(
       new Promise<ColumnInfo[]>((resolve) => {
@@ -36,13 +36,13 @@ describe("tableMetadataCache invalidation", () => {
     );
     const oldLoad = loadTableMetadata({ ...request });
 
-    // 结构保存：作废缓存并 force 拉新
+    // Structure save: invalidate the cache and force a fresh fetch
     invalidateTableMetadataCache({ connectionId: "c1", database: "db", tableName: "users" });
     mocks.getColumns.mockResolvedValueOnce([column("id_new")]);
     const fresh = await loadTableMetadata({ ...request, force: true });
     expect(fresh.metadata.columns[0]?.name).toBe("id_new");
 
-    // 旧加载最后返回：不得回填覆盖新值
+    // The old load returns last: it must not backfill over the new value
     releaseOldColumns([column("id_old")]);
     const oldResult = await oldLoad;
     expect(oldResult.metadata.columns[0]?.name).toBe("id_old");
@@ -50,7 +50,7 @@ describe("tableMetadataCache invalidation", () => {
   });
 
   it("a follower starting after invalidation does not join the stale in-flight load", async () => {
-    // 旧加载（失效前启动、non-force、已登记在途）被挂起
+    // An old load (started before invalidation, non-force, registered as in flight) is suspended
     let releaseOldColumns: (columns: ColumnInfo[]) => void = () => {};
     mocks.getColumns.mockReturnValueOnce(
       new Promise<ColumnInfo[]>((resolve) => {
@@ -61,8 +61,8 @@ describe("tableMetadataCache invalidation", () => {
 
     invalidateTableMetadataCache({ connectionId: "c1", database: "db", tableName: "users" });
 
-    // 失效后的 non-force 跟随者：不得加入旧在途（否则其失效代数取自失效后，
-    // 完成时会把旧结果写回缓存），必须自起新加载
+    // A non-force follower after invalidation must not join the old in-flight load (its invalidation generation would come from after
+    // the invalidation, so completion would write the old result back to the cache); it must start a new load
     mocks.getColumns.mockResolvedValueOnce([column("id_new")]);
     const follower = await loadTableMetadata({ ...request });
     expect(follower.metadata.columns[0]?.name).toBe("id_new");
@@ -75,7 +75,7 @@ describe("tableMetadataCache invalidation", () => {
 
   it("invalidating one table does not disturb another table's in-flight load", async () => {
     const requestB = { ...request, tableName: "orders" } as const;
-    // A、B 同时挂起
+    // A and B both suspended
     const releases = new Map<string, (columns: ColumnInfo[]) => void>();
     mocks.getColumns.mockImplementation(
       (_connectionId: string, _database: string, _schema: string, tableName: string) =>
@@ -87,22 +87,22 @@ describe("tableMetadataCache invalidation", () => {
     const loadB = loadTableMetadata({ ...requestB });
     await Promise.resolve();
 
-    // 仅失效 A
+    // Invalidate only A
     invalidateTableMetadataCache({ connectionId: "c1", database: "db", tableName: "users" });
 
-    // B 的 follower 必须复用原在途请求：总请求数保持 2（A 一次 + B 一次）。
-    // 先让出 microtask，coordinator 的 load 才会真正启动，断言才有观察力
+    // B's follower must reuse the original in-flight request: total requests stay at 2 (one for A, one for B).
+    // Yield a microtask first so the coordinator's load actually starts and the assertion means something
     const followerB = loadTableMetadata({ ...requestB });
     await Promise.resolve();
     expect(mocks.getColumns).toHaveBeenCalledTimes(2);
 
-    // B 返回后正常写入缓存
+    // B returns and writes the cache normally
     releases.get("orders")?.([column("order_id")]);
     expect((await loadB).metadata.columns[0]?.name).toBe("order_id");
     expect((await followerB).metadata.columns[0]?.name).toBe("order_id");
     expect(getCachedTableMetadata(requestB)?.metadata.columns[0]?.name).toBe("order_id");
 
-    // A 跨越失效边界：完成后不得写缓存
+    // A crossed the invalidation boundary: it must not write the cache on completion
     releases.get("users")?.([column("id_old")]);
     await loadA;
     expect(getCachedTableMetadata(request)).toBeUndefined();
@@ -112,7 +112,7 @@ describe("tableMetadataCache invalidation", () => {
     mocks.getColumns.mockResolvedValueOnce([column("id")]);
     await loadTableMetadata({ ...request });
     expect(getCachedTableMetadata(request)?.metadata.columns[0]?.name).toBe("id");
-    // 命中缓存：不再发起请求
+    // Cache hit: no new request
     await loadTableMetadata({ ...request });
     expect(mocks.getColumns).toHaveBeenCalledTimes(1);
   });

@@ -152,6 +152,7 @@ type server struct {
 	infoColumnTypeUnsupported       bool
 	infoUdtNameUnsupported          bool
 	indexOrdinalityUnsupported      bool
+	indexOrdinalityCastUnsupported  bool
 	indexKeyCountUnsupported        bool
 	triggerPrettyUnsupported        bool
 	triggerInternalUnsupported      bool
@@ -529,6 +530,7 @@ func (s *server) connect(cp connectParams) error {
 	s.infoColumnTypeUnsupported = false
 	s.infoUdtNameUnsupported = false
 	s.indexOrdinalityUnsupported = false
+	s.indexOrdinalityCastUnsupported = false
 	s.indexKeyCountUnsupported = false
 	s.triggerPrettyUnsupported = false
 	s.triggerInternalUnsupported = false
@@ -734,6 +736,7 @@ func (s *server) disconnect() error {
 	s.infoColumnTypeUnsupported = false
 	s.infoUdtNameUnsupported = false
 	s.indexOrdinalityUnsupported = false
+	s.indexOrdinalityCastUnsupported = false
 	s.indexKeyCountUnsupported = false
 	s.triggerPrettyUnsupported = false
 	s.triggerInternalUnsupported = false
@@ -1990,9 +1993,9 @@ func normalizeValue(value any, columnTypeName string) any {
 	case nil:
 		return nil
 	case []byte:
-		// bit / bit varying 是位串，数据库自带工具和 DBX 内置驱动都按 `0`/`1`/`10101010`
-		// 展示。gokb 在文本协议下给出 `'0'`/`'1'` 文本，但 MySQL 兼容模式以及部分集群版本
-		// 会把位字段当裸字节返回，落到通用分支就成了 `$binary`（网格里表现为 `0x00`/`0x01`）。
+		// bit / bit varying are bit strings; the database's own tools and DBX's built-in drivers show `0`/`1`/`10101010`.
+		// gokb returns `'0'`/`'1'` text over the text protocol, but MySQL compatibility mode and some cluster versions
+		// return bit fields as raw bytes, which the generic branch turns into `$binary` (shown in the grid as `0x00`/`0x01`).
 		if isKingbaseBitType(columnTypeName) {
 			if bits, ok := decodeKingbaseBitString(typed, kingbaseBitTypeWidth(columnTypeName)); ok {
 				return bits
@@ -2084,7 +2087,7 @@ func normalizedKingbaseColumnType(columnTypeName string) string {
 func isKingbaseBitType(columnTypeName string) bool {
 	normalized := normalizedKingbaseColumnType(columnTypeName)
 	if strings.HasSuffix(normalized, "[]") {
-		// 位串数组的元素由 gokb 解成文本数组，不走这里的字节解码。
+		// gokb decodes bit-string array elements into a text array, so they skip this byte decoding.
 		return false
 	}
 	switch normalized {
@@ -2252,7 +2255,31 @@ func metadataListConstraintsFromParams(params map[string]json.RawMessage) metada
 }
 
 func errorResponse(id json.RawMessage, err error) response {
-	return response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: -1, Message: err.Error()}}
+	return response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: -1, Message: rpcErrorMessage(err)}}
+}
+
+// rpcErrorMessage keeps the server-reported cursor position from Kingbase's
+// PostgreSQL-compatible error packet. gokb exposes the Position field on its
+// typed error, but its Error() string intentionally contains only the primary
+// message. The position is part of the user-facing diagnostic because DBX can
+// map it back to the SQL editor.
+func rpcErrorMessage(err error) string {
+	if err == nil {
+		return "unknown error"
+	}
+	message := err.Error()
+	var driverErr *gokb.Error
+	if !errors.As(err, &driverErr) {
+		return message
+	}
+	position := strings.TrimSpace(driverErr.Position)
+	if position == "" || strings.Contains(strings.ToLower(message), "position:") {
+		return message
+	}
+	if _, parseErr := strconv.ParseUint(position, 10, 32); parseErr != nil {
+		return message
+	}
+	return message + "\n  Position: " + position
 }
 
 func trimStatementSQL(sqlText string) string {

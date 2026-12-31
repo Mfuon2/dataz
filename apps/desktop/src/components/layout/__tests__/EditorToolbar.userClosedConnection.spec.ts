@@ -89,7 +89,7 @@ describe("EditorToolbar: passive wake-up must not reconnect a user-closed connec
     const ensureSpy = vi.fn(async () => {});
     const state = reactive({ connectionId: "conn-1", database: "app" });
 
-    // 侧栏「关闭连接」后的状态（写入细节由 connectionStore.userClosedConnection.spec 覆盖）。
+    // State after "Close connection" in the sidebar (write details covered by connectionStore.userClosedConnection.spec).
     connectionStore.userClosedConnectionIds = new Set(["conn-1"]);
     expect(connectionStore.isConnectionClosedByUser("conn-1")).toBe(true);
 
@@ -98,7 +98,7 @@ describe("EditorToolbar: passive wake-up must not reconnect a user-closed connec
     await Promise.resolve();
     expect(ensureSpy).not.toHaveBeenCalled();
 
-    // 切到同一连接下另一个库（页签切换的老重现路径）也不该唤醒连接。
+    // Switching to another database on the same connection (the old repro path via tab switching) must not wake the connection either.
     state.database = "other_db";
     await nextTick();
     await Promise.resolve();
@@ -119,7 +119,7 @@ describe("EditorToolbar: passive wake-up must not reconnect a user-closed connec
     await Promise.resolve();
     expect(ensureSpy).not.toHaveBeenCalled();
 
-    // 用户显式重连会清掉标记（见 connectionStore.userClosedConnection.spec）。
+    // An explicit user reconnect clears the flag (see connectionStore.userClosedConnection.spec).
     connectionStore.userClosedConnectionIds = new Set();
     connectionStore.connectedIds.add("conn-1");
     await nextTick();

@@ -66,7 +66,7 @@ pub async fn start_transfer(
     if matches!(request.content, dataz_core::transfer::TransferContent::StructureOnly)
         && (matches!(source_db_type, DatabaseType::MongoDb) || matches!(target_db_type, DatabaseType::MongoDb))
     {
-        return Err("MongoDB 暂不支持仅结构传输".to_string());
+        return Err("MongoDB does not support structure-only transfer yet".to_string());
     }
 
     // External Doris/StarRocks catalogs: pool is created with `catalog=` URL

@@ -43,7 +43,7 @@ import {
 } from "@lucide/vue";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { mysqlDataCharsetEnabled } from "@/lib/connection/mysqlDataCharset";
-import { useQueryStore } from "@/stores/queryStore";
+import { QUERY_TAB_GROUP_SELECT_EVENT, useQueryStore } from "@/stores/queryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useToast } from "@/composables/useToast";
 import ConnectionBadgeIcon from "@/components/icons/ConnectionBadgeIcon.vue";
@@ -103,6 +103,7 @@ import { filterSidebarModifierSelectionIds, selectedTreeNodesInVisibleOrder as o
 import { resolveSidebarColumnDragNames, resolveSidebarTableCopyTargets, type SidebarTableCopyTarget } from "@/lib/sidebar/sidebarTableNameCopy";
 import { applyConnectionMultiSelection, applyTreeNodeSelection, connectionMultiSelectionAfterToggle } from "@/lib/sidebar/sidebarConnectionMultiSelect";
 import { connectionBearingGroupIdsUnder, connectionIdsUnderGroup } from "@/lib/sidebar/sidebarLayout";
+import { connectionGroupConnectionCounts, sidebarGroupConnectionCountLabel } from "@/lib/sidebar/connectionGroupCounts";
 import { isSidebarDatabaseOpenForVisual } from "@/lib/sidebar/sidebarDatabaseOpenState";
 import { isLoginUserSchemaNode } from "@/lib/sidebar/loginUserNode";
 import { sidebarTreeContextKey } from "@/lib/sidebar/sidebarTreeContext";
@@ -820,6 +821,10 @@ const groupConnectionIds = computed(() => {
   return projectedConnectionIds ? ids.filter((id) => projectedConnectionIds.has(id)) : ids;
 });
 
+const groupConnectionCounts = computed(() => connectionGroupConnectionCounts(groupConnectionIds.value, connectionStore.connectedIds));
+
+const groupConnectionCountLabel = computed(() => sidebarGroupConnectionCountLabel(activeNode.value.type, settingsStore.editorSettings.sidebarShowGroupConnectionCounts, groupConnectionIds.value, connectionStore.connectedIds));
+
 const connectionGroupSelectionState = computed<"none" | "partial" | "all">(() => {
   const ids = groupConnectionIds.value;
   if (ids.length === 0) return "none";
@@ -838,18 +843,18 @@ function toggleConnectionGroupMultiSelection(event: MouseEvent) {
   const ids = groupConnectionIds.value;
   if (ids.length === 0) return;
 
-  // 当前是分组多选（Ctrl/Shift 框选分组行）时，改为级联选中连接并重新开始
+  // When multiple groups are selected (Ctrl/Shift on group rows), switch to cascading connection selection and start over
   const baseConnectionIds = isConnectionMultiSelectActive() ? selectedConnectionIdsForAction() : [];
   const next = new Set(baseConnectionIds);
   const allSelected = ids.every((id) => next.has(id));
   if (allSelected) {
-    // 分组下连接已全部勾选：取消勾选这些连接，保留其他已勾选的连接
+    // All connections in the group are checked: uncheck them and keep other checked connections
     for (const id of ids) next.delete(id);
   } else {
-    // 分组下连接未全部勾选：级联勾选全部连接，并保留其他已勾选的连接
+    // Not all connections in the group are checked: check them all and keep other checked connections
     for (const id of ids) next.add(id);
-    // 自动展开该分组及含连接的子分组：折叠状态下选中的连接不可见，
-    // 会被树的选择修剪逻辑清空，展开后选择才能保留并可被右键操作
+    // Auto-expand the group and subgroups with connections: connections selected while collapsed are invisible
+    // and would be cleared by the tree's selection pruning; once expanded the selection stays and works with the context menu
     connectionStore.expandConnectionGroups(connectionBearingGroupIdsUnder(connectionStore.sidebarLayout, activeNode.value.id));
   }
 
@@ -966,11 +971,11 @@ function refreshTrailingCommentMeasurement() {
 function formattedObjectStorage(): string {
   const mode = settingsStore.editorSettings.sidebarObjectInfoMode;
   if ((mode !== "size" && mode !== "comment-and-size") || (activeNode.value.type !== "database" && activeNode.value.type !== "table" && activeNode.value.type !== "materialized_view")) return "";
-  return formatSidebarObjectStorage(activeNode.value.sizeBytes);
+  return formatSidebarObjectStorage(connectionStore.sidebarTableSizeBytes(activeNode.value));
 }
 
-// 连接节点不参与 aligned 对齐：顶层连接各自独立，按同层最大 label 宽对齐只会让短连接名
-// 后留下一大段空白。无论全局是 aligned 还是 inline，连接节点的 comment 都紧跟 label。
+// Connection nodes skip aligned layout: top-level connections are independent, and aligning to the widest label on the level only leaves
+// a big gap after short names. Whether the global mode is aligned or inline, a connection node's comment follows its label directly.
 const alignedCommentLabelWidth = computed(() => (settingsStore.editorSettings.sidebarObjectInfoMode === "comment-aligned" && activeNode.value.type !== "connection" ? props.commentLabelWidth : undefined));
 
 function alignedCommentLeadingStyle(): { width: string } | { maxWidth: string } | undefined {
@@ -991,13 +996,12 @@ const usesFullWidthLabel = computed(() => usesFullWidthTreeLabel(activeNode.valu
 const isCompactSidebar = computed(() => settingsStore.editorSettings.sidebarDensity === "compact");
 
 const isConnectionRow = computed(() => activeNode.value.type === "connection" || activeNode.value.type === "connection-group");
-const showGroupConnectionCount = computed(() => activeNode.value.type === "connection-group" && settingsStore.editorSettings.sidebarShowGroupConnectionCounts);
 const rowWidthClass = computed(() => (usesFullWidthLabel.value ? "w-max min-w-full" : "w-full min-w-0 tree-row-viewport"));
 
 const labelWidthClass = computed(() => {
-  // aligned 模式靠 leading 块固定宽度对齐 comment 列，label 需 flex-1 撑满 leading 块；
-  // inline/right 模式 leading 块无固定宽度，label 用 shrink 让 comment 紧跟 label，
-  // 避免 label flex-1 把 leading 块撑到整行、comment 被推到视口最右端。
+  // Aligned mode aligns the comment column with a fixed-width leading block, so the label needs flex-1 to fill it;
+  // in inline/right mode the leading block has no fixed width, so the label shrinks and the comment follows it,
+  // otherwise label flex-1 would stretch the leading block across the row and push the comment to the far right.
   const alignLeading = alignedCommentLabelWidth.value !== undefined;
   return treeLabelWidthClass({ fullWidth: usesFullWidthLabel.value, hasTrailingComment: hasTrailingMetadata(), hasInlineAction: isPinned.value, alignLeading });
 });
@@ -1307,7 +1311,7 @@ const {
   if (dragState.draggedType === "table-vgroup") {
     const draggedGroupId = tableVGroupIdFromNodeId(draggedId);
     const targetGroupId = tableVGroupIdFromNodeId(targetId);
-    // 落点回调是模块级单例，activeNode 未必是同容器的落点行，须用 targetId 现查。
+    // The drop callback is a module-level singleton and activeNode isn't necessarily the drop row in this container, so look it up by targetId.
     const targetNode = findTreeNodeById(connectionStore.treeNodes, targetId);
     const sourceNode = findTreeNodeById(connectionStore.treeNodes, draggedId);
     // Database folders are menu-managed for now; never let table-folder drag alter them.
@@ -1316,8 +1320,8 @@ const {
     return;
   }
 
-  // 分组行只在拖动分组自身时才是合法落点：否则 targetId 不在侧边栏布局里，
-  // reorderSidebarEntries 找不到目标会把连接追加到根列表末尾。
+  // A group row is only a valid drop target when dragging a group: otherwise targetId isn't in the sidebar layout
+  // and reorderSidebarEntries, not finding the target, would append the connection to the end of the root list.
   if (tableVGroupIdFromNodeId(targetId)) return;
 
   // If the grabbed row is part of a multi-selection, move all selected rows
@@ -1475,8 +1479,8 @@ function tableReferenceDragPayload(): QueryEditorTableReferencePayload | null {
 function startTableReferenceDrag(payload: QueryEditorTableReferencePayload) {
   draggingTableReferencePayload = payload;
   databaseDragSource = isDatabaseVGroupMember(activeNode.value) ? { ...activeNode.value } : null;
-  // 分组成员名单按可分组行类型收集（表/视图/物化视图/过程/函数/触发器/序列等）；
-  // 无匹配容器的行由 scope 解析兜底拒绝，不会产生隐形脏数据。
+  // Group members are collected by groupable row type (table/view/materialized view/procedure/function/trigger/sequence, etc.);
+  // rows without a matching container are rejected by scope resolution, so no hidden bad data is produced.
   vgroupDragTableNames = selectedTableVGroupMoveTargets(activeNode.value, selectedTreeNodesInVisibleOrder())
     .filter((node) => isTableVGroupGroupableRowType(node.type))
     .map((node) => node.label);
@@ -1515,12 +1519,12 @@ function onTableReferenceDragKeydown(event: KeyboardEvent) {
   finishTableReferenceDrag();
 }
 
-/** 本次拖拽要移动进分组的表名（拖拽开始时按选中区解析，见 startTableReferenceDrag）。 */
+/** Table names this drag moves into a group (resolved from the selection when the drag starts, see startTableReferenceDrag). */
 let vgroupDragTableNames: string[] = [];
 
 function tableVGroupDropTargetFor(payload: QueryEditorTableReferencePayload, event: MouseEvent) {
   if (!vgroupDragTableNames.length) return null;
-  // 拖拽源是树行（多选同类型），落点解析按行类别过滤跨类别容器。
+  // The drag source is tree rows (multi-select of one type); drop resolution filters out containers of other categories.
   return resolveTableVGroupDropTarget(event.clientX, event.clientY, connectionStore.treeNodes, { ...payload, objectType: activeNode.value.type });
 }
 
@@ -1541,7 +1545,7 @@ function onTableReferenceMouseMove(event: MouseEvent) {
     const databaseTarget = databaseDragSource ? resolveDatabaseVGroupDropTarget(event.clientX, event.clientY, connectionStore.treeNodes, databaseDragSource, connectionStore.tableVGroupLayouts) : null;
     const dropTarget = databaseDragSource ? databaseTarget : tableVGroupDropTargetFor(draggingTableReferencePayload, event);
     setTableVGroupDropTargetNodeId(dropTarget?.node.id ?? null, databaseTarget?.position ?? "inside");
-    // 仅查询编辑器消费 hover 光标线事件；AI 面板不监听。命中判定含覆盖层拦截时的几何回退。
+    // Only the query editor consumes hover caret-line events; the AI panel doesn't listen. Hit testing includes a geometric fallback when an overlay intercepts.
     if (isOverSqlEditorTarget(event.clientX, event.clientY)) {
       window.dispatchEvent(createTableReferenceHoverEvent({ clientX: event.clientX, clientY: event.clientY }));
     }
@@ -1671,6 +1675,9 @@ function onClick(event: MouseEvent) {
   }
   selectSingleTreeNode(props.node);
   rowRef.value?.focus({ preventScroll: true });
+  if (settingsStore.editorSettings.tabGroupFollowsSidebar && props.node.type === "connection" && props.node.connectionId && event.detail > 0 && !event.altKey) {
+    window.dispatchEvent(new CustomEvent(QUERY_TAB_GROUP_SELECT_EVENT, { detail: props.node.connectionId }));
+  }
   const tableClickNavigation = event.detail > 0 && props.node.type === "table" && sidebarTablePointerClickPolicy(settingsStore.editorSettings.sidebarTableDoubleClickAction) !== "default";
   if (!tableClickNavigation && !shouldActivateTreeNodeOnSingleClick(props.node.type, settingsStore.editorSettings.sidebarActivation) && props.node.type !== "load-more") return;
   if (props.node.type === "oracle-db-link") {
@@ -1736,7 +1743,7 @@ function onKeydown(event: KeyboardEvent) {
           autocapitalize="off"
           autocorrect="off"
           spellcheck="false"
-          class="w-full rounded border pl-7 pr-6 text-xs shadow-none focus-visible:ring-1"
+          class="w-full rounded border pl-7 pr-6 text-xs shadow-none focus-visible:ring-1 dark:selection:bg-foreground dark:selection:text-background"
           :class="isCompactSidebar ? 'h-5' : 'h-6'"
           :style="{ backgroundColor: 'var(--tree-table-search-input-bg)', borderColor: 'var(--tree-table-search-border)' }"
           :placeholder="t(node.label)"
@@ -1864,7 +1871,7 @@ function onKeydown(event: KeyboardEvent) {
               :class="[
                 labelWidthClass,
                 {
-                  'flex-1': isConnectionRow && !showGroupConnectionCount && !trailingComment && !connectionEndpointText,
+                  'flex-1': isConnectionRow && !groupConnectionCountLabel && !trailingComment && !connectionEndpointText,
                   'tree-connection-label': node.type === 'connection' || node.type === 'connection-group',
                   'tree-object-label': node.type !== 'connection' && node.type !== 'connection-group',
                   'font-semibold': isLoginUserNode(),
@@ -1878,8 +1885,13 @@ function onKeydown(event: KeyboardEvent) {
               ><template v-else>{{ visibleLabel(node) }}</template></span
             >
             <span v-if="node.type === 'table' && formattedObjectStorage()" data-table-size class="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{{ formattedObjectStorage() }}</span>
-            <span v-if="showGroupConnectionCount && !isRenamingGroup" data-sidebar-group-connection-count class="shrink-0 border-s border-border ps-2 text-[0.9em] leading-none text-muted-foreground tabular-nums">
-              {{ groupConnectionIds.length }}
+            <span
+              v-if="groupConnectionCountLabel && !isRenamingGroup"
+              data-sidebar-group-connection-count
+              class="shrink-0 border-s border-border ps-2 text-[0.9em] leading-none text-muted-foreground tabular-nums"
+              :title="t('connectionGroup.connectionCount', { connected: groupConnectionCounts.connected, total: groupConnectionCounts.total })"
+            >
+              {{ groupConnectionCountLabel }}
             </span>
             <span v-if="connectionEndpointText && !isRenamingConnection" class="sidebar-connection-endpoint flex-1 min-w-0 truncate" :class="{ 'shrink-0 whitespace-nowrap': usesFullWidthLabel }" :title="connectionEndpointText">{{ connectionEndpointText }}</span>
             <span
@@ -2180,7 +2192,10 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 .tree-item-active {
-  --tree-selection-bg: var(--tree-connection-active-bg, rgba(120, 134, 161, 0.17));
+  /* The plain --sidebar-accent is nearly indistinguishable from the sidebar
+     background in the default light theme. Mix in --sidebar-primary so a
+     located row stays visible after focus returns to the SQL editor (#17281). */
+  --tree-selection-bg: var(--tree-connection-active-bg, color-mix(in srgb, var(--sidebar-primary) 14%, var(--sidebar-accent)));
   --tree-selection-focus-bg: rgb(219 232 255);
   background-color: var(--tree-selection-bg) !important;
 }
@@ -2211,23 +2226,27 @@ function onKeydown(event: KeyboardEvent) {
   background-color: var(--tree-selection-bg);
 }
 
-/* Locate highlight: instant warning tint, then fade on removal */
+/* Locate highlight: strong warning tint plus an inset ring so the located row
+   is easy to spot even in fullscreen; ConnectionTree removes the class after
+   the locate flash duration. */
 .tree-item-highlight {
-  background-color: var(--warning-bg) !important;
-  transition: background-color 0.28s ease-out;
+  --tree-locate-bg: color-mix(in srgb, var(--warning) 30%, transparent);
+  --tree-locate-ring: var(--warning);
+  background-color: var(--tree-locate-bg) !important;
+  box-shadow: inset 0 0 0 2px var(--tree-locate-ring) !important;
 }
 
 :root.dark .tree-item-highlight {
-  background-color: var(--warning-bg) !important;
-  transition: background-color 0.28s ease-out;
+  --tree-locate-bg: color-mix(in srgb, var(--warning) 32%, transparent);
+}
+
+.tree-item-connection-tint.tree-item-highlight {
+  background-color: transparent !important;
 }
 
 .tree-item-connection-tint.tree-item-highlight::before {
-  background-color: var(--warning-bg) !important;
-}
-
-:root.dark .tree-item-connection-tint.tree-item-highlight::before {
-  background-color: var(--warning-bg) !important;
+  background-color: var(--tree-locate-bg) !important;
+  box-shadow: inset 0 0 0 2px var(--tree-locate-ring);
 }
 
 .sidebar-search-highlight {

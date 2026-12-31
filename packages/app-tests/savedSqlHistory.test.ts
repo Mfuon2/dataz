@@ -14,7 +14,7 @@ function file(input: Partial<SavedSqlFile> & Pick<SavedSqlFile, "id" | "name" | 
   };
 }
 
-test("SQL 库历史按连接和数据库过滤", () => {
+test("SQL library history filters by connection and database", () => {
   const files = [file({ id: "a", name: "a.sql", connectionId: "conn-1", database: "app" }), file({ id: "b", name: "b.sql", connectionId: "conn-1", database: "analytics" }), file({ id: "c", name: "c.sql", connectionId: "conn-2", database: "app" })];
 
   assert.deepEqual(
@@ -27,7 +27,7 @@ test("SQL 库历史按连接和数据库过滤", () => {
   assert.equal(savedSqlMatchesHistoryScope(files[2], { connectionId: "conn-1" }), false);
 });
 
-test("SQL 库历史不会混入同名数据库的其他 catalog", () => {
+test("SQL library history does not mix in other catalogs with the same database name", () => {
   const files = [
     file({ id: "default", name: "default.sql", connectionId: "conn-1", database: "app" }),
     file({ id: "hive", name: "hive.sql", connectionId: "conn-1", catalog: "hive", database: "app" }),
@@ -37,7 +37,7 @@ test("SQL 库历史不会混入同名数据库的其他 catalog", () => {
   assert.deepEqual(rankSavedSqlHistory(files, { connectionId: "conn-1", catalog: "hive", database: "app" }).map((item) => item.id), ["hive"]);
 });
 
-test("SQL 库历史综合打开次数和最近打开时间排序", () => {
+test("SQL library history sorts by open count combined with last opened time", () => {
   const now = Date.parse("2026-06-11T12:00:00.000Z");
   const files = [
     file({ id: "recent", name: "recent.sql", connectionId: "conn", database: "app", openCount: 2, openedAt: "2026-06-11T11:00:00.000Z" }),
@@ -52,7 +52,7 @@ test("SQL 库历史综合打开次数和最近打开时间排序", () => {
   assert.ok(savedSqlHistoryScore(files[0], now) > savedSqlHistoryScore(files[2], now));
 });
 
-test("表级入口会优先展示命中表名的 SQL", () => {
+test("table-level entry shows SQL matching the table name first", () => {
   const now = Date.parse("2026-06-11T12:00:00.000Z");
   const files = [
     file({ id: "generic", name: "daily.sql", connectionId: "conn", database: "app", openCount: 1, openedAt: "2026-06-11T11:00:00.000Z" }),

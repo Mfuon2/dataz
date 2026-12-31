@@ -72,15 +72,15 @@ class PlDebugSessionTest {
     void breakpointToggleMessagesKeepUnavailableApartFromUnknownBreakpoint() {
         String enabled = PlDebugSession.breakpointEnabledMessage(7, true, 0);
         Assertions.assertTrue(enabled.contains("7"));
-        Assertions.assertTrue(enabled.contains("启用"));
+        Assertions.assertTrue(enabled.contains("enabled"));
         String disabled = PlDebugSession.breakpointEnabledMessage(7, false, 0);
-        Assertions.assertTrue(disabled.contains("禁用"));
+        Assertions.assertTrue(disabled.contains("disabled"));
         String unavailable = PlDebugSession.breakpointEnabledMessage(7, true, -1);
-        Assertions.assertTrue(unavailable.contains("不支持"));
-        Assertions.assertTrue(unavailable.contains("兜底"));
+        Assertions.assertTrue(unavailable.contains("this server cannot"));
+        Assertions.assertTrue(unavailable.contains("fallback"));
         String unknown = PlDebugSession.breakpointEnabledMessage(7, true, 13);
         Assertions.assertTrue(unknown.contains("error_no_such_breakpt"));
-        Assertions.assertFalse(unknown.contains("不支持"));
+        Assertions.assertFalse(unknown.contains("this server cannot"));
         Assertions.assertTrue(PlDebugSession.breakpointEnabledMessage(7, true, 26).contains("result=26"));
     }
 
@@ -143,7 +143,7 @@ class PlDebugSessionTest {
     void warnsOnlyForAmbiguousTargetsTheCallerDidNotDisambiguate() {
         String warning = PlDebugSession.overloadWarningForTarget("SCOTT", "PROC", 3, false, false);
         Assertions.assertTrue(warning.contains("SCOTT.PROC"));
-        Assertions.assertTrue(warning.contains("3 个同名重载"));
+        Assertions.assertTrue(warning.contains("3 same-named overloads"));
         Assertions.assertTrue(warning.contains("signature/sequence"));
 
         Assertions.assertEquals("", PlDebugSession.overloadWarningForTarget("SCOTT", "PROC", 1, false, false));

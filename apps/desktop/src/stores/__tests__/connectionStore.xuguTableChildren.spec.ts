@@ -95,16 +95,16 @@ describe("connectionStore table child metadata", () => {
     setActivePinia(createPinia());
   });
 
-  it("adds Xugu-only constraint and partition groups without changing PostgreSQL groups", async () => {
+  it("adds Xugu partition groups and a constraints group for databases that support constraints", async () => {
     const xugu = await setup("xugu");
     const xuguChildren = findNode(xugu.store.treeNodes, xugu.tableId)?.children?.map((node) => node.type);
-    expect(xuguChildren).toEqual(["group-columns", "group-constraints", "group-fkeys", "group-triggers", "group-indexes", "group-table-partitions", "group-table-subpartitions"]);
+    expect(xuguChildren).toEqual(["group-columns", "group-fkeys", "group-constraints", "group-triggers", "group-indexes", "group-table-partitions", "group-table-subpartitions"]);
 
     vi.resetModules();
     setActivePinia(createPinia());
     const postgres = await setup("postgres");
     const postgresChildren = findNode(postgres.store.treeNodes, postgres.tableId)?.children?.map((node) => node.type);
-    expect(postgresChildren).toEqual(["group-columns", "group-indexes", "group-fkeys", "group-triggers"]);
+    expect(postgresChildren).toEqual(["group-columns", "group-indexes", "group-fkeys", "group-constraints", "group-triggers"]);
   });
 
   it("hides Xugu-only groups when the installed Agent predates their metadata methods", async () => {
@@ -252,8 +252,8 @@ describe("connectionStore table child metadata", () => {
 
     expect(findNode(store.treeNodes, tableId)?.children?.map((node) => [node.type, node.objectCount])).toEqual([
       ["group-columns", 2],
-      ["group-constraints", 1],
       ["group-fkeys", 1],
+      ["group-constraints", 1],
       ["group-triggers", 1],
       ["group-indexes", 1],
       ["group-table-partitions", 0],

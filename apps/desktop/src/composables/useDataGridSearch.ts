@@ -15,24 +15,24 @@ const SEARCH_MATCH_KEY_BASE = 65536;
 export type UseDataGridSearchOptions<Row> = {
   columns: MaybeRefOrGetter<readonly string[]>;
   suggestionColumns?: MaybeRefOrGetter<readonly string[]>;
-  rows: MaybeRefOrGetter<readonly Row[]>;
-  /** 必须返回小写文本（查询词已小写）。调用方可据此缓存小写副本，
-   * 避免每次按键对全部单元格重新分配 toLowerCase 字符串。 */
+  rows: MaybeRefOrGetter<Iterable<Row>>;
+  /** Must return lowercase text (the query is already lowercased). Callers can cache lowercase copies
+   * to avoid reallocating toLowerCase strings for every cell on each keystroke. */
   getCellSearchText: (row: Row, columnIndex: number) => string;
   getCellRawSearchText?: (row: Row, columnIndex: number) => string;
   caseSensitive?: MaybeRefOrGetter<boolean>;
   literalQuery?: MaybeRefOrGetter<boolean>;
   includeColumnMatches?: MaybeRefOrGetter<boolean>;
-  /** 显式搜索目标："data" 仅匹配单元格数据，"columns" 仅匹配列标题；省略时保持既有混合行为。 */
+  /** Explicit search target: "data" matches only cell data, "columns" only column headers; omit it to keep the existing mixed behaviour. */
   searchTarget?: Ref<DataGridSearchTarget> | (() => DataGridSearchTarget) | DataGridSearchTarget;
-  /** 按当前视觉顺序提供的可见列候选，供字段名查找匹配并排除隐藏列。 */
+  /** Visible column candidates in current visual order, used to match field names and exclude hidden columns. */
   columnCandidates?: MaybeRefOrGetter<readonly DataGridColumnSearchCandidate[]>;
   isCellSearchable?: (row: Row, columnIndex: number) => boolean;
   debounceMs?: number;
   onNavigate?: (match: DataGridSearchMatch) => void;
-  /** 按标签页键控的持久化键；不传则该宿主不参与搜索状态保留。 */
+  /** Persistence key per tab; omit it and this host does not keep search state. */
   persistenceKey?: MaybeRefOrGetter<string | undefined>;
-  /** 列签名，用于避免把陈旧搜索恢复到结构不同的结果上。 */
+  /** Column signature, so a stale search is not restored onto a result with a different structure. */
   persistenceScopeKey?: MaybeRefOrGetter<string>;
 };
 
@@ -58,16 +58,14 @@ export function useDataGridSearch<Row>(options: UseDataGridSearchOptions<Row>) {
   // always available in their original casing.
   const effectiveCaseSensitive = computed(() => !!toValue(options.caseSensitive) && (toValue(options.searchTarget) === "columns" || !!toValue(options.literalQuery) || !!options.getCellRawSearchText));
 
-  const matchState = computed(() => {
+  const matchKeys = computed(() => {
     const query = deferredSearchText.value;
     const keys: number[] = [];
-    const matchSet = new Set<number>();
-    if (!query) return { keys, matchSet };
+    if (!query) return keys;
 
     const addMatch = (displayRow: number, col: number) => {
       const key = dataGridSearchMatchKey(displayRow, col);
       keys.push(key);
-      matchSet.add(key);
     };
     const columns = toValue(options.columns);
     const sensitive = effectiveCaseSensitive.value;
@@ -94,13 +92,15 @@ export function useDataGridSearch<Row>(options: UseDataGridSearchOptions<Row>) {
       }
     }
     if (includeCells) {
-      toValue(options.rows).forEach((row, displayRow) => {
-        columns.forEach((_, col) => {
-          if (options.isCellSearchable && !options.isCellSearchable(row, col)) return;
+      let displayRow = 0;
+      for (const row of toValue(options.rows)) {
+        for (let col = 0; col < columns.length; col++) {
+          if (options.isCellSearchable && !options.isCellSearchable(row, col)) continue;
           const text = (pattern || sensitive) && options.getCellRawSearchText ? options.getCellRawSearchText(row, col) : options.getCellSearchText(row, col);
-          if (includes(text)) {
+          // Ordinary cell search already reads normalized text from the row cache.
+          if (pattern || sensitive ? includes(text) : text.includes(query)) {
             addMatch(displayRow, col);
-            return;
+            continue;
           }
           // The cached display text may be truncated (hosts cap cell display
           // length), so a plain miss can hide a match that sits past the cut.
@@ -109,13 +109,23 @@ export function useDataGridSearch<Row>(options: UseDataGridSearchOptions<Row>) {
           if (!pattern && text.endsWith(TRUNCATED_CELL_SUFFIX) && options.getCellRawSearchText && includes(options.getCellRawSearchText(row, col))) {
             addMatch(displayRow, col);
           }
-        });
-      });
+        }
+        displayRow++;
+      }
     }
-    return { keys, matchSet };
+    return keys;
   });
-  const matchKeys = computed(() => matchState.value.keys);
-  const matchSet = computed(() => matchState.value.matchSet);
+  const matchSet = computed(() => new Set(matchKeys.value));
+  const matchLookup = computed(() => {
+    const keys = matchKeys.value;
+    // Column hits follow visual order. Cell-only hits are already sorted by
+    // (displayRow, actualColumn), so a second full-size hash table is redundant.
+    if (keys.length && keys[0] < SEARCH_MATCH_KEY_BASE) return matchSet.value;
+    return {
+      size: keys.length,
+      has: (key: number) => cellMatchIndex(keys, key) >= 0,
+    };
+  });
   const matches = computed<DataGridSearchMatch[]>(() => matchKeys.value.map(dataGridSearchMatchFromKey));
   const matchCount = computed(() => matchKeys.value.length);
 
@@ -214,7 +224,7 @@ export function useDataGridSearch<Row>(options: UseDataGridSearchOptions<Row>) {
     // retain the current match position and do not navigate/scroll the viewport (#13241).
     if (lastMatchKeys.length > 0 && currentMatchIndex.value >= 0 && currentMatchIndex.value < lastMatchKeys.length) {
       const prevKey = lastMatchKeys[currentMatchIndex.value];
-      const nextIndex = value.indexOf(prevKey);
+      const nextIndex = value[0] < SEARCH_MATCH_KEY_BASE ? value.indexOf(prevKey) : cellMatchIndex(value, prevKey);
       if (nextIndex >= 0) {
         currentMatchIndex.value = nextIndex;
         lastMatchKeys = value;
@@ -262,7 +272,7 @@ export function useDataGridSearch<Row>(options: UseDataGridSearchOptions<Row>) {
   /**
    * Must be called from onMounted, never from the setup body: watch(matchKeys)
    * eagerly evaluates its source, and seeding a non-empty query would push
-   * matchState past its empty-query early return into `options.rows`, which the
+   * matchKeys past its empty-query early return into `options.rows`, which the
    * host declares later in its own setup (#8524).
    */
   function restorePersistedState(): boolean {
@@ -338,7 +348,20 @@ export function useDataGridSearch<Row>(options: UseDataGridSearchOptions<Row>) {
 
   if (getCurrentScope()) onScopeDispose(clearTimer);
 
-  return { searchText, deferredSearchText, overlayVisible, currentMatchIndex, suggestions, suggestionIndex, matches, matchKeys, matchCount, matchAt, matchSet, currentMatch, acceptSuggestion, navigateSuggestion, navigateMatch, close, onKeydown, restorePersistedState };
+  return { searchText, deferredSearchText, overlayVisible, currentMatchIndex, suggestions, suggestionIndex, matches, matchKeys, matchCount, matchAt, matchSet, matchLookup, currentMatch, acceptSuggestion, navigateSuggestion, navigateMatch, close, onKeydown, restorePersistedState };
+}
+
+function cellMatchIndex(keys: readonly number[], key: number) {
+  let low = 0;
+  let high = keys.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const value = keys[middle];
+    if (value === key) return middle;
+    if (value < key) low = middle + 1;
+    else high = middle - 1;
+  }
+  return -1;
 }
 
 function dataGridSearchMatchFromKey(key: number): DataGridSearchMatch {

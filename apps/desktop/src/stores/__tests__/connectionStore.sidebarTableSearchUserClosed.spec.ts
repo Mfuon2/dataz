@@ -50,7 +50,7 @@ async function setup() {
   const { useConnectionStore } = await import("@/stores/connectionStore");
   const store = useConnectionStore();
   store.connections = [pgConnection("conn-a")];
-  // 侧栏里该库的节点还在（这是搜索输入框存在的前提）。
+  // The database's node is still in the sidebar (a precondition for the search box to exist).
   store.treeNodes = [
     {
       id: "conn-a",
@@ -77,12 +77,12 @@ describe("sidebar table search never wakes an explicitly user-closed connection"
     const { store, connectDb, listTables } = await setup();
     store.userClosedConnectionIds = new Set(["conn-a"]);
 
-    // 首次搜索触发索引构建（ConnectionTree → loadOrBuildSidebarTableSearchIndex → build）。
+    // The first search triggers an index build (ConnectionTree → loadOrBuildSidebarTableSearchIndex → build).
     const entries = await store.refreshSidebarTableSearchIndex("conn-a:app");
 
     expect(connectDb).not.toHaveBeenCalled();
     expect(listTables).not.toHaveBeenCalled();
-    // null = 本次不建索引，UI 回退到"只过滤已加载的表"，不会缓存成"无匹配"。
+    // null = no index this time; the UI falls back to "filter loaded tables only" and does not cache "no matches".
     expect(entries).toBeNull();
     expect(store.connectedIds.has("conn-a")).toBe(false);
   }, 20_000);

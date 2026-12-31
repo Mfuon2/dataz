@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-// SDK 注入源码的 transfer 语义回归：fileTransfer.write 曾把 Uint8Array 视图放进
-// postMessage 的 transfer 列表，真实 Chromium 以 "Failed to execute 'postMessage'
-// on 'Window': Value at index 0 does not have a transferable type." 拒绝，凡走
-// fileTransfer 落盘的路径（SFTP 下载 / trzsz 下载 / GIF 导出）全部失败——主 spec
-// 的 jsdom postMessage mock 无 transfer 校验，拦不住这类错误，所以这里在
-// happy-dom 里 eval 注入源码，并用复刻 Chromium transfer 校验的 parent mock 断言。
+// Regression for transfer semantics in the SDK's injected source: fileTransfer.write once put the Uint8Array view into
+// postMessage's transfer list, which real Chromium rejects with "Failed to execute 'postMessage'
+// on 'Window': Value at index 0 does not have a transferable type.", so every path that writes
+// to disk via fileTransfer (SFTP download / trzsz download / GIF export) failed. The main spec's
+// jsdom postMessage mock doesn't validate transfer and can't catch this, so here we eval the injected
+// source in happy-dom and assert against a parent mock that replicates Chromium's transfer validation.
 import { describe, expect, it } from "vitest";
 import { pluginSdkSource } from "./pluginHostBridge";
 
@@ -19,8 +19,8 @@ function evalSdkWithChromiumTransferSemantics(): { posted: PostedMessage[]; dbxP
   const posted: PostedMessage[] = [];
   const parent = {
     postMessage: (message: unknown, _targetOrigin: string, transfer?: unknown[]) => {
-      // Chromium 只接受 ArrayBuffer/MessagePort 等少量类型进 transfer 列表；
-      // happy-dom 不校验，这里按真实引擎行为复刻拦截。
+      // Chromium only accepts a few types such as ArrayBuffer/MessagePort in the transfer list;
+      // happy-dom doesn't validate, so replicate the real engine's rejection here.
       for (const item of transfer ?? []) {
         if (!(item instanceof ArrayBuffer)) throw new DOMException(TRANSFER_LIST_REJECTION, "DataCloneError");
       }
@@ -29,8 +29,8 @@ function evalSdkWithChromiumTransferSemantics(): { posted: PostedMessage[]; dbxP
   };
   const sandboxWindow: Record<string, unknown> = {};
   const source = pluginSdkSource();
-  // SDK IIFE 的自由变量（parent/window/document/addEventListener/removeEventListener）
-  // 全部由沙箱注入；其余全局（crypto/atob/btoa）走运行时原生。
+  // The SDK IIFE's free variables (parent/window/document/addEventListener/removeEventListener)
+  // are all injected by the sandbox; other globals (crypto/atob/btoa) use the runtime's native ones.
   new Function("parent", "window", "document", "addEventListener", "removeEventListener", source)(
     parent,
     sandboxWindow,
@@ -67,8 +67,8 @@ describe("pluginSdkSource fileTransfer.write transfer semantics", () => {
   });
 
   it("copies a subview into a standalone buffer covering only the visible range", () => {
-    // 越界防护回归：transfer .buffer 会把视图区间之外的 2048 字节一起送出，
-    // 必须只送可见的 1024 字节。
+    // Out-of-bounds guard regression: transferring .buffer would send the 2048 bytes outside the view's range too;
+    // only the visible 1024 bytes may be sent.
     const { posted, dbxPlugin } = evalSdkWithChromiumTransferSemantics();
     const storage = new ArrayBuffer(2048);
     const subview = new Uint8Array(storage, 8, 1024);

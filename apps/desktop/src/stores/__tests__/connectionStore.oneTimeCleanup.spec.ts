@@ -30,7 +30,7 @@ function installApiMocks() {
     loadTableVGroups: vi.fn().mockResolvedValue({}),
     saveTableVGroups: vi.fn().mockResolvedValue(undefined),
     deleteTableVGroupsForConnection: vi.fn().mockResolvedValue(undefined),
-    // 关闭页签会顺带回收结果/客户端会话；缺失的导出会让清理路径报错刷屏。
+    // Closing tabs also releases results/client sessions; a missing export makes the cleanup path spam errors.
     closeQuerySession: vi.fn().mockResolvedValue(undefined),
     closeClientConnectionSession: vi.fn().mockResolvedValue(undefined),
     connectionDatabaseInfo: vi.fn().mockResolvedValue(undefined),
@@ -295,9 +295,9 @@ describe("connectionStore one_time runtime cleanup", () => {
     expect(disconnectDb).not.toHaveBeenCalled();
   });
 
-  // 删除连接是终态，页签一律由「删除连接」策略决定，one_time 连接也不例外——它的页签虽然
-  // 无法再执行，但里面的 SQL 文本是用户的工作。默认 close-tabs 仍会关闭页签，只是未保存的
-  // 草稿必须先经保存/放弃确认，不能像以前那样被静默丢弃。
+  // Deleting a connection is final, and tabs always follow the "delete connection" policy, one_time connections included. Their tabs
+  // can no longer run, but the SQL text in them is the user's work. The default close-tabs still closes the tabs, but unsaved
+  // drafts must go through the save/discard confirmation instead of being silently dropped as before.
   it("removeConnection asks before discarding an unsaved SQL draft of a one_time connection", async () => {
     installApiMocks();
     const { useConnectionStore } = await import("@/stores/connectionStore");
@@ -357,8 +357,8 @@ describe("connectionStore one_time runtime cleanup", () => {
     expect(queryStore.tabs.some((tab) => tab.connectionId === "preview-1")).toBe(false);
   });
 
-  // 删除连接是终态（配置已从磁盘移除、无法重连），因此页签由「删除连接」策略决定，
-  // 不再复用「断开连接」策略。默认 close-tabs：删除即关闭该连接的页签。
+  // Deleting a connection is final (config removed from disk, no reconnect), so tabs follow the "delete connection" policy
+  // rather than the "disconnect" policy. Default close-tabs: deleting closes that connection's tabs.
   it("removeConnection applies the delete tab handling mode to a saved connection", async () => {
     installApiMocks();
     const { useConnectionStore } = await import("@/stores/connectionStore");

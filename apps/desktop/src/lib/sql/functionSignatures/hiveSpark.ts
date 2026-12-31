@@ -1,13 +1,13 @@
 /**
- * Hive / Spark SQL 家族内置函数签名。
+ * Built-in function signatures for the Hive / Spark SQL family.
  *
- * 说明：
- * - 适用于 Hive、Spark、Databricks、Impala、Transwarp Inceptor、Kyuubi、Argo 等 Hive SQL 兼容引擎。
- * - 只收录高频 SQL 内置函数，参数名按 Hive/Spark 官方文档口径，仅作为补全提示与签名提示，不做语法校验。
- * - 窗口函数（ROW_NUMBER/RANK/LAG 等）由 `WINDOW_FUNCTIONS` 单独提供，此处不重复。
+ * Notes:
+ * - Covers Hive-SQL-compatible engines: Hive, Spark, Databricks, Impala, Transwarp Inceptor, Kyuubi, Argo, etc.
+ * - Only common built-in SQL functions; parameter names follow the official Hive/Spark docs. Used for completion and signature hints only, not syntax validation.
+ * - Window functions (ROW_NUMBER/RANK/LAG, etc.) come from `WINDOW_FUNCTIONS` and are not repeated here.
  */
 export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
-  // 空值 / 条件
+  // Null handling / conditional
   ["NVL", ["expr", "replacement"]],
   ["NVL2", ["expr", "if_not_null", "if_null"]],
   ["IF", ["condition", "true_value", "false_value"]],
@@ -20,7 +20,7 @@ export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["ZEROIFNULL", ["expr"]],
   ["NULLIFZERO", ["expr"]],
   ["ASSERT_TRUE", ["condition"]],
-  // 字符串
+  // String
   ["CONCAT", ["...values"]],
   ["CONCAT_WS", ["separator", "...values"]],
   ["SUBSTR", ["str", "pos", "len"]],
@@ -54,7 +54,7 @@ export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["SHA2", ["expr", "bit_length"]],
   ["CRC32", ["expr"]],
   ["HASH", ["...values"]],
-  // 日期时间（CURRENT_DATE / CURRENT_TIMESTAMP 是关键字项，这里不重复）
+  // Date/time (CURRENT_DATE / CURRENT_TIMESTAMP are keyword items, not repeated here)
   ["NOW", []],
   ["UNIX_TIMESTAMP", []],
   ["TO_UNIX_TIMESTAMP", ["date", "pattern"]],
@@ -83,7 +83,7 @@ export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["DAYOFYEAR", ["date"]],
   ["FROM_UTC_TIMESTAMP", ["ts", "tz"]],
   ["TO_UTC_TIMESTAMP", ["ts", "tz"]],
-  // 集合 / JSON
+  // Collections / JSON
   ["GET_JSON_OBJECT", ["json", "path"]],
   ["FROM_JSON", ["json", "schema"]],
   ["TO_JSON", ["obj"]],
@@ -100,7 +100,7 @@ export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["MAP_VALUES", ["map"]],
   ["STRUCT", ["...values"]],
   ["NAMED_STRUCT", ["name", "...name_value_pairs"]],
-  // 聚合 / 分析
+  // Aggregate / analytic
   ["COLLECT_LIST", ["expr"]],
   ["COLLECT_SET", ["expr"]],
   ["PERCENTILE", ["expr", "percentage"]],
@@ -112,7 +112,7 @@ export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["CORR", ["expr1", "expr2"]],
   ["COVAR_POP", ["expr1", "expr2"]],
   ["COVAR_SAMP", ["expr1", "expr2"]],
-  // 数学
+  // Math
   ["ABS", ["expr"]],
   ["CEIL", ["expr"]],
   ["FLOOR", ["expr"]],
@@ -129,12 +129,12 @@ export const HIVE_SPARK_FUNCTION_SIGNATURES = new Map<string, string[]>([
   ["FACTORIAL", ["n"]],
   ["BIN", ["expr"]],
   ["CONV", ["num", "from_base", "to_base"]],
-  // 高阶函数
+  // Higher-order functions
   ["TRANSFORM", ["array", "func"]],
   ["FILTER", ["array", "func"]],
   ["EXISTS", ["array", "func"]],
   ["AGGREGATE", ["array", "start", "merge", "finish"]],
 ]);
 
-/** Hive/Spark 中参数语法特殊的函数，补全时按模板插入 */
+/** Hive/Spark functions with special argument syntax; completion inserts them from a template */
 export const HIVE_SPARK_FUNCTION_APPLY_TEMPLATES = new Map<string, string>([["EXTRACT", "EXTRACT(${field} FROM ${source})"]]);

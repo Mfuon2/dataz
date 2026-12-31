@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 //
-// 覆盖 kvrocks 专有类型（bitmap / hyperloglog）与未知类型的详情渲染：
-// 这些类型以前会落到 unknown 分支，界面上只显示空值（issue #10406）。
+// Covers details rendering for kvrocks-specific types (bitmap / hyperloglog) and unknown types:
+// these used to fall into the unknown branch and the UI showed only an empty value (issue #10406).
 
 import { createApp, defineComponent, h, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -107,8 +107,8 @@ async function mountViewer() {
   await settle();
 }
 
-describe("RedisValueViewer kvrocks 专有类型", () => {
-  it("按字节渲染 kvrocks 位图并显示置位数量，且不提供保存动作", async () => {
+describe("RedisValueViewer kvrocks-specific types", () => {
+  it("renders a kvrocks bitmap by byte with the set-bit count and no save action", async () => {
     mocks.redisGetValue.mockResolvedValue({
       key_display: "bitmap-key",
       key_raw: "bitmap-key",
@@ -127,12 +127,12 @@ describe("RedisValueViewer kvrocks 专有类型", () => {
     const info = document.querySelector("[data-redis-bitmap-info]");
     expect(info?.textContent).toContain("1 bits set");
     expect(info?.textContent).toContain("1 bytes");
-    // 位图写回会改变服务端类型，因此详情面板不出现保存按钮
+    // Writing a bitmap back would change its server-side type, so the details pane has no save button
     expect(document.querySelector("[data-slot='button'][aria-label='grid.save']")).toBeNull();
   });
 
-  it("截断的 kvrocks 位图显示未知总量的截断提示而不是空文案", async () => {
-    // 超过预览上限时后端拿不到位图准确长度（total_bytes 为空），截断横幅须走未知总量文案
+  it("a truncated kvrocks bitmap shows a truncation notice with unknown total instead of empty text", async () => {
+    // Past the preview limit the backend can't get the bitmap's exact length (total_bytes is empty), so the truncation banner must use the unknown-total text
     mocks.redisGetValue.mockResolvedValue({
       key_display: "bitmap-key",
       key_raw: "bitmap-key",
@@ -153,7 +153,7 @@ describe("RedisValueViewer kvrocks 专有类型", () => {
     expect(banner?.textContent).toContain("Only the first 1 B is loaded");
   });
 
-  it("HyperLogLog 类型展示 PFCOUNT 基数估计", async () => {
+  it("HyperLogLog shows the PFCOUNT cardinality estimate", async () => {
     mocks.redisGetValue.mockResolvedValue({
       key_display: "hll-key",
       key_raw: "hll-key",
@@ -168,7 +168,7 @@ describe("RedisValueViewer kvrocks 专有类型", () => {
     expect(document.body.textContent).toContain("PFCOUNT cardinality estimate");
   });
 
-  it("未知类型提示具体类型名而不是空白", async () => {
+  it("an unknown type shows the specific type name instead of blank", async () => {
     mocks.redisGetValue.mockResolvedValue({
       key_display: "ts-key",
       key_raw: "ts-key",

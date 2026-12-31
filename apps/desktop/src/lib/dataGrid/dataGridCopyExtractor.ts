@@ -66,10 +66,10 @@ export const DATA_GRID_DEFAULT_COPY_PREFERENCES: readonly DataGridCopyPreference
 export const DATA_GRID_DEFAULT_VISIBLE_COPY_EXTRACTORS: readonly DataGridCopyExtractorId[] = DATA_GRID_COPY_EXTRACTOR_IDS;
 
 export const DATA_GRID_EXTRACTOR_CONTRACT_VERSION = 1 as const;
-// v3：复制/导出 SQL 的「包含数据库名称」默认恢复开启（带库名/模式名，#12146），
-// 历史被 v2 迁移归位为 false 的持久化配置升级到新默认 true。
+// v3: "Include database name" for copy/export SQL defaults back to on (with database/schema name, #12146);
+// persisted settings that the v2 migration reset to false are upgraded to the new default true.
 export const DATA_GRID_EXTRACTOR_OPTIONS_MIGRATION_VERSION = 3 as const;
-// v1：已有用户保存的可见复制格式列表需要补入后来新增的 SQL DELETE 提取器。
+// v1: existing users' saved visible copy formats need the later-added SQL DELETE extractor.
 export const DATA_GRID_VISIBLE_COPY_EXTRACTORS_MIGRATION_VERSION = 1 as const;
 
 export const DATA_GRID_COPY_EXTRACTOR_DESCRIPTORS: Record<DataGridCopyExtractorId, { category: DataGridExtractorCategory; separatorBefore?: boolean }> = {
@@ -175,6 +175,7 @@ export interface DataGridExtractColumn {
 export interface DataGridExtractRequest {
   version: typeof DATA_GRID_EXTRACTOR_CONTRACT_VERSION;
   extractor: DataGridCopyExtractorId;
+  destination?: "clipboard" | "file";
   databaseType?: DatabaseType;
   identifierQuote?: string;
   tableMeta?: DataGridTableMeta;

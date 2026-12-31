@@ -102,19 +102,15 @@ describe("buildSkillListing", () => {
 
 describe("buildSkillListingLines", () => {
   it("emits nothing without entries, so an unused skill feature leaves the prompt untouched", () => {
-    expect(buildSkillListingLines({ lines: [], truncated: false }, false)).toEqual([]);
+    expect(buildSkillListingLines({ lines: [], truncated: false })).toEqual([]);
   });
 
-  it("names the use_skill tool and the user-selected marker in both locales", () => {
+  it("names the use_skill tool and the user-selected marker", () => {
     const listing = buildSkillListing({ skills: [meta("d-1", "alpha", "a")], selectedIds: ["d-1"] });
 
-    const en = buildSkillListingLines(listing, false).join("\n");
+    const en = buildSkillListingLines(listing).join("\n");
     expect(en).toContain("use_skill");
     expect(en).toContain("user-selected");
     expect(en).toContain("- alpha [default] [user-selected]: a");
-
-    const zh = buildSkillListingLines(listing, true).join("\n");
-    expect(zh).toContain("use_skill");
-    expect(zh).toContain("user-selected");
   });
 });

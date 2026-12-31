@@ -3,7 +3,7 @@
   "name": "MongoDB",
   "version": "8.2.3",
   "displayVersion": "8.2",
-  "image": "docker.cnb.cool/znb/images/mongo:8.2.3-noble",
+  "image": "mongo:8.2.3-noble",
   "platforms": ["linux/amd64", "linux/arm64"],
   "service": "database",
   "defaultPort": 27017,

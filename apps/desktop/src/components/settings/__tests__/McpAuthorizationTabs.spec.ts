@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// MCP 授权设置页签：四个区块是同一份暂存策略的独立视图，不是线性流程，
-// 因此不再有“上一步/下一步/第 N 步”，而是可直达的页签。
-// 1) 四个页签可直达，默认选中“默认权限”。
-// 2) 切换页签只改变可见面板；所有面板保持挂载（子组件的搜索/展开状态不丢）。
-// 3) 不再渲染流程式的上一步/下一步/进度控件。
+// MCP authorization settings tabs: the four sections are independent views of the same staged policy, not a linear flow,
+// so there's no more "Previous/Next/Step N", just directly reachable tabs.
+// 1) All four tabs are directly reachable; "Default permissions" is selected by default.
+// 2) Switching tabs only changes the visible panel; all panels stay mounted (child search/expand state is kept).
+// 3) Flow-style Previous/Next/progress controls are no longer rendered.
 
 import { createApp, nextTick, type App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,13 +57,13 @@ function panelOf(root: HTMLElement, section: string) {
 }
 
 async function selectTab(tab: HTMLElement) {
-  // reka-ui 的触发器在 mousedown / focus 时激活，而不是 click。
+  // reka-ui triggers activate on mousedown / focus, not click.
   tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, ctrlKey: false }));
   await nextTick();
 }
 
 describe("McpAuthorizationTabs", () => {
-  it("渲染四个页签，默认选中第一个", () => {
+  it("renders four tabs with the first selected by default", () => {
     const root = mountTabs();
 
     const tabs = triggers(root);
@@ -73,20 +73,20 @@ describe("McpAuthorizationTabs", () => {
     expect(panelOf(root, "databases").hidden).toBe(true);
   });
 
-  it("每个页签都能直达，且只显示被选中的面板", async () => {
+  it("every tab is directly reachable and only the selected panel is shown", async () => {
     const root = mountTabs();
 
     for (const [index, section] of SECTIONS.entries()) {
       await selectTab(triggers(root)[index]);
       expect(triggers(root)[index].getAttribute("aria-selected")).toBe("true");
       for (const other of SECTIONS) {
-        // data-state 由选中态直接驱动；hidden 经由 Presence 判定，happy-dom 下没有动画事件，故不以它为准。
+        // data-state is driven directly by selection; hidden goes through Presence, and happy-dom has no animation events, so don't rely on it.
         expect(panelOf(root, other).getAttribute("data-state"), `${section} selected, ${other}`).toBe(other === section ? "active" : "inactive");
       }
     }
   });
 
-  it("所有面板始终保持挂载", async () => {
+  it("keeps all panels mounted", async () => {
     const root = mountTabs();
     await selectTab(triggers(root)[2]);
 
@@ -95,7 +95,7 @@ describe("McpAuthorizationTabs", () => {
     }
   });
 
-  it("不再渲染上一步/下一步/进度等流程控件", () => {
+  it("no longer renders Previous/Next/progress flow controls", () => {
     const root = mountTabs();
 
     expect(root.querySelector("footer")).toBeNull();

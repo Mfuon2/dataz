@@ -149,7 +149,7 @@ class DamengAgentMetadataTest {
 
         List<DatabaseInfo> databases = agent.listDatabases();
 
-        // 无 SOI 角色的普通用户：ALL_USERS 受自主访问控制过滤，只能看到自己，按权限返回属正确行为。
+        // A normal user without the SOI role: ALL_USERS is filtered by discretionary access control, so seeing only itself is correct.
         Assertions.assertEquals(List.of("E2E_NORMAL"), databases.stream().map(DatabaseInfo::getName).toList());
         Assertions.assertEquals(2, sqls.size(), String.join("\n", sqls));
         Assertions.assertTrue(sqls.get(0).contains("SYS.SYSOBJECTS"), sqls.get(0));
@@ -185,9 +185,9 @@ class DamengAgentMetadataTest {
         Assertions.assertTrue(columnsSql.startsWith("SELECT /*+ PARALLEL(1) */"), columnsSql);
     }
 
-    // #10221：dbx 在编辑器里的表没有选 schema 时，会以「不带 schema」的形态请求元数据
-    // （oracle / oceanbase-oracle 同款约定）。DM 会按会话当前 schema 解析未限定名，所以
-    // 这里必须先把空 schema 解析成当前 schema，否则会按 OWNER = '' 去查，列注释永远拿不到。
+    // #10221: when an editor table has no schema selected, dbx requests metadata without a schema
+    // (same convention as oracle / oceanbase-oracle). DM resolves unqualified names against the session's
+    // current schema, so an empty schema must resolve to the current one; otherwise OWNER = '' never finds column comments.
     @Test
     void resolvesBlankColumnSchemaFromTheSessionBeforeReadingComments() {
         DamengAgent agent = new DamengAgent();
@@ -304,7 +304,7 @@ class DamengAgentMetadataTest {
     void marksOnlyConstraintBackedIndexesAsConstraintBacked() {
         DamengAgent agent = new DamengAgent();
         TestSupport.setPrivateConnection(agent, indexMetadataConnection(List.of(
-            // UNIQUE constraint (虚索引) / standalone CREATE UNIQUE INDEX (实索引) / plain index.
+            // UNIQUE constraint (virtual index) / standalone CREATE UNIQUE INDEX (real index) / plain index.
             Arrays.asList("UX_USERS_EMAIL", "EMAIL", "Y", "0", "BT", "1", 0, " Index Owner "),
             Arrays.asList("UX_USERS_CODE", "CODE", "Y", "0", "BT", "0", 0, " Index Owner "),
             Arrays.asList("IDX_USERS_NAME", "NAME", "N", "0", "BT", "0", 0, " Index Owner "),
@@ -1053,6 +1053,111 @@ class DamengAgentMetadataTest {
     }
 
     @Test
+    void restrictedSchemaBrowserFallsBackToTablesForExactTriggerDiscovery() {
+        assertSchemaBrowserFallback(new SQLException("没有[SYS.ALL_OBJECTS]对象的查询权限", "28000", -5504));
+    }
+
+    @Test
+    void schemaBrowserFallsBackToTablesWhenAllObjectsViewIsMissing() {
+        assertSchemaBrowserFallback(missingCatalogViewError("ALL_OBJECTS"));
+    }
+
+    private static void assertSchemaBrowserFallback(SQLException catalogError) {
+        DamengAgent agent = new DamengAgent();
+        List<String> calls = new ArrayList<>();
+        TestSupport.setPrivateConnection(agent, restrictedTableConnection(
+            new ArrayList<>(), calls,
+            List.of(
+                List.of("A", "TABLE", "APPXDATA", "other owner"),
+                List.of("B", "TABLE", "APP_DATA", "visible"),
+                List.of("C", "TRIGGER", "APP_DATA", "not a JDBC table")
+            ),
+            null, catalogError
+        ));
+        String request = """
+            {"id":1,"method":"list_objects","params":{"schema":"APP_DATA","identity_mode":"exact",
+             "object_types":["TABLE","VIEW","MATERIALIZED_VIEW","PROCEDURE","FUNCTION","TRIGGER",
+                             "SEQUENCE","PACKAGE","PACKAGE_BODY","TYPE","TYPE_BODY"]}}
+            """;
+        JsonObject response = JsonParser.parseString(AgentRpcTestSupport.handleRequest(agent, request)).getAsJsonObject();
+        Assertions.assertFalse(response.has("error"), response.toString());
+        ObjectInfo[] objects = new Gson().fromJson(response.get("result"), ObjectInfo[].class);
+        Assertions.assertEquals(1, objects.length);
+        Assertions.assertEquals("B", objects[0].getName());
+        Assertions.assertEquals("APP_DATA", objects[0].getSchema());
+        Assertions.assertEquals("TABLE", objects[0].getObject_type());
+        Assertions.assertEquals("visible", objects[0].getComment());
+        Assertions.assertEquals(List.of("catalog=null,schema=APP\\_DATA,table=%,types=null"), calls);
+    }
+
+    @Test
+    void restrictedExactDiscoveryFiltersOwnerBeforePaging() {
+        DamengAgent agent = new DamengAgent();
+        List<String> calls = new ArrayList<>();
+        TestSupport.setPrivateConnection(agent, restrictedTableConnection(
+            new ArrayList<>(), calls,
+            List.of(
+                List.of("A", "TABLE", "app", "keep"),
+                List.of("B", "TABLE", "APP", "skip"),
+                List.of("C", "TABLE", "APP", "keep"),
+                List.of("D", "TABLE", "APP", "keep")
+            ),
+            null, "没有[ALL_OBJECTS]对象的查询权限"
+        ));
+        List<ObjectInfo> page = agent.listObjects("APP",
+            new MetadataListConstraints("keep", 1, 1, List.of("TABLE", "TRIGGER")), MetadataReadOptions.EXACT);
+        Assertions.assertEquals(List.of("D"), page.stream().map(ObjectInfo::getName).toList());
+    }
+
+    @Test
+    void restrictedExactReadsOutsideMixedTriggerDiscoveryStillRequireDictionary() {
+        DamengAgent agent = new DamengAgent();
+        List<String> calls = new ArrayList<>();
+        TestSupport.setPrivateConnection(agent, restrictedTableConnection(
+            new ArrayList<>(), calls, List.of(), null, "没有[ALL_OBJECTS]对象的查询权限"
+        ));
+        for (List<String> types : List.of(List.of("TRIGGER"), List.of("TABLE"), List.of("TRIGGER", "PROCEDURE"),
+                List.of("TABLE", "TRIGGER", "INDEX"))) {
+            Assertions.assertThrows(RuntimeException.class, () -> agent.listObjects("APP",
+                new MetadataListConstraints(null, null, null, types), MetadataReadOptions.EXACT));
+        }
+        Assertions.assertTrue(calls.isEmpty());
+    }
+
+    @Test
+    void exactMixedDiscoveryDoesNotFallbackForMissingUserTable() {
+        DamengAgent agent = new DamengAgent();
+        List<String> calls = new ArrayList<>();
+        SQLException missingTable = missingCatalogViewError("APP.ORDERS");
+        TestSupport.setPrivateConnection(agent, restrictedTableConnection(new ArrayList<>(), calls, List.of(), null, missingTable));
+        MetadataListConstraints mixed = new MetadataListConstraints(null, null, null, List.of("TABLE", "TRIGGER"));
+        Assertions.assertSame(missingTable, Assertions.assertThrows(RuntimeException.class,
+            () -> agent.listObjects("APP", mixed, MetadataReadOptions.EXACT)).getCause());
+        Assertions.assertTrue(calls.isEmpty());
+    }
+
+    @Test
+    void exactMixedDiscoveryDoesNotHideTimeoutOrJdbcFailure() {
+        DamengAgent agent = new DamengAgent();
+        List<String> calls = new ArrayList<>();
+        MetadataListConstraints mixed = new MetadataListConstraints(null, null, null, List.of("TABLE", "TRIGGER"));
+        SQLException timeout = new SQLException("ALL_OBJECTS timed out", "HYT00");
+        TestSupport.setPrivateConnection(agent, restrictedTableConnection(new ArrayList<>(), calls, List.of(), null, timeout));
+        Assertions.assertSame(timeout, Assertions.assertThrows(RuntimeException.class,
+            () -> agent.listObjects("APP", mixed, MetadataReadOptions.EXACT)).getCause());
+        Assertions.assertTrue(calls.isEmpty());
+
+        SQLException failure = new SQLException("getTables failed");
+        TestSupport.setPrivateConnection(agent, restrictedTableConnection(
+            new ArrayList<>(), calls, List.of(), failure, "没有[ALL_OBJECTS]对象的查询权限"
+        ));
+        RuntimeException error = Assertions.assertThrows(RuntimeException.class,
+            () -> agent.listObjects("APP", mixed, MetadataReadOptions.EXACT));
+        Assertions.assertSame(failure, error.getCause());
+        Assertions.assertEquals(1, error.getSuppressed().length);
+    }
+
+    @Test
     void appliesConstraintsToRestrictedSchemaObjectFallback() {
         DamengAgent agent = new DamengAgent();
         TestSupport.setPrivateConnection(agent, restrictedTableConnection(
@@ -1305,7 +1410,7 @@ class DamengAgentMetadataTest {
         ObjectSource source = agent.getObjectSource("APP", "ACTIVE_VIEW", "VIEW");
 
         Assertions.assertTrue(source.getSource().contains("SELECT 1 AS ID FROM DUAL"), source.getSource());
-        Assertions.assertTrue(source.getSource().contains("系统字典视图"), source.getSource());
+        Assertions.assertTrue(source.getSource().contains("system dictionary views"), source.getSource());
     }
 
     @Test
@@ -1335,7 +1440,7 @@ class DamengAgentMetadataTest {
         ObjectSource source = agent.getObjectSource("APP", "TRG_AUDIT", "TRIGGER");
 
         Assertions.assertTrue(source.getSource().contains("BEGIN NULL; END;"), source.getSource());
-        Assertions.assertTrue(source.getSource().contains("系统字典视图"), source.getSource());
+        Assertions.assertTrue(source.getSource().contains("system dictionary views"), source.getSource());
         Assertions.assertTrue(sqls.stream().anyMatch(sql -> sql.contains("ALL_TRIGGERS")), String.join("\n", sqls));
     }
 
@@ -1717,7 +1822,7 @@ class DamengAgentMetadataTest {
         ObjectSource source = agent.getObjectSource("APP", "V_ACTIVE_USERS", "VIEW");
 
         Assertions.assertTrue(source.getSource().contains("SELECT 1 AS ID FROM DUAL"), source.getSource());
-        // 字典视图正文不包含完整 CREATE VIEW 头，标记为不可编辑。
+        // The dictionary view body lacks the full CREATE VIEW header, so it is read-only.
         Assertions.assertFalse(source.isEditable());
         Assertions.assertTrue(source.getSource().startsWith("--"), source.getSource());
         Assertions.assertTrue(sqls.stream().anyMatch(sql -> sql.contains("FROM ALL_VIEWS")), String.join("\n", sqls));
@@ -1735,7 +1840,7 @@ class DamengAgentMetadataTest {
         ObjectSource source = agent.getObjectSource("APP", "TRG_USERS", "TRIGGER");
 
         Assertions.assertTrue(source.getSource().contains("CREATE TRIGGER"), source.getSource());
-        // 触发器正文可能不含完整创建语句头，标记为不可编辑。
+        // The trigger body may lack the full CREATE header, so it is read-only.
         Assertions.assertFalse(source.isEditable());
         Assertions.assertTrue(source.getSource().startsWith("--"), source.getSource());
         Assertions.assertTrue(sqls.stream().anyMatch(sql -> sql.contains("FROM ALL_TRIGGERS")), String.join("\n", sqls));
@@ -1980,8 +2085,8 @@ class DamengAgentMetadataTest {
     @Test
     void triggerMetadataToleratesCatalogViewsWithoutOracleTriggerColumns() {
         DamengAgent agent = new DamengAgent();
-        // 部分达梦版本的 ALL_TRIGGERS 没有 TRIGGER_TYPE/TRIGGER_BODY 等列：
-        // 按列名容错读取只应丢掉这些字段，不能影响触发器列表本身。
+        // Some DM versions' ALL_TRIGGERS lack TRIGGER_TYPE/TRIGGER_BODY and similar columns:
+        // lenient by-name reads should drop only those fields, not the trigger list itself.
         TestSupport.setPrivateConnection(
             agent,
             triggerCatalogConnection(
@@ -3227,7 +3332,7 @@ class DamengAgentMetadataTest {
         });
     }
 
-    /** 模拟 DM 实例未安装 DBMS_METADATA 系统包时的典型错误（[‑2207]/[‑3325]）。 */
+    /** Typical errors ([‑2207]/[‑3325]) from a DM instance without the DBMS_METADATA system package. */
     private static SQLException missingDbmsMetadataPackageError() {
         return new SQLException(
             "[-2207]:无法解析的成员访问表达式[SF_DBMS_METADATA_RETURN_DDL]\n"
@@ -3237,14 +3342,14 @@ class DamengAgentMetadataTest {
         );
     }
 
-    /** 模拟系统字典视图（ALL_SOURCE / SYS.SYSTEXTS 等）不存在的错误。 */
+    /** Error for a missing system dictionary view (ALL_SOURCE / SYS.SYSTEXTS, etc.). */
     private static SQLException missingCatalogViewError(String view) {
         return new SQLException("表或视图不存在: " + view, "42000", -2106);
     }
 
     /**
-     * DBMS_METADATA 失败时走系统字典降级的连接：ALL_VIEWS/ALL_TRIGGERS/ALL_SEQUENCES
-     * 固定返回一行样例数据；ALL_SOURCE / SYS.SYSTEXTS 的行与错误可通过参数定制。
+     * Connection for the dictionary fallback after DBMS_METADATA fails: ALL_VIEWS/ALL_TRIGGERS/ALL_SEQUENCES
+     * always return one sample row; ALL_SOURCE / SYS.SYSTEXTS rows and errors are configurable.
      */
     private static Connection catalogFallbackConnection(
         SQLException dbmsMetadataError,
@@ -3611,9 +3716,9 @@ class DamengAgentMetadataTest {
     }
 
     /**
-     * 触发器字典查询连接：第一次 FROM ALL_TRIGGERS 查询可按需失败（旧版本缺列/视图不可读），
-     * 之后的查询返回按列名裁剪的样例行。列名不在 {@code columns} 中时 findColumn 抛错，
-     * 用于验证「缺列只丢字段、不丢整个触发器列表」。
+     * Trigger dictionary connection: the first FROM ALL_TRIGGERS query can fail on demand (older version missing
+     * columns / unreadable view); later queries return sample rows trimmed to the given columns. findColumn throws
+     * for names not in {@code columns}, to verify that a missing column drops only its field, not the trigger list.
      */
     private static Connection triggerCatalogConnection(
         List<String> sqls,
@@ -3833,7 +3938,8 @@ class DamengAgentMetadataTest {
                     return value == null ? null : value.toString();
                 }
                 return switch (((String) args[0]).toUpperCase()) {
-                    case "TABLE_NAME", "TABLE_SCHEM", "OBJECT_NAME" -> string(rows, index[0], 0);
+                    case "TABLE_NAME", "OBJECT_NAME" -> string(rows, index[0], 0);
+                    case "TABLE_SCHEM" -> string(rows, index[0], rows.get(index[0]).size() == 4 ? 2 : 0);
                     case "TABLE_TYPE", "OBJECT_TYPE" -> string(rows, index[0], 1);
                     case "COLUMN_NAME" -> string(rows, index[0], 0);
                     case "DATA_TYPE" -> string(rows, index[0], 1);

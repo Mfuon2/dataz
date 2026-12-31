@@ -20,6 +20,7 @@ import type { DatabaseBackupCommand, DatabaseBackupBackgroundStatus } from "@/li
 import type { NativeJobContext, NativeJobDetails, NativeJobList, NativeJobListRequest, NativeJobRequest, NativeJobOperationStatus, NativeJobPreparedPlan, NativeJobRef, NativeJobReferenceCatalog, NativeJobReferenceListRequest } from "@/lib/database/nativeJobs";
 import { functionDiffsToWire, functionInfoFromWire, schemaDiffPreparationFromWire, schemaDiffPreparationToWire, type FunctionInfoWire, type SchemaDiffPreparationWire } from "./functionInfoTransport";
 import type { OracleRoutineSnapshot, OracleRoutineOperation, OracleRoutineOperationObservation, OracleRoutineSaveInput, OracleRoutinePlanInput, OracleRoutinePlan, OracleRoutineReadOptions, OracleRoutineIdentity } from "@/types/schemaDiff";
+import type { SchemaDiffTableMetadataBatch } from "@/lib/schema/schemaDiffMetadataLoad";
 import type { PlDebugBootstrap, PlDebugSessionRef, PlDebugStartIntent, PlDebugOperationRequest, PlDebugReadRequest, PlDebugReceipt, PlDebugSnapshot } from "@/lib/debug/plDebugProtocol";
 import type { PlDebugInspectRequest, PlDebugInspectResult, PlDebugCompileIntent, PlDebugCompileRef, PlDebugCompileReceipt } from "@/lib/debug/plDebugProtocol";
 import type { SqlStatementSyntaxDialect } from "@/lib/sql/sqlParameters";
@@ -100,6 +101,7 @@ function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> 
 
 import type { MigrationPreflight, MigrationReport, CredentialResetPreparation, CredentialResetReport } from "./migration";
 export type { MigrationPreflight, MigrationReport } from "./migration";
+export const openTemporaryWorkspace = (): Promise<void> => invoke("open_temporary_workspace");
 export const migrationStatus = (retry = false): Promise<MigrationPreflight> => invoke("migration_status", { retry });
 export const migrationStart = (): Promise<MigrationReport> => invoke("migration_start");
 export const migrationRetry = (): Promise<MigrationReport> => invoke("migration_retry");
@@ -114,7 +116,7 @@ import { appendDebugLog, isDebugLoggingEnabled } from "@/lib/backend/debugLog";
 import { decodeMeilisearchDocumentPage, decodeMeilisearchSearchResult, type MeilisearchDocumentPage, type MeilisearchDocumentPageWire, type MeilisearchSearchResult, type MeilisearchSearchWireResult } from "@/lib/backend/meilisearchTransport";
 import type { XuguTablespaceInfo } from "@/types/database";
 import type { CreatedKey, EnqueuedTaskSummary, KeyCreateInput, KeyListItem, KeyPage, KeyUpdateInput, MeilisearchCreateIndexInput, MeilisearchSystemOverview, MeilisearchTask, TaskListInput, TaskPage, TaskSelector } from "@/types/meilisearchManagement";
-import type { CsvQuoteMode } from "@/lib/export/csvQuoteMode";
+import type { CsvExportMode } from "@/lib/export/csvQuoteMode";
 import type { SqlExportColumnSelection, SqlInsertDialect, SqlInsertMode } from "@/lib/export/sqlInsertMode";
 
 /** Normalize Tauri rejections once at the public backend boundary. */
@@ -179,6 +181,7 @@ import type {
   JdbcMavenBundleInfo,
   JdbcPluginStatus,
   SavedSqlFile,
+  SavedSqlTargetUpdate,
   SavedSqlFolder,
   SavedSqlLibrary,
   SshConfigHostEntry,
@@ -640,7 +643,10 @@ export interface AppSupportInfo {
   osName: string;
   osVersion?: string | null;
   arch: string;
+  /** Linux only. A null value means no desktop session could be identified. */
+  desktopEnvironment?: string | null;
   userAgent?: string;
+  kylin?: { glibc: string; gtk: string; webkit: string; packages?: string[] };
   databaseTypes?: string[];
   localDriverVersions?: Array<{ dbType: string; version: string }>;
   aiProviders?: string[];
@@ -1292,9 +1298,9 @@ export async function requestAppClose(): Promise<void> {
 }
 
 /**
- * #11787：告诉宿主快捷键录入态是否开启。Windows 上宿主据此关掉 WebView2 的浏览器加速键
- * （F5/Ctrl+R 重载、Ctrl+F 查找、Ctrl+P 打印、Ctrl+± 缩放、F12 DevTools……），让这批键
- * 在录入期间落到页面被录入态吞掉；退出录入即恢复。其余平台是空实现。
+ * #11787: tell the host whether shortcut recording is active. On Windows the host turns off WebView2 browser accelerator keys
+ * (F5/Ctrl+R reload, Ctrl+F find, Ctrl+P print, Ctrl+± zoom, F12 DevTools, ...) so these keys
+ * reach the page during recording and are swallowed by it; leaving recording restores them. No-op on other platforms.
  */
 export async function setShortcutRecording(recording: boolean): Promise<void> {
   return invoke("set_shortcut_recording", { recording });
@@ -2252,6 +2258,21 @@ export async function getColumns(connectionId: string, database: string, schema:
   });
 }
 
+export interface TableMetadataBatchRequest {
+  connectionId: string;
+  database: string;
+  tables: { schema: string; name: string }[];
+}
+export interface TableMetadataBatchEntry {
+  table: { schema: string; name: string };
+  columns: ColumnInfo[];
+  indexes: IndexInfo[];
+  foreignKeys: ForeignKeyInfo[];
+}
+export async function getTableMetadataBatch(request: TableMetadataBatchRequest): Promise<TableMetadataBatchEntry[]> {
+  return invoke("get_table_metadata_batch", { request });
+}
+
 export async function getPluginTableMetadata(request: PluginTableMetadataRequest): Promise<PluginTableMetadata> {
   return invoke("get_plugin_table_metadata", { request });
 }
@@ -2262,6 +2283,15 @@ export async function getSqlServerColumnMetadata(connectionId: string, database:
     database,
     schema,
     table,
+  });
+}
+
+export async function loadSchemaDiffMetadata(connectionId: string, database: string, schema: string, tables: readonly string[]): Promise<SchemaDiffTableMetadataBatch> {
+  return invoke("load_schema_diff_metadata", {
+    connectionId,
+    database,
+    schema,
+    tables: [...tables],
   });
 }
 
@@ -3623,10 +3653,10 @@ export async function subscribeConnectionLiveness(onEvent: (event: ConnectionLiv
 }
 
 /**
- * 订阅后端「空闲自动断开」事件（issue #12112）。
+ * Subscribe to the backend "idle auto-disconnect" event (issue #12112).
  *
- * 后端在连接池因空闲超过 `idle_disconnect_secs` 关闭时发送 `dbx:connection-idle-closed`；
- * 监听器收到的就是载荷本身（前端把该连接标记为未连接并保留已打开页签）。
+ * The backend emits `dbx:connection-idle-closed` when the pool closes after exceeding `idle_disconnect_secs` of idleness;
+ * the listener receives the payload itself (the frontend marks the connection disconnected and keeps its open tabs).
  */
 export async function subscribeConnectionIdleClosed(onEvent: (event: ConnectionIdleClosedEvent) => void): Promise<UnlistenFn> {
   return listen<ConnectionIdleClosedEvent>("dbx:connection-idle-closed", (event) => onEvent(event.payload));
@@ -3825,6 +3855,12 @@ export async function saveSavedSqlFile(file: SavedSqlFile): Promise<SavedSqlFile
   return saved;
 }
 
+export async function updateSavedSqlTargets(updates: SavedSqlTargetUpdate[]): Promise<(string | null)[]> {
+  const errors = await invoke<(string | null)[]>("update_saved_sql_targets", { updates });
+  if (errors.some((error) => error === null)) await notifySavedSqlLibraryChanged();
+  return errors;
+}
+
 export async function saveDefaultQueryContent(id: string, sql: string, updatedAt: string): Promise<void> {
   await invoke("save_default_query_content", { id, sql, updatedAt });
   await notifySavedSqlLibraryChanged();
@@ -3908,7 +3944,7 @@ export interface UpdateInfo {
   promoted_from?: string;
 }
 
-export type UpdateDownloadSource = "official" | "cnb";
+export type UpdateDownloadSource = "official";
 export type UpdateChannel = "stable" | "beta";
 
 export interface DownloadedUpdate {
@@ -3946,6 +3982,7 @@ export interface McpServerStatus {
   native_bin_path: string | null;
   script_path: string | null;
   data_dir: string | null;
+  local_key_policy?: "platform" | "managed" | null;
   install_command: string;
   update_command: string;
   uninstall_command: string;
@@ -4060,7 +4097,7 @@ export interface RedisKeyMetadata {
 
 export interface RedisDatabaseInfo {
   db: number;
-  /** 该库的键数量；服务端无法给出可信数量时（如 kvrocks 未执行过 DBSIZE SCAN）缺省。 */
+  /** Key count for this database; omitted when the server can't give a reliable count (e.g. kvrocks without a DBSIZE SCAN run). */
   keys?: number;
 }
 
@@ -4165,8 +4202,8 @@ export type RedisValueData =
       scan_cursor?: number;
     }
   | { kind: "stream"; entries: RedisStreamEntry[]; total?: number; next_cursor?: string }
-  // kvrocks 把位图/HLL 实现为独立类型（TYPE 返回 bitmap / hyperloglog），
-  // 这里单独建模，避免落到 unknown 后界面显示不出值。
+  // kvrocks implements bitmap/HLL as separate types (TYPE returns bitmap / hyperloglog),
+  // modeled separately here so they don't fall to unknown and show no value in the UI.
   | { kind: "bitmap"; content: RedisBlob; total_bytes?: number; truncated?: boolean; set_bits?: number }
   | { kind: "hyperloglog"; count?: number }
   | { kind: "unknown"; redis_type: string };
@@ -4397,6 +4434,14 @@ export async function redisSetTtl(connectionId: string, db: number, keyRaw: stri
 
 export async function redisSetExpireAt(connectionId: string, db: number, keyRaw: string, expireAt: number): Promise<void> {
   return invoke("redis_set_expire_at", { connectionId, db, keyRaw, expireAt });
+}
+
+export type RedisTransfer = { kind: "copy"; target: number; replace: boolean } | { kind: "move"; target: number } | { kind: "dump" } | { kind: "restore"; payload: string; ttl_ms: number; replace: boolean };
+
+export type RedisTransferResult = { status: "applied" | "skipped" } | { status: "failed"; message: string } | { status: "dumped"; payload: string; ttl_ms: number };
+
+export async function redisTransferKeys(connectionId: string, db: number, keyRaws: string[], action: RedisTransfer): Promise<RedisTransferResult[]> {
+  return invoke("redis_transfer_keys", { connectionId, db, keyRaws, action });
 }
 
 export async function redisSetKeysTtl(connectionId: string, db: number, keyRaws: string[], ttl: number): Promise<RedisKeysExpiryResult> {
@@ -6615,7 +6660,7 @@ export interface TableImportParseOptions {
   lastDataRow?: number | null;
   trimValues?: boolean | null;
   emptyStringAsNull?: boolean | null;
-  /** 分隔文本里代表 NULL 的字面量。缺省表示用后端默认值 `\N`；空串表示关闭字面量，退回「空字段即 NULL」。 */
+  /** Literal representing NULL in delimited text. Omitted means the backend default `\N`; empty string disables the literal and falls back to "empty field is NULL". */
   nullLiteral?: string | null;
   sheetName?: string | null;
   sheetIndex?: number | null;
@@ -6631,6 +6676,15 @@ export interface TableImportPreviewRequest {
   sourceFormat?: TableImportSourceFormat | null;
   parseOptions?: TableImportParseOptions | null;
   previewLimit?: number | null;
+}
+
+export interface TableImportCreateTablePreviewRequest {
+  connectionId: string;
+  database?: string | null;
+  schema: string;
+  table: string;
+  sourceColumns: string[];
+  mappings: TableImportColumnMapping[];
 }
 
 export interface TableImportPreview {
@@ -6721,6 +6775,10 @@ export async function previewTableImportFile(filePathOrRequest: string | File | 
   }
   const request: TableImportPreviewRequest = typeof filePathOrRequest === "string" ? { ...options, filePath: filePathOrRequest } : filePathOrRequest;
   return invoke("preview_table_import_file", { request });
+}
+
+export async function previewTableImportCreateSql(request: TableImportCreateTablePreviewRequest): Promise<string> {
+  return invoke("preview_table_import_create_sql", { request });
 }
 
 export async function importTableFile(request: TableImportRequest, onProgress: (progress: TableImportProgress) => void): Promise<TableImportSummary> {
@@ -7064,20 +7122,21 @@ export interface TableExportRequest {
   insertMode?: SqlInsertMode;
   insertDialect?: SqlInsertDialect;
   csvWithoutBom?: boolean;
-  csvQuoteMode?: CsvQuoteMode;
-  /** CSV 里 NULL 写成什么。缺省表示用后端默认值 `\N`；空串表示关闭字面量。 */
+  csvQuoteMode?: CsvExportMode;
+  /** How NULL is written in CSV. Omitted means the backend default `\N`; empty string disables the literal. */
   nullLiteral?: string;
   columns?: string[];
   selectedColumns?: SqlExportColumnSelection[];
   columnTypes?: Array<string | null | undefined>;
-  /** 与 `columns` 对齐的列 EXTRA 元数据（identity 等），用于 SQL INSERT 导出的 `SET IDENTITY_INSERT`。 */
+  /** Column EXTRA metadata aligned with `columns` (identity etc.), used for `SET IDENTITY_INSERT` in SQL INSERT exports. */
   columnExtras?: Array<string | null | undefined>;
   columnComments?: Array<string | null> | null;
-  /** xlsx 专用：注释作为第二行表头（第 1 行列名、第 2 行注释、数据从第 3 行开始）。 */
+  /** xlsx only: comments as a second header row (row 1 column names, row 2 comments, data from row 3). */
   headerCommentRows?: boolean;
   bigintAsText?: boolean;
+  xlsxFontFamily?: string;
   primaryKeys?: string[];
-  /** SQL INSERT 导出使用的数据提取器主键模式。 */
+  /** Data extractor primary-key mode for SQL INSERT exports. */
   primaryKeyMode?: "include" | "exclude-generated" | "exclude-all";
   whereInput?: string;
   orderBy?: string;
@@ -7089,8 +7148,8 @@ export interface TableExportRequest {
   autoFilter?: boolean;
   splitMaxMb?: number;
   /**
-   * SQL 导出时省略 INSERT 目标的库/模式限定（前端按「生成 SQL 时包含数据库名」设置 +
-   * `dropsSchemaQualifier` 引擎规则解析；仅影响 INSERT 目标，读取 SQL 不变）。
+   * Omit the database/schema qualifier on the INSERT target in SQL exports (resolved by the frontend from the "include database name in generated SQL" setting +
+   * `dropsSchemaQualifier` engine rules; only affects the INSERT target, the read SQL is unchanged).
    */
   omitDatabaseQualifier?: boolean;
 }
@@ -7105,8 +7164,8 @@ export interface TableCsvExportOptions {
   pageSize?: number;
   timeoutSecs?: number;
   csvWithoutBom?: boolean;
-  csvQuoteMode?: CsvQuoteMode;
-  /** CSV 里 NULL 写成什么。缺省表示用后端默认值 `\N`；空串表示关闭字面量。 */
+  csvQuoteMode?: CsvExportMode;
+  /** How NULL is written in CSV. Omitted means the backend default `\N`; empty string disables the literal. */
   nullLiteral?: string;
 }
 
@@ -7134,8 +7193,8 @@ export interface QueryResultExportRequest {
   format: "csv" | "xlsx" | "json" | "txt" | "sql";
   insertMode?: SqlInsertMode;
   csvWithoutBom?: boolean;
-  csvQuoteMode?: CsvQuoteMode;
-  /** CSV 里 NULL 写成什么。缺省表示用后端默认值 `\N`；空串表示关闭字面量。 */
+  csvQuoteMode?: CsvExportMode;
+  /** How NULL is written in CSV. Omitted means the backend default `\N`; empty string disables the literal. */
   nullLiteral?: string;
   includeSqlSheet?: boolean;
   pageSize: number;
@@ -7156,20 +7215,21 @@ export interface QueryResultExportRequest {
   exportColumnTypes?: Array<string | null | undefined>;
   selectedColumns?: SqlExportColumnSelection[];
   /**
-   * 结果列对应的原表 EXTRA 元数据（identity 等）。后端据此为 SQL INSERT 导出
-   * 补上 `SET IDENTITY_INSERT` 包裹，缺省表示未知。
+   * Source-table EXTRA metadata for the result columns (identity etc.). The backend uses it to wrap SQL INSERT exports
+   * in `SET IDENTITY_INSERT`; omitted means unknown.
    */
   exportColumnExtras?: Array<string | null | undefined>;
   numericColumnRightAlign?: boolean;
   columnComments?: Array<string | null> | null;
-  /** xlsx 专用：注释作为第二行表头（第 1 行列名、第 2 行注释、数据从第 3 行开始）。 */
+  /** xlsx only: comments as a second header row (row 1 column names, row 2 comments, data from row 3). */
   headerCommentRows?: boolean;
   bigintAsText?: boolean;
+  xlsxFontFamily?: string;
   autoFilter?: boolean;
   identifierQuote?: string;
-  /** SQL INSERT 导出使用的数据提取器主键模式。 */
+  /** Data extractor primary-key mode for SQL INSERT exports. */
   primaryKeyMode?: "include" | "exclude-generated" | "exclude-all";
-  /** 结果集对应的原表主键列名，由前端从表元数据带入。 */
+  /** Source-table primary-key column names for the result set, supplied by the frontend from table metadata. */
   primaryKeys?: string[];
 }
 
@@ -7372,9 +7432,9 @@ export async function resolveDamengDumpTool(binDir: string, kind: DamengDumpKind
   return invoke("resolve_dameng_dump_tool", { binDir, kind });
 }
 
-// Oracle Data Pump（agent 调 DBMS_DATAPUMP）——与达梦 dump 相同的
-// "先订阅后调用"编排：进度事件按 taskId 过滤，返回的 Promise 在第一个
-// 终态事件上落定。
+// Oracle Data Pump (agent calls DBMS_DATAPUMP): same "subscribe first, then call"
+// orchestration as the Dameng dump: progress events are filtered by taskId, and the returned Promise
+// settles on the first terminal event.
 export async function startOracleDatapump(request: OracleDatapumpRequest, onProgress: (progress: OracleDatapumpProgress) => void): Promise<OracleDatapumpProgress> {
   let unlisten: UnlistenFn | undefined;
   let settled = false;
@@ -7430,7 +7490,7 @@ export async function dropOracleDatapumpDirectory(connectionId: string, database
   await invoke("drop_oracle_datapump_directory", { connectionId, database, name });
 }
 
-export async function exportQueryResultCsv(filePath: string, columns: string[], rows: readonly (readonly XlsxCellValue[])[], csvQuoteMode: CsvQuoteMode = "all", nullLiteral?: string, csvWithoutBom = false): Promise<void> {
+export async function exportQueryResultCsv(filePath: string, columns: string[], rows: readonly (readonly XlsxCellValue[])[], csvQuoteMode: CsvExportMode = "all", nullLiteral?: string, csvWithoutBom = false): Promise<void> {
   return invoke("export_query_result_csv", {
     request: {
       filePath,
@@ -7459,6 +7519,7 @@ export async function exportQueryResultXlsx(
   dateTimeFormat?: string,
   headerCommentRows?: boolean,
   bigintAsText?: boolean,
+  fontFamily?: string,
 ): Promise<void> {
   return invoke("export_query_result_xlsx", {
     request: {
@@ -7473,6 +7534,7 @@ export async function exportQueryResultXlsx(
       dateTimeFormat,
       headerCommentRows,
       ...(bigintAsText && { bigintAsText }),
+      ...(fontFamily && { fontFamily }),
     },
   });
 }
@@ -7492,6 +7554,7 @@ export async function exportQueryResultsXlsx(
   autoFilter?: boolean,
   dateTimeFormat?: string,
   bigintAsText?: boolean,
+  fontFamily?: string,
 ): Promise<void> {
   return invoke("export_query_results_xlsx", {
     request: {
@@ -7500,6 +7563,7 @@ export async function exportQueryResultsXlsx(
       autoFilter,
       dateTimeFormat,
       ...(bigintAsText && { bigintAsText }),
+      ...(fontFamily && { fontFamily }),
     },
   });
 }

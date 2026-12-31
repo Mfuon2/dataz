@@ -971,7 +971,7 @@ pub fn etcd_is_dangerous_action(action: &str) -> bool {
 /// The preflight token binds the connection, action, canonical request, and
 /// cluster. Keep the operator interaction deliberately simple and consistent.
 fn etcd_confirmation_text(_action: &str, _params: &serde_json::Value) -> String {
-    "确认".to_string()
+    "confirm".to_string()
 }
 
 fn normalize_etcd_dangerous_action(action: &str) -> Result<String, String> {

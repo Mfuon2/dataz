@@ -175,7 +175,7 @@ export function canDamengRevokeRoleGrant(username: string | undefined, grant: Pi
 
 /**
  * Whether the given connection user may ALTER USER (change password) for the
- * target user, following the DM (达梦) security model:
+ * target user, following the DM (Dameng) security model:
  * - SYS is a built-in non-login user with no password: never changeable.
  * - SYSDBA / SYSSSO / SYSAUDITOR passwords can only be changed by themselves
  *   (a SYSDBA session cannot reset SYSSSO or SYSAUDITOR passwords).

@@ -112,7 +112,7 @@ describe("useDataGridConditionEditor", () => {
       suggestionDebounceMs: 1,
     });
 
-    // 用户场景：`v_id = v` 时正在输入值，不应该看到列名补全（issue #10595）
+    // User scenario: typing a value in `v_id = v` should not show column name completion (issue #10595)
     value.value = "v_id = v";
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -123,7 +123,7 @@ describe("useDataGridConditionEditor", () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(editor.suggestions.value).toEqual([]);
 
-    // AND 之后是字段位置，仍然提示列名
+    // After AND is a column position, so column names are still suggested
     value.value = "v_id = 'x' AND v";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["v_id", "v_name"]));
@@ -139,24 +139,24 @@ describe("useDataGridConditionEditor", () => {
       suggestionDebounceMs: 1,
     });
 
-    // 用户场景：`v_id = v AND mi_id in (v` —— 正在输入 IN 列表里的值（issue #10595）
+    // User scenario: `v_id = v AND mi_id in (v` — typing a value inside an IN list (issue #10595)
     value.value = "v_id = v AND mi_id in (v";
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(editor.suggestions.value).toEqual([]);
 
-    // 列表里的第二个值同样不应提示列名
+    // The second value in the list also shouldn't suggest column names
     value.value = "mi_id in ('a', m";
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(editor.suggestions.value).toEqual([]);
 
-    // 括号闭合后的新条件仍应提示列名
+    // A new condition after the closing parenthesis should still suggest column names
     value.value = "mi_id in (1, 2) AND m";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["mi_id", "model_name"]));
 
-    // 裸括号（表达式开头）仍属于字段位置
+    // A bare parenthesis (start of an expression) is still a column position
     value.value = "(m";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["mi_id", "model_name"]));
@@ -166,12 +166,12 @@ describe("useDataGridConditionEditor", () => {
     const value = ref("");
     const editor = useDataGridConditionEditor({ kind: "orderBy", value, columns: ["create_time", "create_by"], historyScope: {}, suggestionDebounceMs: 1 });
 
-    // 输入 `asc` 时不应提示列名（否则按 Tab 会把列名写进输入框）
+    // Typing `asc` shouldn't suggest column names (otherwise Tab would write a column name into the input)
     value.value = "create_time a";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "ASC", kind: "keyword" }]));
 
-    // 逗号之后是新的排序列位置，提示列名
+    // After a comma is a new sort column position, so column names are suggested
     value.value = "create_time ASC, c";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["create_time", "create_by"]));
@@ -316,7 +316,7 @@ describe("useDataGridConditionEditor", () => {
     const orderByEditor = useDataGridConditionEditor({ kind: "orderBy", value: orderByValue, columns: ["amount"], historyScope: {} });
     orderByValue.value = "created_at a";
     await nextTick();
-    // ORDER BY 的排序列之后是排序方向位置：只提示 ASC/DESC，绝不插入列名（issue #10595）
+    // After an ORDER BY sort column is the direction position: only suggest ASC/DESC, never insert column names (issue #10595)
     await vi.waitFor(() => expect(orderByEditor.suggestions.value).toEqual([{ value: "ASC", kind: "keyword" }]));
   });
 
@@ -642,19 +642,19 @@ describe("useDataGridConditionEditor", () => {
       suggestionDebounceMs: 1,
     });
 
-    // 1. 根据 betw 提示 BETWEEN 选项，并展示 BETWEEN ... AND ... 注释
+    // 1. betw suggests BETWEEN, with a BETWEEN ... AND ... annotation
     value.value = "score betw";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "BETWEEN", kind: "keyword", comment: "BETWEEN ... AND ..." }]));
     expect(editor.accept()).toBe(true);
     expect(value.value).toBe("score BETWEEN");
 
-    // 2. 根据 li 提示 LIKE
+    // 2. li suggests LIKE
     value.value = "score li";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "LIKE", kind: "keyword" }]));
 
-    // 3. 根据 is 提示 IS NULL, IS NOT NULL, IS
+    // 3. is suggests IS NULL, IS NOT NULL, IS
     value.value = "score is";
     await nextTick();
     await vi.waitFor(() =>
@@ -664,22 +664,22 @@ describe("useDataGridConditionEditor", () => {
       ]),
     );
 
-    // 4. NOT 之后支持提示 BETWEEN 操作符
+    // 4. BETWEEN is suggested after NOT
     value.value = "score not betw";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "BETWEEN", kind: "keyword", comment: "BETWEEN ... AND ..." }]));
 
-    // 5. IS 之后提示 NULL
+    // 5. NULL is suggested after IS
     value.value = "deleted_at IS nu";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "NULL", kind: "keyword" }]));
 
-    // 6. IS NOT 之后提示 NULL
+    // 6. NULL is suggested after IS NOT
     value.value = "deleted_at IS NOT nu";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "NULL", kind: "keyword" }]));
 
-    // 7. BETWEEN 第一个操作数之后提示 AND 连接符
+    // 7. AND is suggested after BETWEEN's first operand
     value.value = "score BETWEEN 1 a";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value).toEqual([{ value: "AND", kind: "keyword" }]));
@@ -863,13 +863,13 @@ describe("useDataGridConditionEditor", () => {
     value.value = "status ";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["=", "<>", ">", ">=", "<", "<=", "LIKE", "NOT LIKE", "IN", "BETWEEN", "IS NULL", "IS NOT NULL"]));
-    // 运算符不预选：回车仍然是执行查询，不会悄悄改写条件
+    // No operator is preselected: Enter still runs the query and doesn't silently rewrite the condition
     expect(editor.highlightedIndex.value).toBe(-1);
 
     expect(editor.accept(1)).toBe(true);
     expect(value.value).toBe("status <> ");
 
-    // 关键字运算符仍然可用，且不会和符号运算符重复
+    // Keyword operators are still available and don't duplicate symbol operators
     value.value = "status li";
     await nextTick();
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["LIKE"]));
@@ -896,7 +896,7 @@ describe("useDataGridConditionEditor", () => {
     expect(editor.accept(3)).toBe(true);
     expect(value.value).toBe("CREATE_TIME > SYSTIMESTAMP - INTERVAL '7' DAY");
 
-    // 非时间列仍然是空建议：绝不在这里提示列名（issue #10595）
+    // Non-time columns still get empty suggestions: never suggest column names here (issue #10595)
     value.value = "AMOUNT <> ";
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -926,7 +926,7 @@ describe("useDataGridConditionEditor", () => {
     expect(editor.accept(3)).toBe(true);
     expect(value.value).toBe("CREATE_TIME >= ");
 
-    // 接受带尾随空格的运算符后光标已经在值位置，候选要立刻接上，不用再敲一个字
+    // After accepting an operator with a trailing space the cursor is already in the value position, so candidates should follow immediately without typing another character
     await vi.waitFor(() => expect(editor.suggestions.value.map((item) => item.value)).toEqual(["SYSTIMESTAMP", "TRUNC(SYSDATE)", "TRUNC(SYSDATE) - 1", "SYSTIMESTAMP - INTERVAL '7' DAY", "SYSTIMESTAMP - INTERVAL '30' DAY"]));
   });
 
@@ -1006,7 +1006,7 @@ describe("useDataGridConditionEditor", () => {
     expect(editor.accept(8)).toBe(true);
     expect(value.value).toBe("enabled IN (");
 
-    // IN 列表里只写值，不再给单个表达式建议
+    // Inside an IN list only values are written; no more single-expression suggestions
     value.value = "enabled IN (";
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 5));

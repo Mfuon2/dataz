@@ -263,7 +263,7 @@ impl MessageQueueAdmin for KafkaAdmin {
                     short_name: name,
                     // Kafka topics always have partitions; mark as partitioned so the
                     // "Adjust Partitions" UI button is available even for single-partition
-                    // topics (fixes t8y2/dbx#6208).
+                    // topics (fixes Mfuon2/dataz#6208).
                     partitioned: partitions.map(|p| p > 0).unwrap_or(false),
                     partitions,
                     persistent: true,
@@ -280,11 +280,18 @@ impl MessageQueueAdmin for KafkaAdmin {
     }
 
     async fn create_topic(&self, topic: &TopicRef, partitions: Option<u32>) -> Result<(), String> {
-        let params = serde_json::json!({
+        let replication_factor = topic.replication_factor.unwrap_or(1);
+        if replication_factor < 1 {
+            return Err("Kafka replication factor must be positive".to_string());
+        }
+        let mut params = serde_json::json!({
             "name": topic.topic,
             "partitions": partitions.unwrap_or(1),
-            "replicationFactor": 1,
+            "replicationFactor": replication_factor,
         });
+        if let Some(configs) = topic.kafka_configs.as_ref() {
+            params["configs"] = serde_json::json!(configs);
+        }
         self.call_ok("mq_create_topic", params).await
     }
 
@@ -488,7 +495,7 @@ impl MessageQueueAdmin for KafkaAdmin {
         };
 
         let mut configs = Vec::new();
-        // 只下发用户实际改过的字段；未修改字段保持 broker 原值，避免未回显时被 -1 覆盖。
+        // Only send fields the user actually changed; untouched fields keep the broker value so they aren't overwritten with -1 when not echoed back.
         if retention.write_retention_time {
             let retention_ms = if retention.retention_time_in_minutes < 0 {
                 "-1".to_string()
@@ -501,7 +508,7 @@ impl MessageQueueAdmin for KafkaAdmin {
             if retention.retention_size_in_mb < -1 {
                 return Err("retention size must be >= -1 MB".to_string());
             }
-            // 表单 MB 按二进制口径换算；-1 表示不限，需显式下发以覆盖 topic 原有配置。
+            // Form MB values use binary units; -1 means unlimited and must be sent explicitly to override the topic's existing setting.
             let retention_bytes = if retention.retention_size_in_mb < 0 {
                 "-1".to_string()
             } else {
@@ -848,7 +855,7 @@ fn build_connection_params(cfg: &MqAdminConfig) -> serde_json::Value {
             map.remove("bootstrap.servers");
         }
     }
-    // 仅透传非空路径，空字段保持缺省，避免旧 agent（无 PEM 能力）收到无意义键。
+    // Only pass through non-empty paths; empty fields stay unset so older agents (without PEM support) don't receive meaningless keys.
     let mut tls = serde_json::json!({ "skip_verify": cfg.tls_skip_verify });
     if let Some(kafka_tls) = &cfg.tls {
         let paths = [
@@ -1112,6 +1119,7 @@ mod tests {
             system_kind: MqSystemKind::Kafka,
             admin_url: String::new(),
             auth,
+            management_auth: None,
             tls_skip_verify,
             tls: None,
             pinned_version: None,
@@ -1731,7 +1739,7 @@ mod tests {
     #[test]
     fn kafka_topic_partitioned_flag_true_for_any_partition_count() {
         // Single-partition topics must still be marked as partitioned so the
-        // frontend "Adjust Partitions" button is available (t8y2/dbx#6208).
+        // frontend "Adjust Partitions" button is available.
         let single = serde_json::json!({ "name": "orders", "partitions": 1 });
         let partitions = single.get("partitions").and_then(|v| v.as_u64()).map(|v| v as u32);
         assert!(partitions.map(|p| p > 0).unwrap_or(false));

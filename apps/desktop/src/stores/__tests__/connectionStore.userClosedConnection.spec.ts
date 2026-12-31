@@ -66,13 +66,13 @@ describe("connectionStore: user-closed connections do not wake up from passive p
     store.connectedIds.add("conn-a");
     await store.disconnect("conn-a");
 
-    // 用户主动入口（点侧栏连接节点 / 按 Run / 打开表数据）不带 skipIfClosedByUser。
+    // User-initiated entry points (clicking a sidebar connection / Run / opening table data) don't pass skipIfClosedByUser.
     await store.ensureConnected("conn-a");
     expect(connectDb).toHaveBeenCalledTimes(1);
     expect(store.connectedIds.has("conn-a")).toBe(true);
     expect(store.isConnectionClosedByUser("conn-a")).toBe(false);
 
-    // 标记清掉之后，页签界面的被动唤醒可以正常工作。
+    // Once the marker is cleared, passive wake-up from the tab UI works normally.
     await store.ensureConnected("conn-a", { skipIfClosedByUser: true });
     expect(store.connectedIds.has("conn-a")).toBe(true);
   }, 20_000);
@@ -90,7 +90,7 @@ describe("connectionStore: user-closed connections do not wake up from passive p
   it("system-side disconnects do not mark the connection", async () => {
     const { store, connectDb } = await setup();
     store.connectedIds.add("conn-a");
-    // releasePluginConnectionsAfterClose / retirePasswordAfterChange 走这条。
+    // releasePluginConnectionsAfterClose / retirePasswordAfterChange take this path.
     await store.disconnect("conn-a", { markClosedByUser: false });
     expect(store.isConnectionClosedByUser("conn-a")).toBe(false);
 

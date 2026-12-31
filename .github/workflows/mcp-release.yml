@@ -58,7 +58,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install dev-host dependencies for plugin-cli packing
-        run: npm ci --prefix plugins/sdk/dev-host
+        run: pnpm --dir plugins/sdk/dev-host install --frozen-lockfile
 
       - name: Set package versions
         id: version
@@ -1083,7 +1083,7 @@ jobs:
           # release. Installing the npm tarball instead breaks within the
           # Homebrew --min-release-age cooldown: the platform binary is an npm
           # optionalDependency, so during the cooldown npm silently skips it
-          # and brew ships a non-working CLI (t8y2/homebrew-tap#2).
+          # and brew ships a non-working CLI.
           cat > Formula/dataz-cli.rb <<'RUBY_EOF'
           class DatazCli < Formula
             desc "Command-line interface for dataz database connections, schema, and safe queries"

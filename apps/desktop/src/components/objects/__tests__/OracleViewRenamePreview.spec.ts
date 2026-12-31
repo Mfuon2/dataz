@@ -64,7 +64,7 @@ function mount(options: Partial<{ plan: OracleViewRenamePlan | null; drafts: Rec
 
 describe("Oracle view rename repair preview", () => {
   beforeEach(async () => {
-    await setLocale("zh-CN");
+    await setLocale("ja");
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -78,9 +78,9 @@ describe("Oracle view rename repair preview", () => {
     expect(broken.open).toBe(true);
     expect(safe.open).toBe(false);
     expect(broken.textContent).toContain("FULL(旧对象@QB)");
-    expect(i18n.global.t("objects.viewRenameIssueHint")).toContain("已自动改写可确认的引用");
-    expect(i18n.global.t("objects.viewRenameIssueHint")).toContain("按上方位置");
-    expect(i18n.global.t("objects.viewRenameIssueHint")).toContain("重新校验");
+    expect(i18n.global.t("objects.viewRenameIssueHint")).toContain("特定できた参照は自動的に書き換えました");
+    expect(i18n.global.t("objects.viewRenameIssueHint")).toContain("上記の位置");
+    expect(i18n.global.t("objects.viewRenameIssueHint")).toContain("再検証");
     expect(broken.textContent).toContain(i18n.global.t("objects.viewRenameIssueHint"));
     expect(i18n.global.t("objects.viewRenameIssueHint")).toMatch(/[\u4e00-\u9fff]/);
     expect(broken.textContent).toContain(i18n.global.t("objects.viewRenameIssueLocation", { line: 3, column: 8 }));

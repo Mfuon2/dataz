@@ -48,7 +48,7 @@ describe("data tab snapshot restore vs tableMetaPending", () => {
 
     const tabId = store.createTab("pg-1", "app", "users", "data", "public");
     const tab = store.tabs.find((item) => item.id === tabId)!;
-    // 真实元数据已在快照落盘后到达并清除 pending
+    // Real metadata arrived after the snapshot was persisted and cleared pending
     tab.tableMeta = { tableName: "users", schema: "public", columns: [column("id")], primaryKeys: ["id"] };
     tab.tableMetaPending = false;
     tab.resultEvicted = true;
@@ -56,10 +56,10 @@ describe("data tab snapshot restore vs tableMetaPending", () => {
 
     await store.reloadEvictedTab(tabId);
 
-    // 快照确已恢复（防止"恢复根本没发生"导致的误通过）
+    // The snapshot really was restored (guards against a false pass where the restore never happened)
     expect(tab.result).toBeDefined();
     expect(tab.resultEvicted).toBeUndefined();
-    // 快照恢复不得用占位身份回滚真实元数据（否则 pending=false + 空主键 = 编辑门控失效）
+    // Snapshot restore must not roll real metadata back to a placeholder identity (otherwise pending=false + empty primary key = edit gating broken)
     expect(tab.tableMeta?.columns.length).toBe(1);
     expect(tab.tableMeta?.primaryKeys).toEqual(["id"]);
     expect(tab.tableMetaPending).toBe(false);
@@ -71,7 +71,7 @@ describe("data tab snapshot restore vs tableMetaPending", () => {
 
     const tabId = store.createTab("pg-1", "app", "users", "data", "public");
     const tab = store.tabs.find((item) => item.id === tabId)!;
-    // 当前也只有占位身份（真实元数据从未落地）
+    // Currently there is only a placeholder identity too (real metadata never landed)
     tab.tableMeta = { tableName: "users", schema: "public", columns: [], primaryKeys: [] };
     tab.tableMetaPending = false;
     tab.resultEvicted = true;
@@ -80,7 +80,7 @@ describe("data tab snapshot restore vs tableMetaPending", () => {
     await store.reloadEvictedTab(tabId);
 
     expect(tab.result).toBeDefined();
-    // 恢复后行标识仍未知：编辑门控必须重新挂起
+    // After restore the row identity is still unknown: edit gating must be suspended again
     expect(tab.tableMetaPending).toBe(true);
   });
 

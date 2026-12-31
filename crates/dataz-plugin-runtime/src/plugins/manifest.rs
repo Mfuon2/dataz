@@ -56,7 +56,7 @@ pub const SUPPORTED_PLUGIN_PERMISSIONS: &[&str] = &[
 /// Cap the number of `host.network:<origin>` entries so a manifest cannot bloat
 /// the sandbox CSP or enumerate large origin lists. 64 keeps that bound while
 /// fitting the bookmark- and server-manager plugins that legitimately track
-/// dozens of origins (t8y2/dbx#14299); the sandbox CSP mirrors it in
+/// dozens of origins; the sandbox CSP mirrors it in
 /// apps/desktop/src/lib/plugins/pluginHostBridge.ts.
 pub const MAX_PLUGIN_NETWORK_ORIGINS: usize = 64;
 pub const MAX_PLUGIN_OPEN_URL_ORIGINS: usize = 8;
@@ -2677,7 +2677,7 @@ mod tests {
         validate_contributions(&[workbench, command], false, true, &plugin_dir, &mut errors);
         assert!(errors.is_empty(), "{errors:?}");
 
-        // options_action 方法名非法拒收。
+        // An invalid options_action method name is rejected.
         let bad = serde_json::from_value::<PluginContribution>(serde_json::json!({
             "type": "command", "id": "cmd", "label": "C",
             "action": { "type": "open-workbench", "workbench": "sample.main", "options_action": "local terminal" }

@@ -164,7 +164,7 @@ pub async fn start_transfer(
         {
             send_transfer_progress(
                 &progress_channel,
-                &terminal_transfer_error(&req, "MongoDB 暂不支持仅结构传输".to_string()),
+                &terminal_transfer_error(&req, "MongoDB does not support structure-only transfer yet".to_string()),
             );
             finish_transfer_channel(&state_clone, &req.transfer_id, &progress_channel).await;
             return;
@@ -375,6 +375,7 @@ mod tests {
             write_timeout_secs: 0,
             idle_timeout_secs: default_idle_timeout_secs(),
             manual_transaction_timeout_secs: default_manual_transaction_timeout_secs(),
+            mysql_connection_limit: 0,
             idle_disconnect_secs: default_idle_disconnect_secs(),
             keepalive_interval_secs: default_keepalive_interval_secs(),
             ssl: false,

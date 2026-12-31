@@ -1,6 +1,6 @@
 dialect:
   name: "Dameng"
-  display_name: "达梦 (DM)"
+  display_name: "Dameng (DM)"
   versions:
     - version: "8"
       status: "RECOMMENDED"
