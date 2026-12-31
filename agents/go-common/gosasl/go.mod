@@ -1,6 +1,6 @@
 module github.com/beltran/gosasl
 
-go 1.20
+go 1.25.0
 
 require (
 	github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e
@@ -15,8 +15,8 @@ require (
 	github.com/jcmturner/gokrb5 v8.4.4+incompatible // indirect
 	github.com/jcmturner/gokrb5/v8 v8.4.4 // indirect
 	github.com/jcmturner/rpc/v2 v2.0.3 // indirect
-	golang.org/x/crypto v0.6.0 // indirect
-	golang.org/x/net v0.7.0 // indirect
+	golang.org/x/crypto v0.52.0 // indirect
+	golang.org/x/net v0.54.0 // indirect
 )
 
 replace github.com/golang-auth/go-gssapi/v2 => ../go-gssapi
