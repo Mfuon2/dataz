@@ -25,7 +25,7 @@ path = "src/main.rs"
 [dependencies]
 gtk = { version = "0.15", features = ["v3_24"] }
 gio = "0.15"
-glib = "0.15"
+glib = "0.20"
 webkit2gtk = { version = "0.18", features = ["v2_36"] }
 soup2 = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
